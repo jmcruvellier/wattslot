@@ -187,17 +187,25 @@ def _problem(problem: Problem, names: Anonymizer) -> dict[str, Any]:
 
 
 def _run(run: dict[str, Any], names: Anonymizer) -> dict[str, Any]:
-    """Un calcul du journal, ses équipements sous leur alias ; un équipement qui n'est plus dans
-    la maison devient « équipement »."""
-    return {
-        "at": run["at"],
-        "day": run["day"],
-        "manual": run["manual"],
-        "devices": {
-            names.aliases.get(device, "équipement"): found
-            for device, found in run["devices"].items()
-        },
-    }
+    """Un calcul du journal, ses cycles sous l'alias de leur équipement. Un cycle qui n'est pas
+    le premier de la journée garde son rang (« WashingMachine_1 #2 ») : sans lui, tous les
+    seconds cycles tombaient sous « équipement » et s'écrasaient l'un l'autre, le second
+    lave-linge et le second sèche-linge du même jour ne laissant qu'une ligne (constaté le
+    28/11/2026). Un équipement qui n'est plus dans la maison devient « équipement », le suivant
+    « équipement_2 »."""
+    unknown: dict[str, str] = {}
+    devices: dict[str, Any] = {}
+    for cycle, found in run["devices"].items():
+        device, separator, rank = cycle.rpartition(" #")
+        if not (separator and rank.isdigit() and device):
+            device, rank = cycle, ""
+        alias = names.aliases.get(device)
+        if alias is None:
+            alias = unknown.setdefault(
+                device, "équipement" if not unknown else f"équipement_{len(unknown) + 1}"
+            )
+        devices[f"{alias} #{rank}" if rank else alias] = found
+    return {"at": run["at"], "day": run["day"], "manual": run["manual"], "devices": devices}
 
 
 def build(
