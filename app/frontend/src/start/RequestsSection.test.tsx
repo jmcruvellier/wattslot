@@ -132,6 +132,34 @@ describe("RequestsSection", () => {
     expect(names).toEqual(["Lave-linge #3", "Lave-linge #2", "Lave-linge #1"]);
   });
 
+  it("sous un jour, liste les demandes dans l'ordre de la journée, en cours et faites ensemble", async () => {
+    // 29/11/2026 : la dernière demande venait en tête, et les demandes faites après celles en
+    // cours ; la tuile « Appareils », elle, suit l'heure des cycles.
+    const done = { ...OPEN, status: "done" as const, launched_on: "2026-10-18", closed_at: "2026-10-18T12:00:00Z" };
+    mockApi(DEVICES, [
+      { ...OPEN, id: 5 }, // pas encore placée : à la fin
+      { ...OPEN, id: 4, device: "washer", cycle: "Lave-linge #2", start_min: 780 },
+      { ...done, id: 3, cycle: "Lave-vaisselle", start_min: 904 },
+      { ...done, id: 2, device: "washer", cycle: "Lave-linge", start_min: 600 },
+    ]);
+    render(
+      <I18nProvider>
+        <RequestsSection day="2026-10-18" today />
+      </I18nProvider>,
+    );
+
+    const rows = (await screen.findAllByRole("listitem")).map((item) => [
+      item.querySelector(".requests-name")?.textContent,
+      within(item).queryAllByRole("button").length > 0,
+    ]);
+    expect(rows).toEqual([
+      ["Lave-linge #1", false], // faite à 10 h
+      ["Lave-linge #2", true], // en cours, 13 h : ses boutons
+      ["Lave-vaisselle", false], // faite, 15 h 04
+      ["Lave-vaisselle", true], // pas encore placée
+    ]);
+  });
+
   it("déclare lancé le cycle d'une demande placée dans le plan du jour", async () => {
     const user = userEvent.setup();
     const placed = { ...OPEN, cycle: "Lave-vaisselle #2" };

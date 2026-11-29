@@ -40,6 +40,9 @@ export interface UserRequest {
   // l'utilisateur l'a déjà déclaré lancé (« C'est lancé »).
   cycle?: string | null;
   declared?: boolean;
+  // Départ de ce cycle dans le plan du jour, en minutes depuis minuit (prévu, ou constaté une
+  // fois lancé) : l'ordre des demandes sous un jour.
+  start_min?: number | null;
   // Jour où la demande tourne (lancement constaté, sinon jour choisi par le calcul) ; aucun :
   // pas encore placée.
   planned_day?: string | null;
@@ -110,6 +113,20 @@ export default function RequestsSection({
   const everyClosed = requests.filter((r) => r.status !== "open");
   const closedThatDay = shownDay === undefined ? [] : everyClosed.filter((r) => r.launched_on === shownDay);
   const closed = shownDay === undefined ? everyClosed : [];
+  // Sous un jour : en cours et closes ensemble, dans l'ordre de la journée (le départ de leur
+  // cycle), comme la tuile « Appareils » — la dernière demande faite venait en tête, les closes
+  // à la suite (constaté le 29/11/2026). Celles qui ne sont pas encore placées viennent après,
+  // dans l'ordre d'avant. Sous Semaine : les demandes en cours, comme avant.
+  const listed =
+    shownDay === undefined
+      ? opened
+      : [...opened, ...closedThatDay]
+          .map((request, index) => ({ request, index }))
+          .sort(
+            (a, b) =>
+              (a.request.start_min ?? Infinity) - (b.request.start_min ?? Infinity) || a.index - b.index,
+          )
+          .map(({ request }) => request);
   const day = (iso: string) =>
     new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(language, {
       weekday: "long",
@@ -172,11 +189,19 @@ export default function RequestsSection({
           />
         </Suspense>
       )}
-      {opened.length + closedThatDay.length === 0 ? (
+      {listed.length === 0 ? (
         <p className="dim">{t(shownDay === undefined ? "requests.none" : "requests.none_day")}</p>
       ) : (
         <ul className="requests-list" aria-label={t("requests.open_list")}>
-          {opened.map((request) => (
+          {listed.map((request) =>
+            request.status !== "open" ? (
+              <li key={request.id}>
+                <span className="requests-name">{cycleName(request)}</span>
+                <span className="requests-state">
+                  {t(request.status === "done" ? "requests.state_done" : "requests.state_cancelled")}
+                </span>
+              </li>
+            ) : (
             <li key={request.id}>
               <span className="requests-name">{cycleName(request)}</span>
               <span className="requests-state">{state(request)}</span>
@@ -212,15 +237,8 @@ export default function RequestsSection({
                   </button>
               </span>
             </li>
-          ))}
-          {closedThatDay.map((request) => (
-            <li key={request.id}>
-              <span className="requests-name">{cycleName(request)}</span>
-              <span className="requests-state">
-                {t(request.status === "done" ? "requests.state_done" : "requests.state_cancelled")}
-              </span>
-            </li>
-          ))}
+            ),
+          )}
         </ul>
       )}
       {closed.length > 0 && (

@@ -245,8 +245,14 @@ def test_an_open_request_says_its_cycle_of_the_day(tmp_path: Path) -> None:
     assert done is not None
     planning: list[dict[str, object]] = [
         {"equipement": "Batterie"},
-        {"equipement": "Sèche-linge", "demande": f"app-{first.id}"},
-        {"equipement": "Sèche-linge", "rang": 2, "demande": f"app-{second.id}"},
+        {"equipement": "Sèche-linge", "heure_debut": 12, "demande": f"app-{first.id}"},
+        {
+            "equipement": "Sèche-linge",
+            "rang": 2,
+            "heure_debut": 15,
+            "debut_min": 904,
+            "demande": f"app-{second.id}",
+        },
     ]
 
     found = {r.id: r for r in user_requests.with_cycles([done, second, other], planning, set())}
@@ -256,6 +262,10 @@ def test_an_open_request_says_its_cycle_of_the_day(tmp_path: Path) -> None:
     # n'est jamais dite déclarée.
     assert (found[first.id].cycle, found[first.id].declared) == ("Sèche-linge", False)
     assert found[other.id].cycle is None  # pas dans le plan du jour
+    # Départ du cycle (à la minute s'il est connu, sinon l'heure du bloc) : l'ordre de « Mes
+    # demandes » sous un jour.
+    starts = [found[request.id].start_min for request in (first, second, other)]
+    assert starts == [720, 904, None]
     said = user_requests.with_cycles([done, second], planning, {"Sèche-linge", "Sèche-linge #2"})
     assert [request.declared for request in said] == [False, True]
 
