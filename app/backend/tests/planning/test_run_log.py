@@ -105,3 +105,45 @@ def test_the_report_gives_the_runs_without_any_device_name() -> None:
     assert set(found["devices"]) == {"WashingMachine_1", "équipement"}
     assert "Lave-linge" not in str(found) and "Ancien appareil" not in str(found)
     assert found["devices"]["WashingMachine_1"]["state"] == "moved"
+
+
+def test_the_report_keeps_the_rank_of_each_cycle() -> None:
+    """28/11/2026 : un jour à deux lessives et deux séchages, les seconds cycles tombaient tous
+    sous « équipement » et s'écrasaient ; le second lave-linge manquait au rapport."""
+    home = HomeModel(
+        devices=[
+            HomeDevice(
+                key="washer", kind=DeviceKind.WASHING_MACHINE, name="Lave-linge", sensors=[]
+            ),
+            HomeDevice(key="dryer", kind=DeviceKind.DRYER, name="Sèche-linge", sensors=[]),
+        ]
+    )
+    cycles = ("Lave-linge", "Lave-linge #2", "Sèche-linge", "Sèche-linge #2")
+    run = {
+        "at": "2026-11-28T08:17:00+00:00",
+        "day": "2026-11-28",
+        "manual": True,
+        "devices": {
+            **{
+                name: {"start_min": 600 + index, "state": "new"}
+                for index, name in enumerate(cycles)
+            },
+            "Ancien appareil": {"start_min": None, "state": "removed"},
+            "Ancien appareil #2": {"start_min": None, "state": "removed"},
+            "Autre appareil": {"start_min": None, "state": "removed"},
+        },
+    }
+
+    found = report._run(run, report.Anonymizer(home))["devices"]
+
+    assert [found[key]["start_min"] for key in list(found)[:4]] == [600, 601, 602, 603]
+    assert list(found) == [
+        "WashingMachine_1",
+        "WashingMachine_1 #2",
+        "Dryer_1",
+        "Dryer_1 #2",
+        "équipement",
+        "équipement #2",
+        "équipement_2",
+    ]
+    assert not any(name in str(found) for name in ("linge", "appareil"))
