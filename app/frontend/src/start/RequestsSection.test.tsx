@@ -114,6 +114,24 @@ describe("RequestsSection", () => {
     expect(names).toEqual(["Lave-linge #2", "Lave-linge #1", "Lave-vaisselle", "Lave-linge"]);
   });
 
+  it("sous un jour, numérote aussi les demandes faites ce jour-là", async () => {
+    // 29/11/2026 : deux lessives faites le même jour se lisaient toutes deux « Lave-linge ».
+    const done = { ...OPEN, device: "washer", status: "done" as const, launched_on: "2026-10-18", closed_at: "2026-10-18T12:00:00Z" };
+    mockApi(DEVICES, [
+      { ...OPEN, id: 3, device: "washer", cycle: "Lave-linge #3" },
+      { ...done, id: 2, cycle: "Lave-linge #2" },
+      { ...done, id: 1, cycle: "Lave-linge" },
+    ]);
+    render(
+      <I18nProvider>
+        <RequestsSection day="2026-10-18" today />
+      </I18nProvider>,
+    );
+
+    const names = (await screen.findAllByRole("listitem")).map((item) => item.querySelector(".requests-name")?.textContent);
+    expect(names).toEqual(["Lave-linge #3", "Lave-linge #2", "Lave-linge #1"]);
+  });
+
   it("déclare lancé le cycle d'une demande placée dans le plan du jour", async () => {
     const user = userEvent.setup();
     const placed = { ...OPEN, cycle: "Lave-vaisselle #2" };

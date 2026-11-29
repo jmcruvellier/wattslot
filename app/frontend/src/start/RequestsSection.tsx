@@ -128,13 +128,12 @@ export default function RequestsSection({
   };
 
   const name = (request: UserRequest) => names.get(request.device) ?? request.device;
-  // Demandes en cours placées dans le plan du jour : le nom de leur cycle, numéroté dès que
-  // l'équipement en a plusieurs — deux « Sèche-linge » sans numéro ne disaient pas lequel
-  // marquer « Fait » (constaté le 28/11/2026).
-  const labels = cycleLabels(
-    load.requests.flatMap((request) => (request.status === "open" && request.cycle ? [request.cycle] : [])),
-  );
-  const openName = (request: UserRequest) => (request.cycle ? labels.get(request.cycle) : undefined) ?? name(request);
+  // Demandes placées dans le plan du jour, en cours ou closes : le nom de leur cycle, numéroté
+  // dès que l'équipement en a plusieurs — deux « Sèche-linge » sans numéro ne disaient pas
+  // lequel marquer « Fait » (constaté le 28/11/2026), ni, une fois faites, laquelle l'était
+  // (29/11/2026).
+  const labels = cycleLabels(load.requests.flatMap((request) => (request.cycle ? [request.cycle] : [])));
+  const cycleName = (request: UserRequest) => (request.cycle ? labels.get(request.cycle) : undefined) ?? name(request);
 
   // Où en est une demande en cours : lancée, déclarée lancée, pas encore calculée ou placée ; sinon rien,
   // sauf l'heure de fin souhaitée si elle en a une. Sous un jour, sa date ne se redit pas (« au
@@ -179,7 +178,7 @@ export default function RequestsSection({
         <ul className="requests-list" aria-label={t("requests.open_list")}>
           {opened.map((request) => (
             <li key={request.id}>
-              <span className="requests-name">{openName(request)}</span>
+              <span className="requests-name">{cycleName(request)}</span>
               <span className="requests-state">{state(request)}</span>
               <span className="requests-actions">
                   {!future && request.cycle && !request.launched_on && !request.declared && !started.includes(request.cycle) && (
@@ -216,7 +215,7 @@ export default function RequestsSection({
           ))}
           {closedThatDay.map((request) => (
             <li key={request.id}>
-              <span className="requests-name">{name(request)}</span>
+              <span className="requests-name">{cycleName(request)}</span>
               <span className="requests-state">
                 {t(request.status === "done" ? "requests.state_done" : "requests.state_cancelled")}
               </span>
