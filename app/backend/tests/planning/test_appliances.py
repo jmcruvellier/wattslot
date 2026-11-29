@@ -233,3 +233,44 @@ def test_rules_follow_v1() -> None:
     assert RULES[DeviceKind.WATER_HEATER].threshold_w == thresholds["chauffe_eau"]
     merges = v1(V1 + "FUSION_COUPURE_CYCLE_MINUTES")
     assert RULES[DeviceKind.DRYER].merge_min == merges["seche_linge"]
+
+
+def test_the_first_load_ends_before_the_machine_is_switched_back_on() -> None:
+    """29/11/2026 : lave-linge fini à 12 h, rallumé à 12 h 15 pour une seconde lessive (quelques
+    secondes au-dessus du seuil), relancé à 12 h 16. La première charge était coupée à la
+    dernière pause, 12 h 15 : elle semblait finir après le départ du sèche-linge qui la suit.
+    Elle finit à son arrêt réel ; la seconde commence à la reprise."""
+    from datetime import UTC, datetime, timedelta
+
+    from wattslot.planning.appliances import activity_segments, split_at
+
+    day = datetime(2026, 11, 29, tzinfo=UTC)
+
+    def at(hour: int, minute: int, second: int = 0) -> datetime:
+        return day + timedelta(hours=hour, minutes=minute, seconds=second)
+
+    power = [
+        (at(10, 0), 400.0),  # première lessive
+        (at(11, 30), 5.0),  # trempage : une pause en plein cycle
+        (at(11, 45), 300.0),  # essorage
+        (at(12, 0), 5.0),  # fin de la première lessive
+        (at(12, 15, 10), 40.0),  # appareil rallumé
+        (at(12, 15, 40), 5.0),
+        (at(12, 16, 20), 2000.0),  # seconde lessive
+        (at(13, 0), 400.0),
+    ]
+    until = at(13, 30)
+    (whole,) = activity_segments(power, until, 15.0, 30)
+
+    first, second = split_at([whole], [at(12, 17)], power, 15.0)
+
+    assert (first.start, first.end) == (at(10, 0), at(12, 0))
+    assert (second.start, second.end) == (at(12, 16, 20), whole.end)
+    # Un essorage de plus de quelques minutes n'est pas un sursaut : la coupure ne remonte pas
+    # jusqu'au trempage.
+    assert first.end != at(11, 30)
+    # Sans sursaut, rien ne change : la dernière pause sépare les deux charges.
+    plain = [point for point in power if point[0] not in (at(12, 15, 10), at(12, 15, 40))]
+    (again,) = activity_segments(plain, until, 15.0, 30)
+    first, second = split_at([again], [at(12, 17)], plain, 15.0)
+    assert (first.end, second.start) == (at(12, 0), at(12, 16, 20))
