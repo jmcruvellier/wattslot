@@ -31,6 +31,7 @@ Observation = tuple[
 ]  # (instant, valeur) : W pour la puissance, kWh pour un compteur
 
 SHORT_GAP_MIN = 5  # coupure courte, toujours fusionnée
+BLIP_MIN = 3  # sursaut entre deux pauses (appareil rallumé) : pas une charge
 PARASITIC_KWH = 0.01  # activité parasite (afficheur, verrouillage, départ différé)
 COUNTER_MARGIN_MIN = 5  # le compteur rapporte sa dernière hausse juste après la puissance
 CYCLE_FRACTION = 0.3
@@ -163,10 +164,15 @@ def _integrated_kwh(points: Sequence[Observation], begin: datetime, end: datetim
 def _pause_before(
     points: Sequence[Observation], low: datetime, moment: datetime, threshold_w: float
 ) -> tuple[datetime, datetime] | None:
-    """Dernière pause (passage sous le seuil, puis reprise) entre ``low`` et ``moment`` :
-    l'instant de l'arrêt et celui de la reprise. Une pause en cours à ``moment`` compte, avec la
-    reprise qui la suit."""
-    found: tuple[datetime, datetime] | None = None
+    """Pause qui sépare deux charges, entre ``low`` et ``moment`` : l'instant où la première
+    s'arrête et celui où la seconde reprend. La reprise est celle de la dernière pause (passage
+    sous le seuil, puis reprise ; une pause en cours à ``moment`` compte, avec la reprise qui la
+    suit). L'arrêt remonte par-dessus les sursauts d'avant : une activité de ``BLIP_MIN``
+    minutes au plus entre deux pauses — l'appareil rallumé pour le recharger — n'est pas la
+    fin de la première charge. Sans cela, un lave-linge fini vers 12 h, rallumé à 12 h 15 et
+    relancé à 12 h 16 était dit en marche jusqu'à 12 h 15, après le départ du sèche-linge qui
+    le suivait (constaté le 29/11/2026)."""
+    pauses: list[tuple[datetime, datetime]] = []
     stopped: datetime | None = None
     for instant, watts in points:
         if instant > moment and stopped is None:
@@ -176,8 +182,17 @@ def _pause_before(
         if watts < threshold_w:
             stopped = stopped or instant
         elif stopped is not None:
-            found, stopped = (stopped, instant), None
-    return found
+            pauses.append((stopped, instant))
+            stopped = None
+    if not pauses:
+        return None
+    stop, resume = pauses[-1]
+    blip = timedelta(minutes=BLIP_MIN)
+    for earlier_stop, earlier_resume in reversed(pauses[:-1]):
+        if stop - earlier_resume > blip:
+            break
+        stop = earlier_stop
+    return stop, resume
 
 
 def split_at(
