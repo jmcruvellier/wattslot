@@ -252,10 +252,12 @@ def test_an_open_request_says_its_cycle_of_the_day(tmp_path: Path) -> None:
     found = {r.id: r for r in user_requests.with_cycles([done, second, other], planning, set())}
 
     assert (found[second.id].cycle, found[second.id].declared) == ("Sèche-linge #2", False)
-    assert found[first.id].cycle is None  # demande close
+    # 29/11/2026 : une demande close garde son cycle (« Mes demandes » la nomme par lui), mais
+    # n'est jamais dite déclarée.
+    assert (found[first.id].cycle, found[first.id].declared) == ("Sèche-linge", False)
     assert found[other.id].cycle is None  # pas dans le plan du jour
-    (said,) = user_requests.with_cycles([second], planning, {"Sèche-linge #2"})
-    assert said.declared
+    said = user_requests.with_cycles([done, second], planning, {"Sèche-linge", "Sèche-linge #2"})
+    assert [request.declared for request in said] == [False, True]
 
 
 def test_an_open_request_says_the_day_it_runs(tmp_path: Path) -> None:

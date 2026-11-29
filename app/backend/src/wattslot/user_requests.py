@@ -123,9 +123,12 @@ def with_cycles(
     planning: Iterable[Mapping[str, object]],
     declared: Set[str],
 ) -> list[UserRequest]:
-    """Demandes ouvertes complétées du cycle qui les porte dans le plan du jour (``planning``,
-    blocs du plan gardé) et de sa déclaration (``declared``, cycles déclarés lancés) : « Mes
-    demandes » propose « C'est lancé » comme « Prochaine action »."""
+    """Demandes complétées du cycle qui les porte dans le plan du jour (``planning``, blocs du
+    plan gardé) et, pour celles en cours, de sa déclaration (``declared``, cycles déclarés
+    lancés) : « Mes demandes » propose « C'est lancé » comme « Prochaine action ». Une demande
+    close garde son cycle tant que son bloc est dans le plan : « Mes demandes » la nomme par
+    lui, deux lessives faites le même jour se lisaient toutes deux « Lave-linge » (constaté le
+    29/11/2026)."""
     cycles: dict[str, str] = {}
     for item in planning:
         name, rank, uid = item.get("equipement"), item.get("rang"), item.get("demande")
@@ -133,9 +136,10 @@ def with_cycles(
             cycles[uid] = ident(name, rank if isinstance(rank, int) else None)
     found = []
     for request in requests:
-        cycle = cycles.get(f"{UID_PREFIX}{request.id}") if request.status == Status.OPEN else None
+        cycle = cycles.get(f"{UID_PREFIX}{request.id}")
         if cycle is not None:
-            request = request.model_copy(update={"cycle": cycle, "declared": cycle in declared})
+            said = request.status == Status.OPEN and cycle in declared
+            request = request.model_copy(update={"cycle": cycle, "declared": said})
         found.append(request)
     return found
 
