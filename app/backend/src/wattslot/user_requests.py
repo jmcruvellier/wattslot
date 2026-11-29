@@ -57,6 +57,9 @@ class UserRequest(BaseModel):
     # l'utilisateur l'a déclaré lancé (« C'est lancé »). Remplis par ``with_cycles``.
     cycle: str | None = None
     declared: bool = False
+    # Départ de ce cycle dans le plan du jour, en minutes depuis minuit : l'heure prévue, ou
+    # celle de son lancement une fois reconnu. « Mes demandes » trie le jour dessus.
+    start_min: int | None = None
     # Jour où la demande tourne : celui de son lancement constaté, sinon celui où le calcul la
     # place ; aucun : pas encore placée. « Mes demandes » la montre sous ce jour (``with_days``).
     planned_day: date | None = None
@@ -129,17 +132,22 @@ def with_cycles(
     close garde son cycle tant que son bloc est dans le plan : « Mes demandes » la nomme par
     lui, deux lessives faites le même jour se lisaient toutes deux « Lave-linge » (constaté le
     29/11/2026)."""
-    cycles: dict[str, str] = {}
+    cycles: dict[str, tuple[str, int | None]] = {}
     for item in planning:
         name, rank, uid = item.get("equipement"), item.get("rang"), item.get("demande")
         if isinstance(name, str) and isinstance(uid, str):
-            cycles[uid] = ident(name, rank if isinstance(rank, int) else None)
+            start, hour = item.get("debut_min"), item.get("heure_debut")
+            if not isinstance(start, int):
+                start = hour * 60 if isinstance(hour, int) else None
+            cycles[uid] = (ident(name, rank if isinstance(rank, int) else None), start)
     found = []
     for request in requests:
-        cycle = cycles.get(f"{UID_PREFIX}{request.id}")
+        cycle, start = cycles.get(f"{UID_PREFIX}{request.id}", (None, None))
         if cycle is not None:
             said = request.status == Status.OPEN and cycle in declared
-            request = request.model_copy(update={"cycle": cycle, "declared": said})
+            request = request.model_copy(
+                update={"cycle": cycle, "declared": said, "start_min": start}
+            )
         found.append(request)
     return found
 
