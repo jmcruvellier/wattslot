@@ -744,6 +744,18 @@ def test_requests_list_like_my_requests(api: TestClient) -> None:
     assert found["device"] == "Lave-vaisselle" and "status" not in found
     assert found["latest_date"] == "Samedi 31 Janvier 2099" and "launched_on" not in found
     assert found["asked_on"] == "aujourd'hui"  # en mots
+    assert "control" not in _call(api, "get_requests")  # aucun démarrage cité : rien à préciser
+
+    # Démarrage constaté par un calcul : ce n'est pas WattSlot qui a lancé l'appareil.
+    database = api.app.state.database  # type: ignore[attr-defined]
+    with database:
+        database.execute("UPDATE requests SET launched_on = '2099-01-30'")
+    started = _call(api, "get_requests")
+    assert started["open"][0]["launched_on"] == "Vendredi 30 Janvier 2099"
+    assert started["control"]["commanded_by_wattslot"] is False
+    assert started["control"]["note"].startswith("WattSlot recommande seulement")
+    with database:
+        database.execute("UPDATE requests SET launched_on = NULL")
 
     (opened,) = api.get("/api/requests").json()
     assert api.delete(f"/api/requests/{opened['id']}").status_code < 300

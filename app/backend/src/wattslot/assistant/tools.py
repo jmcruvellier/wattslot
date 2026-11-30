@@ -1115,9 +1115,14 @@ def get_requests(state: Any) -> dict[str, Any]:
 
     opened = [described(r) for r in found if r.status is user_requests.Status.OPEN]
     closed = [described(r) for r in found if r.status is not user_requests.Status.OPEN]
+    # Une demande au démarrage constaté se lisait « commandée par WattSlot » (« oui, WattSlot a
+    # déjà commandé le chauffe-eau plusieurs fois ») : le mode de commande est dit ici aussi,
+    # seulement quand un démarrage est cité.
+    started = next((r.device for r in found if r.launched_on), None)
     return {
         "open": opened or texts["assistant.no_open_request"],
         **({"closed_this_week": closed} if closed else {}),
+        **({"control": _control(state, names.get(started, started))} if started else {}),
     }
 
 
