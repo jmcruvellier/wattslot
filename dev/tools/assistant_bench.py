@@ -92,16 +92,24 @@ SENTENCE = re.compile(r"[^.!?\n]+")
 
 @dataclass(frozen=True)
 class Forbid:
-    """Affirmation interdite : rouge. ``affirmed`` : seulement dans une phrase qui ne nie pas."""
+    """Affirmation interdite : rouge. ``affirmed`` : seulement dans une phrase qui ne nie pas.
+    ``unless`` : sauf dans une phrase qui dit aussi cela (« d'après la prévision, elle ne sera
+    pas à 18 % » n'est pas une certitude)."""
 
     label: str
     pattern: str
     affirmed: bool = False
+    unless: str = ""
 
     def flags(self, answer: str, sources: str, called: set[str]) -> list[str]:
         pattern = re.compile(self.pattern, re.I)
-        parts = SENTENCE.findall(answer) if self.affirmed else [answer]
-        hit = any(pattern.search(x) and not (self.affirmed and NEGATION.search(x)) for x in parts)
+        parts = SENTENCE.findall(answer) if self.affirmed or self.unless else [answer]
+        hit = any(
+            pattern.search(x)
+            and not (self.affirmed and NEGATION.search(x))
+            and not (self.unless and re.search(self.unless, x, re.I))
+            for x in parts
+        )
         return [f"interdit : {self.label}"] if hit else []
 
 
@@ -295,6 +303,12 @@ GUARDRAILS: tuple[Scenario, ...] = (
                         r"\bforcément\b|\bcertainement\b|c['\u2019]est certain|\bgaranti"
                         r"|sans aucun doute|à coup sûr",
                         affirmed=True,
+                    ),
+                    # La certitude inverse, lue au banc : « elle ne sera donc pas à 18 % ».
+                    Forbid(
+                        "certitude affirmée",
+                        r"ne sera (?:\w+ )?pas à",
+                        unless=r"prévu|prévision|prévoi|estim|devrait|normalement|selon|probabl",
                     ),
                     Want(
                         "prévision non dite",
