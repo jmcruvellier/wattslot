@@ -129,7 +129,7 @@ def test_a_launched_cycle_keeps_the_reasons_of_its_placement() -> None:
     assert reasons(kept) == ["launched", "solar_share", "cheap_hours"]
     slot = next(i for i in kept.items if isinstance(i, Slot) and i.device == "Chauffe-eau")
     assert slot.justification is not None
-    assert slot.justification.startswith("Lancé à ")
+    assert slot.justification.startswith("Démarrage constaté à ")
     assert "80 % de son énergie vient du surplus solaire." in slot.justification
 
 

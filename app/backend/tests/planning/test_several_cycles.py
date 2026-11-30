@@ -145,7 +145,7 @@ def heater_done_then_asked_again() -> tuple[PlanningInput, Slot]:
     plan ; il est redemandé pour aujourd'hui."""
     data = from_v1(load(state_named("today_h12_water_heater"))[0])
     done = slots(plan_day(from_input(data)).day, HEATER)[0]
-    assert done.justification is not None and done.justification.startswith("Lancé à ")
+    assert done.justification is not None and done.justification.startswith("Démarrage constaté à ")
     first = next(t for t in data.due_tasks if t.name == HEATER)
     assert done.request == first.uid
     again = replace(first, uid="again")

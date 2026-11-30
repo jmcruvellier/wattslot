@@ -40,7 +40,7 @@ def heater(day: Plan) -> Slot | None:
 
 def test_a_launched_cycle_stays_in_the_plan_once_its_task_is_closed() -> None:
     data, slot = launched_heater()
-    assert slot.justification is not None and slot.justification.startswith("Lancé à ")
+    assert slot.justification is not None and slot.justification.startswith("Démarrage constaté à ")
     closed = replace(
         data,
         due_tasks=tuple(t for t in data.due_tasks if t.name != HEATER),
