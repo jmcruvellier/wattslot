@@ -29,9 +29,11 @@ from wattslot.assistant.tools import (
     _next_action,
     _power_now,
     _price_ranges,
+    _status_text,
     _summary,
     _when,
     clock,
+    control_mode,
     day_of,
     find_name,
     get_current_status,
@@ -260,12 +262,34 @@ def test_explain_device_finds_it_without_accents_or_dashes(api: TestClient) -> N
     assert found["device"] == "Sèche-linge"
     assert found["planned"][0]["start"] == "12:10"
     assert found["status"].endswith(".") and "_" not in found["status"]  # une phrase, pas un code
+    # Qui lance l'appareil, en toutes lettres : un démarrage constaté ne le dit pas.
+    assert found["control"] == {
+        "commanded_by_wattslot": False,
+        "note": "WattSlot recommande seulement : il ne lance pas l'appareil lui-même.",
+    }
     # « Et l'autre appareil ? » : les autres appareils du jour, ici le lave-linge.
     others = [o["device"] for o in found["other_appliances_this_day"]]
     assert "Lave-linge" in others and "Sèche-linge" not in others
     unknown = _call(api, "explain_device", {"device": "voiture"})
     assert unknown["error"] == "unknown_device" and "ask the user" in unknown["hint"]
     assert "Lave-linge" in [o["device"] for o in unknown["appliances_this_day"]]
+    assert "control" not in unknown
+
+
+def test_a_seen_start_is_not_told_as_an_order_from_wattslot() -> None:
+    """« Lancé à l'heure prévue » se lisait « lancé par WattSlot » : l'état d'un cycle dit ce qui
+    a été constaté, dans les six langues, et le mode de commande a sa phrase."""
+    assert _status_text("shifted", 0, "fr") == "Démarrage constaté à l'heure prévue."
+    assert _status_text("shifted", 12, "fr") == "Démarrage constaté 12 min plus tard que prévu."
+    assert _status_text("shifted", -5, "en") == "Start seen 5 min earlier than planned."
+    assert _status_text("planned", None, "fr") == "Prévu, pas encore démarré."
+    assert "lancé" not in " ".join(
+        text.lower() for key, text in catalog("fr").items() if key.startswith("assistant.status.")
+    )
+    mode = control_mode(None, "Lave-linge")
+    assert mode == "recommendation_only"
+    for lang in LANGUAGES:
+        assert "WattSlot" in catalog(lang)[f"assistant.control.{mode}"]
 
 
 def test_energy_forecast_home_status_and_problems(api: TestClient) -> None:
@@ -661,6 +685,7 @@ def test_an_appliance_of_the_home_not_planned_this_day(tmp_path: Path) -> None:
     }
     # Dans la langue réglée et sans nom d'outil : les modèles recopiaient « request_device ».
     assert washer["reason"].startswith("Pas prévu ce jour-là")
+    assert washer["control"]["commanded_by_wattslot"] is False and "control" not in unknown
     assert washer["hint"].startswith("Il peut être demandé") and "_" not in washer["hint"]
     assert "scheduled" not in dishwasher and "next_planned" not in dishwasher
     # Appareil inconnu (« l'autre appareil ») : ceux qui tournent ce jour-là, sans la batterie.
@@ -719,6 +744,18 @@ def test_requests_list_like_my_requests(api: TestClient) -> None:
     assert found["device"] == "Lave-vaisselle" and "status" not in found
     assert found["latest_date"] == "Samedi 31 Janvier 2099" and "launched_on" not in found
     assert found["asked_on"] == "aujourd'hui"  # en mots
+    assert "control" not in _call(api, "get_requests")  # aucun démarrage cité : rien à préciser
+
+    # Démarrage constaté par un calcul : ce n'est pas WattSlot qui a lancé l'appareil.
+    database = api.app.state.database  # type: ignore[attr-defined]
+    with database:
+        database.execute("UPDATE requests SET launched_on = '2099-01-30'")
+    started = _call(api, "get_requests")
+    assert started["open"][0]["launched_on"] == "Vendredi 30 Janvier 2099"
+    assert started["control"]["commanded_by_wattslot"] is False
+    assert started["control"]["note"].startswith("WattSlot recommande seulement")
+    with database:
+        database.execute("UPDATE requests SET launched_on = NULL")
 
     (opened,) = api.get("/api/requests").json()
     assert api.delete(f"/api/requests/{opened['id']}").status_code < 300

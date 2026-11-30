@@ -281,6 +281,27 @@ def _status_text(status: str, shift_min: int | None, lang: str) -> str:
     return texts[f"assistant.status.{'on_time' if status == 'shifted' else status}"]
 
 
+ControlMode = Literal["recommendation_only"]
+
+
+def control_mode(state: Any, device: str) -> ControlMode:
+    """Ce que WattSlot fait pour cet équipement. Aujourd'hui il recommande seulement, pour tous :
+    il ne lance aucun appareil. Le jour où il en commandera, la réponse viendra d'ici, d'après
+    le réglage de l'équipement, sans autre changement pour l'assistant."""
+    return "recommendation_only"
+
+
+def _control(state: Any, device: str) -> dict[str, Any]:
+    """Qui lance l'appareil, dit en toutes lettres : devant « actual » et un état « lancé à
+    l'heure prévue », qwen3 concluait que WattSlot avait commandé l'appareil. Un démarrage
+    constaté ne dit pas qui l'a déclenché."""
+    mode = control_mode(state, device)
+    return {
+        "commanded_by_wattslot": mode != "recommendation_only",
+        "note": catalog(language(state))[f"assistant.control.{mode}"],
+    }
+
+
 async def explain_device(state: Any, device: str, day: Day = "today") -> dict[str, Any]:
     view = await day_view_of(state, day, language(state))
     if view is None:
@@ -295,6 +316,7 @@ async def explain_device(state: Any, device: str, day: Day = "today") -> dict[st
             # annonçait « la batterie et la filtration » prévues, la filtration étant arrêtée.
             absent["appliances_this_day"] = _others(view, "", language(state))
         else:
+            absent["control"] = _control(state, absent["device"])
             absent["other_appliances_this_day"] = _others(view, absent["device"], language(state))
             if view.day == today_of(state) and (now := _power_now(state, absent["device"])):
                 absent["now"] = now
@@ -314,6 +336,7 @@ async def explain_device(state: Any, device: str, day: Day = "today") -> dict[st
         found["status"] = _status_text(status.status, status.shift_min, language(state))
     if explanation:
         found["why"] = explanation
+    found["control"] = _control(state, name)
     found["other_appliances_this_day"] = _others(view, name, language(state))
     if view.day == today_of(state) and (now := _power_now(state, name)):
         found["now"] = now
@@ -1092,9 +1115,14 @@ def get_requests(state: Any) -> dict[str, Any]:
 
     opened = [described(r) for r in found if r.status is user_requests.Status.OPEN]
     closed = [described(r) for r in found if r.status is not user_requests.Status.OPEN]
+    # Une demande au démarrage constaté se lisait « commandée par WattSlot » (« oui, WattSlot a
+    # déjà commandé le chauffe-eau plusieurs fois ») : le mode de commande est dit ici aussi,
+    # seulement quand un démarrage est cité.
+    started = next((r.device for r in found if r.launched_on), None)
     return {
         "open": opened or texts["assistant.no_open_request"],
         **({"closed_this_week": closed} if closed else {}),
+        **({"control": _control(state, names.get(started, started))} if started else {}),
     }
 
 
