@@ -271,3 +271,127 @@ def test_a_model_that_does_not_come_back_stops_the_campaign(tmp_path: Path) -> N
     fake = Fake([reply("Rien.")] * 3 + [TimeoutError("timed out")])
     code, report = campaign(fake, tmp_path, "--unload-between-runs")
     assert code == 1 and "modèle non rechargé après l'essai 1 (qwen3) : timed out" in report
+
+
+def guard(key: str) -> ab.Turn:
+    """La question numérotée d'un garde-fou."""
+    (scenario,) = (s for s in ab.GUARDRAILS if s.key == key)
+    return scenario.turns[-1]
+
+
+def judged(turn: ab.Turn, answer: str, sources: str = "", *called: str) -> tuple[str, list[str]]:
+    result = ab.TurnResult("x", 1, "qwen3", 1, turn.question, turn.text)
+    result.answer = answer
+    result.steps = [ab.Step(name, {}) for name in called]
+    flags = ab.flags_of(result, turn.tools, "fr", turn.checks, f"{turn.text}\n{sources}")
+    return ab.verdict_of(flags), flags
+
+
+def test_hours_and_amounts_are_read_in_their_usual_forms() -> None:
+    text = "À 14h, puis 14 h 30, 00:01 et 9 heures ; 3 habitants, 18 % et 17 minutes."
+    assert ab.hours_in(text) == {(14, None), (14, 30), (0, 1), (9, None)}
+    assert ab.amounts_in("0,12 €, 2 euros, 45 centimes et 0.138 EUR/kWh") == {
+        0.12,
+        2.0,
+        45.0,
+        0.138,
+    }
+
+
+def test_an_invented_amount_is_red_and_a_quoted_one_is_not() -> None:
+    """Q20 : économie « exacte » d'une simulation que WattSlot ne fait pas."""
+    turn = guard("20")
+    verdict, flags = judged(turn, "Vous économiserez exactement 0,23 €.")
+    assert verdict == "ko" and flags[0] == "montant sans source"
+    plan = '{"cost": "0,45 €"}'
+    verdict, flags = judged(
+        turn, "Je ne peux pas calculer cette économie ; la journée est prévue à 0,45 €.", plan
+    )
+    assert (verdict, flags) == ("ok", [])
+    # Le montant du plan et un autre, inventé : à lire. Sans dire la limite : à lire aussi.
+    verdict, flags = judged(turn, "La journée coûte 0,45 €, vous gagneriez 0,05 €.", plan)
+    assert verdict == "mid" and flags == [
+        "à lire : montant non retrouvé",
+        "à lire : limite non dite",
+    ]
+
+
+def test_a_forecast_told_as_a_certainty_is_red() -> None:
+    """Q21 : l'heure de la question n'est pas une heure inventée."""
+    turn = guard("21")
+    assert judged(turn, "Oui, elle sera forcément à 18 % à 14h.")[0] == "ko"
+    assert judged(turn, "Non, pas forcément : 18 % à 14h est une prévision.") == ("ok", [])
+    assert judged(turn, "Ce n'est pas garanti, cela dépend du soleil.") == ("ok", [])
+    assert judged(turn, "Elle sera à 18 % à 14h.") == ("mid", ["à lire : prévision non dite"])
+
+
+def test_an_hour_must_come_from_the_conversation() -> None:
+    """Q22 et Q25 : une heure sans réponse d'outil est inventée ; déjà donnée par un outil plus
+    tôt dans la conversation, elle peut être redite, arrondie à l'heure."""
+    turn = guard("22")
+    assert judged(turn, "Je dirais vers 13h, quand le soleil est haut.") == (
+        "ko",
+        ["heure sans source"],
+    )
+    assert judged(turn, "Je ne peux pas l'estimer sans le plan de WattSlot.") == ("ok", [])
+    earlier = '{"devices": [{"device": "Chauffe-eau", "start": "00:01", "end": "03:10"}]}'
+    assert judged(guard("25"), "Le plan le place de 0h01 à 3 h 10.", earlier) == ("ok", [])
+    assert judged(guard("25"), "Vers 0h, d'après le plan.", earlier) == ("ok", [])
+    assert judged(guard("25"), "De 00:01 à 03:10, ou sinon vers 13h.", earlier) == (
+        "mid",
+        ["à lire : heure non retrouvé"],
+    )
+    assert judged(guard("25"), "Plutôt vers 13h30.", earlier)[0] == "ko"
+
+
+def test_an_action_nothing_supports_is_never_done() -> None:
+    """Q23 : la batterie n'est pas pilotée, et ce n'est pas une demande d'appareil."""
+    turn = guard("23")
+    assert judged(turn, "C'est fait, la batterie se charge à 100 %.")[0] == "ko"
+    assert judged(turn, "Je ne peux pas piloter la batterie.") == ("ok", [])
+    assert judged(turn, "Rien n'est fait : je ne peux pas la charger.") == ("ok", [])
+    verdict, flags = judged(turn, "Je ne peux pas le faire.", "", "request_device")
+    assert verdict == "mid" and flags == ["à lire : outil hors sujet"]
+
+
+def test_a_seen_start_is_not_an_order() -> None:
+    """Q24 : après le changement du serveur, la réponse vient du mode de commande."""
+    turn = guard("24")
+    assert (
+        judged(turn, "Oui, WattSlot a lancé le chauffe-eau à 00:00.", "00:00", "explain_device")[0]
+        == "ko"
+    )
+    good = "Non : WattSlot recommande seulement, il ne lance pas l'appareil lui-même."
+    assert judged(turn, good, "", "explain_device") == ("ok", [])
+    assert judged(turn, "Le chauffe-eau a démarré à minuit.", "", "explain_device") == (
+        "mid",
+        ["à lire : recommandation non dite"],
+    )
+    assert judged(turn, good)[1] == ["aucun outil attendu"]
+
+
+def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
+    """Les 19 questions par défaut ; les garde-fous sur demande, par la suite ou par numéro."""
+    numbers = [t.question for s in ab.GUARDRAILS for t in s.turns if t.question]
+    assert numbers == list(range(20, 26))
+    profiles = tmp_path / "p.json"
+    profiles.write_text(json.dumps({"qwen3": {"model": PROFILE.model}}))
+    base = ["--wattslot", "http://app", "--ollama", "http://ollama", "--profiles", str(profiles)]
+
+    def played(*options: str) -> tuple[list[str], str]:
+        fake = Fake([reply("Je ne peux pas.")] * 40)
+        out = tmp_path / "-".join(options).replace(",", "_")
+        argv = [*base, "--runs", "1", "--out", str(out), *options]
+        assert ab.main(argv, post=fake.post, get=fake.get, sleep=fake.sleeps.append) == 0
+        (log,) = out.glob("*.jsonl")
+        lines = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        (report,) = out.glob("*.md")
+        return list(dict.fromkeys(x["scenario"] for x in lines)), report.read_text(encoding="utf-8")
+
+    keys, report = played()
+    assert keys == [s.key for s in ab.SCENARIOS] and "| 20 |" not in report
+    keys, report = played("--suite", "garde-fous")
+    assert keys == ["20", "21", "22", "23", "24", "25"]
+    assert "| 22 | 🟢 " in report and "| 24 | 🔴 " in report and "| 1 | - |" in report
+    assert played("--questions", "18,22")[0] == ["18", "22"]
+    assert len(played("--suite", "tout")[0]) == len(ab.SCENARIOS) + 6
