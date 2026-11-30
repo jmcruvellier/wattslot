@@ -742,7 +742,7 @@ def test_requests_list_like_my_requests(api: TestClient) -> None:
     _request(api, {"device": "lave vaisselle", "latest_date": "2099-01-31"})
     (found,) = _call(api, "get_requests")["open"]
     assert found["device"] == "Lave-vaisselle" and "status" not in found
-    assert found["latest_date"] == "Samedi 31 Janvier 2099" and "start_seen_on" not in found
+    assert found["latest_date"] == "Samedi 31 Janvier 2099" and "launched_on" not in found
     assert found["asked_on"] == "aujourd'hui"  # en mots
 
     (opened,) = api.get("/api/requests").json()

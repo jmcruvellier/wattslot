@@ -1110,9 +1110,7 @@ def get_requests(state: Any) -> dict[str, Any]:
                 if r.finish_hour is not None
                 else {}
             ),
-            # Un démarrage constaté par un calcul, pas un ordre de WattSlot : « launched_on »
-            # se lisait « lancée par WattSlot ».
-            **({"start_seen_on": _when(r.launched_on, today, lang)} if r.launched_on else {}),
+            **({"launched_on": _when(r.launched_on, today, lang)} if r.launched_on else {}),
         }
 
     opened = [described(r) for r in found if r.status is user_requests.Status.OPEN]
