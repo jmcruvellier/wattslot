@@ -9,7 +9,7 @@
   "reason.cheap_hours": "Op de goedkoopste uren ({price}).",
   "reason.after": "Begint na het einde van {device}, op dezelfde dag.",
   "reason.constraints": "Tijdsbeperkingen nageleefd: {constraints}.",
-  "reason.launched": "Gestart om {time}: tijdvak afgestemd op de werkelijke start.",
+  "reason.launched": "Start gezien om {time}: tijdvak afgestemd op de werkelijke start.",
   "reason.deadline": "{energy_kwh} kWh te leveren vóór {hour} uur.",
   "reason.finish_before": "Klaar vóór {hour} uur, zoals gevraagd.",
   "reason.finish_late": "Zo vroeg mogelijk ingepland: hij kan niet klaar zijn vóór {hour} uur, zoals gevraagd.",

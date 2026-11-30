@@ -9,7 +9,7 @@
   "reason.cheap_hours": "Nelle ore più economiche ({price}).",
   "reason.after": "Inizia dopo la fine di {device}, lo stesso giorno.",
   "reason.constraints": "Vincoli orari rispettati: {constraints}.",
-  "reason.launched": "Avviato alle {time}: fascia allineata all'avvio reale.",
+  "reason.launched": "Avvio rilevato alle {time}: fascia allineata all'avvio reale.",
   "reason.deadline": "{energy_kwh} kWh da fornire entro le {hour}.",
   "reason.finish_before": "Finito entro le {hour}, come richiesto.",
   "reason.finish_late": "Programmato il prima possibile: non può finire entro le {hour}, come richiesto.",

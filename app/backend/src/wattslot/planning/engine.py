@@ -903,8 +903,8 @@ def day_plan(problem: Problem, plan: Plan, run: BatteryRun) -> DayPlan:
                 end_hour=launched.end_hour,
                 start_min=start_min,
                 end_min=launched.end_min,
-                justification=f"Lancé à {launched.start:%Hh%M}, créneau calé sur le "
-                "démarrage réel.",
+                justification=f"Démarrage constaté à {launched.start:%Hh%M}, créneau calé "
+                "sur ce démarrage réel.",
             )
         )
     by_key = {task.key: task for task in problem.tasks}
