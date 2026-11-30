@@ -27,6 +27,89 @@ In Home Assistant: **Settings › Devices & services › Add integration › Mod
 
 When WattSlot is updated with new tools, copy the prompt again and replace the one in the agent: an old prompt does not mention them.
 
+## With Open WebUI
+
+[Open WebUI](https://openwebui.com) can use WattSlot's MCP server directly, without going through Assist. Each piece has its own role; keeping them apart is what keeps a small local model reliable:
+
+| Piece | Its role | What you put in it |
+|---|---|---|
+| **System prompt** of the model | which tool answers which question, and the rules that never bend | the advised prompt, as it is |
+| **WattSlot's MCP server**, as a tool | everything that changes: plan, prices, battery, measurements, requests | nothing to write |
+| **Skill** (optional) | how to explain an answer | a few short lines |
+| **Knowledge** (optional) | what WattSlot is: concepts that do not change | a documentary page |
+
+1. In Open WebUI's administration, add WattSlot's MCP server as a tool server (MCP, streamable HTTP, no sign-in), with the address copied from **Settings › Voice assistant**.
+2. Create a model on top of a base model that can **call tools**, paste the advised prompt as its system prompt, and attach the WattSlot tool server to it.
+3. Optionally, attach a skill and a knowledge base (below).
+
+### A skill for explanations
+
+A skill adds guardrails on *how* to explain; it does not repeat which tool to call, which is the prompt's job. Write it in the language your assistant answers in. An example:
+
+```markdown
+---
+name: wattslot-energy-advisor
+description: Improves the explanation of WattSlot's recommendations and avoids conclusions the data does not confirm.
+---
+
+# WattSlot Energy Advisor
+
+To explain a WattSlot recommendation:
+
+- use only the reasons confirmed by the returned data;
+- do not invent a cause from a situation that merely looks logical;
+- tell apart a measurement, a forecast and a recommendation;
+- never present a forecast as a certainty;
+- if a piece of information is not available, say so without inventing a value;
+- never say an action was carried out when no tool confirms it.
+
+Answer in a short, natural and concrete way.
+```
+
+### A knowledge base for concepts
+
+A knowledge base answers *“What is WattSlot?”*, not *“What is planned today?”*. Two rules:
+
+- **Facts, not instructions.** A page that tells the model what to do (*“the assistant must look up the tariff”*) made a small model name the tool in its answer instead of calling it. Describe WattSlot; do not address the model.
+- **Nothing that changes.** No price, no battery level, no plan of the day, no request: those come from the MCP server, which is the only source for the state of your home.
+
+<details>
+<summary>An example page: “How WattSlot works”</summary>
+
+```markdown
+# How WattSlot works
+
+WattSlot is an energy planning app for Home Assistant.
+
+## Purpose
+
+WattSlot looks for the best time slots to use the appliances of the home, from the energy data available. Depending on the configuration, the computation can take into account the solar production forecast, the price of electricity and its time ranges, the home battery, the time and energy constraints of the appliances, and the other planned loads.
+
+## Planning
+
+The plan is computed by WattSlot. It holds the recommended time slots of the appliances, and information about the battery. The forecasts it relies on can change during the day.
+
+## Recommendation and control
+
+A WattSlot recommendation describes a suggested time slot. It does not mean the appliance was physically started: WattSlot recommends, and the person, or an automation of theirs, starts the appliance.
+
+## Data
+
+Some data is rather stable: the configuration of the appliances, their constraints, the principles of the optimisation. Other data changes over time: the plan of the day, the state of the battery, the measured consumption, the solar production seen or forecast, the price of electricity, the requests in progress.
+```
+
+</details>
+
+### With a small local model, less text works better
+
+These choices come from repeated runs of the same questions with a 4-billion-parameter model on a small machine:
+
+- A longer, more explicit tool description made the model stop calling the tool and invent prices instead.
+- Adding the text of a skill at the end of the system prompt is not the same as a real skill, and degraded the choice of tools.
+- Questions that mix the knowledge base and the state of the home remain hard for such a model; more prompt text did not help.
+
+Change one thing at a time, and ask the same question several times before you conclude: these models do not always answer the same way.
+
 ## Example questions
 
 In standalone mode, chatting with Home Assistant's agents is off by default (`WATTSLOT_HOME_ASSISTANT_CHAT`, see [Installation](installation.md)); Open WebUI models stay available.
@@ -44,7 +127,7 @@ The conversation card of the **Assistant** screen suggests questions, by theme, 
 
 - **It reads**: the plan of a day, its cost and its explanations, the week, the measurements, the forecast, the tariff, your requests, your home and its problems. With several batteries, it knows the charge and the reserve of each one; in a three-phase home, the phase of each placed appliance and of each battery, what your meter counts and the limit of each phase.
 - **It does one thing on its own**: file a request (*“Run the dishwasher at the best time before tomorrow evening”*), after confirming it with you. WattSlot enforces it: the first call only returns the question to ask you, and the request is filed only when the assistant calls again to confirm, within ten minutes of that question. If the appliance already has a pending request, the question says so and the new request adds one more cycle for it.
-- **It never** starts a computation, changes a setting or controls a device.
+- **It never** starts a computation, changes a setting or controls a device. When it says an appliance started, it is a start WattSlot has seen, not one it ordered: asked whether WattSlot started the appliance, it answers that WattSlot only recommends.
 
 ## Tips
 

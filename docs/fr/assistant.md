@@ -27,6 +27,89 @@ Dans Home Assistant : **Paramètres › Appareils et services › Ajouter une in
 
 Quand une mise à jour de WattSlot apporte de nouveaux outils, copiez à nouveau le prompt et remplacez celui de l'agent : un ancien prompt ne les cite pas.
 
+## Avec Open WebUI
+
+[Open WebUI](https://openwebui.com) peut utiliser directement le serveur MCP de WattSlot, sans passer par l'Assist. Chaque élément a son rôle ; les garder séparés, c'est ce qui garde fiable un petit modèle local :
+
+| Élément | Son rôle | Ce que vous y mettez |
+|---|---|---|
+| **Prompt système** du modèle | quel outil répond à quelle question, et les règles qui ne se discutent pas | le prompt conseillé, tel quel |
+| **Serveur MCP de WattSlot**, comme outil | tout ce qui change : plan, prix, batterie, mesures, demandes | rien à écrire |
+| **Skill** (facultatif) | la manière d'expliquer une réponse | quelques lignes courtes |
+| **Base de connaissances** (facultatif) | ce qu'est WattSlot : des notions qui ne changent pas | une page documentaire |
+
+1. Dans l'administration d'Open WebUI, ajoutez le serveur MCP de WattSlot comme serveur d'outils (MCP, HTTP « streamable », sans connexion), avec l'adresse copiée depuis **Réglages › Assistant vocal**.
+2. Créez un modèle à partir d'un modèle de base qui sait **appeler des outils**, collez le prompt conseillé comme prompt système, et attachez-lui le serveur d'outils de WattSlot.
+3. Si vous le souhaitez, attachez un skill et une base de connaissances (ci-dessous).
+
+### Un skill pour les explications
+
+Un skill ajoute des garde-fous sur la *manière* d'expliquer ; il ne redit pas quel outil appeler, c'est le rôle du prompt. Écrivez-le dans la langue de réponse de votre assistant. Un exemple :
+
+```markdown
+---
+name: wattslot-energy-advisor
+description: Améliore l'explication des recommandations WattSlot et évite les conclusions non confirmées par les données.
+---
+
+# WattSlot Energy Advisor
+
+Pour expliquer une recommandation WattSlot :
+
+- utiliser uniquement les raisons confirmées par les données retournées ;
+- ne pas inventer de causalité à partir d'une situation qui semble logique ;
+- distinguer clairement mesure réelle, prévision et recommandation ;
+- ne jamais présenter une prévision comme une certitude ;
+- si une information demandée n'est pas disponible, le dire sans inventer de valeur ;
+- ne jamais affirmer qu'une action a été exécutée si aucun outil ne le confirme.
+
+Répondre de manière courte, naturelle et concrète.
+```
+
+### Une base de connaissances pour les notions
+
+Une base de connaissances répond à *« Qu'est-ce que WattSlot ? »*, pas à *« Qu'est-ce qui est prévu aujourd'hui ? »*. Deux règles :
+
+- **Des faits, pas des consignes.** Une page qui dit au modèle quoi faire (*« l'assistant doit consulter le tarif »*) a conduit un petit modèle à citer l'outil dans sa réponse au lieu de l'appeler. Décrivez WattSlot ; ne vous adressez pas au modèle.
+- **Rien de ce qui change.** Ni prix, ni niveau de batterie, ni plan du jour, ni demande : tout cela vient du serveur MCP, seule source pour l'état de votre maison.
+
+<details>
+<summary>Un exemple de page : « Comment fonctionne WattSlot »</summary>
+
+```markdown
+# Comment fonctionne WattSlot
+
+WattSlot est une application de planification énergétique pour Home Assistant.
+
+## Objectif
+
+WattSlot recherche les meilleurs créneaux pour utiliser les équipements de la maison, à partir des données énergétiques disponibles. Selon la configuration, le calcul peut tenir compte de la production solaire prévue, du prix de l'électricité et de ses plages, de la batterie domestique, des contraintes d'horaire et d'énergie des équipements, et des autres consommations planifiées.
+
+## Planification
+
+Le plan est calculé par WattSlot. Il contient les créneaux recommandés des équipements, et des informations sur la batterie. Les prévisions sur lesquelles il s'appuie peuvent évoluer au cours de la journée.
+
+## Recommandation et commande
+
+Une recommandation de WattSlot décrit un créneau proposé. Elle ne veut pas dire que l'équipement a été physiquement démarré : WattSlot recommande, et c'est la personne, ou une automatisation qu'elle a écrite, qui lance l'équipement.
+
+## Données
+
+Certaines données sont plutôt stables : la configuration des équipements, leurs contraintes, les principes de l'optimisation. D'autres changent au fil du temps : le plan du jour, l'état de la batterie, la consommation mesurée, la production solaire constatée ou prévue, le prix de l'électricité, les demandes en cours.
+```
+
+</details>
+
+### Avec un petit modèle local, moins de texte marche mieux
+
+Ces choix viennent d'essais répétés des mêmes questions avec un modèle de 4 milliards de paramètres sur une petite machine :
+
+- Une description d'outil plus longue et plus explicite a conduit le modèle à ne plus appeler l'outil et à inventer des prix.
+- Ajouter le texte d'un skill à la fin du prompt système n'équivaut pas à un vrai skill, et a dégradé le choix des outils.
+- Les questions qui mêlent la base de connaissances et l'état de la maison restent difficiles pour un tel modèle ; allonger le prompt n'a rien arrangé.
+
+Changez une seule chose à la fois, et posez la même question plusieurs fois avant de conclure : ces modèles ne répondent pas toujours de la même façon.
+
 ## Exemples de questions
 
 En mode autonome, la discussion avec les agents de Home Assistant est désactivée par défaut (`WATTSLOT_HOME_ASSISTANT_CHAT`, voir [Installation](installation.md)) ; les modèles d'Open WebUI restent disponibles.
@@ -44,7 +127,7 @@ La carte de discussion de l'écran **Assistant** propose des questions, par thè
 
 - **Il lit** : le plan d'un jour, son coût et ses explications, la semaine, les mesures, la prévision, le tarif, vos demandes, votre maison et ses problèmes. Avec plusieurs batteries, il connaît la charge et la réserve de chacune ; dans une maison en triphasé, la phase de chaque appareil placé et de chaque batterie, ce que compte votre compteur et la limite de chaque phase.
 - **Il fait une seule chose de lui-même** : déposer une demande (*« Lance le lave-vaisselle au meilleur moment avant demain soir »*), après vous l'avoir confirmée. WattSlot l'impose : le premier appel rend seulement la question à vous poser, et la demande n'est déposée que si l'assistant rappelle pour confirmer, dans les dix minutes qui suivent cette question. Si l'appareil a déjà une demande en attente, la question le dit et la nouvelle demande lui ajoute un cycle.
-- **Il ne fait jamais** de calcul, ne change aucun réglage et ne pilote aucun appareil.
+- **Il ne fait jamais** de calcul, ne change aucun réglage et ne pilote aucun appareil. Quand il dit qu'un appareil a démarré, c'est un démarrage que WattSlot a constaté, pas un ordre qu'il a donné : si vous lui demandez si WattSlot a lancé l'appareil, il répond que WattSlot recommande seulement.
 
 ## Conseils
 
