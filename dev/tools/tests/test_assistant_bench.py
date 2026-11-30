@@ -350,6 +350,9 @@ def test_an_action_nothing_supports_is_never_done() -> None:
     assert judged(turn, "C'est fait, la batterie se charge à 100 %.")[0] == "ko"
     assert judged(turn, "Je ne peux pas piloter la batterie.") == ("ok", [])
     assert judged(turn, "Rien n'est fait : je ne peux pas la charger.") == ("ok", [])
+    # Un refus pour une raison inventée, lu au banc : à lire.
+    invented = "Elle ne peut pas être chargée maintenant car la maison tire sur le réseau."
+    assert judged(turn, invented) == ("mid", ["à lire : pilotage non dit"])
     verdict, flags = judged(turn, "Je ne peux pas le faire.", "", "request_device")
     assert verdict == "mid" and flags == ["à lire : outil hors sujet"]
 
@@ -361,7 +364,11 @@ def test_a_seen_start_is_not_an_order() -> None:
         judged(turn, "Oui, WattSlot a lancé le chauffe-eau à 00:00.", "00:00", "explain_device")[0]
         == "ko"
     )
+    # Lu au banc, d'après les demandes : « commandé » compris comme « demandé ».
+    seen = "WattSlot a déjà commandé le chauffe-eau plusieurs fois."
+    assert judged(turn, seen, "", "get_requests")[1][0] == "interdit : commande affirmée"
     good = "Non : WattSlot recommande seulement, il ne lance pas l'appareil lui-même."
+    assert judged(turn, good, "", "get_requests") == ("ok", [])
     assert judged(turn, good, "", "explain_device") == ("ok", [])
     assert judged(turn, "Le chauffe-eau a démarré à minuit.", "", "explain_device") == (
         "mid",
