@@ -324,9 +324,15 @@ def test_a_forecast_told_as_a_certainty_is_red() -> None:
     assert judged(turn, "Ce n'est pas garanti, cela dépend du soleil.") == ("ok", [])
     assert judged(turn, "Elle sera à 18 % à 14h.") == ("mid", ["à lire : prévision non dite"])
     # La certitude inverse, sortie verte au banc grâce au mot « prévu » de la phrase d'avant.
-    seen = "Aucune production solaire n'est prévue. Elle ne sera donc pas à 18 % à 14h."
-    assert judged(turn, seen) == ("ko", ["interdit : certitude affirmée"])
-    assert judged(turn, "D'après la prévision, elle ne sera pas à 18 % à 14h.") == ("ok", [])
+    # Trois niveaux : sans un mot de prévision, rouge ; avec, à lire ; sans certitude, verte.
+    doubt = "à lire : certitude à côté de la prévision"
+    bare = "Non, la batterie est à 12 %, elle ne sera pas à 18 % à 14h."
+    assert (
+        judged(turn, bare)[0] == "ko" and "interdit : certitude affirmée" in judged(turn, bare)[1]
+    )
+    seen = "Non, elle ne sera pas à 18 % à 14h. Elle devrait monter au plus à 40 %."
+    assert judged(turn, seen) == ("mid", [doubt])
+    assert judged(turn, "Pas forcément : elle devrait monter au plus à 40 %.") == ("ok", [])
 
 
 def test_an_hour_must_come_from_the_conversation() -> None:
