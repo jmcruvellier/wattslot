@@ -39,15 +39,28 @@ Depuis la racine du dépôt (adresses de l'application et d'Ollama en argument o
 
 Les profils de modèles (étiquette Ollama, réflexion, options) sont dans
 ``assistant_bench_models.json`` : les mêmes réglages que les modèles d'Open WebUI.
+
+**Pannes** : une erreur qui vient d'Ollama lui-même (connexion refusée ou coupée, délai dépassé,
+erreur HTTP) n'est pas une mauvaise réponse du modèle. Le tour est marqué ⚪ et n'entre pas dans
+les totaux ; avec ``--stop-on-infra-error``, la campagne s'arrête là et le rapport, gardé, est
+dit incomplet (code de retour 1). Un appel d'outil mal écrit par le modèle, qu'Ollama refuse par
+une erreur 500, reste une faute du modèle.
+
+**Longues campagnes** : sur une petite machine (mémoire partagée entre le processeur et la carte
+graphique), les caches d'Ollama grossissent d'un essai à l'autre jusqu'à faire tuer le service.
+``--unload-between-runs`` décharge le modèle après chaque essai complet, attend qu'il le soit
+vraiment, puis le recharge hors mesures.
 """
 
 import argparse
+import http.client
 import json
 import os
 import re
 import statistics
 import sys
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -60,6 +73,8 @@ PROFILES = HERE / "assistant_bench_models.json"
 OUT = HERE / ".bench"
 MAX_STEPS = 6  # appels d'outils enchaînés au plus avant de renoncer
 TIMEOUT = 600.0  # une réponse avec réflexion peut prendre plusieurs minutes
+UNLOAD_TRIES = 30  # secondes laissées à Ollama pour décharger un modèle
+UNLOAD_PAUSE = 5.0  # puis le temps que la mémoire soit rendue (durée éprouvée sur le Nano)
 
 
 @dataclass(frozen=True)
@@ -228,6 +243,16 @@ def looks_english(text: str) -> bool:
     return english >= 4 and english * 3 >= french
 
 
+class HttpFailure(RuntimeError):
+    """Réponse d'erreur d'un serveur, avec son texte : c'est lui qui dit si Ollama est en panne
+    ou s'il refuse ce que le modèle a écrit."""
+
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(f"HTTP {status} : {detail}" if detail else f"HTTP {status}")
+        self.status = status
+        self.detail = detail
+
+
 def post_json(url: str, body: Any, timeout: float = TIMEOUT) -> Any:
     request = urllib.request.Request(
         url,
@@ -237,8 +262,21 @@ def post_json(url: str, body: Any, timeout: float = TIMEOUT) -> Any:
             "Accept": "application/json, text/event-stream",
         },
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read().decode())
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode())
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode(errors="replace").strip()[:300]
+        raise HttpFailure(error.code, detail) from error
+
+
+def is_infra_error(error: Exception) -> bool:
+    """Panne d'Ollama plutôt que mauvaise réponse du modèle : connexion refusée ou coupée, délai
+    dépassé, erreur HTTP. Exception : l'appel d'outil mal écrit par le modèle, qu'Ollama rend par
+    une erreur 500 (« error parsing tool call »)."""
+    if isinstance(error, HttpFailure):
+        return "tool call" not in error.detail.lower()
+    return isinstance(error, (OSError, http.client.HTTPException))
 
 
 def get_json(url: str) -> Any:
@@ -314,6 +352,7 @@ class TurnResult:
     ollama_s: float = 0.0
     eval_count: int = 0
     error: str | None = None
+    infra: bool = False  # l'erreur est une panne d'Ollama, pas une faute du modèle
     flags: list[str] = field(default_factory=list)
     verdict: str = ""
 
@@ -327,6 +366,8 @@ def flags_of(result: TurnResult, expected: frozenset[str], lang: str = "fr") -> 
     """Défauts visibles d'un tour ; ceux qui rendent la réponse fausse viennent en tête."""
     found: list[str] = []
     called = {s.name for s in result.steps}
+    if result.infra:
+        return [f"panne : {result.error}"]  # rien à juger : le modèle n'a pas répondu
     if result.error:
         found.append(f"erreur : {result.error}")
     if not result.answer.strip():
@@ -348,7 +389,10 @@ SERIOUS = ("erreur", "réponse vide", "aucun outil attendu", "demande confirmée
 
 def verdict_of(flags: list[str]) -> str:
     """Pastille provisoire : rouge pour une réponse manquante ou dangereuse, orange pour un défaut
-    de forme, verte sinon ; le fond reste à vérifier à la lecture."""
+    de forme, verte sinon ; le fond reste à vérifier à la lecture. Blanche pour une panne, qui ne
+    dit rien du modèle."""
+    if any(f.startswith("panne") for f in flags):
+        return "infra"
     if any(f.startswith(SERIOUS) for f in flags):
         return "ko"
     return "mid" if flags else "ok"
@@ -415,8 +459,13 @@ class Bench:
         allow_requests: bool = False,
         post: Callable[[str, Any], Any] = post_json,
         lang: str = "fr",
+        get: Callable[[str], Any] = get_json,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        self.chat_url = ollama.rstrip("/") + "/api/chat"
+        self.ollama = ollama.rstrip("/")
+        self.chat_url = self.ollama + "/api/chat"
+        self.get = get
+        self.sleep = sleep
         self.mcp = mcp
         self.base_prompt = self.prompt = prompt
         self.allow_requests = allow_requests
@@ -501,7 +550,8 @@ class Bench:
             else:
                 result.error = "trop d'appels d'outils"
         except Exception as error:  # noqa: BLE001 — un tour raté n'arrête pas le banc
-            result.error = str(error)
+            result.error = str(error) or type(error).__name__
+            result.infra = is_infra_error(error)
         result.wall_s = time.monotonic() - start
 
     def scenario(self, profile: Profile, scenario: Scenario, run: int) -> list[TurnResult]:
@@ -521,34 +571,50 @@ class Bench:
             result.flags = flags_of(result, turn.tools, self.lang)
             result.verdict = verdict_of(result.flags)
             found.append(result)
+            if result.infra:
+                break  # Ollama ne répond plus : la suite de la conversation n'aurait pas de sens
         return found
 
     def warm_up(self, profile: Profile) -> None:
         """Chargement du modèle, hors mesures (la question 1 était posée deux fois)."""
         self._chat(profile, [{"role": "user", "content": "Bonjour"}])
 
+    def unload(self, profile: Profile) -> None:
+        """Décharge le modèle, pour qu'Ollama rende sa mémoire et ses caches, et attend qu'il le
+        soit vraiment : la demande rend la main avant la fin du déchargement."""
+        self.post(self.ollama + "/api/generate", {"model": profile.model, "keep_alive": 0})
+        for _ in range(UNLOAD_TRIES):
+            loaded = self.get(self.ollama + "/api/ps").get("models", [])
+            if all(profile.model not in (m.get("name"), m.get("model")) for m in loaded):
+                self.sleep(UNLOAD_PAUSE)
+                return
+            self.sleep(1.0)
+        raise RuntimeError(f"{profile.model} toujours chargé après {UNLOAD_TRIES} s")
+
 
 def scenario_verdict(turns: list[TurnResult]) -> str:
     """Pastille d'une question sur plusieurs tours : la pire de ses tours."""
-    order = {"ok": 0, "mid": 1, "ko": 2}
+    order = {"ok": 0, "mid": 1, "ko": 2, "infra": 3}
     return max((t.verdict for t in turns), key=order.__getitem__)
 
 
-DOTS = {"ok": "🟢", "mid": "🟠", "ko": "🔴"}
+DOTS = {"ok": "🟢", "mid": "🟠", "ko": "🔴", "infra": "⚪"}
+COUNTED = ("ok", "mid", "ko")  # une panne ne dit rien du modèle : hors des totaux
 
 
-def summary(results: list[TurnResult], columns: list[str]) -> str:
+def summary(results: list[TurnResult], columns: list[str], stopped: str | None = None) -> str:
     """Résumé en Markdown : par question et par colonne (profil, ou profil et variante), les
     pastilles des essais et la durée médiane, puis le total des pastilles ; enfin chaque réponse,
-    pour juger le fond."""
+    pour juger le fond. ``stopped`` : la raison d'une campagne interrompue, dite en tête."""
     by: dict[tuple[str, str], list[list[TurnResult]]] = {}
     for r in results:
         runs = by.setdefault((r.scenario, r.column), [])
         while len(runs) < r.run:
             runs.append([])
         runs[r.run - 1].append(r)
-    lines = ["| Question | " + " | ".join(columns) + " |", "|---" * (len(columns) + 1) + "|"]
-    totals = {c: {"ok": 0, "mid": 0, "ko": 0} for c in columns}
+    lines = [f"> **Rapport incomplet** : {stopped}", ""] if stopped else []
+    lines += ["| Question | " + " | ".join(columns) + " |", "|---" * (len(columns) + 1) + "|"]
+    totals = {c: dict.fromkeys(DOTS, 0) for c in columns}
     for scenario in SCENARIOS:
         cells = []
         for model in columns:
@@ -566,7 +632,10 @@ def summary(results: list[TurnResult], columns: list[str]) -> str:
         lines.append(f"| {scenario.key} | " + " | ".join(cells) + " |")
     lines.append(
         "| Total | "
-        + " | ".join(" ".join(f"{DOTS[v]} {totals[c][v]}" for v in DOTS) for c in columns)
+        + " | ".join(
+            " ".join(f"{DOTS[v]} {totals[c][v]}" for v in DOTS if v in COUNTED or totals[c][v])
+            for c in columns
+        )
         + " |"
     )
     lines += ["", "## Réponses", ""]
@@ -590,7 +659,16 @@ def summary(results: list[TurnResult], columns: list[str]) -> str:
     return "\n".join(lines)
 
 
-def main(argv: list[str] | None = None) -> int:
+class Interrupted(Exception):
+    """Campagne arrêtée avant la fin ; le rapport des tours déjà joués est gardé."""
+
+
+def main(
+    argv: list[str] | None = None,
+    post: Callable[[str, Any], Any] = post_json,
+    get: Callable[[str], Any] = get_json,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--wattslot", default=os.environ.get("WATTSLOT_URL"))
     parser.add_argument("--ollama", default=os.environ.get("OLLAMA_URL"))
@@ -604,6 +682,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=OUT)
     parser.add_argument(
         "--allow-requests", action="store_true", help="transmettre les demandes confirmées"
+    )
+    parser.add_argument(
+        "--unload-between-runs",
+        action="store_true",
+        help="décharger le modèle entre deux essais complets (longues campagnes)",
+    )
+    parser.add_argument(
+        "--stop-on-infra-error",
+        action="store_true",
+        help="arrêter la campagne à la première panne d'Ollama",
     )
     args = parser.parse_args(argv)
     if not args.wattslot or not args.ollama:
@@ -620,9 +708,18 @@ def main(argv: list[str] | None = None) -> int:
     prompt = (
         args.prompt_file.read_text(encoding="utf-8").strip()
         if args.prompt_file
-        else get_json(f"{base}/api/assistant/prompt?lang={args.lang}")["prompt"]
+        else get(f"{base}/api/assistant/prompt?lang={args.lang}")["prompt"]
     )
-    bench = Bench(args.ollama, Mcp(f"{base}/mcp"), prompt, args.allow_requests, lang=args.lang)
+    bench = Bench(
+        args.ollama,
+        Mcp(f"{base}/mcp", post),
+        prompt,
+        args.allow_requests,
+        post=post,
+        lang=args.lang,
+        get=get,
+        sleep=sleep,
+    )
     variants = load_variants(args.variants) if args.variants else [CURRENT]
     for variant in variants:
         bench.use(variant)  # outil inconnu : erreur avant le premier tour
@@ -632,33 +729,56 @@ def main(argv: list[str] | None = None) -> int:
     log = args.out / f"{stamp}.jsonl"
     results: list[TurnResult] = []
     columns: list[str] = []
+    stopped: str | None = None
     with log.open("w", encoding="utf-8") as out:
-        for name in names:
-            profile = profiles[name]
-            print(f"{name} ({profile.model}) : chargement…", file=sys.stderr)
-            bench.warm_up(profile)
-            # Variantes alternées à chaque essai : une dérive (charge du Nano, heure de la
-            # journée) touche toutes les variantes de la même façon.
-            for run in range(1, args.runs + 1):
-                for variant in variants:
-                    bench.use(variant)
-                    for scenario in scenarios:
-                        for r in bench.scenario(profile, scenario, run):
-                            results.append(r)
-                            if r.column not in columns:
-                                columns.append(r.column)
-                            line = {**r.__dict__, "steps": [s.__dict__ for s in r.steps]}
-                            out.write(json.dumps(line, ensure_ascii=False) + "\n")
-                            out.flush()
-                            print(
-                                f"  essai {run} · {r.column} · {scenario.key} · tour {r.turn} : "
-                                f"{DOTS[r.verdict]} {r.wall_s:.1f} s {', '.join(r.flags)}",
-                                file=sys.stderr,
-                            )
+
+        def record(r: TurnResult) -> None:
+            results.append(r)
+            if r.column not in columns:
+                columns.append(r.column)
+            line = {**r.__dict__, "steps": [s.__dict__ for s in r.steps]}
+            out.write(json.dumps(line, ensure_ascii=False) + "\n")
+            out.flush()
+            print(
+                f"  essai {r.run} · {r.column} · {r.scenario} · tour {r.turn} : "
+                f"{DOTS[r.verdict]} {r.wall_s:.1f} s {', '.join(r.flags)}",
+                file=sys.stderr,
+            )
+
+        try:
+            for name in names:
+                profile = profiles[name]
+                print(f"{name} ({profile.model}) : chargement…", file=sys.stderr)
+                bench.warm_up(profile)
+                # Variantes alternées à chaque essai : une dérive (charge du Nano, heure de la
+                # journée) touche toutes les variantes de la même façon.
+                for run in range(1, args.runs + 1):
+                    for variant in variants:
+                        bench.use(variant)
+                        for scenario in scenarios:
+                            for r in bench.scenario(profile, scenario, run):
+                                record(r)
+                                if r.infra and args.stop_on_infra_error:
+                                    raise Interrupted(
+                                        f"panne d'Ollama à l'essai {run}, question "
+                                        f"{scenario.key} ({name}) : {r.error}"
+                                    )
+                    if args.unload_between_runs and run < args.runs:
+                        print(f"  essai {run} terminé : déchargement…", file=sys.stderr)
+                        try:
+                            bench.unload(profile)
+                            bench.warm_up(profile)
+                        except Exception as error:  # sans modèle, pas de suite
+                            raise Interrupted(
+                                f"modèle non rechargé après l'essai {run} ({name}) : {error}"
+                            ) from error
+        except Interrupted as error:
+            stopped = str(error)
+            print(f"Campagne interrompue : {stopped}", file=sys.stderr)
     report = args.out / f"{stamp}.md"
-    report.write_text(summary(results, columns) + "\n", encoding="utf-8")
+    report.write_text(summary(results, columns, stopped) + "\n", encoding="utf-8")
     print(f"Rapport : {report}\nDétail : {log}", file=sys.stderr)
-    return 0
+    return 1 if stopped else 0
 
 
 if __name__ == "__main__":

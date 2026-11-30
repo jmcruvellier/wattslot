@@ -1,7 +1,10 @@
 """Banc d'essai de l'assistant : boucle d'appels d'outils, demandes jamais déposées, défauts
-relevés et résumé, avec un faux Ollama et un faux serveur MCP."""
+relevés et résumé, pannes d'Ollama et déchargement du modèle, avec un faux Ollama et un faux
+serveur MCP."""
 
+import http.client
 import json
+import urllib.error
 from pathlib import Path
 from typing import Any
 
@@ -16,10 +19,13 @@ TOOLS = [
 class Fake:
     """Faux serveurs : MCP (outils et appels) et Ollama (réponses rejouées dans l'ordre)."""
 
-    def __init__(self, replies: list[dict[str, Any]]) -> None:
+    def __init__(self, replies: list[dict[str, Any] | Exception], loaded_for: int = 0) -> None:
         self.replies = list(replies)
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.chats: list[dict[str, Any]] = []
+        self.unloads: list[dict[str, Any]] = []
+        self.loaded_for = loaded_for  # lectures de /api/ps où le modèle est encore chargé
+        self.sleeps: list[float] = []
 
     def post(self, url: str, body: Any) -> Any:
         if url.endswith("/mcp"):
@@ -28,8 +34,20 @@ class Fake:
             params = body["params"]
             self.calls.append((params["name"], params["arguments"]))
             return {"result": {"structuredContent": {"when": "demain"}}}
+        if url.endswith("/api/generate"):
+            self.unloads.append(body)
+            return {"done": True}
         self.chats.append(json.loads(json.dumps(body)))
-        return self.replies.pop(0)
+        found = self.replies.pop(0)
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+    def get(self, url: str) -> Any:
+        if url.endswith("/api/ps"):
+            self.loaded_for -= 1
+            return {"models": [{"name": PROFILE.model}] if self.loaded_for >= 0 else []}
+        return {"prompt": "Prompt."}
 
 
 def reply(
@@ -42,7 +60,14 @@ def reply(
 
 
 def bench(fake: Fake) -> ab.Bench:
-    return ab.Bench("http://ollama", ab.Mcp("http://app/mcp", fake.post), "Prompt.", post=fake.post)
+    return ab.Bench(
+        "http://ollama",
+        ab.Mcp("http://app/mcp", fake.post),
+        "Prompt.",
+        post=fake.post,
+        get=fake.get,
+        sleep=fake.sleeps.append,
+    )
 
 
 PROFILE = ab.Profile(name="qwen3", model="qwen3:4b", think=False, options={"num_ctx": 16384})
@@ -155,3 +180,94 @@ def test_the_suite_covers_the_nineteen_questions() -> None:
     numbers = [t.question for s in ab.SCENARIOS for t in s.turns if t.question]
     assert numbers == list(range(1, 20))
     assert set(json.loads(ab.PROFILES.read_text(encoding="utf-8"))) >= {"qwen3", "lfm3"}
+
+
+def test_an_ollama_failure_is_not_a_model_fault() -> None:
+    """Connexion coupée, délai dépassé, erreur HTTP : des pannes. L'appel d'outil mal écrit,
+    qu'Ollama refuse par une erreur 500, et le JSON illisible restent des fautes du modèle."""
+    assert ab.is_infra_error(urllib.error.URLError(ConnectionRefusedError(111, "refused")))
+    assert ab.is_infra_error(http.client.RemoteDisconnected("Remote end closed connection"))
+    assert ab.is_infra_error(TimeoutError("timed out"))
+    assert ab.is_infra_error(ab.HttpFailure(500, '{"error":"llama runner process terminated"}'))
+    assert ab.is_infra_error(ab.HttpFailure(404, '{"error":"model not found"}'))
+    assert not ab.is_infra_error(ab.HttpFailure(500, '{"error":"error parsing tool call: {"}'))
+    assert not ab.is_infra_error(json.JSONDecodeError("x", "{", 0))
+    assert str(ab.HttpFailure(502, "")) == "HTTP 502"
+
+
+def test_a_failure_ends_the_conversation_and_is_left_out_of_the_totals() -> None:
+    fake = Fake([reply("Rien."), ConnectionResetError("Connection reset by peer")])
+    scenario = ab.Scenario("16", (ab._q(16, "Lance."), ab.Turn("non"), ab.Turn("Et après ?")))
+    first, second = bench(fake).scenario(PROFILE, scenario, 1)  # le troisième tour n'est pas joué
+    assert first.verdict == "ok" and second.infra and second.verdict == "infra"
+    assert second.flags == ["panne : Connection reset by peer"]
+    assert ab.scenario_verdict([first, second]) == "infra"
+    text = ab.summary([first, second], ["qwen3"], "panne d'Ollama à l'essai 1")
+    assert text.startswith("> **Rapport incomplet** : panne d'Ollama à l'essai 1")
+    assert "| 16 | ⚪ " in text and "| Total | 🟢 0 🟠 0 🔴 0 ⚪ 1 |" in text
+
+    # Une faute du modèle reste rouge, et la conversation continue comme avant.
+    fake = Fake([ab.HttpFailure(500, "error parsing tool call"), reply("Rien.")])
+    first, second = bench(fake).scenario(PROFILE, ab.Scenario("16", scenario.turns[:2]), 1)
+    assert not first.infra and first.verdict == "ko" and first.flags[0].startswith("erreur : HTTP")
+    assert second.verdict == "ok"
+
+
+def test_unloading_waits_until_the_model_is_gone() -> None:
+    fake = Fake([], loaded_for=2)
+    bench(fake).unload(PROFILE)
+    assert fake.unloads == [{"model": "qwen3:4b", "keep_alive": 0}]
+    assert fake.sleeps == [1.0, 1.0, ab.UNLOAD_PAUSE]
+
+    fake = Fake([], loaded_for=ab.UNLOAD_TRIES)
+    try:
+        bench(fake).unload(PROFILE)
+    except RuntimeError as error:
+        assert "toujours chargé" in str(error)
+    else:
+        raise AssertionError("modèle encore chargé accepté")
+
+
+def campaign(fake: Fake, tmp_path: Path, *options: str) -> tuple[int, str]:
+    profiles = tmp_path / "p.json"
+    profiles.write_text(json.dumps({"qwen3": {"model": PROFILE.model}}))
+    argv = ["--wattslot", "http://app", "--ollama", "http://ollama", "--profiles", str(profiles)]
+    argv += ["--questions", "1,2", "--runs", "2", "--out", str(tmp_path / "out"), *options]
+    code = ab.main(argv, post=fake.post, get=fake.get, sleep=fake.sleeps.append)
+    (report,) = (tmp_path / "out").glob("*.md")
+    return code, report.read_text(encoding="utf-8")
+
+
+def test_without_the_options_a_campaign_goes_to_its_end(tmp_path: Path) -> None:
+    """Comportement d'origine : pas de déchargement, et une panne n'arrête rien."""
+    down = ConnectionRefusedError(111, "Connection refused")
+    fake = Fake([reply("Bonjour."), reply("Rien."), down, reply("Rien."), reply("Rien.")])
+    code, report = campaign(fake, tmp_path)
+    assert code == 0 and not fake.unloads and not fake.replies
+    assert "Rapport incomplet" not in report
+    assert "| 1 | 🔴🔴 " in report and "| 2 | ⚪🔴 " in report  # rouge : aucun outil appelé
+
+
+def test_the_model_is_unloaded_between_runs_not_after_the_last(tmp_path: Path) -> None:
+    fake = Fake([reply("Rien.")] * 6)  # chargement, 2 questions, rechargement, 2 questions
+    code, _ = campaign(fake, tmp_path, "--unload-between-runs")
+    assert code == 0 and len(fake.unloads) == 1 and not fake.replies
+    assert fake.chats[3]["messages"] == [{"role": "user", "content": "Bonjour"}]
+
+
+def test_a_campaign_stops_at_the_first_failure_and_keeps_its_report(tmp_path: Path) -> None:
+    down = ConnectionRefusedError(111, "Connection refused")
+    fake = Fake([reply("Bonjour."), reply("Rien."), down, reply("Jamais demandée.")])
+    code, report = campaign(fake, tmp_path, "--stop-on-infra-error")
+    assert code == 1 and len(fake.replies) == 1
+    assert report.startswith("> **Rapport incomplet** : panne d'Ollama à l'essai 1, question 2")
+    assert "| 1 | 🔴 " in report and "| 2 | ⚪ " in report
+    (log,) = (tmp_path / "out").glob("*.jsonl")
+    lines = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert [line["infra"] for line in lines] == [False, True]
+
+
+def test_a_model_that_does_not_come_back_stops_the_campaign(tmp_path: Path) -> None:
+    fake = Fake([reply("Rien.")] * 3 + [TimeoutError("timed out")])
+    code, report = campaign(fake, tmp_path, "--unload-between-runs")
+    assert code == 1 and "modèle non rechargé après l'essai 1 (qwen3) : timed out" in report
