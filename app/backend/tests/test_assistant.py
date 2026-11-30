@@ -130,7 +130,7 @@ def test_day_plan_and_week(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> 
     assert plan["summary"]["production_kwh"] > 0
     # La batterie en phrase : « battery_end_of_day_percent » était lu « se charge à 12 % ».
     assert plan["summary"]["battery"].startswith(
-        ("La batterie monte au plus à ", "La batterie part de ")
+        ("La batterie devrait monter au plus à ", "La batterie part de ")
     )
     assert not any(k.startswith("battery_") for k in plan["summary"])
     assert "next_appliance" in plan  # selon l'heure : le prochain appareil, ou aucun
@@ -158,7 +158,7 @@ def test_day_plan_and_week(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> 
     assert all(d.get("weather", "journée").startswith("journée") for d in week["days"])
     # La batterie en phrase : « battery_end_of_day_percent » était lu « se charge à 12 % ».
     battery = [d["battery"] for d in week["days"] if "battery" in d]
-    assert battery and all(b.startswith("La batterie finit la journée à ") for b in battery)
+    assert battery and all(b.startswith("La batterie devrait finir la journée à ") for b in battery)
     assert all(not k.startswith("battery_") for d in week["days"] for k in d)
 
     # Prévision d'une date : la journée après demain, la fin des prévisions au-delà.
@@ -965,10 +965,11 @@ def test_energy_texts_follow_the_language() -> None:
     [
         (
             12,
-            "La batterie monte au plus à 90\u00a0% (11:00-12:00) et finit la journée à 20\u00a0%.",
+            "La batterie devrait monter au plus à 90\u00a0% (11:00-12:00) "
+            "et finir la journée à 20\u00a0%.",
         ),
         # Au plus haut dès minuit : elle ne monte pas, elle part de ce niveau.
-        (0, "La batterie part de 90\u00a0% et finit la journée à 20\u00a0%."),
+        (0, "La batterie part de 90\u00a0% et devrait finir la journée à 20\u00a0%."),
     ],
 )
 def test_battery_of_the_day_in_a_sentence(hour: int, expected: str) -> None:
