@@ -43,11 +43,8 @@ def build(state: Callable[[], Any], problems: Callable[[], Awaitable[Sequence[An
 
     @server.tool(annotations=READ_ONLY)
     async def get_day_plan(day: tools.Day = "today") -> dict[str, Any]:
-        # « battery level forecast » et non « battery » : à « la batterie sera-t-elle à 18 % à
-        # 14 h ? », qwen3 lisait l'état du moment ou répondait en anglais sans outil ; avec ces
-        # mots, il consulte le plan cinq fois sur cinq (banc du 30/11, 19 questions inchangées).
         """Plan of a day: appliances and times, the cost of the whole day, the next appliance
-        to start today (none left if empty), battery level forecast, warnings."""
+        to start today (none left if empty), battery, warnings."""
         return await tools.get_day_plan(state(), day)
 
     @server.tool(annotations=READ_ONLY)
