@@ -304,7 +304,9 @@ def test_energy_forecast_home_status_and_problems(api: TestClient) -> None:
     assert energy["planned"].startswith("Prévu sur la journée, rien de mesuré : consommation ")
     assert {"Lave-linge", "Sèche-linge"} <= set(energy["planned_appliances_kwh"])
     assert all(v.endswith("\u00a0kWh") for v in energy["planned_appliances_kwh"].values())
-    assert _call(api, "get_energy", {"day": "2026-10-01"})["error"] == "no_data"
+    old = _call(api, "get_energy", {"day": "2023-10-01"})
+    assert old["error"] == "no_data" and "2023-10-01" in old["hint"]
+    assert "today is 20" in old["hint"] and "last_month" in old["hint"]
     assert _call(api, "get_energy", {"day": "hier"})["error"] == "invalid_date"
     assert _call(api, "get_energy", {"day": "2099-01-01"})["error"] == "invalid_date"
     # Une période : sans HA, rien de mesuré ; un mois à venir est refusé.

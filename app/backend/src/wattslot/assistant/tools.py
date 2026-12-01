@@ -752,7 +752,10 @@ def _energy_of_period(state: Any, first: date, last: date) -> dict[str, Any]:
     last = min(last, today)
     measured, days = measured_between(state, first, last)
     if not measured:
-        return {"error": "no_data", "hint": "No measurement kept for this period."}
+        return {
+            "error": "no_data",
+            "hint": f"No measurement kept for this period; today is {today.isoformat()}.",
+        }
     lang = language(state)
     texts = catalog(lang)
     result: dict[str, Any] = {
@@ -797,7 +800,11 @@ async def get_energy(state: Any, day: str = "today") -> dict[str, Any]:
     if not measured and view is None:
         return {
             "error": "no_data",
-            "hint": "No measurement kept for this day, and no plan.",
+            # La date du jour : sans elle, qwen3 demande « 2023-10-01 » pour « le mois
+            # dernier » et s'arrête à « aucune donnée » (Open WebUI, 01/12).
+            "hint": f"No measurement kept for {wanted.isoformat()}, and no plan; today is "
+            f"{today_of(state).isoformat()}. For a period: this_month, last_month, this_week, "
+            "last_week or a month name.",
         }
     lang = language(state)
     today = today_of(state)
