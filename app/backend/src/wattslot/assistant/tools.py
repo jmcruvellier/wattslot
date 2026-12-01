@@ -155,15 +155,33 @@ def _summary(view: DayView, lang: str) -> dict[str, Any]:
         # à 10 % » était lu comme le niveau actuel.
         # Maximum dès minuit : « part de », sans heure ; avec « monte au plus à 14 % (00:00) »,
         # qwen3 disait « la batterie monte jusqu'à 14 % » alors qu'elle ne fait que descendre.
-        key = "assistant.battery_day" if s.soc_max_hour > 0 else "assistant.battery_day_from_start"
-        found["battery"] = catalog(lang)[key].format(
-            max=_percent(s.soc_max_percent, lang),
-            at=_max_hour(s.soc_max_hour),
-            end=_percent(s.soc_end_percent, lang),
-        )
+        found["battery"] = _battery_day(view, lang)
     # Indicateurs de la journée entière (Aujourd'hui, Hier : heures passées mesurées).
     found.update(_indicators(view, lang))
     return found
+
+
+def _battery_day(view: DayView, lang: str) -> str:
+    """Phrase de la batterie sur la journée : son maximum, son heure, son niveau final."""
+    s = view.summary
+    key = "assistant.battery_day" if s.soc_max_hour > 0 else "assistant.battery_day_from_start"
+    return catalog(lang)[key].format(
+        max=_percent(s.soc_max_percent, lang),
+        at=_max_hour(s.soc_max_hour),
+        end=_percent(s.soc_end_percent, lang),
+    )
+
+
+def _battery_later(view: DayView, lang: str, hour: int) -> str:
+    """Suite de la journée pour la batterie, à ``hour`` heures : le maximum tant qu'il est à
+    venir, sinon le seul niveau de fin de journée (« devrait monter » ne se dit pas d'un maximum
+    passé)."""
+    s = view.summary
+    if s.soc_max_hour > hour:
+        return _battery_day(view, lang)
+    return catalog(lang)["assistant.battery_end_of_day"].format(
+        percent=_percent(s.soc_end_percent, lang)
+    )
 
 
 def _indicators(view: DayView, lang: str) -> dict[str, Any]:
@@ -517,6 +535,15 @@ async def get_current_status(state: Any) -> dict[str, Any]:
     if view is not None and view.now is not None and view.now.sentence:
         found["now"] = view.now.sentence
         found["off_peak"] = view.now.off_peak
+    # La suite de la journée, en phrase au conditionnel : à « la batterie sera-t-elle à 18 % à
+    # 14 h ? », qwen3 lit l'état du moment trois fois sur quatre et n'y trouvait que le niveau
+    # actuel, d'où « elle ne sera pas à 18 % » (banc du 30/11). Changer la description du plan du
+    # jour pour l'y envoyer dégradait une autre question ; la réponse d'un outil ne pèse que sur
+    # les questions qui l'appellent.
+    if view is not None and view.battery_capacity_kwh is not None:
+        found["battery_later_today"] = _battery_later(
+            view, language(state), now.astimezone(state.raw.zone).hour
+        )
     # Un résumé plutôt que tous les relevés (~2 000 tokens, heures en UTC) : le niveau de la
     # batterie s'y cherchait sous le nom de l'appareil.
     levels = {e.entity_id: e.last_value for e in fresh if e.role is Role.STATE_OF_CHARGE}
