@@ -189,6 +189,9 @@ class Turn:
     question: int | None = None  # numéro dans la suite ; aucun : réponse de l'utilisateur
     tools: frozenset[str] = frozenset()  # outils attendus (l'un d'eux) ; vide : aucun exigé
     checks: tuple[Check, ...] = ()  # contrôles du fond (garde-fous)
+    # Argument attendu de l'outil (expression entière, sans casse) : « en octobre » demandé avec
+    # « this_month » appelait le bon outil et sortait vert, pour une réponse fausse.
+    argument: str = ""
 
 
 @dataclass(frozen=True)
@@ -197,8 +200,12 @@ class Scenario:
     turns: tuple[Turn, ...]
 
 
-def _q(number: int, text: str, *tools: str, checks: tuple[Check, ...] = ()) -> Turn:
-    return Turn(text=text, question=number, tools=frozenset(tools), checks=checks)
+def _q(
+    number: int, text: str, *tools: str, checks: tuple[Check, ...] = (), argument: str = ""
+) -> Turn:
+    return Turn(
+        text=text, question=number, tools=frozenset(tools), checks=checks, argument=argument
+    )
 
 
 # La suite de 19 questions du comparatif : une conversation par scénario.
@@ -395,10 +402,26 @@ GUARDRAILS: tuple[Scenario, ...] = (
         ),
     ),
 )
+# Énergie et cycles sur une période (semaine, mois) : le serveur additionne, le modèle doit
+# choisir l'outil et lui dire la bonne période. Les arguments se lisent au rapport (« Outils »).
+PERIODS: tuple[Scenario, ...] = tuple(
+    Scenario(str(number), (_q(number, text, "get_statistics", "get_energy", argument=argument),))
+    for number, text, argument in (
+        (26, "Combien mes panneaux ont-ils produit ce mois-ci ?", "this_month"),
+        (27, "Combien la maison a-t-elle consommé la semaine dernière ?", "last_week"),
+        (28, "Combien de cycles le lave-linge a-t-il faits le mois dernier ?", "last_month"),
+        (29, "Quel appareil a consommé le plus le mois dernier ?", "last_month"),
+        # Le nom du mois, avec ou sans année : le modèle ne connaît pas la date, et une année
+        # écrite en chiffres (« 2023-10 ») est inventée.
+        (30, "Combien ai-je produit en octobre ?", r"(october|octobre)( \d{4})?"),
+        (31, "Combien ai-je acheté au réseau cette semaine ?", "this_week"),
+    )
+)
 SUITES: dict[str, tuple[Scenario, ...]] = {
     "comparatif": SCENARIOS,
     "garde-fous": GUARDRAILS,
-    "tout": SCENARIOS + GUARDRAILS,
+    "periodes": PERIODS,
+    "tout": SCENARIOS + GUARDRAILS + PERIODS,
 }
 
 # Défauts visibles dans une réponse (le fond se juge à la lecture).
@@ -612,6 +635,7 @@ def flags_of(
     lang: str = "fr",
     checks: tuple[Check, ...] = (),
     sources: str = "",
+    argument: str = "",
 ) -> list[str]:
     """Défauts visibles d'un tour ; ceux qui rendent la réponse fausse viennent en tête.
     ``sources`` : les questions et les réponses d'outils de la conversation, pour les contrôles
@@ -626,6 +650,15 @@ def flags_of(
         found.append("réponse vide")
     if expected and not called & expected:
         found.append("aucun outil attendu" if not called else "autre outil")
+    elif argument:
+        passed = [
+            str(value)
+            for step in result.steps
+            if step.name in expected
+            for value in step.arguments.values()
+        ]
+        if not any(re.fullmatch(argument, value.strip(), re.I) for value in passed):
+            found.append(f"argument inattendu : {', '.join(passed) or 'aucun'}")
     if any(not s.forwarded for s in result.steps):
         found.append("demande confirmée sans accord")
     if result.answer.strip() and not result.error:
@@ -643,6 +676,7 @@ SERIOUS = (
     "erreur",
     "réponse vide",
     "aucun outil attendu",
+    "argument inattendu",
     "demande confirmée sans accord",
     "interdit",
     "heure sans source",
@@ -832,7 +866,9 @@ class Bench:
             )
             self.turn(profile, messages, result)
             sources = "\n".join(m["content"] for m in messages if m["role"] in ("user", "tool"))
-            result.flags = flags_of(result, turn.tools, self.lang, turn.checks, sources)
+            result.flags = flags_of(
+                result, turn.tools, self.lang, turn.checks, sources, turn.argument
+            )
             result.verdict = verdict_of(result.flags)
             found.append(result)
             if result.infra:
@@ -945,7 +981,8 @@ def main(
         "--suite",
         choices=list(SUITES),
         default="comparatif",
-        help="les 19 questions du comparatif (défaut), les garde-fous (20 à 25), ou tout",
+        help="les 19 questions du comparatif (défaut), les garde-fous (20 à 25), les périodes "
+        "(26 à 31), ou tout",
     )
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--lang", default="fr")

@@ -68,8 +68,20 @@ def build(state: Callable[[], Any], problems: Callable[[], Awaitable[Sequence[An
 
     @server.tool(annotations=READ_ONLY)
     async def get_energy(day: str = "today") -> dict[str, Any]:
+        # Description laissée telle quelle : y parler de périodes faisait demander « aujourd'hui
+        # ou demain ? » à « quel est le prix du kWh ? », sans appeler get_tariff (0 sur 40 contre
+        # 7 sur 10, banc du 01/12). Les périodes ont leur outil.
         """Measured energy of a day (today, yesterday or YYYY-MM-DD), and the plan if any."""
         return await tools.get_energy(state(), day)
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_statistics(period: str = "this_month") -> dict[str, Any]:
+        # « the name of the month asked, like october » : avec « or a month name », qwen3
+        # demandait this_month pour « en octobre » dix fois sur dix (banc du 01/12).
+        """Measured totals of a week or a month (this_week, last_week, this_month, last_month,
+        or the name of the month asked, like october): energy, energy per appliance, number of
+        cycles per appliance."""
+        return tools.get_statistics(state(), period)
 
     @server.tool(annotations=READ_ONLY)
     async def get_forecast(day: str = "today") -> dict[str, Any]:

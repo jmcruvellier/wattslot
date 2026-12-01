@@ -37,8 +37,12 @@ from wattslot.assistant.tools import (
     day_of,
     find_name,
     get_current_status,
+    get_energy,
     get_tariff,
+    measured_between,
     measured_energy,
+    month_named,
+    period_of,
     plan_text,
     problem_text,
 )
@@ -65,6 +69,7 @@ READ_TOOLS = {
     "get_week",
     "get_current_status",
     "get_energy",
+    "get_statistics",
     "get_forecast",
     "get_home",
     "get_problems",
@@ -73,7 +78,9 @@ READ_TOOLS = {
 }
 TOOLS = READ_TOOLS | {"request_device"}
 # Budgets (point n° 6) : tokens estimés au plus large, un token pour 3 caractères.
-TOOLS_BUDGET = 2000
+# 2100 depuis l'outil des périodes (prototype du 01/12) : un outil de plus coûte environ
+# 160 tokens, description comprise.
+TOOLS_BUDGET = 2100
 PROMPT_BUDGET = 400
 # Lave-linge prévu à 11 h, sèche-linge à 12 h 10.
 LINGE = state_named("tomorrow_laundry")
@@ -300,9 +307,19 @@ def test_energy_forecast_home_status_and_problems(api: TestClient) -> None:
     assert energy["planned"].startswith("Prévu sur la journée, rien de mesuré : consommation ")
     assert {"Lave-linge", "Sèche-linge"} <= set(energy["planned_appliances_kwh"])
     assert all(v.endswith("\u00a0kWh") for v in energy["planned_appliances_kwh"].values())
-    assert _call(api, "get_energy", {"day": "2026-10-01"})["error"] == "no_data"
+    old = _call(api, "get_energy", {"day": "2023-10-01"})
+    assert old["error"] == "no_data" and "2023-10-01" in old["hint"]
+    assert "today is 20" in old["hint"] and "last_month" in old["hint"]
     assert _call(api, "get_energy", {"day": "hier"})["error"] == "invalid_date"
     assert _call(api, "get_energy", {"day": "2099-01-01"})["error"] == "invalid_date"
+    # Une période : sans HA, rien de mesuré ; un mois à venir est refusé.
+    assert _call(api, "get_energy", {"day": "last_month"})["error"] == "no_data"
+    assert _call(api, "get_energy", {"day": "2099-01"})["error"] == "invalid_date"
+    # L'outil des périodes : mêmes refus, et une période illisible dit la date du jour.
+    assert _call(api, "get_statistics", {"period": "last_month"})["error"] == "no_data"
+    assert _call(api, "get_statistics", {})["error"] == "no_data"
+    unknown = _call(api, "get_statistics", {"period": "l'an dernier"})
+    assert unknown["error"] == "invalid_period" and "today is 20" in unknown["hint"]
 
     forecast = _call(api, "get_forecast", {"day": "tomorrow"})
     assert forecast["production_kwh"] > 0 and "12:00" in forecast["hourly_kwh"]
@@ -654,6 +671,55 @@ def test_measured_energy_comes_from_the_aggregates_of_any_day(tmp_path: Path) ->
     }
     assert measured_energy(SimpleNamespace(aggregator=None), date(2026, 10, 1)) is None
     assert day_of(state, "2026-10-01") == date(2026, 10, 1) and day_of(state, "x") is None
+    # Sur une période : mêmes totaux (le faux lecteur rend quatre heures quelle que soit la
+    # plage), et les jours qui ont une mesure, ici le premier seul.
+    period, days = measured_between(state, date(2026, 10, 1), date(2026, 10, 31))
+    assert period == found and days == {date(2026, 10, 1)}
+    assert period_of(state, "2026-10") == (date(2026, 10, 1), date(2026, 10, 31))
+    assert period_of(state, "2026-02") == (date(2026, 2, 1), date(2026, 2, 28))
+    assert period_of(state, "2026-13") is None and period_of(state, "today") is None
+    today = datetime.now(ZoneInfo("Europe/Paris")).date()
+    first, last = period_of(state, "last_week") or (today, today)
+    assert first.weekday() == 0 and (last - first).days == 6 and last < today
+    assert period_of(state, "this_month") == (today.replace(day=1), today)
+    assert period_of(state, "last_7_days") == (today - timedelta(7), today - timedelta(1))
+    # Un mois dit par son nom, dans une langue de l'application : le dernier passé ou en cours.
+    year = today.year if today.month == 12 else today.year - 1
+    assert period_of(state, "Décembre") == (date(year, 12, 1), date(year, 12, 31))
+    assert period_of(state, "january") == period_of(state, "Janvier")
+    assert period_of(state, "january") == (date(today.year, 1, 1), date(today.year, 1, 31))
+    assert month_named("août") == month_named("AUGUST") == 8 and month_named("hier") is None
+    # Avec l'année, comme qwen3 l'a écrit, dans un ordre ou l'autre.
+    november = (date(2026, 11, 1), date(2026, 11, 30))
+    assert period_of(state, "november 2026") == period_of(state, "2026 Novembre") == november
+    assert period_of(state, "november 2026 2025") is None and period_of(state, "2026") is None
+
+    # L'outil, sur un mois : totaux dans la langue, cycles du journal (les trop petits écartés,
+    # les autres mois aussi), et la période dite incomplète.
+    state.database = open_database(tmp_path)
+    cycle: dict[str, Any] = {
+        "start": "2026-10-03T10:00:00+02:00",
+        "end": "2026-10-03T11:30:00+02:00",
+        "from_counter": True,
+        "shape": [],
+    }
+    rows = [
+        ("washer", "2026-10-03", [cycle | {"energy_kwh": 0.9}, cycle | {"energy_kwh": 0.01}]),
+        ("washer", "2026-10-20", [cycle | {"energy_kwh": 0.8}]),
+        ("washer", "2026-11-02", [cycle | {"energy_kwh": 0.9}]),
+    ]
+    with state.database:
+        state.database.executemany(
+            "INSERT INTO appliance_days VALUES (?, ?, 'raw', ?)",
+            [(key, day, json.dumps(cycles)) for key, day, cycles in rows],
+        )
+    month = asyncio.run(get_energy(state, "2026-10"))
+    assert month["period"] == "du Jeudi 1 Octobre 2026 au Samedi 31 Octobre 2026"
+    assert month["measured"]["production_kwh"].startswith("4,00")
+    assert list(month["measured"]["devices"]) == ["Lave-linge"]
+    assert month["incomplete"] == "Jours mesurés : 1 sur 31."
+    assert month["cycles"] == {"Lave-linge": 2}
+    assert "planned" not in month and "day" not in month
     graph.flush()
 
 

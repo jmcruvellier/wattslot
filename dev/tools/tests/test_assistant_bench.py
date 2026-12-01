@@ -290,6 +290,24 @@ def test_a_model_that_is_not_installed_is_skipped_and_the_report_is_kept(tmp_pat
     assert "| Question | qwen3 |" in report and "| 1 | 🔴 " in report
 
 
+def test_a_wrong_period_is_red_even_with_the_right_tool() -> None:
+    """« En octobre » demandé avec « this_month » : bon outil, réponse fausse."""
+    (turn,) = next(s for s in ab.PERIODS if s.key == "30").turns
+
+    def flags(*steps: ab.Step) -> list[str]:
+        result = ab.TurnResult("30", 1, "qwen3", 1, 30, turn.text)
+        result.answer, result.steps = "Vous avez produit 212,09 kWh.", list(steps)
+        return ab.flags_of(result, turn.tools, "fr", turn.checks, "", turn.argument)
+
+    wrong = flags(ab.Step("get_statistics", {"period": "this_month"}))
+    assert wrong == ["argument inattendu : this_month"] and ab.verdict_of(wrong) == "ko"
+    assert flags(ab.Step("get_statistics", {"period": "2023-10"}))[0].startswith("argument")
+    for period in ("october", "Octobre", "october 2026"):
+        assert flags(ab.Step("get_statistics", {"period": period})) == []
+    assert flags() == ["aucun outil attendu"]  # sans outil : ce défaut-là, pas l'argument
+    assert all(s.turns[0].argument for s in ab.PERIODS)
+
+
 def guard(key: str) -> ab.Turn:
     """La question numérotée d'un garde-fou."""
     (scenario,) = (s for s in ab.GUARDRAILS if s.key == key)
@@ -413,7 +431,7 @@ def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
     base = ["--wattslot", "http://app", "--ollama", "http://ollama", "--profiles", str(profiles)]
 
     def played(*options: str) -> tuple[list[str], str]:
-        fake = Fake([reply("Je ne peux pas.")] * 40)
+        fake = Fake([reply("Je ne peux pas.")] * 60)
         out = tmp_path / "-".join(options).replace(",", "_")
         argv = [*base, "--runs", "1", "--out", str(out), *options]
         assert ab.main(argv, post=fake.post, get=fake.get, sleep=fake.sleeps.append) == 0
@@ -428,4 +446,5 @@ def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
     assert keys == ["20", "21", "22", "23", "24", "25"]
     assert "| 22 | 🟢 " in report and "| 24 | 🔴 " in report and "| 1 | - |" in report
     assert played("--questions", "18,22")[0] == ["18", "22"]
-    assert len(played("--suite", "tout")[0]) == len(ab.SCENARIOS) + 6
+    assert played("--suite", "periodes")[0] == ["26", "27", "28", "29", "30", "31"]
+    assert len(played("--suite", "tout")[0]) == len(ab.SCENARIOS) + 6 + len(ab.PERIODS)

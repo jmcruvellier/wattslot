@@ -88,6 +88,8 @@
   "assistant.forecast_summary": "Produzione prevista: {kwh} kWh, dalle {start} alle {end}, picco tra le {peak_start} e le {peak_end}.",
   "assistant.no_measure_today": "Ancora nessuna misura oggi.",
   "assistant.no_measure_day": "Nessuna misura per questo giorno.",
+  "assistant.period": "dal {first} al {last}",
+  "assistant.period_incomplete": "Giorni misurati: {days} su {total}.",
   "assistant.planned_not_measured": "Previsto per la giornata, niente misurato: consumo {consumption} kWh, produzione {production} kWh.",
   "problem.code.ha_not_configured": "L'applicazione non conosce l'indirizzo di Home Assistant.",
   "problem.code.ha_disconnected": "Home Assistant non risponde. {error}",
