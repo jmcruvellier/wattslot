@@ -17,7 +17,7 @@ from typing import Any
 from wattslot import currency
 from wattslot.home_assistant import HomeAssistantClient
 from wattslot.languages import number
-from wattslot.planning.explain import catalog, render
+from wattslot.planning.explain import catalog, clock, render
 from wattslot.planning.plan import Explanation, Indicators, RuntimePlan, Slot
 from wattslot.planning.plan import Plan as DayPlan
 from wattslot.planning.warning_texts import warning_text
@@ -26,13 +26,6 @@ from wattslot.views.timeline import cycle_bounds
 
 def _text(lang: str, key: str, **params: Any) -> str:
     return catalog(lang)[f"recommendation.{key}"].format(**params)
-
-
-def _hhmm(minutes: int) -> str:
-    """« 10h », « 11h20 » (minutes depuis minuit)."""
-    hours, rest = divmod(int(minutes), 60)
-    hours %= 24  # fin le lendemain (débordement après minuit) : « 1h », pas « 25h »
-    return f"{hours}h{rest:02d}" if rest else f"{hours}h"
 
 
 def _bounds(item: Mapping[str, Any]) -> tuple[int, int]:
@@ -70,8 +63,8 @@ def _appliances(day: DayPlan, raw: Sequence[Mapping[str, Any]], lang: str) -> li
             lang,
             "appliance",
             device=item.device,
-            start=_hhmm(start),
-            end=_hhmm(end),
+            start=clock(start, lang),
+            end=clock(end, lang),
             energy=number(item.energy_kwh or 0.0, lang, 2),
         )
         found.append((start, line + _why(item.explanation, lang)))

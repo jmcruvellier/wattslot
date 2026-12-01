@@ -14,6 +14,7 @@ catalogues ``planning/locales/{fr,en}.json`` : un code sans texte est une erreur
 
 import json
 import math
+import re
 from collections.abc import Callable, Mapping
 from functools import cache
 from pathlib import Path
@@ -296,7 +297,32 @@ def _param(name: str, value: Any, lang: str) -> str:
         return currency.per_kwh(float(value), lang)
     if name == "energy_kwh":
         return number(float(value), lang, 1)
+    if name == "time":
+        return _clock(str(value), lang)
     return str(value)
+
+
+def clock(minutes: int, lang: str) -> str:
+    """Heure d'un texte du plan, écrite comme sur l'écran : « 10h » et « 11h20 » en français,
+    « 10:00 » et « 11:20 » dans les autres langues. Après minuit, l'heure du lendemain :
+    « 1h », pas « 25h »."""
+    hours, rest = divmod(int(minutes) % (24 * 60), 60)
+    if lang == "fr":
+        return f"{hours}h{rest:02d}" if rest else f"{hours}h"
+    return f"{hours}:{rest:02d}"
+
+
+# Heure d'un démarrage constaté, gardée dans le plan sous la forme « 10h00 ».
+_STORED_TIME = re.compile(r"(\d{1,2})h(\d{2})")
+
+
+def _clock(stored: str, lang: str) -> str:
+    """Heure gardée dans le plan, dans la langue du texte ; inchangée en français, et quand
+    elle n'a pas la forme attendue."""
+    found = _STORED_TIME.fullmatch(stored)
+    if lang == "fr" or found is None:
+        return stored
+    return clock(int(found[1]) * 60 + int(found[2]), lang)
 
 
 # Raisons d'un élément qui ne tourne pas de la journée : il n'est pas « placé pour » un objectif.
@@ -319,11 +345,10 @@ def render(explanation: Explanation, lang: str = "fr", without: tuple[str, ...] 
     ]
     alternative = explanation.alternative
     if alternative is not None:
-        hours, minutes = divmod(alternative.start_min, 60)
         same = abs(alternative.cost_eur_delta) < 0.005 and abs(alternative.import_kwh_delta) < 0.05
         sentences.append(
             texts["alternative_same" if same else "alternative"].format(
-                time=f"{hours}h{minutes:02d}" if minutes else f"{hours}h",
+                time=clock(alternative.start_min, lang),
                 cost=currency.amount(alternative.cost_eur_delta, lang, signed=True),
                 grid=number(alternative.import_kwh_delta, lang, 1, signed=True),
             )
