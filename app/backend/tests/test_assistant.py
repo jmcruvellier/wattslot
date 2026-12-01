@@ -869,10 +869,15 @@ def test_current_status_says_what_powers_the_home(
     """« Qu'est-ce qui alimente la maison en ce moment ? » : la phrase « En ce moment »."""
     now = SimpleNamespace(sentence="La batterie alimente la maison", off_peak=False)
 
+    # Maximum de la batterie à venir (fin de l'heure 24) puis passé (minuit) : voir plus bas.
+    summary = SimpleNamespace(soc_max_percent=40.0, soc_max_hour=24, soc_end_percent=12.0)
+    view = SimpleNamespace(now=now, battery_capacity_kwh=5.0, summary=summary)
+
     async def today(*args: Any) -> Any:
-        return SimpleNamespace(now=now)
+        return view
 
     monkeypatch.setattr("wattslot.assistant.tools.day_view_of", today)
+    monkeypatch.setattr("wattslot.assistant.tools.language", lambda _: "fr")
     app = api.app.state  # type: ignore[attr-defined]
     moment = datetime.now(UTC)
 
@@ -905,6 +910,18 @@ def test_current_status_says_what_powers_the_home(
     assert found["appliances_on"] == [{"device": "sensor.oven", "power_w": 2100}]
     local = (moment - timedelta(hours=0.1)).astimezone(ZoneInfo("Europe/Paris"))
     assert found["measured_at"] == local.strftime("%H:%M")  # heure locale
+    # La suite de la journée, au conditionnel : le maximum tant qu'il est à venir.
+    assert found["battery_later_today"] == (
+        "La batterie devrait monter au plus à 40\u00a0% (23:00-24:00) "
+        "et finir la journée à 12\u00a0%."
+    )
+    # Maximum passé : seulement la fin de journée (« devrait monter » serait faux).
+    summary.soc_max_hour = 0
+    later = asyncio.run(get_current_status(state))["battery_later_today"]
+    assert later == "La batterie devrait finir la journée à 12\u00a0%."
+    # Maison sans batterie : rien.
+    view.battery_capacity_kwh = None
+    assert "battery_later_today" not in asyncio.run(get_current_status(state))
 
 
 def test_power_now_says_whether_the_appliance_runs(monkeypatch: pytest.MonkeyPatch) -> None:
