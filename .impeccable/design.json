@@ -1,0 +1,519 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T22:39:23.414Z",
+  "title": "Design System: WattSlot",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Fond",
+        "tonalRamp": [
+          "oklch(15% 0.003 95)",
+          "oklch(26% 0.004 95)",
+          "oklch(38% 0.004 95)",
+          "oklch(50% 0.005 95)",
+          "oklch(62% 0.005 95)",
+          "oklch(74% 0.004 95)",
+          "oklch(85% 0.003 95)",
+          "oklch(95% 0.003 95)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(26% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(50% 0.000 90)",
+          "oklch(62% 0.000 90)",
+          "oklch(74% 0.000 90)",
+          "oklch(85% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "surface-alt": {
+        "role": "neutral",
+        "displayName": "Surface en retrait",
+        "tonalRamp": [
+          "oklch(15% 0.004 91)",
+          "oklch(26% 0.005 91)",
+          "oklch(38% 0.007 91)",
+          "oklch(50% 0.008 91)",
+          "oklch(62% 0.008 91)",
+          "oklch(74% 0.006 91)",
+          "oklch(85% 0.005 91)",
+          "oklch(95% 0.004 91)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Bordure",
+        "tonalRamp": [
+          "oklch(15% 0.006 90)",
+          "oklch(26% 0.007 90)",
+          "oklch(38% 0.009 90)",
+          "oklch(50% 0.011 90)",
+          "oklch(62% 0.010 90)",
+          "oklch(74% 0.009 90)",
+          "oklch(85% 0.007 90)",
+          "oklch(95% 0.006 90)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Texte",
+        "tonalRamp": [
+          "oklch(15% 0.004 258)",
+          "oklch(26% 0.004 258)",
+          "oklch(38% 0.005 258)",
+          "oklch(50% 0.006 258)",
+          "oklch(62% 0.006 258)",
+          "oklch(74% 0.005 258)",
+          "oklch(85% 0.004 258)",
+          "oklch(95% 0.004 258)"
+        ]
+      },
+      "text-dim": {
+        "role": "neutral",
+        "displayName": "Texte atténué",
+        "tonalRamp": [
+          "oklch(15% 0.007 260)",
+          "oklch(26% 0.009 260)",
+          "oklch(38% 0.011 260)",
+          "oklch(50% 0.013 260)",
+          "oklch(62% 0.013 260)",
+          "oklch(74% 0.011 260)",
+          "oklch(85% 0.009 260)",
+          "oklch(95% 0.007 260)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Encre",
+        "tonalRamp": [
+          "oklch(15% 0.004 258)",
+          "oklch(26% 0.004 258)",
+          "oklch(38% 0.005 258)",
+          "oklch(50% 0.006 258)",
+          "oklch(62% 0.006 258)",
+          "oklch(74% 0.005 258)",
+          "oklch(85% 0.004 258)",
+          "oklch(95% 0.004 258)"
+        ]
+      },
+      "accent-text": {
+        "role": "primary",
+        "displayName": "Texte sur la couleur d'action",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(26% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(50% 0.000 90)",
+          "oklch(62% 0.000 90)",
+          "oklch(74% 0.000 90)",
+          "oklch(85% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "link": {
+        "role": "tertiary",
+        "displayName": "Lien",
+        "tonalRamp": [
+          "oklch(15% 0.102 261)",
+          "oklch(26% 0.128 261)",
+          "oklch(38% 0.155 261)",
+          "oklch(50% 0.183 261)",
+          "oklch(62% 0.178 261)",
+          "oklch(74% 0.151 261)",
+          "oklch(85% 0.125 261)",
+          "oklch(95% 0.102 261)"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Défavorable",
+        "tonalRamp": [
+          "oklch(15% 0.096 30)",
+          "oklch(26% 0.120 30)",
+          "oklch(38% 0.145 30)",
+          "oklch(50% 0.171 30)",
+          "oklch(62% 0.167 30)",
+          "oklch(74% 0.141 30)",
+          "oklch(85% 0.118 30)",
+          "oklch(95% 0.096 30)"
+        ]
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Favorable",
+        "tonalRamp": [
+          "oklch(15% 0.064 152)",
+          "oklch(26% 0.079 152)",
+          "oklch(38% 0.096 152)",
+          "oklch(50% 0.113 152)",
+          "oklch(62% 0.111 152)",
+          "oklch(74% 0.093 152)",
+          "oklch(85% 0.078 152)",
+          "oklch(95% 0.064 152)"
+        ]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "À regarder",
+        "tonalRamp": [
+          "oklch(15% 0.058 67)",
+          "oklch(26% 0.072 67)",
+          "oklch(38% 0.087 67)",
+          "oklch(50% 0.103 67)",
+          "oklch(62% 0.100 67)",
+          "oklch(74% 0.085 67)",
+          "oklch(85% 0.071 67)",
+          "oklch(95% 0.058 67)"
+        ]
+      },
+      "sun": {
+        "role": "secondary",
+        "displayName": "Soleil",
+        "tonalRamp": [
+          "oklch(15% 0.075 73)",
+          "oklch(26% 0.093 73)",
+          "oklch(38% 0.113 73)",
+          "oklch(50% 0.133 73)",
+          "oklch(62% 0.130 73)",
+          "oklch(74% 0.110 73)",
+          "oklch(85% 0.091 73)",
+          "oklch(95% 0.075 73)"
+        ]
+      },
+      "sun-soft": {
+        "role": "secondary",
+        "displayName": "Soleil, fond doux",
+        "tonalRamp": [
+          "oklch(15% 0.014 82)",
+          "oklch(26% 0.017 82)",
+          "oklch(38% 0.021 82)",
+          "oklch(50% 0.024 82)",
+          "oklch(62% 0.024 82)",
+          "oklch(74% 0.020 82)",
+          "oklch(85% 0.017 82)",
+          "oklch(95% 0.014 82)"
+        ]
+      },
+      "battery": {
+        "role": "secondary",
+        "displayName": "Batterie",
+        "tonalRamp": [
+          "oklch(15% 0.102 262)",
+          "oklch(26% 0.128 262)",
+          "oklch(38% 0.155 262)",
+          "oklch(50% 0.183 262)",
+          "oklch(62% 0.178 262)",
+          "oklch(74% 0.151 262)",
+          "oklch(85% 0.125 262)",
+          "oklch(95% 0.102 262)"
+        ]
+      },
+      "battery-soft": {
+        "role": "secondary",
+        "displayName": "Batterie, fond doux",
+        "tonalRamp": [
+          "oklch(15% 0.010 263)",
+          "oklch(26% 0.013 263)",
+          "oklch(38% 0.015 263)",
+          "oklch(50% 0.018 263)",
+          "oklch(62% 0.017 263)",
+          "oklch(74% 0.015 263)",
+          "oklch(85% 0.012 263)",
+          "oklch(95% 0.010 263)"
+        ]
+      },
+      "go": {
+        "role": "secondary",
+        "displayName": "À lancer",
+        "tonalRamp": [
+          "oklch(15% 0.077 151)",
+          "oklch(26% 0.095 151)",
+          "oklch(38% 0.116 151)",
+          "oklch(50% 0.137 151)",
+          "oklch(62% 0.133 151)",
+          "oklch(74% 0.113 151)",
+          "oklch(85% 0.094 151)",
+          "oklch(95% 0.077 151)"
+        ]
+      },
+      "discharge": {
+        "role": "secondary",
+        "displayName": "Décharge",
+        "tonalRamp": [
+          "oklch(15% 0.069 36)",
+          "oklch(26% 0.086 36)",
+          "oklch(38% 0.105 36)",
+          "oklch(50% 0.123 36)",
+          "oklch(62% 0.120 36)",
+          "oklch(74% 0.102 36)",
+          "oklch(85% 0.085 36)",
+          "oklch(95% 0.069 36)"
+        ]
+      },
+      "consumption": {
+        "role": "tertiary",
+        "displayName": "Consommation",
+        "tonalRamp": [
+          "oklch(15% 0.087 292)",
+          "oklch(26% 0.109 292)",
+          "oklch(38% 0.132 292)",
+          "oklch(50% 0.156 292)",
+          "oklch(62% 0.152 292)",
+          "oklch(74% 0.128 292)",
+          "oklch(85% 0.107 292)",
+          "oklch(95% 0.087 292)"
+        ]
+      },
+      "grid-import": {
+        "role": "tertiary",
+        "displayName": "Achat au réseau",
+        "tonalRamp": [
+          "oklch(15% 0.090 262)",
+          "oklch(26% 0.112 262)",
+          "oklch(38% 0.136 262)",
+          "oklch(50% 0.161 262)",
+          "oklch(62% 0.157 262)",
+          "oklch(74% 0.132 262)",
+          "oklch(85% 0.110 262)",
+          "oklch(95% 0.090 262)"
+        ]
+      },
+      "grid-import-peak": {
+        "role": "tertiary",
+        "displayName": "Achat en heures pleines",
+        "tonalRamp": [
+          "oklch(15% 0.045 262)",
+          "oklch(26% 0.056 262)",
+          "oklch(38% 0.068 262)",
+          "oklch(50% 0.080 262)",
+          "oklch(62% 0.078 262)",
+          "oklch(74% 0.066 262)",
+          "oklch(85% 0.055 262)",
+          "oklch(95% 0.045 262)"
+        ]
+      },
+      "grid-export": {
+        "role": "tertiary",
+        "displayName": "Surplus",
+        "tonalRamp": [
+          "oklch(15% 0.073 161)",
+          "oklch(26% 0.090 161)",
+          "oklch(38% 0.110 161)",
+          "oklch(50% 0.129 161)",
+          "oklch(62% 0.126 161)",
+          "oklch(74% 0.107 161)",
+          "oklch(85% 0.089 161)",
+          "oklch(95% 0.073 161)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Titre d'écran",
+        "purpose": "Le nom de la section, en tête de page."
+      },
+      "title": {
+        "displayName": "Titre de carte",
+        "purpose": "Titre d'une carte et phrase d'action."
+      },
+      "body": {
+        "displayName": "Texte courant",
+        "purpose": "Texte et raison d'une recommandation."
+      },
+      "help": {
+        "displayName": "Aide",
+        "purpose": "Aide sous un libellé, unités, précisions, en couleur atténuée."
+      },
+      "label": {
+        "displayName": "Surtitre",
+        "purpose": "Surtitre en capitales d'une carte ou d'un groupe de réglages."
+      }
+    },
+    "shadows": [
+      {
+        "name": "onglet-actif",
+        "value": "0 1px 2px rgb(0 0 0 / 0.08)",
+        "purpose": "L'onglet choisi dans une barre d'onglets."
+      },
+      {
+        "name": "panneau-flottant",
+        "value": "0 0.75rem 2.25rem rgb(0 0 0 / 0.45)",
+        "purpose": "Le panneau de détail posé sur le graphe de la maison."
+      }
+    ],
+    "motion": [
+      {
+        "name": "etat",
+        "value": "0.15s",
+        "purpose": "Changement d'état d'un bouton ou d'un interrupteur."
+      },
+      {
+        "name": "appui",
+        "value": "transform 0.1s, scale(0.98)",
+        "purpose": "Retour à l'appui sur un bouton."
+      },
+      {
+        "name": "feuille",
+        "value": "0.2s ease-out",
+        "purpose": "Montée d'une feuille ; repli du menu."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "telephone",
+        "value": "30rem"
+      },
+      {
+        "name": "etroit",
+        "value": "40rem"
+      },
+      {
+        "name": "ordinateur",
+        "value": "768px"
+      },
+      {
+        "name": "large",
+        "value": "1100px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Bouton principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "L'action principale d'un bloc : une seule par groupe de boutons.",
+      "html": "<button class=\"ds-btn-primary\">C'est lancé</button>",
+      "css": ".ds-btn-primary { font-family: var(--font, \"Manrope Variable\", system-ui, sans-serif); font-size: 1rem; font-weight: 700; min-height: 2.75rem; padding: 0.6rem 1.1rem; border-radius: 0.75rem; border: 1px solid var(--accent, #17191c); background: var(--accent, #17191c); color: var(--accent-text, #ffffff); cursor: pointer; transition: background-color 0.15s, border-color 0.15s, transform 0.1s; } .ds-btn-primary:active { transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: 2px solid var(--link, #1f5fd6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Bouton secondaire",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Les autres actions, à côté du bouton principal.",
+      "html": "<button class=\"ds-btn-secondary\">Me le rappeler</button>",
+      "css": ".ds-btn-secondary { font-family: var(--font, \"Manrope Variable\", system-ui, sans-serif); font-size: 1rem; font-weight: 700; min-height: 2.75rem; padding: 0.6rem 1.1rem; border-radius: 0.75rem; border: 1px solid var(--border, #e6e3db); background: var(--surface, #ffffff); color: var(--text, #17191c); cursor: pointer; transition: background-color 0.15s, border-color 0.15s, transform 0.1s; } .ds-btn-secondary:hover { border-color: var(--accent, #17191c); } .ds-btn-secondary:active { transform: scale(0.98); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--link, #1f5fd6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Bouton discret",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Une action de second plan, en texte seul.",
+      "html": "<button class=\"ds-btn-quiet\">Voir le détail</button>",
+      "css": ".ds-btn-quiet { font-family: var(--font, \"Manrope Variable\", system-ui, sans-serif); font-size: 1rem; font-weight: 700; min-height: 2.75rem; padding: 0.6rem 1.1rem; border-radius: 0.75rem; border: 1px solid transparent; background: transparent; color: var(--link, #1f5fd6); cursor: pointer; } .ds-btn-quiet:hover { border-color: var(--accent, #17191c); } .ds-btn-quiet:focus-visible { outline: 2px solid var(--link, #1f5fd6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Carte « Prochaine action »",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "La chose à faire maintenant : seule carte cerclée de la couleur d'action.",
+      "html": "<section class=\"ds-next\"><p class=\"ds-next-head\">Prochaine action</p><h3 class=\"ds-next-title\">Lancez le lave-vaisselle</h3><p class=\"ds-next-line\">Départ à 15 h, 100 % solaire.</p></section>",
+      "css": ".ds-next { font-family: var(--font, \"Manrope Variable\", system-ui, sans-serif); background: var(--surface, #ffffff); color: var(--text, #17191c); border: 2px solid var(--accent, #17191c); border-radius: 1.25rem; padding: 0.9rem 1.1rem 1rem; } .ds-next-head { margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 600; color: var(--text-dim, #5f646c); } .ds-next-title { margin: 0 0 0.2rem; font-size: 1.2rem; font-weight: 800; } .ds-next-line { margin: 0; color: var(--text-dim, #5f646c); }"
+    },
+    {
+      "name": "Carte et tuiles",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Une carte plate, avec des tuiles en retrait pour les valeurs du moment.",
+      "html": "<section class=\"ds-card\"><p class=\"ds-card-head\">En ce moment</p><dl class=\"ds-tiles\"><div class=\"ds-tile\"><dt>Panneaux</dt><dd>3,3 kW</dd></div><div class=\"ds-tile\"><dt>Maison</dt><dd>464 W</dd></div></dl></section>",
+      "css": ".ds-card { font-family: var(--font, \"Manrope Variable\", system-ui, sans-serif); background: var(--surface, #ffffff); color: var(--text, #17191c); border: 1px solid var(--border, #e6e3db); border-radius: 1.25rem; padding: 0.9rem 1.1rem 1rem; } .ds-card-head { margin: 0 0 0.6rem; font-size: 0.85rem; font-weight: 600; color: var(--text-dim, #5f646c); } .ds-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0; } .ds-tile { background: var(--surface-alt, #efede7); border-radius: 0.8rem; padding: 0.6rem 0.75rem; } .ds-tile dt { font-size: 0.8rem; font-weight: 600; color: var(--text-dim, #5f646c); } .ds-tile dd { margin: 0; font-size: 1.05rem; font-weight: 800; }"
+    },
+    {
+      "name": "Pastille",
+      "kind": "chip",
+      "description": "Qualité d'une prévision ou écart entre prévu et mesuré, de la couleur de l'état.",
+      "html": "<span class=\"ds-badge ds-badge-ok\">Fiable</span> <span class=\"ds-badge ds-badge-bad\">+14 %</span>",
+      "css": ".ds-badge { font-family: var(--font, \"Manrope Variable\", system-ui, sans-serif); display: inline-block; font-size: 0.85rem; font-weight: 700; line-height: 1.4; padding: 0.1rem 0.6rem; border-radius: 999px; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 10%, transparent); white-space: nowrap; } .ds-badge-ok { color: var(--ok, #1e7a43); } .ds-badge-bad { color: var(--danger, #b42318); }"
+    },
+    {
+      "name": "Champ de saisie",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Champ de 44 px de haut, comme les boutons.",
+      "html": "<input class=\"ds-input\" type=\"text\" value=\"15h00\" aria-label=\"Heure de départ\">",
+      "css": ".ds-input { font-family: var(--font, \"Manrope Variable\", system-ui, sans-serif); font-size: 1rem; min-height: 2.75rem; padding: 0.45rem 0.6rem; border-radius: 0.6rem; border: 1px solid var(--border, #e6e3db); background: var(--surface, #ffffff); color: var(--text, #17191c); } .ds-input:focus-visible { outline: 2px solid var(--link, #1f5fd6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Interrupteur",
+      "kind": "custom",
+      "description": "Réglage à deux états, vert une fois activé.",
+      "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"Animations\"><span class=\"ds-switch-thumb\"></span></button>",
+      "css": ".ds-switch { position: relative; width: 2.9rem; height: 1.75rem; padding: 0; border: 0; border-radius: 1rem; background: var(--border, #e6e3db); cursor: pointer; transition: background-color 0.15s; } .ds-switch[aria-checked=\"true\"] { background: var(--go, #2e9e57); } .ds-switch-thumb { position: absolute; top: 0.2rem; left: 0.2rem; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: #ffffff; transition: transform 0.15s; } .ds-switch[aria-checked=\"true\"] .ds-switch-thumb { transform: translateX(1.15rem); } .ds-switch:focus-visible { outline: 2px solid var(--link, #1f5fd6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Entrée du menu",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Entrée du menu principal ; l'entrée active prend un fond en retrait.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\" aria-current=\"page\" href=\"#\">Aujourd'hui</a><a class=\"ds-nav-item\" href=\"#\">Planning</a></nav>",
+      "css": ".ds-nav { display: flex; gap: 0.25rem; } .ds-nav-item { font-family: var(--font, \"Manrope Variable\", system-ui, sans-serif); display: flex; align-items: center; min-height: 2.75rem; padding: 0.3rem 0.75rem; border-radius: 0.75rem; font-size: 0.9rem; font-weight: 600; color: var(--text-dim, #5f646c); text-decoration: none; } .ds-nav-item[aria-current=\"page\"] { color: var(--text, #17191c); background: var(--surface-alt, #efede7); } .ds-nav-item:focus-visible { outline: 2px solid var(--link, #1f5fd6); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Le mot sur le frigo",
+    "overview": "WattSlot parle comme une note claire laissée à toute la maison : une chose à faire, une heure, une raison. L'écran s'ouvre sur cette note (« Lancez le lave-vaisselle », départ à 15 h, pourquoi), écrite en gras dans la seule carte cerclée de la couleur d'action. Tout le reste, chiffres, frise de la journée, courbes, est rangé dessous, pour qui veut le détail.\n\nLe système est calme et plat : des cartes blanches aux coins très arrondis sur un fond légèrement teinté, une bordure fine, aucune ombre. Une seule famille de caractères, Manrope, dont la graisse fait la hiérarchie. Peu de couleurs, et chacune a un sens : le soleil, la batterie, le réseau, les appareils à lancer. Cinq thèmes portent les mêmes rôles avec d'autres teintes ; aucun écran ne dépend d'une teinte précise.\n\nTrois allures sont refusées. La console de supervision : grilles de graphiques, sigles, chiffres partout. Le gadget domotique : dégradés, effets de verre, néons, animations de démonstration. L'imitation de Home Assistant : WattSlot vit dans sa barre latérale mais ne reprend ni ses cartes ni Material.",
+    "keyCharacteristics": [
+      "Une phrase d'action avant tout chiffre.",
+      "Surfaces plates, bordure fine, coins très arrondis.",
+      "Une seule police, la hiérarchie par la graisse (600, 700, 800).",
+      "Couleurs de sens, jamais décoratives.",
+      "Cibles de 44 px au moins, pensées pour le doigt.",
+      "Les mêmes rôles de couleur dans cinq thèmes, clairs et sombres."
+    ],
+    "rules": [
+      {
+        "name": "La règle de la couleur qui a un sens",
+        "body": "Une couleur de sens ne sert qu'à son sujet : l'ambre du soleil ne signale jamais un avertissement, le vert des appareils ne dit jamais « tout va bien ».",
+        "section": "colors"
+      },
+      {
+        "name": "La règle des cinq thèmes",
+        "body": "Aucune couleur écrite en dur dans un écran : toujours une variable de thème. Chaque thème tient un contraste d'au moins 4,5 pour 1 pour le texte ; un test le vérifie.",
+        "section": "colors"
+      },
+      {
+        "name": "La règle du seul contour",
+        "body": "Une seule carte par écran porte le contour de la couleur d'action : la chose à faire maintenant. En fond, cette couleur est réservée aux boutons.",
+        "section": "colors"
+      },
+      {
+        "name": "La règle de la graisse",
+        "body": "On monte en importance par la graisse (600 pour un bouton, 700 pour un libellé, 800 pour un titre), jamais par une autre police ni par la couleur d'action.",
+        "section": "typography"
+      },
+      {
+        "name": "La règle des six langues",
+        "body": "Un texte doit tenir en allemand et en italien : il passe à la ligne ou se coupe, il ne déborde pas et ne rétrécit pas.",
+        "section": "typography"
+      },
+      {
+        "name": "La règle du plat",
+        "body": "Une ombre ne sépare jamais deux cartes. Elle est réservée à ce qui flotte au-dessus de la page ; une feuille, elle, s'appuie sur un voile sombre (noir à 40 %).",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do ouvrir un écran du quotidien par une phrase d'action ou d'état, avant tout chiffre.",
+      "Do prendre toutes les couleurs dans les variables de thème, et vérifier l'écran dans les cinq thèmes.",
+      "Do garder 44 px au moins (2,75 rem) pour tout ce qui se touche.",
+      "Do séparer par un ton et une bordure d'un pixel.",
+      "Do montrer le prévu en pointillé et le mesuré en plein, partout de la même façon.",
+      "Do respecter le réglage « réduire les animations » ; les transitions durent 0,15 à 0,2 s."
+    ],
+    "donts": [
+      "Don't faire une console de supervision : pas de grille de graphiques ni de sigles sur les écrans du quotidien.",
+      "Don't ajouter dégradés, effets de verre, néons ou animations de démonstration.",
+      "Don't reprendre l'allure des cartes de Home Assistant ou de Material.",
+      "Don't poser une ombre sous une carte.",
+      "Don't utiliser une couleur de sens (soleil, batterie, à lancer) pour décorer ou pour un autre sujet.",
+      "Don't cercler deux cartes de la couleur d'action sur le même écran, ni donner cette couleur en fond à une carte.",
+      "Don't charger une police, une image ou un script depuis un autre site."
+    ]
+  }
+}
