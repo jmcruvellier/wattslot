@@ -88,6 +88,8 @@
   "assistant.forecast_summary": "Verwachte productie: {kwh} kWh, van {start} tot {end}, piek tussen {peak_start} en {peak_end}.",
   "assistant.no_measure_today": "Vandaag nog geen meting.",
   "assistant.no_measure_day": "Geen meting voor deze dag.",
+  "assistant.period": "van {first} tot {last}",
+  "assistant.period_incomplete": "Gemeten dagen: {days} van {total}.",
   "assistant.planned_not_measured": "Gepland voor de dag, niets gemeten: verbruik {consumption} kWh, productie {production} kWh.",
   "problem.code.ha_not_configured": "De toepassing kent het adres van Home Assistant niet.",
   "problem.code.ha_disconnected": "Home Assistant reageert niet. {error}",

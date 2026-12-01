@@ -68,7 +68,8 @@ def build(state: Callable[[], Any], problems: Callable[[], Awaitable[Sequence[An
 
     @server.tool(annotations=READ_ONLY)
     async def get_energy(day: str = "today") -> dict[str, Any]:
-        """Measured energy of a day (today, yesterday or YYYY-MM-DD), and the plan if any."""
+        """Measured energy of a day (today, yesterday or YYYY-MM-DD), and the plan if any. Or of
+        a period (this_week, last_week, this_month, last_month, YYYY-MM), with appliance cycles."""
         return await tools.get_energy(state(), day)
 
     @server.tool(annotations=READ_ONLY)

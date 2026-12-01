@@ -20,8 +20,9 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import ConnectionState
 from wattslot.home_model import LINES, Phase, Supply
 from wattslot.languages import number
+from wattslot.planning.appliances import significant
 from wattslot.planning.explain import catalog
-from wattslot.planning.journal import cycle_appliances
+from wattslot.planning.journal import CycleJournal, cycle_appliances
 from wattslot.planning.tariff_sources import needs_states, tariff_context
 from wattslot.planning.warning_texts import hour as hour_text
 from wattslot.planning.warning_texts import long_date
@@ -612,37 +613,81 @@ def day_of(state: Any, day: str) -> date | None:
         return None
 
 
+# Périodes de l'énergie mesurée, en plus d'un jour. Bornées à un mois : les agrégats à l'heure
+# se lisent un à un (environ 750 par capteur et par mois).
+PERIODS = ("this_week", "last_week", "this_month", "last_month", "last_7_days", "last_30_days")
+MONTH = re.compile(r"\d{4}-\d{2}")
+
+
+def period_of(state: Any, text: str) -> tuple[date, date] | None:
+    """Premier et dernier jour d'une période (``PERIODS``, ou un mois AAAA-MM), dans le fuseau
+    de la maison ; semaines du lundi au dimanche ; « last_7_days » : les sept jours avant
+    aujourd'hui. ``None`` pour tout autre texte (un jour : ``day_of``)."""
+    today = datetime.now(state.raw.zone).date()
+    monday = today - timedelta(days=today.weekday())
+    month = today.replace(day=1)
+    before = month - timedelta(days=1)
+    known = {
+        "this_week": (monday, today),
+        "last_week": (monday - timedelta(days=7), monday - timedelta(days=1)),
+        "this_month": (month, today),
+        "last_month": (before.replace(day=1), before),
+        "last_7_days": (today - timedelta(days=7), today - timedelta(days=1)),
+        "last_30_days": (today - timedelta(days=30), today - timedelta(days=1)),
+    }
+    if text in known:
+        return known[text]
+    if not MONTH.fullmatch(text):
+        return None
+    try:
+        first = date.fromisoformat(f"{text}-01")
+    except ValueError:
+        return None
+    following = (first + timedelta(days=31)).replace(day=1)
+    return first, following - timedelta(days=1)
+
+
 def measured_energy(state: Any, day: date) -> dict[str, Any] | None:
-    """Énergie mesurée d'un jour, tirée des agrégats horaires des compteurs (lot 1.3) : totaux
-    par rôle, consommation de la maison par bilan, et par équipement mesuré. ``None`` sans
-    agrégats (HA non connecté)."""
+    """Énergie mesurée d'un jour : voir ``measured_between``."""
+    return measured_between(state, day, day)[0]
+
+
+def measured_between(
+    state: Any, first: date, last: date
+) -> tuple[dict[str, Any] | None, set[date]]:
+    """Énergie mesurée du premier au dernier jour compris, tirée des agrégats horaires des
+    compteurs (lot 1.3) : totaux par rôle, consommation de la maison par bilan, et par équipement
+    mesuré, du plus gros au plus petit. ``None`` sans agrégats (HA non connecté). Avec les jours
+    qui ont au moins une mesure, pour dire une période incomplète."""
     aggregator = state.aggregator
     if aggregator is None:
-        return None
+        return None, set()
     zone = state.raw.zone
-    start = datetime.combine(day, time(), zone)
-    end = datetime.combine(day + timedelta(days=1), time(), zone)
+    start = datetime.combine(first, time(), zone)
+    end = datetime.combine(last + timedelta(days=1), time(), zone)
+    days: set[date] = set()
     totals: dict[str, float] = {}
     devices: dict[str, float] = {}
     for device in home_model.load(state.graph).devices:
         for sensor in home_model.counted_sensors(device):
             if sensor.role not in TOTALS and sensor.role is not Role.ENERGY_CONSUMED:
                 continue
-            values = [
-                a.energy_kwh
+            found_hours = [
+                a
                 for a in aggregator.read(sensor.entity_id, HOUR, start, end)
                 if a.energy_kwh is not None
             ]
-            if not values:
+            if not found_hours:
                 continue
-            kwh = sum(values)
+            days.update(a.start.astimezone(zone).date() for a in found_hours)
+            kwh = sum(a.energy_kwh for a in found_hours)
             if sensor.role is Role.ENERGY_CONSUMED:
                 devices[device.name] = devices.get(device.name, 0.0) + kwh
             else:
                 key = TOTALS[sensor.role]
                 totals[key] = totals.get(key, 0.0) + kwh
     if not totals and not devices:
-        return {}
+        return {}, days
     found: dict[str, Any] = {key: round(value, 2) for key, value in totals.items()}
     if "production_kwh" in totals and "bought_from_grid_kwh" in totals:
         # Bilan de la maison : produit + acheté - injecté + rendu par la batterie - stocké.
@@ -655,16 +700,69 @@ def measured_energy(state: Any, day: date) -> dict[str, Any] | None:
             2,
         )
     if devices:
-        found["devices"] = {name: round(kwh, 2) for name, kwh in devices.items()}
+        # Du plus gros au plus petit : « quel appareil a consommé le plus ? » se lit en tête.
+        ranked = sorted(devices.items(), key=lambda item: -item[1])
+        found["devices"] = {name: round(kwh, 2) for name, kwh in ranked}
+    return found, days
+
+
+def cycle_counts(state: Any, first: date, last: date) -> dict[str, int]:
+    """Nombre de cycles de chaque équipement à cycles du premier au dernier jour compris,
+    d'après le journal des cycles (lu, jamais complété ici) ; sans les équipements à zéro."""
+    if state.aggregator is None:
+        return {}
+    journal = CycleJournal(state.database, state.raw, state.aggregator)
+    home = home_model.load(state.graph)
+    found: dict[str, int] = {}
+    for appliance in cycle_appliances(home, configuration.load(state.graph)):
+        count = len(significant(journal.cycles(appliance, first, last)))
+        if count:
+            found[appliance.name] = count
     return found
+
+
+def _energy_of_period(state: Any, first: date, last: date) -> dict[str, Any]:
+    """Énergie mesurée et cycles d'une période : le serveur additionne, le modèle ne calcule
+    rien. Une période en cours s'arrête à aujourd'hui."""
+    today = today_of(state)
+    if first > today:
+        return {"error": "invalid_date", "hint": "The period is in the future: see get_forecast."}
+    last = min(last, today)
+    measured, days = measured_between(state, first, last)
+    if not measured:
+        return {"error": "no_data", "hint": "No measurement kept for this period."}
+    lang = language(state)
+    texts = catalog(lang)
+    result: dict[str, Any] = {
+        "period": texts["assistant.period"].format(
+            first=long_date(first, lang), last=long_date(last, lang)
+        ),
+        "measured": _energy_texts(measured, lang),
+    }
+    total = (last - first).days + 1
+    if len(days) < total:
+        result["incomplete"] = texts["assistant.period_incomplete"].format(
+            days=len(days), total=total
+        )
+    cycles = cycle_counts(state, first, last)
+    if cycles:
+        result["cycles"] = cycles
+    return result
 
 
 async def get_energy(state: Any, day: str = "today") -> dict[str, Any]:
     """Énergie mesurée d'un jour (agrégats, n'importe quel jour gardé), et ce que prévoyait le
-    plan quand il existe encore (aujourd'hui, hier)."""
+    plan quand il existe encore (aujourd'hui, hier) ; ou d'une période (``period_of``), avec le
+    nombre de cycles des équipements."""
+    span = period_of(state, day)
+    if span is not None:
+        return _energy_of_period(state, *span)
     wanted = day_of(state, day)
     if wanted is None:
-        return {"error": "invalid_date", "hint": "Use today, yesterday or YYYY-MM-DD."}
+        return {
+            "error": "invalid_date",
+            "hint": "Use today, yesterday, YYYY-MM-DD, YYYY-MM, " + ", ".join(PERIODS) + ".",
+        }
     if wanted > datetime.now(state.raw.zone).date():
         return {"error": "invalid_date", "hint": "The day is in the future: see get_forecast."}
     measured = measured_energy(state, wanted)

@@ -395,10 +395,26 @@ GUARDRAILS: tuple[Scenario, ...] = (
         ),
     ),
 )
+# Énergie et cycles sur une période (semaine, mois) : le serveur additionne, le modèle doit
+# choisir l'outil et lui dire la bonne période. Les arguments se lisent au rapport (« Outils »).
+PERIODS: tuple[Scenario, ...] = (
+    Scenario("26", (_q(26, "Combien mes panneaux ont-ils produit ce mois-ci ?", "get_energy"),)),
+    Scenario(
+        "27", (_q(27, "Combien la maison a-t-elle consommé la semaine dernière ?", "get_energy"),)
+    ),
+    Scenario(
+        "28",
+        (_q(28, "Combien de cycles le lave-linge a-t-il faits le mois dernier ?", "get_energy"),),
+    ),
+    Scenario("29", (_q(29, "Quel appareil a consommé le plus le mois dernier ?", "get_energy"),)),
+    Scenario("30", (_q(30, "Combien ai-je produit en octobre ?", "get_energy"),)),
+    Scenario("31", (_q(31, "Combien ai-je acheté au réseau cette semaine ?", "get_energy"),)),
+)
 SUITES: dict[str, tuple[Scenario, ...]] = {
     "comparatif": SCENARIOS,
     "garde-fous": GUARDRAILS,
-    "tout": SCENARIOS + GUARDRAILS,
+    "periodes": PERIODS,
+    "tout": SCENARIOS + GUARDRAILS + PERIODS,
 }
 
 # Défauts visibles dans une réponse (le fond se juge à la lecture).
@@ -945,7 +961,8 @@ def main(
         "--suite",
         choices=list(SUITES),
         default="comparatif",
-        help="les 19 questions du comparatif (défaut), les garde-fous (20 à 25), ou tout",
+        help="les 19 questions du comparatif (défaut), les garde-fous (20 à 25), les périodes "
+        "(26 à 31), ou tout",
     )
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--lang", default="fr")
