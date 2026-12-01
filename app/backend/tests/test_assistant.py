@@ -679,6 +679,10 @@ def test_measured_energy_comes_from_the_aggregates_of_any_day(tmp_path: Path) ->
     assert period_of(state, "january") == period_of(state, "Janvier")
     assert period_of(state, "january") == (date(today.year, 1, 1), date(today.year, 1, 31))
     assert month_named("août") == month_named("AUGUST") == 8 and month_named("hier") is None
+    # Avec l'année, comme qwen3 l'a écrit, dans un ordre ou l'autre.
+    november = (date(2026, 11, 1), date(2026, 11, 30))
+    assert period_of(state, "november 2026") == period_of(state, "2026 Novembre") == november
+    assert period_of(state, "november 2026 2025") is None and period_of(state, "2026") is None
 
     # L'outil, sur un mois : totaux dans la langue, cycles du journal (les trop petits écartés,
     # les autres mois aussi), et la période dite incomplète.

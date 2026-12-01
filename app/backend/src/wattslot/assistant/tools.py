@@ -651,10 +651,13 @@ def period_of(state: Any, text: str) -> tuple[date, date] | None:
     }
     if text in known:
         return known[text]
-    # « et en novembre ? » : qwen3 passe le nom du mois plutôt que 2026-11 (essai du 01/12).
-    named = month_named(text)
-    if named is not None:
-        year = today.year if named <= today.month else today.year - 1
+    # « et en novembre ? » : qwen3 passe « november 2026 » plutôt que 2026-11 (essai du 01/12).
+    # Avec ou sans année, dans un ordre ou l'autre ; sans année, le dernier passé ou en cours.
+    words = text.split()
+    years = [int(w) for w in words if re.fullmatch(r"\d{4}", w)]
+    named = month_named(" ".join(w for w in words if not re.fullmatch(r"\d{4}", w)))
+    if named is not None and len(years) <= 1:
+        year = years[0] if years else today.year if named <= today.month else today.year - 1
         text = f"{year}-{named:02d}"
     if not MONTH.fullmatch(text):
         return None
