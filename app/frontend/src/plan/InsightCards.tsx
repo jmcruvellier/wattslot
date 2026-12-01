@@ -6,6 +6,7 @@
 import { useCurrency } from "../i18n/currency";
 import { minuteOfDay } from "../i18n/homeTime";
 import { useI18n } from "../i18n/I18nProvider";
+import { deviceLabel } from "./batteryLabel";
 import { kwh, percent } from "./format";
 import { availableIndicators, type IndicatorLayout } from "./layout";
 import type { DayView, Indicators, ObjectivePreset } from "./types";
@@ -113,7 +114,7 @@ export function ExplanationsCard({ view, onChanged }: { view: DayView; onChanged
           {view.explanations.map((item, index) => (
             // Un équipement peut avoir plusieurs cycles dans la journée : la clé porte son rang.
             <li key={`${item.device}-${index}`}>
-              <strong>{item.device}</strong> {item.text}
+              <strong>{deviceLabel(item.device, t)}</strong> {item.text}
               {choosable && (
                 <OtherStarts
                   device={item.device}

@@ -292,6 +292,26 @@ describe("Agenda", () => {
     expect(screen.getByText(/à lancer aujourd'hui/)).toBeInTheDocument();
   });
 
+  it("nomme la batterie dans la langue de l'écran sous « Pourquoi ce plan »", async () => {
+    window.localStorage.setItem("wattslot.language", "en");
+    try {
+      const view: DayView = {
+        ...TODAY,
+        explanations: [...TODAY.explanations, { device: "Batterie", text: "Self-consumption from 6:00 to 22:00." }],
+      };
+      render(
+        <I18nProvider>
+          <Agenda view={view} why />
+        </I18nProvider>,
+      );
+      const text = await screen.findByText("Self-consumption from 6:00 to 22:00.");
+      expect(within(text.closest("li")!).getByText("Battery")).toBeInTheDocument();
+      expect(screen.queryByText("Batterie")).toBeNull();
+    } finally {
+      window.localStorage.removeItem("wattslot.language");
+    }
+  });
+
   it("dit quand il n'y a rien à lancer", () => {
     renderAgenda({ ...TOMORROW, battery_capacity_kwh: null, timeline: { ...TODAY.timeline, rows: [] } });
     expect(screen.getByText("Rien à lancer ce jour-là.")).toBeInTheDocument();
