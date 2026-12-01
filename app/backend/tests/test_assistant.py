@@ -69,6 +69,7 @@ READ_TOOLS = {
     "get_week",
     "get_current_status",
     "get_energy",
+    "get_statistics",
     "get_forecast",
     "get_home",
     "get_problems",
@@ -77,7 +78,9 @@ READ_TOOLS = {
 }
 TOOLS = READ_TOOLS | {"request_device"}
 # Budgets (point n° 6) : tokens estimés au plus large, un token pour 3 caractères.
-TOOLS_BUDGET = 2000
+# 2100 depuis l'outil des périodes (prototype du 01/12) : un outil de plus coûte environ
+# 160 tokens, description comprise.
+TOOLS_BUDGET = 2100
 PROMPT_BUDGET = 400
 # Lave-linge prévu à 11 h, sèche-linge à 12 h 10.
 LINGE = state_named("tomorrow_laundry")
@@ -312,6 +315,11 @@ def test_energy_forecast_home_status_and_problems(api: TestClient) -> None:
     # Une période : sans HA, rien de mesuré ; un mois à venir est refusé.
     assert _call(api, "get_energy", {"day": "last_month"})["error"] == "no_data"
     assert _call(api, "get_energy", {"day": "2099-01"})["error"] == "invalid_date"
+    # L'outil des périodes : mêmes refus, et une période illisible dit la date du jour.
+    assert _call(api, "get_statistics", {"period": "last_month"})["error"] == "no_data"
+    assert _call(api, "get_statistics", {})["error"] == "no_data"
+    unknown = _call(api, "get_statistics", {"period": "l'an dernier"})
+    assert unknown["error"] == "invalid_period" and "today is 20" in unknown["hint"]
 
     forecast = _call(api, "get_forecast", {"day": "tomorrow"})
     assert forecast["production_kwh"] > 0 and "12:00" in forecast["hourly_kwh"]

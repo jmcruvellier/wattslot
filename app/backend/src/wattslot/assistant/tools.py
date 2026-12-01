@@ -775,6 +775,22 @@ def _energy_of_period(state: Any, first: date, last: date) -> dict[str, Any]:
     return result
 
 
+def get_statistics(state: Any, period: str = "this_month") -> dict[str, Any]:
+    """Énergie mesurée et cycles d'une semaine ou d'un mois (``period_of``) ; un jour seul est
+    accepté aussi, comme une période d'un jour."""
+    span = period_of(state, period)
+    if span is None:
+        day = day_of(state, period)
+        span = (day, day) if day is not None else None
+    if span is None:
+        return {
+            "error": "invalid_period",
+            "hint": "Use this_week, last_week, this_month, last_month, last_7_days, "
+            f"last_30_days, a month name or YYYY-MM; today is {today_of(state).isoformat()}.",
+        }
+    return _energy_of_period(state, *span)
+
+
 async def get_energy(state: Any, day: str = "today") -> dict[str, Any]:
     """Énergie mesurée d'un jour (agrégats, n'importe quel jour gardé), et ce que prévoyait le
     plan quand il existe encore (aujourd'hui, hier) ; ou d'une période (``period_of``), avec le
