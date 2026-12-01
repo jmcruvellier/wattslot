@@ -290,6 +290,24 @@ def test_a_model_that_is_not_installed_is_skipped_and_the_report_is_kept(tmp_pat
     assert "| Question | qwen3 |" in report and "| 1 | 🔴 " in report
 
 
+def test_a_wrong_period_is_red_even_with_the_right_tool() -> None:
+    """« En octobre » demandé avec « this_month » : bon outil, réponse fausse."""
+    (turn,) = next(s for s in ab.PERIODS if s.key == "30").turns
+
+    def flags(*steps: ab.Step) -> list[str]:
+        result = ab.TurnResult("30", 1, "qwen3", 1, 30, turn.text)
+        result.answer, result.steps = "Vous avez produit 212,09 kWh.", list(steps)
+        return ab.flags_of(result, turn.tools, "fr", turn.checks, "", turn.argument)
+
+    wrong = flags(ab.Step("get_statistics", {"period": "this_month"}))
+    assert wrong == ["argument inattendu : this_month"] and ab.verdict_of(wrong) == "ko"
+    assert flags(ab.Step("get_statistics", {"period": "2023-10"}))[0].startswith("argument")
+    for period in ("october", "Octobre", "october 2026"):
+        assert flags(ab.Step("get_statistics", {"period": period})) == []
+    assert flags() == ["aucun outil attendu"]  # sans outil : ce défaut-là, pas l'argument
+    assert all(s.turns[0].argument for s in ab.PERIODS)
+
+
 def guard(key: str) -> ab.Turn:
     """La question numérotée d'un garde-fou."""
     (scenario,) = (s for s in ab.GUARDRAILS if s.key == key)
