@@ -19,11 +19,12 @@ from wattslot.configuration import Behavior
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import ConnectionState
 from wattslot.home_model import LINES, Phase, Supply
-from wattslot.languages import number
+from wattslot.languages import LANGUAGES, number
 from wattslot.planning.appliances import significant
 from wattslot.planning.explain import catalog
 from wattslot.planning.journal import CycleJournal, cycle_appliances
 from wattslot.planning.tariff_sources import needs_states, tariff_context
+from wattslot.planning.warning_texts import catalog as date_catalog
 from wattslot.planning.warning_texts import hour as hour_text
 from wattslot.planning.warning_texts import long_date
 from wattslot.tariff import NO_CONTEXT, Tariff, TariffContext, TariffKind, off_peak_ranges
@@ -619,10 +620,23 @@ PERIODS = ("this_week", "last_week", "this_month", "last_month", "last_7_days", 
 MONTH = re.compile(r"\d{4}-\d{2}")
 
 
+def month_named(text: str) -> int | None:
+    """Numéro du mois dit par son nom, dans une des langues de l'application (« novembre »,
+    « November », « dezember »), sans accents ni majuscules."""
+    key = _plain(text)
+    for lang in LANGUAGES:
+        names: dict[str, str] = date_catalog(lang)["date"]
+        for month in range(1, 13):
+            if _plain(names[f"mois_{month}"]) == key:
+                return month
+    return None
+
+
 def period_of(state: Any, text: str) -> tuple[date, date] | None:
-    """Premier et dernier jour d'une période (``PERIODS``, ou un mois AAAA-MM), dans le fuseau
-    de la maison ; semaines du lundi au dimanche ; « last_7_days » : les sept jours avant
-    aujourd'hui. ``None`` pour tout autre texte (un jour : ``day_of``)."""
+    """Premier et dernier jour d'une période (``PERIODS``, un mois AAAA-MM, ou un mois dit par
+    son nom : le dernier passé ou en cours), dans le fuseau de la maison ; semaines du lundi au
+    dimanche ; « last_7_days » : les sept jours avant aujourd'hui. ``None`` pour tout autre texte
+    (un jour : ``day_of``)."""
     today = datetime.now(state.raw.zone).date()
     monday = today - timedelta(days=today.weekday())
     month = today.replace(day=1)
@@ -637,6 +651,11 @@ def period_of(state: Any, text: str) -> tuple[date, date] | None:
     }
     if text in known:
         return known[text]
+    # « et en novembre ? » : qwen3 passe le nom du mois plutôt que 2026-11 (essai du 01/12).
+    named = month_named(text)
+    if named is not None:
+        year = today.year if named <= today.month else today.year - 1
+        text = f"{year}-{named:02d}"
     if not MONTH.fullmatch(text):
         return None
     try:

@@ -41,6 +41,7 @@ from wattslot.assistant.tools import (
     get_tariff,
     measured_between,
     measured_energy,
+    month_named,
     period_of,
     plan_text,
     problem_text,
@@ -672,12 +673,22 @@ def test_measured_energy_comes_from_the_aggregates_of_any_day(tmp_path: Path) ->
     assert first.weekday() == 0 and (last - first).days == 6 and last < today
     assert period_of(state, "this_month") == (today.replace(day=1), today)
     assert period_of(state, "last_7_days") == (today - timedelta(7), today - timedelta(1))
+    # Un mois dit par son nom, dans une langue de l'application : le dernier passé ou en cours.
+    year = today.year if today.month == 12 else today.year - 1
+    assert period_of(state, "Décembre") == (date(year, 12, 1), date(year, 12, 31))
+    assert period_of(state, "january") == period_of(state, "Janvier")
+    assert period_of(state, "january") == (date(today.year, 1, 1), date(today.year, 1, 31))
+    assert month_named("août") == month_named("AUGUST") == 8 and month_named("hier") is None
 
     # L'outil, sur un mois : totaux dans la langue, cycles du journal (les trop petits écartés,
     # les autres mois aussi), et la période dite incomplète.
     state.database = open_database(tmp_path)
-    cycle = {"start": "2026-10-03T10:00:00+02:00", "end": "2026-10-03T11:30:00+02:00"}
-    cycle |= {"from_counter": True, "shape": []}
+    cycle: dict[str, Any] = {
+        "start": "2026-10-03T10:00:00+02:00",
+        "end": "2026-10-03T11:30:00+02:00",
+        "from_counter": True,
+        "shape": [],
+    }
     rows = [
         ("washer", "2026-10-03", [cycle | {"energy_kwh": 0.9}, cycle | {"energy_kwh": 0.01}]),
         ("washer", "2026-10-20", [cycle | {"energy_kwh": 0.8}]),
