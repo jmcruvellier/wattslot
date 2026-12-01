@@ -1005,6 +1005,7 @@ def main(
     results: list[TurnResult] = []
     columns: list[str] = []
     stopped: str | None = None
+    missing: list[str] = []
     with log.open("w", encoding="utf-8") as out:
 
         def record(r: TurnResult) -> None:
@@ -1024,7 +1025,19 @@ def main(
             for name in names:
                 profile = profiles[name]
                 print(f"{name} ({profile.model}) : chargement…", file=sys.stderr)
-                bench.warm_up(profile)
+                # Modèle absent d'Ollama, ou Ollama en panne : ce modèle est laissé de côté, les
+                # résultats des précédents sont gardés (une campagne de vingt essais s'était
+                # perdue sur le modèle suivant de la liste, qui n'était pas installé).
+                try:
+                    bench.warm_up(profile)
+                except Exception as error:
+                    if not is_infra_error(error):
+                        raise
+                    missing.append(f"{name} ({error})")
+                    print(
+                        f"  {name} : modèle non chargé, laissé de côté ({error})", file=sys.stderr
+                    )
+                    continue
                 # Variantes alternées à chaque essai : une dérive (charge du Nano, heure de la
                 # journée) touche toutes les variantes de la même façon.
                 for run in range(1, args.runs + 1):
@@ -1050,6 +1063,9 @@ def main(
         except Interrupted as error:
             stopped = str(error)
             print(f"Campagne interrompue : {stopped}", file=sys.stderr)
+    if missing:
+        skipped = "modèle non chargé, laissé de côté : " + ", ".join(missing)
+        stopped = f"{stopped} ; {skipped}" if stopped else skipped
     report = args.out / f"{stamp}.md"
     report.write_text(summary(results, columns, stopped) + "\n", encoding="utf-8")
     print(f"Rapport : {report}\nDétail : {log}", file=sys.stderr)

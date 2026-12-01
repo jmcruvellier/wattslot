@@ -273,6 +273,23 @@ def test_a_model_that_does_not_come_back_stops_the_campaign(tmp_path: Path) -> N
     assert code == 1 and "modèle non rechargé après l'essai 1 (qwen3) : timed out" in report
 
 
+def test_a_model_that_is_not_installed_is_skipped_and_the_report_is_kept(tmp_path: Path) -> None:
+    """Deux modèles au fichier des profils, le second absent d'Ollama : ses résultats manquent,
+    ceux du premier sont au rapport, dit incomplet."""
+    absent = ab.HttpFailure(404, '{"error":"model not found"}')
+    fake = Fake([reply("Bonjour."), reply("Rien."), absent])
+    profiles = tmp_path / "p.json"
+    profiles.write_text(json.dumps({"qwen3": {"model": PROFILE.model}, "autre": {"model": "x"}}))
+    argv = ["--wattslot", "http://app", "--ollama", "http://ollama", "--profiles", str(profiles)]
+    argv += ["--questions", "1", "--runs", "1", "--out", str(tmp_path / "out")]
+    code = ab.main(argv, post=fake.post, get=fake.get, sleep=fake.sleeps.append)
+    (path,) = (tmp_path / "out").glob("*.md")
+    report = path.read_text(encoding="utf-8")
+    assert code == 1 and not fake.replies
+    assert report.startswith("> **Rapport incomplet** : modèle non chargé, laissé de côté : autre")
+    assert "| Question | qwen3 |" in report and "| 1 | 🔴 " in report
+
+
 def guard(key: str) -> ab.Turn:
     """La question numérotée d'un garde-fou."""
     (scenario,) = (s for s in ab.GUARDRAILS if s.key == key)
