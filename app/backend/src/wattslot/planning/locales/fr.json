@@ -201,7 +201,7 @@
   "problem.configuration_issue.need_window_empty": "{device} : l'échéance doit venir après l'heure au plus tôt.",
   "problem.configuration_issue.need_too_large": "{device} : trop d'énergie pour {hours} h à la puissance maximale.",
   "problem.configuration_issue.constraints_not_used": "{device} : contraintes horaires pour un équipement que le calcul ne place pas.",
-  "problem.configuration_issue.constraint_range_empty": "{device} : la plage interdite {constraint} est vide.",
+  "problem.configuration_issue.constraint_range_empty": "{device} : la plage interdite {start}h-{end}h est vide.",
   "problem.configuration_issue.constraints_leave_no_time": "{device} : les contraintes strictes interdisent toute la journée.",
   "problem.configuration_issue.after_not_used": "{device} : « démarre après » réglé pour un équipement qui n'est pas un cycle.",
   "problem.configuration_issue.after_unknown": "{device} : l'équipement à suivre ({after}) n'est pas dans la maison.",

@@ -363,6 +363,15 @@ def test_problems_read_as_on_the_diagnostic_screen() -> None:
     assert problem_text(
         "configuration_issue", {"issue": "duplicate_device", "device": "Lave-linge"}, "fr"
     ) == ("Lave-linge : réglé deux fois.")
+    # Plage interdite vide : les deux heures, écrites dans la langue (« 5h-5h » restait en
+    # anglais, constaté le 02/12/2026).
+    empty = {"issue": "constraint_range_empty", "device": "Dryer", "start": "5", "end": "5"}
+    assert problem_text("configuration_issue", empty, "fr") == (
+        "Dryer : la plage interdite 5h-5h est vide."
+    )
+    assert problem_text("configuration_issue", empty, "en") == (
+        "Dryer: the forbidden range 5:00-5:00 is empty."
+    )
     assert problem_text("backup_space", {"free": "5.0", "needed": "6.0"}, "fr") == (
         "Plus que 5,0 Go libres sur le disque des données : une sauvegarde de WattSlot demande "
         "environ 6,0 Go et risque d'échouer."

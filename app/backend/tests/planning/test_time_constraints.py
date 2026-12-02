@@ -62,7 +62,7 @@ def test_blocked_periods_and_problems() -> None:
     assert after.blocks(8 * 60 + 59, 10 * 60) and not after.blocks(9 * 60, 10 * 60)
     assert [n.label() for n in (night, before, after)] == ["22h-7h", "≤18h", "≥9h"]
     assert problems([night, before]) == []
-    assert problems([forbidden(5, 5)]) == [("constraint_range_empty", {"constraint": "5h-5h"})]
+    assert problems([forbidden(5, 5)]) == [("constraint_range_empty", {"start": "5", "end": "5"})]
     assert [code for code, _ in problems([after, replace_hour(before, 9)])] == [
         "constraints_leave_no_time"
     ]

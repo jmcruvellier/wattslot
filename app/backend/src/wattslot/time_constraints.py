@@ -90,7 +90,9 @@ def problems(constraints: Sequence[TimeConstraint]) -> list[tuple[str, dict[str,
     found: list[tuple[str, dict[str, str]]] = []
     for c in constraints:
         if c.kind is ConstraintKind.FORBIDDEN and c.start_hour == c.end_hour:
-            found.append(("constraint_range_empty", {"constraint": c.label()}))
+            # Les deux heures, que chaque langue écrit à sa façon (« 5h-5h », « 5:00-5:00 »).
+            hours = {"start": str(c.start_hour), "end": str(c.end_hour)}
+            found.append(("constraint_range_empty", hours))
     hard = [c for c in constraints if c.hard]
     if hard and all(any(c.blocks(m, m + 60) for c in hard) for m in range(0, DAY_MIN, 60)):
         found.append(("constraints_leave_no_time", {}))

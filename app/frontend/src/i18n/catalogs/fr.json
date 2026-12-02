@@ -1008,7 +1008,7 @@
       "need_window_empty": "{device} : l'échéance doit venir après l'heure au plus tôt.",
       "need_too_large": "{device} : trop d'énergie pour {hours} h à la puissance maximale.",
       "constraints_not_used": "{device} : contraintes horaires pour un équipement que le calcul ne place pas.",
-      "constraint_range_empty": "{device} : la plage interdite {constraint} est vide.",
+      "constraint_range_empty": "{device} : la plage interdite {start}h-{end}h est vide.",
       "constraints_leave_no_time": "{device} : les contraintes strictes interdisent toute la journée.",
       "after_not_used": "{device} : « démarre après » réglé pour un équipement qui n'est pas un cycle.",
       "after_unknown": "{device} : l'équipement à suivre ({after}) n'est pas dans la maison.",
