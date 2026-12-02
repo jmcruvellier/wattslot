@@ -104,7 +104,10 @@ def test_a_wrong_key_gives_the_status_without_the_key(fake: FakeOpenWebUI) -> No
     with pytest.raises(OpenWebUIError) as error:
         models(OpenWebUISetting(url=fake.url, api_key="mauvaise"))
 
-    assert str(error.value) == "HTTP 401"
+    # La raison donnée par Open WebUI suit le code : « HTTP 401 » seul ne disait pas si la
+    # clé était refusée, expirée ou absente (02/12/2026). La clé n'y est jamais.
+    assert str(error.value) == "HTTP 401 : Not authenticated"
+    assert "mauvaise" not in str(error.value)
 
 
 def test_an_unreachable_address_is_an_error() -> None:
