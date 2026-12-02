@@ -95,6 +95,22 @@ describe("discussion avec l'assistant", () => {
     expect(sent[1].conversation_id).toBe("c1");
   });
 
+  it("sans message, le fil reste en haut ; il défile jusqu'en bas avec les réponses", async () => {
+    // Les exemples, plus hauts que le fil, défilaient et coupaient la phrase d'accueil.
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+    mockApi(() => Response.json({ text: "Réponse 1", conversation_id: "c1", error: false }));
+    renderCard();
+    const user = userEvent.setup();
+
+    const log = screen.getByRole("log");
+    expect(await screen.findByText("Vos questions et les réponses de l'assistant s'afficheront ici.")).toBeInTheDocument();
+    expect(log.scrollTop).toBe(0);
+
+    await user.type(screen.getByLabelText("Votre message"), "Et demain ?{Enter}");
+    expect(await screen.findByText("Réponse 1")).toBeInTheDocument();
+    expect(log.scrollTop).toBe(900);
+  });
+
   it("garde la conversation quand on quitte la page et qu'on y revient", async () => {
     mockApi(() => Response.json({ text: "Réponse 1", conversation_id: "c1", error: false }));
     const user = userEvent.setup();

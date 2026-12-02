@@ -3286,12 +3286,18 @@ button.week-line {
   margin-block: auto;
 }
 
+/* État vide resserré : la phrase d'accueil et les quatre groupes d'exemples tiennent dans le fil
+   sur un écran de 900 px de haut, sans défilement (le dernier exemple y était coupé). */
+.assistant-chat-empty > p {
+  margin: 0;
+}
+
 .assistant-chat-empty h3 {
-  margin: 0.75rem 0 0;
+  margin: 0.5rem 0 0;
 }
 
 .assistant-examples-group h4 {
-  margin: 0.75rem 0 0.375rem;
+  margin: 0.5rem 0 0.25rem;
   font-size: 0.875rem;
   color: var(--text-dim);
 }

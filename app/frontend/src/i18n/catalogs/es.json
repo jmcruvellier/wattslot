@@ -268,9 +268,9 @@
       "weather_tile_measured": "Sol medido",
       "equip_tile": "Aparatos",
       "rows": {
-        "src_measured": "Medido a las 0 h",
+        "src_measured": "Medido a las 0:00",
         "src_plan": "Según el plan",
-        "src_tonight": "Previsto esta noche a las 24 h",
+        "src_tonight": "Previsto esta noche a las 24:00",
         "src_now": "Nivel actual",
         "src_eve": "Previsto al final de la víspera",
         "expected": "Previsto la víspera ({time})",
@@ -469,7 +469,7 @@
     },
     "agenda": {
       "title": "Agenda del día",
-      "sun_hours": "Sol sobre todo entre las {start} y las {end} h",
+      "sun_hours": "Sol sobre todo entre las {start}:00 y las {end}:00",
       "sun_none": "No se prevé producción solar.",
       "runtime": "{device}, {duration}",
       "mode": "Velocidad {mode}",
