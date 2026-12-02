@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { axisTick, clock, hour, setNumberLanguage } from "./format";
+import { axisTick, clock, hour, setNumberLanguage, wholeHour } from "./format";
 
 describe("graduations des axes", () => {
   afterEach(() => setNumberLanguage("en"));
@@ -18,6 +18,15 @@ describe("graduations des axes", () => {
 });
 
 describe("heures", () => {
+  it("écrit l'heure ronde d'une liste ou d'un axe comme le reste de l'écran, 24 compris", () => {
+    // « 6 h » restait dans les listes d'heures de Ma maison hors du français, et la frise
+    // finissait par « 0:00 » quand les graphiques finissaient par « 24:00 » (02/12/2026).
+    expect(wholeHour(6, "fr")).toBe("6h");
+    expect(wholeHour(6, "en")).toBe("6:00");
+    expect(wholeHour(24, "fr")).toBe("24h");
+    expect(wholeHour(24, "de")).toBe("24:00");
+  });
+
   it("arrondit à la minute sans jamais écrire 60 minutes", () => {
     expect(clock(14.999 * 60, "fr")).toBe("15h");
     expect(hour(14.999, "fr")).toBe("15h");

@@ -1161,7 +1161,7 @@
       "title_days": "Vista previa de cada tipo de día",
       "failed": "No se pudo calcular la vista previa de los precios.",
       "holiday": "{day} (festivo)",
-      "hours": "{from} h – {to} h",
+      "hours": "{from}:00 – {to}:00",
       "hint": "Pase el ratón sobre una casilla para ver su precio.",
       "legend": "Precio del kWh"
     }
