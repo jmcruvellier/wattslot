@@ -224,10 +224,15 @@ class Maintenance:
             return run
 
     def status(self) -> MaintenanceStatus:
+        # Prochaine maintenance calculée à la demande, d'après l'heure et le fuseau du moment :
+        # celle de la boucle n'est recalculée qu'à sa vérification d'une minute, et la page des
+        # réglages montrait encore l'ancienne heure juste après « Enregistrer » (constaté le
+        # 02/12/2026).
+        running = self._task is not None
         return MaintenanceStatus(
-            running=self._task is not None,
+            running=running,
             in_progress=self._lock.locked(),
-            next_run_at=self._next_run_at,
+            next_run_at=self.next_run(datetime.now(UTC)) if running else None,
             last_run=self._last_run,
             last_error=self._last_error,
             retention=load_retention(self._database),

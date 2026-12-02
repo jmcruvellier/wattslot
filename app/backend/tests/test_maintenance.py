@@ -83,6 +83,27 @@ def test_the_night_maintenance_runs_at_the_chosen_time(tmp_path: Path) -> None:
     assert maintenance.next_run(NOW) == datetime(2026, 10, 15, 3, 0, tzinfo=UTC)  # 5 h, ce matin
 
 
+def test_the_status_gives_the_next_run_of_the_time_just_saved(tmp_path: Path) -> None:
+    """02/12/2026 : juste après avoir changé l'heure, la page montrait encore l'ancienne
+    prochaine maintenance, jusqu'à la vérification suivante de la boucle (une minute)."""
+    maintenance, _, _ = _maintenance(tmp_path, NOW)
+    assert maintenance.status().next_run_at is None  # boucle arrêtée : pas de prochaine
+
+    async def scenario() -> tuple[datetime | None, datetime]:
+        maintenance.start()
+        await asyncio.sleep(0.01)
+        save_schedule(maintenance._database, MaintenanceSchedule(at=time(0, 15)))
+        found = maintenance.status().next_run_at  # sans attendre la boucle
+        expected = maintenance.next_run(datetime.now(UTC))
+        await maintenance.stop()
+        return found, expected
+
+    found, expected = asyncio.run(scenario())
+
+    assert found == expected and found is not None
+    assert found.astimezone(ZoneInfo("Europe/Paris")).time() == time(0, 15)
+
+
 def test_the_schedule_follows_the_time_zone_learnt_after_the_start(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
