@@ -637,6 +637,10 @@
     },
     "scheduler": {
       "title": "Calcolo automatico",
+      "refresh": "Rileggere le misure",
+      "refresh_help": "Tra due calcoli, senza ricalcolare: la linea temporale e i riquadri seguono ciò che è in funzione.",
+      "refresh_off": "solo a ogni calcolo",
+      "refresh_every": "ogni {minutes} min",
       "enabled": "Ricalcola il piano ogni ora",
       "minute": "al minuto",
       "next": "Prossimo calcolo: {time}"
@@ -655,6 +659,9 @@
     },
     "history": {
       "title": "Storico conservato",
+      "maintenance": "Manutenzione notturna",
+      "maintenance_help": "Rimuove ogni notte lo storico scaduto.",
+      "maintenance_next": "Prossima: {time}.",
       "hours": "Storico orario",
       "hours_help": "È quello che occupa la maggior parte del disco. Il calcolo ne rilegge solo le ultime 9 settimane.",
       "addon_help": "Si regola nelle opzioni del componente aggiuntivo, in Home Assistant.",

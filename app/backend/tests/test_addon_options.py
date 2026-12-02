@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from datetime import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -10,6 +11,7 @@ from fastapi.testclient import TestClient
 from wattslot import addon_options
 from wattslot.addon_options import AddonOptions
 from wattslot.main import create_app
+from wattslot.maintenance import MaintenanceSchedule, load_schedule, save_schedule
 from wattslot.retention import Retention, load_retention, save_retention
 from wattslot.runtime import RunMode, Settings
 from wattslot.storage.database import open_database
@@ -79,6 +81,12 @@ def test_addon_applies_options_at_startup(tmp_path: Path) -> None:
 
     assert retention == {"raw_days": 7, "quarter_days": 90, "hour_days": 456}
     assert logging.getLogger("wattslot").level == logging.WARNING
+    # L'heure de la maintenance choisie dans l'interface survit aux options de l'extension,
+    # réappliquées à chaque démarrage : elle est rangée à part des durées de conservation.
+    database = open_database(data_dir)
+    save_schedule(database, MaintenanceSchedule(at=time(2, 45)))
+    addon_options.apply_retention(database, AddonOptions(raw_days=7, quarter_days=90))
+    assert load_schedule(database).at == time(2, 45)
     create_app(_settings(data_dir, RunMode.STANDALONE))  # niveau par défaut rétabli
 
 

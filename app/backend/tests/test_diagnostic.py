@@ -71,6 +71,8 @@ def test_diagnostic_and_retention_without_home_assistant(tmp_path: Path) -> None
         too_short = client.put("/api/settings/retention", json={"quarter_days": 10})
         saved = client.put("/api/settings/retention", json={"raw_days": 4}).json()
         maintenance = client.get("/api/maintenance")
+        schedule = client.get("/api/settings/maintenance").json()
+        wrong = client.put("/api/settings/maintenance", json={"at": "25:00"})
 
     assert diagnostic["ingestion"] is None and diagnostic["issues"] is None
     assert diagnostic["today"] == {}
@@ -78,6 +80,8 @@ def test_diagnostic_and_retention_without_home_assistant(tmp_path: Path) -> None
     assert too_short.status_code == 422  # profils de cycle : au moins 31 jours
     assert saved == {"raw_days": 4, "quarter_days": 35, "hour_days": 456}
     assert maintenance.status_code == 503
+    assert schedule == {"at": "03:30:00"}  # par défaut
+    assert wrong.status_code == 422
 
 
 def test_planning_history_needs_home_assistant(tmp_path: Path) -> None:

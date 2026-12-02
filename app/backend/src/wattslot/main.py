@@ -73,10 +73,13 @@ from wattslot.local_access import LocalAccessMiddleware
 from wattslot.maintenance import (
     Maintenance,
     MaintenanceRun,
+    MaintenanceSchedule,
     MaintenanceStatus,
     Retention,
     load_retention,
+    load_schedule,
     save_retention,
+    save_schedule,
 )
 from wattslot.notification_events import Candidate
 from wattslot.ontology import GRAPH_CONFIGURATION, GRAPH_HOME
@@ -1583,6 +1586,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Appliquées à la prochaine maintenance."""
         save_retention(request.app.state.database, retention)
         return load_retention(request.app.state.database)
+
+    @app.get("/api/settings/maintenance")
+    def get_maintenance_schedule(request: Request) -> MaintenanceSchedule:
+        """Heure de la maintenance de nuit (heure de la maison)."""
+        return load_schedule(request.app.state.database)
+
+    @app.put("/api/settings/maintenance")
+    def put_maintenance_schedule(
+        request: Request, schedule: MaintenanceSchedule
+    ) -> MaintenanceSchedule:
+        """Change l'heure de la maintenance de nuit ; vaut dès la nuit qui vient."""
+        save_schedule(request.app.state.database, schedule)
+        return load_schedule(request.app.state.database)
 
     @app.get("/api/maintenance")
     def maintenance_status(request: Request) -> MaintenanceStatus:

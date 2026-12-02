@@ -637,6 +637,10 @@
     },
     "scheduler": {
       "title": "Automatische Berechnung",
+      "refresh": "Messwerte neu lesen",
+      "refresh_help": "Zwischen zwei Berechnungen, ohne neu zu berechnen: Zeitleiste und Kacheln folgen dem, was läuft.",
+      "refresh_off": "nur bei jeder Berechnung",
+      "refresh_every": "alle {minutes} Min.",
       "enabled": "Plan jede Stunde neu berechnen",
       "minute": "zur Minute",
       "next": "Nächste Berechnung: {time}"
@@ -655,6 +659,9 @@
     },
     "history": {
       "title": "Aufbewahrter Verlauf",
+      "maintenance": "Nächtliche Wartung",
+      "maintenance_help": "Entfernt jede Nacht den abgelaufenen Verlauf.",
+      "maintenance_next": "Nächste: {time}.",
       "hours": "Stündlicher Verlauf",
       "hours_help": "Er belegt den größten Teil des Speicherplatzes. Die Berechnung liest davon nur die letzten 9 Wochen.",
       "addon_help": "Wird in den Optionen des Add-ons in Home Assistant eingestellt.",

@@ -1,6 +1,7 @@
 """Conservation des données et maintenance nocturne (lot 1.4).
 
-Chaque nuit (``MAINTENANCE_AT``, heure locale de la maison), ou à la demande :
+Chaque nuit (``MaintenanceSchedule.at``, 3 h 30 par défaut, heure locale de la maison), ou à
+la demande :
 
 1. **Brut** : suppression des journées échues, dossier par dossier (exigence
    mesurée sur un N150, lot 0.5). Une journée n'est supprimée qu'une fois entièrement agrégée.
@@ -54,11 +55,38 @@ __all__ = ["Retention", "load_retention", "save_retention"]  # repris par les ap
 
 logger = logging.getLogger(__name__)
 
-MAINTENANCE_AT = time(3, 30)  # heure locale, en dehors des heures de production
+MAINTENANCE_AT = time(3, 30)  # par défaut : heure locale, en dehors des heures de production
+SCHEDULE_KEY = "maintenance"  # app_settings : l'heure choisie (Réglages, Calcul et données)
 # L'heure de la prochaine maintenance est recalculée à ce rythme : le fuseau de la maison n'est
 # connu qu'une fois Home Assistant connecté (UTC d'ici là). Calculée une seule fois au
 # démarrage, la première maintenance partait à 3 h 30 UTC, soit 4 h 30 ou 5 h 30 à Paris.
 SCHEDULE_CHECK_S = 60.0
+
+
+class MaintenanceSchedule(BaseModel):
+    """Heure de la maintenance de nuit, heure de la maison, à la minute. Rangée à part des durées
+    de conservation : en extension, celles-ci sont réécrites au démarrage depuis les options de
+    Home Assistant, et l'heure choisie dans l'interface aurait été perdue."""
+
+    at: time = MAINTENANCE_AT
+
+
+def load_schedule(database: sqlite3.Connection) -> MaintenanceSchedule:
+    row = database.execute(
+        "SELECT value FROM app_settings WHERE key = ?", (SCHEDULE_KEY,)
+    ).fetchone()
+    return MaintenanceSchedule.model_validate_json(row[0]) if row else MaintenanceSchedule()
+
+
+def save_schedule(database: sqlite3.Connection, schedule: MaintenanceSchedule) -> None:
+    """Enregistre l'heure, ramenée à la minute ; la boucle la relit à sa vérification suivante."""
+    kept = MaintenanceSchedule(at=schedule.at.replace(second=0, microsecond=0, tzinfo=None))
+    with database:
+        database.execute(
+            "INSERT INTO app_settings VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (SCHEDULE_KEY, kept.model_dump_json()),
+        )
 
 
 class DiskUsage(BaseModel):
@@ -156,12 +184,13 @@ class Maintenance:
             self._task = None
 
     def next_run(self, now: datetime) -> datetime:
+        """Prochaine maintenance, à l'heure choisie (relue à chaque appel : un changement vaut
+        dès la vérification suivante de la boucle, sans redémarrer)."""
+        at = load_schedule(self._database).at
         local = now.astimezone(self._raw.zone)
-        moment = datetime.combine(local.date(), MAINTENANCE_AT, self._raw.zone)
+        moment = datetime.combine(local.date(), at, self._raw.zone)
         if moment <= local:
-            moment = datetime.combine(
-                local.date() + timedelta(days=1), MAINTENANCE_AT, moment.tzinfo
-            )
+            moment = datetime.combine(local.date() + timedelta(days=1), at, moment.tzinfo)
         return moment.astimezone(UTC)
 
     async def _loop(self) -> None:

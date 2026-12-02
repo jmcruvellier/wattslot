@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import os
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import cast
 from zoneinfo import ZoneInfo
@@ -24,10 +24,13 @@ from wattslot.detection import Role
 from wattslot.ingestion import Target
 from wattslot.maintenance import (
     Maintenance,
+    MaintenanceSchedule,
     Retention,
     directory_size,
     load_retention,
+    load_schedule,
     save_retention,
+    save_schedule,
 )
 from wattslot.ontology import BASE
 from wattslot.storage.database import open_database
@@ -64,6 +67,20 @@ def test_runs_every_night_at_half_past_three_local_time(tmp_path: Path) -> None:
     assert maintenance.next_run(NOW - timedelta(hours=2)) == datetime(
         2026, 10, 15, 1, 30, tzinfo=UTC
     )
+
+
+def test_the_night_maintenance_runs_at_the_chosen_time(tmp_path: Path) -> None:
+    """02/12/2026 : l'heure de la maintenance n'était pas réglable (3 h 30 dans le code)."""
+    maintenance, _, _ = _maintenance(tmp_path, NOW)
+    database = maintenance._database
+
+    save_schedule(database, MaintenanceSchedule(at=time(1, 15, 42)))
+
+    assert load_schedule(database).at == time(1, 15)  # à la minute
+    assert maintenance.next_run(NOW) == datetime(2026, 10, 15, 23, 15, tzinfo=UTC)
+    # Prise en compte sans redémarrer : la boucle relit l'heure à chaque vérification.
+    save_schedule(database, MaintenanceSchedule(at=time(5, 0)))
+    assert maintenance.next_run(NOW) == datetime(2026, 10, 15, 3, 0, tzinfo=UTC)  # 5 h, ce matin
 
 
 def test_the_schedule_follows_the_time_zone_learnt_after_the_start(

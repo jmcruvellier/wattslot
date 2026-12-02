@@ -637,6 +637,10 @@
     },
     "scheduler": {
       "title": "Automatic computation",
+      "refresh": "Read the measurements again",
+      "refresh_help": "Between two calculations, without recalculating: the timeline and the tiles follow what is running.",
+      "refresh_off": "only at each calculation",
+      "refresh_every": "every {minutes} min",
       "enabled": "Recompute the plan every hour",
       "minute": "at minute",
       "next": "Next computation: {time}"
@@ -655,6 +659,9 @@
     },
     "history": {
       "title": "History kept",
+      "maintenance": "Night maintenance",
+      "maintenance_help": "Removes the expired history every night.",
+      "maintenance_next": "Next: {time}.",
       "hours": "Hourly history",
       "hours_help": "It takes most of the disk space. The calculation only reads the last 9 weeks of it.",
       "addon_help": "Set in the add-on options, in Home Assistant.",
