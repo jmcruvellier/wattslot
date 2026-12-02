@@ -142,12 +142,33 @@ def _request(setting: OpenWebUISetting, path: str, body: object | None, timeout:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read())
     except urllib.error.HTTPError as error:
-        raise OpenWebUIError(f"HTTP {error.code}") from None
+        said = _detail(error)
+        raise OpenWebUIError(
+            f"HTTP {error.code} : {said}" if said else f"HTTP {error.code}"
+        ) from None
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         reason = getattr(error, "reason", error)
         raise OpenWebUIError(str(reason)) from None
     except ValueError:
         raise OpenWebUIError("réponse illisible") from None
+
+
+DETAIL_MAX = 160  # raison donnée par Open WebUI, coupée au-delà
+
+
+def _detail(error: urllib.error.HTTPError) -> str | None:
+    """Raison d'un refus donnée par Open WebUI (``{"detail": "..."}``) : « HTTP 401 » seul ne
+    disait pas si la clé était refusée, expirée ou absente (constaté le 02/12/2026, après une
+    mise à jour d'Open WebUI). Le corps ne contient jamais la clé envoyée."""
+    try:
+        found = json.loads(error.read() or b"null")
+    except (ValueError, OSError):
+        return None
+    detail = found.get("detail") if isinstance(found, dict) else None
+    if not isinstance(detail, str) or not detail.strip():
+        return None
+    detail = " ".join(detail.split())
+    return detail if len(detail) <= DETAIL_MAX else f"{detail[: DETAIL_MAX - 1]}…"
 
 
 def models(setting: OpenWebUISetting) -> list[Model]:
