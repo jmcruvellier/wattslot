@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState, type PointerEvent } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
-import { zoned } from "../i18n/homeTime";
+import { time as clockTime } from "../plan/format";
 import { smoothPath } from "./chartPath";
 import { axisTop } from "./format";
 import { hourTicks } from "./hourTicks";
@@ -57,8 +57,7 @@ export default function ResourceChart({ points, format, label, threshold }: {
   const top = axisTop(Math.max(...known.map((p) => p.value)), threshold);
   const x = (time: number) => ((time - start) / Math.max(end - start, 1)) * WIDTH;
   const y = (value: number) => (1 - Math.min(value, top) / top) * HEIGHT;
-  const clock = (time: number) =>
-    new Date(time).toLocaleTimeString(language, { ...zoned(), hour: "2-digit", minute: "2-digit" });
+  const clock = (time: number) => clockTime(time, language);
 
   // Segments continus, coupés aux trous.
   const segments: Known[][] = [];

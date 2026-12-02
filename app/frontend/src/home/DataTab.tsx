@@ -9,6 +9,7 @@ import { ApiError, deleteRequest, getJson, postJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, homeMidnight, nextDay, zoned } from "../i18n/homeTime";
 import { formatNumber, type Language } from "../i18n/translate";
+import { time as clockTime } from "../plan/format";
 import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 import Sheet from "../ui/Sheet";
@@ -69,7 +70,7 @@ function periodText(language: Language, period: string, start: string): string {
   const from = new Date(start);
   const to = new Date(from.getTime() + (period === HOUR ? 60 : 15) * 60_000);
   const day = from.toLocaleDateString(language, zoned({ day: "2-digit", month: "2-digit" }));
-  const time = (d: Date) => d.toLocaleTimeString(language, zoned({ hour: "2-digit", minute: "2-digit" }));
+  const time = (d: Date) => clockTime(d, language);
   return `${day}, ${time(from)} – ${time(to)}`;
 }
 
@@ -192,7 +193,7 @@ export default function DataTab({ data }: { data: HomeData }) {
           <span className="ui-row-help">
             {checked
               ? t("quality.summary.checked", {
-                  time: new Date(checked).toLocaleTimeString(language, zoned({ hour: "2-digit", minute: "2-digit" })),
+                  time: clockTime(checked, language),
                 })
               : t("quality.summary.not_checked")}
           </span>

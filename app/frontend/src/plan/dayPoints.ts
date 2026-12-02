@@ -12,7 +12,9 @@ const MINUTES_TRANCHE_EN_COURS = 10;
 /** Heure d'un point dans une info-bulle : l'instant réel qu'il décrit — « 21 h » pour une
  * heure pleine, « 21 h 22 » pour le relevé au milieu de sa tranche. */
 export function instantLabel(x: number, lang: "fr" | "en"): string {
-  return x % 1 === 0 ? `${x}h` : hour(x, lang);
+  // Heure pleine écrite ici : « 24h » / « 24:00 » en fin d'axe, que ``hour`` ramène à 0.
+  if (x % 1 === 0) return lang === "fr" ? `${x}h` : `${x}:00`;
+  return hour(x, lang);
 }
 
 /** Énergie réelle d'une heure ; celle de la tranche en cours est extrapolée en équivalent

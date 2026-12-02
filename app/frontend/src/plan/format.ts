@@ -2,7 +2,7 @@
 // 2 décimales pour les kWh, 0 pour les pourcentages ; séparateur décimal de la langue (lot 5.7).
 
 import { formatNumber, type Language } from "../i18n/translate";
-import { zoned } from "../i18n/homeTime";
+import { minuteOfDay } from "../i18n/homeTime";
 
 // Langue des nombres (virgule décimale en français…), tenue par le fournisseur de la langue.
 let numberLanguage: Language = "en";
@@ -50,8 +50,10 @@ export function duration(minutes: number, language: Language): string {
   return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
 }
 
-export function time(iso: string, language: Language): string {
-  return new Date(iso).toLocaleTimeString(language, zoned({ hour: "2-digit", minute: "2-digit" }));
+/** Heure d'un instant, à l'heure de la maison, écrite comme la frise : « 13h59 » / « 13:59 ».
+ * Le navigateur l'écrivait « 13:59 » en français, à côté de « 14h30 » (constaté le 02/12/2026). */
+export function time(iso: string | number | Date, language: Language): string {
+  return clock(minuteOfDay(new Date(iso)), language);
 }
 
 /** Âge d'un instant : « il y a 12 min », « il y a 3 h », « hier » ; pluriels de la langue. */

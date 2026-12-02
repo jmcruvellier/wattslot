@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 
 import { getJson, putJson } from "../api";
-import { zoned } from "../i18n/homeTime";
+import { time } from "../plan/format";
 import { useI18n } from "../i18n/I18nProvider";
 import { SettingList } from "../ui/SettingRow";
 import Switch from "../ui/Switch";
@@ -90,11 +90,7 @@ export default function PublishedSensors() {
           {!state.error && state.published_at && (
             <p role="status" className="settings-note settings-ok">
               {t("settings.sensors.published", {
-                time: new Date(state.published_at).toLocaleTimeString(language, {
-                  ...zoned(),
-                  hour: "2-digit",
-                  minute: "2-digit",
-                }),
+                time: time(state.published_at, language),
               })}
             </p>
           )}

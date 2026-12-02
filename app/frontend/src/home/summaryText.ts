@@ -3,6 +3,7 @@
 import type { Language } from "../i18n/translate";
 import { DEFAULT_CURRENCY, formatMoney } from "../i18n/money";
 import { formatNumber } from "../i18n/translate";
+import { clock } from "../plan/format";
 import {
   DEFAULT_PRICE_EUR_KWH,
   DEFAULT_RUNTIME,
@@ -20,7 +21,9 @@ const DIRECTIONS = ["north", "north_east", "east", "south_east", "south", "south
 const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
 const hours = (value: number) => `${value} h`;
-const bandTime = (value: number) => {
+const bandTime = (value: number, language: Language) => {
+  // « 22 h » en français ; ailleurs « 22:00 », comme le reste de l'écran.
+  if (language !== "fr") return clock(value, language);
   const minute = value % 60;
   return `${hours(Math.floor(value / 60))}${minute ? ` ${String(minute).padStart(2, "0")}` : ""}`;
 };
@@ -69,7 +72,7 @@ export function tariffText(
           : t("home_summary.contract.single", { price: price(tariff.base_eur_kwh) });
       }
       return t(limited ? "home_summary.contract.off_peak_and_days" : "home_summary.contract.off_peak", {
-        ranges: ranges.map(([start, end]) => `${bandTime(start)} – ${bandTime(end)}`).join(", "),
+        ranges: ranges.map(([start, end]) => `${bandTime(start, language)} – ${bandTime(end, language)}`).join(", "),
       });
     }
     case "DayColorTariff":

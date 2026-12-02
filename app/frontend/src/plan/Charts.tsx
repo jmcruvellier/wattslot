@@ -43,7 +43,8 @@ const TOOLTIP = {
 const TICK = { fill: "var(--text-dim)", fontSize: 12 };
 const LEGEND = { color: "var(--text)" };
 // Pas de marge à gauche : l'axe des ordonnées prend la largeur de ses graduations (`width="auto"`).
-const MARGIN = { top: 8, right: 8, bottom: 0, left: 0 };
+// À droite : la moitié de la dernière graduation (« 24:00 »), sinon coupée au bord.
+const MARGIN = { top: 8, right: 16, bottom: 0, left: 0 };
 // Libellé du plancher de la batterie au bord droit, au-dessus de la ligne, hors de la courbe.
 const FLOOR_LABEL = { position: "insideTopRight", fill: "var(--discharge)", fontSize: 12 } as const;
 
@@ -70,7 +71,7 @@ function trancheBarre(x: number, lang: "fr" | "en"): string {
   return `${hour(start, lang)}–${hour(start + 1, lang)}`;
 }
 
-function axes() {
+function axes(lang: "fr" | "en") {
   return [
     <CartesianGrid key="grid" stroke="var(--border)" strokeDasharray="2 4" />,
     // Graduations régulières (lot 7.1) : une sur deux, de 0 h à 24 h.
@@ -81,7 +82,10 @@ function axes() {
       type="number"
       domain={[0, 24]}
       ticks={DAY_TICKS}
-      tickFormatter={(x: number) => `${x}h`}
+      // « 14:00 » est plus large que « 14h » : une graduation sur deux reste sans texte, comme
+      // sur la frise (0:00, 4:00…), au lieu de laisser Recharts en supprimer au hasard.
+      interval={0}
+      tickFormatter={(x: number) => (lang === "fr" || x % 4 === 0 ? instantLabel(x, lang) : "")}
       stroke="var(--text-dim)"
     />,
   ];
@@ -96,7 +100,7 @@ export function EnergyChart({ hours, readingHour }: ChartProps) {
     <div className="chart">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={MARGIN}>
-          {axes()}
+          {axes(lang)}
           <YAxis tick={TICK} stroke="var(--text-dim)" tickFormatter={axisTick("kWh")} width="auto" />
           <Tooltip contentStyle={TOOLTIP} labelFormatter={(x) => instantLabel(Number(x), lang)} formatter={(v) => `${kwh(Number(v))} kWh`} />
           {legends && <Legend wrapperStyle={LEGEND} />}
@@ -132,7 +136,7 @@ export function SocChart({
           {offPeakRanges(hours).map(([start, end]) => (
             <ReferenceArea key={start} x1={start} x2={end} fill="var(--grid-import)" fillOpacity={0.08} />
           ))}
-          {axes()}
+          {axes(lang)}
           <YAxis tick={TICK} stroke="var(--text-dim)" tickFormatter={axisTick("%")} domain={[0, 100]} width="auto" />
           <Tooltip contentStyle={TOOLTIP} labelFormatter={(x) => instantLabel(Number(x), lang)} formatter={(v) => `${percent(Number(v))} %`} />
           {legends && <Legend wrapperStyle={LEGEND} />}
@@ -166,7 +170,7 @@ export function GridChart({ hours, readingHour }: ChartProps) {
     <div className="chart">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={MARGIN} stackOffset="sign">
-          {axes()}
+          {axes(lang)}
           <YAxis tick={TICK} stroke="var(--text-dim)" tickFormatter={axisTick("kWh")} width="auto" />
           <Tooltip
             contentStyle={TOOLTIP}

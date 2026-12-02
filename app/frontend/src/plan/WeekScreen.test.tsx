@@ -42,7 +42,7 @@ describe("vue Semaine", () => {
     renderWeek(WEEK);
 
     expect(screen.getByText("Semaine du samedi 17 octobre au lundi 19 octobre")).toBeInTheDocument();
-    expect(screen.getByText(/Horizon calculé à 13:59 \(à la main\) · calcul en 4,2 s/)).toBeInTheDocument();
+    expect(screen.getByText(/Horizon calculé à 13h59 \(à la main\) · calcul en 4,2 s/)).toBeInTheDocument();
     expect(screen.getByText(/Prévision manquante pour le 23 octobre/)).toBeInTheDocument();
     expect(screen.getByText(/ne sont placées que sur demain/)).toBeInTheDocument();
     const table = within(screen.getByRole("region", { name: "Semaine" })).getByRole("table");

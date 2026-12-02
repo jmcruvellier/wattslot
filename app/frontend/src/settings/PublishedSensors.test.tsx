@@ -67,7 +67,7 @@ describe("PublishedSensors", () => {
     expect(calls.at(-1)).toEqual({ url: "api/settings/sensors", method: "PUT", body: { consumption_forecast: true } });
     expect(await screen.findByText(OFF.entities[0])).toBeInTheDocument();
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("status")).toHaveTextContent(/^Capteurs écrits à \d{2}:15\.$/);
+    expect(screen.getByRole("status")).toHaveTextContent(/^Capteurs écrits à \d{1,2}h15\.$/);
   });
 
   it("dit que le compte doit être administrateur quand Home Assistant refuse", async () => {
