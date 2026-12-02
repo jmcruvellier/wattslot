@@ -1008,7 +1008,7 @@
       "need_window_empty": "{device}: de deadline moet na het vroegste uur liggen.",
       "need_too_large": "{device}: te veel energie voor {hours} u bij maximaal vermogen.",
       "constraints_not_used": "{device}: tijdsbeperkingen voor een apparaat dat de planning niet inplant.",
-      "constraint_range_empty": "{device}: de verboden periode {constraint} is leeg.",
+      "constraint_range_empty": "{device}: de verboden periode {start}:00-{end}:00 is leeg.",
       "constraints_leave_no_time": "{device}: de strikte beperkingen verbieden de hele dag.",
       "after_not_used": "{device}: „begint na” ingesteld voor een apparaat dat geen cyclus is.",
       "after_unknown": "{device}: het te volgen apparaat ({after}) hoort niet bij het huis.",

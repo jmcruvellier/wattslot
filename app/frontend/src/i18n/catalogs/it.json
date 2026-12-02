@@ -1008,7 +1008,7 @@
       "need_window_empty": "{device}: la scadenza deve venire dopo l'ora più precoce.",
       "need_too_large": "{device}: troppa energia per {hours} h alla potenza massima.",
       "constraints_not_used": "{device}: vincoli orari per un apparecchio che la pianificazione non programma.",
-      "constraint_range_empty": "{device}: la fascia vietata {constraint} è vuota.",
+      "constraint_range_empty": "{device}: la fascia vietata {start}:00-{end}:00 è vuota.",
       "constraints_leave_no_time": "{device}: i vincoli rigidi vietano l'intera giornata.",
       "after_not_used": "{device}: «inizia dopo» impostato per un apparecchio che non è un ciclo.",
       "after_unknown": "{device}: l'apparecchio da seguire ({after}) non è nella casa.",

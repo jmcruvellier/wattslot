@@ -201,7 +201,7 @@
   "problem.configuration_issue.need_window_empty": "{device}: el límite debe ser posterior a la hora más temprana.",
   "problem.configuration_issue.need_too_large": "{device}: demasiada energía para {hours} h a la potencia máxima.",
   "problem.configuration_issue.constraints_not_used": "{device}: restricciones horarias para un aparato que la planificación no programa.",
-  "problem.configuration_issue.constraint_range_empty": "{device}: la franja prohibida {constraint} está vacía.",
+  "problem.configuration_issue.constraint_range_empty": "{device}: la franja prohibida {start}:00-{end}:00 está vacía.",
   "problem.configuration_issue.constraints_leave_no_time": "{device}: las restricciones estrictas prohíben todo el día.",
   "problem.configuration_issue.after_not_used": "{device}: «empieza después» ajustado para un aparato que no es un ciclo.",
   "problem.configuration_issue.after_unknown": "{device}: el aparato al que seguir ({after}) no está en la casa.",

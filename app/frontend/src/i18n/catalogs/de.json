@@ -1008,7 +1008,7 @@
       "need_window_empty": "{device}: Die Frist muss nach der frühesten Stunde liegen.",
       "need_too_large": "{device}: zu viel Energie für {hours} h bei maximaler Leistung.",
       "constraints_not_used": "{device}: Zeitvorgaben für ein Gerät, das die Planung nicht einplant.",
-      "constraint_range_empty": "{device}: Der verbotene Zeitraum {constraint} ist leer.",
+      "constraint_range_empty": "{device}: Der verbotene Zeitraum {start}:00-{end}:00 ist leer.",
       "constraints_leave_no_time": "{device}: Die strikten Vorgaben verbieten den ganzen Tag.",
       "after_not_used": "{device}: „beginnt nach“ für ein Gerät eingestellt, das kein Zyklus ist.",
       "after_unknown": "{device}: Das zu folgende Gerät ({after}) gehört nicht zum Zuhause.",

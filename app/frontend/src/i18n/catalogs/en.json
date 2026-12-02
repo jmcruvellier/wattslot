@@ -1008,7 +1008,7 @@
       "need_window_empty": "{device}: the deadline must come after the earliest hour.",
       "need_too_large": "{device}: too much energy for {hours} h at the maximum power.",
       "constraints_not_used": "{device}: time constraints for a device the planner does not schedule.",
-      "constraint_range_empty": "{device}: the forbidden range {constraint} is empty.",
+      "constraint_range_empty": "{device}: the forbidden range {start}:00-{end}:00 is empty.",
       "constraints_leave_no_time": "{device}: the strict constraints forbid the whole day.",
       "after_not_used": "{device}: “starts after” set for a device that is not a cycle.",
       "after_unknown": "{device}: the device to follow ({after}) is not in the home.",
