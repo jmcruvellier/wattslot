@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { energyPoints, gridTooltipLine, hourSun, socPoints } from "./dayPoints";
+import { energyPoints, gridTooltipLine, hourSun, instantLabel, socPoints } from "./dayPoints";
 import type { HourPoint } from "./types";
 
 // Journée simple : 24 heures, prévu = h + 1 kWh, mesuré = 2 × h décimales ; heures 0 à 20
@@ -122,5 +122,14 @@ describe("gridTooltipLine", () => {
 
   it("mesuré : le nom de la barre, le surplus (tracé sous zéro) sans signe", () => {
     expect(gridTooltipLine(-0.02, false, "Surplus mesuré")).toEqual({ quantity: 0.02, label: "Surplus mesuré", key: null });
+  });
+});
+
+describe("instantLabel", () => {
+  it("écrit l'heure d'un axe comme la frise de chaque langue, 24 h comprise", () => {
+    expect([0, 14, 24].map((x) => instantLabel(x, "fr"))).toEqual(["0h", "14h", "24h"]);
+    expect([0, 14, 24].map((x) => instantLabel(x, "en"))).toEqual(["0:00", "14:00", "24:00"]);
+    expect(instantLabel(21.5, "fr")).toBe("21h30");
+    expect(instantLabel(21.5, "en")).toBe("21:30");
   });
 });

@@ -10,8 +10,8 @@ import { useEffect, useState } from "react";
 
 import { ApiError, getJson, postJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
-import { hourOfDay, minuteOfDay, zoned } from "../i18n/homeTime";
-import { clock, kwh, percent } from "../plan/format";
+import { hourOfDay, minuteOfDay } from "../i18n/homeTime";
+import { clock, kwh, percent, time } from "../plan/format";
 import { RUN_EVENT } from "../plan/planView";
 import { IndicatorsCard } from "../plan/InsightCards";
 import { TrendMark } from "../plan/SummaryCards";
@@ -328,8 +328,8 @@ function NowCard({ now }: { now: Now | null }) {
   const measured =
     now.since && now.until
       ? t("today.now.measured", {
-          start: new Date(now.since).toLocaleTimeString(language, zoned({ hour: "2-digit", minute: "2-digit" })),
-          end: new Date(now.until).toLocaleTimeString(language, zoned({ hour: "2-digit", minute: "2-digit" })),
+          start: time(now.since, language),
+          end: time(now.until, language),
         })
       : undefined;
   return (

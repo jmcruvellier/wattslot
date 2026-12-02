@@ -66,6 +66,8 @@ describe("phrases de la maison", () => {
 
   it("décrit chaque sorte de contrat", () => {
     expect(tariffText(BLANK_TARIFF, t, "fr")).toBe("Heures creuses 22 h – 6 h");
+    // Hors du français, les heures de l'écran : « 22:00 », pas « 22 h » (ici, phrase en français).
+    expect(tariffText(BLANK_TARIFF, t, "en")).toBe("Heures creuses 22:00 – 6:00");
     expect(tariffText(null, t, "fr")).toBe("Prix unique, 0,25\u00a0€/kWh");
     expect(tariffText({ ...BLANK_TARIFF, kind: "SingleTariff" }, t, "fr")).toBe("Prix unique, 0,18\u00a0€/kWh");
     expect(tariffText({ ...BLANK_TARIFF, kind: "DayColorTariff" }, t, "fr")).toBe("Prix selon le jour annoncé (Tempo, EJP…)");

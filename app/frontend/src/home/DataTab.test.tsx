@@ -123,7 +123,8 @@ describe("onglet Données", () => {
     const [row] = screen.getAllByRole("button", { name: /^Réseau · sensor.grid_off_peak/ }); // l'autre : annulée
     // Période dans l'heure du navigateur : la CI tourne en UTC, la maison à Paris.
     const from = new Date(START);
-    const time = (d: Date) => d.toLocaleTimeString("fr", { hour: "2-digit", minute: "2-digit" });
+    // Heures écrites comme la frise : « 0h00 », pas « 00:00 ».
+    const time = (d: Date) => `${d.getHours()}h${String(d.getMinutes()).padStart(2, "0")}`;
     const day = from.toLocaleDateString("fr", { day: "2-digit", month: "2-digit" });
     const to = new Date(from.getTime() + 3_600_000);
     expect(row).toHaveTextContent(`${day}, ${time(from)} – ${time(to)} · 23148 kWh → 0,12 kWh`);

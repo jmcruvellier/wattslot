@@ -24,7 +24,8 @@ describe("heure de la maison", () => {
     expect(minuteOfDay(moment)).toBe(12 * 60 + 30);
     expect(hourOfDay(moment)).toBe(12.5);
     expect(homeDay(moment)).toBe("2026-07-01");
-    expect(time("2026-07-01T00:30:00Z", "fr")).toBe("12:30");
+    expect(time("2026-07-01T00:30:00Z", "fr")).toBe("12h30");
+    expect(time("2026-07-01T00:30:00Z", "en")).toBe("12:30");
   });
 
   it("un fuseau inconnu ou absent laisse celui du navigateur", () => {
