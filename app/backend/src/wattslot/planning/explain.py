@@ -319,10 +319,11 @@ _STORED_TIME = re.compile(r"(\d{1,2})h(\d{2})")
 
 
 def _clock(stored: str, lang: str) -> str:
-    """Heure gardée dans le plan, dans la langue du texte ; inchangée en français, et quand
-    elle n'a pas la forme attendue."""
+    """Heure gardée dans le plan, écrite comme les autres heures du texte : « 10h00 » devient
+    « 10h » en français (il se lisait à côté de « 10h-11h53 », constaté le 02/12/2026) et
+    « 10:00 » ailleurs ; inchangée quand elle n'a pas la forme attendue."""
     found = _STORED_TIME.fullmatch(stored)
-    if lang == "fr" or found is None:
+    if found is None:
         return stored
     return clock(int(found[1]) * 60 + int(found[2]), lang)
 

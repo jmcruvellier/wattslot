@@ -231,7 +231,7 @@ describe("CurvesScreen", () => {
     await user.click(await screen.findByRole("button", { name: "Prévu 16h → 17h : Sèche-linge, 1,00 kWh" }));
     const sheet = screen.getByRole("dialog");
     expect(within(sheet).getByRole("heading", { name: "Départ de Sèche-linge" })).toBeInTheDocument();
-    await user.click(within(sheet).getByRole("button", { name: /Choisir le départ de 19h00/ }));
+    await user.click(within(sheet).getByRole("button", { name: /Choisir le départ de 19h/ }));
 
     const posts = fetchMock.mock.calls.filter((call) => String(call[0]) === "api/planning/choices");
     expect(posts).toHaveLength(1);
@@ -243,7 +243,7 @@ describe("CurvesScreen", () => {
     await user.click(await screen.findByRole("button", { name: "Prévu 16h → 17h : Sèche-linge, 1,00 kWh" }));
     const tomorrowSheet = screen.getByRole("dialog");
     expect(within(tomorrowSheet).queryByRole("button", { name: "Annuler le lancement" })).toBeNull();
-    await user.click(within(tomorrowSheet).getByRole("button", { name: /Choisir le départ de 19h00/ }));
+    await user.click(within(tomorrowSheet).getByRole("button", { name: /Choisir le départ de 19h/ }));
     const later = fetchMock.mock.calls.filter((call) => String(call[0]) === "api/planning/choices");
     expect(JSON.parse(String(later[1][1]?.body))).toEqual({ device: "Sèche-linge", start_min: 1140, day: day.day });
   });

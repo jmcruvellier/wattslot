@@ -379,7 +379,7 @@ describe("frise des équipements", () => {
     renderTimeline({ ...TODAY.timeline, rows: [FUTURE] }, 14.5, { choices: CHOICES, onChanged });
 
     await user.click(screen.getByRole("button", { name: "Prévu 16h → 17h : Sèche-linge, 1,00 kWh" }));
-    await user.click(screen.getByRole("button", { name: /Choisir le départ de 19h00/ }));
+    await user.click(screen.getByRole("button", { name: /Choisir le départ de 19h/ }));
 
     expect(calls.map((c) => [c.method, c.url])).toEqual([
       ["POST", "api/planning/choices"],
@@ -398,9 +398,9 @@ describe("frise des équipements", () => {
 
     await user.click(screen.getByRole("button", { name: "Prévu 16h → 17h : Sèche-linge, 1,00 kWh" }));
     const hours = within(screen.getByRole("combobox", { name: "Autre heure de départ :" })).getAllByRole("option");
-    expect(hours[0]).toHaveTextContent("13h00");
+    expect(hours[0]).toHaveTextContent("13h");
     await user.selectOptions(screen.getByRole("combobox"), "20");
-    await user.click(screen.getByRole("button", { name: "Démarrer à 20h00" }));
+    await user.click(screen.getByRole("button", { name: "Démarrer à 20h" }));
 
     expect(calls[0].body).toEqual({ device: "Sèche-linge", start_min: 1200 });
   });
@@ -421,7 +421,7 @@ describe("frise des équipements", () => {
     expect(within(sheet).queryByRole("button", { name: "Annuler le lancement" })).toBeNull();
     expect(within(within(sheet).getByRole("combobox")).getAllByRole("option")).toHaveLength(24); // 0h à 23h
     await user.selectOptions(within(sheet).getByRole("combobox"), "1");
-    await user.click(within(sheet).getByRole("button", { name: "Démarrer à 1h00" }));
+    await user.click(within(sheet).getByRole("button", { name: "Démarrer à 1h" }));
 
     expect(calls.map((c) => [c.method, c.url])).toEqual([
       ["POST", "api/planning/choices"],

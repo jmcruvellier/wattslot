@@ -56,7 +56,7 @@ describe("vue d'un jour", () => {
     expect(within(equipment).getByText("Lave-linge").closest("li")).toHaveTextContent(
       "Lave-lingelancé à 10h051,30 kWh (+30 %)",
     );
-    expect(within(equipment).getByText("Chauffe-eau").closest("li")).toHaveTextContent("Chauffe-eauprévu à 15h00");
+    expect(within(equipment).getByText("Chauffe-eau").closest("li")).toHaveTextContent("Chauffe-eauprévu à 15h");
 
     const soc = screen.getByRole("article", { name: "SoC / capacité" });
     expect(soc).toHaveTextContent("Au relevé");
