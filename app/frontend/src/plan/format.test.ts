@@ -19,10 +19,10 @@ describe("graduations des axes", () => {
 
 describe("heures", () => {
   it("arrondit à la minute sans jamais écrire 60 minutes", () => {
-    expect(clock(14.999 * 60, "fr")).toBe("15h00");
-    expect(hour(14.999, "fr")).toBe("15h00");
+    expect(clock(14.999 * 60, "fr")).toBe("15h");
+    expect(hour(14.999, "fr")).toBe("15h");
     expect(hour(14.999, "en")).toBe("15:00");
-    expect(clock(23.9999 * 60, "fr")).toBe("0h00");
+    expect(clock(23.9999 * 60, "fr")).toBe("0h");
     expect(clock(10 * 60 + 5, "fr")).toBe("10h05");
   });
 });

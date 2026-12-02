@@ -144,7 +144,7 @@ describe("TodayView", () => {
     const user = userEvent.setup();
     renderView();
     // Le départ, pas la fin : on n'a pas demandé que le cycle finisse avant une heure.
-    expect(await screen.findByText("Départ à 13h00 · 100 % solaire")).toBeInTheDocument();
+    expect(await screen.findByText("Départ à 13h · 100 % solaire")).toBeInTheDocument();
     expect(screen.queryByText(/Fin vers/)).not.toBeInTheDocument();
     expect(screen.queryByText("Au plus fort du soleil.")).not.toBeInTheDocument();
     expect(screen.queryByText("Autres départs possibles :")).not.toBeInTheDocument();
@@ -189,7 +189,7 @@ describe("TodayView", () => {
     });
     renderView();
     expect(await screen.findByRole("heading", { name: "Lancez Lave-linge" })).toBeInTheDocument();
-    expect(screen.getByText("Départ à 13h00")).toBeInTheDocument();
+    expect(screen.getByText("Départ à 13h")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "C'est lancé" }));
     expect(await screen.findByRole("heading", { name: "Lancez Lave-vaisselle" })).toBeInTheDocument();
@@ -265,7 +265,7 @@ describe("TodayView", () => {
     await user.click(await screen.findByRole("button", { name: "Autre heure" }));
     const hour = screen.getByLabelText("Autre heure de départ :");
     await user.selectOptions(hour, "16");
-    await user.click(screen.getByRole("button", { name: "Démarrer à 16h00" }));
+    await user.click(screen.getByRole("button", { name: "Démarrer à 16h" }));
     const post = fetchMock.mock.calls.find(([url]) => String(url) === "api/planning/choices");
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ device: "Lave-linge", start_min: 960 });
     expect(fetchMock.mock.calls.some((call) => String(call[0]) === "api/planning/run")).toBe(true);
@@ -273,14 +273,14 @@ describe("TodayView", () => {
 
   it("dit que l'heure prévue est passée, sans heure de fin", async () => {
     // Heure fixée : le choix « Autre heure de départ » propose les heures à venir de l'horloge
-    // réelle. Chercher « 15h00 » dans toute la page faisait échouer le test de minuit à 15 h.
+    // réelle. Chercher « 15h » dans toute la page faisait échouer le test de minuit à 15 h.
     vi.setSystemTime(new Date("2026-10-17T13:30:00"));
     mockApi({ ...TODAY, now: NOW, next_action: { ...ACTION, late: true } });
     renderView();
     expect(await screen.findByRole("heading", { name: "Lancez Lave-linge" })).toBeInTheDocument();
     expect(screen.getByText("Prochaine action · maintenant")).toBeInTheDocument();
-    const sentence = screen.getByText(/Le départ prévu à 13h00 est passé : lancez-le dès que possible\. Au plus fort/);
-    expect(sentence).not.toHaveTextContent("15h00");
+    const sentence = screen.getByText(/Le départ prévu à 13h est passé : lancez-le dès que possible\. Au plus fort/);
+    expect(sentence).not.toHaveTextContent("15h");
   });
 
   it("signale un appareil demandé que le calcul n'a pas placé", async () => {
@@ -484,7 +484,7 @@ describe("TodayView", () => {
     await user.click(await screen.findByRole("button", { name: "Prévu 16h → 17h : Sèche-linge, 1,00 kWh" }));
     const sheet = screen.getByRole("dialog");
     expect(within(sheet).getByRole("heading", { name: "Départ de Sèche-linge" })).toBeInTheDocument();
-    await user.click(within(sheet).getByRole("button", { name: /Choisir le départ de 19h00/ }));
+    await user.click(within(sheet).getByRole("button", { name: /Choisir le départ de 19h/ }));
 
     const posts = fetchMock.mock.calls.filter((call) => String(call[0]) === "api/planning/choices");
     expect(posts).toHaveLength(1);

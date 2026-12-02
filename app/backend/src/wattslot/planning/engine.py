@@ -903,7 +903,8 @@ def day_plan(problem: Problem, plan: Plan, run: BatteryRun) -> DayPlan:
                 end_hour=launched.end_hour,
                 start_min=start_min,
                 end_min=launched.end_min,
-                justification=f"Démarrage constaté à {launched.start:%Hh%M}, créneau calé "
+                justification=f"Démarrage constaté à "
+                f"{_hhmm(launched.start.hour * 60 + launched.start.minute)}, créneau calé "
                 "sur ce démarrage réel.",
             )
         )

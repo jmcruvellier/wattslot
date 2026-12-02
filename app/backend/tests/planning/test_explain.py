@@ -172,6 +172,16 @@ def test_the_hours_are_written_as_on_the_screen_of_each_language() -> None:
     assert "midi" in render(odd, "en")
 
 
+def test_a_round_start_seen_is_written_like_the_other_french_hours() -> None:
+    """« Démarrage constaté à 10h00 » se lisait à côté de « 10h-11h53 » (constaté le
+    02/12/2026) ; l'heure gardée dans un plan déjà écrit, « 09h05 », perd aussi son zéro."""
+    round_hour = Explanation(reasons=[Reason(code="launched", params={"time": "10h00"})])
+    assert "constaté à 10h :" in render(round_hour, "fr")
+    assert "10:00" in render(round_hour, "en")
+    padded = Explanation(reasons=[Reason(code="launched", params={"time": "09h05"})])
+    assert "constaté à 9h05 :" in render(padded, "fr")
+
+
 def test_the_round_hours_of_the_english_text_are_written_as_on_the_screen() -> None:
     """« from 0h to 24h », « before 18h » et « ≥15h » restaient dans le texte anglais du plan
     (constaté le 02/12/2026)."""

@@ -25,14 +25,17 @@ export function axisTick(unit: string): (value: number) => string {
   return (value) => `${formatNumber(numberLanguage, value)}\u00a0${unit}`;
 }
 
-/** Minutes depuis minuit : « 10h05 » / « 10:05 ». */
+/** Minutes depuis minuit : « 10h05 » / « 10:05 ». En français, l'heure pile s'écrit « 15h »,
+ * comme la frise et les textes du serveur : « Départ à 15h00 » se lisait à côté de « 15h »
+ * (constaté le 02/12/2026). */
 export function clock(minutes: number, language: Language): string {
-  // Arrondi à la minute d'abord : 14,999 h donne « 15h00 », pas « 14h60 ».
+  // Arrondi à la minute d'abord : 14,999 h donne « 15h », pas « 14h60 ».
   const total = Math.round(minutes);
   const h = Math.floor(total / 60) % 24;
   const m = total % 60;
   const mm = String(m).padStart(2, "0");
-  return language === "fr" ? `${h}h${mm}` : `${h}:${mm}`;
+  if (language === "fr") return m ? `${h}h${mm}` : `${h}h`;
+  return `${h}:${mm}`;
 }
 
 /** Heure fractionnaire : « 14h » pour une heure pile, « 14h35 » sinon. */

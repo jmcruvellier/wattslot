@@ -47,8 +47,8 @@ describe("autres départs", () => {
     );
 
     expect(screen.getByText("Autres départs possibles :")).toBeInTheDocument();
-    const first = screen.getByRole("button", { name: /Choisir le départ de 20h00 \(-0,10\s€, -0,7 kWh/ });
-    expect(first).toHaveTextContent(/20h00 · -0,10\s€/);
+    const first = screen.getByRole("button", { name: /Choisir le départ de 20h \(-0,10\s€, -0,7 kWh/ });
+    expect(first).toHaveTextContent(/20h · -0,10\s€/);
     expect(screen.queryByRole("button", { name: "Revenir au choix du calcul" })).toBeNull();
     await userEvent.click(first);
 
