@@ -299,6 +299,8 @@ def _param(name: str, value: Any, lang: str) -> str:
         return number(float(value), lang, 1)
     if name == "time":
         return _clock(str(value), lang)
+    if name == "constraints":
+        return _constraints(str(value), lang)
     return str(value)
 
 
@@ -323,6 +325,16 @@ def _clock(stored: str, lang: str) -> str:
     if lang == "fr" or found is None:
         return stored
     return clock(int(found[1]) * 60 + int(found[2]), lang)
+
+
+# Heure ronde d'une contrainte horaire, gardée dans le plan en notation courte (« ≥15h »).
+_STORED_HOUR = re.compile(r"(\d{1,2})h")
+
+
+def _constraints(stored: str, lang: str) -> str:
+    """Contraintes horaires gardées dans le plan (« 22h-7h », « ≥15h »), dans la langue du
+    texte : « 22:00-7:00 », « ≥15:00 » hors du français."""
+    return stored if lang == "fr" else _STORED_HOUR.sub(r"\g<1>:00", stored)
 
 
 # Raisons d'un élément qui ne tourne pas de la journée : il n'est pas « placé pour » un objectif.
