@@ -101,7 +101,7 @@ def test_text_skips_today_when_nothing_is_left_and_signals_a_short_horizon() -> 
     message = events.week(view, _local(21, 30), "en")
     assert message is not None
     assert message.splitlines() == [
-        "Saturday, October 17: Lave-linge 11 AM\u20131 PM, Lave-vaisselle 1:30 PM\u20133 PM",
+        "Saturday, October 17: Lave-linge 11:00\u201313:00, Lave-vaisselle 13:30\u201315:00",
         "Sunday, October 18: nothing to start",
         "No forecast beyond Sunday, October 18, 2026.",
     ]

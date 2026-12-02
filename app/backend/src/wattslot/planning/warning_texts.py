@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from wattslot.languages import DEFAULT, language_of, number
+from wattslot.time_constraints import labels_in
 
 LOCALES = Path(__file__).parent / "locales" / "warnings"
 
@@ -28,34 +29,21 @@ def _text(lang: str, section: str, key: str) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _twelve(h: int) -> tuple[int, str]:
-    """14 → (2, "PM") ; 0 et 24 → (12, "AM")."""
-    h %= 24
-    return (h % 12 or 12, "AM" if h < 12 else "PM")
-
-
 def hour(h: int, lang: str) -> str:
-    """Heure ronde : « 14h », « 2 PM », « 14:00 »."""
+    """Heure ronde, écrite comme sur l'écran : « 14h » en français, « 14:00 » ailleurs.
+    L'anglais écrivait « 2 PM » à côté d'un écran en « 14:00 » (constaté le 02/12/2026)."""
     if lang == "fr":
         return f"{h}h"
-    if lang == "en":
-        twelve, suffix = _twelve(h)
-        return f"{twelve} {suffix}"
     return f"{h % 24}:00"
 
 
 def hour_minutes(minutes: int, lang: str) -> str:
-    """Heure à la minute depuis minuit, minutes omises à l'heure pile en français et en
-    anglais : « 10h » / « 11h20 », « 10 AM » / « 11:20 AM », « 11:20 »."""
+    """Heure à la minute depuis minuit : « 10h » / « 11h20 » en français (minutes omises à
+    l'heure pile), « 10:00 » / « 11:20 » ailleurs."""
     h, m = divmod(int(minutes), 60)
-    if lang not in ("fr", "en"):
+    if lang != "fr":
         return f"{h % 24}:{m:02d}"
-    if m == 0:
-        return hour(h, lang)
-    if lang == "en":
-        twelve, suffix = _twelve(h)
-        return f"{twelve}:{m:02d} {suffix}"
-    return f"{h}h{m:02d}"
+    return f"{h}h{m:02d}" if m else hour(h, lang)
 
 
 def duration(minutes: int, lang: str) -> str:
@@ -98,6 +86,8 @@ def _param(name: str, value: Any, lang: str) -> str:
         # « status=insuffisant » ne disait pas quoi faire (constaté le 20/11/2026). Les textes
         # citent les seuils de ``appliances.MIN_CYCLES`` et ``journal.PROFILE_DAYS``.
         return _text(lang, "statut_profil", str(value)) or str(value)
+    if name == "contraintes":
+        return labels_in(str(value), lang)
     if name in ("debut_min", "fin_min"):
         return hour_minutes(int(value), lang)
     if name in ("duree_min", "attente_min", "delai_min"):

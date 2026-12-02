@@ -12,6 +12,7 @@ Elles valent pour les cycles à démarrer, les besoins d'énergie et les durées
 contrainte qui ne tient pas est signalée en la nommant, jamais ignorée en silence.
 """
 
+import re
 from collections.abc import Sequence
 from enum import StrEnum
 
@@ -74,6 +75,15 @@ class TimeConstraint(BaseModel):
 
 def labels(constraints: Sequence[TimeConstraint]) -> str:
     return ", ".join(c.label() for c in constraints)
+
+
+_LABEL_HOUR = re.compile(r"(\d{1,2})h")
+
+
+def labels_in(stored: str, lang: str) -> str:
+    """Notation courte gardée dans le plan (« 22h-7h », « ≥15h »), dans la langue d'un texte :
+    inchangée en français, « 22:00-7:00 » et « ≥15:00 » ailleurs, comme sur l'écran."""
+    return stored if lang == "fr" else _LABEL_HOUR.sub(r"\g<1>:00", stored)
 
 
 def problems(constraints: Sequence[TimeConstraint]) -> list[tuple[str, dict[str, str]]]:

@@ -248,3 +248,23 @@ def test_a_missing_cycle_profile_says_why_and_what_to_do() -> None:
         for status in ("absent", "insuffisant", "non_planifie"):
             found = warning_text({**warning, "params": {"equipement": "X", "status": status}}, lang)
             assert status not in found and "status" not in found, (lang, found)
+
+
+def test_the_hours_of_a_warning_are_written_as_on_the_screen() -> None:
+    """« 2 PM » et « 22h-7h » se lisaient en anglais à côté d'un écran en « 14:00 » (constaté
+    le 02/12/2026) ; le français ne change pas."""
+    from wattslot.planning.warning_texts import hour, hour_minutes
+
+    assert hour(14, "fr") == "14h" and hour_minutes(680, "fr") == "11h20"
+    assert hour_minutes(600, "fr") == "10h"
+    for lang in LANGUAGES:
+        if lang != "fr":
+            assert hour(14, lang) == "14:00" and hour(24, lang) == "0:00", lang
+            assert hour_minutes(600, lang) == "10:00" and hour_minutes(680, lang) == "11:20"
+    warning = {
+        "code": "contrainte_impossible",
+        "params": {"equipement": "Chauffe-eau", "contraintes": "22h-7h, ≥15h"},
+    }
+    assert "(22h-7h, ≥15h)" in warning_text(warning, "fr")
+    assert "(22:00-7:00, ≥15:00)" in warning_text(warning, "en")
+    assert "(22:00-7:00, ≥15:00)" in warning_text(warning, "de")
