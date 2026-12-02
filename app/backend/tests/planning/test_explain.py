@@ -200,6 +200,22 @@ def test_the_french_hours_of_the_day_have_no_space_before_the_h() -> None:
     assert "{hours} h" in french["reason.minimum_hours"]
 
 
+def test_the_spanish_hours_of_the_day_are_written_as_on_the_screen() -> None:
+    """« antes de las 18 h » restait dans le texte espagnol du plan, dans un écran en « 18:00 »
+    (constaté le 02/12/2026). Les durées gardent « 3 h »."""
+    spanish = catalog("es")
+    for key in (
+        "reason.deadline",
+        "reason.finish_before",
+        "reason.finish_late",
+        "recommendation.battery",
+        "recommendation.balance_rest",
+    ):
+        assert "las {hour}:00" in spanish[key], key
+    assert "de las {start}:00 a las {end}:00" in spanish["reason.self_consumption_mode"]
+    assert "{hours} h" in spanish["reason.minimum_hours"]
+
+
 def test_the_round_hours_of_the_english_text_are_written_as_on_the_screen() -> None:
     """« from 0h to 24h », « before 18h » et « ≥15h » restaient dans le texte anglais du plan
     (constaté le 02/12/2026)."""

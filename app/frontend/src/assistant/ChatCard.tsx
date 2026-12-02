@@ -116,10 +116,12 @@ export default function ChatCard({
   }, [lines, conversation, agent]);
 
   // La dernière réponse reste visible : le fil, de hauteur fixe, défile jusqu'en bas (sans faire
-  // défiler la page).
+  // défiler la page). Sans message, il reste en haut : les exemples, un peu plus hauts que le
+  // fil sur un écran de 900 px, défilaient eux aussi et la phrase d'accueil était coupée sous le
+  // titre (constaté le 02/12/2026).
   useEffect(() => {
     const element = log.current;
-    if (element) element.scrollTop = element.scrollHeight;
+    if (element) element.scrollTop = lines.length === 0 && !waiting ? 0 : element.scrollHeight;
   }, [lines, waiting]);
 
   // Agents de HA proposés : aucun si la discussion avec eux est désactivée (mode autonome).
