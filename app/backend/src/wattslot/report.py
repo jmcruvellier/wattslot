@@ -17,6 +17,7 @@ from wattslot import __version__
 from wattslot.configuration import Configuration
 from wattslot.diagnostic import Diagnostic
 from wattslot.home_model import HomeModel
+from wattslot.notifications import NotificationSettings, Rule
 from wattslot.planning.sources import PlanningSettings
 from wattslot.problems import Problem
 from wattslot.resources import ResourceHour
@@ -208,6 +209,36 @@ def _run(run: dict[str, Any], names: Anonymizer) -> dict[str, Any]:
     return {"at": run["at"], "day": run["day"], "manual": run["manual"], "devices": devices}
 
 
+def _notifications(
+    settings: PlanningSettings, notifications: NotificationSettings | None
+) -> dict[str, Any]:
+    """Notifications du rapport, d'après leurs réglages (lot 5.6) : lues dans l'ancien réglage
+    du calcul, gardé pour la reprise des réglages d'avant, elles étaient dites coupées alors
+    qu'un service était choisi (constaté le 02/12/2026). ``notification`` : au moins une
+    notification activée avec un service ; ``notifications`` : celles qui sont activées. Aucun
+    nom de service."""
+    if notifications is None:
+        return {
+            "notification": settings.notify_service is not None,
+            "notify_language": settings.notify_language,
+        }
+    rules = {
+        name: rule
+        for name in type(notifications).model_fields
+        if isinstance(rule := getattr(notifications, name), Rule)
+    }
+    enabled = sorted(
+        name
+        for name, rule in rules.items()
+        if rule.enabled and (rule.service or notifications.service)
+    )
+    return {
+        "notification": bool(enabled),
+        "notify_language": notifications.language,
+        "notifications": enabled,
+    }
+
+
 def build(
     *,
     mode: str,
@@ -220,6 +251,7 @@ def build(
     settings: PlanningSettings,
     resource_hours: list[ResourceHour] | None = None,
     runs: list[dict[str, Any]] | None = None,
+    notifications: NotificationSettings | None = None,
 ) -> dict[str, Any]:
     names = Anonymizer(home)
     return {
@@ -234,8 +266,7 @@ def build(
         "configuration": _configuration(saved, names),
         "settings": {
             "todo_list": settings.todo_entity is not None,
-            "notification": settings.notify_service is not None,
-            "notify_language": settings.notify_language,
+            **_notifications(settings, notifications),
             "forecast_entities": len(settings.forecast_entities),
             "scheduler_enabled": settings.scheduler_enabled,
             "run_minute": settings.run_minute,

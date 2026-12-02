@@ -21,6 +21,7 @@ from wattslot.home_assistant import ConnectionState
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
 from wattslot.ingestion import EntityStatus, IngestionStatus
 from wattslot.main import create_app
+from wattslot.notifications import NotificationSettings, Rule, WeekRule
 from wattslot.objective_settings import ObjectiveSettings, Preset
 from wattslot.planning.runner import ImpossibleData, RunReport
 from wattslot.planning.scheduler import SchedulerStatus
@@ -213,6 +214,30 @@ def test_the_report_has_no_identifier_of_the_home() -> None:
     assert found["problems"][0]["params"]["entity"] == alias
     assert "latitude" not in text and "longitude" not in text
     assert found["settings"]["notification"] is True
+
+
+def test_the_report_reads_the_notification_settings() -> None:
+    """02/12/2026 : le rapport lisait l'ancien réglage du calcul et disait les notifications
+    coupées alors qu'un service était choisi dans leurs réglages."""
+    chosen = NotificationSettings(
+        service="notify.mobile_app_maison",
+        language="en",
+        device_now=Rule(enabled=True),
+        resources=Rule(enabled=True),
+        week=WeekRule(enabled=True, service="notify.mobile_app_autre"),
+        plan_gap=Rule(enabled=False),
+    )
+    old = PlanningSettings()  # ancien réglage vide
+
+    found = report._notifications(old, chosen)
+
+    assert found["notification"] is True and found["notify_language"] == "en"
+    assert found["notifications"] == ["device_now", "resources", "week"]
+    assert "mobile_app" not in json.dumps(found)
+    # Rien d'activé avec un service : coupées.
+    silent = NotificationSettings(device_now=Rule(enabled=True))  # ni service commun ni le sien
+    off = report._notifications(old, silent)
+    assert off["notification"] is False and off["notifications"] == []
 
 
 def test_routes_without_home_assistant(tmp_path: Path) -> None:
