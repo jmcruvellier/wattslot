@@ -13,6 +13,7 @@ const SETTINGS: PlanningSettings = {
   forecast_entities: [],
   scheduler_enabled: true,
   run_minute: 59,
+  actual_refresh_minutes: 15,
   notify_service: null,
   notify_language: "fr",
 };
@@ -56,6 +57,9 @@ function mockApi(notify: Response | null = null, nextRunAt: string | null = null
     if (retention && url === "api/settings/retention") {
       return Response.json({ raw_days: 3, quarter_days: 35, hour_days: retention.hour_days });
     }
+    if (retention && url === "api/settings/maintenance" && method === "PUT") return Response.json(JSON.parse(String(init?.body)));
+    if (retention && url === "api/settings/maintenance") return Response.json({ at: "03:30:00" });
+    if (retention && url === "api/maintenance") return Response.json({ next_run_at: "2026-10-18T01:30:00Z" });
     if (retention && url === "api/health") {
       return Response.json({ version: "1.0.0", mode: retention.mode, connections: { home_assistant: { state: "connected" } } });
     }
@@ -162,6 +166,32 @@ describe("SettingsScreen", () => {
     // La durée enregistrée fait référence : enregistrer de nouveau ne redemande rien.
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("règle la relecture des mesures et l'heure de la maintenance de nuit", async () => {
+    // 02/12/2026 : la relecture n'était réglable que par l'API, l'heure de la maintenance pas
+    // du tout (3 h 30 dans le code).
+    retention = { hour_days: 456, mode: "addon" }; // réglable aussi en extension
+    setHomeTimeZone("Europe/Paris");
+    const user = userEvent.setup();
+    const calls = mockApi();
+    renderScreen("calculation");
+
+    const refresh = await screen.findByLabelText("Relire les mesures");
+    expect(refresh).toHaveValue("15");
+    expect(screen.getByRole("option", { name: "seulement au calcul" })).toBeTruthy();
+    await user.selectOptions(refresh, "toutes les 5 min");
+    const time = screen.getByLabelText("Maintenance de nuit");
+    expect(time).toHaveValue("03:30");
+    expect(screen.getByText(/Prochaine : 18\/10\/2026 03:30:00\./)).toBeTruthy();
+    fireEvent.change(time, { target: { value: "02:45" } }); // champ d'heure : saisie d'un bloc
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText("Réglages enregistrés.")).toBeTruthy();
+    const planning = calls.find((call) => call.method === "PUT" && call.url === "api/settings/planning");
+    expect(planning?.body).toMatchObject({ actual_refresh_minutes: 5 });
+    const schedule = calls.find((call) => call.method === "PUT" && call.url === "api/settings/maintenance");
+    expect(schedule?.body).toEqual({ at: "02:45:00" });
   });
 
   it("historique par heure : en extension, se lit sans se régler", async () => {

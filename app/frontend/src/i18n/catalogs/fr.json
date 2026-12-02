@@ -637,6 +637,10 @@
     },
     "scheduler": {
       "title": "Calcul automatique",
+      "refresh": "Relire les mesures",
+      "refresh_help": "Entre deux calculs, sans recalculer : la frise et les tuiles suivent ce qui tourne.",
+      "refresh_off": "seulement au calcul",
+      "refresh_every": "toutes les {minutes} min",
       "enabled": "Recalculer le plan chaque heure",
       "minute": "à la minute",
       "next": "Prochain calcul : {time}"
@@ -655,6 +659,9 @@
     },
     "history": {
       "title": "Historique conservé",
+      "maintenance": "Maintenance de nuit",
+      "maintenance_help": "Retire chaque nuit l'historique échu.",
+      "maintenance_next": "Prochaine : {time}.",
       "hours": "Historique par heure",
       "hours_help": "C'est lui qui occupe l'essentiel du disque. Le calcul n'en relit que les 9 dernières semaines.",
       "addon_help": "Se règle dans les options de l'extension, dans Home Assistant.",

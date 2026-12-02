@@ -9,6 +9,9 @@
 // La sous-page du calcul règle aussi la durée de l'historique par heure
 // (/api/settings/retention) : en extension, elle vient des options de Home Assistant et se lit
 // seulement ; la raccourcir demande une confirmation (purge de la nuit ; l'allonger ensuite relit HA).
+// Elle règle aussi la relecture des mesures entre deux calculs (`actual_refresh_minutes`) et l'heure
+// de la maintenance de nuit (/api/settings/maintenance, réglable aussi en extension) : deux
+// réglages que seule l'API changeait, ou le code (constaté le 02/12/2026).
 
 import { useEffect, useState } from "react";
 
@@ -34,6 +37,7 @@ export interface PlanningSettings {
   forecast_entities: string[];
   scheduler_enabled: boolean;
   run_minute: number;
+  actual_refresh_minutes: number; // relecture des mesures entre deux calculs ; 0 : jamais
   // Réglages d'avant le lot 5.6, gardés tels quels : les notifications ont leurs réglages.
   notify_service: string | null;
   notify_language: string;
@@ -61,6 +65,14 @@ export interface Retention {
 // l'extension) s'affiche en jours.
 const HOUR_CHOICES = [92, 183, 365, 456, 730, 1825, 3650];
 
+// Rythmes proposés pour relire les mesures entre deux calculs, en minutes ; 0 : seulement au
+// calcul et au bouton « Rafraîchir ». Une autre valeur (API) reste proposée telle quelle.
+const REFRESH_CHOICES = [0, 5, 10, 15, 30, 60];
+
+interface MaintenanceSchedule {
+  at: string; // heure de la maison, « HH:MM:SS »
+}
+
 interface SchedulerStatus {
   enabled: boolean;
   next_run_at: string | null;
@@ -78,6 +90,9 @@ type Load =
       retention: Retention | null; // null : non lue, la section ne s'affiche pas
       savedHours: number | null; // durée enregistrée, pour savoir si on la raccourcit
       addon: boolean;
+      schedule: MaintenanceSchedule | null; // heure de la maintenance ; null : non lue
+      savedSchedule: string | null;
+      nextMaintenance: string | null; // prochaine maintenance (instant), si elle tourne
     };
 
 type Save = "idle" | "saving" | "saved" | "invalid" | "failed";
@@ -152,8 +167,10 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
       getJson<SchedulerStatus>("api/planning/status", controller.signal).catch(() => null),
       optional<Retention>("api/settings/retention"),
       optional<Health>("api/health"),
+      optional<MaintenanceSchedule>("api/settings/maintenance"),
+      optional<{ next_run_at: string | null }>("api/maintenance"),
     ])
-      .then(([settings, notifications, choices, scheduler, retention, health]) =>
+      .then(([settings, notifications, choices, scheduler, retention, health, schedule, maintenance]) =>
         setLoad({
           status: "ready",
           settings,
@@ -163,6 +180,9 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
           retention,
           savedHours: retention?.hour_days ?? null,
           addon: health?.mode === "addon",
+          schedule,
+          savedSchedule: schedule?.at ?? null,
+          nextMaintenance: maintenance?.next_run_at ?? null,
         }),
       )
       .catch(() => {
@@ -184,7 +204,11 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
       />
     );
   }
-  const { settings, notifications, choices, scheduler, retention, savedHours, addon } = load;
+  const { settings, notifications, choices, scheduler, retention, savedHours, addon, schedule, savedSchedule, nextMaintenance } =
+    load;
+  const scheduleEdited = schedule !== null && schedule.at !== savedSchedule;
+  const refreshText = (minutes: number) =>
+    minutes === 0 ? t("settings.scheduler.refresh_off") : t("settings.scheduler.refresh_every", { minutes });
   const hours = retention?.hour_days ?? null;
   const hoursText = (days: number | null) => {
     if (days === null) return t("settings.history.unlimited");
@@ -219,7 +243,25 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
       } else {
         const saved = await putJson<PlanningSettings>("api/settings/planning", settings);
         const kept = hoursEdited ? await putJson<Retention>("api/settings/retention", retention) : retention;
-        setLoad({ ...load, settings: saved, retention: kept, savedHours: kept?.hour_days ?? null });
+        const planned = scheduleEdited
+          ? await putJson<MaintenanceSchedule>("api/settings/maintenance", schedule)
+          : schedule;
+        // Prochaine maintenance relue : elle suit l'heure qu'on vient d'enregistrer.
+        const next = scheduleEdited
+          ? await getJson<{ next_run_at: string | null }>("api/maintenance").then(
+              (found) => found.next_run_at,
+              () => null,
+            )
+          : nextMaintenance;
+        setLoad({
+          ...load,
+          settings: saved,
+          retention: kept,
+          savedHours: kept?.hour_days ?? null,
+          schedule: planned,
+          savedSchedule: planned?.at ?? null,
+          nextMaintenance: next,
+        });
       }
       setSave("saved");
     } catch (error) {
@@ -306,6 +348,29 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
                 />
               </div>
             )}
+            {settings.scheduler_enabled && (
+              <div className="ui-setting-row">
+                <span>
+                  <label className="ui-row-label" htmlFor="refresh-minutes">
+                    {t("settings.scheduler.refresh")}
+                  </label>
+                  <span className="ui-row-help">{t("settings.scheduler.refresh_help")}</span>
+                </span>
+                <select
+                  id="refresh-minutes"
+                  value={settings.actual_refresh_minutes}
+                  onChange={(event) => change({ actual_refresh_minutes: Number(event.target.value) })}
+                >
+                  {[...new Set([...REFRESH_CHOICES, settings.actual_refresh_minutes])]
+                    .sort((a, b) => a - b)
+                    .map((minutes) => (
+                      <option key={minutes} value={minutes}>
+                        {refreshText(minutes)}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
           </SettingList>
 
           <h3 id="forecast" className="home-summary-heading">
@@ -388,6 +453,34 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
                         ))}
                       <option value="">{hoursText(null)}</option>
                     </select>
+                  </div>
+                )}
+                {schedule && (
+                  <div className="ui-setting-row">
+                    <span>
+                      <label className="ui-row-label" htmlFor="maintenance-at">
+                        {t("settings.history.maintenance")}
+                      </label>
+                      <span className="ui-row-help">
+                        {t("settings.history.maintenance_help")}
+                        {nextMaintenance &&
+                          ` ${t("settings.history.maintenance_next", {
+                            time: new Date(nextMaintenance).toLocaleString(language, zoned()),
+                          })}`}
+                      </span>
+                    </span>
+                    <input
+                      id="maintenance-at"
+                      type="time"
+                      step={60}
+                      required
+                      value={schedule.at.slice(0, 5)}
+                      onChange={(event) => {
+                        if (!event.target.value) return;
+                        setSave("idle");
+                        setLoad({ ...load, schedule: { at: `${event.target.value}:00` } });
+                      }}
+                    />
                   </div>
                 )}
               </SettingList>

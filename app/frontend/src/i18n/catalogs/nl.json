@@ -637,6 +637,10 @@
     },
     "scheduler": {
       "title": "Automatische berekening",
+      "refresh": "Metingen opnieuw lezen",
+      "refresh_help": "Tussen twee berekeningen, zonder opnieuw te berekenen: de tijdlijn en de tegels volgen wat er draait.",
+      "refresh_off": "alleen bij elke berekening",
+      "refresh_every": "elke {minutes} min",
       "enabled": "Het plan elk uur opnieuw berekenen",
       "minute": "op minuut",
       "next": "Volgende berekening: {time}"
@@ -655,6 +659,9 @@
     },
     "history": {
       "title": "Bewaarde geschiedenis",
+      "maintenance": "Nachtelijk onderhoud",
+      "maintenance_help": "Verwijdert elke nacht de verlopen geschiedenis.",
+      "maintenance_next": "Volgende: {time}.",
       "hours": "Geschiedenis per uur",
       "hours_help": "Die neemt het grootste deel van de schijf in. De berekening leest er alleen de laatste 9 weken van.",
       "addon_help": "In te stellen in de opties van de add-on, in Home Assistant.",

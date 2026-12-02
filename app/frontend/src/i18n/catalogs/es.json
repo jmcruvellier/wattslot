@@ -637,6 +637,10 @@
     },
     "scheduler": {
       "title": "Cálculo automático",
+      "refresh": "Volver a leer las mediciones",
+      "refresh_help": "Entre dos cálculos, sin recalcular: la línea de tiempo y los mosaicos siguen lo que está en marcha.",
+      "refresh_off": "solo en cada cálculo",
+      "refresh_every": "cada {minutes} min",
       "enabled": "Recalcular el plan cada hora",
       "minute": "en el minuto",
       "next": "Próximo cálculo: {time}"
@@ -655,6 +659,9 @@
     },
     "history": {
       "title": "Historial conservado",
+      "maintenance": "Mantenimiento nocturno",
+      "maintenance_help": "Elimina cada noche el historial caducado.",
+      "maintenance_next": "Próximo: {time}.",
       "hours": "Historial por hora",
       "hours_help": "Es el que ocupa la mayor parte del disco. El cálculo solo relee las últimas 9 semanas.",
       "addon_help": "Se ajusta en las opciones del complemento, en Home Assistant.",
