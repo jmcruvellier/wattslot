@@ -30,10 +30,18 @@ describe("heure de la maison", () => {
   it("un fuseau inconnu ou absent laisse celui du navigateur", () => {
     setHomeTimeZone("Not/A_Zone");
     expect(homeTimeZone()).toBeUndefined();
-    expect(zoned({ hour: "2-digit" })).toEqual({ hour: "2-digit" });
+    expect(zoned({ hour: "2-digit" })).toEqual({ hour: "2-digit", hourCycle: "h23" });
 
     setHomeTimeZone("Europe/Paris");
-    expect(zoned({ hour: "2-digit" })).toEqual({ hour: "2-digit", timeZone: "Europe/Paris" });
+    expect(zoned({ hour: "2-digit" })).toEqual({
+      hour: "2-digit",
+      hourCycle: "h23",
+      timeZone: "Europe/Paris",
+    });
+    // Sur 24 h en anglais aussi, comme la frise : « 13:59 », pas « 01:59 PM ».
+    const moment = new Date("2026-06-10T11:59:00Z");
+    expect(moment.toLocaleTimeString("en", zoned({ hour: "2-digit", minute: "2-digit" }))).toBe("13:59");
+    expect(moment.toLocaleTimeString("fr", zoned({ hour: "2-digit", minute: "2-digit" }))).toBe("13:59");
   });
 
   it("minuit de la maison, et des jours de 23 ou 25 h aux changements d'heure", () => {

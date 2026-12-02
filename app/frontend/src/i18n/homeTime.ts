@@ -22,9 +22,13 @@ export function homeTimeZone(): string | undefined {
   return zone;
 }
 
-/** Options d'Intl avec le fuseau de la maison, pour afficher un instant. */
-export function zoned<T extends Intl.DateTimeFormatOptions>(options?: T): T & { timeZone?: string } {
-  return { ...(options ?? ({} as T)), ...(zone ? { timeZone: zone } : {}) };
+/** Options d'Intl avec le fuseau de la maison, pour afficher un instant. Heures sur 24 h dans
+ * toutes les langues, comme la frise et les textes du plan : l'anglais écrivait « 01:59 PM » à
+ * côté de « 15:00 » (constaté le 02/12/2026). */
+export function zoned<T extends Intl.DateTimeFormatOptions>(
+  options?: T,
+): T & { timeZone?: string; hourCycle: "h23" } {
+  return { ...(options ?? ({} as T)), hourCycle: "h23", ...(zone ? { timeZone: zone } : {}) };
 }
 
 /** Date et heure murale de ``moment`` dans le fuseau de la maison. */
