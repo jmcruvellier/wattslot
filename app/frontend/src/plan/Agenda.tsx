@@ -10,7 +10,7 @@ import { useState, type ReactNode } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { minuteOfDay } from "../i18n/homeTime";
 import { agenda, type AgendaEntry, firstUpcoming, otherExplanations } from "./agendaEntries";
-import { batteryLabel } from "./batteryLabel";
+import { batteryLabel, deviceLabel } from "./batteryLabel";
 import { clock, duration, hour, kwh, percent } from "./format";
 import OtherStarts from "./OtherStarts";
 import type { DayView } from "./types";
@@ -140,7 +140,7 @@ export default function Agenda({
         <ul className="explanations">
           {others.map((item, index) => (
             <li key={`${item.device}-${index}`}>
-              <strong>{item.device}</strong> {item.text}
+              <strong>{deviceLabel(item.device, t)}</strong> {item.text}
             </li>
           ))}
         </ul>

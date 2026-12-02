@@ -10,6 +10,7 @@
 import { Fragment, Suspense, useState, type ReactNode } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
+import { BATTERY_DEVICE, deviceLabel } from "./batteryLabel";
 import { clock, kwh, percent, time } from "./format";
 import { availableWeekCards, shownCards, type ViewLayout, type WeekCardId } from "./layout";
 import { WeekChart } from "./lazyCharts";
@@ -71,7 +72,7 @@ function WeekTable({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) =
             });
             const expanded = open === day.day;
             const devices = day.devices.map((device) => ({
-              name: device.device === "Batterie" ? t("plan.timeline.battery") : device.device,
+              name: deviceLabel(device.device, t),
               hours: `${clock(device.start_min, language)}–${clock(device.end_min, language)}`,
             }));
             return (
@@ -194,7 +195,7 @@ function WeekAgenda({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) 
     <Panel title={t("plan.week.heading")} level={3} className="week-panel">
       <ol className="week-agenda" aria-label={t("plan.week.agenda")}>
         {view.days.map((day) => {
-          const devices = day.devices.filter((device) => device.device !== "Batterie");
+          const devices = day.devices.filter((device) => device.device !== BATTERY_DEVICE);
           const withBattery = day.soc_max_percent !== null;
           const line = (
             <>
