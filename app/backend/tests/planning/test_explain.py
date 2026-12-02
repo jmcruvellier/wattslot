@@ -172,6 +172,30 @@ def test_the_hours_are_written_as_on_the_screen_of_each_language() -> None:
     assert "midi" in render(odd, "en")
 
 
+def test_the_round_hours_of_the_english_text_are_written_as_on_the_screen() -> None:
+    """« from 0h to 24h », « before 18h » et « ≥15h » restaient dans le texte anglais du plan
+    (constaté le 02/12/2026)."""
+    explanation = Explanation(
+        reasons=[
+            Reason(code="self_consumption_mode", params={"start": 0, "end": 24}),
+            Reason(code="finish_before", params={"hour": 18}),
+            Reason(code="constraints", params={"constraints": "≥15h, 22h-7h"}),
+        ]
+    )
+
+    english = render(explanation, "en")
+    assert "from 0:00 to 24:00" in english and "before 18:00" in english
+    assert "≥15:00, 22:00-7:00" in english
+    french = render(explanation, "fr")
+    assert "≥15h, 22h-7h" in french and "de 0 h à 24 h" in french
+    for lang in LANGUAGES:
+        if lang != "fr":
+            assert "15h" not in render(explanation, lang), lang
+    assert "around 14:00" in catalog("en")["recommendation.battery"].format(
+        start=1, top=5, hour=14, end=1
+    )
+
+
 def test_rendering_in_the_currency_of_the_home() -> None:
     """Devise de la maison (lot 7.3) : symbole et place selon la langue, sans conversion."""
     explanation = Explanation(
