@@ -33,7 +33,7 @@ import { Fragment, useCallback, useEffect, useState, type MouseEvent } from "rea
 
 import { useI18n } from "../i18n/I18nProvider";
 import { minuteOfDay } from "../i18n/homeTime";
-import { duration as gapText, hour, kwh } from "./format";
+import { duration as gapText, hour, kwh, wholeHour } from "./format";
 import { freeSpan } from "./timelineSpan";
 import { rowLabel } from "./batteryLabel";
 import { cycleNames } from "./cycleNames";
@@ -592,7 +592,8 @@ export default function TimelineCard({
             <div className="tl-axis">
               {AXIS.map((h) => (
                 <span key={h} style={{ left: `${(h / 24) * 100}%` }}>
-                  {hour(h, lang)}
+                  {/* La fin de l'axe est « 24h », comme sur les graphiques de Courbes, pas « 0h ». */}
+                  {h === 24 ? wholeHour(24, lang) : hour(h, lang)}
                 </span>
               ))}
             </div>

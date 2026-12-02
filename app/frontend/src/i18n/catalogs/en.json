@@ -1161,7 +1161,7 @@
       "title_days": "Preview of each kind of day",
       "failed": "The price preview could not be calculated.",
       "holiday": "{day} (holiday)",
-      "hours": "{from} h – {to} h",
+      "hours": "{from}:00 – {to}:00",
       "hint": "Hover over a cell to see its price.",
       "legend": "Price per kWh"
     }

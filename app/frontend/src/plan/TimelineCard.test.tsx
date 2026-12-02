@@ -226,6 +226,13 @@ describe("frise des équipements", () => {
     expect(state("Lave-linge")).toBe("lancé à 10h05");
   });
 
+  it("finit son axe par « 24h », comme les graphiques de Courbes", () => {
+    // L'axe finissait par « 0h » quand les graphiques finissaient par « 24h » (02/12/2026).
+    renderTimeline(TODAY.timeline, 14.5);
+    const ticks = [...document.querySelectorAll(".tl-axis span")].map((tick) => tick.textContent);
+    expect(ticks).toEqual(["0h", "4h", "8h", "12h", "16h", "20h", "24h"]);
+  });
+
   it("avec les heures du jour, montre heures creuses et soleil, et les dit au clic", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 960, left: 0 } as DOMRect);
     renderTimeline(TODAY.timeline, 14.5, { hours: TODAY.hours });

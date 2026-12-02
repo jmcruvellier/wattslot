@@ -46,10 +46,11 @@ export function hour(value: number, language: Language): string {
 }
 
 /** Heure ronde d'un choix, d'un axe ou d'une phrase, de 0 à 24 : « 6h » en français, comme le
- * reste de l'écran (« 6 h » se lisait à côté de « 15h », constaté le 02/12/2026) ; « 6 h »
- * ailleurs. Pas de modulo : « 24h » finit une plage. */
+ * reste de l'écran (« 6 h » se lisait à côté de « 15h », constaté le 02/12/2026) ; « 6:00 »
+ * ailleurs, où les listes d'heures de Ma maison gardaient « 6 h » dans un écran en « 6:00 ».
+ * Pas de modulo : « 24h » et « 24:00 » finissent une plage ou un axe. */
 export function wholeHour(value: number, language: Language): string {
-  return language === "fr" ? `${value}h` : `${value} h`;
+  return language === "fr" ? `${value}h` : `${value}:00`;
 }
 
 /** Durée en minutes : « 1h30 », « 50 min ». */
