@@ -1499,6 +1499,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if getattr(state, "resources", None) is not None
             else [],
             runs=run_log.recent(state.database, report.REPORT_DAYS),
+            notifications=notifications.load(state.database),
         )
 
     def requestable(request: Request) -> list[RequestableDevice]:
