@@ -94,7 +94,10 @@ def _param(name: str, value: Any, lang: str) -> str:
         return duration(int(value), lang)
     if name == "jour" or name.startswith("jour_"):
         return long_date(value, lang)
-    if name.startswith("heure"):
+    # « heures » est un nombre d'heures ou une liste (« 12, 13 »), pas une heure de la journée :
+    # « seules 3h h » et une erreur à l'affichage de la puissance souscrite dépassée (constaté
+    # le 02/12/2026).
+    if name.startswith("heure") and name != "heures":
         return hour(int(value), lang)
     if name.startswith("kwh") or name == "limite":
         return number(float(value), lang, 0 if abs(float(value)) >= 100 else 1)

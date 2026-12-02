@@ -158,6 +158,24 @@ def test_warnings_in_the_new_languages() -> None:
             assert not re.search(r"\{\w+\}", warning_text(warning, lang)), (lang, warning)
 
 
+def test_a_count_or_a_list_of_hours_is_not_read_as_an_hour_of_the_day() -> None:
+    """« heures » : un nombre d'heures (durée minimale) ou une liste (puissance dépassée).
+    Pris pour une heure de la journée, il donnait « seules 3h h » et une erreur à l'affichage
+    de la liste « 12, 13 » (constaté le 02/12/2026)."""
+    short = {
+        "code": "duree_minimale_non_tenue",
+        "params": {"equipement": "Chauffe-eau", "heures": 3, "minimum": 4},
+    }
+    assert "seules 3 h de la durée minimale de 4 h" in warning_text(short, "fr")
+    assert "only 3 h of the 4 h minimum runtime" in warning_text(short, "en")
+    over = {"code": "puissance_souscrite_depassee", "params": {"kva": "6", "heures": "12, 13"}}
+    phase = {"code": "phase_depassee", "params": {"phase": "2", "kva": "2", "heures": "12, 13"}}
+    for lang in LANGUAGES:
+        assert "12, 13" in warning_text(over, lang), lang
+        assert "12, 13" in warning_text(phase, lang), lang
+        assert "3 " in warning_text(short, lang), lang
+
+
 def test_the_horizon_stops_are_written_out_in_every_language() -> None:
     """Un texte par cause, dans chaque langue ; seule la panne générique cite la raison."""
     for lang in LANGUAGES:
