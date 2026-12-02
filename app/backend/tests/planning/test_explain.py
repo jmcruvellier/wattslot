@@ -11,7 +11,7 @@ from wattslot import currency, profiles
 from wattslot.languages import LANGUAGES
 from wattslot.planning.assemble import configured
 from wattslot.planning.engine import Objective, load_kwh, plan_day
-from wattslot.planning.explain import catalog, render, solar_percent
+from wattslot.planning.explain import catalog, clock, render, solar_percent
 from wattslot.planning.inputs import from_v1
 from wattslot.planning.plan import Alternative, Explanation, Plan, Reason, RuntimePlan, Slot
 from wattslot.planning.problem import from_input
@@ -151,6 +151,27 @@ def test_rendering_in_each_language() -> None:
     )
 
 
+def test_the_hours_are_written_as_on_the_screen_of_each_language() -> None:
+    """« Start seen at 10h00 » et « Starting at 16h » se lisaient dans un écran anglais dont
+    toutes les autres heures étaient en « 10:00 » (constaté le 02/12/2026)."""
+    explanation = Explanation(
+        reasons=[Reason(code="launched", params={"time": "10h05"})],
+        alternative=Alternative(start_min=960, cost_eur_delta=0.001, import_kwh_delta=0.0),
+    )
+
+    french = render(explanation, "fr")
+    assert "10h05" in french and "16h " in french
+    for lang in LANGUAGES:
+        if lang != "fr":
+            text = render(explanation, lang)
+            assert "10:05" in text and "16:00" in text, lang
+            assert "10h05" not in text and "16h" not in text, lang
+    assert clock(25 * 60 + 20, "fr") == "1h20" and clock(25 * 60 + 20, "en") == "1:20"
+    # Une heure gardée sous une autre forme est rendue telle quelle.
+    odd = Explanation(reasons=[Reason(code="launched", params={"time": "midi"})])
+    assert "midi" in render(odd, "en")
+
+
 def test_rendering_in_the_currency_of_the_home() -> None:
     """Devise de la maison (lot 7.3) : symbole et place selon la langue, sans conversion."""
     explanation = Explanation(
@@ -160,7 +181,7 @@ def test_rendering_in_the_currency_of_the_home() -> None:
     currency.use_saved("USD")
     try:
         assert render(explanation, "en") == (
-            "At the cheapest hours ($0.138/kWh). Other possible start at 10h: -$0.18 and "
+            "At the cheapest hours ($0.138/kWh). Other possible start at 10:00: -$0.18 and "
             "+0.6 kWh imported compared with this plan."
         )
         assert "(0,138\u00a0$/kWh)" in render(explanation, "fr")
