@@ -112,7 +112,7 @@ class ImpossibleDataError(RuntimeError):
 
     def __init__(self, day: date, hour: int, consumption_kwh: float, limit_kwh: float) -> None:
         super().__init__(
-            f"données impossibles : {consumption_kwh:.1f} kWh consommés à {hour} h le {day}, "
+            f"données impossibles : {consumption_kwh:.1f} kWh consommés à {hour}h le {day}, "
             f"pour {limit_kwh:.1f} kWh au plus"
         )
         self.day, self.hour = day, hour

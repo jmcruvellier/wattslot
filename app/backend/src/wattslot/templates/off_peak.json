@@ -6,7 +6,7 @@
     "en": "Off-peak hours"
   },
   "description": {
-    "fr": "Heures creuses de 0 h à 6 h et de 22 h à 24 h (prix indicatifs, à remplacer par les vôtres). Les appareils de votre maison reçoivent aussi des réglages habituels, modifiables ensuite.",
+    "fr": "Heures creuses de 0h à 6h et de 22h à 24h (prix indicatifs, à remplacer par les vôtres). Les appareils de votre maison reçoivent aussi des réglages habituels, modifiables ensuite.",
     "en": "Off-peak hours from midnight to 6 am and 10 pm to midnight (indicative prices, to replace with yours). The appliances of your home also get usual settings, which you can change afterwards."
   },
   "devices": [

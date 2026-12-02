@@ -5,13 +5,14 @@
 
 import { useI18n } from "../i18n/I18nProvider";
 import { rememberTab } from "../home/tab";
+import { wholeHour } from "./format";
 
 export default function DiscardedNote({ hours }: { hours: number[] }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   if (hours.length === 0) return null;
   return (
     <p className="card discarded-note" role="note">
-      {t("plan.discarded", { hours: hours.map((hour) => `${hour} h`).join(", ") })}{" "}
+      {t("plan.discarded", { hours: hours.map((hour) => wholeHour(hour, language)).join(", ") })}{" "}
       <a href="#/home" onClick={() => rememberTab("data")}>
         {t("plan.discarded_link")}
       </a>

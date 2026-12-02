@@ -39,7 +39,7 @@ describe("vue d'un jour", () => {
     expect(within(departure).getByText("Batterie à minuit")).toHaveClass("plan-tile-title");
     expect(within(departure).getByText("50 %")).toHaveClass("plan-tile-value");
     const line = (tile: HTMLElement, label: string) => within(tile).getByText(label).closest("div");
-    expect(line(departure, "Mesuré à 0 h")).toHaveTextContent("Mesuré à 0 h2,56 kWh · 50 %");
+    expect(line(departure, "Mesuré à 0h")).toHaveTextContent("Mesuré à 0h2,56 kWh · 50 %");
     expect(line(departure, "Écart")).toHaveTextContent("Écart+1 pts");
     expect(line(departure, "Dernière charge à 100 %")).toHaveTextContent("Dernière charge à 100 %avant-hier");
     expect(within(departure).getByText("conforme")).toHaveClass("badge-ok");

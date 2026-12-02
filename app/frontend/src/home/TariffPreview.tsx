@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
+import { wholeHour } from "../plan/format";
 import type { Tariff } from "./configuration";
 
 interface PreviewRow {
@@ -78,7 +79,7 @@ export default function TariffPreview({ tariff }: { tariff: Tariff }) {
             <td className="tariff-grid-corner" />
             {HOURS.map((hour) => (
               <th key={hour} scope="col" aria-label={span(hour)}>
-                {hour % 6 === 0 ? `${hour} h` : ""}
+                {hour % 6 === 0 ? wholeHour(hour, language) : ""}
               </th>
             ))}
           </tr>

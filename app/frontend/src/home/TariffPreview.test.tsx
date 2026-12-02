@@ -35,11 +35,11 @@ describe("aperçu des prix", () => {
     expect(within(rows[2]).getByRole("rowheader")).toHaveTextContent("mer. 11 (férié)");
     const cells = within(rows[1]).getAllByRole("cell");
     expect(cells).toHaveLength(24);
-    expect(cells[3]).toHaveAccessibleName("3 h – 4 h : 0,15 €/kWh");
+    expect(cells[3]).toHaveAccessibleName("3h – 4h : 0,15 €/kWh");
     const legend = within(screen.getByRole("list", { name: "Prix du kWh" })).getAllByRole("listitem");
     expect(legend.map((item) => item.textContent?.trim())).toEqual(["0,15 €/kWh", "0,25 €/kWh"]);
     await userEvent.hover(cells[12]);
-    expect(document.querySelector(".tariff-preview-readout")?.textContent).toBe("mar. 10 · 12 h – 13 h : 0,25 €/kWh");
+    expect(document.querySelector(".tariff-preview-readout")?.textContent).toBe("mar. 10 · 12h – 13h : 0,25 €/kWh");
   });
 
   it("montre une ligne par sorte de jour annoncé", async () => {

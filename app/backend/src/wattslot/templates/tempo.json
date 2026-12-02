@@ -6,7 +6,7 @@
     "en": "Tempo"
   },
   "description": {
-    "fr": "Tarif Tempo : couleur du jour lue dans une entité de Home Assistant, heures creuses de 22 h à 6 h (prix indicatifs). Les appareils de votre maison reçoivent aussi des réglages habituels, modifiables ensuite.",
+    "fr": "Tarif Tempo : couleur du jour lue dans une entité de Home Assistant, heures creuses de 22h à 6h (prix indicatifs). Les appareils de votre maison reçoivent aussi des réglages habituels, modifiables ensuite.",
     "en": "Tempo tariff: day color read from a Home Assistant entity, off-peak hours from 10 pm to 6 am (indicative prices). The appliances of your home also get usual settings, which you can change afterwards."
   },
   "devices": [

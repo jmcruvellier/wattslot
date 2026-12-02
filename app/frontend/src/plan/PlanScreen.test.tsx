@@ -120,12 +120,12 @@ describe("PlanScreen", () => {
     renderScreen();
 
     const note = await screen.findByRole("note");
-    expect(note).toHaveTextContent("Mesure impossible écartée à 9 h : sans doute une coupure d'un capteur.");
+    expect(note).toHaveTextContent("Mesure impossible écartée à 9h : sans doute une coupure d'un capteur.");
     await user.click(screen.getByRole("link", { name: "Voir les données" }));
     expect(window.localStorage.getItem("home.tab")).toBe("data");
 
     await user.click(screen.getByRole("tab", { name: "Semaine" }));
-    expect(await screen.findByRole("note")).toHaveTextContent("Mesure impossible écartée à 9 h");
+    expect(await screen.findByRole("note")).toHaveTextContent("Mesure impossible écartée à 9h");
   });
 
   it("passe d'une vue à l'autre et dit quand un plan manque", async () => {

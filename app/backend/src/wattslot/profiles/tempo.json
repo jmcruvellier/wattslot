@@ -2,7 +2,7 @@
   "format": "wattslot/home",
   "version": 2,
   "name": "tempo",
-  "description": "Maison de référence au tarif Tempo : jours bleus, blancs et rouges, heures creuses de 22 h à 6 h, couleur du jour et du lendemain lues dans HA (prix indicatifs).",
+  "description": "Maison de référence au tarif Tempo : jours bleus, blancs et rouges, heures creuses de 22h à 6h, couleur du jour et du lendemain lues dans HA (prix indicatifs).",
   "home": {
     "devices": [
       {

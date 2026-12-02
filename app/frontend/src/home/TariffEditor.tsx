@@ -12,6 +12,7 @@ import Advanced, { Hint } from "../common/Advanced";
 import NumberInput from "../common/NumberInput";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
+import { wholeHour } from "../plan/format";
 import {
   ANNOUNCED_PRESETS,
   DEFAULT_PRICE_EUR_KWH,
@@ -312,13 +313,14 @@ function Hour({ label, value, from, to, onChange }: {
   to: number;
   onChange: (value: number) => void;
 }) {
+  const { language } = useI18n();
   return (
     <label>
       {label}{" "}
       <select value={value} onChange={(event) => onChange(Number(event.target.value))}>
         {HOURS.filter((hour) => hour >= from && hour <= to).map((hour) => (
           <option key={hour} value={hour}>
-            {hour} h
+            {wholeHour(hour, language)}
           </option>
         ))}
       </select>

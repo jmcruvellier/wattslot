@@ -268,9 +268,9 @@
       "weather_tile_measured": "Soleil mesuré",
       "equip_tile": "Appareils",
       "rows": {
-        "src_measured": "Mesuré à 0 h",
+        "src_measured": "Mesuré à 0h",
         "src_plan": "D'après le plan",
-        "src_tonight": "Prévu ce soir à 24 h",
+        "src_tonight": "Prévu ce soir à 24h",
         "src_now": "Niveau actuel",
         "src_eve": "Prévu à la fin de la veille",
         "expected": "Prévu la veille ({time})",
@@ -469,7 +469,7 @@
     },
     "agenda": {
       "title": "Agenda de la journée",
-      "sun_hours": "Soleil surtout entre {start} h et {end} h",
+      "sun_hours": "Soleil surtout entre {start}h et {end}h",
       "sun_none": "Pas de production solaire prévue.",
       "runtime": "{device}, {duration}",
       "mode": "Vitesse {mode}",
@@ -1161,7 +1161,7 @@
       "title_days": "Aperçu de chaque sorte de jour",
       "failed": "L'aperçu des prix n'a pas pu être calculé.",
       "holiday": "{day} (férié)",
-      "hours": "{from} h – {to} h",
+      "hours": "{from}h – {to}h",
       "hint": "Survolez une case pour voir son prix.",
       "legend": "Prix du kWh"
     }
@@ -1495,7 +1495,7 @@
       "impossible_data": "Vérifiez l'historique de ce capteur dans Home Assistant à cette heure-là.",
       "impossible_data_unknown": "Un saut de compteur fausse sans doute la consommation de base : vérifiez l'historique de vos compteurs d'énergie dans Home Assistant."
     },
-    "hour": "{hour} h",
+    "hour": "{hour}h",
     "checking": "Vérification…",
     "count_one": "{count} problème à regarder",
     "count_other": "{count} problèmes à regarder",
@@ -1633,7 +1633,7 @@
       },
       "today": "Que dois-je faire aujourd'hui ?",
       "next": "Quel est le prochain appareil à lancer ?",
-      "why": "Pourquoi le lave-linge est-il prévu à 11 h ?",
+      "why": "Pourquoi le lave-linge est-il prévu à 11h ?",
       "now": "Qu'est-ce qui alimente la maison en ce moment ?",
       "cost": "Combien va me coûter la journée ?",
       "tomorrow": "Combien les panneaux produiront-ils demain ?",

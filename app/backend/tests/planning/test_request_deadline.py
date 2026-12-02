@@ -77,7 +77,7 @@ def test_the_cycle_of_a_request_ends_before_its_finish_hour() -> None:
     assert found.explanation is not None
     reason = next(r for r in found.explanation.reasons if r.code == "finish_before")
     assert reason.params == {"hour": 10}
-    assert "Terminé avant 10 h, comme demandé." in render(found.explanation, "fr")
+    assert "Terminé avant 10h, comme demandé." in render(found.explanation, "fr")
     for lang in LANGUAGES:
         assert "{" not in render(found.explanation, lang)
 
@@ -151,7 +151,7 @@ def test_a_late_cycle_is_explained_by_its_finish_hour_not_by_the_objective() -> 
     assert late.explanation.reasons[0].params == {"hour": 6}
     text = render(late.explanation, "fr")
     assert text.startswith(
-        "Placé au plus tôt : il ne peut pas être terminé avant 6 h, comme demandé."
+        "Placé au plus tôt : il ne peut pas être terminé avant 6h, comme demandé."
     )
     assert "Placé pour" not in text
     for lang in LANGUAGES:
