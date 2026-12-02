@@ -13,7 +13,7 @@
 "i18n.texte_avertissement:6bcbb615acb20252a85d74dd": "Washing machine is due today but its profile is unavailable (status=absent): unable to size a time slot, schedule it manually.",
 "i18n.texte_avertissement:6f5915369c16f26525143432": "Washing machine postponed to Sunday, October 18, 2026: not enough time left today for a full cycle.",
 "i18n.texte_avertissement:72a45bec6dac99d9d2db0235": "Lave-linge reporté au Dimanche 18 Octobre 2026 : plus assez de temps aujourd'hui pour un cycle complet.",
-"i18n.texte_avertissement:73a621aea70a010cc20027a0": "Washing machine is pending but there is not enough time left for a full cycle (1 h from 8 PM): not scheduled.",
+"i18n.texte_avertissement:73a621aea70a010cc20027a0": "Washing machine is pending but there is not enough time left for a full cycle (1 h from 20:00): not scheduled.",
 "i18n.texte_avertissement:770f2be5aea70815361aa039": "avertissement.contrainte_impossible",
 "i18n.texte_avertissement:8691784970a5c78aac56973a": "Panneau Est : historique insuffisant (3 jours), repli sur la forme moyenne de la terrasse.",
 "i18n.texte_avertissement:8aa57b5b481fd09d7ed0996e": "Hourly solar forecast unavailable or incomplete: falling back on the average shape of the last 7 days, less faithful to today's weather.",
@@ -29,6 +29,6 @@
 "i18n.texte_avertissement:eb605a4483846e4327388f58": "avertissement.contrainte_non_respectee",
 "i18n.texte_avertissement:ef4fc5232a44a3a50afe7f33": "Dryer must follow Washing machine, which could not be scheduled today: not scheduled.",
 "i18n.texte_avertissement:f16f82d53abd42221d1ad6c0": "Sèche-linge doit suivre Lave-linge, qui n'a pas pu être placé aujourd'hui : non placé.",
-"i18n.texte_avertissement:f26b1f317309b52df28c4ac6": "Dishwasher is due today but there is not enough time left for a full cycle (2 h 20 min from 9:30 PM): not scheduled. If it has already run, check off the task in Home Assistant.",
+"i18n.texte_avertissement:f26b1f317309b52df28c4ac6": "Dishwasher is due today but there is not enough time left for a full cycle (2 h 20 min from 21:30): not scheduled. If it has already run, check off the task in Home Assistant.",
 "i18n.texte_avertissement:f3261a1a60962ded7163138e": "Pool: unsupported recurrence rule, only its due date is used in the forecasts for the following days."
 }
