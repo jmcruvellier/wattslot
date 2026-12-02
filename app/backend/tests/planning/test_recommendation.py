@@ -213,7 +213,7 @@ def test_the_balance_says_when_it_only_covers_the_rest_of_the_day() -> None:
     # Plan calculé à 7 h : enregistré avec son heure de calcul (``assemble.plan_state``).
     state = {**output(state_named("05_today_h07_morning")), "heure_execution": 7}
 
-    assert "Reste de la journée, à partir de 7 h :" in recommendation(state, "fr")
+    assert "Reste de la journée, à partir de 7h :" in recommendation(state, "fr")
     assert "Rest of the day, from 7:00:" in recommendation(state, "en")
     assert "Bilan prévu" not in recommendation(state, "fr")
     midnight = {**state, "heure_execution": 0}

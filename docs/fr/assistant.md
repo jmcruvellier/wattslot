@@ -2,7 +2,7 @@
 
 *[English version](../assistant.md) · [Guide d'utilisation](README.md)*
 
-Posez vos questions sur votre énergie à l'**Assist** de Home Assistant (*« Pourquoi le lave-linge est-il prévu à 11 h ? »*, *« Combien les panneaux ont-ils produit hier ? »*, *« La batterie sera-t-elle pleine aujourd'hui ? »*) avec le modèle de langage que vous utilisez déjà : un modèle local sur votre réseau (Ollama, par exemple) ou un service en ligne. WattSlot fournit les réponses par un **serveur MCP** ; le plan, lui, est toujours calculé sans modèle de langage.
+Posez vos questions sur votre énergie à l'**Assist** de Home Assistant (*« Pourquoi le lave-linge est-il prévu à 11h ? »*, *« Combien les panneaux ont-ils produit hier ? »*, *« La batterie sera-t-elle pleine aujourd'hui ? »*) avec le modèle de langage que vous utilisez déjà : un modèle local sur votre réseau (Ollama, par exemple) ou un service en ligne. WattSlot fournit les réponses par un **serveur MCP** ; le plan, lui, est toujours calculé sans modèle de langage.
 
 **Réglages › Assistant vocal** vérifie le branchement et vous guide pas à pas (**Brancher l'Assist pas à pas**, sous *Pour aller plus loin*). L'écran **Assistant** sert à discuter.
 
@@ -118,7 +118,7 @@ La carte de discussion de l'écran **Assistant** propose des questions, par thè
 
 | Thème | Questions | Ce qui répond |
 |---|---|---|
-| Aujourd'hui | *Que dois-je faire aujourd'hui ?* · *Quel est le prochain appareil à lancer ?* · *Pourquoi le lave-linge est-il prévu à 11 h ?* · *Qu'est-ce qui alimente la maison en ce moment ?* · *Combien va me coûter la journée ?* | le plan du jour, son coût et le prochain appareil, avec ses autres heures de départ possibles ; les mesures du moment |
+| Aujourd'hui | *Que dois-je faire aujourd'hui ?* · *Quel est le prochain appareil à lancer ?* · *Pourquoi le lave-linge est-il prévu à 11h ?* · *Qu'est-ce qui alimente la maison en ce moment ?* · *Combien va me coûter la journée ?* | le plan du jour, son coût et le prochain appareil, avec ses autres heures de départ possibles ; les mesures du moment |
 | Demain et la semaine | *Combien les panneaux produiront-ils demain ?* · *Quel jour de la semaine sera le plus ensoleillé ?* · *Quand sont les heures creuses demain ?* | la prévision, les jours suivants, le tarif (prix heure par heure, heures creuses, couleur du jour) |
 | Mesures | *Combien les panneaux ont-ils produit hier ?* · *Le lave-vaisselle a-t-il démarré à l'heure ?* | l'énergie mesurée d'un jour, par appareil ; ce qu'a fait chaque appareil par rapport au plan |
 | Sur une semaine ou un mois | *Combien les panneaux ont-ils produit ce mois-ci ?* · *Combien de cycles le lave-linge a-t-il faits le mois dernier ?* · *Quel appareil a consommé le plus en octobre ?* | l'énergie mesurée de cette semaine, de la semaine dernière, de ce mois, du mois dernier ou d'un mois nommé, par appareil, et le nombre de cycles de chaque appareil ; les mesures à l'heure sont gardées 15 mois par défaut |

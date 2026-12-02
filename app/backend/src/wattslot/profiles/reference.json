@@ -2,7 +2,7 @@
   "format": "wattslot/home",
   "version": 2,
   "name": "reference",
-  "description": "Maison de référence (celle de la v1) : solaire sur deux installations, achat au réseau en heures pleines et creuses (0 h-6 h et 22 h-24 h, prix indicatifs), batterie de 5,12 kWh, chauffe-eau, lave-linge, sèche-linge, lave-vaisselle et piscine.",
+  "description": "Maison de référence (celle de la v1) : solaire sur deux installations, achat au réseau en heures pleines et creuses (0h-6h et 22h-24h, prix indicatifs), batterie de 5,12 kWh, chauffe-eau, lave-linge, sèche-linge, lave-vaisselle et piscine.",
   "home": {
     "devices": [
       {

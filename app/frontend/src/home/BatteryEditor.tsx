@@ -5,6 +5,7 @@
 import Advanced, { Hint } from "../common/Advanced";
 import NumberInput from "../common/NumberInput";
 import { useI18n } from "../i18n/I18nProvider";
+import { wholeHour } from "../plan/format";
 import { C_RATE, DEFAULT_BATTERY, type BatterySettings, type FloorRange } from "./configuration";
 
 const HOURS = Array.from({ length: 25 }, (_, hour) => hour);
@@ -38,13 +39,14 @@ function Hour({ label, value, from, to, onChange }: {
   to: number;
   onChange: (value: number) => void;
 }) {
+  const { language } = useI18n();
   return (
     <label>
       {label}{" "}
       <select value={value} onChange={(event) => onChange(Number(event.target.value))}>
         {HOURS.filter((hour) => hour >= from && hour <= to).map((hour) => (
           <option key={hour} value={hour}>
-            {hour} h
+            {wholeHour(hour, language)}
           </option>
         ))}
       </select>

@@ -6,7 +6,7 @@
     "en": "EJP (peak days)"
   },
   "description": {
-    "fr": "Tarif EJP : 22 jours de pointe mobile entre novembre et mars, de 7 h à 1 h le lendemain, annoncés la veille et lus dans une entité de Home Assistant (prix indicatifs). Les appareils de votre maison reçoivent aussi des réglages habituels, modifiables ensuite.",
+    "fr": "Tarif EJP : 22 jours de pointe mobile entre novembre et mars, de 7h à 1h le lendemain, annoncés la veille et lus dans une entité de Home Assistant (prix indicatifs). Les appareils de votre maison reçoivent aussi des réglages habituels, modifiables ensuite.",
     "en": "EJP tariff: 22 peak days between November and March, from 7 am to 1 am the next day, announced the day before and read from a Home Assistant entity (indicative prices). The appliances of your home also get usual settings, which you can change afterwards."
   },
   "devices": [

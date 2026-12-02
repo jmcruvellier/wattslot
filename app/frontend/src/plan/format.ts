@@ -45,6 +45,13 @@ export function hour(value: number, language: Language): string {
   return clock(value * 60, language);
 }
 
+/** Heure ronde d'un choix, d'un axe ou d'une phrase, de 0 à 24 : « 6h » en français, comme le
+ * reste de l'écran (« 6 h » se lisait à côté de « 15h », constaté le 02/12/2026) ; « 6 h »
+ * ailleurs. Pas de modulo : « 24h » finit une plage. */
+export function wholeHour(value: number, language: Language): string {
+  return language === "fr" ? `${value}h` : `${value} h`;
+}
+
 /** Durée en minutes : « 1h30 », « 50 min ». */
 export function duration(minutes: number, language: Language): string {
   const h = Math.floor(Math.abs(minutes) / 60);

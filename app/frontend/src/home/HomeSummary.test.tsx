@@ -47,12 +47,12 @@ describe("phrases de la maison", () => {
     const band = (start_hour: number, start_minute: number, end_hour: number, end_minute: number) =>
       ({ start_hour, start_minute, end_hour, end_minute, eur_kwh: 0.1, weekdays: [], months: [] });
     const text = (bands: Tariff["bands"]) => tariffText({ ...BLANK_TARIFF, bands }, t, "fr");
-    expect(text([band(1, 30, 5, 38)])).toBe("Heures creuses 1 h 30 – 5 h 38");
-    expect(text([band(1, 30, 5, 38), band(5, 38, 6, 0)])).toBe("Heures creuses 1 h 30 – 6 h");
-    expect(text([band(5, 39, 6, 0), band(1, 30, 5, 38)])).toBe("Heures creuses 1 h 30 – 5 h 38, 5 h 39 – 6 h");
-    expect(text([band(22, 30, 24, 0), band(0, 0, 5, 38)])).toBe("Heures creuses 22 h 30 – 5 h 38");
-    expect(text([band(22, 30, 24, 0), band(0, 1, 5, 38)])).toBe("Heures creuses 0 h 01 – 5 h 38, 22 h 30 – 24 h");
-    expect(text([band(22, 30, 0, 38)])).toBe("Heures creuses 22 h 30 – 0 h 38");
+    expect(text([band(1, 30, 5, 38)])).toBe("Heures creuses 1h30 – 5h38");
+    expect(text([band(1, 30, 5, 38), band(5, 38, 6, 0)])).toBe("Heures creuses 1h30 – 6h");
+    expect(text([band(5, 39, 6, 0), band(1, 30, 5, 38)])).toBe("Heures creuses 1h30 – 5h38, 5h39 – 6h");
+    expect(text([band(22, 30, 24, 0), band(0, 0, 5, 38)])).toBe("Heures creuses 22h30 – 5h38");
+    expect(text([band(22, 30, 24, 0), band(0, 1, 5, 38)])).toBe("Heures creuses 0h01 – 5h38, 22h30 – 24h");
+    expect(text([band(22, 30, 0, 38)])).toBe("Heures creuses 22h30 – 0h38");
   });
 
   it("signale les plages limitées à certains jours ou mois", () => {
@@ -60,12 +60,12 @@ describe("phrases de la maison", () => {
       ({ start_hour, end_hour, eur_kwh: 0.1, weekdays, months });
     const text = (bands: Tariff["bands"]) => tariffText({ ...BLANK_TARIFF, bands }, t, "fr");
     expect(text([band(0, 24, [2, 5, 6])])).toBe("Heures creuses selon les jours");
-    expect(text([band(0, 24, [2, 5, 6]), band(0, 6, [])])).toBe("Heures creuses 0 h – 6 h, et d'autres selon les jours");
+    expect(text([band(0, 24, [2, 5, 6]), band(0, 6, [])])).toBe("Heures creuses 0h – 6h, et d'autres selon les jours");
     expect(text([band(0, 6, [], [11, 12, 1])])).toBe("Heures creuses selon les jours");
   });
 
   it("décrit chaque sorte de contrat", () => {
-    expect(tariffText(BLANK_TARIFF, t, "fr")).toBe("Heures creuses 22 h – 6 h");
+    expect(tariffText(BLANK_TARIFF, t, "fr")).toBe("Heures creuses 22h – 6h");
     // Hors du français, les heures de l'écran : « 22:00 », pas « 22 h » (ici, phrase en français).
     expect(tariffText(BLANK_TARIFF, t, "en")).toBe("Heures creuses 22:00 – 6:00");
     expect(tariffText(null, t, "fr")).toBe("Prix unique, 0,25\u00a0€/kWh");
@@ -90,7 +90,7 @@ describe("phrases de la maison", () => {
         behavior: "EnergyByDeadlineBehavior",
         energy: { energy_kwh: 5, earliest_hour: 0, deadline_hour: 7, max_kw: 2, steps: false, daily: true },
       }),
-    ).toBe("5 kWh avant 7 h, tous les jours");
+    ).toBe("5 kWh avant 7h, tous les jours");
     expect(
       text({
         behavior: "RuntimeBehavior",
@@ -98,7 +98,7 @@ describe("phrases de la maison", () => {
       }),
     ).toBe("4 h l'été, 2 h à la mi-saison et rien l'hiver");
     expect(text({ constraints: [{ kind: "forbidden", start_hour: 22, end_hour: 7, hard: true }] })).toBe(
-      "Quand une tâche de Home Assistant ou une demande le prévoit · jamais entre 22 h et 7 h",
+      "Quand une tâche de Home Assistant ou une demande le prévoit · jamais entre 22h et 7h",
     );
   });
 });
@@ -170,7 +170,7 @@ describe("Ma maison en onglets", () => {
     renderHome();
     expect(screen.getByRole("tab", { name: "L'essentiel" })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByRole("button", { name: /Ma priorité\s*Payer le moins cher/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Mon contrat\s*Heures creuses 22 h – 6 h/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Mon contrat\s*Heures creuses 22h – 6h/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Panneaux\s*2 champs, sud et est · 6 kWc/ })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Batterie\s*5,1 kWh, jamais sous 12 % · pleine au moins tous les 6 jours/ }),

@@ -3,7 +3,7 @@
 import type { Language } from "../i18n/translate";
 import { DEFAULT_CURRENCY, formatMoney } from "../i18n/money";
 import { formatNumber } from "../i18n/translate";
-import { clock } from "../plan/format";
+import { clock, wholeHour } from "../plan/format";
 import {
   DEFAULT_PRICE_EUR_KWH,
   DEFAULT_RUNTIME,
@@ -20,12 +20,12 @@ export const PLACED = new Set(["CycleBehavior", "EnergyByDeadlineBehavior", "Run
 const DIRECTIONS = ["north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west"] as const;
 const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
-const hours = (value: number) => `${value} h`;
 const bandTime = (value: number, language: Language) => {
-  // « 22 h » en français ; ailleurs « 22:00 », comme le reste de l'écran.
+  // « 22h » et « 22h30 » en français, « 24h » pour la fin d'une plage ; ailleurs « 22:00 »,
+  // comme le reste de l'écran.
   if (language !== "fr") return clock(value, language);
   const minute = value % 60;
-  return `${hours(Math.floor(value / 60))}${minute ? ` ${String(minute).padStart(2, "0")}` : ""}`;
+  return `${wholeHour(Math.floor(value / 60), language)}${minute ? String(minute).padStart(2, "0") : ""}`;
 };
 
 /** Bornes en minutes des plages les moins chères, réunies à minuit. */
@@ -108,10 +108,10 @@ function recurrenceText(rule: string, t: T, language: Language): string {
   return t("home_summary.recurring");
 }
 
-function constraintText(constraint: TimeConstraint, t: T): string {
+function constraintText(constraint: TimeConstraint, t: T, language: Language): string {
   return t(`home_summary.constraint.${constraint.kind}`, {
-    start: hours(constraint.start_hour),
-    end: hours(constraint.end_hour),
+    start: wholeHour(constraint.start_hour, language),
+    end: wholeHour(constraint.end_hour, language),
   });
 }
 
@@ -127,7 +127,7 @@ export function deviceText(settings: DeviceSettings, names: Map<string, string>,
       parts.push(
         t(settings.energy.daily ? "home_summary.energy_daily" : "home_summary.energy_requested", {
           kwh: formatNumber(language, settings.energy.energy_kwh),
-          deadline: hours(settings.energy.deadline_hour),
+          deadline: wholeHour(settings.energy.deadline_hour, language),
         }),
       );
     } else {
@@ -147,7 +147,7 @@ export function deviceText(settings: DeviceSettings, names: Map<string, string>,
       ),
     );
   }
-  for (const constraint of settings.constraints ?? []) parts.push(constraintText(constraint, t));
+  for (const constraint of settings.constraints ?? []) parts.push(constraintText(constraint, t, language));
   const text = parts.join(" · ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

@@ -182,6 +182,24 @@ def test_a_round_start_seen_is_written_like_the_other_french_hours() -> None:
     assert "constaté à 9h05 :" in render(padded, "fr")
 
 
+def test_the_french_hours_of_the_day_have_no_space_before_the_h() -> None:
+    """« de 0 h à 24 h » et « vers 14 h » se lisaient à côté de « 10h-11h53 » et de la frise
+    en « 15h » (constaté le 02/12/2026). Les durées gardent leur espace : « 3 h »."""
+    french = catalog("fr")
+    for key in (
+        "reason.deadline",
+        "reason.finish_before",
+        "reason.finish_late",
+        "reason.self_consumption_mode",
+        "recommendation.battery",
+        "recommendation.balance_rest",
+        "problem.hour",
+    ):
+        assert "{hour}h" in french[key] or "{start}h à {end}h" in french[key], key
+        assert "} h" not in french[key], key
+    assert "{hours} h" in french["reason.minimum_hours"]
+
+
 def test_the_round_hours_of_the_english_text_are_written_as_on_the_screen() -> None:
     """« from 0h to 24h », « before 18h » et « ≥15h » restaient dans le texte anglais du plan
     (constaté le 02/12/2026)."""
@@ -197,7 +215,7 @@ def test_the_round_hours_of_the_english_text_are_written_as_on_the_screen() -> N
     assert "from 0:00 to 24:00" in english and "before 18:00" in english
     assert "≥15:00, 22:00-7:00" in english
     french = render(explanation, "fr")
-    assert "≥15h, 22h-7h" in french and "de 0 h à 24 h" in french
+    assert "≥15h, 22h-7h" in french and "de 0h à 24h" in french
     for lang in LANGUAGES:
         if lang != "fr":
             assert "15h" not in render(explanation, lang), lang

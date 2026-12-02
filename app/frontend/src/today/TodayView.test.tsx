@@ -433,7 +433,7 @@ describe("TodayView", () => {
     mockApi({ ...TODAY, now: NOW, discarded_hours: [9] });
     renderView();
     const note = await screen.findByRole("note");
-    expect(note).toHaveTextContent("Mesure impossible écartée à 9 h : sans doute une coupure d'un capteur.");
+    expect(note).toHaveTextContent("Mesure impossible écartée à 9h : sans doute une coupure d'un capteur.");
     const link = screen.getByRole("link", { name: "Voir les données" });
     expect(link).toHaveAttribute("href", "#/home");
     await userEvent.click(link);

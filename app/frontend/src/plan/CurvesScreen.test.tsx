@@ -78,7 +78,7 @@ describe("CurvesScreen", () => {
     renderScreen();
 
     const note = await screen.findByRole("note");
-    expect(note).toHaveTextContent("Mesure impossible écartée à 0 h : sans doute une coupure d'un capteur.");
+    expect(note).toHaveTextContent("Mesure impossible écartée à 0h : sans doute une coupure d'un capteur.");
     const link = screen.getByRole("link", { name: "Voir les données" });
     expect(link).toHaveAttribute("href", "#/home");
     await userEvent.click(link);
@@ -97,7 +97,7 @@ describe("CurvesScreen", () => {
 
     await user.click(await screen.findByRole("tab", { name: "Semaine" }));
     const note = await screen.findByRole("note");
-    expect(note).toHaveTextContent("Mesure impossible écartée à 9 h : sans doute une coupure d'un capteur.");
+    expect(note).toHaveTextContent("Mesure impossible écartée à 9h : sans doute une coupure d'un capteur.");
   });
 
   it("ne signale rien sans mesure écartée", async () => {

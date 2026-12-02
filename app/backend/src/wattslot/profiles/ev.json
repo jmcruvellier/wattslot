@@ -2,7 +2,7 @@
   "format": "wattslot/home",
   "version": 2,
   "name": "ev",
-  "description": "Maison de référence avec un véhicule électrique : 10 kWh à charger chaque jour avant 7 h, à 7,4 kW au plus. Déclarée comme type propre « Voiture électrique » sous « Autre consommation » (type de la bibliothèque OtherLoad).",
+  "description": "Maison de référence avec un véhicule électrique : 10 kWh à charger chaque jour avant 7h, à 7,4 kW au plus. Déclarée comme type propre « Voiture électrique » sous « Autre consommation » (type de la bibliothèque OtherLoad).",
   "home": {
     "devices": [
       {
