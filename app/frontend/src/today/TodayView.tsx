@@ -508,12 +508,15 @@ function NextActionCard({
       </p>
       {action.waits_for && <p className="dim">{t("today.next.waits_for", { device: action.waits_for })}</p>}
       <div className="next-action-buttons">
-        {/* Un cycle qui attend la fin d'un autre ne peut pas avoir été lancé : pas de bouton. */}
-        {!action.waits_for && (
-          <Button variant="primary" icon="check" disabled={launching} onClick={() => void markLaunched()}>
-            {t("today.next.launched")}
-          </Button>
-        )}
+        {/* Proposé aussi pour un cycle qui attend la fin d'un autre (« À lancer après… »), comme
+            dans « Mes demandes » : l'autre est vu en marche jusqu'à 30 minutes après son arrêt
+            réel (pause en plein cycle), et le bouton caché empêchait de déclarer le sèche-linge
+            qu'on venait de lancer (constaté le 05/12/2026). Il avait été caché le 21/11 contre un
+            second appui involontaire ; le vrai défaut était ailleurs (déclaration attachée à
+            l'appareil, PR 303). */}
+        <Button variant="primary" icon="check" disabled={launching} onClick={() => void markLaunched()}>
+          {t("today.next.launched")}
+        </Button>
         {action.can_remind && (
           <Button icon="bell" disabled={reminder} onClick={() => void remind()}>
             {t(reminder ? "today.next.reminder_set" : "today.next.remind")}

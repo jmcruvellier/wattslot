@@ -218,13 +218,15 @@ describe("TodayView", () => {
     expect(screen.getByText(/Lave-linge : marqué comme lancé\./)).toBeInTheDocument();
   });
 
-  it("ne propose pas « C'est lancé » pour un cycle qui attend la fin d'un autre", async () => {
-    // 21/11/2026 : lave-linge en cours, sèche-linge prévu derrière lui.
+  it("propose « C'est lancé » pour un cycle qui attend la fin d'un autre, avec le rappel de l'ordre", async () => {
+    // 05/12/2026 : lave-linge fini, encore vu en marche (pause de moins de 30 minutes) ; le
+    // sèche-linge venait d'être lancé et ne pouvait pas être déclaré ici, mais l'était dans
+    // « Mes demandes ».
     mockApi({ ...TODAY, now: NOW, next_action: { ...ACTION, device: "Sèche-linge", waits_for: "Lave-linge" } });
     renderView();
     expect(await screen.findByRole("heading", { name: "Lancez Sèche-linge" })).toBeInTheDocument();
     expect(screen.getByText("À lancer après la fin de Lave-linge.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "C'est lancé" })).toBeNull();
+    expect(screen.getByRole("button", { name: "C'est lancé" })).toBeEnabled();
   });
 
   it("dit quand « C'est lancé » n'a pas pu être enregistré, et garde l'action", async () => {
