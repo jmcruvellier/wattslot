@@ -81,7 +81,7 @@ Then open `http://<host>:8100`:
 - A change sent by another site is refused.
 - Chatting with Home Assistant's agents from the **Assistant** screen is off: Assist can control your devices, so anyone on your network could use it. Set `WATTSLOT_HOME_ASSISTANT_CHAT=true` to turn it on. Open WebUI models stay available: they only use WattSlot's tools.
 
-**Updating**: `docker compose pull && docker compose up -d` (or pull the image and recreate the container). Pin a version (`ghcr.io/jmcruvellier/wattslot:0.9.0`) if you prefer to update by hand.
+**Updating**: `docker compose pull && docker compose up -d` (or pull the image and recreate the container). Pin a version (`ghcr.io/jmcruvellier/wattslot:1.0.0`) if you prefer to update by hand.
 
 **Verifying the image**: versions published after 0.9.5 are signed with [Cosign](https://docs.sigstore.dev/), without a key: the signature proves that the image was published by WattSlot's release workflow on GitHub. To check a version (here `X.Y.Z`):
 
