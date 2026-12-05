@@ -81,7 +81,7 @@ Ouvrez ensuite `http://<hôte>:8100` :
 - Une modification envoyée par un autre site est refusée.
 - La discussion avec les agents de Home Assistant depuis l'écran **Assistant** est désactivée : Assist peut commander vos appareils, n'importe qui sur votre réseau pourrait donc s'en servir. Définissez `WATTSLOT_HOME_ASSISTANT_CHAT=true` pour l'activer. Les modèles d'Open WebUI restent disponibles : ils n'utilisent que les outils de WattSlot.
 
-**Mettre à jour** : `docker compose pull && docker compose up -d` (ou téléchargez l'image et recréez le conteneur). Fixez une version (`ghcr.io/jmcruvellier/wattslot:0.9.0`) si vous préférez mettre à jour à la main.
+**Mettre à jour** : `docker compose pull && docker compose up -d` (ou téléchargez l'image et recréez le conteneur). Fixez une version (`ghcr.io/jmcruvellier/wattslot:1.0.0`) si vous préférez mettre à jour à la main.
 
 **Vérifier l'image** : les versions publiées après la 0.9.5 sont signées avec [Cosign](https://docs.sigstore.dev/), sans clé : la signature prouve que l'image a été publiée par le workflow de publication de WattSlot sur GitHub. Pour vérifier une version (ici `X.Y.Z`) :
 
