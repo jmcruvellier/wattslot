@@ -4,7 +4,7 @@ WattSlot plans when to run your household appliances and how to use your home ba
 
 **Full user guide**: [in English](https://github.com/jmcruvellier/wattslot/blob/main/docs/README.md) · [en français](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/README.md) (installation, first steps, screens, tariffs, battery, notifications, voice assistant, troubleshooting, privacy).
 
-**Experimental.** The add-on is in active development: expect changes between versions, and keep Home Assistant's automatic backup before updates.
+Keep Home Assistant's automatic backup before updates.
 
 ## Requirements
 
@@ -47,8 +47,11 @@ On the add-on's **Configuration** tab:
 | Log level | `info` | Detail of the add-on log; `debug` is only useful to investigate a problem. |
 | Raw readings (days) | 3 | How long detailed readings are kept, from 1 to 30 days. |
 | Quarter-hours (days) | 35 | How long the quarter-hour history is kept, from 31 to 3660 days (appliance cycles are learnt from the last 30 days). |
+| Hourly history (days) | 456 | How long the hourly history is kept, from 92 to 3660 days (456 days are 15 months); 0 keeps it without limit. It takes most of the disk space. |
 
-Changes apply when the add-on restarts. The hourly history is kept without limit.
+Changes apply when the add-on restarts. A shorter hourly history removes the older data from
+WattSlot the next night. A longer one brings the missing hours back from Home Assistant, which
+keeps its hourly statistics; this can take a while.
 
 ## Data and backups
 
@@ -74,9 +77,10 @@ The add-on runs under its own AppArmor profile: it can only read and write its o
 **Home Assistant API.** The add-on asks for access to Home Assistant's API (`homeassistant_api`), which Home Assistant grants as a whole, with administrator rights: there is no narrower option. WattSlot uses it to:
 
 - **read**: the states of your entities and their changes, the Energy dashboard settings and solar forecast, the history and statistics, the entity and device registries (to find your appliances), your to-do lists, and the list of conversation agents;
-- **act**, in two ways only: send the notifications you set up (`notify` services), and pass your questions to the conversation agent you chose for the voice assistant.
+- **act**, in two ways only: send the notifications you set up (`notify` services), and pass your questions to the conversation agent you chose for the voice assistant;
+- **publish**, only if you switch it on (experimental, off by default): its own forecast sensors, named `sensor.wattslot_…` ([Sensors in Home Assistant](https://github.com/jmcruvellier/wattslot/blob/main/docs/sensors.md)).
 
-It never starts an appliance, never controls your battery and never changes an entity, an automation or a setting of Home Assistant.
+It never starts an appliance, never controls your battery and never changes another entity, an automation or a setting of Home Assistant.
 
 ## Help
 
