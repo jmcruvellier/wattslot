@@ -1,5 +1,141 @@
 # Changelog
 
+## 1.0.0
+
+### English
+
+**WattSlot 1.0.0 is the first stable release.** Thank you to everyone who tested the beta: your reports shaped this version. The Today and Planning screens are lighter, an appliance can run several times a day, a request can carry a time limit, and "Next action" lets you say what you did. Three-phase homes, homes with several batteries and the sensors written to Home Assistant remain **experimental**.
+
+**Nothing to do when updating.** One change to know about: the hourly history is now kept **15 months** by default, where it was kept without limit. Older hours are removed from WattSlot during the nightly maintenance; they stay in Home Assistant. You can choose another duration (or no limit) in **Settings › Calculation and data**, or in the options of the Home Assistant app.
+
+- **Next action**
+  - **"It's started"** tells WattSlot you started the appliance: the block moves on to the next one, on every device, for the rest of the day. **"Not started yet"** undoes it.
+  - **"Remind me"** per appliance, **"Another time"** to pick any start, and a clear message when the announced time has passed or when nothing is left to start.
+  - The block says why when there is no appliance to start.
+
+- **Several cycles of the same appliance in a day**
+  - Two loads of laundry, two heats of the water heater: ask for the appliance again and choose **Add a cycle**. Each cycle gets its own slot and its rank (*Washing machine #2*) in Next action, the timeline, the agenda, "My requests" and the notifications.
+  - **"Starts after the end of"** takes a limit: **at the latest** so many hours after the cycle it follows, so that wet laundry does not wait for the afternoon sun.
+  - Two loads started one right after the other are told apart, and "It's started", "Cancel" and a chosen start now apply to one request, not to every cycle of the appliance.
+
+- **Requests**
+  - **"Finished before"**: a request can carry a time limit, on the day its cycle runs (dishwasher asked for in the evening, done before noon). If no slot allows it, the cycle is placed as early as possible and the plan says so (asked by a user).
+  - A request whose date has passed without the appliance running is planned again each day, instead of staying open and forgotten.
+  - An appliance whose cycle is not known yet can no longer be requested: the form explains why and what to do. Settings › App status lists the cycles measured for each appliance.
+  - **"Edit"** on a request that has not started; the request form has been laid out again.
+
+- **Today and Planning, lighter**
+  - Today: the plan's text is no longer repeated, cards sit two by two on a computer, and a **Consumption** block shows the home's expected and measured consumption.
+  - Planning: three tiles with figures (battery at midnight, expected sun, appliances) open their details; the agenda takes one line per event; "My requests" are listed under each day; the Week view has been redone.
+  - "The day" shows what the battery really did for the hours already measured.
+  - **Appliance timeline** redrawn: measured as a solid pill, planned as a bracket, an icon and a status line for each appliance, links between cycles that follow each other, the sun and off-peak hours behind. Clicking an hour gives planned and measured for every line.
+  - **Hours written the same way everywhere**, on 24 hours in every language, in the interface, the plan's texts and the notifications.
+  - Top bar: "Calculate" and "Refresh" are spelled out.
+
+- **Curves**
+  - A **Consumption** block (estimated and measured), state of charge per phase and per battery, and "Day" lines that say their estimate is the day's first forecast.
+  - The Sun card also shows what was expected at this hour.
+
+- **Three-phase homes and several batteries (experimental)**
+  - The app says why a plan is not calculated per phase, and the texts of the battery sheet cover special installations.
+  - The measured activity of each battery under the line that brings them together in the timeline.
+  - App status flags a home that produces solar power with no export sensor: without it, the plan underestimates the available sun.
+  - On the day of installation, the hours before the first reading are read from Home Assistant's history instead of counting as zero.
+  - Three-phase support has been checked on simulated homes and is only starting to run on real ones: please tell us how it goes in yours.
+
+- **Sensors in Home Assistant (experimental, off by default)**
+  - WattSlot can write its **home consumption forecast** to three Home Assistant sensors (rest of today, today, tomorrow), for your dashboards, automations or another integration. Switch it on in Settings › Calculation and data.
+
+- **Assistant**
+  - New questions over a **week or a month**: energy and cycles of a period.
+  - The assistant no longer says WattSlot started an appliance when it only saw it start, and speaks of the planned battery in the conditional.
+  - Open WebUI: a refusal gives its real reason; the guide covers Open WebUI, its skill and its knowledge base.
+
+- **A steadier plan**
+  - A long cycle still running is recognised by its pace, and is no longer planned again as if it had not started.
+  - A start you chose comes before a cycle that follows another one; a cycle the calculation can no longer place is no longer kept on screen, and Today flags a requested appliance that could not be placed.
+  - Blocks of a finished cycle stay in the plan after "Done"; the planned slot of a started cycle stays the one that was announced.
+  - Pool filtration: a season set to 0 hours places no hour, even to absorb a solar surplus.
+
+- **Storage and maintenance**
+  - Hourly history bounded to 15 months by default, with an adjustable duration; a longer duration brings the hours back from Home Assistant.
+  - The time of the nightly maintenance and the refresh of measurements between two calculations can be set in Settings › Calculation and data.
+  - The purge works in small batches and gives memory back; far fewer disk writes for the home graph (one a day instead of one an hour).
+  - The anonymised report details supply, phases, notifications and numbered cycles.
+
+- **Home Assistant app**
+  - The app is no longer marked as experimental in Home Assistant, and a new **hour_days** option sets how long the hourly history is kept.
+
+- **Under the hood**
+  - Dependencies updated (React Flow 13, Python and npm packages, GitHub Actions), including a fix for a security alert in a build tool.
+
+### Français
+
+**WattSlot 1.0.0 est la première version stable.** Merci à toutes celles et ceux qui ont essayé la bêta : vos retours ont façonné cette version. Les écrans Aujourd'hui et Planning sont allégés, un appareil peut tourner plusieurs fois par jour, une demande peut porter une heure limite, et « Prochaine action » vous laisse dire ce que vous avez fait. Les maisons en triphasé, les maisons à plusieurs batteries et les capteurs écrits dans Home Assistant restent **expérimentaux**.
+
+**Rien à faire à la mise à jour.** Un changement à connaître : l'historique par heure est maintenant gardé **15 mois** par défaut, alors qu'il l'était sans limite. Les heures plus anciennes sont retirées de WattSlot pendant la maintenance de la nuit ; elles restent dans Home Assistant. Vous pouvez choisir une autre durée (ou aucune limite) dans **Réglages › Calcul et données**, ou dans les options de l'application Home Assistant.
+
+- **Prochaine action**
+  - **« C'est lancé »** dit à WattSlot que vous avez lancé l'appareil : le bloc passe au suivant, sur tous vos écrans, pour le reste de la journée. **« Pas encore lancé »** l'annule.
+  - **« Me le rappeler »** par appareil, **« Autre heure »** pour choisir n'importe quel départ, et un message clair quand l'heure annoncée est passée ou quand il ne reste rien à lancer.
+  - Le bloc dit pourquoi quand aucun appareil n'est à lancer.
+
+- **Plusieurs cycles du même appareil dans la journée**
+  - Deux lessives, deux chauffes du chauffe-eau : demandez de nouveau l'appareil et choisissez **Ajouter un cycle**. Chaque cycle a son créneau et son rang (*Lave-linge #2*) dans Prochaine action, la frise, l'agenda, « Mes demandes » et les notifications.
+  - **« Démarre après la fin de »** accepte une limite : **au plus tard** tant d'heures après le cycle suivi, pour que le linge mouillé n'attende pas le soleil de l'après-midi.
+  - Deux charges lancées l'une derrière l'autre sont distinguées, et « C'est lancé », « Annuler » et un départ choisi valent maintenant pour une demande, plus pour tous les cycles de l'appareil.
+
+- **Demandes**
+  - **« Terminé avant »** : une demande peut porter une heure limite, le jour où son cycle tourne (lave-vaisselle demandé le soir, terminé avant midi). Si aucun créneau ne le permet, le cycle est placé au plus tôt et le plan le dit (demandé par un utilisateur).
+  - Une demande dont la date est passée sans que l'appareil ait tourné est replanifiée chaque jour, au lieu de rester ouverte et oubliée.
+  - Un appareil dont le cycle n'est pas encore connu ne peut plus être demandé : le formulaire dit pourquoi et quoi faire. Réglages › État de l'application liste les cycles mesurés de chaque appareil.
+  - **« Modifier »** sur une demande pas encore lancée ; le formulaire de demande a été remis en page.
+
+- **Aujourd'hui et Planning, allégés**
+  - Aujourd'hui : le texte du plan n'est plus répété, les cartes se rangent deux par deux sur ordinateur, et un bloc **Consommation** montre la consommation prévue et mesurée de la maison.
+  - Planning : trois tuiles chiffrées (batterie à minuit, soleil prévu, appareils) ouvrent leur détail ; l'agenda tient en une ligne par événement ; « Mes demandes » sont rangées sous chaque jour ; la vue Semaine a été refaite.
+  - « La journée » montre ce que la batterie a vraiment fait pour les heures déjà mesurées.
+  - **Frise des équipements** redessinée : le mesuré en pilule pleine, le prévu en crochet, une icône et une ligne d'état par équipement, des liaisons entre les cycles qui se suivent, le soleil et les heures creuses en fond. Le clic sur une heure donne le prévu et le mesuré de toutes les lignes.
+  - **Les heures s'écrivent partout de la même façon**, sur 24 heures dans toutes les langues, dans l'interface, les textes du plan et les notifications.
+  - Barre du haut : « Calculer » et « Rafraîchir » en toutes lettres.
+
+- **Courbes**
+  - Un bloc **Consommation** (estimé et mesuré), le niveau de charge par phase et par batterie, et des lignes « Journée » qui disent que leur estimé est la première prévision du jour.
+  - La carte Soleil dit aussi le prévu à cette heure.
+
+- **Maisons en triphasé et plusieurs batteries (expérimental)**
+  - L'application dit pourquoi un plan n'est pas calculé par phase, et les textes de la feuille Batterie couvrent les installations particulières.
+  - Le mesuré de chaque batterie sous la ligne qui les réunit dans la frise.
+  - L'état de l'application signale une maison qui produit du solaire sans capteur d'injection : sans lui, le plan sous-estime le soleil disponible.
+  - Le jour de l'installation, les heures d'avant le premier relevé sont lues dans l'historique de Home Assistant au lieu de compter pour zéro.
+  - Le triphasé a été vérifié sur des maisons simulées et commence seulement à tourner sur de vraies installations : dites-nous ce que ça donne chez vous.
+
+- **Capteurs dans Home Assistant (expérimental, désactivé par défaut)**
+  - WattSlot peut écrire sa **prévision de consommation de la maison** dans trois capteurs de Home Assistant (reste de la journée, aujourd'hui, demain), pour vos tableaux de bord, vos automatisations ou une autre intégration. À activer dans Réglages › Calcul et données.
+
+- **Assistant**
+  - Nouvelles questions sur **une semaine ou un mois** : énergie et cycles d'une période.
+  - L'assistant ne dit plus que WattSlot a lancé un appareil quand il a seulement constaté son démarrage, et parle de la batterie du plan au conditionnel.
+  - Open WebUI : un refus donne sa vraie raison ; le guide couvre Open WebUI, son skill et sa base de connaissances.
+
+- **Un plan plus stable**
+  - Un cycle long encore en cours est reconnu à son rythme, et n'est plus replanifié comme s'il n'avait pas démarré.
+  - Un départ que vous avez choisi passe avant un cycle qui en suit un autre ; un cycle que le calcul ne peut plus placer n'est plus gardé à l'écran, et Aujourd'hui signale un appareil demandé qui n'a pas pu être placé.
+  - Les blocs d'un cycle terminé restent dans le plan après « Fait » ; le créneau prévu d'un cycle lancé reste celui qui était annoncé.
+  - Filtration de piscine : une saison réglée sur 0 heure ne place aucune heure, même pour absorber un surplus solaire.
+
+- **Stockage et maintenance**
+  - Historique par heure borné à 15 mois par défaut, avec une durée réglable ; une durée plus longue reprend les heures depuis Home Assistant.
+  - L'heure de la maintenance de la nuit et la relecture des mesures entre deux calculs se règlent dans Réglages › Calcul et données.
+  - La purge travaille par petits lots et rend la mémoire ; beaucoup moins d'écritures sur le disque pour le graphe de la maison (une par jour au lieu d'une par heure).
+  - Le rapport anonymisé détaille l'alimentation, les phases, les notifications et les cycles numérotés.
+
+- **Application Home Assistant**
+  - L'application n'est plus marquée expérimentale dans Home Assistant, et une nouvelle option **hour_days** règle la durée de l'historique par heure.
+
+- **Sous le capot**
+  - Dépendances mises à jour (React Flow 13, paquets Python et npm, GitHub Actions), dont le correctif d'une alerte de sécurité dans un outil de construction.
+
 ## 0.9.9
 
 ### English
