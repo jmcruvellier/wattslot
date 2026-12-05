@@ -4,7 +4,7 @@ WattSlot plans when to run your household appliances and how to use your home ba
 
 **Full user guide**: [in English](https://github.com/jmcruvellier/wattslot/blob/main/docs/README.md) · [en français](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/README.md) (installation, first steps, screens, tariffs, battery, notifications, voice assistant, troubleshooting, privacy).
 
-**Experimental.** The add-on is in active development: expect changes between versions, and keep Home Assistant's automatic backup before updates.
+Keep Home Assistant's automatic backup before updates.
 
 ## Requirements
 
