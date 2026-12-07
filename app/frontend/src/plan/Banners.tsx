@@ -219,8 +219,18 @@ function EquipmentPill({ timeline, future }: { timeline: Timeline; future: boole
     .filter((row) => row.kind === "cycle")
     .flatMap((row) => row.planned.filter((bar) => !bar.carried).map((bar) => bar.cycle ?? row.device));
   const labels = cycleLabels([...timeline.statuses.map((status) => status.device), ...plannedCycles]);
+  // Deux départs prévus à la même heure : dans l'ordre des lignes de la frise, comme « La
+  // journée » (le sèche-linge juste après le lave-linge qu'il suit). La tuile gardait l'ordre du
+  // plan, et disait le lave-vaisselle avant lui (constaté le 07/12/2026).
+  const rank = (status: DeviceStatus) => {
+    const index = timeline.rows.findIndex((row) => row.device === (status.appliance ?? status.device));
+    return index < 0 ? timeline.rows.length : index;
+  };
+  const byStart = [...timeline.statuses].sort(
+    (a, b) => a.planned_start_min - b.planned_start_min || rank(a) - rank(b),
+  );
   const judged: [string, string, string][] = [
-    ...timeline.statuses.map((status) => deviceLine(status, labels.get(status.device) ?? status.device, t, language)),
+    ...byStart.map((status) => deviceLine(status, labels.get(status.device) ?? status.device, t, language)),
     ...timeline.unplanned.map((u): [string, string, string] => [
       u.device,
       t("plan.banner.rows.unplanned", { time: clock(u.start_min, language) }),
