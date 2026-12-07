@@ -3515,9 +3515,12 @@ p[role="status"]:not(.state-message) {
 }
 
 /* Version disponible : une carte comme les autres, portée par sa phrase en gras. Le trait de la
-   couleur d'action sur son seul bord gauche est retiré (07/12/2026). */
+   couleur d'action sur son seul bord gauche est retiré (07/12/2026). Son texte à la couleur
+   courante : le vert des messages d'état (role="status") y disait « tout va bien » pour une
+   mise à jour à faire. */
 .update-banner {
   margin-bottom: 1rem;
+  color: var(--text);
 }
 
 .update-banner p {
