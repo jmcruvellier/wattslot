@@ -105,6 +105,36 @@ describe("vue d'un jour", () => {
     expect(within(screen.getByLabelText("Équipements")).getByText("3 lancés")).toHaveClass("plan-tile-value");
   });
 
+  it("deux départs à la même heure : dans l'ordre des lignes de la frise (07/12/2026)", () => {
+    const [first] = TODAY.timeline.statuses;
+    const [line] = TODAY.timeline.rows.filter((row) => row.kind === "cycle");
+    const planned = (device: string, start: number) => ({
+      ...first,
+      device,
+      appliance: null,
+      status: "planned" as const,
+      planned_start_min: start,
+      actual_start_min: null,
+      actual_kwh: null,
+    });
+    const row = (device: string) => ({ ...line, device, planned: [], actual: [] });
+    renderDay({
+      ...TODAY,
+      timeline: {
+        ...TODAY.timeline,
+        // La frise : le sèche-linge suit le lave-linge, avant le lave-vaisselle parti à la même heure.
+        rows: [row("Lave-linge"), row("Sèche-linge"), row("Lave-vaisselle")],
+        statuses: [planned("Lave-linge", 720), planned("Lave-vaisselle", 900), planned("Sèche-linge", 900)],
+        unplanned: [],
+      },
+    });
+
+    const names = within(screen.getByLabelText("Équipements"))
+      .getAllByRole("listitem")
+      .map((item) => item.firstElementChild?.textContent);
+    expect(names).toEqual(["Lave-linge", "Sèche-linge", "Lave-vaisselle"]);
+  });
+
   it("Aujourd'hui : la suite du cycle d'hier, ni lancée ni hors planning (07/12/2026)", () => {
     const carried_over = [{ device: "Chauffe-eau", end_min: 220, energy_kwh: 3.22, running: false }];
     renderDay({ ...TODAY, timeline: { ...TODAY.timeline, statuses: [], unplanned: [], badge: null, carried_over } });
