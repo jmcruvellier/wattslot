@@ -50,6 +50,10 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 700
     letterSpacing: "0.08em"
+  code:
+    fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace"
+    fontSize: "0.78rem"
+    fontWeight: 400
 rounded:
   field: "0.6rem"
   control: "0.75rem"
@@ -123,7 +127,7 @@ components:
 
 WattSlot parle comme une note claire laissée à toute la maison : une chose à faire, une heure, une raison. L'écran s'ouvre sur cette note (« Lancez le lave-vaisselle », départ à 15 h, pourquoi), écrite en gras dans la seule carte cerclée de la couleur d'action. Tout le reste, chiffres, frise de la journée, courbes, est rangé dessous, pour qui veut le détail.
 
-Le système est calme et plat : des cartes blanches aux coins très arrondis sur un fond légèrement teinté, une bordure fine, aucune ombre. Une seule famille de caractères, Manrope, dont la graisse fait la hiérarchie. Peu de couleurs, et chacune a un sens : le soleil, la batterie, le réseau, les appareils à lancer. Cinq thèmes portent les mêmes rôles avec d'autres teintes ; aucun écran ne dépend d'une teinte précise.
+Le système est calme et plat : des cartes blanches aux coins très arrondis sur un fond légèrement teinté, une bordure fine, aucune ombre. Une seule famille de caractères, Manrope, dont la graisse fait la hiérarchie ; seuls les identifiants techniques sont en chasse fixe. Peu de couleurs, et chacune a un sens : le soleil, la batterie, le réseau, les appareils à lancer. Cinq thèmes portent les mêmes rôles avec d'autres teintes ; aucun écran ne dépend d'une teinte précise.
 
 Trois allures sont refusées. La console de supervision : grilles de graphiques, sigles, chiffres partout. Le gadget domotique : dégradés, effets de verre, néons, animations de démonstration. L'imitation de Home Assistant : WattSlot vit dans sa barre latérale mais ne reprend ni ses cartes ni Material.
 
@@ -169,8 +173,9 @@ Une base neutre et chaude, et des couleurs qui ne servent qu'à dire de quoi l'o
 
 **Display Font:** Manrope Variable (repli : system-ui, -apple-system, Segoe UI, Roboto)
 **Body Font:** la même
+**Mono Font:** la chasse fixe du système (ui-monospace, SFMono-Regular, Consolas), variable `--font-mono`
 
-**Character:** une seule famille, ronde et lisible, embarquée dans l'application. La hiérarchie vient de la graisse et d'un écart de taille mesuré, pas d'un second caractère.
+**Character:** une seule famille, ronde et lisible, embarquée dans l'application. La hiérarchie vient de la graisse et d'un écart de taille mesuré, pas d'un second caractère. La chasse fixe n'est pas un second caractère de l'interface : elle sert seulement à écrire ce qui se recopie tel quel.
 
 ### Hierarchy
 - **Headline** (700, 1,4 rem, interligne 1,45) : titre de l'écran.
@@ -180,6 +185,8 @@ Une base neutre et chaude, et des couleurs qui ne servent qu'à dire de quoi l'o
 - **Label** (700, 0,75 rem, espacement 0,08 em, capitales) : surtitre d'une carte et intitulé d'un groupe de réglages (« POUR ALLER PLUS LOIN »). Sur Aujourd'hui et Planning, la tête d'un panneau est plus discrète : icône et intitulé en 0,85 rem, graisse 600, couleur atténuée, sans capitales (« Prochaine action », « En ce moment »). Les libellés du menu sur téléphone descendent à 0,66 rem pour tenir dans les six langues.
 
 ### Named Rules
+**La règle de l'identifiant.** La chasse fixe est réservée aux identifiants techniques que l'on recopie caractère par caractère : identifiant d'un capteur ou d'une entité de Home Assistant, nom d'un service, commande. Jamais pour un chiffre, une heure, un libellé ou un texte d'aide.
+
 **La règle de la graisse.** On monte en importance par la graisse (600 pour un bouton, 700 pour un libellé, 800 pour un titre), jamais par une autre police ni par la couleur d'action.
 
 **La règle des six langues.** Un texte doit tenir en allemand et en italien : il passe à la ligne ou se coupe, il ne déborde pas et ne rétrécit pas.
