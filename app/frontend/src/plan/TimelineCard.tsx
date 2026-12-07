@@ -33,7 +33,7 @@ import { Fragment, useCallback, useEffect, useState, type MouseEvent } from "rea
 
 import { useI18n } from "../i18n/I18nProvider";
 import { minuteOfDay } from "../i18n/homeTime";
-import { duration as gapText, hour, kwh, wholeHour } from "./format";
+import { duration as gapText, hour, kwh, slotEnd, wholeHour } from "./format";
 import { freeSpan } from "./timelineSpan";
 import { rowLabel } from "./batteryLabel";
 import { cycleNames } from "./cycleNames";
@@ -290,7 +290,7 @@ export default function TimelineCard({
       <div role="status" className="tl-tip">
         <p className="tl-tip-head">
           <strong>
-            {hour(at, lang)} → {hour(at + 1, lang)}
+            {hour(at, lang)} → {slotEnd(at, lang)}
           </strong>{" "}
           {point && offPeak.length > 0 && (
             <span className="tl-chip">{t(point.off_peak ? "plan.timeline.detail.off_peak" : "plan.timeline.detail.peak")}</span>

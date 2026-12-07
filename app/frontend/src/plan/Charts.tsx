@@ -23,7 +23,7 @@ import {
 } from "recharts";
 
 import { useI18n } from "../i18n/I18nProvider";
-import { axisTick, hour, kwh, percent } from "./format";
+import { axisTick, hour, kwh, percent, slotEnd } from "./format";
 import { energyPoints, gridTooltipLine, instantLabel, socPoints } from "./dayPoints";
 import { useChartLegends } from "./legends";
 import type { HourPoint, WeekPoint } from "./types";
@@ -68,7 +68,7 @@ const DAY_TICKS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24];
 /** Titre d'info-bulle du Réseau : la tranche de la barre (points au milieu, h + 0,5). */
 function trancheBarre(x: number, lang: "fr" | "en"): string {
   const start = Math.min(Math.floor(x), 23);
-  return `${hour(start, lang)}–${hour(start + 1, lang)}`;
+  return `${hour(start, lang)}–${slotEnd(start, lang)}`;
 }
 
 function axes(lang: "fr" | "en") {
@@ -261,7 +261,7 @@ export function WeekChart({
   const label = (index: number) => {
     const point = points[Math.round(index)];
     if (!point) return "";
-    return `${dayName(point.day, { weekday: "long", day: "numeric" })} · ${hour(point.hour, lang)}–${hour(point.hour + 1, lang)}`;
+    return `${dayName(point.day, { weekday: "long", day: "numeric" })} · ${hour(point.hour, lang)}–${slotEnd(point.hour, lang)}`;
   };
   const tick = (index: number) => {
     const point = points[index];

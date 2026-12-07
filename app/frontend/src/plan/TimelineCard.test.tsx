@@ -192,6 +192,16 @@ describe("frise des équipements", () => {
     expect(row).toHaveTextContent(/\+5 min \+30 %$/);
   });
 
+  it("la dernière heure se dit « 23h → 24h », comme la fin de l'axe (07/12/2026)", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 960, left: 0 } as DOMRect);
+    renderTimeline(TODAY.timeline, null);
+
+    const track = screen.getByLabelText("Batterie").querySelector(".tl-track") as HTMLElement;
+    fireEvent.click(track, { clientX: 23.5 * 40, detail: 1 });
+    // « 23h → 0h » se lisait sous un axe fini par « 24h ».
+    expect(screen.getByRole("status")).toHaveTextContent("23h → 24h");
+  });
+
   it("au clic sur une heure sans bloc, le dit et marque l'heure sur la ligne", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 960, left: 0 } as DOMRect);
     renderTimeline(TODAY.timeline, null);

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { axisTick, clock, hour, setNumberLanguage, wholeHour } from "./format";
+import { axisTick, clock, hour, setNumberLanguage, slotEnd, wholeHour } from "./format";
 
 describe("graduations des axes", () => {
   afterEach(() => setNumberLanguage("en"));
@@ -33,5 +33,13 @@ describe("heures", () => {
     expect(hour(14.999, "en")).toBe("15:00");
     expect(clock(23.9999 * 60, "fr")).toBe("0h");
     expect(clock(10 * 60 + 5, "fr")).toBe("10h05");
+  });
+
+  it("finit la dernière tranche d'une infobulle par « 24h », comme les axes (07/12/2026)", () => {
+    expect(slotEnd(14, "fr")).toBe("15h");
+    expect(slotEnd(14, "en")).toBe("15:00");
+    // « 23h–0h » se lisait sous un axe fini par « 24h ».
+    expect(slotEnd(23, "fr")).toBe("24h");
+    expect(slotEnd(23, "en")).toBe("24:00");
   });
 });

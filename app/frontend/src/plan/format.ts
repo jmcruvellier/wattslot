@@ -53,6 +53,13 @@ export function wholeHour(value: number, language: Language): string {
   return language === "fr" ? `${value}h` : `${value}:00`;
 }
 
+/** Fin de la tranche d'une heure, pour une infobulle : « 15h » après 14 h, et « 24h » / « 24:00 »
+ * après 23 h, comme la fin des axes ; « 23h–0h » se lisait sous un axe fini par « 24h »
+ * (constaté le 07/12/2026). */
+export function slotEnd(start: number, language: Language): string {
+  return start + 1 >= 24 ? wholeHour(24, language) : hour(start + 1, language);
+}
+
 /** Durée en minutes : « 1h30 », « 50 min ». */
 export function duration(minutes: number, language: Language): string {
   const h = Math.floor(Math.abs(minutes) / 60);
