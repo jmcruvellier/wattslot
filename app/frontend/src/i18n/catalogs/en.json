@@ -261,7 +261,8 @@
         "started_one": "{n} started",
         "started_other": "{n} started",
         "planned_one": "{n} planned",
-        "planned_other": "{n} planned"
+        "planned_other": "{n} planned",
+        "carried": "continued from yesterday"
       },
       "departure_tile": "Battery at midnight",
       "weather_tile_forecast": "Sun forecast",
@@ -288,7 +289,9 @@
         "started_shifted": "started at {time} ({shift})",
         "not_started": "not started ({start}–{end})",
         "planned": "planned at {time}",
-        "unplanned": "outside the plan, {time}"
+        "unplanned": "outside the plan, {time}",
+        "carried": "continued from yesterday, done at {time}",
+        "carried_running": "continued from yesterday, running"
       }
     },
     "summary": {

@@ -261,7 +261,8 @@
         "started_one": "{n} lancé",
         "started_other": "{n} lancés",
         "planned_one": "{n} prévu",
-        "planned_other": "{n} prévus"
+        "planned_other": "{n} prévus",
+        "carried": "suite d'hier"
       },
       "departure_tile": "Batterie à minuit",
       "weather_tile_forecast": "Soleil prévu",
@@ -288,7 +289,9 @@
         "started_shifted": "lancé à {time} ({shift})",
         "not_started": "pas lancé ({start}–{end})",
         "planned": "prévu à {time}",
-        "unplanned": "hors planning, {time}"
+        "unplanned": "hors planning, {time}",
+        "carried": "suite d'hier, fini à {time}",
+        "carried_running": "suite d'hier, en cours"
       }
     },
     "summary": {

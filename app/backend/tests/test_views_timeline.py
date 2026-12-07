@@ -298,11 +298,42 @@ def test_the_end_of_a_cycle_of_the_day_before_is_not_the_launch_of_the_day() -> 
     assert timeline.unplanned == []
     row = next(row for row in timeline.rows if row.device == "Chauffe-eau")
     assert [(bar.start_hour, bar.end_hour) for bar in row.actual] == [(0.0, 3.6667)]
+    # Ni lancement ni « hors planning » : la suite de la veille, dite à part.
+    assert [(c.device, c.end_min, c.energy_kwh, c.running) for c in timeline.carried_over] == [
+        ("Chauffe-eau", 220, 3.2, False)
+    ]
 
     # Une activité commencée après la fin prévue de la suite est bien le cycle du jour.
     actual["equipements_reels_horaire"]["Chauffe-eau"].append(segment(iso(22, 5), iso(23), 1.0))
     timeline = build_timeline(state, actual, 23.0, 10.0, 8.0, Context(zone=PARIS))
     assert timeline.statuses[0].actual_start_min == 22 * 60 + 5
+
+
+def test_yesterday_finishes_a_cycle_running_at_midnight_with_its_suite() -> None:
+    """07/12/2026, vue Hier gardée à minuit : « lancé à 22h, en cours, 1,13 kWh » pour un
+    chauffe-eau fini à 3 h 40 avec 4,35 kWh. Un seul cycle, fini avec sa suite du lendemain."""
+    midnight = datetime(2026, 10, 18, 0, 0, tzinfo=PARIS)
+    state = {"planning": [cycle("Chauffe-eau", 22, 24)]}
+    actual = {
+        "equipements_reels_horaire": {
+            "Chauffe-eau": [segment(iso(22), midnight.isoformat(), 1.13, running=True)]
+        }
+    }
+    suite = {
+        "Chauffe-eau": [
+            segment(midnight.isoformat(), midnight.replace(hour=3, minute=40).isoformat(), 3.22)
+        ]
+    }
+    timeline = build_timeline(state, actual, 24.0, 10.0, 8.0, Context(zone=PARIS), suite)
+
+    status = timeline.statuses[0]
+    assert (status.actual_start_min, status.actual_kwh, status.running) == (1320, 4.35, False)
+    bar = next(row for row in timeline.rows if row.device == "Chauffe-eau").actual[0]
+    assert (bar.start_hour, bar.end_hour, bar.energy_kwh) == (22.0, 27.6667, 4.35)
+
+    # Sans suite (aucun plan d'aujourd'hui), le cycle reste en cours, comme gardé à minuit.
+    timeline = build_timeline(state, actual, 24.0, 10.0, 8.0, Context(zone=PARIS))
+    assert (timeline.statuses[0].actual_kwh, timeline.statuses[0].running) == (1.13, True)
 
 
 def test_several_cycles_of_one_device_share_a_row() -> None:

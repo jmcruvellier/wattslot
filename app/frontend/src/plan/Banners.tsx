@@ -227,6 +227,13 @@ function EquipmentPill({ timeline, future }: { timeline: Timeline; future: boole
       `${kwh(u.energy_kwh)} kWh`,
     ]),
   ];
+  // Suite d'un cycle commencé la veille (le chauffe-eau lancé à 22 h) : ni lancée ni prévue
+  // aujourd'hui, dite à part et pas comptée.
+  const carried = (timeline.carried_over ?? []).map((c): [string, string, string] => [
+    c.device,
+    c.running ? t("plan.banner.rows.carried_running") : t("plan.banner.rows.carried", { time: clock(c.end_min, language) }),
+    `${kwh(c.energy_kwh)} kWh`,
+  ]);
   // Jour à venir : pas de bilan au relevé, mais les créneaux prévus de la frise (la fin d'un
   // cycle commencé la veille n'en est pas un).
   const lines =
@@ -251,27 +258,31 @@ function EquipmentPill({ timeline, future }: { timeline: Timeline; future: boole
   // « 3 lancés », « 2 prévus » ou « 2 lancés, 2 prévus » : jamais « 0 prévus » pour un jour passé.
   const count = (kind: "started" | "planned", n: number) => t(`plan.banner.equip.${kind}_${n === 1 ? "one" : "other"}`, { n });
   const counts = [started > 0 ? count("started", started) : null, planned > 0 ? count("planned", planned) : null];
+  // La suite d'hier en tête : elle a tourné cette nuit.
+  const shown = [...carried, ...lines];
+  const value =
+    shown.length === 0
+      ? t("plan.banner.equip.nothing")
+      : counts.some(Boolean)
+        ? counts.filter(Boolean).join(", ")
+        : t("plan.banner.equip.carried");
   return (
     <Tile
       label={t("plan.banner.equip_title")}
       title={t("plan.banner.equip_tile")}
-      value={
-        lines.length === 0
-          ? t("plan.banner.equip.nothing")
-          : counts.filter(Boolean).join(", ")
-      }
+      value={value}
       badge={
         timeline.badge && (
           <Badge tone={timeline.badge === "on_time" ? "ok" : "medium"}>{t(`plan.banner.equip.badge.${timeline.badge}`)}</Badge>
         )
       }
     >
-      {lines.length === 0 ? (
+      {shown.length === 0 ? (
         // Un jour à venir : rien n'a pu être lancé, on ne le dit pas.
         <p className="plan-tile-note">{t(future ? "plan.week.no_device" : "plan.banner.equip.none")}</p>
       ) : (
         <ul className="plan-tile-devices">
-          {lines.map(([device, state, energy], index) => (
+          {shown.map(([device, state, energy], index) => (
             <li key={`${device}-${index}`}>
               <span>{device}</span>
               <span className="plan-tile-state">{state}</span>

@@ -112,6 +112,16 @@ class Unplanned(BaseModel):
     energy_kwh: float
 
 
+class CarriedOver(BaseModel):
+    """Suite mesurée aujourd'hui d'un cycle commencé la veille : ni un lancement du jour, ni
+    un fonctionnement hors planning."""
+
+    device: str
+    end_min: int  # fin mesurée, minutes depuis minuit
+    energy_kwh: float  # énergie mesurée depuis minuit
+    running: bool = False
+
+
 class Timeline(BaseModel):
     rows: list[TimelineRow]  # lignes sans barre prévue ni réelle masquées
     empty: Literal["no_surplus", "nothing"] | None = None  # aucune barre prévue
@@ -122,6 +132,7 @@ class Timeline(BaseModel):
     badge: Literal["on_time", "shifted"] | None = None  # au moins un équipement jugé
     cancelled: list[str] = []  # planifications annulées pour aujourd'hui (Aujourd'hui seule)
     links: list[Link] = []  # liaisons entre les cycles d'équipements qui se suivent
+    carried_over: list[CarriedOver] = []  # suites mesurées des cycles de la veille
 
 
 def _js_round(value: float) -> int:
@@ -407,16 +418,19 @@ def statuses(
     return found, unplanned, badge
 
 
-def _without_carried(
+def split_carried(
     actual: Mapping[str, Any] | None,
     carried: Sequence[Mapping[str, Any]],
     context: Context,
-) -> Mapping[str, Any] | None:
-    """Mesures du jour sans la suite des cycles de la veille : une activité d'un équipement
-    dont un cycle a passé minuit, commencée avant la fin prévue de celui-ci, est cette fin, pas
-    un cycle du jour — la règle du calcul (``overnight.with_carried``). Le bilan la prenait pour
-    le lancement du cycle prévu le soir : « lancé à 0 h » sous un chauffe-eau replanifié à
-    22 h (constaté le 07/12/2026). Elle reste sur la frise, sous le crochet de la suite."""
+) -> tuple[Mapping[str, Any] | None, dict[str, list[Mapping[str, Any]]]]:
+    """(mesures du jour sans la suite des cycles de la veille, cette suite par équipement).
+
+    Une activité d'un équipement dont un cycle a passé minuit, commencée avant la fin prévue
+    de celui-ci, est cette fin, pas un cycle du jour — la règle du calcul
+    (``overnight.with_carried``). Le bilan la prenait pour le lancement du cycle prévu le
+    soir : « lancé à 0 h » sous un chauffe-eau replanifié à 22 h, puis « hors planning »
+    (constaté le 07/12/2026). Elle reste sur la frise, sous le crochet de la suite, et la vue
+    Hier la reprend pour finir le cycle (``completed``)."""
     measured = (actual or {}).get("equipements_reels_horaire")
     ends: dict[str, int] = {}
     for item in carried:
@@ -426,7 +440,7 @@ def _without_carried(
         except (KeyError, TypeError, ValueError):
             continue
     if not measured or not ends:
-        return actual
+        return actual, {}
 
     def continues(name: str, segment: Mapping[str, Any]) -> bool:
         try:
@@ -434,10 +448,48 @@ def _without_carried(
         except (KeyError, TypeError, ValueError):
             return False
 
-    kept = {
-        name: [s for s in segments if not continues(name, s)] for name, segments in measured.items()
-    }
-    return {**(actual or {}), "equipements_reels_horaire": kept}
+    kept: dict[str, list[Mapping[str, Any]]] = {}
+    removed: dict[str, list[Mapping[str, Any]]] = {}
+    for name, segments in measured.items():
+        kept[name] = [s for s in segments if not continues(name, s)]
+        if suite := [s for s in segments if continues(name, s)]:
+            removed[name] = suite
+    return {**(actual or {}), "equipements_reels_horaire": kept}, removed
+
+
+def completed(
+    actual: Mapping[str, Any] | None,
+    next_day: Mapping[str, Sequence[Mapping[str, Any]]],
+) -> Mapping[str, Any] | None:
+    """Mesures d'un jour passé dont les cycles en cours à minuit sont finis avec leur suite
+    mesurée le lendemain (``split_carried`` du plan du lendemain) : un seul cycle, de son
+    départ à sa vraie fin, avec toute son énergie. La vue Hier, gardée à minuit, disait
+    « lancé à 22h, en cours, 1,13 kWh » pour un chauffe-eau fini à 3 h 40 avec 4,35 kWh
+    (constaté le 07/12/2026)."""
+    measured = (actual or {}).get("equipements_reels_horaire")
+    if not measured or not next_day:
+        return actual
+    found: dict[str, list[Mapping[str, Any]]] = {}
+    for name, segments in measured.items():
+        suite = sorted(next_day.get(name) or [], key=lambda s: str(s.get("debut_iso")))
+        running = [i for i, s in enumerate(segments) if s.get("en_cours")]
+        if not suite or not running:
+            found[name] = list(segments)
+            continue
+        last = running[-1]
+        head = segments[last]
+        whole = {
+            **head,
+            "fin_iso": suite[-1].get("fin_iso", head.get("fin_iso")),
+            "energie_kwh": round(
+                (head.get("energie_kwh") or 0) + sum(s.get("energie_kwh") or 0 for s in suite), 3
+            ),
+        }
+        whole.pop("en_cours", None)
+        if suite[-1].get("en_cours"):
+            whole["en_cours"] = True
+        found[name] = [*segments[:last], whole, *segments[last + 1 :]]
+    return {**(actual or {}), "equipements_reels_horaire": found}
 
 
 @dataclass(frozen=True)
@@ -573,8 +625,11 @@ def build_timeline(
     production_kwh: float,
     consumption_kwh: float,
     context: Context,
+    next_day: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
 ) -> Timeline:
-    """Frise d'un plan ; ``reference_hour`` : heure du dernier relevé (24 pour Hier)."""
+    """Frise d'un plan ; ``reference_hour`` : heure du dernier relevé (24 pour Hier) ;
+    ``next_day`` : suite mesurée le lendemain des cycles en cours à minuit (``completed``)."""
+    actual = completed(actual, next_day or {})
     planning = state.get("planning", [])
     measured = dict((actual or {}).get("equipements_reels_horaire") or {})
     rows: list[TimelineRow] = []
@@ -724,9 +779,10 @@ def build_timeline(
     empty = None
     if not any_planned:
         empty = "no_surplus" if production_kwh < consumption_kwh else "nothing"
+    own_day, suites = split_carried(actual, state.get("suite_veille") or [], context)
     found, unplanned, badge = statuses(
         planned_devices(planning, context, asked_times(state)),
-        _without_carried(actual, state.get("suite_veille") or [], context),
+        own_day,
         reference_hour,
         runtime_names,
         context,
@@ -749,4 +805,15 @@ def build_timeline(
         unplanned=unplanned,
         badge=badge,  # type: ignore[arg-type]
         links=links(shown, cycles),
+        carried_over=[_carried_over(name, suite, context) for name, suite in suites.items()],
+    )
+
+
+def _carried_over(name: str, suite: Sequence[Mapping[str, Any]], context: Context) -> CarriedOver:
+    last = max(suite, key=lambda s: str(s.get("fin_iso")))
+    return CarriedOver(
+        device=name,
+        end_min=_minutes(last["fin_iso"], context),
+        energy_kwh=round(sum(s.get("energie_kwh") or 0 for s in suite), 3),
+        running=bool(last.get("en_cours")),
     )

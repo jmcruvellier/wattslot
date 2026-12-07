@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
@@ -103,6 +103,26 @@ describe("vue d'un jour", () => {
     });
 
     expect(within(screen.getByLabelText("Équipements")).getByText("3 lancés")).toHaveClass("plan-tile-value");
+  });
+
+  it("Aujourd'hui : la suite du cycle d'hier, ni lancée ni hors planning (07/12/2026)", () => {
+    const carried_over = [{ device: "Chauffe-eau", end_min: 220, energy_kwh: 3.22, running: false }];
+    renderDay({ ...TODAY, timeline: { ...TODAY.timeline, statuses: [], unplanned: [], badge: null, carried_over } });
+
+    const equipment = screen.getByLabelText("Équipements");
+    // Pas comptée : seuls les cycles prévus de la frise le sont.
+    expect(within(equipment).getByText("1 prévu")).toHaveClass("plan-tile-value");
+    expect(within(equipment).getByText("Chauffe-eau").closest("li")).toHaveTextContent(
+      "Chauffe-eausuite d'hier, fini à 3h403,22 kWh",
+    );
+
+    // Seule la suite : la tuile le dit, sans « 0 lancé ».
+    cleanup();
+    renderDay({
+      ...TODAY,
+      timeline: { ...TODAY.timeline, rows: [], statuses: [], unplanned: [], badge: null, carried_over },
+    });
+    expect(within(screen.getByLabelText("Équipements")).getByText("suite d'hier")).toHaveClass("plan-tile-value");
   });
 
   it("la nuit, trop tôt pour juger : la tuile du soleil ne compare pas 0,0 kWh à 0,0 kWh", () => {
