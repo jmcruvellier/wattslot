@@ -4036,7 +4036,8 @@ p[role="status"]:not(.state-message) {
   white-space: nowrap;
 }
 
-/* Recherche : les éléments trouvés ressortent (liseré de la couleur du soleil), le reste
+/* Recherche : les éléments trouvés ressortent (contour et halo à la couleur du texte, distincts
+ * du bleu de l'élément choisi ; l'ambre du soleil n'y sert plus, 07/12/2026), le reste
  * s'efface — nœuds comme liaisons qui ne relient pas deux éléments trouvés. */
 .react-flow__node,
 .react-flow__edge {
@@ -4044,8 +4045,8 @@ p[role="status"]:not(.state-message) {
 }
 
 .react-flow__node.graph-hit .graph-node {
-  border-color: var(--sun);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sun) 35%, transparent);
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 25%, transparent);
 }
 
 .react-flow__node.graph-dim {
