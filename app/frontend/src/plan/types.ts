@@ -139,6 +139,14 @@ export interface Unplanned {
   energy_kwh: number;
 }
 
+/** Suite mesurée aujourd'hui d'un cycle commencé la veille : ni lancement ni hors planning. */
+export interface CarriedOver {
+  device: string;
+  end_min: number;
+  energy_kwh: number;
+  running: boolean;
+}
+
 export interface Bar {
   start_hour: number;
   end_hour: number; // au-delà de 24 : cycle qui finit le lendemain (débordement après minuit)
@@ -212,6 +220,7 @@ export interface Timeline {
   badge: "on_time" | "shifted" | null;
   cancelled?: string[]; // planifications annulées pour aujourd'hui (vue Aujourd'hui seule)
   links?: TimelineLink[]; // liaisons entre les cycles d'équipements qui se suivent
+  carried_over?: CarriedOver[]; // suites mesurées des cycles de la veille
 }
 
 export type ObjectivePreset = "cost" | "autonomy" | "self_consumption" | "co2" | "custom";

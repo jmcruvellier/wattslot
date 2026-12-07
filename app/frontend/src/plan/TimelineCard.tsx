@@ -79,12 +79,14 @@ function color(row: TimelineRow, bar: Bar): string {
  * Lancé, il ne se déplace plus ni ne s'annule plus : son bloc reste une info-bulle. Avec
  * plusieurs cycles du même équipement dans la journée, un cycle réel ne vaut que pour un
  * cycle prévu : le suivant n'est lancé que par une activité commencée après la fin du
- * précédent. */
+ * précédent. Une activité commencée avant la fin prévue d'un cycle de la veille (la suite du
+ * chauffe-eau lancé à 22 h) n'est pas le lancement du cycle du jour, comme pour le serveur. */
 function launched(row: TimelineRow, bar: Bar, nowMin: number): boolean {
   if (bar.launched) return true; // dit par le serveur : son créneau annoncé peut être à venir
   const planned = row.planned.filter((other) => !other.carried);
   const before = planned[planned.indexOf(bar) - 1];
-  const after = before ? before.end_hour : 0;
+  const carriedEnd = Math.max(0, ...row.planned.filter((other) => other.carried).map((other) => other.end_hour));
+  const after = before ? before.end_hour : carriedEnd;
   return row.actual.some((done) => done.start_hour * 60 <= nowMin && done.start_hour >= after);
 }
 

@@ -261,7 +261,8 @@
         "started_one": "{n} gestart",
         "started_other": "{n} gestart",
         "planned_one": "{n} gepland",
-        "planned_other": "{n} gepland"
+        "planned_other": "{n} gepland",
+        "carried": "vervolg van gisteren"
       },
       "departure_tile": "Batterij om middernacht",
       "weather_tile_forecast": "Zon verwacht",
@@ -288,7 +289,9 @@
         "started_shifted": "gestart om {time} ({shift})",
         "not_started": "niet gestart ({start}–{end})",
         "planned": "gepland om {time}",
-        "unplanned": "buiten de planning, {time}"
+        "unplanned": "buiten de planning, {time}",
+        "carried": "vervolg van gisteren, klaar om {time}",
+        "carried_running": "vervolg van gisteren, bezig"
       }
     },
     "summary": {

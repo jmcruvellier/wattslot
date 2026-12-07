@@ -261,7 +261,8 @@
         "started_one": "{n} avviato",
         "started_other": "{n} avviati",
         "planned_one": "{n} previsto",
-        "planned_other": "{n} previsti"
+        "planned_other": "{n} previsti",
+        "carried": "seguito di ieri"
       },
       "departure_tile": "Batteria a mezzanotte",
       "weather_tile_forecast": "Sole previsto",
@@ -288,7 +289,9 @@
         "started_shifted": "avviato alle {time} ({shift})",
         "not_started": "non avviato ({start}–{end})",
         "planned": "previsto alle {time}",
-        "unplanned": "fuori piano, {time}"
+        "unplanned": "fuori piano, {time}",
+        "carried": "seguito di ieri, finito alle {time}",
+        "carried_running": "seguito di ieri, in corso"
       }
     },
     "summary": {

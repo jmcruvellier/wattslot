@@ -234,6 +234,51 @@ def test_route_sets_aside_impossible_measurements(tmp_path: Path) -> None:
     assert total < 1000
 
 
+def test_route_yesterday_finishes_a_cycle_with_its_suite_of_today(tmp_path: Path) -> None:
+    """07/12/2026 : chauffe-eau lancé la veille à 22 h, en cours à minuit, fini à 3 h 40. La
+    vue Hier le finit avec la suite mesurée dans le plan d'aujourd'hui (maison à l'heure UTC,
+    celle de l'application de test)."""
+    heater = {"equipement": "Chauffe-eau", "heure_debut": 22, "heure_fin": 24, "energie_kwh": 3.2}
+    eve = state_of(STATES[0])
+    eve["planning"] = [*eve["planning"], heater]
+    eve["donnees_reelles_cache"] = {
+        **actual_of(eve),
+        "equipements_reels_horaire": {
+            "Chauffe-eau": [
+                {
+                    "debut_iso": "2026-10-12T22:00:00+00:00",
+                    "fin_iso": "2026-10-13T00:00:00+00:00",
+                    "energie_kwh": 1.13,
+                    "en_cours": True,
+                }
+            ]
+        },
+    }
+    today = state_of(STATES[0])
+    today["date_cible"] = date(2026, 10, 13)
+    today["suite_veille"] = [{"equipement": "Chauffe-eau", "fin_min": 81, "energie_kwh": 1.2}]
+    today["donnees_reelles_cache"] = {
+        **actual_of(today),
+        "equipements_reels_horaire": {
+            "Chauffe-eau": [
+                {
+                    "debut_iso": "2026-10-13T00:00:00+00:00",
+                    "fin_iso": "2026-10-13T03:40:00+00:00",
+                    "energie_kwh": 3.22,
+                }
+            ]
+        },
+    }
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        store = PlanStore(open_database(tmp_path / "data"))
+        store.save("yesterday", date(2026, 10, 12), eve, 1.0, False)
+        store.save("today", date(2026, 10, 13), today, 1.0, False)
+        found = api.get("/api/views/yesterday").json()
+
+    status = next(s for s in found["timeline"]["statuses"] if s["device"] == "Chauffe-eau")
+    assert (status["actual_kwh"], status["running"]) == (4.35, False)
+
+
 def test_route_applies_the_corrections_of_my_home_data(tmp_path: Path) -> None:
     """Corrections de Ma maison, onglet Données : « Estimer » comble le trou des courbes du jour
     et fait disparaître le message « Mesure impossible écartée », « Écarter » retire l'heure

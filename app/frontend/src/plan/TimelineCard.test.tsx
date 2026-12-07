@@ -469,6 +469,40 @@ describe("frise des équipements", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("ne prend pas la suite mesurée du cycle de la veille pour le lancement du cycle du soir", () => {
+    // 07/12/2026 : chauffe-eau lancé la veille à 22 h, mesuré de 0 h à 3 h 40, replanifié à 22 h.
+    vi.setSystemTime(new Date("2026-10-17T07:00:00"));
+    const heater = {
+      device: "Chauffe-eau",
+      kind: "cycle",
+      planned: [
+        { start_hour: 0, end_hour: 1.35, energy_kwh: 1.2, action: null, mode: null, carried: true },
+        { start_hour: 22, end_hour: 25, energy_kwh: 3, action: null, mode: null },
+      ],
+      actual: [{ start_hour: 0, end_hour: 3.6667, energy_kwh: 3.2, action: null, mode: null }],
+    } as unknown as Timeline["rows"][number];
+    renderTimeline({ ...TODAY.timeline, rows: [heater] }, 7, {
+      choices: { "Chauffe-eau": { alternatives: [], chosen: false } },
+      onChanged: () => undefined,
+    });
+
+    const evening = screen.getByRole("button", { name: "Prévu 22h → 1h : Chauffe-eau #2, 3,00 kWh" });
+    expect(evening).toHaveClass("tl-pickable");
+  });
+
+  it("montre jusqu'à minuit une activité mesurée qui passe minuit (vue Hier)", () => {
+    const heater = {
+      device: "Chauffe-eau",
+      kind: "cycle",
+      planned: [{ start_hour: 22, end_hour: 25.3, energy_kwh: 3.2, action: null, mode: null }],
+      actual: [{ start_hour: 22, end_hour: 24, energy_kwh: 2.1, action: null, mode: null }],
+    } as unknown as Timeline["rows"][number];
+    renderTimeline({ ...TODAY.timeline, rows: [heater] }, null);
+
+    const measured = screen.getByRole("button", { name: /^Réel 22h → 0h/ });
+    expect(Number(/max\(3px, ([\d.]+)%\)/.exec(measured.style.width)?.[1])).toBeCloseTo(100 / 12, 3);
+  });
+
   it("annule le départ choisi depuis la feuille (retour au choix du calcul)", async () => {
     vi.setSystemTime(new Date("2026-10-17T12:00:00"));
     const calls = mockChoices();
