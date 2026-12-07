@@ -194,6 +194,10 @@ describe("TodayView", () => {
     await userEvent.click(screen.getByRole("button", { name: "C'est lancé" }));
     expect(await screen.findByRole("heading", { name: "Lancez Lave-vaisselle" })).toBeInTheDocument();
     expect(launched).toEqual(["Lave-linge"]);
+    // Le retour en arrière est replié sous « Autre heure » : la carte montre l'appareil suivant seul.
+    expect(screen.queryByText(/Lave-linge : marqué comme lancé\./)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Autre heure" }));
+    expect(screen.getByText(/Lave-linge : marqué comme lancé\./)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "C'est lancé" }));
     expect(await screen.findByRole("heading", { name: "Rien à lancer d'ici ce soir" })).toBeInTheDocument();

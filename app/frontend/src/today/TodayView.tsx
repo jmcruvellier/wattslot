@@ -546,9 +546,11 @@ function NextActionCard({
           <Button icon="close" disabled={cancelling} onClick={() => void cancel()}>
             {t("today.next.cancel")}
           </Button>
+          {/* Le retour sur un « C'est lancé » est replié ici : après le clic, la carte montre
+              seulement l'appareil suivant (constaté le 06/12/2026). */}
+          {declared}
         </div>
       )}
-      {declared}
     </section>
   );
 }
