@@ -3485,14 +3485,15 @@ button.link:hover:not(:disabled) {
   }
 }
 
-/* Messages des écrans experts, pas encore passés au composant commun : lisibles, à la couleur
-   du sens (lot 6b.7). */
+/* Messages des écrans experts, pas encore passés au composant commun (lot 6b.7) : encadrés
+   comme lui, d'un filet à la couleur du sens, le texte à la couleur courante. Le trait sur le
+   seul bord gauche d'un bloc arrondi est retiré (07/12/2026). */
 p[role="alert"]:not(.state-message) {
   padding: 0.6rem 0.85rem;
-  border-left: 3px solid var(--danger);
-  border-radius: 0.5rem;
+  border: 1px solid var(--danger);
+  border-radius: 0.6rem;
   background: var(--surface);
-  color: var(--danger);
+  color: var(--text);
   font-weight: 600;
 }
 
