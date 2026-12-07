@@ -3696,16 +3696,17 @@ p[role="status"]:not(.state-message) {
   background: var(--surface-alt);
 }
 
-/* Nœuds : une carte du thème, légèrement teintée et bordée de la couleur de sa colonne, reprise
- * dans son étiquette de catégorie (bibliothèque, type, équipement, capteur) : la catégorie se
- * reconnaît de loin, dans la vue d'ensemble. Le liseré sur le seul bord gauche est retiré
+/* Nœuds : une carte du thème, sans couleur. La catégorie (bibliothèque, type, équipement,
+ * capteur) se lit dans l'étiquette ; seul l'équipement, que l'on cherche dans ce graphe, ressort
+ * par un fond et un contour plus marqués. Les couleurs de sens (consommation, batterie, « à
+ * lancer ») ne distinguent plus les catégories, et le liseré sur le seul bord gauche est retiré
  * (07/12/2026). L'avertissement compte les anomalies. */
 .graph-node {
   --node-color: var(--text-dim);
   width: 12.5rem;
   padding: 0.4rem 0.7rem 0.5rem;
-  background: color-mix(in srgb, var(--node-color) 8%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--node-color) 45%, var(--border));
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 0.6rem;
   color: var(--text);
 }
@@ -3716,7 +3717,7 @@ p[role="status"]:not(.state-message) {
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  /* Tirée vers la couleur du texte : en thème clair, la couleur seule passait sous 4,5. */
+  /* Tirée vers la couleur du texte : si petite, la couleur atténuée seule se lisait mal. */
   color: color-mix(in srgb, var(--node-color) 70%, var(--text));
 }
 
@@ -3733,20 +3734,13 @@ p[role="status"]:not(.state-message) {
   color: var(--warning);
 }
 
-.graph-library {
-  --node-color: var(--text-dim);
-}
-
-.graph-type {
-  --node-color: var(--consumption);
-}
-
 .graph-device {
-  --node-color: var(--battery);
+  --node-color: var(--text);
 }
 
-.graph-sensor {
-  --node-color: var(--go);
+.graph-node.graph-device {
+  background: color-mix(in srgb, var(--text) 8%, var(--surface));
+  border-color: var(--text-dim);
 }
 
 /* Élément choisi (fiche ouverte) ou élément au centre d'un double-clic : contour de la couleur
