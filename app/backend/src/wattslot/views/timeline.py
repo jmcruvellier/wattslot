@@ -281,10 +281,16 @@ def _shown_mode(mode: Any) -> str | None:
 
 
 def _actual_bars(segments: Sequence[Mapping[str, Any]], context: Context) -> list[Bar]:
+    """Barres mesurées. La fin est comptée depuis le début : une activité qui passe minuit (le
+    chauffe-eau lancé à 22 h, en cours à minuit dans la vue Hier) finit au-delà de 24, comme un
+    cycle prévu qui déborde. Lue à l'heure d'horloge, elle finissait à 0 h, avant son début :
+    la frise n'en montrait qu'un trait (constaté le 07/12/2026)."""
     bars = []
     for segment in segments:
         try:
-            start, end = _hours(segment["debut_iso"], context), _hours(segment["fin_iso"], context)
+            start = _hours(segment["debut_iso"], context)
+            length = _local(segment["fin_iso"], context) - _local(segment["debut_iso"], context)
+            end = start + length.total_seconds() / 3600
         except (KeyError, TypeError, ValueError):
             continue
         action = {"charge": "charge", "decharge": "discharge"}.get(segment.get("action", ""))
@@ -399,6 +405,39 @@ def statuses(
     ]
     badge = None if not judged else ("shifted" if shifted else "on_time")
     return found, unplanned, badge
+
+
+def _without_carried(
+    actual: Mapping[str, Any] | None,
+    carried: Sequence[Mapping[str, Any]],
+    context: Context,
+) -> Mapping[str, Any] | None:
+    """Mesures du jour sans la suite des cycles de la veille : une activité d'un équipement
+    dont un cycle a passé minuit, commencée avant la fin prévue de celui-ci, est cette fin, pas
+    un cycle du jour — la règle du calcul (``overnight.with_carried``). Le bilan la prenait pour
+    le lancement du cycle prévu le soir : « lancé à 0 h » sous un chauffe-eau replanifié à
+    22 h (constaté le 07/12/2026). Elle reste sur la frise, sous le crochet de la suite."""
+    measured = (actual or {}).get("equipements_reels_horaire")
+    ends: dict[str, int] = {}
+    for item in carried:
+        try:
+            key = task_key(str(item["equipement"]))
+            ends[key] = max(ends.get(key, 0), int(item["fin_min"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not measured or not ends:
+        return actual
+
+    def continues(name: str, segment: Mapping[str, Any]) -> bool:
+        try:
+            return _minutes(segment["debut_iso"], context) < ends.get(task_key(name), 0)
+        except (KeyError, TypeError, ValueError):
+            return False
+
+    kept = {
+        name: [s for s in segments if not continues(name, s)] for name, segments in measured.items()
+    }
+    return {**(actual or {}), "equipements_reels_horaire": kept}
 
 
 @dataclass(frozen=True)
@@ -687,7 +726,7 @@ def build_timeline(
         empty = "no_surplus" if production_kwh < consumption_kwh else "nothing"
     found, unplanned, badge = statuses(
         planned_devices(planning, context, asked_times(state)),
-        actual,
+        _without_carried(actual, state.get("suite_veille") or [], context),
         reference_hour,
         runtime_names,
         context,

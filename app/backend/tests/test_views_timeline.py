@@ -266,6 +266,45 @@ def test_a_cycle_carried_from_the_day_before_starts_the_timeline() -> None:
     assert all(not bar.carried for bar in heater[1:])
 
 
+def test_an_activity_running_past_midnight_ends_after_24() -> None:
+    """07/12/2026, vue Hier : chauffe-eau lancé à 22 h, en cours à minuit (fin mesurée au
+    lendemain, 0 h). Sa barre finissait à 0 h, avant son début : un simple trait sur la frise."""
+    tomorrow = datetime(2026, 10, 18, 0, 0, tzinfo=PARIS).isoformat()
+    state = {"planning": [cycle("Chauffe-eau", 22, 24)]}
+    actual = {
+        "equipements_reels_horaire": {
+            "Chauffe-eau": [segment(iso(22), tomorrow, 2.1, running=True)]
+        }
+    }
+    timeline = build_timeline(state, actual, 24.0, 10.0, 8.0, Context(zone=PARIS))
+
+    bar = next(row for row in timeline.rows if row.device == "Chauffe-eau").actual[0]
+    assert (bar.start_hour, bar.end_hour) == (22.0, 24.0)
+
+
+def test_the_end_of_a_cycle_of_the_day_before_is_not_the_launch_of_the_day() -> None:
+    """07/12/2026 : chauffe-eau lancé la veille à 22 h, fin prévue à 1 h 21, mesuré de 0 h à
+    3 h 40 ; le calcul replace le cycle du jour à 22 h. Le bilan prenait l'activité de 0 h pour
+    son lancement (« lancé à 0 h ») : elle est la suite de la veille, montrée sur la frise."""
+    state = {
+        "planning": [cycle("Chauffe-eau", 22, 24)],
+        "suite_veille": [{"equipement": "Chauffe-eau", "fin_min": 81, "energie_kwh": 1.2}],
+    }
+    actual = {"equipements_reels_horaire": {"Chauffe-eau": [segment(iso(0), iso(3, 40), 3.2)]}}
+    timeline = build_timeline(state, actual, 7.0, 10.0, 8.0, Context(zone=PARIS))
+
+    status = timeline.statuses[0]
+    assert (status.status, status.actual_start_min, status.running) == ("planned", None, False)
+    assert timeline.unplanned == []
+    row = next(row for row in timeline.rows if row.device == "Chauffe-eau")
+    assert [(bar.start_hour, bar.end_hour) for bar in row.actual] == [(0.0, 3.6667)]
+
+    # Une activité commencée après la fin prévue de la suite est bien le cycle du jour.
+    actual["equipements_reels_horaire"]["Chauffe-eau"].append(segment(iso(22, 5), iso(23), 1.0))
+    timeline = build_timeline(state, actual, 23.0, 10.0, 8.0, Context(zone=PARIS))
+    assert timeline.statuses[0].actual_start_min == 22 * 60 + 5
+
+
 def test_several_cycles_of_one_device_share_a_row() -> None:
     """Deux lessives le même jour : une ligne « Lave-linge », une barre par cycle, et chaque
     cycle prévu jugé sur son propre cycle réel."""
