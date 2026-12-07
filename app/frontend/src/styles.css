@@ -4485,7 +4485,7 @@ p[role="status"]:not(.state-message) {
 }
 
 .forecast-sensors .ui-row-help {
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   word-break: break-all;
 }
