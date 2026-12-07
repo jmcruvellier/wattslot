@@ -299,6 +299,23 @@ td {
   color: var(--ok);
 }
 
+/* Identifiants techniques (capteurs, adresses, commandes) : la chasse fixe du thème, celle des
+   capteurs de prévision, au lieu de celle par défaut du navigateur. Leur taille est écrite :
+   elle tenait à une particularité des navigateurs (13 px pour « monospace » seul), perdue dès
+   qu'une police est nommée (07/12/2026). */
+code,
+kbd,
+pre {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+/* Dans une note ou une ligne d'actions, l'identifiant garde la taille du texte qui le porte. */
+.settings-note code,
+.settings-actions > code {
+  font-size: inherit;
+}
+
 pre {
   background: var(--surface-alt);
   padding: 0.75rem;
