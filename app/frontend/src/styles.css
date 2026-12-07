@@ -4232,11 +4232,12 @@ p[role="status"]:not(.state-message) {
   padding-bottom: 0.2rem;
 }
 
+/* Options d'un message : seulement décalées sous leur interrupteur. Le filet vertical à leur
+   gauche est retiré (07/12/2026). */
 .notification-options .ui-setting-row,
 .notification-options .ui-switch-row {
   min-height: 2.9rem;
   padding: 0.3rem 0 0.3rem 0.9rem;
-  border-left: 2px solid var(--border);
 }
 
 .notification-options .settings-foot {
