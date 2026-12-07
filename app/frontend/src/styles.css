@@ -3514,9 +3514,10 @@ p[role="status"]:not(.state-message) {
   margin-left: auto;
 }
 
+/* Version disponible : une carte comme les autres, portée par sa phrase en gras. Le trait de la
+   couleur d'action sur son seul bord gauche est retiré (07/12/2026). */
 .update-banner {
   margin-bottom: 1rem;
-  border-left: 4px solid var(--accent);
 }
 
 .update-banner p {
