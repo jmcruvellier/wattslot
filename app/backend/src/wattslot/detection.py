@@ -552,10 +552,15 @@ def propose(snapshot: HomeSnapshot) -> HomeProposal:
             )
         )
 
-    named = any(
-        device.phase is not None or any(sensor.phase is not None for sensor in device.sensors)
+    # Triphasé proposé quand les noms donnent au moins deux phases différentes : un seul nom
+    # « phase_A » est souvent la voie d'une pince monophasée (constaté le 08/12/2026, issue 422 :
+    # étape « Triphasé » redemandée à chaque visite d'une maison en monophasé).
+    named = {
+        phase
         for device in devices
-    )
+        for phase in (device.phase, *(sensor.phase for sensor in device.sensors))
+        if phase is not None
+    }
     return HomeProposal(
-        energy_dashboard=True, devices=devices, supply=Supply.THREE if named else None
+        energy_dashboard=True, devices=devices, supply=Supply.THREE if len(named) >= 2 else None
     )

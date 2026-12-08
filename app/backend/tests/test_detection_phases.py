@@ -152,6 +152,36 @@ def test_phase_meters_declared_in_the_energy_dashboard_are_recognised() -> None:
     }
 
 
+def test_a_single_phase_name_does_not_make_a_three_phase_home() -> None:
+    """Un seul nom « phase_a » (voie d'une pince monophasée) : la phase reste notée, le
+    triphasé n'est pas proposé (issue 422)."""
+    snapshot = _three_phase_snapshot()
+    preferences = dict(snapshot.energy_preferences or {})
+    preferences["energy_sources"] = [
+        {
+            "type": "grid",
+            "flow_from": [{"stat_energy_from": "sensor.meter_phase_a_total_active_energy"}],
+            "flow_to": [],
+        }
+    ]
+    snapshot = _three_phase_snapshot(
+        energy_preferences=preferences,
+        entities={},
+        devices={},
+        states={
+            entity_id: state
+            for entity_id, state in snapshot.states.items()
+            if entity_id == "sensor.meter_phase_a_total_active_energy"
+        },
+    )
+
+    proposal = propose(snapshot)
+
+    phases = [s.phase for d in proposal.devices for s in d.sensors if s.phase is not None]
+    assert phases == [Phase.L1]
+    assert proposal.supply is None
+
+
 def test_a_home_whose_names_say_nothing_stays_as_it_was() -> None:
     snapshot = HomeSnapshot(
         energy_preferences=PREFERENCES, states={s["entity_id"]: s for s in STATES}, entities={}
