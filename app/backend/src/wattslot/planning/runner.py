@@ -191,6 +191,13 @@ class RunReport(BaseModel):
     # Le plan du jour distingue les phases (batteries par phase, ou compteur qui compte chaque
     # phase à part) ; ``None`` : compte rendu d'avant ce champ.
     by_phase: bool | None = None
+    # Où passe le temps du calcul (``None`` : compte rendu d'avant ces champs) : lectures de
+    # l'historique, faites et reprises (``past.RunReader``), et moteur (solveur, simulation,
+    # explications) de tous les jours calculés.
+    seconds_reading: float | None = None
+    reads: int | None = None
+    reads_reused: int | None = None
+    seconds_engine: float | None = None
 
 
 def frozen_cycles(old: Plan | None, first_hour: int) -> tuple[FrozenCycle, ...]:
@@ -580,6 +587,9 @@ def _history_pending(ctx: Context) -> int:
 
 async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     """Calcul complet ; le plan du jour est gardé même si demain ou l'horizon échouent."""
+    # Lectures de l'historique gardées le temps de ce calcul (``past.RunReader``).
+    reader = past.RunReader(ctx.reader)
+    ctx = replace(ctx, reader=reader)
     zone = ctx.raw.zone
     today = now.astimezone(zone).date()
     store = PlanStore(ctx.database)
@@ -751,6 +761,22 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         by_phase=bool(merged.get("batteries_par_phase") or merged.get("compteur_par_phase")),
     )
     logger.info("Calcul du jour : %.1f s", seconds_today)
+    engine_seconds = result.seconds
+
+    def measured() -> RunReport:
+        """Le compte rendu, avec le temps des lectures et du moteur."""
+        report.seconds_reading = round(reader.seconds, 2)
+        report.reads = reader.reads
+        report.reads_reused = reader.reused
+        report.seconds_engine = round(engine_seconds, 2)
+        logger.info(
+            "Calcul : lectures de l'historique %.1f s (%d faites, %d reprises), moteur %.1f s",
+            reader.seconds,
+            reader.reads,
+            reader.reused,
+            engine_seconds,
+        )
+        return report
 
     try:
         began = time.perf_counter()
@@ -815,6 +841,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         )
         data_t = overnight.with_carried(data_t, overnight.carried_from(merged_plan))
         result_t = await asyncio.to_thread(plan_day, from_input(data_t), objective)
+        engine_seconds += result_t.seconds
         state_t = plan_state(data_t, result_t, {"derniere_execution": execution})
         state_t["texte_recommandation"] = recommendation(state_t)
         if best is not None:
@@ -828,13 +855,13 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         found = ctx.impossible(exc, today)
         logger.warning("Prévision de demain impossible : %s (%s)", exc, found)
         report.impossible.append(found)
-        return report
+        return measured()
     except Exception as exc:
         if isinstance(exc, NoPlanError):
             ctx.capture_no_plan(exc)
         logger.exception("Prévision de demain impossible")
         report.errors.append(f"demain : {type(exc).__name__}: {exc}")
-        return report
+        return measured()
 
     try:
         began = time.perf_counter()
@@ -875,10 +902,11 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         )
         report.seconds_horizon = round(time.perf_counter() - began, 2)
         report.horizon_days = len(days)
+        engine_seconds += sum(r.seconds for _, r in horizon.days[1:])
     except Exception as exc:
         logger.exception("Horizon impossible")
         report.errors.append(f"horizon : {type(exc).__name__}: {exc}")
-    return report
+    return measured()
 
 
 def stored_plan(database: sqlite3.Connection, kind: str) -> dict[str, Any] | None:

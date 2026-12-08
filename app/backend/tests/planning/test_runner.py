@@ -2,17 +2,21 @@
 
 import asyncio
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from tests.planning.test_assemble import MODEL, TODAY, Reader, client, local
 from tests.planning.test_journal import raw_cycle
-from wattslot.aggregation import HOUR, QUARTER
-from wattslot.planning import choices, run_log
+from wattslot.aggregation import HOUR, QUARTER, Aggregate
+from wattslot.planning import choices, past, run_log
+from wattslot.planning.past import RunReader
 from wattslot.planning.plan import Plan
 from wattslot.planning.runner import (
     Context,
+    RunReport,
     frozen_cycles,
     past_pool,
     planned_reasons,
@@ -20,7 +24,7 @@ from wattslot.planning.runner import (
     run,
 )
 from wattslot.planning.sources import PlanningSettings
-from wattslot.planning.store import PlanStore, dumps, loads
+from wattslot.planning.store import PlanStore, StoredPlan, dumps, loads
 from wattslot.storage.database import open_database
 from wattslot.storage.raw import RawStores
 
@@ -355,3 +359,68 @@ def test_planning_routes_without_home_assistant(tmp_path: Path) -> None:
         assert api.post("/api/planning/actual").status_code == 503
         assert api.get("/api/planning/plan").status_code == 404
         assert api.get("/api/planning/plan?view=autre").status_code == 422
+
+
+def test_a_run_reads_each_window_once_and_plans_as_before(tmp_path: Path) -> None:
+    """Lectures gardées le temps d'un calcul (``past.RunReader``) : chaque fenêtre de
+    l'historique n'est lue qu'une fois, et les plans sont ceux d'un calcul qui relit tout."""
+
+    class CountingReader(Reader):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls: list[tuple[str, str, datetime, datetime]] = []
+
+        def read(
+            self, entity_id: str, period: str, start: datetime, end: datetime
+        ) -> list[Aggregate]:
+            self.calls.append((entity_id, period, start, end))
+            return super().read(entity_id, period, start, end)
+
+    def computed(folder: Path, kept: bool) -> tuple[RunReport, dict[str, object], CountingReader]:
+        reader = CountingReader()
+        reader.data = reader_with_history().data
+        folder.mkdir()
+        ctx = context(folder, reader)
+        with pytest.MonkeyPatch.context() as patch:
+            if not kept:
+                patch.setattr(past, "RunReader", WithoutMemory)
+            report = asyncio.run(run(ctx, local(TODAY, 9, 20), manual=True))
+        store = PlanStore(ctx.database)
+        plans = {kind: comparable(store.load(kind)) for kind in ("today", "tomorrow", "horizon")}
+        return report, plans, reader
+
+    report, plans, reader = computed(tmp_path / "kept", kept=True)
+    before, plans_before, reader_before = computed(tmp_path / "read", kept=False)
+
+    assert report.errors == [] and report.horizon_days == 5
+    assert plans == plans_before
+    assert len(reader.calls) == len(set(reader.calls)) < len(reader_before.calls)
+    assert report.reads == len(reader.calls) and report.reads_reused
+    assert report.seconds_reading is not None and report.seconds_engine is not None
+    assert before.reads_reused == 0
+
+
+class WithoutMemory(RunReader):
+    """``RunReader`` qui relit tout, comme avant : le témoin de la comparaison."""
+
+    def read(self, entity_id: str, period: str, start: datetime, end: datetime) -> list[Aggregate]:
+        self.reads += 1
+        return self._reader.read(entity_id, period, start, end)
+
+
+def comparable(plan: StoredPlan | None) -> object:
+    """Contenu d'un plan sans ce qui change d'un calcul à l'autre à plan égal (durées,
+    heure de génération)."""
+
+    def without_durations(value: object) -> object:
+        if isinstance(value, dict):
+            return {
+                k: without_durations(v)
+                for k, v in value.items()
+                if k not in ("duree_calcul_s", "duree_s", "generated_at")
+            }
+        if isinstance(value, list):
+            return [without_durations(v) for v in value]
+        return value
+
+    return without_durations(plan.content) if plan is not None else None
