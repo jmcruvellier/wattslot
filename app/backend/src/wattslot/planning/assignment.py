@@ -27,6 +27,16 @@ aujourd'hui et sa date limite :
 
 Un sèche-linge qui dépend d'un lave-linge en attente lui est lié : le couple est évalué
 ensemble et affecté au même jour. Le surplus est celui du jour avant la batterie, comme en v1.
+
+**Selon l'objectif** (``weights``, lot 1 de l'issue 427) : chaque jour candidat est noté comme
+le moteur notera son plan, avec les mêmes poids par heure (``engine.hourly_terms``) — en coût,
+les heures creuses de ce soir et la couleur Tempo de demain comptent, là où la couverture
+solaire les ignorait. Note d'un départ : l'énergie tirée du réseau pondérée par le poids d'un kWh
+soutiré, moins le surplus absorbé pondéré par celui d'un kWh injecté ; le soleil prévu des jours
+suivants n'y compte qu'en partie (``SOLAR_TRUST``) : une vaisselle ne quitte pas les heures
+creuses sûres de ce soir pour un soleil incertain. Pénalité de retard et marge de stabilité
+gardent leur sens, ramenées au poids moyen d'un kWh aujourd'hui fois l'énergie du cycle. Sans
+``weights`` : la couverture solaire seule, comme la v1 (oracle des tests).
 """
 
 import math
@@ -46,10 +56,30 @@ DAY_PENALTY = 0.25
 STABILITY_MARGIN = 0.10
 MAX_DELAY_DAYS = 2
 
+# Part du surplus prévu comptée selon le jour : aujourd'hui, demain, puis au-delà.
+SOLAR_TRUST = (1.0, 0.8)
+SOLAR_TRUST_LATER = 0.7
+
 Surplus = Mapping[int, float]  # kWh de surplus par heure (heures sans donnée absentes)
 Cycle = tuple[int, float]  # (durée du créneau en minutes, puissance en kW)
 # Créneau [début, fin) en minutes interdit par une contrainte stricte de l'équipement ?
 Blocked = Callable[[int, int], bool]
+# Note d'un départ (début, durée en minutes, puissance en kW), à maximiser.
+Score = Callable[[int, int, float], tuple[float, ...]]
+
+
+@dataclass(frozen=True)
+class DayWeights:
+    """Poids d'un kWh soutiré (``imported``) et d'un kWh injecté (``exported``) à chaque heure
+    d'un jour candidat, selon l'objectif (``engine.hourly_terms``)."""
+
+    imported: Mapping[int, float]
+    exported: Mapping[int, float]
+
+
+def solar_trust(offset: int) -> float:
+    """Part du surplus prévu comptée ``offset`` jours après aujourd'hui."""
+    return SOLAR_TRUST[offset] if offset < len(SOLAR_TRUST) else SOLAR_TRUST_LATER
 
 
 def hard_blocked(
@@ -106,23 +136,52 @@ def slot_score(
     return absorbed, raw
 
 
+def slot_cost(
+    start_min: int,
+    duration_min: int,
+    surplus: Surplus,
+    power_kw: float,
+    weights: DayWeights,
+    trust: float = 1.0,
+) -> float:
+    """Note d'un départ selon l'objectif (plus bas : meilleur) : par heure du créneau, l'énergie
+    tirée du réseau fois le poids d'un kWh soutiré, moins le surplus absorbé (compté à
+    ``trust``) fois celui d'un kWh injecté — l'injection qu'il évite. En coût : ce que le cycle
+    coûte, revente perdue comprise."""
+    end_min = start_min + duration_min
+    total = 0.0
+    for hour in range(start_min // 60, math.ceil(end_min / 60)):
+        part = (min(end_min, (hour + 1) * 60) - max(start_min, hour * 60)) / 60
+        absorbed = part * min(surplus.get(hour, 0.0), power_kw) * trust
+        drawn = part * power_kw - absorbed
+        imported, exported = weights.imported.get(hour, 0.0), weights.exported.get(hour, 0.0)
+        total += drawn * imported - absorbed * exported
+    return total
+
+
 def best_start(
     duration_min: int,
     surplus: Surplus,
     earliest_min: int,
     power_kw: float,
     blocked: Blocked | None = None,
+    score_of: Score | None = None,
 ) -> int | None:
     """Départ qui absorbe le plus de surplus (au plus tôt, puis chaque heure pile), ou None
-    si le cycle ne tient plus dans la journée ou si ``blocked`` interdit tous les départs."""
+    si le cycle ne tient plus dans la journée ou si ``blocked`` interdit tous les départs ;
+    ``score_of`` : une autre note à maximiser (selon l'objectif)."""
     best: int | None = None
-    best_score: tuple[float, float] | None = None
+    best_score: tuple[float, ...] | None = None
     for start in _starts(earliest_min):
         if start + duration_min > DAY_MIN:
             break
         if blocked is not None and blocked(start, start + duration_min):
             continue
-        score = slot_score(start, duration_min, surplus, power_kw)
+        score = (
+            score_of(start, duration_min, power_kw)
+            if score_of is not None
+            else slot_score(start, duration_min, surplus, power_kw)
+        )
         if best_score is None or score > best_score:
             best, best_score = start, score
     return best
@@ -136,10 +195,18 @@ def best_start_with_next(
     earliest_min: int,
     blocked: Blocked | None = None,
     following_blocked: Blocked | None = None,
+    score_of: Score | None = None,
 ) -> int | None:
     """Départ d'une tâche choisi avec celui de la suivante (qui démarre dès sa fin au plus
-    tôt) ; repli sur la tâche seule si aucun couple ne tient."""
+    tôt) ; repli sur la tâche seule si aucun couple ne tient. ``score_of`` : comme
+    ``best_start``."""
     following_min, following_kw = following
+
+    def scored(start: int, duration: int, power: float) -> tuple[float, ...]:
+        if score_of is not None:
+            return score_of(start, duration, power)
+        return slot_score(start, duration, surplus, power)
+
     best: int | None = None
     best_score: tuple[float, ...] | None = None
     for start in _starts(earliest_min):
@@ -148,19 +215,19 @@ def best_start_with_next(
         if blocked is not None and blocked(start, start + duration_min):
             continue
         next_start = best_start(
-            following_min, surplus, start + duration_min, following_kw, following_blocked
+            following_min, surplus, start + duration_min, following_kw, following_blocked, score_of
         )
         if next_start is None:
             if following_blocked is None:
                 break  # la suivante ne tient plus dans la journée, ni après un départ plus tardif
             continue  # écartée par ses contraintes : un départ plus tardif peut lui convenir
-        first = slot_score(start, duration_min, surplus, power_kw)
-        second = slot_score(next_start, following_min, surplus, following_kw)
+        first = scored(start, duration_min, power_kw)
+        second = scored(next_start, following_min, following_kw)
         score = tuple(x + y for x, y in zip(first, second, strict=True))
         if best_score is None or score > best_score:
             best_score, best = score, start
     if best is None:
-        return best_start(duration_min, surplus, earliest_min, power_kw, blocked)
+        return best_start(duration_min, surplus, earliest_min, power_kw, blocked, score_of)
     return best
 
 
@@ -204,6 +271,50 @@ def coverage(
         absorbed = slot_score(start, duration, surplus, power)[0]
         energy = power * duration / 60
     return min(1.0, absorbed / energy) if energy > 0 else None
+
+
+def day_cost(
+    surplus: Surplus,
+    cycles: Sequence[Cycle],
+    earliest_min: int,
+    weights: DayWeights,
+    trust: float = 1.0,
+    blocked: Sequence[Blocked | None] = (),
+) -> float | None:
+    """Note du jour selon l'objectif (plus bas : meilleur) : celle des meilleurs départs des
+    cycles (un seul, ou un couple), comme ``coverage`` ; None s'ils ne tiennent pas."""
+
+    def cost(start: int, duration: int, power: float) -> float:
+        return slot_cost(start, duration, surplus, power, weights, trust)
+
+    def score_of(start: int, duration: int, power: float) -> tuple[float, ...]:
+        return (-cost(start, duration, power),)
+
+    (duration, power), *following = cycles
+    first_blocked = blocked[0] if blocked else None
+    if following:
+        next_duration, next_power = following[0]
+        next_blocked = blocked[1] if len(blocked) > 1 else None
+        start = best_start_with_next(
+            duration,
+            power,
+            (next_duration, next_power),
+            surplus,
+            earliest_min,
+            first_blocked,
+            next_blocked,
+            score_of,
+        )
+        if start is None:
+            return None
+        next_start = best_start(
+            next_duration, surplus, start + duration, next_power, next_blocked, score_of
+        )
+        if next_start is None:
+            return None
+        return cost(start, duration, power) + cost(next_start, next_duration, next_power)
+    start = best_start(duration, surplus, earliest_min, power, first_blocked, score_of)
+    return None if start is None else cost(start, duration, power)
 
 
 def _groups(tasks: Sequence[TaskRequest]) -> list[list[TaskRequest]]:
@@ -255,6 +366,8 @@ def decide(
     pinned: Mapping[str, date] | None = None,
     launched: set[str] | None = None,
     constraints: Mapping[str, Sequence[TimeConstraint]] | None = None,
+    weights: Mapping[date, DayWeights] | None = None,
+    in_money: bool = False,
 ) -> tuple[dict[str, Assignment], list[dict[str, Any]]]:
     """(affectations par uid, avertissements de report).
 
@@ -266,7 +379,11 @@ def decide(
     verrouillée que si elle-même est lancée, pas une autre du même équipement ; celle qui en
     suit une autre, sans tâche en attente à suivre, reste verrouillée par ``locked`` ;
     ``constraints`` : contraintes horaires par nom de tâche — un jour où les strictes ne
-    laissent aucun départ n'est pas candidat.
+    laissent aucun départ n'est pas candidat ;
+    ``weights`` : poids par heure de chaque jour selon l'objectif — les jours sont alors notés
+    comme le moteur notera leur plan (un jour sans poids n'est pas candidat), sinon sur la
+    couverture solaire comme la v1 ; ``in_money`` : ces notes sont des coûts (objectif coût),
+    l'avertissement de report les cite.
     """
     assignments: dict[str, Assignment] = {}
     reports: list[dict[str, Any]] = []
@@ -298,9 +415,21 @@ def decide(
             )
             for d in candidates
         }
-        scores = {
-            d: c - DAY_PENALTY * (d - today).days for d, c in coverages.items() if c is not None
-        }
+        margin = STABILITY_MARGIN
+        costs: dict[date, float] = {}
+        if weights is None:
+            scores = {
+                d: c - DAY_PENALTY * (d - today).days for d, c in coverages.items() if c is not None
+            }
+        else:
+            costs = _costs(
+                group_cycles, group_blocked, surplus_by_day, weights, candidates, today, first_hour
+            )
+            # Pénalité et marge au poids moyen d'un kWh aujourd'hui (ou du premier jour noté),
+            # fois l'énergie du cycle : « un quart du cycle au prix moyen par jour de retard ».
+            unit = _unit(group_cycles, weights, today, sorted(costs))
+            scores = {d: -(c + DAY_PENALTY * unit * (d - today).days) for d, c in costs.items()}
+            margin = STABILITY_MARGIN * unit
         keys = {task_key(t.name) for t in group}
         is_locked = any(
             (t.uid in launched if launched is not None else task_key(t.name) in locked)
@@ -319,11 +448,7 @@ def decide(
             day = max(scores, key=lambda d: (scores[d], -d.toordinal()))
             previous = memory.get(group[0].uid or "")
             before = previous.day if previous is not None else None
-            if (
-                before in scores
-                and before != day
-                and scores[day] < scores[before] + STABILITY_MARGIN
-            ):
+            if before in scores and before != day and scores[day] < scores[before] + margin:
                 day = before
         for t in group:
             assignments[t.uid or ""] = Assignment(
@@ -334,8 +459,72 @@ def decide(
                 coverage_today=coverages.get(today),
             )
             if day > today:
-                reports.append(_report(t.name, day, coverages.get(day), coverages.get(today)))
+                if in_money and day in costs and today in costs:
+                    # Coût du groupe, cité pour la première tâche seulement : un couple
+                    # lave-linge et sèche-linge coûte ensemble.
+                    reports.append(
+                        _report_cost(t.name, day, costs[day], costs[today])
+                        if t is group[0]
+                        else _report(t.name, day, coverages.get(day), coverages.get(today))
+                    )
+                else:
+                    reports.append(_report(t.name, day, coverages.get(day), coverages.get(today)))
     return assignments, reports
+
+
+def _costs(
+    group_cycles: Sequence[Cycle],
+    group_blocked: Sequence[Blocked | None],
+    surplus_by_day: Mapping[date, Surplus],
+    weights: Mapping[date, DayWeights],
+    candidates: Sequence[date],
+    today: date,
+    first_hour: int,
+) -> dict[date, float]:
+    """Note de chaque jour candidat qui a ses poids et où les cycles tiennent."""
+    found: dict[date, float] = {}
+    for d in candidates:
+        if d not in weights:
+            continue
+        cost = day_cost(
+            surplus_by_day[d],
+            group_cycles,
+            first_hour * 60 if d == today else 0,
+            weights[d],
+            solar_trust((d - today).days),
+            group_blocked,
+        )
+        if cost is not None:
+            found[d] = cost
+    return found
+
+
+def _unit(
+    group_cycles: Sequence[Cycle],
+    weights: Mapping[date, DayWeights],
+    today: date,
+    noted: Sequence[date],
+) -> float:
+    """Énergie des cycles fois le poids moyen d'un kWh soutiré aujourd'hui (à défaut, le
+    premier jour noté) : l'unité de la pénalité de retard et de la marge de stabilité."""
+    energy = sum(power * duration / 60 for duration, power in group_cycles)
+    day = today if today in weights else (noted[0] if noted else None)
+    if day is None:
+        return 0.0
+    imported = weights[day].imported
+    return energy * (sum(imported.values()) / len(imported) if imported else 0.0)
+
+
+def _report_cost(task: str, day: date, cost_day: float, cost_today: float) -> dict[str, Any]:
+    return {
+        "code": "tache_reportee_cout",
+        "params": {
+            "equipement": task,
+            "jour": day.isoformat(),
+            "cout_jour": round(cost_day, 2),
+            "cout_auj": round(cost_today, 2),
+        },
+    }
 
 
 def _report(

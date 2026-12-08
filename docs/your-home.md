@@ -32,7 +32,7 @@ Other cycle rules:
 
 - **Starts after the end of** another device: the dryer after the washing machine, the same day.
   - **At the latest** so many hours after it ends: so that wet laundry does not wait. The calculation keeps the two cycles close; if the limit cannot be kept, the device is placed as close as it can be and a warning of the plan says so. Empty: no limit.
-- **May be postponed by** N days at most (2 by default): a waiting cycle can move to a sunnier day.
+- **May be postponed by** N days at most (2 by default): a waiting cycle can move to a better day for your objective. With the *lowest cost*, the plan compares what the cycle would cost each day: tonight's off-peak hours, tomorrow's sun (counted at 80%, 70% beyond, since a forecast can be wrong), the colour of the day once it is published (before that, the average of the colours). A postponed cycle says how much it should cost that day, compared with today.
 
 ## Time constraints
 

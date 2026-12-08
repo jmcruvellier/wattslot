@@ -12,6 +12,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from wattslot import currency
 from wattslot.languages import DEFAULT, language_of, number
 from wattslot.time_constraints import labels_in
 
@@ -99,6 +100,9 @@ def _param(name: str, value: Any, lang: str) -> str:
     # le 02/12/2026).
     if name.startswith("heure") and name != "heures":
         return hour(int(value), lang)
+    # Montant dans la devise de la maison (« 0,31 € ») : coût d'un report (``tache_reportee_cout``).
+    if name.startswith("cout"):
+        return currency.amount(float(value), lang)
     if name.startswith("kwh") or name == "limite":
         return number(float(value), lang, 0 if abs(float(value)) >= 100 else 1)
     return str(value)
