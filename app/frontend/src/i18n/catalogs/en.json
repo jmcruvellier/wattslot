@@ -511,7 +511,7 @@
     "latest": "At the latest on",
     "finish_before": "Finished before",
     "finish_none": "no time limit",
-    "finish_hint": "The cycle will finish before {hour} on the day it runs; if no time slot allows it, the plan still schedules it and says so.",
+    "finish_hint": "The cycle will finish before {hour}: on the chosen date, or without a date on the day it runs; if no time slot allows it, the plan still schedules it and says so.",
     "waiting_finish": "Its time limit: before {hour}. “Change the date” replaces it with the one chosen here.",
     "ask": "Request",
     "hint": "No date: as soon as the sun allows. The same appliance can be requested several times: each request is one cycle, placed after the previous one.",

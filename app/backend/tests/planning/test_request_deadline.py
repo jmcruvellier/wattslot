@@ -169,6 +169,66 @@ def test_an_evening_request_to_finish_before_noon_goes_to_tomorrow() -> None:
     assert [r["params"]["equipement"] for r in reports] == ["Lave-vaisselle"]
 
 
+def test_a_dated_request_may_run_tonight_its_finish_hour_counts_on_its_date() -> None:
+    """Issue 427 : demandée à 20 h, « au plus tard demain, terminé avant 19 h ». L'heure limite
+    ne vaut que demain : ce soir reste candidat, et l'emporte à coût égal (pénalité de retard).
+    Sans date, la même heure limite vaut aujourd'hui et la renvoie à demain."""
+    dated = replace(dishwasher(19), latest=TOMORROW)
+    undated = dishwasher(19)
+
+    tonight, reports = decide([dated], DULL, TODAY, 20, CYCLES, {}, set())
+    later, _ = decide([undated], DULL, TODAY, 20, CYCLES, {}, set())
+
+    assert tonight["app-1"].day == TODAY and reports == []
+    assert later["app-1"].day == TOMORROW
+    assert dated.finish_on(TODAY) is None and dated.finish_on(TOMORROW) == 19
+    assert undated.finish_on(TODAY) == 19
+
+
+def test_a_dated_request_is_a_candidate_until_its_date_only() -> None:
+    """Datée d'après-demain : candidate jusqu'à cette date, même sans tolérance de report ; un
+    soleil après sa date ne compte pas."""
+    sunny = {h: 2.0 for h in range(10, 16)}
+    after = TOMORROW + timedelta(days=1)
+    surplus = {TODAY: {}, TOMORROW: {}, after: sunny, after + timedelta(days=1): sunny}
+    request = replace(dishwasher(None), latest=after)
+
+    found, _ = decide([request], surplus, TODAY, 8, CYCLES, {}, set(), delays={"Lave-vaisselle": 0})
+    early, _ = decide([replace(request, latest=TOMORROW)], surplus, TODAY, 8, CYCLES, {}, set())
+
+    assert found["app-1"].day == after
+    assert early["app-1"].day == TODAY  # après-demain est hors de sa date
+
+
+def test_the_engine_keeps_the_finish_hour_for_the_date_only() -> None:
+    """Placée un jour d'avant sa date, la demande n'a pas d'heure limite dans le calcul."""
+    data = state()
+    request = TaskRequest(
+        name=HEATER, uid="app-9", on_demand=True, finish_hour=12, latest=data.day + timedelta(1)
+    )
+
+    def finish(latest: date) -> list[int | None]:
+        task = replace(request, latest=latest)
+        problem = from_input(replace(data, due_tasks=(), waiting_tasks=(task,)))
+        return [t.finish_min for t in problem.tasks if t.uid == "app-9"]
+
+    assert finish(data.day + timedelta(days=1)) == [None]
+    assert finish(data.day) == [720]
+
+
+def test_a_dated_request_says_the_day_the_plan_chose(tmp_path: Path) -> None:
+    """« Mes demandes » : une demande datée tourne le jour choisi (ce soir), plus à sa date."""
+    database = open_database(tmp_path)
+    asked = user_requests.ask(database, "washer", TOMORROW, CREATED)
+    requests = user_requests.recent(database, CREATED)
+
+    chosen = user_requests.with_days(requests, {f"app-{asked.id}": TODAY}, TODAY)
+    unplaced = user_requests.with_days(requests, {}, TODAY)
+
+    assert chosen[0].planned_day == TODAY
+    assert unplaced[0].planned_day == TOMORROW
+
+
 def test_a_finish_hour_no_day_can_meet_keeps_the_request_today() -> None:
     """Cycle de 2 h à finir avant 1 h : aucun jour ne convient, la tâche reste sur aujourd'hui,
     où le calcul la place au mieux et signale le dépassement."""

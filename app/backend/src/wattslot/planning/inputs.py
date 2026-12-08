@@ -36,8 +36,20 @@ class TaskRequest:
     rank: int | None = None
     asked_at: datetime | None = None  # demande de l'application : moment où elle a été faite
     # Demande de l'application : cycle à terminer avant cette heure (1 à 24) le jour où il
-    # tourne ; souple (``problem.Task.finish_min``).
+    # tourne — le jour ``latest`` seulement pour une demande datée ; souple
+    # (``problem.Task.finish_min``).
     finish_hour: int | None = None
+    # Demande datée de l'application : au plus tard ce jour. Elle est en attente et peut tourner
+    # d'aujourd'hui à ce jour (``assignment.decide``) ; elle ne tournait que ce jour-là (lot 2 de
+    # l'issue 427).
+    latest: date | None = None
+
+    def finish_on(self, day: date) -> int | None:
+        """Heure limite le jour ``day`` : celle de la demande, sauf un jour d'avant sa date
+        (demandée le soir pour demain avant 19 h, elle peut tourner ce soir après 19 h)."""
+        if self.latest is not None and day < self.latest:
+            return None
+        return self.finish_hour
 
     @property
     def ident(self) -> str:

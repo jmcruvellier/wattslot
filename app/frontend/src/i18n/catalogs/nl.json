@@ -511,7 +511,7 @@
     "latest": "Uiterlijk op",
     "finish_before": "Klaar vóór",
     "finish_none": "zonder tijdslimiet",
-    "finish_hint": "De cyclus is klaar vóór {hour} op de dag dat hij draait; als geen tijdvak dat toelaat, plant het plan hem toch in en meldt het dat.",
+    "finish_hint": "De cyclus is klaar vóór {hour}: op de gekozen datum, of zonder datum op de dag dat hij draait; als geen tijdvak dat toelaat, plant het plan hem toch in en meldt het dat.",
     "waiting_finish": "De tijdslimiet: vóór {hour}. ‘Datum wijzigen’ vervangt die door de hier gekozen limiet.",
     "ask": "Aanvragen",
     "hint": "Zonder datum: zodra de zon het toelaat. Hetzelfde apparaat kan meerdere keren worden aangevraagd: elk verzoek is één cyclus, gepland na de vorige.",

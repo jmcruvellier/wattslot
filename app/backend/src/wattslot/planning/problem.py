@@ -42,7 +42,7 @@ from wattslot.planning.cycles import (
     realign,
     remaining_hourly,
 )
-from wattslot.planning.inputs import Battery, FrozenCycle, PlanningInput, Runtime
+from wattslot.planning.inputs import Battery, FrozenCycle, PlanningInput, Runtime, TaskRequest
 from wattslot.planning.occurrences import Wanted, attribute, numbered, paired, today_tasks
 from wattslot.planning.plan import Reason
 from wattslot.planning.reference import REFERENCE, Reference, cycle_key, task_key
@@ -885,9 +885,7 @@ def from_input(data: PlanningInput, reference: Reference = REFERENCE) -> Problem
                     uid=request.uid,
                     within_min=data.after_max_min.get(request.name) if parent is not None else None,
                     after_label=parent[0] if parent is not None else None,
-                    finish_min=request.finish_hour * 60
-                    if request.finish_hour is not None
-                    else None,
+                    finish_min=_finish_min(request, day),
                 )
             )
     # Un équipement ne fait qu'un cycle à la fois : pas avant la fin de ses cycles déjà fixés.
@@ -1008,6 +1006,13 @@ def from_input(data: PlanningInput, reference: Reference = REFERENCE) -> Problem
         if data.three_phase
         else {},
     )
+
+
+def _finish_min(request: TaskRequest, day: date) -> int | None:
+    """Heure limite d'une tâche le jour ``day``, en minutes : celle de la demande, sauf un jour
+    d'avant sa date pour une demande datée (``TaskRequest.finish_on``)."""
+    finish = request.finish_on(day)
+    return finish * 60 if finish is not None else None
 
 
 def _overnight(

@@ -511,7 +511,7 @@
     "latest": "Como muy tarde el",
     "finish_before": "Terminado antes de las",
     "finish_none": "sin hora límite",
-    "finish_hint": "El ciclo terminará antes de las {hour} el día en que funcione; si ninguna franja lo permite, el plan lo coloca igualmente y lo indica.",
+    "finish_hint": "El ciclo terminará antes de las {hour}: en la fecha elegida o, sin fecha, el día en que funcione; si ninguna franja lo permite, el plan lo coloca igualmente y lo indica.",
     "waiting_finish": "Su hora límite: antes de las {hour}. «Cambiar la fecha» la sustituye por la elegida aquí.",
     "ask": "Pedir",
     "hint": "Sin fecha: en cuanto el sol lo permita. Un mismo aparato puede pedirse varias veces: cada petición es un ciclo, colocado después del anterior.",

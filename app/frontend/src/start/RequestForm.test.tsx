@@ -99,7 +99,7 @@ describe("RequestForm", () => {
     renderForm();
 
     await user.selectOptions(await screen.findByLabelText("Terminé avant"), "12");
-    expect(screen.getByText(/Le cycle finira avant 12h, le jour où il tourne/)).toBeInTheDocument();
+    expect(screen.getByText(/Le cycle finira avant 12h : à la date choisie/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Demander" }));
 
     expect(posted).toEqual([{ device: "washer", latest: null, finish_hour: 12 }]);

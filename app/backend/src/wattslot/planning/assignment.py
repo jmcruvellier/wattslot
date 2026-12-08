@@ -23,7 +23,10 @@ aujourd'hui et sa date limite :
   restait sur aujourd'hui, où le calcul ne pouvait plus la placer (issue 273) ;
 - **heure limite** d'une demande (``TaskRequest.finish_hour``) : comptée ici comme une
   contrainte stricte, pour choisir un jour où elle tient ; si aucun ne convient, la tâche
-  reste sur aujourd'hui, où le calcul la place au mieux et signale le dépassement.
+  reste sur aujourd'hui, où le calcul la place au mieux et signale le dépassement ;
+- **demande datée** (``TaskRequest.latest``, lot 2 de l'issue 427) : candidate d'aujourd'hui à
+  sa date, sans tolérance de report ; son heure limite ne vaut que le jour de sa date
+  (``finish_on``) — demandée le soir pour demain avant 19 h, elle peut tourner ce soir.
 
 Un sèche-linge qui dépend d'un lave-linge en attente lui est lié : le couple est évalué
 ensemble et affecté au même jour. Le surplus est celui du jour avant la batterie, comme en v1.
@@ -391,27 +394,36 @@ def decide(
         if any(t.name not in cycles for t in group):
             continue  # profil indisponible : le calcul l'avertit déjà
         group_cycles: list[Cycle] = []
-        group_blocked: list[Blocked | None] = []
         for t in group:
             energy, cycle_min = cycles[t.name]
             duration = slot_minutes(cycle_min, reference)
             group_cycles.append((duration, energy * 60 / duration))
-            group_blocked.append(
+
+        def blocked_on(day: date, group: list[TaskRequest] = group) -> list[Blocked | None]:
+            # Heure limite d'une demande datée : le jour de sa date seulement (``finish_on``).
+            return [
                 hard_blocked(
                     (constraints or {}).get(t.name, ()),
-                    t.finish_hour * 60 if t.finish_hour is not None else None,
+                    finish * 60 if (finish := t.finish_on(day)) is not None else None,
                 )
-            )
+                for t in group
+            ]
+
         ref = min(reference_day(t, memory, today) for t in group)
-        delay = min((delays or {}).get(t.name, MAX_DELAY_DAYS) for t in group)
-        limit = max(today, ref + timedelta(days=delay))
+        dated = [t.latest for t in group if t.latest is not None]
+        if dated:
+            # Demande datée : d'aujourd'hui à sa date, sans tolérance de report.
+            limit = max(today, min(dated))
+        else:
+            delay = min((delays or {}).get(t.name, MAX_DELAY_DAYS) for t in group)
+            limit = max(today, ref + timedelta(days=delay))
         candidates = sorted(d for d in surplus_by_day if today <= d <= limit)
         coverages = {
             d: coverage(
                 surplus_by_day[d],
                 group_cycles,
                 first_hour * 60 if d == today else 0,
-                group_blocked,
+                blocked_on(d),
             )
             for d in candidates
         }
@@ -423,7 +435,7 @@ def decide(
             }
         else:
             costs = _costs(
-                group_cycles, group_blocked, surplus_by_day, weights, candidates, today, first_hour
+                group_cycles, blocked_on, surplus_by_day, weights, candidates, today, first_hour
             )
             # Pénalité et marge au poids moyen d'un kWh aujourd'hui (ou du premier jour noté),
             # fois l'énergie du cycle : « un quart du cycle au prix moyen par jour de retard ».
@@ -474,7 +486,7 @@ def decide(
 
 def _costs(
     group_cycles: Sequence[Cycle],
-    group_blocked: Sequence[Blocked | None],
+    blocked_on: Callable[[date], Sequence[Blocked | None]],
     surplus_by_day: Mapping[date, Surplus],
     weights: Mapping[date, DayWeights],
     candidates: Sequence[date],
@@ -492,7 +504,7 @@ def _costs(
             first_hour * 60 if d == today else 0,
             weights[d],
             solar_trust((d - today).days),
-            group_blocked,
+            blocked_on(d),
         )
         if cost is not None:
             found[d] = cost

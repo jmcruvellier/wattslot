@@ -105,19 +105,18 @@ def with_days(
     requests: Sequence[UserRequest], assigned: Mapping[str, date | None], today: date
 ) -> list[UserRequest]:
     """Demandes ouvertes complétées du jour où elles tournent : le jour du lancement constaté ;
-    sinon, pour une demande datée, celui de son échéance (aujourd'hui si elle est passée : le
-    calcul ne place une tâche datée que ce jour-là, voir ``tasks``) ; pour une demande sans
-    date, le jour que le calcul lui a affecté (``assigned`` : uid de la tâche → jour), aucun
-    tant qu'il ne l'a pas placée. « Mes demandes » liste sous chaque jour celles de ce jour."""
+    sinon le jour que le calcul lui a affecté (``assigned`` : uid de la tâche → jour) — pour une
+    demande datée, d'aujourd'hui à sa date (``tasks``) ; à défaut, sa date (aujourd'hui si elle
+    est passée) pour une demande datée, aucun pour une demande sans date tant que le calcul ne
+    l'a pas placée. « Mes demandes » liste sous chaque jour celles de ce jour."""
     found = []
     for request in requests:
         if request.status == Status.OPEN:
+            day: date | None = assigned.get(f"{UID_PREFIX}{request.id}")
             if request.launched_on is not None:
-                day: date | None = request.launched_on
-            elif request.latest is not None:
+                day = request.launched_on
+            elif day is None and request.latest is not None:
                 day = max(request.latest, today)
-            else:
-                day = assigned.get(f"{UID_PREFIX}{request.id}")
             request = request.model_copy(update={"planned_day": day})
         found.append(request)
     return found
@@ -300,7 +299,12 @@ def tasks(
     zone_today: date,
 ) -> tuple[list[TaskRequest], list[TaskRequest]]:
     """(tâches datées, tâches en attente) des demandes ouvertes, au format des tâches « à la
-    demande » de HA ; une demande dont l'équipement est déjà demandé par HA est ignorée."""
+    demande » de HA ; une demande dont l'équipement est déjà demandé par HA est ignorée.
+
+    Toutes sont en attente : une demande datée l'est jusqu'à sa date (``TaskRequest.latest``),
+    et le choix du jour la place d'aujourd'hui à cette date. Elle était une tâche datée, placée
+    le jour de sa date seulement : « au plus tard demain » demandé le soir ne pouvait pas
+    tourner ce soir (lot 2 de l'issue 427). La première liste reste vide."""
     by_key = {a.key: a for a in candidates}
     from_ha = {task_key(t.name) for t in ha_tasks}
     due: list[TaskRequest] = []
@@ -309,22 +313,21 @@ def tasks(
         appliance = by_key.get(request.device)
         if appliance is None or task_key(appliance.name) in from_ha:
             continue
-        # Échéance passée sans lancement : dès aujourd'hui. Le calcul ne place une tâche datée
-        # que le jour de son échéance ; la demande restait sinon ouverte sans plus jamais
-        # être planifiée, et le formulaire la disait « en attente » (constaté le 19/11/2026).
-        due_day = request.latest
-        if due_day is not None and due_day < zone_today:
-            due_day = zone_today
+        # Date passée sans lancement : dès aujourd'hui (la demande restait sinon ouverte sans
+        # plus jamais être planifiée, constaté le 19/11/2026).
+        latest = request.latest
+        if latest is not None and latest < zone_today:
+            latest = zone_today
         task = TaskRequest(
             name=appliance.name,
             uid=f"{UID_PREFIX}{request.id}",
-            due=due_day,
             on_demand=True,
             needed_since=min(request.created_at.date(), zone_today),
             asked_at=request.created_at,
             finish_hour=request.finish_hour,
+            latest=latest,
         )
-        (due if request.latest is not None else waiting).append(task)
+        waiting.append(task)
     return due, waiting
 
 
