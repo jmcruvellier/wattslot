@@ -543,6 +543,13 @@
     "state_cancelled": "abgebrochen",
     "state_finish": "fertig vor {hour}",
     "not_computed": "noch nicht berechnet",
+    "later": "Später",
+    "later_list": "Anfragen für die folgenden Tage",
+    "tomorrow": "morgen",
+    "around": "gegen {time}",
+    "asked_today": "heute angefragt",
+    "asked_yesterday": "gestern angefragt",
+    "asked_on": "angefragt {day}",
     "edit": "Ändern",
     "edit_title": "Anfrage ändern"
   },

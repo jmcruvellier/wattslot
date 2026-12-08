@@ -8,7 +8,10 @@
 // lancées (`planned_day`, donné par le serveur) ; sous Aujourd'hui (`today`), aussi celles qu'il
 // n'a encore placées nulle part. Sans `day` (Semaine), toutes, avec leur jour prévu. Sous un
 // jour à venir (`future` : Demain, J+2…, Semaine), rien ne peut avoir été lancé ni fait : seul
-// « Annuler » reste. Une nouvelle demande passe par
+// « Annuler » reste. Sous Aujourd'hui, une section « Plus tard » garde les demandes placées un
+// jour suivant, avec ce jour et l'heure prévue demain : une demande du soir reportée au
+// lendemain disparaissait de l'écran (constaté le 08/12/2026). Sous un jour, une demande faite un
+// jour d'avant le dit (« demandé hier »). Une nouvelle demande passe par
 // « Demander un appareil » (menu, ou `+` de la barre du haut) : la liste est relue quand une
 // demande est déposée (`REQUESTS_EVENT`).
 
@@ -18,7 +21,7 @@ import { getJson, postJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { cycleLabels } from "../plan/cycleLabel";
 import { declareLaunched } from "../plan/declared";
-import { hour } from "../plan/format";
+import { clock, hour } from "../plan/format";
 import Panel from "../ui/Panel";
 import type { RequestDevice } from "./RequestForm";
 import { REQUESTS_EVENT } from "./pendingLatest";
@@ -41,11 +44,23 @@ export interface UserRequest {
   cycle?: string | null;
   declared?: boolean;
   // Départ de ce cycle dans le plan du jour, en minutes depuis minuit (prévu, ou constaté une
-  // fois lancé) : l'ordre des demandes sous un jour.
+  // fois lancé) : l'ordre des demandes sous un jour ; placée demain, son départ prévu demain.
   start_min?: number | null;
   // Jour où la demande tourne (lancement constaté, sinon jour choisi par le calcul) ; aucun :
   // pas encore placée.
   planned_day?: string | null;
+}
+
+// Jour (AAAA-MM-JJ) décalé de `days` jours ; et jour local d'un instant.
+function shift(iso: string, days: number): string {
+  const day = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  day.setDate(day.getDate() + days);
+  return localDay(day);
+}
+
+function localDay(moment: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
 }
 
 type Load =
@@ -108,6 +123,13 @@ export default function RequestsSection({
       : everyOpen.filter(
           (r) => r.planned_day === shownDay || r.launched_on === shownDay || (today && r.planned_day == null),
         );
+  // Sous Aujourd'hui : les demandes placées un jour suivant, dans l'ordre des jours.
+  const later =
+    today && shownDay !== undefined
+      ? everyOpen
+          .filter((r) => !r.launched_on && r.planned_day != null && r.planned_day > shownDay)
+          .sort((a, b) => (a.planned_day ?? "").localeCompare(b.planned_day ?? "") || (a.start_min ?? Infinity) - (b.start_min ?? Infinity))
+      : [];
   // Demandes closes : sous un jour, celles qui y ont été lancées (hier : la lessive faite), à la
   // suite des demandes en cours et sans bouton ; l'historique entier sous Semaine seulement.
   const everyClosed = requests.filter((r) => r.status !== "open");
@@ -152,6 +174,20 @@ export default function RequestsSection({
   const labels = cycleLabels(load.requests.flatMap((request) => (request.cycle ? [request.cycle] : [])));
   const cycleName = (request: UserRequest) => (request.cycle ? labels.get(request.cycle) : undefined) ?? name(request);
 
+  // Le vrai jour : celui affiché sous Aujourd'hui, sinon celui de l'appareil.
+  const realToday = today && shownDay !== undefined ? shownDay : localDay(new Date());
+  // Sous un jour, une demande faite un jour d'avant le dit, compté depuis le vrai jour : sous
+  // Demain, le soir même, « demandé aujourd'hui » ; le lendemain, sous Aujourd'hui, « demandé
+  // hier ». Pas sous Semaine, où le jour prévu suffit.
+  const asked = (request: UserRequest) => {
+    if (shownDay === undefined) return null;
+    const on = localDay(new Date(request.created_at));
+    if (on >= shownDay) return null;
+    if (on === realToday) return t("requests.asked_today");
+    if (on === shift(realToday, -1)) return t("requests.asked_yesterday");
+    return t("requests.asked_on", { day: day(on) });
+  };
+
   // Où en est une demande en cours : lancée, déclarée lancée, pas encore calculée ou placée ; sinon rien,
   // sauf l'heure de fin souhaitée si elle en a une. Sous un jour, sa date ne se redit pas (« au
   // plus tard lundi » sous lundi n'apprenait rien, et passait pour une échéance qu'on n'avait
@@ -175,7 +211,20 @@ export default function RequestsSection({
           : null;
     const finish =
       request.finish_hour == null ? null : t("requests.state_finish", { hour: hour(request.finish_hour, language) });
-    return [when, finish].filter(Boolean).join(" · ");
+    return [asked(request), when, finish].filter(Boolean).join(" · ");
+  };
+
+  // Sous « Plus tard » : le jour où elle tourne (« demain » ou sa date), l'heure prévue demain si
+  // le plan de demain la connaît, et l'heure limite.
+  const laterState = (request: UserRequest) => {
+    const planned = request.planned_day ?? "";
+    const tomorrow = planned === shift(realToday, 1);
+    const when = tomorrow ? t("requests.tomorrow") : day(planned);
+    const around =
+      tomorrow && request.start_min != null ? t("requests.around", { time: clock(request.start_min, language) }) : null;
+    const finish =
+      request.finish_hour == null ? null : t("requests.state_finish", { hour: hour(request.finish_hour, language) });
+    return [[when, around].filter(Boolean).join(" "), finish].filter(Boolean).join(" · ");
   };
 
   return (
@@ -240,6 +289,36 @@ export default function RequestsSection({
             ),
           )}
         </ul>
+      )}
+      {later.length > 0 && (
+        <>
+          <p className="requests-later dim">{t("requests.later")}</p>
+          <ul className="requests-list" aria-label={t("requests.later_list")}>
+            {later.map((request) => (
+              <li key={request.id}>
+                <span className="requests-name">{name(request)}</span>
+                <span className="requests-state">{laterState(request)}</span>
+                {/* Rien ne s'y lance encore : ni « Fait » ni « C'est lancé », comme sous Demain. */}
+                <span className="requests-actions">
+                  <button type="button" onClick={() => setEditing(request)}>
+                    {t("requests.edit")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void act(async () => {
+                        const response = await fetch(`api/requests/${request.id}`, { method: "DELETE" });
+                        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                      })
+                    }
+                  >
+                    {t("requests.cancel")}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {closed.length > 0 && (
         <details className="requests-recent">

@@ -543,6 +543,13 @@
     "state_cancelled": "geannuleerd",
     "state_finish": "klaar vóór {hour}",
     "not_computed": "nog niet berekend",
+    "later": "Later",
+    "later_list": "Verzoeken voor de volgende dagen",
+    "tomorrow": "morgen",
+    "around": "rond {time}",
+    "asked_today": "vandaag gevraagd",
+    "asked_yesterday": "gisteren gevraagd",
+    "asked_on": "gevraagd {day}",
     "edit": "Wijzigen",
     "edit_title": "Aanvraag wijzigen"
   },

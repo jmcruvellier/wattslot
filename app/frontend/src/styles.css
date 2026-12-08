@@ -3088,6 +3088,14 @@ button.week-line {
   font-size: 0.85rem;
 }
 
+/* « Plus tard » sous Aujourd'hui : les demandes placées un jour suivant, sous un filet. */
+.requests-later {
+  margin: 0.75rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
 .requests-recent > summary {
   font-size: 0.85rem;
 }

@@ -270,6 +270,32 @@ def test_an_open_request_says_its_cycle_of_the_day(tmp_path: Path) -> None:
     assert [request.declared for request in said] == [False, True]
 
 
+def test_a_request_placed_tomorrow_says_its_start_in_tomorrows_plan(tmp_path: Path) -> None:
+    """08/12/2026 : une demande reportée à demain disparaissait de « Mes demandes » sous
+    Aujourd'hui ; elle y revient avec son départ prévu dans le plan de demain, sans cycle ni
+    déclaration (rien ne s'y lance encore)."""
+    database = open_database(tmp_path)
+    tomorrow = date(2026, 12, 9)
+    asked = user_requests.ask(database, "dishwasher", tomorrow, CREATED)
+    other_day = user_requests.ask(database, "washer", None, CREATED)
+    unplanned = user_requests.ask(database, "dryer", None, CREATED)
+    requests = [
+        asked.model_copy(update={"planned_day": tomorrow}),
+        other_day.model_copy(update={"planned_day": tomorrow + timedelta(days=2)}),
+        unplanned,
+    ]
+    planning: list[dict[str, object]] = [
+        {"equipement": "Lave-vaisselle", "heure_debut": 12, "demande": f"app-{asked.id}"},
+        {"equipement": "Lave-linge", "debut_min": 610, "demande": f"app-{other_day.id}"},
+        {"equipement": "Batterie"},
+    ]
+
+    found = user_requests.with_starts_of(requests, tomorrow, planning)
+
+    assert [r.start_min for r in found] == [720, None, None]
+    assert all(r.cycle is None and not r.declared for r in found)
+
+
 def test_an_open_request_says_the_day_it_runs(tmp_path: Path) -> None:
     """« Mes demandes » liste sous chaque jour les demandes de ce jour : lancée, le jour du
     lancement ; datée, son échéance (aujourd'hui si elle est passée) ; sans date, le jour que
