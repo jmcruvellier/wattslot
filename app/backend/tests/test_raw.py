@@ -124,3 +124,34 @@ def test_a_read_during_removal_waits_and_does_not_recreate_the_day(tmp_path: Pat
     assert found == [[]]
     assert stores.days() == [] and stores.count(day) == 0 and stores.days() == []
     assert not stores._users
+
+
+def test_a_copy_for_a_run_reads_each_day_once_and_returns_the_same_readings(
+    tmp_path: Path,
+) -> None:
+    """Copie d'un calcul (``kept``) : mêmes relevés que la lecture par requête, bornes à la
+    milliseconde comprises ; chaque journée lue une fois ; l'original relit toujours tout."""
+    stores = RawStores(tmp_path, "Europe/Paris")
+    two_days = [
+        Reading("sensor.p", "http://example.org/p", float(i), START + timedelta(minutes=37 * i))
+        for i in range(80)
+    ]
+    stores.write([*two_days, *readings(5, offset=7200)])
+    kept = stores.kept()
+    windows = [
+        (START, START + timedelta(days=2)),
+        (START + timedelta(hours=3), START + timedelta(hours=30, microseconds=1500)),
+        (START + timedelta(minutes=37, microseconds=400), START + timedelta(minutes=74)),
+        (START - timedelta(days=3), START - timedelta(days=2)),  # aucune journée
+    ]
+
+    for start, end in windows:
+        assert sorted(kept.readings(start, end)) == sorted(stores.readings(start, end))
+
+    assert kept.days_read == 3 and kept.seconds_reading >= 0.0  # du 16 au 18, heure de Paris
+    assert stores.days_read == 0
+    later = Reading("sensor.p", "http://example.org/p", 99.0, START + timedelta(hours=1, seconds=1))
+    stores.write([later])
+    window = (START, START + timedelta(hours=2))
+    assert later.time in {t for _, t, _ in stores.readings(*window)}
+    assert later.time not in {t for _, t, _ in kept.readings(*window)}  # lu avant : figé

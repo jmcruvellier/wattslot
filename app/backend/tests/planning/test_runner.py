@@ -362,8 +362,9 @@ def test_planning_routes_without_home_assistant(tmp_path: Path) -> None:
 
 
 def test_a_run_reads_each_window_once_and_plans_as_before(tmp_path: Path) -> None:
-    """Lectures gardées le temps d'un calcul (``past.RunReader``) : chaque fenêtre de
-    l'historique n'est lue qu'une fois, et les plans sont ceux d'un calcul qui relit tout."""
+    """Lectures gardées le temps d'un calcul (``past.RunReader``, ``RawStores.kept``) : chaque
+    fenêtre de l'historique et chaque journée du brut ne sont lues qu'une fois, et les plans et
+    les données réelles sont ceux d'un calcul qui relit tout."""
 
     class CountingReader(Reader):
         def __init__(self) -> None:
@@ -381,13 +382,17 @@ def test_a_run_reads_each_window_once_and_plans_as_before(tmp_path: Path) -> Non
         reader.data = reader_with_history().data
         folder.mkdir()
         ctx = context(folder, reader)
+        # Lave-linge lancé ce matin : cycle réel lu sur le brut, par le plan et le réel.
+        raw_cycle(ctx.raw, TODAY, local(TODAY, 7, 0), 90, 0.9, 50.0)
         with pytest.MonkeyPatch.context() as patch:
             if not kept:
                 patch.setattr(past, "RunReader", WithoutMemory)
+                patch.setattr(RawStores, "kept", lambda self: self)  # le brut relu à chaque fois
             report = asyncio.run(run(ctx, local(TODAY, 9, 20), manual=True))
+            actual = refresh_actual(ctx.model, ctx.raw, ctx.database, local(TODAY, 9, 40))
         store = PlanStore(ctx.database)
         plans = {kind: comparable(store.load(kind)) for kind in ("today", "tomorrow", "horizon")}
-        return report, plans, reader
+        return report, {**plans, "actual": actual}, reader
 
     report, plans, reader = computed(tmp_path / "kept", kept=True)
     before, plans_before, reader_before = computed(tmp_path / "read", kept=False)
@@ -398,6 +403,9 @@ def test_a_run_reads_each_window_once_and_plans_as_before(tmp_path: Path) -> Non
     assert report.reads == len(reader.calls) and report.reads_reused
     assert report.seconds_reading is not None and report.seconds_engine is not None
     assert before.reads_reused == 0
+    assert plans["actual"] is not None
+    assert report.raw_days_read == 1 and report.seconds_raw is not None  # aujourd'hui seul
+    assert before.raw_days_read == 0
 
 
 class WithoutMemory(RunReader):

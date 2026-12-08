@@ -198,6 +198,9 @@ class RunReport(BaseModel):
     reads: int | None = None
     reads_reused: int | None = None
     seconds_engine: float | None = None
+    # Relevés bruts : journées lues (une fois chacune, ``RawStores.kept``) et temps de lecture.
+    raw_days_read: int | None = None
+    seconds_raw: float | None = None
 
 
 def frozen_cycles(old: Plan | None, first_hour: int) -> tuple[FrozenCycle, ...]:
@@ -493,6 +496,7 @@ def refresh_actual(
     """Bouton « Rafraîchir » (``manual``) ou relecture périodique du planificateur : données
     réelles du plan du jour relues sur le brut, sans calcul ; ``None`` si le plan gardé ne porte
     pas sur aujourd'hui (calcul complet à faire)."""
+    raw = raw.kept()  # brut d'hier et d'aujourd'hui lu une fois (``RawStores.kept``)
     store = PlanStore(database)
     today = now.astimezone(raw.zone).date()
     current = store.load("today")
@@ -589,7 +593,9 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     """Calcul complet ; le plan du jour est gardé même si demain ou l'horizon échouent."""
     # Lectures de l'historique gardées le temps de ce calcul (``past.RunReader``).
     reader = past.RunReader(ctx.reader)
-    ctx = replace(ctx, reader=reader)
+    # De même pour le brut d'hier et d'aujourd'hui (``RawStores.kept``).
+    raw = ctx.raw.kept()
+    ctx = replace(ctx, reader=reader, raw=raw)
     zone = ctx.raw.zone
     today = now.astimezone(zone).date()
     store = PlanStore(ctx.database)
@@ -769,11 +775,16 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         report.reads = reader.reads
         report.reads_reused = reader.reused
         report.seconds_engine = round(engine_seconds, 2)
+        report.raw_days_read = raw.days_read
+        report.seconds_raw = round(raw.seconds_reading, 2)
         logger.info(
-            "Calcul : lectures de l'historique %.1f s (%d faites, %d reprises), moteur %.1f s",
+            "Calcul : lectures de l'historique %.1f s (%d faites, %d reprises), "
+            "brut %.1f s (%d journées), moteur %.1f s",
             reader.seconds,
             reader.reads,
             reader.reused,
+            raw.seconds_reading,
+            raw.days_read,
             engine_seconds,
         )
         return report

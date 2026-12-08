@@ -21,6 +21,7 @@ le modèle de la maison) ::
         sosa:hasSimpleResult "…"^^xsd:double .
 """
 
+import copy
 import shutil
 import threading
 import time
@@ -95,6 +96,26 @@ class RawStores:
         self._unflushed: dict[date, int] = {}  # triplets écrits depuis le dernier flush
         self._clock = clock
         self._flushed_at = clock()
+        # Copie d'un calcul (``kept``) : relevés de chaque journée déjà lue ; None : tout relire.
+        self._kept: dict[date, list[tuple[str, datetime, float]]] | None = None
+        self.days_read = 0  # journées lues par la copie d'un calcul
+        self.seconds_reading = 0.0  # temps passé à les lire
+
+    def kept(self) -> "RawStores":
+        """Copie pour un calcul : chaque journée n'y est lue qu'une fois, les lectures suivantes
+        filtrent en mémoire ce qui a été lu (mêmes magasins, mêmes verrous).
+
+        Un calcul relit sans cesse le brut d'hier et d'aujourd'hui, tous capteurs : pour chaque
+        appareil, les cycles réels relisent tout depuis minuit, puis depuis la veille pour le
+        compteur ; le plan du jour puis les données réelles le refont. Une quinzaine de lectures
+        complètes, environ 10 s par calcul constatées le 08/12/2026 (82 capteurs). Copie à ne
+        garder que le temps d'un calcul ; l'agrégation, qui relit le brut au fil des écritures,
+        garde l'objet partagé."""
+        found = copy.copy(self)
+        found._kept = {}
+        found.days_read = 0
+        found.seconds_reading = 0.0
+        return found
 
     def set_time_zone(self, time_zone: str) -> None:
         self.zone = ZoneInfo(time_zone)
@@ -212,6 +233,8 @@ class RawStores:
 
     def readings(self, start: datetime, end: datetime) -> list[tuple[str, datetime, float]]:
         """Relevés de ``[start, end)``, tous capteurs : (IRI du capteur, heure UTC, valeur)."""
+        if self._kept is not None:
+            return self._kept_readings(start, end)
         found: list[tuple[str, datetime, float]] = []
         first, last = self.day_of(start), self.day_of(end - timedelta(microseconds=1))
         bounds = (
@@ -233,6 +256,44 @@ class RawStores:
                     time = datetime.fromisoformat(solution["t"].value).astimezone(UTC)
                     found.append((solution["s"].value, time, float(solution["v"].value)))
         return found
+
+    def _kept_readings(self, start: datetime, end: datetime) -> list[tuple[str, datetime, float]]:
+        """``readings`` d'une copie de calcul : journées lues entières une fois, puis filtrées
+        sur les bornes à la milliseconde, comme le filtre de la requête."""
+        assert self._kept is not None
+        low = datetime.fromisoformat(_xsd_time(start))
+        high = datetime.fromisoformat(_xsd_time(end))
+        first, last = self.day_of(start), self.day_of(end - timedelta(microseconds=1))
+        found: list[tuple[str, datetime, float]] = []
+        for day in self.days():
+            if not first <= day <= last:
+                continue
+            if day not in self._kept:
+                began = time.perf_counter()
+                self._kept[day] = self._day_readings(day)
+                self.seconds_reading += time.perf_counter() - began
+                self.days_read += 1
+            found.extend(r for r in self._kept[day] if low <= r[1] < high)
+        return found
+
+    def _day_readings(self, day: date) -> list[tuple[str, datetime, float]]:
+        """Tous les relevés d'une journée."""
+        with self._reading(day) as store:
+            if store is None:  # supprimée entre-temps (conservation)
+                return []
+            solutions = store.query(
+                f"SELECT ?s ?t ?v WHERE {{ ?o <{SOSA}madeBySensor> ?s ; "
+                f"<{SOSA}resultTime> ?t ; <{SOSA}hasSimpleResult> ?v . }}"
+            )
+            assert isinstance(solutions, pyoxigraph.QuerySolutions)
+            return [
+                (
+                    solution["s"].value,
+                    datetime.fromisoformat(solution["t"].value).astimezone(UTC),
+                    float(solution["v"].value),
+                )
+                for solution in solutions
+            ]
 
     def counts_by_sensor(self, day: date) -> dict[str, int]:
         """Observations d'une journée par capteur (sans créer le magasin s'il n'existe pas)."""
