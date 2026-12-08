@@ -62,17 +62,17 @@ def test_requests_become_on_demand_tasks(tmp_path: Path) -> None:
     user_requests.ask(database, "unknown", None, CREATED)
 
     due, waiting = user_requests.tasks(database, [WASHER, dryer], [], TODAY)
-    assert due == [
-        TaskRequest(
-            name="Lave-linge",
-            uid="app-1",
-            due=date(2026, 10, 18),
-            on_demand=True,
-            needed_since=CREATED.date(),
-            asked_at=CREATED,
-        )
-    ]
-    assert [t.name for t in waiting] == ["Sèche-linge"]
+    # Datée : en attente jusqu'à sa date (issue 427), plus une tâche placée ce jour-là seulement.
+    assert due == []
+    assert waiting[0] == TaskRequest(
+        name="Lave-linge",
+        uid="app-1",
+        on_demand=True,
+        needed_since=CREATED.date(),
+        asked_at=CREATED,
+        latest=date(2026, 10, 18),
+    )
+    assert [t.name for t in waiting] == ["Lave-linge", "Sèche-linge"]
 
     # Déjà demandé par la liste de HA : la demande de l'application est ignorée.
     due, waiting = user_requests.tasks(
@@ -89,7 +89,7 @@ def test_a_request_whose_date_has_passed_is_planned_today(tmp_path: Path) -> Non
 
     due, waiting = user_requests.tasks(database, [WASHER], [], TODAY)
 
-    assert [(t.name, t.due) for t in due] == [("Lave-linge", TODAY)] and waiting == []
+    assert due == [] and [(t.name, t.latest) for t in waiting] == [("Lave-linge", TODAY)]
     # L'échéance demandée n'est pas réécrite : la demande garde sa date.
     assert user_requests.open_requests(database)[0].latest == TODAY - timedelta(days=3)
 
@@ -190,7 +190,7 @@ def _input(tmp_path: Path, items: list[dict[str, Any]], with_requests: bool) -> 
     raw = RawStores(tmp_path, "Europe/Paris")
     database = open_database(tmp_path)
     if with_requests:
-        user_requests.ask(database, "washer", date(2026, 10, 18), CREATED)
+        user_requests.ask(database, "washer", None, CREATED)
     ha = client(
         {
             "energy/solar_forecast": {"x": {"wh_hours": {local(TODAY, 12).isoformat(): 2000}}},
@@ -207,11 +207,11 @@ def _input(tmp_path: Path, items: list[dict[str, Any]], with_requests: bool) -> 
 
 def test_requests_give_the_same_plan_as_the_home_assistant_list(tmp_path: Path) -> None:
     """Fin du lot 4.5 : la demande saisie dans l'application à la place de la tâche « à la
-    demande » de la liste de HA donne la même entrée et le même plan."""
+    demande » de la liste de HA donne la même entrée et le même plan. Sans date : une demande
+    datée de l'application peut tourner avant sa date (issue 427), une tâche datée de HA non."""
     task = {
         "uid": "ll",
         "summary": "Lave-linge",
-        "due": "2026-10-18",
         "description": json.dumps({"type": "a_la_demande", "besoin_detecte": "2026-10-15"}),
     }
     (tmp_path / "ha").mkdir()
@@ -227,7 +227,7 @@ def test_requests_give_the_same_plan_as_the_home_assistant_list(tmp_path: Path) 
             waiting_tasks=tuple(replace(t, uid=None, asked_at=None) for t in data.waiting_tasks),
         )
 
-    assert [t.name for t in from_app.due_tasks] == ["Lave-linge"]
+    assert [t.name for t in from_app.waiting_tasks] == ["Lave-linge"]
     assert without_uid(from_app) == without_uid(from_ha)
     plan_ha = plan_day(from_input(without_uid(from_ha)), Objective.COST)
     plan_app = plan_day(from_input(without_uid(from_app)), Objective.COST)
