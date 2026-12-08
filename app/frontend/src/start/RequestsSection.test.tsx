@@ -263,8 +263,11 @@ describe("RequestsSection", () => {
 
     const row = (name: string) => screen.getByText(name).closest("li") as HTMLElement;
     await screen.findByText("Lave-vaisselle");
-    expect(row("Lave-vaisselle").querySelector(".requests-state")).toHaveTextContent("");
-    expect(row("Lave-linge").querySelector(".requests-state")).toHaveTextContent("terminé avant 12h");
+    // Demandée un jour d'avant : seulement ce jour-là (08/12/2026), pas son échéance.
+    expect(row("Lave-vaisselle").querySelector(".requests-state")?.textContent).toBe("demandé samedi 17 octobre");
+    expect(row("Lave-linge").querySelector(".requests-state")?.textContent).toBe(
+      "demandé samedi 17 octobre · terminé avant 12h",
+    );
     expect(screen.queryByText(/au plus tard/)).toBeNull();
   });
 
@@ -282,8 +285,10 @@ describe("RequestsSection", () => {
 
     const row = (name: string) => screen.getByText(name).closest("li") as HTMLElement;
     await screen.findByText("Lave-linge");
-    expect(row("Lave-linge").querySelector(".requests-state")).toHaveTextContent("pas encore calculé");
-    expect(row("Lave-vaisselle").querySelector(".requests-state")).toHaveTextContent("");
+    expect(row("Lave-linge").querySelector(".requests-state")?.textContent).toBe(
+      "demandé samedi 17 octobre · pas encore calculé",
+    );
+    expect(row("Lave-vaisselle").querySelector(".requests-state")?.textContent).toBe("demandé samedi 17 octobre");
   });
 
   it("dit quand aucune demande ne concerne le jour affiché", async () => {
@@ -345,6 +350,84 @@ describe("RequestsSection", () => {
 
     expect(await screen.findByText("Lave-vaisselle")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Modifier" })).toBeNull();
+  });
+
+  it("sous Aujourd'hui, garde « Plus tard » les demandes placées un jour suivant", async () => {
+    // 08/12/2026 : une vaisselle du soir reportée au lendemain disparaissait de la liste.
+    mockApi(DEVICES, [
+      { ...OPEN, id: 1, created_at: "2026-10-18T19:10:00Z", planned_day: "2026-10-19", start_min: 720, finish_hour: 19 },
+      { ...OPEN, id: 2, device: "washer", created_at: "2026-10-18T08:00:00Z", latest: null, planned_day: "2026-10-22" },
+      { ...OPEN, id: 3, device: "washer", created_at: "2026-10-18T07:00:00Z", latest: null, planned_day: "2026-10-18" },
+    ]);
+    render(
+      <I18nProvider>
+        <RequestsSection day="2026-10-18" today />
+      </I18nProvider>,
+    );
+
+    const later = await screen.findByRole("list", { name: "Demandes des jours suivants" });
+    expect(screen.getByText("Plus tard")).toBeInTheDocument();
+    const rows = within(later).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector(".requests-state")?.textContent)).toEqual([
+      "demain vers 12h · terminé avant 19h",
+      "jeudi 22 octobre",
+    ]);
+    // Rien ne s'y lance encore : « Modifier » et « Annuler » seulement.
+    expect(within(rows[0]).getAllByRole("button").map((b) => b.textContent)).toEqual(["Modifier", "Annuler"]);
+    // La demande du jour reste dans la liste du jour, seule.
+    const today = screen.getByRole("list", { name: "Demandes en cours" });
+    expect(within(today).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("pas de « Plus tard » sous un autre jour que celui d'aujourd'hui", async () => {
+    mockApi(DEVICES, [{ ...OPEN, planned_day: "2026-10-20" }]);
+    render(
+      <I18nProvider>
+        <RequestsSection day="2026-10-19" future />
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByText("Aucune demande ce jour-là.")).toBeInTheDocument();
+    expect(screen.queryByText("Plus tard")).toBeNull();
+  });
+
+  it("sous un jour, dit qu'une demande a été faite un jour d'avant, compté depuis le vrai jour", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-10-18T20:00:00"));
+    try {
+      const requests = [
+        { ...OPEN, id: 1, created_at: "2026-10-18T19:10:00", planned_day: "2026-10-19" },
+        { ...OPEN, id: 2, device: "washer", created_at: "2026-10-17T19:10:00", planned_day: "2026-10-19" },
+        { ...OPEN, id: 3, device: "washer", created_at: "2026-10-15T19:10:00", planned_day: "2026-10-19", finish_hour: 12 },
+      ];
+      mockApi(DEVICES, requests);
+      // Sous Demain, le soir même : « demandé aujourd'hui », puis « hier », puis sa date.
+      render(
+        <I18nProvider>
+          <RequestsSection day="2026-10-19" future />
+        </I18nProvider>,
+      );
+      const list = await screen.findByRole("list", { name: "Demandes en cours" });
+      expect(within(list).getAllByRole("listitem").map((row) => row.querySelector(".requests-state")?.textContent)).toEqual([
+        "demandé aujourd'hui",
+        "demandé hier",
+        "demandé jeudi 15 octobre · terminé avant 12h",
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ne dit pas le jour de la demande faite le jour même", async () => {
+    mockApi(DEVICES, [{ ...OPEN, created_at: "2026-10-18T07:00:00" }]);
+    render(
+      <I18nProvider>
+        <RequestsSection day="2026-10-18" today />
+      </I18nProvider>,
+    );
+
+    const row = (await screen.findByText("Lave-vaisselle")).closest("li") as HTMLElement;
+    expect(row).not.toHaveTextContent("demandé");
   });
 
   it("ne montre rien sans appareil à lancer", async () => {

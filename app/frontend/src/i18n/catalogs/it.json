@@ -543,6 +543,13 @@
     "state_cancelled": "annullato",
     "state_finish": "finito entro le {hour}",
     "not_computed": "non ancora calcolato",
+    "later": "Più tardi",
+    "later_list": "Richieste dei giorni successivi",
+    "tomorrow": "domani",
+    "around": "verso le {time}",
+    "asked_today": "richiesto oggi",
+    "asked_yesterday": "richiesto ieri",
+    "asked_on": "richiesto {day}",
     "edit": "Modifica",
     "edit_title": "Modifica la richiesta"
   },

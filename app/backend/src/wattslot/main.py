@@ -1517,16 +1517,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def get_requests(request: Request) -> list[user_requests.UserRequest]:
         """Demandes ouvertes, puis celles closes depuis 7 jours ; une demande ouverte dit le
         jour où elle tourne, et, placée dans le plan du jour, son cycle et s'il a été déclaré
-        lancé."""
+        lancé ; placée demain, son départ dans le plan de demain."""
         database = request.app.state.database
         now = datetime.now(UTC)
         today = now.astimezone(request.app.state.raw.zone).date()
+        tomorrow = today + timedelta(days=1)
         store = PlanStore(database)
         plan = store.load("today")
         planning = plan.content.get("planning", []) if plan and plan.day == today else []
+        later = store.load("tomorrow")
+        next_planning = later.content.get("planning", []) if later and later.day == tomorrow else []
         assigned = {uid: previous.day for uid, previous in store.assignments(today).items()}
+        dated = user_requests.with_days(user_requests.recent(database, now), assigned, today)
         return user_requests.with_cycles(
-            user_requests.with_days(user_requests.recent(database, now), assigned, today),
+            user_requests.with_starts_of(dated, tomorrow, next_planning),
             planning,
             declared.load(database, today),
         )

@@ -58,7 +58,9 @@ class UserRequest(BaseModel):
     cycle: str | None = None
     declared: bool = False
     # Départ de ce cycle dans le plan du jour, en minutes depuis minuit : l'heure prévue, ou
-    # celle de son lancement une fois reconnu. « Mes demandes » trie le jour dessus.
+    # celle de son lancement une fois reconnu ; pour une demande placée demain, l'heure prévue
+    # dans le plan de demain (``with_starts_of``). « Mes demandes » trie le jour dessus, et
+    # l'annonce sous Aujourd'hui (« demain vers 12 h »).
     start_min: int | None = None
     # Jour où la demande tourne : celui de son lancement constaté, sinon celui où le calcul la
     # place ; aucun : pas encore placée. « Mes demandes » la montre sous ce jour (``with_days``).
@@ -121,6 +123,36 @@ def with_days(
     return found
 
 
+def _start(item: Mapping[str, object]) -> int | None:
+    """Départ d'un bloc du plan, en minutes depuis minuit : à la minute s'il est connu, sinon
+    l'heure du bloc."""
+    start, hour = item.get("debut_min"), item.get("heure_debut")
+    if isinstance(start, int):
+        return start
+    return hour * 60 if isinstance(hour, int) else None
+
+
+def with_starts_of(
+    requests: Sequence[UserRequest], day: date, planning: Iterable[Mapping[str, object]]
+) -> list[UserRequest]:
+    """Demandes ouvertes placées ``day`` (en pratique demain) complétées de leur départ dans le
+    plan de ce jour (``planning``) : sous Aujourd'hui, « Mes demandes » annonce « demain vers
+    12 h » au lieu de taire une demande reportée (constaté le 08/12/2026). Ni cycle ni
+    déclaration : rien ne s'y lance encore."""
+    starts: dict[str, int | None] = {}
+    for item in planning:
+        uid = item.get("demande")
+        if isinstance(uid, str):
+            starts[uid] = _start(item)
+    found = []
+    for request in requests:
+        start = starts.get(f"{UID_PREFIX}{request.id}")
+        if request.status == Status.OPEN and request.planned_day == day and start is not None:
+            request = request.model_copy(update={"start_min": start})
+        found.append(request)
+    return found
+
+
 def with_cycles(
     requests: Sequence[UserRequest],
     planning: Iterable[Mapping[str, object]],
@@ -136,10 +168,7 @@ def with_cycles(
     for item in planning:
         name, rank, uid = item.get("equipement"), item.get("rang"), item.get("demande")
         if isinstance(name, str) and isinstance(uid, str):
-            start, hour = item.get("debut_min"), item.get("heure_debut")
-            if not isinstance(start, int):
-                start = hour * 60 if isinstance(hour, int) else None
-            cycles[uid] = (ident(name, rank if isinstance(rank, int) else None), start)
+            cycles[uid] = (ident(name, rank if isinstance(rank, int) else None), _start(item))
     found = []
     for request in requests:
         cycle, start = cycles.get(f"{UID_PREFIX}{request.id}", (None, None))
