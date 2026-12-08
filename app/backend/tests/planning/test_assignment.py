@@ -8,8 +8,10 @@ from typing import Any
 import pytest
 
 from tests.v1_oracle import STATES, load, v1
-from wattslot.planning.assignment import Previous, decide, launched_keys
+from wattslot.planning.assignment import DayWeights, Previous, decide, launched_keys, solar_trust
+from wattslot.planning.engine import Objective, hourly_terms
 from wattslot.planning.inputs import TaskRequest, from_v1
+from wattslot.planning.warning_texts import warning_text
 from wattslot.time_constraints import ConstraintKind, TimeConstraint
 
 TODAY = date(2026, 10, 12)
@@ -247,6 +249,84 @@ def test_a_couple_follows_the_constraints_of_each_appliance() -> None:
 
     assert {a.day for a in free.values()} == {TODAY}
     assert {uid: a.day for uid, a in strict.items()} == {"ll": TOMORROW, "sl": TOMORROW}
+
+
+OFF_PEAK = {h: 0.2 if h < 6 or h >= 22 else 0.25 for h in range(24)}  # heures creuses 22 h-6 h
+EXPORT = dict.fromkeys(range(24), 0.06)
+
+
+def _weights(prices: dict[int, float]) -> DayWeights:
+    imported, exported, _ = hourly_terms(range(24), prices, EXPORT, {}, Objective.COST)
+    return DayWeights(imported=imported, exported=exported)
+
+
+def test_an_evening_request_stays_in_tonights_off_peak_hours() -> None:
+    """Issue 427 : demande du soir, heures creuses ce soir, demain un soleil moyen (la moitié
+    du cycle). La couverture solaire seule la reportait à demain ; au coût, ce soir en heures
+    creuses vaut demain (nuit en heures creuses, ou soleil incertain) : elle reste ce soir."""
+    half = {h: 0.3 for h in range(11, 15)}
+    surplus = {TODAY: {}, TOMORROW: half}
+    weights = {TODAY: _weights(OFF_PEAK), TOMORROW: _weights(OFF_PEAK)}
+
+    by_sun, _ = decide([DISHWASHER], surplus, TODAY, 20, DISHWASHER_CYCLES, {}, set())
+    by_cost, reports = decide(
+        [DISHWASHER], surplus, TODAY, 20, DISHWASHER_CYCLES, {}, set(), weights=weights
+    )
+
+    assert by_sun["lv"].day == TOMORROW
+    assert by_cost["lv"].day == TODAY and reports == []
+
+
+def test_a_real_sun_tomorrow_still_wins_and_says_the_cost() -> None:
+    """Demain, le soleil couvre tout le cycle : moins cher que les heures creuses de ce soir,
+    même compté à 80 % ; l'avertissement cite les deux coûts (objectif coût)."""
+    sunny = {h: 2.0 for h in range(10, 16)}
+    surplus = {TODAY: {}, TOMORROW: sunny}
+    weights = {TODAY: _weights(OFF_PEAK), TOMORROW: _weights(OFF_PEAK)}
+
+    found, reports = decide(
+        [DISHWASHER],
+        surplus,
+        TODAY,
+        20,
+        DISHWASHER_CYCLES,
+        {},
+        set(),
+        weights=weights,
+        in_money=True,
+    )
+
+    assert found["lv"].day == TOMORROW
+    (report,) = reports
+    assert report["code"] == "tache_reportee_cout"
+    # Aujourd'hui : 1,2 kWh à 0,20 ; demain : 80 % au soleil (revente perdue), le reste payé.
+    assert report["params"]["cout_auj"] == 0.24
+    assert report["params"]["cout_jour"] == round(1.2 * 0.8 * 0.06 + 1.2 * 0.2 * 0.25, 2)
+    assert warning_text(report, "fr").replace(chr(160), " ") == (
+        "Lave-vaisselle reporté au Mardi 13 Octobre 2026 : environ 0,12 € ce jour-là, "
+        "contre 0,24 € aujourd'hui."
+    )
+
+
+def test_an_expensive_day_is_avoided_even_with_some_sun() -> None:
+    """Demain jour rouge (heures pleines chères), un peu de soleil : la couverture solaire
+    seule l'aurait choisi ; au coût, aujourd'hui l'emporte."""
+    red = {h: 0.2 if h < 6 else 0.75 for h in range(24)}
+    some = {h: 0.5 for h in range(11, 14)}
+    surplus = {TODAY: {}, TOMORROW: some}
+    weights = {TODAY: _weights(OFF_PEAK), TOMORROW: _weights(red)}
+    cycles = {"Lave-vaisselle": (1.2, 120.0)}
+
+    # À 8 h : rien de mieux que les heures pleines aujourd'hui, demain matin rouge.
+    by_sun, _ = decide([DISHWASHER], surplus, TODAY, 8, cycles, {}, set())
+    by_cost, _ = decide([DISHWASHER], surplus, TODAY, 8, cycles, {}, set(), weights=weights)
+
+    assert by_sun["lv"].day == TOMORROW
+    assert by_cost["lv"].day == TODAY
+
+
+def test_the_sun_of_later_days_counts_less() -> None:
+    assert [solar_trust(k) for k in range(4)] == [1.0, 0.8, 0.7, 0.7]
 
 
 def test_task_request_reads_the_detected_need() -> None:

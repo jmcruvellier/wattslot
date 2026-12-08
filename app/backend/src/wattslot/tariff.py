@@ -307,6 +307,33 @@ class Tariff(BaseModel):
             return {h: known.get(h, self.base_eur_kwh) for h in range(24)}
         return dict.fromkeys(range(24), self.base_eur_kwh)
 
+    def expected_hourly(self, day: date, context: TariffContext = NO_CONTEXT) -> dict[int, float]:
+        """Prix attendus du kWh soutiré à chaque heure de ``day``, pour comparer des jours (choix
+        du jour d'une tâche, ``planning/assignment.py``) : ceux de ``hourly``, sauf pour un jour
+        dont la couleur n'est pas encore publiée, où chaque heure prend la moyenne des couleurs
+        du tarif. ``hourly`` y donne la première couleur (Bleu pour Tempo) : un jour inconnu
+        passait pour le moins cher, et attirait les reports (lot 1 de l'issue 427). Moyenne
+        simple, sans la fréquence des couleurs : prudente, un report vers l'inconnu doit se
+        justifier."""
+        if self.kind is not TariffKind.DAY_COLOR or not self.color_entity or not self.colors:
+            return self.hourly(day, context)
+        missing = [d for d in (day - timedelta(days=1), day) if d not in context.colors]
+        if not missing:
+            return self.hourly(day, context)
+        each = [
+            self.hourly(
+                day,
+                TariffContext(
+                    colors={**context.colors, **dict.fromkeys(missing, color.color)},
+                    prices=context.prices,
+                    export=context.export,
+                    entity_prices=context.entity_prices,
+                ),
+            )
+            for color in self.colors
+        ]
+        return {h: fsum(prices[h] for prices in each) / len(each) for h in range(24)}
+
     def known(self, day: date, context: TariffContext = NO_CONTEXT, hours: int = 24) -> bool:
         """Prix des ``hours`` premières heures de ``day`` connus : prix dynamiques publiés,
         couleur du jour connue (avant ``color_day_start_hour``, celle de la veille) ; toujours

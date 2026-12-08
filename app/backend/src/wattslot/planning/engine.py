@@ -25,7 +25,7 @@ de ``simulation.py``) : mouvements, SoC heure par heure et résidu réseau en vi
 import math
 import time
 from collections import defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from enum import StrEnum
@@ -190,7 +190,6 @@ def _scaled(prices: dict[int, float], problem: Problem) -> dict[int, float]:
 def _terms(problem: Problem, objective: Goal) -> tuple[dict[int, float], dict[int, float], float]:
     """(poids d'un kWh soutiré, d'un kWh injecté, par heure ; valeur d'un kWh restant stocké à
     minuit avant rendement) selon l'objectif."""
-    hours = extended_hours(problem)
     night = problem.overnight
     price = _scaled(
         _extended(problem.prices_eur_kwh, night.prices_eur_kwh if night else None), problem
@@ -199,6 +198,20 @@ def _terms(problem: Problem, objective: Goal) -> tuple[dict[int, float], dict[in
         _extended(problem.export_prices_eur_kwh, night.export_prices_eur_kwh if night else None),
         problem,
     )
+    co2 = _extended(problem.co2_g_kwh, night.co2_g_kwh if night else None)
+    return hourly_terms(extended_hours(problem), price, export_price, co2, objective)
+
+
+def hourly_terms(
+    hours: Sequence[int],
+    price: Mapping[int, float],
+    export_price: Mapping[int, float],
+    co2: Mapping[int, float],
+    objective: Goal,
+) -> tuple[dict[int, float], dict[int, float], float]:
+    """``_terms`` sur des prix donnés : (poids d'un kWh soutiré, d'un kWh injecté, par heure ;
+    valeur d'un kWh restant stocké). Partagé avec le choix du jour d'une tâche
+    (``assignment.py``), qui note les jours candidats comme le moteur notera leur plan."""
     lowest = min(price.values())
     if objective is Objective.COST:
         weight = {hour: price[hour] + IMPORT_TIE_EUR for hour in hours}
@@ -212,7 +225,6 @@ def _terms(problem: Problem, objective: Goal) -> tuple[dict[int, float], dict[in
     # Poids libres : un kWh soutiré ou injecté vaut le prix moyen du jour ; pour le CO₂, le
     # kWh d'une heure d'intensité moyenne aussi.
     mean = sum(price[h] for h in hours) / len(hours) if hours else 0.0
-    co2 = _extended(problem.co2_g_kwh, night.co2_g_kwh if night else None)
     carbon = {h: co2.get(h, 0.0) for h in hours}
     mean_carbon = sum(carbon.values()) / len(hours) if hours else 0.0
     relative = {h: carbon[h] / mean_carbon if mean_carbon > 0 else 1.0 for h in hours}

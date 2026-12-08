@@ -52,13 +52,14 @@ from wattslot.planning import (
 )
 from wattslot.planning.actual import actual_day
 from wattslot.planning.assemble import build_input, to_v1
-from wattslot.planning.assignment import decide, launched_keys, launched_uids
+from wattslot.planning.assignment import DayWeights, decide, launched_keys, launched_uids
 from wattslot.planning.engine import (
     Goal,
     ImpossibleDataError,
     NoPlanError,
     Objective,
     Result,
+    hourly_terms,
     load_kwh,
     plan_day,
 )
@@ -388,11 +389,31 @@ def pinned_days(database: sqlite3.Connection, today: date) -> dict[str, date]:
     return found
 
 
+def day_weights(data: PlanningInput, day: date, objective: Goal) -> DayWeights:
+    """Poids par heure de ``day`` selon l'objectif, pour noter ce jour comme candidat d'une
+    tâche : ceux du moteur (``hourly_terms``), sur les prix attendus du jour (moyenne des
+    couleurs tant que celle du jour n'est pas publiée, ``Tariff.expected_hourly``)."""
+    hours = range(24)
+    imported, exported, _ = hourly_terms(
+        hours,
+        data.tariff.expected_hourly(day, data.tariff_context),
+        data.tariff.export_hourly(day, data.tariff_context),
+        data.co2.hourly(day),
+        objective,
+    )
+    return DayWeights(imported=imported, exported=exported)
+
+
 async def with_assignments(
-    data: PlanningInput, forecasts: Forecasts, ctx: Context, store: PlanStore
+    data: PlanningInput,
+    forecasts: Forecasts,
+    ctx: Context,
+    store: PlanStore,
+    objective: Goal = Objective.COST,
 ) -> tuple[PlanningInput, list[dict[str, Any]]]:
     """Affecte chaque tâche en attente à un jour et mémorise ce choix ; renvoie aussi les
-    avertissements de report."""
+    avertissements de report. Les jours sont notés selon ``objective``, comme le moteur
+    notera leur plan (lot 1 de l'issue 427)."""
     today = data.day
     surplus: dict[date, dict[int, float]] = {}
     for offset in range(ASSIGNMENT_DAYS):
@@ -419,6 +440,8 @@ async def with_assignments(
         pinned=pinned_days(ctx.database, today),
         launched=launched_uids(data),
         constraints=data.constraints,
+        weights={day: day_weights(data, day, objective) for day in surplus},
+        in_money=objective is Objective.COST,
     )
     store.save_assignments(assignments)
     return replace(data, assignments={uid: a.day for uid, a in assignments.items()}), reports
@@ -669,7 +692,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     # annulations, qui désignent un cycle par ce rang (les autres gardent le leur).
     data = numbered(data)
     data = cancelled.without_cancelled(data, cancelled.load(ctx.database, today))
-    data, reports = await with_assignments(data, forecasts, ctx, store)
+    data, reports = await with_assignments(data, forecasts, ctx, store, objective)
     user_requests.mark_launched(ctx.database, launched_uids(data), today)
     try:
         # Prévision recalée sur la production mesurée : calcul et plan enregistré la partagent.
