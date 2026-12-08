@@ -222,12 +222,24 @@ def test_a_home_whose_names_give_phases_is_told_to_check_its_supply(tmp_path: Pa
     graph = GraphStore(tmp_path)
     home_model.save(graph, REFERENCE.home)
     client = Client()
+    # Un seul nom qui dit une phase : souvent la voie d'une pince monophasée, rien n'est demandé
+    # (issue 422 : l'étape revenait à chaque visite d'une maison réglée en monophasé).
     client.snapshot = HomeSnapshot(
         energy_preferences={
             "energy_sources": [{"type": "solar", "stat_energy_from": "sensor.roof_l2_energy"}]
         }
     )
+    assert phases_step(run(client, graph, tmp_path)) == ("not_applicable", None, None)
 
+    # Deux phases différentes : la maison est sans doute en triphasé.
+    client.snapshot = HomeSnapshot(
+        energy_preferences={
+            "energy_sources": [
+                {"type": "solar", "stat_energy_from": "sensor.roof_l2_energy"},
+                {"type": "solar", "stat_energy_from": "sensor.garage_l3_energy"},
+            ]
+        }
+    )
     assert phases_step(run(client, graph, tmp_path)) == (
         "todo",
         "three_phase_detected",
