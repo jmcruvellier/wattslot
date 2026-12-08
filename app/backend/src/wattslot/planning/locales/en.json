@@ -175,6 +175,7 @@
   "problem.issue.battery_soc_missing": "Battery charge level missing from the Energy dashboard.",
   "problem.issue.not_proposed": "Saved device no longer present in the Energy dashboard.",
   "problem.issue.name_suggests_cost": "{entity} looks like a cost (from its name), not consumed energy: it is not kept by default. Check it again if it really is a meter.",
+  "problem.issue.name_suggests_cost_kept": "{entity} looks like a cost (from its name), but it is kept: it counts as energy. Untick it in the sheet of the device (My home › Devices) if it is a cost, such as a subscription.",
   "problem.configuration_issue.unsupported_version": "Configuration version {version} is not supported (expected: {expected}).",
   "problem.configuration_issue.unknown_device": "{device}: not a device of the saved home.",
   "problem.configuration_issue.duplicate_device": "{device}: set twice.",

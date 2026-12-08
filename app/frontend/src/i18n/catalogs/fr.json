@@ -981,7 +981,8 @@
     "battery_capacity_missing": "Capacité de la batterie inconnue : à saisir.",
     "battery_soc_missing": "Niveau de charge de la batterie absent du tableau Énergie.",
     "not_proposed": "Équipement enregistré qui n'apparaît plus dans le tableau Énergie.",
-    "name_suggests_cost": "{entity} ressemble à un coût (d'après son nom), pas à une énergie consommée : il n'est pas retenu d'office. Recochez-le s'il s'agit bien d'un compteur."
+    "name_suggests_cost": "{entity} ressemble à un coût (d'après son nom), pas à une énergie consommée : il n'est pas retenu d'office. Recochez-le s'il s'agit bien d'un compteur.",
+    "name_suggests_cost_kept": "{entity} ressemble à un coût (d'après son nom), mais il est retenu : il compte comme une énergie. Décochez-le dans la fiche de l'équipement (Ma maison › Appareils) s'il s'agit d'un coût, comme un abonnement."
   },
   "configuration": {
     "empty": "Enregistrez d'abord votre maison : ses équipements apparaîtront ici.",

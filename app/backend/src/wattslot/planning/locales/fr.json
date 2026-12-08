@@ -175,6 +175,7 @@
   "problem.issue.battery_soc_missing": "Niveau de charge de la batterie absent du tableau Énergie.",
   "problem.issue.not_proposed": "Équipement enregistré qui n'apparaît plus dans le tableau Énergie.",
   "problem.issue.name_suggests_cost": "{entity} ressemble à un coût (d'après son nom), pas à une énergie consommée : il n'est pas retenu d'office. Recochez-le s'il s'agit bien d'un compteur.",
+  "problem.issue.name_suggests_cost_kept": "{entity} ressemble à un coût (d'après son nom), mais il est retenu : il compte comme une énergie. Décochez-le dans la fiche de l'équipement (Ma maison › Appareils) s'il s'agit d'un coût, comme un abonnement.",
   "problem.configuration_issue.unsupported_version": "Version de configuration {version} non prise en charge (attendue : {expected}).",
   "problem.configuration_issue.unknown_device": "{device} : équipement absent de la maison enregistrée.",
   "problem.configuration_issue.duplicate_device": "{device} : réglé deux fois.",

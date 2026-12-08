@@ -981,7 +981,8 @@
     "battery_capacity_missing": "Kapazität der Batterie unbekannt: Bitte geben Sie sie ein.",
     "battery_soc_missing": "Ladestand der Batterie fehlt im Energie-Dashboard.",
     "not_proposed": "Gespeichertes Gerät, das nicht mehr im Energie-Dashboard steht.",
-    "name_suggests_cost": "{entity} sieht nach seinem Namen wie Kosten aus, nicht wie verbrauchte Energie: Es wird standardmäßig nicht übernommen. Setzen Sie das Häkchen wieder, wenn es wirklich ein Zähler ist."
+    "name_suggests_cost": "{entity} sieht nach seinem Namen wie Kosten aus, nicht wie verbrauchte Energie: Es wird standardmäßig nicht übernommen. Setzen Sie das Häkchen wieder, wenn es wirklich ein Zähler ist.",
+    "name_suggests_cost_kept": "{entity} sieht nach seinem Namen wie Kosten aus, ist aber übernommen: Es zählt als Energie. Entfernen Sie das Häkchen im Blatt des Geräts (Mein Zuhause › Geräte), wenn es Kosten sind, etwa ein Grundpreis."
   },
   "configuration": {
     "empty": "Speichern Sie zuerst Ihr Zuhause: Seine Geräte erscheinen dann hier.",

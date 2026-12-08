@@ -175,6 +175,7 @@
   "problem.issue.battery_soc_missing": "Falta el nivel de carga de la batería en el panel de energía.",
   "problem.issue.not_proposed": "Aparato guardado que ya no está en el panel de energía.",
   "problem.issue.name_suggests_cost": "{entity} parece un coste (por su nombre), no energía consumida: no se conserva por defecto. Vuelva a marcarlo si de verdad es un contador.",
+  "problem.issue.name_suggests_cost_kept": "{entity} parece un coste (por su nombre), pero se conserva: cuenta como energía. Desmárquelo en la ficha del equipo (Mi casa › Aparatos) si es un coste, como una suscripción.",
   "problem.configuration_issue.unsupported_version": "La versión de configuración {version} no es compatible (esperada: {expected}).",
   "problem.configuration_issue.unknown_device": "{device}: no es un aparato de la casa guardada.",
   "problem.configuration_issue.duplicate_device": "{device}: ajustado dos veces.",

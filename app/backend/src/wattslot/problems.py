@@ -352,6 +352,11 @@ def _dashboard_problems(diagnostic: Diagnostic, home: HomeModel) -> list[Problem
             continue
         if item.issue.code in ("entity_missing", "external_statistic") and entity in used:
             continue  # déjà signalé par « sensor_missing » ou « sensor_statistic », avec son geste
+        code = item.issue.code
+        if code == "name_suggests_cost" and entity in used:
+            # Capteur au nom de coût que la maison retient : il compte comme une énergie, la
+            # phrase dit de le décocher, pas de le recocher (issue 422, 08/12/2026).
+            code = "name_suggests_cost_kept"
         found.append(
             Problem(
                 code="energy_dashboard_issue",
@@ -359,7 +364,7 @@ def _dashboard_problems(diagnostic: Diagnostic, home: HomeModel) -> list[Problem
                 doc=DOCS["energy"],
                 params={
                     **item.issue.params,
-                    "issue": item.issue.code,
+                    "issue": code,
                     "device": names.get(item.key or "", item.device),
                     "entity": entity,
                 },

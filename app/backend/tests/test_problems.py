@@ -309,6 +309,36 @@ def test_dashboard_issues_follow_the_saved_home() -> None:
     ]
 
 
+def test_a_cost_sensor_kept_by_the_home_is_told_to_be_unticked() -> None:
+    """Capteur au nom de coût retenu dans la maison : il compte comme une énergie, la phrase
+    dit de le décocher, pas « Recochez-le » (issue 422)."""
+    grid = HomeDevice(
+        key="grid",
+        kind=DeviceKind.GRID,
+        name="Réseau EDF",
+        sensors=[
+            HomeSensor(entity_id="sensor.linky_energy", role=Role.ENERGY_IMPORTED),
+            HomeSensor(entity_id="sensor.cout_abonnement", role=Role.ENERGY_IMPORTED),
+        ],
+    )
+    home = HomeModel(devices=[SOLAR, grid])
+    cost = Issue(code="name_suggests_cost", params={"entity": "sensor.cout_abonnement"})
+    diagnostic = Diagnostic(
+        generated_at=NOW,
+        issues=[
+            DeviceIssue(device="Grid", key=grid.key, entity_id="sensor.cout_abonnement", issue=cost)
+        ],
+    )
+
+    found = [
+        p
+        for p in collect(_ready(), diagnostic, home, Configuration(), None)
+        if p.code == "energy_dashboard_issue"
+    ]
+
+    assert [p.params["issue"] for p in found] == ["name_suggests_cost_kept"]
+
+
 def test_a_missing_sensor_of_the_home_is_reported_once() -> None:
     """Capteur de la maison disparu de HA : « sensor_missing » (avec son geste) suffit, sans la
     même anomalie du tableau Énergie en plus (essai d'installation du 21/10/2026)."""
