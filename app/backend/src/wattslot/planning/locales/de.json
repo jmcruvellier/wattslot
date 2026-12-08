@@ -175,6 +175,7 @@
   "problem.issue.battery_soc_missing": "Ladestand der Batterie fehlt im Energie-Dashboard.",
   "problem.issue.not_proposed": "Gespeichertes Gerät, das nicht mehr im Energie-Dashboard steht.",
   "problem.issue.name_suggests_cost": "{entity} sieht nach seinem Namen wie Kosten aus, nicht wie verbrauchte Energie: Es wird standardmäßig nicht übernommen. Setzen Sie das Häkchen wieder, wenn es wirklich ein Zähler ist.",
+  "problem.issue.name_suggests_cost_kept": "{entity} sieht nach seinem Namen wie Kosten aus, ist aber übernommen: Es zählt als Energie. Entfernen Sie das Häkchen im Blatt des Geräts (Mein Zuhause › Geräte), wenn es Kosten sind, etwa ein Grundpreis.",
   "problem.configuration_issue.unsupported_version": "Konfigurationsversion {version} wird nicht unterstützt (erwartet: {expected}).",
   "problem.configuration_issue.unknown_device": "{device}: kein Gerät des gespeicherten Zuhauses.",
   "problem.configuration_issue.duplicate_device": "{device}: doppelt eingestellt.",

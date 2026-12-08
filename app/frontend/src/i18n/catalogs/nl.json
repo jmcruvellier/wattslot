@@ -981,7 +981,8 @@
     "battery_capacity_missing": "Capaciteit van de batterij onbekend: vul die in.",
     "battery_soc_missing": "Laadniveau van de batterij ontbreekt in het energiedashboard.",
     "not_proposed": "Opgeslagen apparaat dat niet meer in het energiedashboard staat.",
-    "name_suggests_cost": "{entity} lijkt naar zijn naam een kostenpost, geen verbruikte energie: hij wordt standaard niet behouden. Vink hem weer aan als het echt een meter is."
+    "name_suggests_cost": "{entity} lijkt naar zijn naam een kostenpost, geen verbruikte energie: hij wordt standaard niet behouden. Vink hem weer aan als het echt een meter is.",
+    "name_suggests_cost_kept": "{entity} lijkt naar zijn naam een kostenpost, maar wordt behouden: hij telt als energie. Vink hem uit op de fiche van het apparaat (Mijn huis › Apparaten) als het een kostenpost is, zoals een abonnement."
   },
   "configuration": {
     "empty": "Sla eerst uw huis op: de apparaten verschijnen dan hier.",

@@ -981,7 +981,8 @@
     "battery_capacity_missing": "Unknown battery capacity: please enter it.",
     "battery_soc_missing": "Battery charge level missing from the Energy dashboard.",
     "not_proposed": "Saved device no longer present in the Energy dashboard.",
-    "name_suggests_cost": "{entity} looks like a cost (from its name), not consumed energy: it is not kept by default. Check it again if it really is a meter."
+    "name_suggests_cost": "{entity} looks like a cost (from its name), not consumed energy: it is not kept by default. Check it again if it really is a meter.",
+    "name_suggests_cost_kept": "{entity} looks like a cost (from its name), but it is kept: it counts as energy. Untick it in the sheet of the device (My home › Devices) if it is a cost, such as a subscription."
   },
   "configuration": {
     "empty": "Save your home first: its devices will appear here.",

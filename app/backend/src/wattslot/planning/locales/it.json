@@ -175,6 +175,7 @@
   "problem.issue.battery_soc_missing": "Manca il livello di carica della batteria nella dashboard energia.",
   "problem.issue.not_proposed": "Apparecchio salvato non più presente nella dashboard energia.",
   "problem.issue.name_suggests_cost": "{entity} sembra un costo (dal nome), non energia consumata: non viene mantenuto per impostazione predefinita. Rimetta la spunta se è davvero un contatore.",
+  "problem.issue.name_suggests_cost_kept": "{entity} sembra un costo (dal nome), ma viene mantenuto: conta come energia. Tolga la spunta nella scheda dell'apparecchio (La mia casa › Apparecchi) se è un costo, come un abbonamento.",
   "problem.configuration_issue.unsupported_version": "La versione di configurazione {version} non è supportata (attesa: {expected}).",
   "problem.configuration_issue.unknown_device": "{device}: non è un apparecchio della casa salvata.",
   "problem.configuration_issue.duplicate_device": "{device}: impostato due volte.",

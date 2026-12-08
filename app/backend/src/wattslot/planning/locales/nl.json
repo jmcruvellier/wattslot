@@ -175,6 +175,7 @@
   "problem.issue.battery_soc_missing": "Laadniveau van de batterij ontbreekt in het energiedashboard.",
   "problem.issue.not_proposed": "Opgeslagen apparaat dat niet meer in het energiedashboard staat.",
   "problem.issue.name_suggests_cost": "{entity} lijkt naar zijn naam een kostenpost, geen verbruikte energie: hij wordt standaard niet behouden. Vink hem weer aan als het echt een meter is.",
+  "problem.issue.name_suggests_cost_kept": "{entity} lijkt naar zijn naam een kostenpost, maar wordt behouden: hij telt als energie. Vink hem uit op de fiche van het apparaat (Mijn huis › Apparaten) als het een kostenpost is, zoals een abonnement.",
   "problem.configuration_issue.unsupported_version": "Configuratieversie {version} wordt niet ondersteund (verwacht: {expected}).",
   "problem.configuration_issue.unknown_device": "{device}: geen apparaat van het opgeslagen huis.",
   "problem.configuration_issue.duplicate_device": "{device}: twee keer ingesteld.",
