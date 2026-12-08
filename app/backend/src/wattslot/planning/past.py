@@ -25,7 +25,8 @@ from collections import defaultdict
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Protocol
+from time import perf_counter as time_counter
+from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 from wattslot.aggregation import HOUR, Aggregate
@@ -69,6 +70,42 @@ class AggregateReader(Protocol):
     def read(
         self, entity_id: str, period: str, start: datetime, end: datetime
     ) -> list[Aggregate]: ...
+
+
+class RunReader:
+    """Lecteur d'agrégats d'un calcul : chaque lecture (entité, période, début, fin) n'est faite
+    qu'une fois, les suivantes reprennent son résultat.
+
+    Un calcul relit sans cesse les mêmes fenêtres : la consommation habituelle lit 63 jours
+    d'agrégats horaires de tous les compteurs d'énergie, fenêtre fixée par aujourd'hui seul,
+    pour chaque jour calculé (aujourd'hui, demain, l'horizon, l'affectation des tâches, le
+    débordement après minuit) : une douzaine de fois. Mesuré le 08/12/2026 sur la maison de
+    démonstration : 4 s de lectures sur 6,3 s par calcul, 0,4 s une fois les lectures gardées.
+    À ne garder que le temps d'un calcul : les agrégats changent d'une heure à l'autre."""
+
+    def __init__(self, reader: AggregateReader) -> None:
+        self._reader = reader
+        self._kept: dict[tuple[str, str, datetime, datetime], list[Aggregate]] = {}
+        self.seconds = 0.0  # temps passé dans les lectures faites
+        self.reads = 0
+        self.reused = 0
+
+    def read(self, entity_id: str, period: str, start: datetime, end: datetime) -> list[Aggregate]:
+        key = (entity_id, period, start, end)
+        found = self._kept.get(key)
+        if found is None:
+            began = time_counter()
+            found = self._reader.read(entity_id, period, start, end)
+            self.seconds += time_counter() - began
+            self.reads += 1
+            self._kept[key] = found
+        else:
+            self.reused += 1
+        return list(found)  # la liste de l'appelant : la garder intacte
+
+    def __getattr__(self, name: str) -> Any:
+        """Le reste (état de la reprise de l'historique…) : celui du lecteur enveloppé."""
+        return getattr(self._reader, name)
 
 
 @dataclass(frozen=True)

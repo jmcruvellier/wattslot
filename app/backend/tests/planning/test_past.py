@@ -15,6 +15,7 @@ from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
 from wattslot.planning.past import (
     BestProduction,
     RecentHistory,
+    RunReader,
     baseline,
     battery_efficiencies,
     best_production,
@@ -333,3 +334,40 @@ def test_hours_of_an_external_statistic_not_yet_received_are_not_counted_as_zero
 
     assert sorted(result) == list(range(24))
     assert all(v == pytest.approx(0.8) for v in result.values())  # jamais 0,2 (soutirage à 0)
+
+
+class CountingReader:
+    """Agrégats d'une seule entité, chaque lecture comptée."""
+
+    def __init__(self) -> None:
+        start = datetime.combine(TODAY, time(), PARIS)
+        self.aggregates = [
+            Aggregate(entity_id="sensor.imp", period=HOUR, start=start + timedelta(hours=h))
+            for h in range(3)
+        ]
+        self.calls = 0
+        self.pending = ["sensor.imp"]
+
+    def read(self, entity_id: str, period: str, start: datetime, end: datetime) -> list[Aggregate]:
+        self.calls += 1
+        return [a for a in self.aggregates if start <= a.start < end]
+
+
+def test_a_run_reader_reads_each_window_once() -> None:
+    """Un calcul relit sans cesse les mêmes fenêtres : chacune n'est lue qu'une fois, une
+    autre fenêtre est lue à part, l'appelant reçoit sa propre liste."""
+    inner = CountingReader()
+    reader = RunReader(inner)
+    start = datetime.combine(TODAY, time(), PARIS)
+    end = start + timedelta(hours=3)
+
+    first = reader.read("sensor.imp", HOUR, start, end)
+    first.clear()
+    again = reader.read("sensor.imp", HOUR, start.astimezone(UTC), end)  # même instant
+    shorter = reader.read("sensor.imp", HOUR, start, end - timedelta(hours=1))
+
+    assert len(again) == 3 and len(shorter) == 2
+    assert inner.calls == 2 and reader.reads == 2 and reader.reused == 1
+    assert reader.seconds >= 0.0
+    # Le reste vient du lecteur enveloppé (état de la reprise de l'historique).
+    assert reader.pending == ["sensor.imp"]
