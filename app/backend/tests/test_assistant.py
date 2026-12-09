@@ -606,6 +606,7 @@ def test_request_device_with_a_finish_hour(api: TestClient) -> None:
     assert filed["filed"] is True and filed["finish_hour"] == 12
     (opened,) = api.get("/api/requests").json()
     assert opened["finish_hour"] == 12
+    assert opened["flexible"] is True  # l'outil demande « au plus tard » (latest_date)
     (listed,) = _call(api, "get_requests")["open"]
     assert listed["finished_before"] == "12h"
     # Sans heure limite, ni la question ni la liste n'en parlent.

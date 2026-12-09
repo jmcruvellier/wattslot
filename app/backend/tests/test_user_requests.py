@@ -57,12 +57,12 @@ def test_one_open_request_per_device(tmp_path: Path) -> None:
 def test_requests_become_on_demand_tasks(tmp_path: Path) -> None:
     database = open_database(tmp_path)
     dryer = Appliance("dryer", "Sèche-linge", WASHER.kind, (), ())
-    user_requests.ask(database, "washer", date(2026, 10, 18), CREATED)
+    user_requests.ask(database, "washer", date(2026, 10, 18), CREATED, flexible=True)
     user_requests.ask(database, "dryer", None, CREATED)
     user_requests.ask(database, "unknown", None, CREATED)
 
     due, waiting = user_requests.tasks(database, [WASHER, dryer], [], TODAY)
-    # Datée : en attente jusqu'à sa date (issue 427), plus une tâche placée ce jour-là seulement.
+    # « Au plus tard » : en attente jusqu'à sa date (issue 427).
     assert due == []
     assert waiting[0] == TaskRequest(
         name="Lave-linge",
@@ -81,15 +81,34 @@ def test_requests_become_on_demand_tasks(tmp_path: Path) -> None:
     assert due == [] and [t.name for t in waiting] == ["Sèche-linge"]
 
 
+def test_a_request_on_a_day_runs_that_day(tmp_path: Path) -> None:
+    """09/12/2026 : lessive demandée pour vendredi, placée jeudi, quand toute date valait « au
+    plus tard ». « Ce jour-là » (par défaut, et pour les demandes d'avant le choix) : une tâche
+    datée, placée ce jour-là seulement ; redemander peut changer le sens de la date."""
+    database = open_database(tmp_path)
+    asked = user_requests.ask(database, "washer", date(2026, 10, 18), CREATED)
+
+    due, waiting = user_requests.tasks(database, [WASHER], [], TODAY)
+
+    assert not asked.flexible
+    assert [(t.name, t.due, t.latest) for t in due] == [("Lave-linge", date(2026, 10, 18), None)]
+    assert waiting == []
+    again = user_requests.ask(database, "washer", date(2026, 10, 18), CREATED, flexible=True)
+    assert again.id == asked.id and again.flexible
+
+
 def test_a_request_whose_date_has_passed_is_planned_today(tmp_path: Path) -> None:
     """19/11/2026 : sèche-linge demandé « au plus tard » un jour où il n'a pas tourné. La
     demande restait ouverte, absente de tous les plans, et le formulaire la disait en attente."""
     database = open_database(tmp_path)
     user_requests.ask(database, "washer", TODAY - timedelta(days=3), CREATED)
+    user_requests.ask(database, "dryer", TODAY - timedelta(days=3), CREATED, flexible=True)
+    dryer = Appliance("dryer", "Sèche-linge", WASHER.kind, (), ())
 
-    due, waiting = user_requests.tasks(database, [WASHER], [], TODAY)
+    due, waiting = user_requests.tasks(database, [WASHER, dryer], [], TODAY)
 
-    assert due == [] and [(t.name, t.latest) for t in waiting] == [("Lave-linge", TODAY)]
+    assert [(t.name, t.due) for t in due] == [("Lave-linge", TODAY)]
+    assert [(t.name, t.latest) for t in waiting] == [("Sèche-linge", TODAY)]
     # L'échéance demandée n'est pas réécrite : la demande garde sa date.
     assert user_requests.open_requests(database)[0].latest == TODAY - timedelta(days=3)
 

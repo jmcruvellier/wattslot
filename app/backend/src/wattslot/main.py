@@ -249,7 +249,9 @@ class RequestableDevice(BaseModel):
 
 class NewRequest(BaseModel):
     device: str  # clé de l'équipement
-    latest: date | None = None  # au plus tard ; aucun : dès que possible
+    latest: date | None = None  # date de la demande ; aucune : dès que possible
+    # Date « au plus tard » (d'aujourd'hui à cette date) plutôt que « le » (ce jour-là).
+    flexible: bool = False
     # Terminé avant cette heure, le jour où le cycle tourne ; aucune : pas de limite d'heure.
     finish_hour: int | None = Field(default=None, ge=1, le=24)
     # Un cycle de plus : une demande s'ajoute à celle déjà ouverte, au lieu d'en changer la date.
@@ -1553,6 +1555,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             datetime.now(UTC),
             asked.another,
             asked.finish_hour,
+            asked.flexible,
         )
 
     def close_request(

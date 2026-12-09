@@ -22,6 +22,7 @@ aucun créneau ne la tient, le cycle est placé quand même et le plan le dit (i
 
 import sqlite3
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence, Set
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from typing import Any
@@ -47,7 +48,10 @@ class UserRequest(BaseModel):
     id: int
     device: str  # clé de l'équipement
     created_at: datetime
-    latest: date | None = None  # au plus tard ; aucun : dès que possible
+    latest: date | None = None  # date de la demande ; aucune : dès que possible
+    # Date « au plus tard » : la demande peut tourner d'aujourd'hui à sa date ; sinon (« le »),
+    # ce jour-là seulement.
+    flexible: bool = False
     # Terminé avant cette heure (1 à 24) le jour où le cycle tourne ; aucune : pas de limite.
     finish_hour: int | None = None
     status: Status = Status.OPEN
@@ -77,10 +81,11 @@ def _row(row: Sequence[object]) -> UserRequest:
         launched_on=date.fromisoformat(str(row[5])) if row[5] else None,
         closed_at=datetime.fromisoformat(str(row[6])) if row[6] else None,
         finish_hour=int(str(row[7])) if row[7] is not None else None,
+        flexible=bool(row[8]),
     )
 
 
-COLUMNS = "id, device, created_at, latest, status, launched_on, closed_at, finish_hour"
+COLUMNS = "id, device, created_at, latest, status, launched_on, closed_at, finish_hour, flexible"
 
 
 def open_requests(database: sqlite3.Connection) -> list[UserRequest]:
@@ -187,9 +192,11 @@ def ask(
     now: datetime,
     another: bool = False,
     finish_hour: int | None = None,
+    flexible: bool = False,
 ) -> UserRequest:
     """Demande pour ``device`` ; sa demande ouverte pas encore lancée (la plus récente) change
     seulement de date et d'heure limite (``finish_hour``, aucune : sans limite d'heure).
+    ``flexible`` : date « au plus tard » plutôt que « le ».
     Sinon, ou avec ``another`` (un cycle de plus), une demande est ouverte ;
     sans ``another``, ses demandes déjà lancées sont alors faites : leur cycle a tourné, et
     les clore à la main ne doit pas toucher à la nouvelle."""
@@ -211,15 +218,21 @@ def ask(
             )
         if row:
             database.execute(
-                "UPDATE requests SET latest = ?, finish_hour = ? WHERE id = ?",
-                (latest.isoformat() if latest else None, finish_hour, row[0]),
+                "UPDATE requests SET latest = ?, finish_hour = ?, flexible = ? WHERE id = ?",
+                (latest.isoformat() if latest else None, finish_hour, int(flexible), row[0]),
             )
             found = int(row[0])
         else:
             cursor = database.execute(
-                "INSERT INTO requests (device, created_at, latest, finish_hour) "
-                "VALUES (?, ?, ?, ?)",
-                (device, now.isoformat(), latest.isoformat() if latest else None, finish_hour),
+                "INSERT INTO requests (device, created_at, latest, finish_hour, flexible) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    device,
+                    now.isoformat(),
+                    latest.isoformat() if latest else None,
+                    finish_hour,
+                    int(flexible),
+                ),
             )
             found = int(cursor.lastrowid or 0)
     request = get(database, found)
@@ -301,10 +314,12 @@ def tasks(
     """(tâches datées, tâches en attente) des demandes ouvertes, au format des tâches « à la
     demande » de HA ; une demande dont l'équipement est déjà demandé par HA est ignorée.
 
-    Toutes sont en attente : une demande datée l'est jusqu'à sa date (``TaskRequest.latest``),
-    et le choix du jour la place d'aujourd'hui à cette date. Elle était une tâche datée, placée
-    le jour de sa date seulement : « au plus tard demain » demandé le soir ne pouvait pas
-    tourner ce soir (lot 2 de l'issue 427). La première liste reste vide."""
+    Une demande « le » une date est une tâche datée, placée ce jour-là. Une demande « au plus
+    tard » (``flexible``) est en attente jusqu'à sa date (``TaskRequest.latest``), et le choix du
+    jour la place d'aujourd'hui à cette date : « au plus tard demain » demandé le soir peut
+    tourner ce soir (lot 2 de l'issue 427). Avant le choix entre les deux, toutes les demandes
+    datées l'étaient « au plus tard », et une lessive voulue vendredi tournait jeudi (constaté le
+    09/12/2026). Sans date, la demande est en attente."""
     by_key = {a.key: a for a in candidates}
     from_ha = {task_key(t.name) for t in ha_tasks}
     due: list[TaskRequest] = []
@@ -325,9 +340,11 @@ def tasks(
             needed_since=min(request.created_at.date(), zone_today),
             asked_at=request.created_at,
             finish_hour=request.finish_hour,
-            latest=latest,
         )
-        waiting.append(task)
+        if latest is not None and not request.flexible:
+            due.append(replace(task, due=latest))  # « le » : ce jour-là
+        else:
+            waiting.append(replace(task, latest=latest))
     return due, waiting
 
 

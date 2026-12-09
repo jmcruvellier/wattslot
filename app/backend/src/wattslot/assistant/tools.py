@@ -1238,8 +1238,9 @@ def request_device(
             "hint": "Nothing filed. Call request_device without confirm, ask the user the "
             "question it returns and wait for their answer.",
         }
+    # L'outil demande « au plus tard » (``latest_date``) : sa date reste souple, comme il le dit.
     found = user_requests.ask(
-        state.database, key, latest, now, another=another, finish_hour=finish_hour
+        state.database, key, latest, now, another=another, finish_hour=finish_hour, flexible=True
     )
     return {
         "device": name,

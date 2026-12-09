@@ -213,8 +213,11 @@ def test_dated_requests_of_one_device_keep_their_days_apart() -> None:
         for n in (3, 1, 2)
     ]
 
-    found, _ = decide(requests, surplus, TODAY, 8, CYCLES, {}, set())
+    found, reports = decide(requests, surplus, TODAY, 8, CYCLES, {}, set())
     alone, _ = decide([requests[0]], surplus, TODAY, 8, CYCLES, {}, set())
+    # Placées d'ici leur date : pas « reportées » (09/12/2026, cinq messages « plus assez de
+    # temps aujourd'hui » pour des demandes des jours suivants).
+    assert reports == []
     twice, _ = decide(
         [requests[1], replace(requests[1], uid="app-1b")], surplus, TODAY, 8, CYCLES, {}, set()
     )

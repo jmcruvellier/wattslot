@@ -273,6 +273,10 @@ MIGRATIONS: tuple[str, ...] = (
     # dit « marqué comme lancé », mais l'instant déclaré reste pour la journée — c'est lui qui
     # sépare deux cycles enchaînés dans les mesures (``journal.real_cycles``).
     "ALTER TABLE declared_launches ADD COLUMN closed INTEGER NOT NULL DEFAULT 0",
+    # 32 : date d'une demande « au plus tard » (1 : peut tourner d'aujourd'hui à sa date) ou
+    # « le » (0 : ce jour-là). Les demandes d'avant gardent le sens qu'elles avaient à leur
+    # enregistrement : ce jour-là (09/12/2026).
+    "ALTER TABLE requests ADD COLUMN flexible INTEGER NOT NULL DEFAULT 0",
 )
 
 

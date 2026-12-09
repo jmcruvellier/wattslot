@@ -494,7 +494,10 @@ def decide(
                 coverage=coverages.get(day),
                 coverage_today=coverages.get(today),
             )
-            if day > today:
+            # Demande datée « au plus tard » placée d'ici sa date : pas reportée, elle tourne avant
+            # sa limite ; « Chauffe-eau reporté au jeudi : plus assez de temps aujourd'hui » ne
+            # voulait rien dire pour elle (09/12/2026).
+            if day > today and not dated:
                 if in_money and day in costs and today in costs:
                     # Coût du groupe, cité pour la première tâche seulement : un couple
                     # lave-linge et sèche-linge coûte ensemble.
