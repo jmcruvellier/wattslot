@@ -128,6 +128,30 @@ def test_the_steps_follow_the_home(tmp_path: Path) -> None:
     assert notification.target == "settings#notification"
 
 
+def test_a_home_in_service_stays_ready_while_home_assistant_restarts(tmp_path: Path) -> None:
+    """09/12/2026 : Home Assistant qui redémarre ramenait l'accueil aux premiers pas (« Reliez
+    l'application à Home Assistant »). Maison enregistrée et plan calculé : l'accueil reste prêt,
+    l'étape de connexion dit la coupure. Sans plan, les premiers pas restent."""
+    graph = GraphStore(tmp_path)
+    home_model.save(graph, REFERENCE.home)
+    down = Client()
+    down.status = SimpleNamespace(
+        state=ConnectionState.CONNECTING, error="refused", error_code="unreachable"
+    )
+
+    before_plan = run(down, graph, tmp_path)
+    database = open_database(tmp_path)
+    today = datetime.now(UTC).astimezone(PARIS).date()
+    PlanStore(database).save("today", today, {"planning": []}, 1.0, True)
+    in_service = run(down, graph, tmp_path)
+
+    assert not before_plan.ready
+    assert in_service.ready
+    connection = next(s for s in in_service.steps if s.key == "connection")
+    assert (connection.state, connection.reason) == (StepState.TODO, "ha_disconnected")
+    assert not run(None, graph, tmp_path).ready  # Home Assistant pas réglé du tout
+
+
 def test_a_home_without_panels_needs_no_forecast(tmp_path: Path) -> None:
     graph = GraphStore(tmp_path)
     home = REFERENCE.home
