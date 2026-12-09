@@ -720,6 +720,11 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         # Départs choisis et blocs gelés libérés : le nouveau créneau l'emporte sur l'ancien.
         chosen=set(data.chosen_starts) | problem.released,
         unfollowed=problem.unfollowed,
+        elsewhere=frozenset(
+            t.ident
+            for t in data.waiting_tasks
+            if t.uid is not None and (data.assignments or {}).get(t.uid, today) != today
+        ),
     )
     # Créneau annoncé des cycles lancés, lu dans le plan d'avant (celui du jour, sinon celui
     # de demain calculé hier) : le « prévu » de la frise ne suit pas le réel.

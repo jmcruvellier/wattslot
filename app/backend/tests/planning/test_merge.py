@@ -196,6 +196,28 @@ def test_a_block_to_come_that_the_new_plan_no_longer_places_is_dropped() -> None
     assert sorted(i["equipement"] for i in merged["planning"]) == ["Chauffe-Eau", "Lave Linge"]
 
 
+def test_the_old_block_of_a_task_moved_to_another_day_is_dropped() -> None:
+    """09/12/2026 : « Chauffe-Eau #2 », prévu à 9 h, puis affecté au lendemain, restait gelé à
+    9 h dans le plan de 9 h 31, à côté du premier chauffe-eau du jour."""
+    first = {"equipement": "Chauffe-Eau", "heure_debut": 0, "heure_fin": 3, "energie_kwh": 2.4}
+    second = {
+        "equipement": "Chauffe-Eau",
+        "rang": 2,
+        "heure_debut": 9,
+        "heure_fin": 12,
+        "energie_kwh": 2.4,
+    }
+    old = {"date_cible": DAY, "planning": [first, second]}
+    waiting = [{"summary": "Chauffe-Eau"}, {"summary": "Chauffe-Eau", "rang": 2}]
+    new = {"date_cible": DAY, "planning": [], "taches_en_attente": waiting}
+
+    kept = merge_plans(new, old, 9)
+    moved = merge_plans(new, old, 9, elsewhere=frozenset({"Chauffe-Eau #2"}))
+
+    assert len(kept["planning"]) == 2  # sans affectation connue : gelé, comme avant
+    assert [i.get("rang") for i in moved["planning"]] == [None]
+
+
 def test_an_old_warning_about_a_device_now_placed_is_dropped() -> None:
     missing = {"code": "profil_indisponible_attente", "params": {"equipement": "Chauffe-Eau"}}
     other = {"code": "profil_indisponible_attente", "params": {"equipement": "Lave Linge"}}
