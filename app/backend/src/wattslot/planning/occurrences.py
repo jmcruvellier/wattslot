@@ -28,8 +28,17 @@ from wattslot.planning.reference import task_key
 
 
 def today_tasks(data: PlanningInput) -> list[TaskRequest]:
-    """Tâches qui peuvent tourner le jour calculé : datées de ce jour, et en attente."""
-    return [t for t in data.due_tasks if t.due == data.day] + list(data.waiting_tasks)
+    """Tâches qui peuvent tourner le jour calculé : datées de ce jour, et en attente — sauf
+    celles que le choix du jour a affectées à un autre jour (``assignments``). Comptées ici,
+    elles gardaient leur ancien bloc gelé : deux chauffe-eau dans la journée alors que le
+    second était affecté au lendemain (09/12/2026)."""
+    assignments = data.assignments or {}
+    waiting = [
+        t
+        for t in data.waiting_tasks
+        if t.uid is None or assignments.get(t.uid, data.day) == data.day
+    ]
+    return [t for t in data.due_tasks if t.due == data.day] + waiting
 
 
 def numbered(data: PlanningInput) -> PlanningInput:

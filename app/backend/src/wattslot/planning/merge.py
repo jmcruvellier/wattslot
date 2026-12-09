@@ -363,10 +363,12 @@ def merge_plans(
     real_segments: Mapping[str, list[Segment]] | None = None,
     chosen: set[str] | None = None,
     unfollowed: frozenset[str] = frozenset(),
+    elsewhere: frozenset[str] = frozenset(),
 ) -> Plan:
     """Plan complet de la journée : passé de ``old``, futur de ``new``. ``chosen`` : noms des
     équipements dont l'utilisateur a choisi le départ aujourd'hui — leur ancien créneau passé
-    n'est pas gelé, le nouveau plan les tient."""
+    n'est pas gelé, le nouveau plan les tient. ``elsewhere`` : identités des tâches en attente
+    affectées à un autre jour — pas actives aujourd'hui, leur ancien bloc n'est pas gardé."""
     if not old or old.get("date_cible") != new.get("date_cible"):
         return new
     merged = dict(new)
@@ -386,6 +388,9 @@ def merge_plans(
         for t in new.get("taches_placees", [])
         if t.get("due") == day_iso
     } | {ident(t["summary"], t.get("rang")) for t in new.get("taches_en_attente", [])}
+    # Tâche affectée à un autre jour : son bloc d'un plan précédent restait gelé à son ancienne
+    # heure (deux chauffe-eau et deux lave-linge le 09/12/2026, les seconds affectés au 10).
+    active -= elsewhere
     merged["planning"] = merge_planning(
         old.get("planning", []),
         new.get("planning", []),

@@ -15,6 +15,7 @@ from wattslot.main import create_app
 from wattslot.planning.assignment import decide
 from wattslot.planning.explain import render
 from wattslot.planning.inputs import PlanningInput, TaskRequest
+from wattslot.planning.occurrences import today_tasks
 from wattslot.planning.problem import from_input
 from wattslot.planning.warning_texts import warning_text
 from wattslot.storage.database import open_database
@@ -221,6 +222,28 @@ def test_dated_requests_of_one_device_keep_their_days_apart() -> None:
     assert [found[f"app-{n}"].day for n in (1, 2, 3)] == [TODAY, days[2] - timedelta(1), days[2]]
     assert alone["app-3"].day == TODAY  # seule, elle avance au jour du soleil, comme avant
     assert twice["app-1"].day == twice["app-1b"].day == TODAY
+
+
+def test_a_task_moved_to_another_day_is_not_one_of_the_day() -> None:
+    """09/12/2026 : une demande affectée au lendemain comptait encore parmi les tâches du jour,
+    et son bloc gelé du plan précédent restait dans la journée."""
+    data = state()
+    today_one = TaskRequest(name=HEATER, uid="app-1", on_demand=True)
+    later = TaskRequest(name=HEATER, uid="app-2", on_demand=True, rank=2)
+    unknown = TaskRequest(name=HEATER, uid="app-3", on_demand=True, rank=3)
+    moved = replace(
+        data,
+        due_tasks=(),
+        waiting_tasks=(today_one, later, unknown),
+        assignments={"app-1": data.day, "app-2": data.day + timedelta(days=1)},
+    )
+
+    assert [t.uid for t in today_tasks(moved)] == ["app-1", "app-3"]
+    assert [t.uid for t in today_tasks(replace(moved, assignments=None))] == [
+        "app-1",
+        "app-2",
+        "app-3",
+    ]
 
 
 def test_the_engine_keeps_the_finish_hour_for_the_date_only() -> None:
