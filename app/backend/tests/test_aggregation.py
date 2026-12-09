@@ -341,6 +341,51 @@ def test_imports_home_assistant_statistics_before_the_raw_readings(tmp_path: Pat
     assert history.since == {QUARTER: at(-30), HOUR: at(-120)}
 
 
+def test_sensors_without_statistics_are_retried_every_day(tmp_path: Path) -> None:
+    """« Sans statistiques » : HA n'a rien renvoyé, pas « rien de nouveau écrit » (statistiques
+    toutes sur des périodes déjà calculées sur le brut, cas d'un capteur ajouté récemment). Et
+    le verdict n'est pas définitif : reprise retentée au démarrage puis toutes les 24 heures."""
+    graph = GraphStore(tmp_path)
+    raw = RawStores(tmp_path, "Europe/Paris")
+    raw.write(
+        [
+            Reading(POWER.entity_id, POWER.sensor_iri, 1000.0, at(0)),
+            Reading(ENERGY.entity_id, ENERGY.sensor_iri, 1.0, at(0)),
+            Reading(ENERGY.entity_id, ENERGY.sensor_iri, 1.25, at(10)),
+        ]
+    )
+    available = {(POWER.entity_id, "5minute"): [_stat(0, mean=999, max=999)]}  # déjà calculé
+
+    def statistics(message: dict[str, object]) -> dict[str, object]:
+        (entity_id,) = cast(list[str], message["statistic_ids"])
+        return {entity_id: available.get((entity_id, cast(str, message["period"])), [])}
+
+    responses = default_responses()
+    responses["recorder/statistics_during_period"] = statistics
+    start = at(40)
+
+    async def scenario() -> tuple[list[str], int, int, list[str], Aggregator]:
+        async with running_client(fake_home_assistant(responses)) as client:
+            aggregator = Aggregator(
+                cast(Ingestor, StubIngestorWithSoc()), raw, graph, open_database(tmp_path), client
+            )
+            await aggregator.step(at(31.5))
+            await aggregator.import_history(now=start)
+            first = aggregator.status().history.without_statistics
+            available[(SOC.entity_id, "hour")] = [_stat(-60, mean=50, max=60)]  # state_class
+            soon = await aggregator.import_history(now=start + timedelta(hours=1))
+            later = await aggregator.import_history(now=start + timedelta(hours=25))
+            return first, soon, later, aggregator.status().history.without_statistics, aggregator
+
+    first, soon, later, last, aggregator = asyncio.run(scenario())
+
+    assert first == [ENERGY.entity_id, SOC.entity_id]  # POWER : rien d'écrit, mais HA en a
+    assert (soon, later) == (0, 2)  # pas avant 24 heures ; puis les deux capteurs
+    assert last == [ENERGY.entity_id]
+    hours = aggregator.read(SOC.entity_id, HOUR, at(-60), at(0))
+    assert [(a.start, a.mean, a.max) for a in hours] == [(at(-60), 50.0, 60.0)]
+
+
 class StubIngestorNotReady(StubIngestor):
     ready = False
 

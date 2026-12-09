@@ -210,8 +210,12 @@ def _component_problems(diagnostic: Diagnostic, home: HomeModel) -> list[Problem
     if ingestion is not None and ingestion.pending > PENDING_MAX:
         found.append(_problem("writes_behind", Severity.WATCH, count=str(ingestion.pending)))
     if aggregation is not None and aggregation.history.without_statistics:
+        # Le capteur avec son équipement : un équipement a souvent deux capteurs (énergie et
+        # puissance), seul l'un des deux peut manquer de statistiques.
         names = _names(home)
-        devices = sorted({names.get(e, e) for e in aggregation.history.without_statistics})
+        devices = sorted(
+            f"{names[e]} ({e})" if e in names else e for e in aggregation.history.without_statistics
+        )
         found.append(
             _problem(
                 "no_statistics",

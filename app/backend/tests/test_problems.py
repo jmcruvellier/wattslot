@@ -134,7 +134,7 @@ def test_components_silent_sensors_and_statistics() -> None:
         "sensor_silent",
     }
     statistics = next(p for p in found if p.code == "no_statistics")
-    assert statistics.params["devices"] == "Toiture"
+    assert statistics.params["devices"] == "Toiture (sensor.solar_energy)"
     assert [p.severity for p in found] == sorted(
         (p.severity for p in found), key=lambda s: list(Severity).index(s)
     )
