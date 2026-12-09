@@ -90,6 +90,9 @@ IMPORT_BATCH = 100_000
 # complétée après coup par l'intégration est reprise) ; la première fois, tout l'historique.
 FOLLOW_INTERVAL = timedelta(minutes=15)
 FOLLOW_LOOKBACK = timedelta(days=3)
+# Capteurs pour lesquels HA n'a renvoyé aucune statistique : reprise retentée au démarrage puis
+# à cet intervalle (un ``state_class`` ajouté ensuite dans HA donne enfin leur historique).
+RETRY_EMPTY_INTERVAL = timedelta(hours=24)
 # Fin de la dernière période reçue, par statistique externe et par période (JSON dans
 # ``app_settings``). À part de ``aggregation_state`` : le calcul sur le brut y faisait avancer
 # le curseur de ces identifiants sans rien écrire, il aurait fait sauter des heures.
@@ -152,7 +155,7 @@ class HistoryStatus(BaseModel):
 
     imported: int = 0  # entités reprises
     pending: list[str] = []  # pas encore reprises (après le premier calcul sur le brut)
-    without_statistics: list[str] = []  # sans statistiques dans HA (pas de state_class)
+    without_statistics: list[str] = []  # HA n'a renvoyé aucune statistique (pas de state_class)
     since: dict[str, datetime] = {}  # par période : agrégat repris le plus ancien
 
 
@@ -382,6 +385,9 @@ class Aggregator:
         self._spool: list[str] = []
         self._spooled: list[tuple[str, int, dict[str, tuple[int, datetime | None]]]] = []
         self._followed_at: datetime | None = None  # dernière relecture des statistiques externes
+        # Reprises sans aucune statistique de HA à retenter, et heure de la prochaine tournée.
+        self._retrying: set[str] = set()
+        self._retry_at: datetime | None = None
         # Reprise complémentaire (conservation des heures allongée) : début visé, entités faites,
         # agrégats en attente du chargement en masse et résumé par entité. Perdue à l'arrêt : la
         # reprise recommence au démarrage suivant, sans doublon (agrégats existants sautés).
@@ -571,13 +577,16 @@ class Aggregator:
 
     # --- Reprise de l'historique de HA (``history.py``) ---------------------------------------
 
-    async def import_history(self, limit: int | None = None) -> int:
+    async def import_history(self, limit: int | None = None, now: datetime | None = None) -> int:
         """Reprend les statistiques de HA des entités pas encore reprises ; renvoie leur nombre.
 
         ``limit`` : nombre d'entités au plus pour cet appel (toutes par défaut).
 
         Après au moins un calcul sur le brut : seules les périodes antérieures à la prochaine
         période à calculer, et pas déjà calculées, sont reprises.
+
+        Une entité pour laquelle HA n'a renvoyé aucune statistique est reprise de nouveau au
+        démarrage, puis tous les ``RETRY_EMPTY_INTERVAL``.
 
         Les agrégats sont écrits par ``IMPORT_BATCH``, plusieurs entités à la fois, et le reste
         quand plus aucune entité n'attend : une entité reprise n'est visible qu'une fois écrite.
@@ -586,7 +595,12 @@ class Aggregator:
         if client is None or client.status.state is not ConnectionState.CONNECTED:
             return 0
         targets = live(self._ingestor.targets)  # statistiques externes : ``follow_statistics``
+        moment = now or datetime.now(UTC)
+        if self._retry_at is None or moment >= self._retry_at:
+            self._retry_at = moment + RETRY_EMPTY_INTERVAL
+            self._retrying = await asyncio.to_thread(self._empty)
         done = await asyncio.to_thread(self._imported)
+        done -= self._retrying
         done |= {entity_id for entity_id, _, _ in self._spooled}
         state = await asyncio.to_thread(self._state)
 
@@ -608,6 +622,7 @@ class Aggregator:
                 self._spool.extend(lines)
             self._spooled.append((entity_id, len(self._spool), summary))
             done.add(entity_id)
+            self._retrying.discard(entity_id)
             count += 1
             logger.info(
                 "Historique de HA repris pour %s : %s quarts d'heure, %s heures (%.1f s)",
@@ -754,6 +769,7 @@ class Aggregator:
             return 0
         cursors = await asyncio.to_thread(self._follow_cursors)
         imported = await asyncio.to_thread(self._imported)
+        empty = await asyncio.to_thread(self._empty)  # notées sans statistiques : à revoir
         written = 0
         for entity_id, target in followed.items():
             summary: dict[str, tuple[int, datetime | None]] = {}
@@ -776,7 +792,8 @@ class Aggregator:
                 if end is not None and (cursor is None or end > cursor):
                     cursors.setdefault(entity_id, {})[period] = end
             await asyncio.to_thread(self._save_follow_cursors, cursors)
-            if entity_id not in imported:
+            received = any(since is not None for _, since in summary.values())
+            if entity_id not in imported or (entity_id in empty and received):
                 await asyncio.to_thread(self._record_import, entity_id, summary)
         self._status.written += written
         self._status.statistics_until = {
@@ -855,7 +872,8 @@ class Aggregator:
             for moment, (energy, mean, maximum) in sorted(grouped.items())
             if moment not in existing
         ]
-        return nquads, (len(nquads), earliest if nquads else None), latest + length
+        # Le plus ancien même si tout existait déjà : HA a bien des statistiques pour elle.
+        return nquads, (len(nquads), earliest), latest + length
 
     async def _since(self, period: str) -> datetime:
         """Début de ce qui se reprend de Home Assistant : la conservation des heures (la
@@ -933,6 +951,17 @@ class Aggregator:
     def _imported(self) -> set[str]:
         return {row[0] for row in self._database.execute("SELECT entity_id FROM history_import")}
 
+    def _empty(self) -> set[str]:
+        """Entités reprises pour lesquelles HA n'a renvoyé aucune statistique (aucune période,
+        pas même déjà calculée sur le brut)."""
+        return {
+            row[0]
+            for row in self._database.execute(
+                "SELECT entity_id FROM history_import "
+                "WHERE quarter_since IS NULL AND hour_since IS NULL"
+            )
+        }
+
     def _record_import(
         self, entity_id: str, summary: dict[str, tuple[int, datetime | None]]
     ) -> None:
@@ -973,10 +1002,12 @@ class Aggregator:
         return HistoryStatus(
             imported=len(imported & set(targets)),
             pending=sorted(set(targets) - imported),
+            # Aucune statistique renvoyée par HA. Pas « aucun agrégat écrit » : les périodes déjà
+            # calculées sur le brut ne sont pas reprises, un capteur ajouté récemment en avait.
             without_statistics=sorted(
                 entity_id
-                for entity_id, quarters, _, hours, _ in rows
-                if quarters == 0 and hours == 0 and entity_id in targets
+                for entity_id, _, quarter_since, _, hour_since in rows
+                if quarter_since is None and hour_since is None and entity_id in targets
             ),
             since=since,
         )
