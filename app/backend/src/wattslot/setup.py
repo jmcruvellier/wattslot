@@ -245,4 +245,16 @@ async def setup_status(
 
     steps.sort(key=lambda s: not s.required)  # indispensables d'abord, ordre gardé sinon
     ready = all(s.state in APPLIED for s in steps if s.required)
+    # Maison déjà en service (maison enregistrée, un plan calculé) et Home Assistant qui ne
+    # répond plus, le temps d'un redémarrage : l'accueil garde le plan, la coupure est signalée
+    # par le problème « ha_disconnected ». Il revenait aux premiers pas, « Reliez l'application
+    # à Home Assistant » (constaté le 09/12/2026).
+    if client is not None and not connected and home.devices:
+        ready = ready or all(
+            s.state in APPLIED
+            or s.reason in ("ha_disconnected", "needs_connection")
+            or s.key == "connection"
+            for s in steps
+            if s.required
+        )
     return Setup(steps=steps, ready=ready)
