@@ -1,5 +1,73 @@
 # Changelog
 
+## 1.0.1
+
+### English
+
+**WattSlot 1.0.1 fixes what the first users of 1.0.0 reported, and computes the plan about five times faster.** Thank you for your reports.
+
+**Nothing to do when updating.** One change to know about: a request with a date now says how to read it. **On that day** (the default, and the meaning of every request made before this version) runs the cycle on the chosen day. **By that day at the latest** lets it run from today, at the best time until that day. Requests made through the voice assistant are filed as "at the latest".
+
+- **Requests**
+  - Date **"On that day"** or **"By that day at the latest"**, chosen in the request form.
+  - A waiting request (no date, or "at the latest") goes to the day that suits the plan's goal best, as the plan itself would choose: tonight's off-peak hours and tomorrow's Tempo colour now count, and the sun forecast for later days is discounted.
+  - A request moved to a later day stays visible: under **Planning › Today › My requests**, in a **Later** list, and under Tomorrow with "asked yesterday".
+  - Several dated requests for the same appliance keep the order of their dates instead of all landing on the same day, and a task moved to another day no longer leaves its block in today's plan.
+
+- **Faster calculation**
+  - The history read for the plan is kept for the length of a calculation, and the raw readings are read once per day: a full calculation went from about 40 s to 8 s on a real installation.
+
+- **Today and Planning**
+  - After "It's started", Next action shows only the next appliance; "Not started yet" moves under "Another time".
+  - An appliance whose cycle runs past midnight (water heater started at 10 pm) is drawn correctly on both days of the timeline.
+  - The Appliances tile lists two appliances planned at the same time in the order of the timeline.
+  - The tooltip of the last hour ends at "24h", like the axes.
+
+- **Setup and problems**
+  - When Home Assistant restarts, WattSlot keeps showing the day's plan instead of going back to the first steps.
+  - The three-phase step is offered only when sensors name at least two different phases: one sensor named "phase_A" no longer brings it back at every visit.
+  - A sensor whose name suggests a cost, kept as energy bought from the grid, is now reported with where to untick it (in WattSlot, under **My home**).
+  - "No history in Home Assistant" is reported only when Home Assistant returns no statistics at all, names the sensor with its appliance, and is checked again at start-up and then every day.
+
+- **Look**
+  - Error messages and the update banner are plain framed cards; identifiers use the theme's fixed-width font everywhere.
+  - In the home graph, categories and search results no longer borrow the colours that have a meaning (sun, battery, consumption).
+
+- Dependencies updated.
+
+### Français
+
+**WattSlot 1.0.1 corrige ce que les premiers utilisateurs de la 1.0.0 ont signalé, et calcule le plan environ cinq fois plus vite.** Merci pour vos retours.
+
+**Rien à faire à la mise à jour.** Un changement à connaître : la date d'une demande dit maintenant comment la lire. **Ce jour-là** (le choix par défaut, et le sens de toutes les demandes faites avant cette version) fait tourner le cycle le jour choisi. **Au plus tard ce jour-là** le laisse tourner dès aujourd'hui, au meilleur moment d'ici ce jour. Les demandes faites par l'assistant vocal sont enregistrées « au plus tard ».
+
+- **Demandes**
+  - Date **« Ce jour-là »** ou **« Au plus tard ce jour-là »**, au choix dans le formulaire de demande.
+  - Une demande en attente (sans date, ou « au plus tard ») va au jour qui sert le mieux l'objectif du plan, comme le plan lui-même le choisirait : les heures creuses de ce soir et la couleur Tempo de demain comptent désormais, et le soleil prévu pour les jours suivants est décoté.
+  - Une demande reportée reste visible : sous **Planning › Aujourd'hui › Mes demandes**, dans une liste **Plus tard**, et sous Demain avec « demandé hier ».
+  - Plusieurs demandes datées d'un même appareil gardent l'ordre de leurs dates au lieu de tomber toutes le même jour, et une tâche passée à un autre jour ne laisse plus son bloc dans le plan d'aujourd'hui.
+
+- **Calcul plus rapide**
+  - L'historique lu pour le plan est gardé le temps d'un calcul, et les relevés bruts sont lus une fois par journée : un calcul complet est passé d'environ 40 s à 8 s sur une vraie installation.
+
+- **Aujourd'hui et Planning**
+  - Après « C'est lancé », Prochaine action ne montre plus que l'appareil suivant ; « Pas encore lancé » passe sous « Autre heure ».
+  - Un appareil dont le cycle passe minuit (chauffe-eau lancé à 22 h) est bien dessiné sur les deux jours de la frise.
+  - La tuile Appareils range deux appareils prévus à la même heure dans l'ordre de la frise.
+  - L'infobulle de la dernière heure finit à « 24h », comme les axes.
+
+- **Mise en route et problèmes**
+  - Quand Home Assistant redémarre, WattSlot garde le plan du jour au lieu de revenir aux premiers pas.
+  - L'étape « Triphasé » n'est proposée que si des capteurs nomment au moins deux phases différentes : un seul capteur nommé « phase_A » ne la fait plus revenir à chaque visite.
+  - Un capteur dont le nom évoque un coût, retenu comme énergie achetée au réseau, est signalé avec l'endroit où le décocher (dans WattSlot, sous **Ma maison**).
+  - « Pas d'historique dans Home Assistant » n'est signalé que si Home Assistant ne renvoie aucune statistique, nomme le capteur avec son appareil, et est revérifié au démarrage puis chaque jour.
+
+- **Apparence**
+  - Les messages d'erreur et le bandeau de mise à jour sont des cartes simples encadrées ; les identifiants prennent partout la chasse fixe du thème.
+  - Dans le graphe de la maison, les catégories et les résultats de recherche n'empruntent plus les couleurs qui ont un sens (soleil, batterie, consommation).
+
+- Dépendances mises à jour.
+
 ## 1.0.0
 
 ### English
