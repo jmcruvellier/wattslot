@@ -390,7 +390,16 @@ def decide(
     """
     assignments: dict[str, Assignment] = {}
     reports: list[dict[str, Any]] = []
-    for group in _groups([t for t in tasks if t.uid]):
+    # Demandes datées d'un même équipement : dans l'ordre de leurs dates, chacune pas avant le
+    # jour de la précédente, ni ce jour-là si sa date est plus tardive. Chacune choisissait son
+    # jour seule : les demandes des jours suivants se regroupaient toutes sur le meilleur jour
+    # (09/12/2026 : trois chauffe-eau, deux lave-linge et deux sèche-linge le même jour).
+    placed: dict[str, tuple[date, date | None]] = {}  # équipement → (jour, date de sa demande)
+
+    def order(group: list[TaskRequest]) -> date:
+        return min((t.latest for t in group if t.latest is not None), default=date.max)
+
+    for group in sorted(_groups([t for t in tasks if t.uid]), key=order):
         if any(t.name not in cycles for t in group):
             continue  # profil indisponible : le calcul l'avertit déjà
         group_cycles: list[Cycle] = []
@@ -411,13 +420,23 @@ def decide(
 
         ref = min(reference_day(t, memory, today) for t in group)
         dated = [t.latest for t in group if t.latest is not None]
+        earliest = today
         if dated:
-            # Demande datée : d'aujourd'hui à sa date, sans tolérance de report.
+            # Demande datée : d'aujourd'hui à sa date, sans tolérance de report, et pas avant
+            # la demande datée précédente du même équipement.
             limit = max(today, min(dated))
+            for key in {task_key(t.name) for t in group}:
+                if key in placed:
+                    day_before, date_before = placed[key]
+                    later = date_before is not None and date_before < min(dated)
+                    earliest = max(
+                        earliest, day_before + timedelta(days=1) if later else day_before
+                    )
+            earliest = min(earliest, limit)
         else:
             delay = min((delays or {}).get(t.name, MAX_DELAY_DAYS) for t in group)
             limit = max(today, ref + timedelta(days=delay))
-        candidates = sorted(d for d in surplus_by_day if today <= d <= limit)
+        candidates = sorted(d for d in surplus_by_day if earliest <= d <= limit)
         coverages = {
             d: coverage(
                 surplus_by_day[d],
@@ -452,8 +471,10 @@ def decide(
             for t in group
         )
         chosen_days = sorted((pinned or {})[t.ident] for t in group if t.ident in (pinned or {}))
-        if is_locked or not scores:
-            day = today  # lancé, ou aucun jour ne convient
+        if is_locked:
+            day = today  # lancé
+        elif not scores:
+            day = earliest  # aucun jour ne convient : au plus tôt
         elif chosen_days and chosen_days[0] >= today:
             day = chosen_days[0]  # départ choisi ce jour-là
         else:
@@ -462,6 +483,9 @@ def decide(
             before = previous.day if previous is not None else None
             if before in scores and before != day and scores[day] < scores[before] + margin:
                 day = before
+        if dated:
+            for key in {task_key(t.name) for t in group}:
+                placed[key] = (day, min(dated))
         for t in group:
             assignments[t.uid or ""] = Assignment(
                 day=day,

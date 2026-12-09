@@ -200,6 +200,29 @@ def test_a_dated_request_is_a_candidate_until_its_date_only() -> None:
     assert early["app-1"].day == TODAY  # après-demain est hors de sa date
 
 
+def test_dated_requests_of_one_device_keep_their_days_apart() -> None:
+    """09/12/2026 : des demandes datées des jours suivants se regroupaient toutes sur le jour le
+    moins cher. Chacune peut avancer, mais pas au jour de la demande d'avant du même équipement ;
+    deux demandes de la même date peuvent tourner le même jour."""
+    days = [TODAY + timedelta(days=n) for n in range(4)]
+    sunny = {h: 2.0 for h in range(10, 16)}
+    surplus: dict[date, dict[int, float]] = {TODAY: sunny, **{d: {} for d in days[1:]}}
+    requests = [
+        replace(dishwasher(None), uid=f"app-{n}", latest=days[n], needed_since=TODAY)
+        for n in (3, 1, 2)
+    ]
+
+    found, _ = decide(requests, surplus, TODAY, 8, CYCLES, {}, set())
+    alone, _ = decide([requests[0]], surplus, TODAY, 8, CYCLES, {}, set())
+    twice, _ = decide(
+        [requests[1], replace(requests[1], uid="app-1b")], surplus, TODAY, 8, CYCLES, {}, set()
+    )
+
+    assert [found[f"app-{n}"].day for n in (1, 2, 3)] == [TODAY, days[2] - timedelta(1), days[2]]
+    assert alone["app-3"].day == TODAY  # seule, elle avance au jour du soleil, comme avant
+    assert twice["app-1"].day == twice["app-1b"].day == TODAY
+
+
 def test_the_engine_keeps_the_finish_hour_for_the_date_only() -> None:
     """Placée un jour d'avant sa date, la demande n'a pas d'heure limite dans le calcul."""
     data = state()
