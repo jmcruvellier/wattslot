@@ -34,6 +34,8 @@ export interface UserRequest {
   device: string;
   created_at: string;
   latest: string | null;
+  // Date « au plus tard » (vrai) ou « le » (faux, ce jour-là).
+  flexible?: boolean;
   // Heure limite : cycle à terminer avant cette heure le jour où il tourne ; aucune : null.
   finish_hour?: number | null;
   status: "open" | "done" | "cancelled";
@@ -233,7 +235,12 @@ export default function RequestsSection({
       {editing && (
         <Suspense fallback={null}>
           <RequestSheet
-            editing={{ device: editing.device, latest: editing.latest, finish_hour: editing.finish_hour }}
+            editing={{
+              device: editing.device,
+              latest: editing.latest,
+              flexible: editing.flexible ?? false,
+              finish_hour: editing.finish_hour,
+            }}
             onClose={() => setEditing(null)}
           />
         </Suspense>

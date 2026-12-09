@@ -1,5 +1,6 @@
-// Formulaire d'une demande (lots 4.5 et 6b.2) : appareil et, si on veut, date « au plus tard »
-// et heure limite « terminé avant » (issue 273 : lave-vaisselle demandé le soir, fini avant midi).
+// Formulaire d'une demande (lots 4.5 et 6b.2) : appareil et, si on veut, une date « le jour
+// choisi » ou « au plus tard », et une heure limite « terminé avant » (issue 273 : lave-vaisselle
+// demandé le soir, fini avant midi).
 // Sert à « Mes demandes » et à la feuille « Demander un appareil ».
 
 import { useState } from "react";
@@ -27,6 +28,8 @@ interface RequestFormProps {
   // dès que possible) : l'aide la dit. Sans elle, « déjà une demande en attente » ne disait pas
   // laquelle, et une demande à la date passée passait pour une erreur (constaté le 19/11/2026).
   waitingLatest?: Record<string, string | null>;
+  // Date « au plus tard » (vrai) ou « le » (faux) de la demande en attente de chaque appareil.
+  waitingFlexible?: Record<string, boolean>;
   // Heure limite de la demande en attente de chaque appareil (clé → heure, ou null : aucune) :
   // « Changer la date » la remplace par celle du formulaire, l'aide le dit.
   waitingFinish?: Record<string, number | null>;
@@ -39,6 +42,7 @@ interface RequestFormProps {
 export interface RequestDraft {
   device: string;
   latest: string | null;
+  flexible?: boolean;
   finish_hour?: number | null;
 }
 
@@ -49,6 +53,7 @@ export default function RequestForm({
   devices,
   waiting = [],
   waitingLatest = {},
+  waitingFlexible = {},
   waitingFinish = {},
   initial,
   onAsked,
@@ -56,6 +61,9 @@ export default function RequestForm({
   const { language, t } = useI18n();
   const [device, setDevice] = useState(devices.some((d) => d.key === initial?.device) ? (initial?.device ?? "") : "");
   const [latest, setLatest] = useState(initial?.latest?.slice(0, 10) ?? "");
+  // Date « au plus tard » (d'aujourd'hui à ce jour) ou « le » (ce jour-là, par défaut) : une
+  // lessive voulue vendredi tournait jeudi quand toute date valait « au plus tard » (09/12/2026).
+  const [flexible, setFlexible] = useState(initial?.flexible ?? false);
   // Heure limite choisie ; vide : aucune.
   const [finish, setFinish] = useState(initial?.finish_hour != null ? String(initial.finish_hour) : "");
   const [failed, setFailed] = useState(false);
@@ -69,7 +77,7 @@ export default function RequestForm({
       ? t("requests.waiting_hint")
       : pendingLatest === null
         ? t("requests.waiting_hint_asap")
-        : t("requests.waiting_hint_latest", {
+        : t(waitingFlexible[selected] ? "requests.waiting_hint_latest" : "requests.waiting_hint_on", {
             latest: new Date(`${pendingLatest.slice(0, 10)}T12:00:00`).toLocaleDateString(language, {
               weekday: "long",
               day: "numeric",
@@ -85,10 +93,12 @@ export default function RequestForm({
       await postJson("api/requests", {
         device: selected,
         latest: latest || null,
+        ...(latest && flexible ? { flexible: true } : {}),
         ...(finish ? { finish_hour: Number(finish) } : {}),
         ...(another ? { another: true } : {}),
       });
       setLatest("");
+      setFlexible(false);
       setFinish("");
       window.dispatchEvent(new Event(REQUESTS_EVENT));
       onAsked();
@@ -114,9 +124,18 @@ export default function RequestForm({
       </label>
       <div className="request-form-when">
         <label>
+          <span>{t("requests.date_mode")}</span>
+          <select value={flexible ? "by" : "on"} onChange={(event) => setFlexible(event.target.value === "by")}>
+            <option value="on">{t("requests.mode_on")}</option>
+            <option value="by">{t("requests.mode_by")}</option>
+          </select>
+        </label>
+        <label>
           <span>{t("requests.latest")}</span>
           <input type="date" value={latest} onChange={(event) => setLatest(event.target.value)} />
         </label>
+      </div>
+      <div className="request-form-when">
         <label>
           <span>{t("requests.finish_before")}</span>
           <select value={finish} onChange={(event) => setFinish(event.target.value)}>
@@ -131,6 +150,7 @@ export default function RequestForm({
       </div>
       <p className="request-form-help">
         {unknown ? t("requests.unknown_cycle") : pending ? waitingHint : t("requests.hint")}
+        {!unknown && latest && <> {t(flexible ? "requests.mode_by_hint" : "requests.mode_on_hint")}</>}
         {!unknown && pending && pendingFinish != null && (
           <> {t("requests.waiting_finish", { hour: hour(pendingFinish, language) })}</>
         )}

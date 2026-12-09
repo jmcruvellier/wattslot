@@ -19,6 +19,20 @@ export function pendingLatest(
   return found;
 }
 
+/** Date « au plus tard » (vrai) ou « le » (faux) de la même demande en attente de chaque
+ * appareil. */
+export function pendingFlexible(
+  requests: { device: string; status: string; launched_on: string | null; flexible?: boolean }[],
+): Record<string, boolean> {
+  const found: Record<string, boolean> = {};
+  for (const request of requests) {
+    if (request.status === "open" && !request.launched_on && !(request.device in found)) {
+      found[request.device] = request.flexible ?? false;
+    }
+  }
+  return found;
+}
+
 /** Heure limite (« terminé avant ») de la même demande en attente de chaque appareil ; null :
  * aucune. */
 export function pendingFinish(

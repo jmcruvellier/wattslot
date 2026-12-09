@@ -10,7 +10,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import Button from "../ui/Button";
 import Sheet from "../ui/Sheet";
 import RequestForm, { type RequestDevice, type RequestDraft } from "./RequestForm";
-import { pendingFinish, pendingLatest } from "./pendingLatest";
+import { pendingFinish, pendingFlexible, pendingLatest } from "./pendingLatest";
 
 type Load =
   | { status: "loading" }
@@ -20,6 +20,7 @@ type Load =
       devices: RequestDevice[];
       waiting: string[];
       latest: Record<string, string | null>;
+      flexible: Record<string, boolean>;
       finish: Record<string, number | null>;
     }
   | { status: "asked" };
@@ -40,6 +41,7 @@ export default function RequestSheet({ onClose, editing }: { onClose: () => void
       status: string;
       launched_on: string | null;
       latest: string | null;
+      flexible?: boolean;
       finish_hour?: number | null;
     };
     Promise.all([
@@ -52,6 +54,7 @@ export default function RequestSheet({ onClose, editing }: { onClose: () => void
           devices,
           waiting: requests.filter((r) => r.status === "open" && !r.launched_on).map((r) => r.device),
           latest: pendingLatest(requests),
+          flexible: pendingFlexible(requests),
           finish: pendingFinish(requests),
         }),
       )
@@ -76,6 +79,7 @@ export default function RequestSheet({ onClose, editing }: { onClose: () => void
               devices={load.devices}
               waiting={load.waiting}
               waitingLatest={load.latest}
+              waitingFlexible={load.flexible}
               waitingFinish={load.finish}
               onAsked={() => setLoad({ status: "asked" })}
             />

@@ -69,7 +69,7 @@ describe("RequestsSection", () => {
     expect(row.querySelector("details")).toBeNull();
     expect(within(row).getByRole("button", { name: "Fait" })).toBeVisible();
     expect(within(row).getByRole("button", { name: "Annuler" })).toBeVisible();
-    expect(screen.queryByLabelText("Au plus tard le")).toBeNull();
+    expect(screen.queryByLabelText("Jour")).toBeNull();
     expect(screen.queryByText(/Demandez qu'un appareil tourne/)).toBeNull();
 
     // Une demande déposée ailleurs (feuille du menu) : la liste est relue.
@@ -321,7 +321,7 @@ describe("RequestsSection", () => {
     // 24/11/2026 : sous un jour à venir il ne restait qu'« Annuler » ; le formulaire, sorti du
     // panneau, se retrouve derrière « Modifier ».
     const user = userEvent.setup();
-    const calls = mockApi(DEVICES, [{ ...OPEN, finish_hour: 6 }]);
+    const calls = mockApi(DEVICES, [{ ...OPEN, finish_hour: 6, flexible: true }]);
     render(
       <I18nProvider>
         <RequestsSection future day="2026-10-18" />
@@ -331,13 +331,14 @@ describe("RequestsSection", () => {
     await user.click(await screen.findByRole("button", { name: "Modifier" }));
     const sheet = await screen.findByRole("dialog", { name: "Modifier la demande" });
     expect(await within(sheet).findByLabelText("Appareil")).toHaveValue("dishwasher");
-    expect(within(sheet).getByLabelText(/Au plus tard/)).toHaveValue("2026-10-18");
+    expect(within(sheet).getByLabelText("Jour")).toHaveValue("2026-10-18");
+    expect(within(sheet).getByLabelText("Date")).toHaveValue("by"); // « au plus tard », gardé
     expect(within(sheet).getByLabelText(/Terminé avant/)).toHaveValue("6");
 
     await user.selectOptions(within(sheet).getByLabelText(/Terminé avant/), "12");
     await user.click(within(sheet).getByRole("button", { name: "Changer la date" }));
     const sent = calls.find((call) => call.url === "api/requests" && call.method === "POST");
-    expect(sent?.body).toEqual({ device: "dishwasher", latest: "2026-10-18", finish_hour: 12 });
+    expect(sent?.body).toEqual({ device: "dishwasher", latest: "2026-10-18", flexible: true, finish_hour: 12 });
   });
 
   it("pas de « Modifier » pour une demande dont le cycle est lancé", async () => {
