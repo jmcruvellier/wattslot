@@ -95,6 +95,8 @@ class Wanted:
     since: datetime | None = None  # demande faite à ce moment : pas une activité d'avant
     before: datetime | None = None  # tâche close : pas une activité démarrée après
     cycle_min: float | None = None  # durée du cycle : rythme attendu d'une activité en cours
+    # Départ annoncé : une activité en cours démarrée près de lui est reconnue tout de suite.
+    expected_start: datetime | None = None
 
 
 def _within(segment: Segment, wanted: Wanted) -> bool:
@@ -114,13 +116,15 @@ def attribute(segments: Sequence[Segment], wanted: Sequence[Wanted]) -> dict[str
     found: dict[str, Segment] = {}
     free = list(segments)
     for index, cycle in enumerate(wanted):
-        # À son énergie d'abord ; sinon seulement, une activité en cours reconnue à son rythme.
+        # À son énergie d'abord ; sinon seulement, une activité en cours reconnue à son rythme
+        # ou près de son départ annoncé.
         fitting = [s for s in free if is_recognized(s, cycle.energy_kwh) and _within(s, cycle)]
         if not fitting:
             fitting = [
                 s
                 for s in free
-                if is_recognized(s, cycle.energy_kwh, cycle.cycle_min) and _within(s, cycle)
+                if is_recognized(s, cycle.energy_kwh, cycle.cycle_min, cycle.expected_start)
+                and _within(s, cycle)
             ]
         if not fitting:
             continue

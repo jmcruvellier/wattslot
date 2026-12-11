@@ -49,6 +49,11 @@ from wattslot.planning.reference import REFERENCE, Reference, cycle_key, task_ke
 from wattslot.runtime_settings import season
 from wattslot.time_constraints import TimeConstraint
 
+# Départ annoncé tenu quel que soit le gain (``_held``) : à venir dans l'heure, ou passé depuis
+# moins que le délai d'une recommandation non suivie (même délai que les blocs gelés).
+HOLD_AHEAD_MIN = 60
+HOLD_LATE_MIN = UNFOLLOWED_MIN
+
 
 @dataclass(frozen=True)
 class Task:
@@ -68,6 +73,10 @@ class Task:
     # Départ annoncé par le plan précédent : gardé tant qu'un autre ne fait pas gagner plus
     # que la marge du moteur. Sans effet s'il n'est plus possible.
     announced_min: int | None = None
+    # Départ annoncé imminent (``HOLD_AHEAD_MIN`` à venir, ou passé depuis moins de
+    # ``HOLD_LATE_MIN`` sans démarrage) : tenu quel que soit le gain, au plus tôt s'il est
+    # passé. L'utilisateur s'apprête à lancer l'appareil, ou l'a programmé.
+    held_min: int | None = None
     # Minutes permises après minuit (calcul prolongé, ``Overnight``) ; 0 : finir avant minuit.
     overflow_min: int = 0
     # Plusieurs cycles du même équipement dans la journée : nom de l'équipement (None : celui
@@ -126,6 +135,12 @@ class Task:
             and chosen_min + self.slot_min <= limit
         ):
             return [chosen_min]
+        # Départ imminent tenu, sauf derrière un cycle encore à placer (il le suit) ;
+        # ``chosen=False`` (autres départs de l'explication) : sans en tenir compte.
+        if chosen and self.held_min is not None and chosen_min is None and self.depends_on is None:
+            held = max(self.held_min, earliest)
+            if held < DAY_MIN and held + self.slot_min <= limit:
+                return [held]
         first_full_hour = math.ceil(earliest / 60) * 60
         starts = [earliest] + [m for m in range(first_full_hour, DAY_MIN, 60) if m != earliest]
         return [s for s in starts if s < DAY_MIN and s + self.slot_min <= limit]
@@ -463,9 +478,14 @@ class RealCycles:
     found: Mapping[str, Segment] = field(default_factory=dict)  # identité du cycle → activité
     devices: Mapping[str, str] = field(default_factory=dict)  # identité → clé de l'équipement
     segments: Mapping[str, tuple[Segment, ...]] = field(default_factory=dict)  # par équipement
+    # Départ annoncé de chaque cycle, près duquel son activité est reconnue tout de suite.
+    expected: Mapping[str, datetime] = field(default_factory=dict)
 
     def of(self, name: str) -> Segment | None:
         return self.found.get(name)
+
+    def expected_start(self, name: str) -> datetime | None:
+        return self.expected.get(name)
 
     def around(self, name: str, device: str) -> list[Segment]:
         """Activités de l'équipement, sans celles attribuées à un autre de ses cycles."""
@@ -512,6 +532,7 @@ def real_cycles(data: PlanningInput, reference: Reference = REFERENCE) -> RealCy
                     # Tâche close : son cycle a démarré pendant son créneau, pas après.
                     before=None if request is not None else closed_end,
                     cycle_min=_cycle_min(item),
+                    expected_start=midnight + timedelta(minutes=_frozen_cycle(item).start_min),
                 ),
             )
         )
@@ -520,19 +541,30 @@ def real_cycles(data: PlanningInput, reference: Reference = REFERENCE) -> RealCy
             continue
         cycle = characteristics(task.name, data, reference)
         if cycle is not None:
+            announced = data.announced_starts.get(task.ident)
             wanted[task_key(task.name)].append(
                 (
                     task.rank or 1,
-                    Wanted(task.ident, cycle[0], since=task.asked_at, cycle_min=cycle[1]),
+                    Wanted(
+                        task.ident,
+                        cycle[0],
+                        since=task.asked_at,
+                        cycle_min=cycle[1],
+                        expected_start=midnight + timedelta(minutes=announced)
+                        if announced is not None
+                        else None,
+                    ),
                 )
             )
     found: dict[str, Segment] = {}
     devices: dict[str, str] = {}
+    expected: dict[str, datetime] = {}
     for key, cycles in wanted.items():
         ordered = [cycle for _, cycle in sorted(cycles, key=lambda pair: pair[0])]
         found.update(attribute(segments.get(key, ()), ordered))
         devices.update({cycle.name: key for cycle in ordered})
-    return RealCycles(found, devices, segments)
+        expected.update({c.name: c.expected_start for c in ordered if c.expected_start})
+    return RealCycles(found, devices, segments, expected)
 
 
 def _parents(data: PlanningInput) -> dict[str, tuple[str, int]]:
@@ -565,8 +597,23 @@ def _real_end(
     segment = real.of(name)
     if now is None or segment is None:
         return None
-    result = realign(energy_kwh, cycle_min, [segment], now)
+    result = realign(energy_kwh, cycle_min, [segment], now, real.expected_start(name))
     return free_from_minute(result) if result is not None else None
+
+
+def _held(announced_min: int | None, now: datetime | None) -> int | None:
+    """Départ annoncé tenu par le calcul (``Task.held_min``) : imminent, ou passé depuis peu.
+
+    11/12/2026 : lave-linge annoncé à 10 h, déplacé à 15 h par le calcul de 9 h 59 (plus de
+    solaire l'après-midi), et le sèche-linge avec lui ; l'utilisateur l'a lancé à 10 h 01,
+    comme annoncé. La marge qui garde un départ annoncé (``engine.KEEP_MARGIN``) ne protège
+    pas un départ qu'on est en train de suivre."""
+    if announced_min is None or now is None:
+        return None
+    minute = now.hour * 60 + now.minute
+    if minute - HOLD_LATE_MIN <= announced_min <= minute + HOLD_AHEAD_MIN:
+        return announced_min
+    return None
 
 
 def _earliest(first_hour: int, now: datetime | None, chosen_min: int | None) -> int:
@@ -706,7 +753,7 @@ def from_input(data: PlanningInput, reference: Reference = REFERENCE) -> Problem
         segment = real.of(name)
         if now is None or segment is None:
             return None
-        result = realign(energy_kwh, cycle_min, [segment], now)
+        result = realign(energy_kwh, cycle_min, [segment], now, real.expected_start(name))
         if result is None:
             return None
         remaining = dict(remaining_hourly(result, now, shape))
@@ -880,6 +927,9 @@ def from_input(data: PlanningInput, reference: Reference = REFERENCE) -> Problem
                     announced_min=None
                     if chosen is not None
                     else data.announced_starts.get(request.ident),
+                    held_min=None
+                    if chosen is not None
+                    else _held(data.announced_starts.get(request.ident), now),
                     device=request.name,
                     rank=rank,
                     uid=request.uid,
