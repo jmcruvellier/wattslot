@@ -543,6 +543,7 @@
     "sheet_close": "Fertig",
     "state_declared": "als gestartet markiert",
     "planned_on": "geplant {day}",
+    "by_day": "spätestens {day}",
     "not_placed": "noch nicht eingeplant",
     "none_day": "Keine Anfrage an diesem Tag.",
     "state_done": "erledigt",

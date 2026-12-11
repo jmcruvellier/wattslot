@@ -202,10 +202,16 @@ export default function RequestsSection({
     if (request.cycle && started.includes(request.cycle)) return t("plan.agenda.launched");
     if (request.declared) return t("requests.state_declared");
     // Déposée après le calcul du plan affiché : il ne la connaît pas encore (« La journée » ne
-    // la montre pas) ; le prochain calcul, ou « Calculer », la placera.
+    // la montre pas) ; le prochain calcul, ou « Calculer », la placera. Sous Semaine, sa date
+    // reste dite : un chauffe-eau demandé pour jeudi ne disait que « pas encore calculé »
+    // (11/12/2026).
     const pending = computedAt != null && new Date(request.created_at) > new Date(computedAt);
+    const dated =
+      week && request.latest
+        ? t(request.flexible ? "requests.by_day" : "requests.planned_on", { day: day(request.latest) })
+        : null;
     const when = pending
-      ? t("requests.not_computed")
+      ? [t("requests.not_computed"), dated].filter(Boolean).join(" · ")
       : request.planned_day == null
         ? t("requests.not_placed")
         : week

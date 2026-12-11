@@ -543,6 +543,7 @@
     "sheet_close": "Listo",
     "state_declared": "marcado como en marcha",
     "planned_on": "previsto el {day}",
+    "by_day": "como muy tarde el {day}",
     "not_placed": "aún sin colocar",
     "none_day": "Ninguna solicitud ese día.",
     "state_done": "hecho",
