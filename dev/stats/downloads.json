@@ -1,9 +1,9 @@
 {
   "repo": "jmcruvellier/wattslot",
-  "total_downloads": 2750,
+  "total_downloads": 2753,
   "image": {
     "package": "ghcr.io/jmcruvellier/wattslot",
-    "total": 2750
+    "total": 2753
   },
   "asset_downloads": 0,
   "releases": [
