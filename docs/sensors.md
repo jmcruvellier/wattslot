@@ -20,11 +20,23 @@ These are the numbers behind the consumption curve of the **Today** and **Planni
 
 Each sensor also carries two attributes: `forecast_date` (the day the forecast is for) and `computed_at` (when the plan was last computed).
 
+## Today's plan
+
+Switch on **Settings › Calculation and data › Sensors in Home Assistant › Publish today's plan**, apart from the consumption forecast. Two sensors appear, for a dashboard card, an automation or a phone widget that reads a single entity:
+
+| Sensor | State | Attributes |
+|---|---|---|
+| `sensor.wattslot_next_action` | The next cycle to start, as the **Next action** card of **Today** shows it (`Washing machine`, then `Washing machine #2` for a second cycle of the day); unavailable when nothing is left to start today | `appliance`, `rank`, `start` and `end` (date and time), `reason`, `late` (the planned start has passed), `waits_for` (the appliance whose end it waits for) |
+| `sensor.wattslot_plan_today` | The number of cycles left to start today | `cycles`: each cycle of the day in order, with `cycle`, `appliance`, `rank`, `start`, `end` and `status` (`planned`, `started`, `done`, `missed`); `grid_import_kwh` and `cost_eur` expected for the day |
+
+Both also carry `plan_date` and `computed_at`. Their names stay the same when you rename an appliance: its name is in the attributes. The reason is written in the language of the notifications.
+
 ## When they are updated
 
 - after each plan computation (every hour by default);
 - every quarter of an hour, because the rest of today decreases with time;
-- each time WattSlot reconnects to Home Assistant.
+- each time WattSlot reconnects to Home Assistant;
+- for today's plan, also right after **It's started** or **Not started yet**.
 
 A sensor is **unavailable** when WattSlot has no plan for that day yet: before the first computation, or just after midnight until the next one. An integration that reads it should then fall back to its own estimate.
 
@@ -48,4 +60,18 @@ entities:
   - sensor.wattslot_home_consumption_forecast_tomorrow
 ```
 
-Tell us what you do with these sensors, and which other ones you would like (next appliance to start, expected cost of the day…): [give feedback](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml).
+## Example: the next action on a card
+
+```yaml
+type: markdown
+content: >
+  {% set next = states.sensor.wattslot_next_action %}
+  {% if next.state not in ['unavailable', 'unknown'] %}
+  **{{ next.state }}** at {{ as_timestamp(next.attributes.start) | timestamp_custom('%H:%M') }}
+  — {{ states('sensor.wattslot_plan_today') }} cycle(s) left today
+  {% else %}
+  Nothing left to start today
+  {% endif %}
+```
+
+Tell us what you do with these sensors, and which other ones you would like: [give feedback](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml).

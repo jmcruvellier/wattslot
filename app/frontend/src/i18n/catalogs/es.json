@@ -668,6 +668,8 @@
       "help": "WattSlot puede escribir sus previsiones en sensores de Home Assistant, para sus paneles, sus automatizaciones u otra integración.",
       "consumption_forecast": "Publicar la previsión de consumo de la casa",
       "consumption_forecast_help": "Tres sensores en kWh: resto del día, día completo y mañana. Actualizados tras cada cálculo y cada cuarto de hora.",
+      "plan": "Publicar el plan del día",
+      "plan_help": "Dos sensores: la próxima acción (el aparato que poner en marcha, su inicio y su fin) y el plan del día (ciclos que quedan por poner en marcha, con la lista de los ciclos del día). Actualizados tras cada cálculo, cada cuarto de hora y tras «Ya está en marcha».",
       "not_connected": "Home Assistant no está conectado: los sensores se escribirán al conectarse.",
       "error_refused": "Home Assistant rechaza la escritura: la cuenta usada para la conexión debe ser administradora.",
       "error_unreachable": "Home Assistant no responde: nuevo intento en el próximo cuarto de hora.",
