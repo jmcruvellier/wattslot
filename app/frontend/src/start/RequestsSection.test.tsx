@@ -291,6 +291,26 @@ describe("RequestsSection", () => {
     expect(row("Lave-vaisselle").querySelector(".requests-state")?.textContent).toBe("demandé samedi 17 octobre");
   });
 
+  it("sous Semaine, une demande pas encore calculée garde sa date", async () => {
+    // 11/12/2026 : chauffe-eau demandé pour le jeudi 17, dit seulement « pas encore calculé ».
+    const on = { ...OPEN, id: 1, device: "dishwasher", created_at: "2026-10-17T21:30:00Z", latest: "2026-10-22" };
+    const by = { ...on, id: 2, device: "washer", flexible: true };
+    const asap = { ...on, id: 3, device: "dryer", latest: null };
+    mockApi([...DEVICES, { key: "dryer", name: "Sèche-linge" }], [on, by, asap]);
+    render(
+      <I18nProvider>
+        <RequestsSection computedAt="2026-10-17T20:59:00Z" />
+      </I18nProvider>,
+    );
+
+    const state = (name: string) =>
+      (screen.getByText(name).closest("li") as HTMLElement).querySelector(".requests-state")?.textContent;
+    await screen.findByText("Lave-linge");
+    expect(state("Lave-vaisselle")).toBe("pas encore calculé · prévu jeudi 22 octobre");
+    expect(state("Lave-linge")).toBe("pas encore calculé · au plus tard jeudi 22 octobre");
+    expect(state("Sèche-linge")).toBe("pas encore calculé");
+  });
+
   it("dit quand aucune demande ne concerne le jour affiché", async () => {
     mockApi(DEVICES, [{ ...OPEN, planned_day: "2026-10-18" }]);
     render(

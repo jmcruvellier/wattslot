@@ -543,6 +543,7 @@
     "sheet_close": "Klaar",
     "state_declared": "gemarkeerd als gestart",
     "planned_on": "gepland {day}",
+    "by_day": "uiterlijk {day}",
     "not_placed": "nog niet ingepland",
     "none_day": "Geen aanvraag die dag.",
     "state_done": "klaar",

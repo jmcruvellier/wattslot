@@ -543,6 +543,7 @@
     "sheet_close": "Fatto",
     "state_declared": "segnato come avviato",
     "planned_on": "previsto {day}",
+    "by_day": "al più tardi {day}",
     "not_placed": "non ancora pianificata",
     "none_day": "Nessuna richiesta quel giorno.",
     "state_done": "fatto",
