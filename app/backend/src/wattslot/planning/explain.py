@@ -258,9 +258,10 @@ def explain(
                 reasons = [Reason(code="full_charge_first")] + [
                     r for r in reasons if r.code != "objective"
                 ]
-            elif better and starts[task.name] == task.announced_min:
+            elif better and (starts[task.name] == task.announced_min or task.held_min is not None):
                 # Un autre départ noterait un peu mieux : l'heure déjà annoncée est gardée,
-                # le gain ne passe pas la marge du moteur.
+                # le gain ne passe pas la marge du moteur, ou le départ est imminent
+                # (``Task.held_min``) et ne bouge plus.
                 reasons = [Reason(code="announced_kept")] + [
                     r for r in reasons if r.code != "objective"
                 ]

@@ -130,9 +130,18 @@ def after_midnight(hourly: Mapping[int, float]) -> dict[int, float]:
 
 # Cycle encore en cours : durée d'activité à partir de laquelle il est jugé sur son rythme.
 RUNNING_MIN = 15
+# Activité en cours démarrée à moins de ``NEAR_START`` du départ annoncé : reconnue dès qu'elle
+# dépasse un réveil de veille (``NEAR_START_KWH``), sans attendre le seuil ni le rythme.
+NEAR_START = timedelta(minutes=30)
+NEAR_START_KWH = 0.02
 
 
-def is_recognized(segment: Segment, planned_kwh: float, cycle_min: float | None = None) -> bool:
+def is_recognized(
+    segment: Segment,
+    planned_kwh: float,
+    cycle_min: float | None = None,
+    expected_start: datetime | None = None,
+) -> bool:
     """L'activité est-elle le cycle prévu : au moins ``RECOGNIZED_FRACTION`` de son énergie.
 
     Une activité encore en cours depuis ``RUNNING_MIN`` est jugée sur son rythme : la même
@@ -140,9 +149,21 @@ def is_recognized(segment: Segment, planned_kwh: float, cycle_min: float | None 
     long et peu gourmand n'atteignait le seuil qu'après plus d'une heure : un sèche-linge de
     1,48 kWh sur 4 h, à 0,40 kWh après 59 minutes, passait pour pas encore lancé, et le plan
     le replaçait plus tard (constaté le 20/11/2026). Un réveil de veille, de quelques watts,
-    ne tient pas ce rythme."""
+    ne tient pas ce rythme.
+
+    Une activité en cours démarrée près du départ annoncé (``expected_start``) est reconnue
+    tout de suite : lave-linge annoncé à 10 h, lancé à 10 h 01, 0,08 kWh à 10 h 09 pour un seuil
+    de 0,14 kWh ; le calcul de 10 h 09 le croyait pas lancé et le laissait à 15 h, alors que la
+    frise le disait en cours (11/12/2026)."""
     if segment.energy_kwh <= 0:
         return False
+    if (
+        expected_start is not None
+        and segment.running
+        and segment.energy_kwh >= NEAR_START_KWH
+        and _near(segment.start, expected_start)
+    ):
+        return True
     threshold = RECOGNIZED_FRACTION * (planned_kwh or 0.0)
     if segment.energy_kwh >= threshold:
         return True
@@ -154,16 +175,26 @@ def is_recognized(segment: Segment, planned_kwh: float, cycle_min: float | None 
     )
 
 
+def _near(start: datetime, expected: datetime) -> bool:
+    try:
+        return abs(start - expected) <= NEAR_START
+    except TypeError:  # heures avec et sans fuseau : pas comparables
+        return False
+
+
 def recognized_segment(
-    segments: Sequence[Segment], planned_kwh: float, cycle_min: float | None = None
+    segments: Sequence[Segment],
+    planned_kwh: float,
+    cycle_min: float | None = None,
+    expected_start: datetime | None = None,
 ) -> Segment | None:
     """Dernière activité du jour reconnue comme le cycle de l'équipement : à son énergie
-    d'abord ; sinon seulement, une activité en cours reconnue à son rythme
-    (``is_recognized``) — elle ne prend pas la place d'un cycle déjà fait."""
+    d'abord ; sinon seulement, une activité en cours reconnue à son rythme ou près du départ
+    annoncé (``is_recognized``) — elle ne prend pas la place d'un cycle déjà fait."""
     by_energy = [s for s in segments if is_recognized(s, planned_kwh)]
     if by_energy:
         return by_energy[-1]
-    by_pace = [s for s in segments if is_recognized(s, planned_kwh, cycle_min)]
+    by_pace = [s for s in segments if is_recognized(s, planned_kwh, cycle_min, expected_start)]
     return by_pace[-1] if by_pace else None
 
 
@@ -185,10 +216,15 @@ def ran_around(segments: Sequence[Segment], start_min: int, now: datetime) -> bo
 
 
 def realign(
-    planned_kwh: float, cycle_min: float, segments: Sequence[Segment], now: datetime
+    planned_kwh: float,
+    cycle_min: float,
+    segments: Sequence[Segment],
+    now: datetime,
+    expected_start: datetime | None = None,
 ) -> Realignment | None:
-    """Recalage d'un cycle prévu sur son cycle réel du jour, s'il y en a un."""
-    segment = recognized_segment(segments, planned_kwh, cycle_min)
+    """Recalage d'un cycle prévu sur son cycle réel du jour, s'il y en a un (``expected_start`` :
+    départ annoncé, près duquel une activité en cours est reconnue tout de suite)."""
+    segment = recognized_segment(segments, planned_kwh, cycle_min, expected_start)
     if segment is None:
         return None
     if segment.running:
