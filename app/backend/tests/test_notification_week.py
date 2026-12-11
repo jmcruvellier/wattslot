@@ -107,6 +107,24 @@ def test_text_skips_today_when_nothing_is_left_and_signals_a_short_horizon() -> 
     ]
 
 
+def test_a_cycle_ending_after_midnight_says_the_next_day() -> None:
+    """10/12/2026 : « Lave-linge 23h-24h15 » ; « 23:00-0:15 » ailleurs, sans dire le lendemain."""
+    view = WeekView(
+        days=[_day(date(2026, 10, 17), ("Lave-linge", 23 * 60, 24 * 60 + 15))],
+        points=[],
+        floor_percent=10.0,
+        missing_days=[],
+    )
+
+    french = events.week(view, _local(18), "fr")
+    english = events.week(view, _local(18), "en")
+
+    assert french == "Samedi 17 Octobre : Lave-linge 23h\u20130h15 le lendemain"
+    assert english == "Saturday, October 17: Lave-linge 23:00\u20130:15 the next day"
+    for lang in events.TEXTS:
+        assert "{" not in (events.week(view, _local(18), lang) or "")
+
+
 def test_text_without_any_coming_day() -> None:
     assert events.week(_view(), _local(10, day=19), "fr") is None
 

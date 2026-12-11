@@ -62,6 +62,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "resources.title": "Ressources de WattSlot",
         "week.day": "{day} : {devices}",
         "week.device": "{device} {start}\u2013{end}",
+        "week.next_day": "{time} le lendemain",
         "week.nothing": "rien à lancer",
         "week.until": "Pas de prévision au-delà du {date}.",
     },
@@ -92,6 +93,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "resources.title": "WattSlot resources",
         "week.day": "{day}: {devices}",
         "week.device": "{device} {start}\u2013{end}",
+        "week.next_day": "{time} the next day",
         "week.nothing": "nothing to start",
         "week.until": "No forecast beyond {date}.",
     },
@@ -123,6 +125,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "resources.title": "Ressourcen von WattSlot",
         "week.day": "{day}: {devices}",
         "week.device": "{device} {start}\u2013{end}",
+        "week.next_day": "{time} am Folgetag",
         "week.nothing": "nichts zu starten",
         "week.until": "Keine Prognose über {date} hinaus.",
     },
@@ -153,6 +156,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "resources.title": "Middelen van WattSlot",
         "week.day": "{day}: {devices}",
         "week.device": "{device} {start}\u2013{end}",
+        "week.next_day": "{time} de volgende dag",
         "week.nothing": "niets te starten",
         "week.until": "Geen prognose na {date}.",
     },
@@ -183,6 +187,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "resources.title": "Recursos de WattSlot",
         "week.day": "{day}: {devices}",
         "week.device": "{device} {start}\u2013{end}",
+        "week.next_day": "{time} del día siguiente",
         "week.nothing": "nada que poner",
         "week.until": "Sin previsión más allá del {date}.",
     },
@@ -213,6 +218,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "resources.title": "Risorse di WattSlot",
         "week.day": "{day}: {devices}",
         "week.device": "{device} {start}\u2013{end}",
+        "week.next_day": "{time} del giorno dopo",
         "week.nothing": "niente da avviare",
         "week.until": "Nessuna previsione oltre {date}.",
     },
@@ -391,6 +397,14 @@ def _short_date(day: date, lang: str) -> str:
     )
 
 
+def _end(minutes: int, lang: str) -> str:
+    """Fin d'un cycle : son heure, et « le lendemain » passé minuit. Un cycle de 23 h fini à
+    0 h 15 se lisait « 23h-24h15 » en français, « 23:00-0:15 » ailleurs (10/12/2026)."""
+    if minutes <= 24 * 60:
+        return hour_minutes(minutes, lang)
+    return text(lang, "week.next_day", time=hour_minutes(minutes - 24 * 60, lang))
+
+
 def week(view: WeekView, local: datetime, lang: str) -> str | None:
     """Planning de la semaine : une ligne par jour à venir, ses appareils et leurs heures.
     Aujourd'hui, seulement les cycles pas encore commencés, et pas de ligne s'il n'en reste
@@ -412,7 +426,7 @@ def week(view: WeekView, local: datetime, lang: str) -> str | None:
                 "week.device",
                 device=d.device,
                 start=hour_minutes(d.start_min, lang),
-                end=hour_minutes(d.end_min, lang),
+                end=_end(d.end_min, lang),
             )
             for d in devices
         )
