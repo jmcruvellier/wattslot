@@ -8,7 +8,7 @@ WattSlot envoie ses messages par Home Assistant, vers un appareil qui a l'**appl
 
 - **Appareil commun** : utilisé par toutes les notifications qui n'ont pas leur propre appareil.
 - **Appareil**, sur chaque notification : pour envoyer, par exemple, la recommandation du jour sur un téléphone et « lancez maintenant » sur un autre.
-- **Autre service de notification** : tout autre service `notify.*` de Home Assistant.
+- **Autre service de notification** : tout autre service `notify.*` de Home Assistant, ou une entité `notify.*`. Telegram Bot, comme d'autres intégrations récentes, crée une entité par discussion (par exemple `notify.ma_discussion_telegram`) au lieu d'un service : WattSlot la propose et lui envoie ses messages par `notify.send_message`, sans YAML à écrire.
 - **Langue du message** : l'une des six langues de l'application.
 - **Envoyer un essai** vérifie chaque notification tout de suite.
 
