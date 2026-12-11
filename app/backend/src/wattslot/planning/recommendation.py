@@ -17,6 +17,7 @@ from typing import Any
 from wattslot import currency
 from wattslot.home_assistant import HomeAssistantClient
 from wattslot.languages import number
+from wattslot.notify_target import notify
 from wattslot.planning.explain import catalog, clock, render
 from wattslot.planning.plan import Explanation, Indicators, RuntimePlan, Slot
 from wattslot.planning.plan import Plan as DayPlan
@@ -212,11 +213,5 @@ def recommendation(state: Mapping[str, Any], lang: str = "fr") -> str:
 
 
 async def send(client: HomeAssistantClient, service: str, message: str, lang: str = "fr") -> None:
-    """Notification par un service ``notify.*`` de HA."""
-    domain, name = service.split(".", 1)
-    await client.command(
-        "call_service",
-        domain=domain,
-        service=name,
-        service_data={"title": title(lang), "message": message},
-    )
+    """Notification par un service ``notify.*`` de HA, ou une entité ``notify.*``."""
+    await notify(client, service, title(lang), message)

@@ -8,7 +8,7 @@ WattSlot sends its messages through Home Assistant, to a device that has the **H
 
 - **Common device**: used by every notification that has no device of its own.
 - **Device**, on each notification: to send, for instance, the daily recommendation to one phone and "start now" to another.
-- **Other notification service**: any other `notify.*` service of Home Assistant.
+- **Other notification service**: any other `notify.*` service of Home Assistant, or a `notify.*` entity. Telegram Bot, among other recent integrations, creates an entity for each chat (for instance `notify.my_telegram_chat`) instead of a service: WattSlot lists it and sends to it through `notify.send_message`, with no YAML to write.
 - **Message language**: one of the six languages of the app.
 - **Send a test** checks each notification right away.
 

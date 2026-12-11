@@ -18,6 +18,12 @@ STATES = [
     },
     {"entity_id": "todo.courses", "state": "2", "attributes": {"friendly_name": "Courses"}},
     {"entity_id": "todo.maison", "state": "0", "attributes": {}},
+    # Telegram Bot : une entité notify par chat, sans service du même nom (10/12/2026).
+    {
+        "entity_id": "notify.telegram_jean",
+        "state": "unknown",
+        "attributes": {"friendly_name": "Telegram Jean"},
+    },
     {
         "entity_id": "sensor.helios_forecast",
         "state": "3.2",
@@ -58,14 +64,24 @@ def test_choices_are_read_from_home_assistant() -> None:
         ("todo.courses", "Courses"),
         ("todo.maison", None),
     ]
-    assert [c.id for c in found.notify_services] == ["notify.mobile_app_phone", "notify.notify"]
+    # Les services, puis les entités notify (Telegram Bot) avec leur nom.
+    assert [(c.id, c.name) for c in found.notify_services][-1] == (
+        "notify.telegram_jean",
+        "Telegram Jean",
+    )
+    assert [c.id for c in found.notify_services] == [
+        "notify.mobile_app_phone",
+        "notify.notify",
+        "notify.telegram_jean",
+    ]
     assert [c.id for c in found.forecast_entities] == ["sensor.helios_forecast"]
 
 
 def test_without_services_the_other_choices_remain() -> None:
     found = asyncio.run(_choices(None))  # get_services en erreur
 
-    assert found.notify_services == []
+    # Les entités notify restent proposées : elles viennent de l'instantané de HA.
+    assert [c.id for c in found.notify_services] == ["notify.telegram_jean"]
     assert len(found.todo_lists) == 2
 
 

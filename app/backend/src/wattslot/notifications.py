@@ -38,6 +38,7 @@ from pydantic import BaseModel, Field
 from wattslot import notification_events as events
 from wattslot.home_assistant import HomeAssistantClient
 from wattslot.languages import Language
+from wattslot.notify_target import notify
 from wattslot.planning import declared
 from wattslot.planning.recommendation import has_appliances, recommendation, signature, title
 from wattslot.planning.sources import load_settings
@@ -215,14 +216,8 @@ def notification_title(kind: Kind, lang: str) -> str:
 async def send(
     client: HomeAssistantClient, service: str, kind: Kind, message: str, lang: str
 ) -> None:
-    """Notification par un service ``notify.*`` de HA."""
-    domain, name = service.split(".", 1)
-    await client.command(
-        "call_service",
-        domain=domain,
-        service=name,
-        service_data={"title": notification_title(kind, lang), "message": message},
-    )
+    """Notification par un service ``notify.*`` de HA, ou une entité ``notify.*``."""
+    await notify(client, service, notification_title(kind, lang), message)
 
 
 def already_sent(database: sqlite3.Connection, kind: str, key: str, day: str) -> bool:

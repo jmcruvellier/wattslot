@@ -10,6 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from tests.v1_oracle import STATES, load, state_named
+from wattslot.home_assistant import HomeSnapshot
 from wattslot.planning.engine import plan_day
 from wattslot.planning.inputs import from_v1
 from wattslot.planning.plan import Plan, Slot
@@ -146,6 +147,38 @@ def test_send_calls_the_chosen_notify_service() -> None:
             "service_data": {"title": "Planning énergétique du jour", "message": "Texte"},
         }
     ]
+
+
+class EntityClient(Client):
+    """HA avec une entité ``notify.telegram_jean`` (Telegram Bot), sans service de ce nom."""
+
+    def __init__(self, services: dict[str, Any]) -> None:
+        super().__init__()
+        self.services = services
+        self.snapshot = HomeSnapshot(states={"notify.telegram_jean": {"state": "unknown"}})
+
+    async def command(self, command: str, **params: Any) -> Any:
+        await super().command(command, **params)
+        return self.services if command == "get_services" else None
+
+
+def test_send_to_a_notify_entity_uses_send_message() -> None:
+    """10/12/2026 : Telegram Bot crée une entité notify par chat ; il fallait un groupe de
+    notification en YAML pour la viser. Elle reçoit le message par ``notify.send_message``."""
+    client = EntityClient({"notify": {"mobile_app_phone": {}}})
+    asyncio.run(send(client, "notify.telegram_jean", "Texte", "fr"))  # type: ignore[arg-type]
+
+    assert client.sent[-1] == {
+        "command": "call_service",
+        "domain": "notify",
+        "service": "send_message",
+        "service_data": {"title": "Planning énergétique du jour", "message": "Texte"},
+        "target": {"entity_id": "notify.telegram_jean"},
+    }
+    # Une entité qui a aussi un service du même nom garde l'appel du service, comme avant.
+    both = EntityClient({"notify": {"telegram_jean": {}}})
+    asyncio.run(send(both, "notify.telegram_jean", "Texte", "fr"))  # type: ignore[arg-type]
+    assert both.sent[-1]["service"] == "telegram_jean" and "target" not in both.sent[-1]
 
 
 def test_notifications_are_off_by_default_and_need_a_notify_service() -> None:

@@ -2,8 +2,9 @@
 services de notification et entités de prévision de repli, lus dans HA au moment de la demande.
 
 Un service de notification n'est pas une entité (l'app compagnon déclare ``notify.mobile_app_…``
-sans entité) : il est lu par la commande ``get_services``. Sans HA connecté, les listes sont vides
-et le formulaire garde la saisie libre.
+sans entité) : il est lu par la commande ``get_services``. Les entités ``notify.*`` (Telegram
+Bot…) s'y ajoutent, lues dans l'instantané de HA. Sans HA connecté, les listes sont vides et le
+formulaire garde la saisie libre.
 """
 
 from typing import Any
@@ -53,14 +54,24 @@ def forecast_entities(snapshot: HomeSnapshot) -> list[Choice]:
     return found
 
 
-def notify_services(services: Any) -> list[Choice]:
-    """Services ``notify.*`` de la réponse à ``get_services`` (``{domaine: {service: …}}``)."""
+def notify_services(services: Any, snapshot: HomeSnapshot | None = None) -> list[Choice]:
+    """Services ``notify.*`` de la réponse à ``get_services`` (``{domaine: {service: …}}``),
+    puis les entités ``notify.*`` de HA qui n'ont pas de service du même nom : Telegram Bot, et
+    d'autres intégrations récentes, créent une entité par destinataire au lieu d'un service
+    (envoi par ``notify.send_message``, ``notify_target``). Elles n'étaient pas proposées."""
     notify = (services or {}).get("notify") or {}
-    return [
+    found = [
         Choice(id=f"notify.{service}", name=(notify[service] or {}).get("name") or None)
         for service in sorted(notify)
         if service not in _NOT_SERVICES
     ]
+    listed = {choice.id for choice in found}
+    found += [
+        Choice(id=entity_id, name=_name(state))
+        for entity_id, state in sorted((snapshot.states if snapshot else {}).items())
+        if entity_id.startswith("notify.") and entity_id not in listed
+    ]
+    return found
 
 
 async def settings_choices(client: HomeAssistantClient | None) -> SettingsChoices:
@@ -74,6 +85,6 @@ async def settings_choices(client: HomeAssistantClient | None) -> SettingsChoice
     return SettingsChoices(
         connected=True,
         todo_lists=todo_lists(snapshot),
-        notify_services=notify_services(services),
+        notify_services=notify_services(services, snapshot),
         forecast_entities=forecast_entities(snapshot),
     )
