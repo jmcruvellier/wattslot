@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.0.2
+
+### English
+
+**WattSlot 1.0.2 keeps the start you are about to follow, and can now show the day's plan in Home Assistant.** Thank you for your reports.
+
+**Nothing to do when updating.**
+
+- **Calculation**
+  - A start announced for the coming hour is no longer moved, whatever the gain: an appliance announced at 10:00 was moved to 3 pm by the 9:59 calculation, just as it was being started. The same goes for a start passed by less than 30 minutes without the appliance having started. Only a start you choose yourself ("Another time") changes it.
+  - An appliance started within 30 minutes of its announced start is recognised at once, without waiting for 30 % of its energy or 15 minutes of running: the plan and the timeline no longer disagree during its first minutes.
+
+- **Sensors in Home Assistant** (experimental)
+  - New setting **Publish today's plan**, apart from the consumption forecast: `sensor.wattslot_next_action` (the next appliance to start, with its start, end and reason) and `sensor.wattslot_plan_today` (the cycles left to start, with the list of the day's cycles), for a dashboard card, an automation or a phone widget. Updated after each calculation, every quarter of an hour and right after "It's started".
+
+- **Notifications**
+  - `notify` entities are offered and used, through `notify.send_message`: Telegram Bot and other recent integrations create one per chat instead of a service, and needed a notification group in YAML.
+  - In the week's plan, a cycle ending after midnight says "0:15 the next day" instead of "24h15".
+
+- **Requests**
+  - Under **Planning › Week › My requests**, a request made after the last calculation keeps its date ("not computed yet · on Thursday 17 December").
+
+### Français
+
+**WattSlot 1.0.2 tient le départ que vous vous apprêtez à suivre, et peut maintenant montrer le plan du jour dans Home Assistant.** Merci pour vos retours.
+
+**Rien à faire à la mise à jour.**
+
+- **Calcul**
+  - Un départ annoncé dans l'heure qui vient n'est plus déplacé, quel que soit le gain : un appareil annoncé à 10 h était déplacé à 15 h par le calcul de 9 h 59, au moment où on le lançait. De même pour un départ passé depuis moins de 30 minutes sans que l'appareil ait démarré. Seul un départ que vous choisissez vous-même (« Autre heure ») le change.
+  - Un appareil lancé à moins de 30 minutes de son départ annoncé est reconnu tout de suite, sans attendre 30 % de son énergie ou 15 minutes de marche : le plan et la frise ne se contredisent plus pendant ses premières minutes.
+
+- **Capteurs dans Home Assistant** (expérimental)
+  - Nouveau réglage **Publier le plan du jour**, à part de la prévision de consommation : `sensor.wattslot_next_action` (le prochain appareil à lancer, avec son départ, sa fin et sa raison) et `sensor.wattslot_plan_today` (les cycles restant à lancer, avec la liste des cycles de la journée), pour une carte de tableau de bord, une automatisation ou un widget de téléphone. Mis à jour après chaque calcul, tous les quarts d'heure et juste après « C'est lancé ».
+
+- **Notifications**
+  - Les entités `notify` sont proposées et servies, par `notify.send_message` : Telegram Bot et d'autres intégrations récentes en créent une par discussion au lieu d'un service, et demandaient un groupe de notification en YAML.
+  - Dans le planning de la semaine, un cycle qui finit après minuit dit « 0h15 le lendemain » au lieu de « 24h15 ».
+
+- **Demandes**
+  - Sous **Planning › Semaine › Mes demandes**, une demande faite après le dernier calcul garde sa date (« pas encore calculé · prévu jeudi 17 décembre »).
+
 ## 1.0.1
 
 ### English
