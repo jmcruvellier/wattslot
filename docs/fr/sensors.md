@@ -20,11 +20,23 @@ Ce sont les nombres de la courbe de consommation des écrans **Aujourd'hui** et 
 
 Chaque capteur porte aussi deux attributs : `forecast_date` (le jour de la prévision) et `computed_at` (l'heure du dernier calcul du plan).
 
+## Plan du jour
+
+Activez **Réglages › Calcul et données › Capteurs dans Home Assistant › Publier le plan du jour**, à part de la prévision de consommation. Deux capteurs apparaissent, pour une carte de tableau de bord, une automatisation ou un widget de téléphone qui ne lit qu'une entité :
+
+| Capteur | État | Attributs |
+|---|---|---|
+| `sensor.wattslot_next_action` | Le prochain cycle à lancer, comme la carte **Prochaine action** d'**Aujourd'hui** (`Lave-linge`, puis `Lave-linge #2` pour un deuxième cycle de la journée) ; indisponible quand il ne reste rien à lancer aujourd'hui | `appliance`, `rank`, `start` et `end` (date et heure), `reason`, `late` (l'heure de départ prévue est passée), `waits_for` (l'appareil dont il attend la fin) |
+| `sensor.wattslot_plan_today` | Le nombre de cycles restant à lancer aujourd'hui | `cycles` : chaque cycle de la journée dans l'ordre, avec `cycle`, `appliance`, `rank`, `start`, `end` et `status` (`planned` prévu, `started` lancé, `done` fait, `missed` heure passée sans lancement) ; `grid_import_kwh` et `cost_eur` prévus pour la journée |
+
+Tous deux portent aussi `plan_date` et `computed_at`. Leurs noms ne changent pas quand vous renommez un appareil : son nom est dans les attributs. La raison est rédigée dans la langue des notifications.
+
 ## Quand ils sont mis à jour
 
 - après chaque calcul du plan (chaque heure par défaut) ;
 - tous les quarts d'heure, parce que le reste de la journée diminue avec l'heure ;
-- à chaque reconnexion de WattSlot à Home Assistant.
+- à chaque reconnexion de WattSlot à Home Assistant ;
+- pour le plan du jour, aussi juste après **C'est lancé** ou **Pas encore lancé**.
 
 Un capteur est **indisponible** quand WattSlot n'a pas encore de plan pour ce jour : avant le premier calcul, ou juste après minuit jusqu'au calcul suivant. Une intégration qui le lit doit alors revenir à sa propre estimation.
 
@@ -48,4 +60,18 @@ entities:
   - sensor.wattslot_home_consumption_forecast_tomorrow
 ```
 
-Dites-nous ce que vous faites de ces capteurs, et lesquels vous aimeriez encore (prochain appareil à lancer, coût prévu de la journée…) : [donnez votre avis](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml).
+## Exemple : la prochaine action sur une carte
+
+```yaml
+type: markdown
+content: >
+  {% set next = states.sensor.wattslot_next_action %}
+  {% if next.state not in ['unavailable', 'unknown'] %}
+  **{{ next.state }}** à {{ as_timestamp(next.attributes.start) | timestamp_custom('%H:%M') }}
+  — {{ states('sensor.wattslot_plan_today') }} cycle(s) restant aujourd'hui
+  {% else %}
+  Plus rien à lancer aujourd'hui
+  {% endif %}
+```
+
+Dites-nous ce que vous faites de ces capteurs, et lesquels vous aimeriez encore : [donnez votre avis](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml).

@@ -327,6 +327,57 @@ async def _consumption_forecasts(
     return await of("today"), await of("tomorrow")
 
 
+async def _day_plan(state: Any) -> published_sensors.DayPlan | None:
+    """Plan du jour publié dans HA (issue 437) : la vue Aujourd'hui, celle de la carte « Prochaine
+    action » et de la frise, avec ses textes dans la langue des notifications."""
+    lang = notifications.load(state.database).language
+    view = await views_routes.day_view_of(state, "today", lang)
+    if view is None:
+        return None
+    declared = set(view.declared_launches)
+    appliances = {s.device: s.appliance or s.device for s in view.timeline.statuses}
+
+    def status(item: Any) -> Literal["planned", "started", "done", "missed"]:
+        if item.running or item.device in declared:
+            return "started"
+        if item.status in ("on_time", "shifted"):
+            return "done"
+        return "missed" if item.status == "no_cycle" else "planned"
+
+    cycles = []
+    for item in view.timeline.statuses:
+        start = item.planned_start_min if item.actual_start_min is None else item.actual_start_min
+        length = item.planned_end_min - item.planned_start_min
+        cycles.append(
+            published_sensors.DayCycle(
+                cycle=item.device,
+                appliance=item.appliance or item.device,
+                start_min=start,
+                end_min=start + length,
+                status=status(item),
+            )
+        )
+    action = view.next_action
+    return published_sensors.DayPlan(
+        day=view.day,
+        computed_at=view.computed_at,
+        next_action=published_sensors.NextStart(
+            cycle=action.device,
+            appliance=appliances.get(action.device, action.device),
+            start_min=action.start_min,
+            end_min=action.end_min,
+            reason=action.explanation,
+            late=action.late,
+            waits_for=action.waits_for,
+        )
+        if action is not None
+        else None,
+        cycles=tuple(cycles),
+        grid_import_kwh=view.indicators.import_kwh if view.indicators else None,
+        cost_eur=view.indicators.cost_eur if view.indicators else None,
+    )
+
+
 def _scheduler(
     client: HomeAssistantClient,
     graph: GraphStore,
@@ -528,6 +579,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 database,
                 lambda: _consumption_forecasts(app.state),
                 lambda: raw.zone,
+                plans=lambda: _day_plan(app.state),
             )
             client.on_connected(publisher.publish)
             publisher.start()

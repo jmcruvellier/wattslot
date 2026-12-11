@@ -5,6 +5,12 @@ d'une batterie…) la lise au lieu d'estimer la sienne. Trois capteurs en kWh : 
 journée, la journée entière et demain ; les mêmes nombres que les courbes des vues (consommation
 habituelle plus équipements placés).
 
+Deuxième lot (issue 437), réglé à part : le plan du jour, pour un widget, une carte ou une
+automatisation. ``sensor.wattslot_next_action`` dit le prochain cycle à lancer, comme la carte
+« Prochaine action » ; ``sensor.wattslot_plan_today``, le nombre de cycles restant à lancer, avec
+les cycles de la journée en attribut. Identifiants fixes : renommer un appareil ne change aucune
+entité, son nom est dans les attributs. Réécrits aussi après « C'est lancé » et « Annuler ».
+
 Les états sont écrits par l'API REST de HA (``POST /api/states/<entité>``), avec la connexion que
 l'application a déjà : rien à installer chez l'utilisateur, dans les deux modes. HA réserve cet
 appel à un administrateur. Un état écrit ainsi n'a ni identifiant unique ni appareil, et HA ne
@@ -32,7 +38,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, BackgroundTasks, Request
 from pydantic import BaseModel
 
 from wattslot.runtime import HomeAssistantTarget
@@ -46,11 +52,18 @@ REMAINING_TODAY = f"{PREFIX}home_consumption_forecast_remaining_today"
 TODAY = f"{PREFIX}home_consumption_forecast_today"
 TOMORROW = f"{PREFIX}home_consumption_forecast_tomorrow"
 CONSUMPTION_FORECAST = (REMAINING_TODAY, TODAY, TOMORROW)
+# Plan du jour (issue 437) : le prochain appareil à lancer, et les cycles de la journée, pour un
+# widget, une carte ou une automatisation qui ne lit qu'une entité.
+NEXT_ACTION = f"{PREFIX}next_action"
+PLAN_TODAY = f"{PREFIX}plan_today"
+PLAN = (NEXT_ACTION, PLAN_TODAY)
 # Noms fixes, en anglais : un état écrit par l'API n'est pas traduit par HA.
 NAMES = {
     REMAINING_TODAY: "WattSlot home consumption forecast remaining today",
     TODAY: "WattSlot home consumption forecast today",
     TOMORROW: "WattSlot home consumption forecast tomorrow",
+    NEXT_ACTION: "WattSlot next action",
+    PLAN_TODAY: "WattSlot plan today",
 }
 UNAVAILABLE = "unavailable"
 PERIOD = timedelta(minutes=15)
@@ -62,13 +75,16 @@ ErrorCode = Literal["refused", "unreachable", "unknown"]
 
 class PublishedSensorsSettings(BaseModel):
     consumption_forecast: bool = False
+    plan: bool = False  # prochaine action et plan du jour
 
 
 class PublishedSensorsState(BaseModel):
-    """Réponse de l'API : le réglage, les entités qu'il publie, et la dernière écriture."""
+    """Réponse de l'API : les réglages, les entités de chacun, et la dernière écriture."""
 
     consumption_forecast: bool
     entities: list[str]
+    plan: bool = False
+    plan_entities: list[str] = list(PLAN)
     available: bool  # faux : pas de connexion à HA réglée
     published_at: datetime | None = None
     # ``refused`` : HA refuse l'écriture (compte non administrateur) ; ``unreachable`` : HA ne
@@ -168,6 +184,118 @@ def consumption_states(
     }
 
 
+@dataclass(frozen=True)
+class DayCycle:
+    """Cycle du plan du jour, tel que la frise le montre."""
+
+    cycle: str  # identité du cycle : « Lave-linge », puis « Lave-linge #2 »
+    appliance: str
+    start_min: int  # départ prévu, ou réel une fois lancé (minutes depuis minuit)
+    end_min: int
+    status: Literal["planned", "started", "done", "missed"]
+
+
+@dataclass(frozen=True)
+class NextStart:
+    """Prochaine action : comme la carte « Prochaine action » d'Aujourd'hui."""
+
+    cycle: str
+    appliance: str
+    start_min: int
+    end_min: int
+    reason: str | None = None
+    late: bool = False
+    waits_for: str | None = None
+
+
+@dataclass(frozen=True)
+class DayPlan:
+    """Plan du jour publié : la prochaine action, les cycles, le soutirage et le coût prévus."""
+
+    day: date
+    next_action: NextStart | None
+    cycles: tuple[DayCycle, ...]
+    computed_at: datetime | None = None
+    grid_import_kwh: float | None = None
+    cost_eur: float | None = None
+
+
+def _rank(cycle: str) -> int:
+    """Rang d'un cycle d'après son identité : « Lave-linge #2 » → 2, « Lave-linge » → 1."""
+    _, _, rank = cycle.rpartition(" #")
+    return int(rank) if rank.isdigit() else 1
+
+
+def _moment(day: date, minutes: int, zone: ZoneInfo) -> str:
+    midnight = datetime(day.year, day.month, day.day, tzinfo=zone)
+    return (midnight + timedelta(minutes=minutes)).isoformat()
+
+
+def plan_states(plan: DayPlan | None, local: datetime) -> dict[str, SensorState]:
+    """États de la prochaine action et du plan du jour. Un plan d'un autre jour (juste après
+    minuit, avant le premier calcul) donne « indisponible », comme la prévision."""
+    if plan is not None and plan.day != local.date():
+        plan = None
+    zone = local.tzinfo if isinstance(local.tzinfo, ZoneInfo) else ZoneInfo("UTC")
+    next_attributes: dict[str, Any] = {
+        "friendly_name": NAMES[NEXT_ACTION],
+        "icon": "mdi:play-circle-outline",
+    }
+    today_attributes: dict[str, Any] = {
+        "friendly_name": NAMES[PLAN_TODAY],
+        "icon": "mdi:calendar-clock",
+    }
+    if plan is None:
+        return {
+            NEXT_ACTION: SensorState(UNAVAILABLE, next_attributes),
+            PLAN_TODAY: SensorState(UNAVAILABLE, today_attributes),
+        }
+    stamp = {"plan_date": plan.day.isoformat()}
+    if plan.computed_at is not None:
+        stamp["computed_at"] = plan.computed_at.isoformat()
+    action = plan.next_action
+    if action is None:
+        next_state = SensorState(UNAVAILABLE, next_attributes | stamp)
+    else:
+        next_state = SensorState(
+            action.cycle,
+            next_attributes
+            | stamp
+            | {
+                "appliance": action.appliance,
+                "rank": _rank(action.cycle),
+                "start": _moment(plan.day, action.start_min, zone),
+                "end": _moment(plan.day, action.end_min, zone),
+                "reason": action.reason,
+                "late": action.late,
+                "waits_for": action.waits_for,
+            },
+        )
+    cycles = [
+        {
+            "cycle": cycle.cycle,
+            "appliance": cycle.appliance,
+            "rank": _rank(cycle.cycle),
+            "start": _moment(plan.day, cycle.start_min, zone),
+            "end": _moment(plan.day, cycle.end_min, zone),
+            "status": cycle.status,
+        }
+        for cycle in sorted(plan.cycles, key=lambda c: c.start_min)
+    ]
+    left = sum(1 for cycle in plan.cycles if cycle.status in ("planned", "missed"))
+    today_state = SensorState(
+        str(left),
+        today_attributes
+        | stamp
+        | {
+            "cycles": cycles,
+            "grid_import_kwh": plan.grid_import_kwh,
+            "cost_eur": plan.cost_eur,
+        },
+    )
+    return {NEXT_ACTION: next_state, PLAN_TODAY: today_state}
+
+
 class Unreachable(Exception):
     """HA n'a pas répondu."""
 
@@ -175,6 +303,11 @@ class Unreachable(Exception):
 # (méthode, adresse, jeton, corps) → code HTTP ; ``Unreachable`` sans réponse.
 Send = Callable[[str, str, str, dict[str, Any] | None], Awaitable[int]]
 Forecasts = Callable[[], Awaitable[tuple[Forecast | None, Forecast | None]]]
+Plans = Callable[[], Awaitable[DayPlan | None]]
+
+
+async def _no_plan() -> DayPlan | None:
+    return None
 
 
 async def send_request(method: str, url: str, token: str, body: dict[str, Any] | None) -> int:
@@ -213,12 +346,14 @@ class SensorPublisher:
         forecasts: Forecasts,
         zone: Callable[[], ZoneInfo],
         send: Send = send_request,
+        plans: Plans = _no_plan,
     ) -> None:
         self._target = target
         self._database = database
         self._forecasts = forecasts
         self._zone = zone
         self._send = send
+        self._plans = plans
         self._task: asyncio.Task[None] | None = None
         self._lock = asyncio.Lock()
         self.published_at: datetime | None = None
@@ -256,14 +391,20 @@ class SensorPublisher:
 
     async def publish(self, now: datetime | None = None) -> None:
         """Écrit les capteurs activés ; sans effet si rien n'est activé."""
-        if not load(self._database).consumption_forecast:
+        settings = load(self._database)
+        if not settings.consumption_forecast and not settings.plan:
             return
         async with self._lock:
             try:
-                today, tomorrow = await self._forecasts()
                 local = (now or datetime.now(UTC)).astimezone(self._zone())
+                states: dict[str, SensorState] = {}
+                if settings.consumption_forecast:
+                    today, tomorrow = await self._forecasts()
+                    states |= consumption_states(today, tomorrow, local)
+                if settings.plan:
+                    states |= plan_states(await self._plans(), local)
                 token = await self._token()
-                for entity_id, found in consumption_states(today, tomorrow, local).items():
+                for entity_id, found in states.items():
                     body = {"state": found.state, "attributes": found.attributes}
                     status = await self._send("POST", self._url(entity_id), token, body)
                     if (error := _error_of(status)) is not None:
@@ -279,18 +420,20 @@ class SensorPublisher:
             self._note(None)
             self.published_at = (now or datetime.now(UTC)).astimezone(UTC)
 
-    async def remove(self) -> None:
-        """Retire de HA les capteurs publiés (réglage désactivé) ; au mieux : HA les oublie de
-        toute façon à son redémarrage."""
+    async def remove(self, entities: tuple[str, ...] = CONSUMPTION_FORECAST) -> None:
+        """Retire de HA les capteurs ``entities`` (réglage désactivé) ; au mieux : HA les oublie
+        de toute façon à son redémarrage."""
         async with self._lock:
             try:
                 token = await self._token()
-                for entity_id in CONSUMPTION_FORECAST:
+                for entity_id in entities:
                     await self._send("DELETE", self._url(entity_id), token, None)
             except Exception as exc:  # noqa: BLE001 — au mieux
                 logger.warning("Capteurs non retirés de Home Assistant : %s", exc)
-            self.published_at = None
-            self.error = None
+            settings = load(self._database)
+            if not settings.consumption_forecast and not settings.plan:
+                self.published_at = None
+                self.error = None
 
 
 def state_of(
@@ -300,10 +443,20 @@ def state_of(
     return PublishedSensorsState(
         consumption_forecast=settings.consumption_forecast,
         entities=list(CONSUMPTION_FORECAST),
+        plan=settings.plan,
+        plan_entities=list(PLAN),
         available=publisher is not None,
         published_at=publisher.published_at if publisher else None,
         error=publisher.error if publisher else None,
     )
+
+
+def republish(request: Request, background: BackgroundTasks) -> None:
+    """Réécrit les capteurs après la réponse : « C'est lancé » change la prochaine action sans
+    nouveau calcul, le widget doit le voir tout de suite."""
+    publisher: SensorPublisher | None = getattr(request.app.state, "published_sensors", None)
+    if publisher is not None:
+        background.add_task(publisher.publish)
 
 
 router = APIRouter()
@@ -320,15 +473,17 @@ def get_sensors(request: Request) -> PublishedSensorsState:
 async def put_sensors(
     request: Request, settings: PublishedSensorsSettings
 ) -> PublishedSensorsState:
-    """Enregistre le réglage ; activé, les capteurs sont écrits tout de suite (la réponse dit si
-    HA les a acceptés) ; désactivé, ils sont retirés de HA."""
+    """Enregistre les réglages ; activés, les capteurs sont écrits tout de suite (la réponse dit
+    si HA les a acceptés) ; désactivés, ils sont retirés de HA."""
     state = request.app.state
     publisher: SensorPublisher | None = state.published_sensors
     before = load(state.database)
     save(state.database, settings)
     if publisher is not None:
-        if settings.consumption_forecast:
+        if before.consumption_forecast and not settings.consumption_forecast:
+            await publisher.remove(CONSUMPTION_FORECAST)
+        if before.plan and not settings.plan:
+            await publisher.remove(PLAN)
+        if settings.consumption_forecast or settings.plan:
             await publisher.publish()
-        elif before.consumption_forecast:
-            await publisher.remove()
     return state_of(state.database, publisher)

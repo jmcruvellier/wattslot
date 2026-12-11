@@ -15,7 +15,7 @@ from tests.v1_oracle import state_named
 from wattslot import published_sensors as sensors
 from wattslot.detection import sensor_choices
 from wattslot.home_assistant import HomeSnapshot
-from wattslot.main import _consumption_forecasts, create_app
+from wattslot.main import _consumption_forecasts, _day_plan, create_app
 from wattslot.planning.store import PlanStore
 from wattslot.runtime import SUPERVISOR_CORE_WEBSOCKET_URL, HomeAssistantTarget
 from wattslot.storage.database import open_database
@@ -186,6 +186,110 @@ def test_remove_deletes_the_states(tmp_path: Path) -> None:
     ]
 
 
+PLAN = sensors.DayPlan(
+    day=DAY,
+    computed_at=datetime(2025, 10, 15, 16, 59, tzinfo=UTC),
+    next_action=sensors.NextStart(
+        cycle="Lave-linge #2",
+        appliance="Lave-linge",
+        start_min=20 * 60,
+        end_min=21 * 60 + 37,
+        reason="Aux heures les moins chères.",
+    ),
+    cycles=(
+        sensors.DayCycle("Lave-linge #2", "Lave-linge", 20 * 60, 21 * 60 + 37, "planned"),
+        sensors.DayCycle("Lave-linge", "Lave-linge", 10 * 60 + 1, 11 * 60 + 38, "done"),
+        sensors.DayCycle("Sèche-linge", "Sèche-linge", 12 * 60, 14 * 60 + 27, "started"),
+    ),
+    grid_import_kwh=3.2,
+    cost_eur=0.61,
+)
+
+
+def test_states_of_the_plan_sensors() -> None:
+    """Issue 437 : la prochaine action et le plan du jour, pour un widget qui lit une entité."""
+    found = sensors.plan_states(PLAN, at(18, 30))
+
+    action = found[sensors.NEXT_ACTION]
+    assert action.state == "Lave-linge #2"
+    assert {key: action.attributes[key] for key in ("appliance", "rank", "start", "end")} == {
+        "appliance": "Lave-linge",
+        "rank": 2,
+        "start": "2025-10-15T20:00:00+02:00",
+        "end": "2025-10-15T21:37:00+02:00",
+    }
+    assert action.attributes["reason"] == "Aux heures les moins chères."
+    assert action.attributes["late"] is False and action.attributes["waits_for"] is None
+    today = found[sensors.PLAN_TODAY]
+    assert today.state == "1"  # un cycle reste à lancer
+    assert [c["cycle"] for c in today.attributes["cycles"]] == [
+        "Lave-linge",
+        "Sèche-linge",
+        "Lave-linge #2",
+    ]  # dans l'ordre de la journée
+    assert today.attributes["cycles"][1]["status"] == "started"
+    assert (today.attributes["grid_import_kwh"], today.attributes["cost_eur"]) == (3.2, 0.61)
+    assert today.attributes["plan_date"] == "2025-10-15"
+    for state in found.values():
+        assert (
+            "state_class" not in state.attributes and "unit_of_measurement" not in state.attributes
+        )
+
+
+def test_plan_sensors_without_anything_to_start_or_of_another_day() -> None:
+    idle = sensors.plan_states(sensors.DayPlan(DAY, None, PLAN.cycles[1:]), at(18, 30))
+    assert idle[sensors.NEXT_ACTION].state == "unavailable"
+    assert idle[sensors.PLAN_TODAY].state == "0"
+    # Juste après minuit, avant le premier calcul : le plan gardé est celui de la veille.
+    stale = sensors.plan_states(PLAN, at(0, 5) + timedelta(days=1))
+    assert {state.state for state in stale.values()} == {"unavailable"}
+
+
+def test_the_plan_sensors_are_published_and_removed_on_their_own(tmp_path: Path) -> None:
+    send = Recorder()
+    database = open_database(tmp_path)
+    sensors.save(database, sensors.PublishedSensorsSettings(plan=True))
+
+    async def forecasts() -> tuple[sensors.Forecast | None, sensors.Forecast | None]:
+        raise AssertionError("prévision pas demandée sans son réglage")
+
+    async def plans() -> sensors.DayPlan | None:
+        return PLAN
+
+    found = sensors.SensorPublisher(TARGET, database, forecasts, lambda: PARIS, send, plans)
+    asyncio.run(found.publish(at(18, 30)))
+    asyncio.run(found.remove(sensors.PLAN))
+
+    assert [(method, url.rsplit("/", 1)[1]) for method, url, *_ in send.calls] == [
+        ("POST", sensors.NEXT_ACTION),
+        ("POST", sensors.PLAN_TODAY),
+        ("DELETE", sensors.NEXT_ACTION),
+        ("DELETE", sensors.PLAN_TODAY),
+    ]
+
+
+def test_the_day_plan_is_the_today_view(tmp_path: Path) -> None:
+    today = datetime.now(UTC).date()  # l'application de test est à l'heure UTC
+    with TestClient(create_app(_settings(tmp_path))) as client:
+        assert asyncio.run(_day_plan(client.app.state)) is None  # type: ignore[attr-defined]
+        PlanStore(open_database(tmp_path / "data")).save(
+            "today",
+            today,
+            {**state_of(state_named("tomorrow_laundry")), "date_cible": today},
+            1.0,
+            False,
+        )
+        view = client.get("/api/views/today").json()
+        found = asyncio.run(_day_plan(client.app.state))  # type: ignore[attr-defined]
+
+    assert found is not None and found.day == today
+    assert [c.cycle for c in found.cycles] == [s["device"] for s in view["timeline"]["statuses"]]
+    action = view["next_action"]
+    assert (found.next_action.cycle if found.next_action else None) == (
+        action["device"] if action else None
+    )
+
+
 def test_published_sensors_are_never_offered_as_house_sensors() -> None:
     def energy() -> dict[str, Any]:
         return {"attributes": {"unit_of_measurement": "kWh", "device_class": "energy"}}
@@ -221,10 +325,14 @@ def test_routes_read_and_save_the_setting(tmp_path: Path) -> None:
         assert initial == {
             "consumption_forecast": False,
             "entities": list(sensors.CONSUMPTION_FORECAST),
+            "plan": False,
+            "plan_entities": ["sensor.wattslot_next_action", "sensor.wattslot_plan_today"],
             "available": False,  # pas de connexion à HA dans ce test
             "published_at": None,
             "error": None,
         }
+        plan = client.put("/api/settings/sensors", json={"plan": True}).json()
+        assert plan["plan"] is True and plan["consumption_forecast"] is False
         saved = client.put("/api/settings/sensors", json={"consumption_forecast": True})
         assert saved.status_code == 200 and saved.json()["consumption_forecast"] is True
         assert client.get("/api/settings/sensors").json()["consumption_forecast"] is True

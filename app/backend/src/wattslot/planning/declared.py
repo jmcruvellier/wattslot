@@ -26,11 +26,12 @@ import sqlite3
 from collections.abc import Collection
 from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from wattslot.planning.choices import request_of
 from wattslot.planning.store import PlanStore
+from wattslot.published_sensors import republish
 
 
 def load(database: sqlite3.Connection, day: date) -> set[str]:
@@ -137,18 +138,21 @@ def list_declared(request: Request) -> list[Declared]:
 
 
 @router.post("/api/planning/launched", status_code=201)
-def add_declared(request: Request, body: Declared) -> Declared:
-    """« C'est lancé » : l'appareil n'est plus proposé aujourd'hui par « Prochaine action »."""
+def add_declared(request: Request, body: Declared, background: BackgroundTasks) -> Declared:
+    """« C'est lancé » : l'appareil n'est plus proposé aujourd'hui par « Prochaine action » ; les
+    capteurs du plan publiés dans HA le suivent aussitôt."""
     database, today = request.app.state.database, _today(request)
     stored = PlanStore(database).load("today")
     planning = stored.content.get("planning", []) if stored and stored.day == today else []
     declare(database, today, body.device, datetime.now(UTC), request_of(planning, body.device))
+    republish(request, background)
     return body
 
 
 @router.delete("/api/planning/launched/{device}", status_code=204)
-def remove_declared(request: Request, device: str) -> Response:
+def remove_declared(request: Request, device: str, background: BackgroundTasks) -> Response:
     """Retour en arrière après un « C'est lancé » ; 404 si l'appareil n'était pas déclaré."""
     if not withdraw(request.app.state.database, _today(request), device):
         raise HTTPException(status_code=404, detail="not_declared")
-    return Response(status_code=204)
+    republish(request, background)
+    return Response(status_code=204, background=background)
