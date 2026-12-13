@@ -132,6 +132,26 @@ describe("RequestsSection", () => {
     expect(names).toEqual(["Lave-linge #3", "Lave-linge #2", "Lave-linge #1"]);
   });
 
+  it("sous un jour, garde une demande dite « Fait » avant que son lancement soit vu", async () => {
+    // 13/12/2026 : lave-linge marqué « Fait », disparu d'Aujourd'hui ; le chauffe-eau, reconnu
+    // lancé par un calcul, restait « fait ».
+    const made = { ...OPEN, id: 1, device: "washer", status: "done" as const, closed_at: "2026-10-18T10:30:00" };
+    const cancelled = { ...made, id: 2, device: "dishwasher", status: "cancelled" as const };
+    const yesterday = { ...made, id: 3, device: "dryer", closed_at: "2026-10-17T21:00:00" };
+    mockApi([...DEVICES, { key: "dryer", name: "Sèche-linge" }], [made, cancelled, yesterday]);
+    render(
+      <I18nProvider>
+        <RequestsSection day="2026-10-18" today />
+      </I18nProvider>,
+    );
+
+    const row = (await screen.findByText("Lave-linge")).closest("li") as HTMLElement;
+    expect(row.querySelector(".requests-state")).toHaveTextContent("fait");
+    // Une annulation n'est pas une demande faite ; une demande close la veille reste à la veille.
+    expect(screen.queryByText("Lave-vaisselle")).toBeNull();
+    expect(screen.queryByText("Sèche-linge")).toBeNull();
+  });
+
   it("sous un jour, liste les demandes dans l'ordre de la journée, en cours et faites ensemble", async () => {
     // 29/11/2026 : la dernière demande venait en tête, et les demandes faites après celles en
     // cours ; la tuile « Appareils », elle, suit l'heure des cycles.
