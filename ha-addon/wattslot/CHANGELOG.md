@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.0.3
+
+### English
+
+**WattSlot 1.0.3 fixes requests and reminders, and can send its notifications through a Home Assistant script.** Thank you for your reports.
+
+**Nothing to do when updating.**
+
+- **Requests**
+  - A request for "that day" is marked as started by the next calculation after its appliance starts, even when it started within the calculation's hour: until now it waited for the following hour.
+  - Under **Planning › Today › My requests**, a request marked "Done" before a calculation saw it start no longer disappears: it stays under the day it was closed.
+
+- **Reminders**
+  - "Start X now" no longer arrives twice when "Remind me" was asked: a start already announced is not sent again by the reminder.
+  - If the appliance is not started and a later calculation moves its start, the reminder is sent again at the new time. It stays on until the appliance is started.
+
+- **Notifications**
+  - A Home Assistant script can be chosen as the target, for those who route their notifications through one. WattSlot starts it with the variables `title`, `message` and `kind` (the notification), so that the script picks the recipient. See **Notifications and reminders** in the user guide.
+
+### Français
+
+**WattSlot 1.0.3 corrige les demandes et les rappels, et peut envoyer ses notifications par un script de Home Assistant.** Merci pour vos retours.
+
+**Rien à faire à la mise à jour.**
+
+- **Demandes**
+  - Une demande « ce jour-là » est notée lancée par le calcul qui suit le démarrage de son appareil, même parti dans l'heure du calcul : jusqu'ici, elle attendait l'heure suivante.
+  - Sous **Planning › Aujourd'hui › Mes demandes**, une demande marquée « Fait » avant qu'un calcul ait vu son lancement ne disparaît plus : elle reste sous le jour où elle a été close.
+
+- **Rappels**
+  - « Lancez X maintenant » n'arrive plus en double quand « Me le rappeler » a été demandé : un départ déjà annoncé n'est pas renvoyé par le rappel.
+  - Si l'appareil n'est pas lancé et qu'un calcul suivant déplace son départ, le rappel repart à la nouvelle heure. Il reste actif jusqu'au lancement de l'appareil.
+
+- **Notifications**
+  - Un script de Home Assistant peut être choisi comme destination, pour qui y centralise ses notifications. WattSlot le lance avec les variables `title`, `message` et `kind` (la notification), pour que le script choisisse le destinataire. Voir **Notifications et rappels** dans le guide.
+
 ## 1.0.2
 
 ### English
