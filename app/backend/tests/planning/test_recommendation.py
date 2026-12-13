@@ -181,6 +181,28 @@ def test_send_to_a_notify_entity_uses_send_message() -> None:
     assert both.sent[-1]["service"] == "telegram_jean" and "target" not in both.sent[-1]
 
 
+def test_send_to_a_script_passes_title_message_and_kind() -> None:
+    """Issue #444 : notifications centralisées dans un script de HA. Il est lancé par
+    ``script.turn_on`` (sans attendre sa fin), avec le type de notification en plus."""
+    client = Client()
+    asyncio.run(send(client, "script.notifier", "Texte", "fr"))  # type: ignore[arg-type]
+    assert client.sent == [
+        {
+            "command": "call_service",
+            "domain": "script",
+            "service": "turn_on",
+            "service_data": {
+                "variables": {
+                    "title": "Planning énergétique du jour",
+                    "message": "Texte",
+                    "kind": "recommendation",
+                }
+            },
+            "target": {"entity_id": "script.notifier"},
+        }
+    ]
+
+
 def test_notifications_are_off_by_default_and_need_a_notify_service() -> None:
     assert PlanningSettings().notify_service is None
     assert PlanningSettings(notify_service="notify.mobile_app_x").notify_service

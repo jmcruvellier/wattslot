@@ -46,7 +46,8 @@ from wattslot.planning.store import PlanStore
 from wattslot.views.week import WeekView
 
 SETTINGS_KEY = "notifications"
-SERVICE_PATTERN = r"^notify\.[a-z0-9_]+$"
+# Service ou entité ``notify.*``, ou script de HA (``script.*``, issue #444).
+SERVICE_PATTERN = r"^(notify|script)\.[a-z0-9_]+$"
 
 Kind = Literal[
     "recommendation", "device_now", "plan_gap", "battery_full", "forecast_drop", "week", "resources"
@@ -216,8 +217,8 @@ def notification_title(kind: Kind, lang: str) -> str:
 async def send(
     client: HomeAssistantClient, service: str, kind: Kind, message: str, lang: str
 ) -> None:
-    """Notification par un service ``notify.*`` de HA, ou une entité ``notify.*``."""
-    await notify(client, service, notification_title(kind, lang), message)
+    """Notification par un service ``notify.*`` de HA, une entité ``notify.*`` ou un script."""
+    await notify(client, service, notification_title(kind, lang), message, kind)
 
 
 def already_sent(database: sqlite3.Connection, kind: str, key: str, day: str) -> bool:

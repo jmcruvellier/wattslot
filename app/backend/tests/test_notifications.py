@@ -176,11 +176,14 @@ def test_no_device_no_notification(database: sqlite3.Connection) -> None:
     assert _run(client, database, _at(12)) == [] and client.sent == []
 
 
-def test_only_notify_services_are_accepted() -> None:
+def test_only_notify_services_and_scripts_are_accepted() -> None:
     with pytest.raises(ValidationError):
         NotificationSettings(service="light.turn_on")
     with pytest.raises(ValidationError):
-        RecommendationRule(service="script.alarm")
+        RecommendationRule(service="script.Alarme")
+    # Un script de HA (issue #444) : notifications centralisées par l'utilisateur.
+    assert RecommendationRule(service="script.alarm").service == "script.alarm"
+    assert NotificationSettings(service="script.notifier").service_of("week") == "script.notifier"
 
 
 def test_test_send_ignores_quiet_hours_and_is_not_recorded(database: sqlite3.Connection) -> None:

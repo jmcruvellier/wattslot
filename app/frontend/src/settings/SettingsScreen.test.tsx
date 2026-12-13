@@ -324,7 +324,12 @@ describe("SettingsScreen", () => {
     await user.click(within(recommendation).getByLabelText("Recommandation du jour"));
     const test = screen.getByRole("button", { name: "Envoyer un essai : Recommandation du jour" });
     expect((test as HTMLButtonElement).disabled).toBe(true);
-    await user.type(screen.getByLabelText("Autre service de notification"), "notify.tablette");
+    const other = screen.getByLabelText("Autre service de notification ou script");
+    // Ni service notify ni script : refusé.
+    await user.type(other, "light.salon");
+    expect((screen.getByRole("button", { name: "Utiliser" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.clear(other);
+    await user.type(other, "notify.tablette");
     await user.click(screen.getByRole("button", { name: "Utiliser" }));
     expect((screen.getByLabelText("Appareil commun") as HTMLSelectElement).value).toBe("notify.tablette");
 
@@ -334,6 +339,18 @@ describe("SettingsScreen", () => {
     const put = calls.find((call) => call.method === "PUT" && call.url === "api/settings/notifications");
     expect((put?.body as NotificationSettings).service).toBe("notify.tablette");
     expect(calls.some((call) => call.url === "api/notifications/recommendation/test")).toBe(true);
+  });
+
+  it("accepte un script de Home Assistant saisi à la main", async () => {
+    // Issue 444 : notifications centralisées dans un script.
+    const user = userEvent.setup();
+    mockApi();
+    renderScreen();
+
+    await user.type(await screen.findByLabelText("Autre service de notification ou script"), "script.notifier");
+    await user.click(screen.getByRole("button", { name: "Utiliser" }));
+
+    expect((screen.getByLabelText("Appareil commun") as HTMLSelectElement).value).toBe("script.notifier");
   });
 
   it("montre le message envoyé en essai, pour chaque notification", async () => {

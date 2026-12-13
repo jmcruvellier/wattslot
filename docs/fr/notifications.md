@@ -8,9 +8,35 @@ WattSlot envoie ses messages par Home Assistant, vers un appareil qui a l'**appl
 
 - **Appareil commun** : utilisé par toutes les notifications qui n'ont pas leur propre appareil.
 - **Appareil**, sur chaque notification : pour envoyer, par exemple, la recommandation du jour sur un téléphone et « lancez maintenant » sur un autre.
-- **Autre service de notification** : tout autre service `notify.*` de Home Assistant, ou une entité `notify.*`. Telegram Bot, comme d'autres intégrations récentes, crée une entité par discussion (par exemple `notify.ma_discussion_telegram`) au lieu d'un service : WattSlot la propose et lui envoie ses messages par `notify.send_message`, sans YAML à écrire.
+- **Autre service de notification ou script** : tout autre service `notify.*` de Home Assistant, une entité `notify.*`, ou un script (`script.*`, voir plus bas). Telegram Bot, comme d'autres intégrations récentes, crée une entité par discussion (par exemple `notify.ma_discussion_telegram`) au lieu d'un service : WattSlot la propose et lui envoie ses messages par `notify.send_message`, sans YAML à écrire.
 - **Langue du message** : l'une des six langues de l'application.
 - **Envoyer un essai** vérifie chaque notification tout de suite.
+
+### Envoyer par un script
+
+Si vos notifications passent déjà par un script de Home Assistant, choisissez-le comme appareil : les scripts sont proposés après les services de notification. WattSlot le lance avec trois variables :
+
+| Variable | Contenu |
+|---|---|
+| `title` | Le titre de la notification |
+| `message` | Son texte |
+| `kind` | La notification : `recommendation`, `week`, `device_now`, `plan_gap`, `battery_full`, `forecast_drop` ou `resources` |
+
+Le script décide qui reçoit quoi, par exemple d'après `kind`. WattSlot n'attend pas sa fin. Exemple :
+
+```yaml
+script:
+  notifier:
+    fields:
+      title: {}
+      message: {}
+      kind: {}
+    sequence:
+      - action: notify.mobile_app_phone
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+```
 
 ## Les sept notifications
 

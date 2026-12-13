@@ -577,7 +577,7 @@
       "title": "Benachrichtigungen",
       "help": "Von Home Assistant nach jeder automatischen Berechnung an das gewählte Gerät gesendet (Companion-App). Standardmäßig ist nichts aktiviert, um die bisherige Version nicht zu doppeln, solange sie noch benachrichtigt.",
       "service": "Gemeinsames Gerät",
-      "other": "Anderer Benachrichtigungsdienst",
+      "other": "Anderer Benachrichtigungsdienst oder Skript",
       "use": "Verwenden",
       "language": "Sprache der Nachricht",
       "test": "Test senden",
@@ -702,7 +702,7 @@
     },
     "save": "Speichern",
     "saved": "Einstellungen gespeichert.",
-    "invalid": "Einstellung abgelehnt: Prüfen Sie den Benachrichtigungsdienst (sein Name beginnt mit „notify.“) und die Minute (0 bis 59).",
+    "invalid": "Einstellung abgelehnt: Prüfen Sie den Benachrichtigungsdienst (sein Name beginnt mit „notify.“ oder „script.“) und die Minute (0 bis 59).",
     "failed": "Speichern fehlgeschlagen.",
     "appearance": {
       "title": "Sprache und Darstellung",
