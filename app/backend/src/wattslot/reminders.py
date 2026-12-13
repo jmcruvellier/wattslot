@@ -4,7 +4,9 @@ Depuis l'écran Aujourd'hui, l'utilisateur demande un rappel pour le prochain ap
 Le rappel est gardé par appareil et par jour (migration 10), sans heure : il part à l'heure de
 début que le plan du moment donne à l'appareil, et suit donc un plan qui le déplace. Il est
 envoyé une fois, par le service de la notification « appareil à lancer » (lot 5.6), même si
-celle-ci est désactivée ; un appareil déjà lancé ferme son rappel sans l'envoyer. Une boucle
+celle-ci est désactivée ; un appareil déjà lancé ferme son rappel sans l'envoyer, et un
+départ déjà annoncé par cette notification aussi : elle partait une minute avant, puis le
+rappel. Une boucle
 d'une minute s'en charge, tant que Home Assistant est connecté.
 """
 
@@ -125,19 +127,20 @@ async def send_due(
     for device in {*launched, *(said & waiting)}:
         _close(database, device, local.date(), now)
     to_send = [found for found in to_send if found.device not in said]
+    day = str(plan.content.get("date_cible"))
     sent: list[str] = []
     for found in to_send:
+        key = f"{found.device}@{found.start_min}"
+        # La notification « appareil à lancer » est déjà partie pour ce départ (calcul de 9 h 59
+        # pour 10 h) : le rappel est fermé sans repartir. Les deux arrivaient en double, avec le
+        # même texte (13/12/2026).
+        if notifications.already_sent(database, "device_now", key, day):
+            _close(database, found.device, local.date(), now)
+            continue
         await notifications.send(client, service, "device_now", found.message, settings.language)
         _close(database, found.device, local.date(), now)
         # Noté aussi comme la notification « appareil à lancer » : elle ne repart pas en double.
-        notifications.record(
-            database,
-            "device_now",
-            f"{found.device}@{found.start_min}",
-            now,
-            str(plan.content.get("date_cible")),
-            found.message,
-        )
+        notifications.record(database, "device_now", key, now, day, found.message)
         sent.append(found.device)
     return sent
 
