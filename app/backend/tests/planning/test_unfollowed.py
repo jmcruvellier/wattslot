@@ -10,9 +10,9 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 from tests.v1_oracle import load, state_named
-from wattslot.planning.assignment import launched_keys
+from wattslot.planning.assignment import launched_keys, launched_uids
 from wattslot.planning.cycles import Segment, ran_around
-from wattslot.planning.inputs import FrozenCycle, PlanningInput, from_v1
+from wattslot.planning.inputs import FrozenCycle, PlanningInput, TaskRequest, from_v1
 from wattslot.planning.merge import merge_planning
 from wattslot.planning.problem import from_input
 from wattslot.planning.reference import task_key
@@ -77,6 +77,26 @@ def test_a_measured_appliance_that_ran_keeps_its_slot() -> None:
     assert not problem.unfollowed
     assert DEVICE not in {task.name for task in problem.tasks}
     assert task_key(DEVICE) in launched_keys(data)
+
+
+def test_a_dated_request_started_in_the_hour_of_the_run_is_launched() -> None:
+    """13/12/2026 : lave-linge « ce jour-là » en cours depuis 10 h ; le calcul de 10 h 59 n'a
+    pas encore de bloc gelé pour lui (départ dans l'heure du calcul) et ne notait pas son
+    lancement. Marquée « Fait » à 11 h 37, la demande disparaissait de la journée."""
+    data = _morning()
+    task = TaskRequest(DEVICE, uid="app-1", on_demand=True, due=data.day)
+    data = replace(
+        data, frozen=(), due_tasks=(task,), waiting_tasks=(), measured=frozenset({DEVICE})
+    )
+    assert launched_uids(data) == set()  # rien n'a tourné : pas lancée
+
+    running = replace(_activity(data, 7, 0, 45), energy_kwh=0.4, running=True)
+    data = replace(data, real_segments={DEVICE: (running,)})
+
+    assert launched_uids(data) == {"app-1"}
+    # Une demande d'un autre jour n'est pas lancée par le cycle d'aujourd'hui.
+    later = replace(task, due=data.day + timedelta(days=1))
+    assert launched_uids(replace(data, due_tasks=(later,))) == set()
 
 
 def test_a_start_announced_less_than_half_an_hour_ago_waits() -> None:
