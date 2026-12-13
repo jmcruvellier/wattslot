@@ -634,5 +634,20 @@ def launched_keys(data: PlanningInput, reference: Reference = REFERENCE) -> set[
 
 
 def launched_uids(data: PlanningInput, reference: Reference = REFERENCE) -> set[str]:
-    """Uid des tâches lancées aujourd'hui (``launched_tasks``)."""
-    return {task.uid for task in launched_tasks(data, reference) if task.uid}
+    """Uid des tâches lancées aujourd'hui (``launched_tasks``), et des tâches datées du jour
+    dont le cycle réel est reconnu sans bloc gelé : un départ dans l'heure du calcul n'a pas
+    encore de bloc gelé (celui de 10 h au calcul de 10 h 59). La demande « ce jour-là » d'un
+    lave-linge en cours depuis 10 h restait sans lancement noté jusqu'au calcul de 11 h 59 ;
+    marquée « Fait » entre-temps, elle disparaissait de la journée (13/12/2026)."""
+    found = {task.uid for task in launched_tasks(data, reference) if task.uid}
+    data = numbered(data)
+    now = data.real_updated_at
+    if now is None or now.date() != data.day:
+        return found
+    real = real_cycles(data, reference)
+    found.update(
+        task.uid
+        for task in today_tasks(data)
+        if task.uid and task.due == data.day and real.of(task.ident) is not None
+    )
+    return found
