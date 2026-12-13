@@ -56,7 +56,7 @@ Notifications sent "from a given hour" leave with the first automatic run after 
 
 ## Reminders
 
-On **Today**, under the next appliance to start, **Remind me** sends a notification when its slot begins. It uses the device of **“Start X now”**, or the common device.
+On **Today**, under the next appliance to start, **Remind me** sends a notification when its slot begins. It uses the device of **“Start X now”**, or the common device. If the appliance is not started and a later run moves its slot, the reminder is sent again at the new time; it ends once the appliance is started. A start already announced by “Start X now” is not repeated.
 
 ## Requests from Home Assistant
 

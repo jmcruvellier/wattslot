@@ -56,7 +56,7 @@ Une notification envoyée « à partir d'une heure » part avec le premier calcu
 
 ## Rappels
 
-Sur **Aujourd'hui**, sous le prochain appareil à lancer, **Me le rappeler** envoie une notification au début de son créneau. Elle part sur l'appareil de **« Lancez X maintenant »**, ou sur l'appareil commun.
+Sur **Aujourd'hui**, sous le prochain appareil à lancer, **Me le rappeler** envoie une notification au début de son créneau. Elle part sur l'appareil de **« Lancez X maintenant »**, ou sur l'appareil commun. Si l'appareil n'est pas lancé et qu'un calcul suivant déplace son créneau, le rappel repart à la nouvelle heure ; il prend fin quand l'appareil est lancé. Un départ déjà annoncé par « Lancez X maintenant » n'est pas répété.
 
 ## Des demandes depuis Home Assistant
 

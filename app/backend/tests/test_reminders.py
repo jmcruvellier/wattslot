@@ -95,9 +95,44 @@ def test_sent_once_at_its_time_even_with_the_notification_disabled(tmp_path: Pat
         "mobile_app_phone",
     )
     assert "Lancez Lave-linge maintenant" in call["service_data"]["message"]
-    assert reminders.pending(database, DAY) == set()
+    # Gardé jusqu'au lancement : il repartira si le plan déplace l'appareil.
+    assert reminders.pending(database, DAY) == {"Lave-linge"}
     # La notification « appareil à lancer » ne repartira pas en double.
     assert notifications.already_sent(database, "device_now", "Lave-linge@660", "2025-10-15")
+
+
+def _moved(plan: dict[str, Any], device: str, minutes: int) -> dict[str, Any]:
+    """Plan où ``device`` part ``minutes`` plus tard."""
+    planning = []
+    for item in plan["planning"]:
+        if item.get("equipement") == device:
+            item = {
+                **item,
+                "heure_debut": item["heure_debut"] + minutes // 60,
+                "heure_fin": item["heure_fin"] + minutes // 60,
+                "debut_min": item["debut_min"] + minutes,
+                "fin_min": item["fin_min"] + minutes,
+            }
+        planning.append(item)
+    return {**plan, "planning": planning}
+
+
+def test_sent_again_when_the_plan_moves_the_start(tmp_path: Path) -> None:
+    """13/12/2026 : pas lancé à l'heure, l'appareil est replacé par un calcul ; le rappel repart
+    à la nouvelle heure, une fois."""
+    client, (_, database) = _scenario(tmp_path, "notify.mobile_app_phone", [at(11, 1)])
+    assert len(client.calls) == 1
+    PlanStore(database).save("today", DAY, _moved(state_of(LINGE), "Lave-linge", 240), 1.0, False)
+
+    def run(moment: datetime) -> list[str]:
+        return asyncio.run(
+            reminders.send_due(cast(HomeAssistantClient, client), database, moment, PARIS)
+        )
+
+    assert run(at(14, 59)) == []
+    assert run(at(15, 0)) == ["Lave-linge"] and run(at(15, 1)) == []
+    assert len(client.calls) == 2
+    assert "15h00" in client.calls[-1]["service_data"]["message"]
 
 
 def test_a_declared_launch_closes_the_reminder_without_sending(tmp_path: Path) -> None:
@@ -114,7 +149,7 @@ def test_a_declared_launch_closes_the_reminder_without_sending(tmp_path: Path) -
     assert reminders.pending(database, DAY) == set()
 
 
-def test_a_start_already_announced_closes_the_reminder_without_sending(tmp_path: Path) -> None:
+def test_a_start_already_announced_is_not_reminded_again(tmp_path: Path) -> None:
     """13/12/2026 : « À lancer maintenant » reçu deux fois, la notification du calcul de 9 h 59
     pour 10 h puis le rappel « Me le rappeler » à 10 h, avec le même texte."""
     database = open_database(tmp_path)
@@ -130,7 +165,7 @@ def test_a_start_already_announced_closes_the_reminder_without_sending(tmp_path:
     )
 
     assert sent == [] and client.calls == []
-    assert reminders.pending(database, DAY) == set()
+    assert reminders.pending(database, DAY) == {"Lave-linge"}  # pour un départ déplacé
 
 
 def test_kept_until_a_notification_service_is_chosen(tmp_path: Path) -> None:
