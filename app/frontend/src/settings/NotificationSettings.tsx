@@ -68,7 +68,8 @@ export interface Choice {
 
 type Test = { status: "idle" | "sending" } | { status: "sent"; message: string } | { status: "failed"; reason: string };
 
-const NOTIFY_PATTERN = /^notify\.[a-z0-9_]+$/;
+// Service ou entité notify, ou script de HA (issue 444), comme le serveur.
+const NOTIFY_PATTERN = /^(notify|script)\.[a-z0-9_]+$/;
 const DEFAULT_QUIET: QuietHours = { start: "22:00", end: "07:00" };
 
 /** « 22:00:00 » → « 22:00 » pour un champ d'heure. */

@@ -577,7 +577,7 @@
       "title": "Notifiche",
       "help": "Inviate da Home Assistant al dispositivo scelto (app companion) dopo ogni calcolo automatico. Niente è attivo per impostazione predefinita, per non duplicare la versione precedente finché invia notifiche.",
       "service": "Dispositivo comune",
-      "other": "Altro servizio di notifica",
+      "other": "Altro servizio di notifica o script",
       "use": "Usa",
       "language": "Lingua del messaggio",
       "test": "Invia una prova",
@@ -702,7 +702,7 @@
     },
     "save": "Salva",
     "saved": "Impostazioni salvate.",
-    "invalid": "Impostazione rifiutata: controlli il servizio di notifica (il nome inizia con «notify.») e il minuto (da 0 a 59).",
+    "invalid": "Impostazione rifiutata: controlli il servizio di notifica (il nome inizia con «notify.» o «script.») e il minuto (da 0 a 59).",
     "failed": "Salvataggio non riuscito.",
     "appearance": {
       "title": "Lingua e visualizzazione",

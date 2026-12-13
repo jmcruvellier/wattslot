@@ -577,7 +577,7 @@
       "title": "Notifications",
       "help": "Sent by Home Assistant to the chosen device (companion app) after each automatic run. Nothing is enabled by default, so as not to double the previous version while it still notifies.",
       "service": "Common device",
-      "other": "Other notification service",
+      "other": "Other notification service or script",
       "use": "Use",
       "language": "Message language",
       "test": "Send a test",
@@ -702,7 +702,7 @@
     },
     "save": "Save",
     "saved": "Settings saved.",
-    "invalid": "Setting rejected: check the notification service (its name starts with \"notify.\") and the minute (0 to 59).",
+    "invalid": "Setting rejected: check the notification service (its name starts with \"notify.\" or \"script.\") and the minute (0 to 59).",
     "failed": "Saving failed.",
     "appearance": {
       "title": "Language and display",

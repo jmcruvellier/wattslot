@@ -577,7 +577,7 @@
       "title": "Notifications",
       "help": "Envoyées par Home Assistant à l'appareil choisi (application compagnon), après chaque calcul automatique. Rien n'est activé par défaut, pour ne pas doubler l'ancienne version tant qu'elle notifie.",
       "service": "Appareil commun",
-      "other": "Autre service de notification",
+      "other": "Autre service de notification ou script",
       "use": "Utiliser",
       "language": "Langue du message",
       "test": "Envoyer un essai",
@@ -702,7 +702,7 @@
     },
     "save": "Enregistrer",
     "saved": "Réglages enregistrés.",
-    "invalid": "Réglage refusé : vérifiez le service de notification (son nom commence par « notify. ») et la minute (0 à 59).",
+    "invalid": "Réglage refusé : vérifiez le service de notification (son nom commence par « notify. » ou « script. ») et la minute (0 à 59).",
     "failed": "L'enregistrement a échoué.",
     "appearance": {
       "title": "Langue et affichage",

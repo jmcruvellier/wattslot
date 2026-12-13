@@ -213,5 +213,5 @@ def recommendation(state: Mapping[str, Any], lang: str = "fr") -> str:
 
 
 async def send(client: HomeAssistantClient, service: str, message: str, lang: str = "fr") -> None:
-    """Notification par un service ``notify.*`` de HA, ou une entité ``notify.*``."""
-    await notify(client, service, title(lang), message)
+    """Notification par un service ``notify.*`` de HA, une entité ``notify.*`` ou un script."""
+    await notify(client, service, title(lang), message, "recommendation")

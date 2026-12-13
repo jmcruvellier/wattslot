@@ -8,9 +8,35 @@ WattSlot sends its messages through Home Assistant, to a device that has the **H
 
 - **Common device**: used by every notification that has no device of its own.
 - **Device**, on each notification: to send, for instance, the daily recommendation to one phone and "start now" to another.
-- **Other notification service**: any other `notify.*` service of Home Assistant, or a `notify.*` entity. Telegram Bot, among other recent integrations, creates an entity for each chat (for instance `notify.my_telegram_chat`) instead of a service: WattSlot lists it and sends to it through `notify.send_message`, with no YAML to write.
+- **Other notification service or script**: any other `notify.*` service of Home Assistant, a `notify.*` entity, or a script (`script.*`, see below). Telegram Bot, among other recent integrations, creates an entity for each chat (for instance `notify.my_telegram_chat`) instead of a service: WattSlot lists it and sends to it through `notify.send_message`, with no YAML to write.
 - **Message language**: one of the six languages of the app.
 - **Send a test** checks each notification right away.
+
+### Sending through a script
+
+If you already route your notifications through a Home Assistant script, choose it as the device: scripts are listed after the notification services. WattSlot starts it with three variables:
+
+| Variable | Content |
+|---|---|
+| `title` | The notification's title |
+| `message` | Its text |
+| `kind` | The notification: `recommendation`, `week`, `device_now`, `plan_gap`, `battery_full`, `forecast_drop` or `resources` |
+
+The script decides who receives what, for instance from `kind`. WattSlot does not wait for it to finish. Example:
+
+```yaml
+script:
+  notifier:
+    fields:
+      title: {}
+      message: {}
+      kind: {}
+    sequence:
+      - action: notify.mobile_app_phone
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+```
 
 ## The seven notifications
 

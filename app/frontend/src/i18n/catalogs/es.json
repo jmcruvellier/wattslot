@@ -577,7 +577,7 @@
       "title": "Notificaciones",
       "help": "Enviadas por Home Assistant al dispositivo elegido (aplicación complementaria) tras cada cálculo automático. Nada está activado por defecto, para no duplicar la versión anterior mientras siga notificando.",
       "service": "Dispositivo común",
-      "other": "Otro servicio de notificación",
+      "other": "Otro servicio de notificación o script",
       "use": "Usar",
       "language": "Idioma del mensaje",
       "test": "Enviar una prueba",
@@ -702,7 +702,7 @@
     },
     "save": "Guardar",
     "saved": "Ajustes guardados.",
-    "invalid": "Ajuste rechazado: compruebe el servicio de notificación (su nombre empieza por «notify.») y el minuto (de 0 a 59).",
+    "invalid": "Ajuste rechazado: compruebe el servicio de notificación (su nombre empieza por «notify.» o «script.») y el minuto (de 0 a 59).",
     "failed": "No se pudo guardar.",
     "appearance": {
       "title": "Idioma y visualización",

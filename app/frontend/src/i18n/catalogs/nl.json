@@ -577,7 +577,7 @@
       "title": "Meldingen",
       "help": "Door Home Assistant na elke automatische berekening naar het gekozen apparaat verstuurd (companion-app). Standaard staat niets aan, om de vorige versie niet te dubbelen zolang die nog meldingen stuurt.",
       "service": "Gemeenschappelijk apparaat",
-      "other": "Andere meldingsdienst",
+      "other": "Andere meldingsdienst of script",
       "use": "Gebruiken",
       "language": "Taal van het bericht",
       "test": "Test versturen",
@@ -702,7 +702,7 @@
     },
     "save": "Opslaan",
     "saved": "Instellingen opgeslagen.",
-    "invalid": "Instelling geweigerd: controleer de meldingsdienst (de naam begint met „notify.”) en de minuut (0 tot 59).",
+    "invalid": "Instelling geweigerd: controleer de meldingsdienst (de naam begint met „notify.” of „script.”) en de minuut (0 tot 59).",
     "failed": "Opslaan mislukt.",
     "appearance": {
       "title": "Taal en weergave",

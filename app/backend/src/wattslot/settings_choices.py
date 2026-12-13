@@ -71,6 +71,12 @@ def notify_services(services: Any, snapshot: HomeSnapshot | None = None) -> list
         for entity_id, state in sorted((snapshot.states if snapshot else {}).items())
         if entity_id.startswith("notify.") and entity_id not in listed
     ]
+    # Puis les scripts : des notifications centralisées dans un script (issue #444).
+    found += [
+        Choice(id=entity_id, name=_name(state))
+        for entity_id, state in sorted((snapshot.states if snapshot else {}).items())
+        if entity_id.startswith("script.")
+    ]
     return found
 
 
