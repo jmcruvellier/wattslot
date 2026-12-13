@@ -114,6 +114,25 @@ def test_a_declared_launch_closes_the_reminder_without_sending(tmp_path: Path) -
     assert reminders.pending(database, DAY) == set()
 
 
+def test_a_start_already_announced_closes_the_reminder_without_sending(tmp_path: Path) -> None:
+    """13/12/2026 : « À lancer maintenant » reçu deux fois, la notification du calcul de 9 h 59
+    pour 10 h puis le rappel « Me le rappeler » à 10 h, avec le même texte."""
+    database = open_database(tmp_path)
+    PlanStore(database).save("today", DAY, state_of(LINGE), 1.0, False)
+    notifications.save(database, NotificationSettings(service="notify.mobile_app_phone"))
+    reminders.ask(database, "Lave-linge", DAY, at(9))
+    # Le calcul de 10 h 59 a déjà annoncé le départ de 11 h.
+    notifications.record(database, "device_now", "Lave-linge@660", at(10, 59), "2025-10-15", "…")
+    client = RecordingClient()
+
+    sent = asyncio.run(
+        reminders.send_due(cast(HomeAssistantClient, client), database, at(11, 1), PARIS)
+    )
+
+    assert sent == [] and client.calls == []
+    assert reminders.pending(database, DAY) == set()
+
+
 def test_kept_until_a_notification_service_is_chosen(tmp_path: Path) -> None:
     client, (sent, database) = _scenario(tmp_path, None, [at(11, 1)])
     assert sent == [[]] and client.calls == []
