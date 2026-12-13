@@ -133,9 +133,13 @@ export default function RequestsSection({
           .sort((a, b) => (a.planned_day ?? "").localeCompare(b.planned_day ?? "") || (a.start_min ?? Infinity) - (b.start_min ?? Infinity))
       : [];
   // Demandes closes : sous un jour, celles qui y ont été lancées (hier : la lessive faite), à la
-  // suite des demandes en cours et sans bouton ; l'historique entier sous Semaine seulement.
+  // suite des demandes en cours et sans bouton ; l'historique entier sous Semaine seulement. Une
+  // demande dite « Fait » avant qu'un calcul ait vu son lancement compte pour le jour où elle a
+  // été close : un lave-linge marqué fait disparaissait d'Aujourd'hui (13/12/2026).
   const everyClosed = requests.filter((r) => r.status !== "open");
-  const closedThatDay = shownDay === undefined ? [] : everyClosed.filter((r) => r.launched_on === shownDay);
+  const closedOn = (r: UserRequest) =>
+    r.launched_on ?? (r.status === "done" && r.closed_at ? localDay(new Date(r.closed_at)) : null);
+  const closedThatDay = shownDay === undefined ? [] : everyClosed.filter((r) => closedOn(r) === shownDay);
   const closed = shownDay === undefined ? everyClosed : [];
   // Sous un jour : en cours et closes ensemble, dans l'ordre de la journée (le départ de leur
   // cycle), comme la tuile « Appareils » — la dernière demande faite venait en tête, les closes
