@@ -1067,6 +1067,7 @@
       "after_not_used": "{device}: „begint na” ingesteld voor een apparaat dat geen cyclus is.",
       "after_unknown": "{device}: het te volgen apparaat ({after}) hoort niet bij het huis.",
       "delay_not_used": "{device}: uitsteltolerantie ingesteld voor een apparaat dat geen cyclus is.",
+      "water_heater_not_used": "{device}: boilerinstellingen bij een apparaat dat geen boiler is.",
       "battery_floor_range_empty": "Batterij: een periode met ondergrens is leeg ({range}).",
       "recurrence_not_used": "{device}: herhaling ingesteld voor een apparaat dat geen cyclus is.",
       "recurrence_rule": "{device}: niet-ondersteunde herhalingsregel ({rule}): {reason}.",
@@ -1340,6 +1341,28 @@
     "efficiency": "Rendement (kabels, omvormer, vervuiling)",
     "clear": "De panelen niet meer beschrijven",
     "arrays_hint": "Eén veld per oriëntatie: het piekvermogen (kWp) staat op de factuur of het contract van de installateur."
+  },
+  "water_heater": {
+    "title": "Soort {device}",
+    "type": "Soort",
+    "types": {
+      "ResistiveWaterHeater": "Met weerstand",
+      "HeatPumpWaterHeater": "Warmtepomp"
+    },
+    "type_hint": "Warmtepomp: haalt warmte uit de lucht; verwarmt langer als de lucht koud is.",
+    "air": "Aangezogen lucht",
+    "airs": {
+      "OutdoorAir": "Buiten",
+      "IndoorAir": "Binnenruimte"
+    },
+    "sensor": "Sensor van deze lucht",
+    "no_sensor": "geen: de weersverwachting",
+    "sensor_hint": "Optioneel. Zonder sensor: de buitentemperatuur van de weerentiteit, anders van Open-Meteo.",
+    "backup": "Elektrische bijverwarming",
+    "backup_none": "geen",
+    "backup_below": "automatisch onder",
+    "backup_threshold": "Drempel van de bijverwarming (°C)",
+    "backup_hint": "Onder deze drempel verwarmt de bijverwarming in plaats van de pomp, als een weerstand."
   },
   "cycle": {
     "title": "Cyclusregels van {device}",

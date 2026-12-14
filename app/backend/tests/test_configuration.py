@@ -13,6 +13,7 @@ from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
 from wattslot.main import create_app
 from wattslot.runtime_settings import RuntimeSettings, Speed
 from wattslot.storage.graph import GraphStore
+from wattslot.water_heater import AirSource, HeaterType, WaterHeaterSettings
 
 HOME = HomeModel(
     devices=[
@@ -232,6 +233,7 @@ def test_configuration_api(tmp_path: Path) -> None:
             "after_max_hours": None,
             "recurrence": None,
             "battery": None,
+            "water_heater": None,
         }
         assert api.get("/api/configuration").json() == saved
 
@@ -243,3 +245,40 @@ def test_default_settings_are_valid_for_every_profile(name: str) -> None:
     defaults = configuration.effective(home, Configuration())
     assert all(settings.default for settings in defaults.devices)
     assert configuration.validate(home, defaults) == []
+
+
+def test_water_heater_settings_are_saved_and_checked(tmp_path: Path) -> None:
+    """Issue 455 : chauffe-eau thermodynamique, air extérieur, sonde et appoint ; à résistance,
+    seul le type est gardé. Ces réglages n'ont de sens que sur un chauffe-eau."""
+    graph = GraphStore(tmp_path)
+    home_model.load_vocabulary(graph)
+    home_model.save(graph, HOME)
+    heat_pump = WaterHeaterSettings(
+        type=HeaterType.HEAT_PUMP,
+        air=AirSource.OUTDOOR,
+        air_sensor="sensor.outdoor_temperature",
+        backup_below=-5,
+    )
+    wanted = Configuration(
+        devices=[DeviceSettings(key="heater", behavior=Behavior.CYCLE, water_heater=heat_pump)]
+    )
+
+    configuration.save(graph, wanted)
+    assert configuration.load(graph) == wanted
+    assert configuration.validate(HOME, wanted) == []
+
+    # À résistance : l'air, la sonde et l'appoint ne sont pas enregistrés.
+    resistive = heat_pump.model_copy(update={"type": HeaterType.RESISTIVE})
+    configuration.save(
+        graph,
+        Configuration(
+            devices=[DeviceSettings(key="heater", behavior=Behavior.CYCLE, water_heater=resistive)]
+        ),
+    )
+    found = configuration.load(graph).of("heater")
+    assert found is not None and found.water_heater == WaterHeaterSettings()
+
+    misplaced = Configuration(
+        devices=[DeviceSettings(key="washer", behavior=Behavior.CYCLE, water_heater=heat_pump)]
+    )
+    assert codes(configuration.validate(HOME, misplaced)) == [("water_heater_not_used", "washer")]

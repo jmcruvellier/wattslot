@@ -1,6 +1,8 @@
 // Réglages du calcul d'un équipement (lot 3.1, phase 3), ouverts dans sa feuille de « Ma maison » :
 // comportement, prise en compte par le calcul et l'éditeur propre au comportement.
 
+import { lazy, Suspense } from "react";
+
 import Advanced, { Hint } from "../common/Advanced";
 import { useI18n } from "../i18n/I18nProvider";
 import { automationFor, BEHAVIORS, CONSTRAINED, isObserved, type Behavior, type DeviceSettings as Settings } from "./configuration";
@@ -10,6 +12,10 @@ import EnergyNeedEditor from "./EnergyNeedEditor";
 import PanelsEditor from "./PanelsEditor";
 import RuntimeEditor from "./RuntimeEditor";
 import type { DeviceKind } from "./types";
+
+// Réglages du chauffe-eau (issue 455), chargés avec sa seule fiche : l'écran « Maison » tient son
+// budget de taille.
+const WaterHeaterEditor = lazy(() => import("./WaterHeaterEditor"));
 
 export default function DeviceSettings({
   settings,
@@ -56,6 +62,16 @@ export default function DeviceSettings({
         </select>
       </label>
       <Hint text={t(`configuration.behavior_hints.${settings.behavior}`)} />{" "}
+      {/* Chauffe-eau (issue 455) : son type, sous « Comportement », quel que soit le comportement. */}
+      {kind === "WaterHeater" && (
+        <Suspense fallback={null}>
+          <WaterHeaterEditor
+            settings={settings.water_heater ?? null}
+            name={name}
+            onChange={(water_heater) => onChange({ water_heater })}
+          />
+        </Suspense>
+      )}
       {!isObserved(settings.behavior) && (
         <label>
           <input

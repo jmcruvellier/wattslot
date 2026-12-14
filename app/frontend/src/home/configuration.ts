@@ -112,7 +112,27 @@ export interface DeviceSettings {
   // null : pas de limite.
   after_max_hours?: number | null;
   recurrence?: Recurrence | null; // cycle : récurrence (lot 3.5) ; null : tâches de HA
+  water_heater?: WaterHeaterSettings | null; // chauffe-eau (issue 455) ; null : à résistance
 }
+
+// Chauffe-eau (issue 455) : à résistance ou thermodynamique ; pour un thermodynamique, l'air qu'il
+// aspire, sa sonde (capteur de HA, facultatif) et le seuil de l'appoint électrique (null : aucun).
+export type HeaterType = "ResistiveWaterHeater" | "HeatPumpWaterHeater";
+export type AirSource = "OutdoorAir" | "IndoorAir";
+
+export interface WaterHeaterSettings {
+  type: HeaterType;
+  air: AirSource;
+  air_sensor: string | null;
+  backup_below: number | null;
+}
+
+export const DEFAULT_WATER_HEATER: WaterHeaterSettings = {
+  type: "ResistiveWaterHeater",
+  air: "OutdoorAir",
+  air_sensor: null,
+  backup_below: null,
+};
 
 export interface PriceBand {
   start_hour: number;

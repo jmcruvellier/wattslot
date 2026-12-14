@@ -1067,6 +1067,7 @@
       "after_not_used": "{device} : « démarre après » réglé pour un équipement qui n'est pas un cycle.",
       "after_unknown": "{device} : l'équipement à suivre ({after}) n'est pas dans la maison.",
       "delay_not_used": "{device} : tolérance de report réglée pour un équipement qui n'est pas un cycle.",
+      "water_heater_not_used": "{device} : réglages de chauffe-eau sur un équipement qui n'est pas un chauffe-eau.",
       "battery_floor_range_empty": "Batterie : une plage de plancher est vide ({range}).",
       "recurrence_not_used": "{device} : récurrence réglée pour un équipement qui n'est pas un cycle.",
       "recurrence_rule": "{device} : règle de récurrence non gérée ({rule}) : {reason}.",
@@ -1340,6 +1341,28 @@
     "efficiency": "Rendement (câbles, onduleur, salissures)",
     "clear": "Ne plus décrire les panneaux",
     "arrays_hint": "Un champ par orientation : la puissance crête (kWc) figure sur la facture ou le contrat de l'installateur."
+  },
+  "water_heater": {
+    "title": "Type de {device}",
+    "type": "Type",
+    "types": {
+      "ResistiveWaterHeater": "À résistance",
+      "HeatPumpWaterHeater": "Thermodynamique"
+    },
+    "type_hint": "Thermodynamique : une pompe à chaleur qui prend les calories de l'air ; elle chauffe plus longtemps quand l'air est froid.",
+    "air": "Air aspiré",
+    "airs": {
+      "OutdoorAir": "Extérieur",
+      "IndoorAir": "Pièce intérieure"
+    },
+    "sensor": "Sonde de cet air",
+    "no_sensor": "aucune : la prévision météo",
+    "sensor_hint": "Facultative. Sans sonde : la température extérieure de l'entité météo, sinon d'Open-Meteo.",
+    "backup": "Appoint électrique",
+    "backup_none": "aucun",
+    "backup_below": "automatique sous",
+    "backup_threshold": "Seuil de l'appoint (°C)",
+    "backup_hint": "Sous ce seuil, l'appoint chauffe à la place de la pompe, comme une résistance."
   },
   "cycle": {
     "title": "Règles du cycle de {device}",

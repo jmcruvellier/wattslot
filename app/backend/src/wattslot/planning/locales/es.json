@@ -207,6 +207,7 @@
   "problem.configuration_issue.after_not_used": "{device}: «empieza después» ajustado para un aparato que no es un ciclo.",
   "problem.configuration_issue.after_unknown": "{device}: el aparato al que seguir ({after}) no está en la casa.",
   "problem.configuration_issue.delay_not_used": "{device}: tolerancia de aplazamiento ajustada para un aparato que no es un ciclo.",
+  "problem.configuration_issue.water_heater_not_used": "{device}: ajustes de termo en un equipo que no es un termo.",
   "problem.configuration_issue.battery_floor_range_empty": "Batería: una franja de mínimo está vacía ({range}).",
   "problem.configuration_issue.recurrence_not_used": "{device}: repetición ajustada para un aparato que no es un ciclo.",
   "problem.configuration_issue.recurrence_rule": "{device}: regla de repetición no compatible ({rule}): {reason}.",

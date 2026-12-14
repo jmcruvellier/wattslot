@@ -207,6 +207,7 @@
   "problem.configuration_issue.after_not_used": "{device}: „begint na” ingesteld voor een apparaat dat geen cyclus is.",
   "problem.configuration_issue.after_unknown": "{device}: het te volgen apparaat ({after}) hoort niet bij het huis.",
   "problem.configuration_issue.delay_not_used": "{device}: uitsteltolerantie ingesteld voor een apparaat dat geen cyclus is.",
+  "problem.configuration_issue.water_heater_not_used": "{device}: boilerinstellingen bij een apparaat dat geen boiler is.",
   "problem.configuration_issue.battery_floor_range_empty": "Batterij: een periode met ondergrens is leeg ({range}).",
   "problem.configuration_issue.recurrence_not_used": "{device}: herhaling ingesteld voor een apparaat dat geen cyclus is.",
   "problem.configuration_issue.recurrence_rule": "{device}: niet-ondersteunde herhalingsregel ({rule}): {reason}.",

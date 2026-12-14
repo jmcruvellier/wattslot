@@ -1067,6 +1067,7 @@
       "after_not_used": "{device}: „beginnt nach“ für ein Gerät eingestellt, das kein Zyklus ist.",
       "after_unknown": "{device}: Das zu folgende Gerät ({after}) gehört nicht zum Zuhause.",
       "delay_not_used": "{device}: Aufschubtoleranz für ein Gerät eingestellt, das kein Zyklus ist.",
+      "water_heater_not_used": "{device}: Warmwasserbereiter-Einstellungen bei einem Gerät, das kein Warmwasserbereiter ist.",
       "battery_floor_range_empty": "Batterie: Ein Untergrenzen-Zeitraum ist leer ({range}).",
       "recurrence_not_used": "{device}: Wiederholung für ein Gerät eingestellt, das kein Zyklus ist.",
       "recurrence_rule": "{device}: nicht unterstützte Wiederholungsregel ({rule}): {reason}.",
@@ -1340,6 +1341,28 @@
     "efficiency": "Wirkungsgrad (Kabel, Wechselrichter, Verschmutzung)",
     "clear": "Module nicht mehr beschreiben",
     "arrays_hint": "Ein Feld je Ausrichtung: Die Spitzenleistung (kWp) steht auf der Rechnung oder im Vertrag des Installateurs."
+  },
+  "water_heater": {
+    "title": "Art von {device}",
+    "type": "Art",
+    "types": {
+      "ResistiveWaterHeater": "Mit Heizstab",
+      "HeatPumpWaterHeater": "Wärmepumpe"
+    },
+    "type_hint": "Wärmepumpe: Sie nimmt die Wärme aus der Luft; bei kalter Luft heizt sie länger.",
+    "air": "Angesaugte Luft",
+    "airs": {
+      "OutdoorAir": "Außen",
+      "IndoorAir": "Innenraum"
+    },
+    "sensor": "Fühler dieser Luft",
+    "no_sensor": "keiner: die Wettervorhersage",
+    "sensor_hint": "Optional. Ohne Fühler: die Außentemperatur der Wetter-Entität, sonst von Open-Meteo.",
+    "backup": "Elektrische Zusatzheizung",
+    "backup_none": "keine",
+    "backup_below": "automatisch unter",
+    "backup_threshold": "Schwelle der Zusatzheizung (°C)",
+    "backup_hint": "Unter dieser Schwelle heizt die Zusatzheizung statt der Pumpe, wie ein Heizstab."
   },
   "cycle": {
     "title": "Zyklusregeln von {device}",

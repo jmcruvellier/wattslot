@@ -1067,6 +1067,7 @@
       "after_not_used": "{device}: “starts after” set for a device that is not a cycle.",
       "after_unknown": "{device}: the device to follow ({after}) is not in the home.",
       "delay_not_used": "{device}: postponement tolerance set for a device that is not a cycle.",
+      "water_heater_not_used": "{device}: water heater settings on a device that is not a water heater.",
       "battery_floor_range_empty": "Battery: a floor range is empty ({range}).",
       "recurrence_not_used": "{device}: recurrence set for a device that is not a cycle.",
       "recurrence_rule": "{device}: unsupported recurrence rule ({rule}): {reason}.",
@@ -1340,6 +1341,28 @@
     "efficiency": "Efficiency (cables, inverter, soiling)",
     "clear": "Stop describing the panels",
     "arrays_hint": "One array per orientation: the peak power (kWp) is on the installer's invoice or contract."
+  },
+  "water_heater": {
+    "title": "Type of {device}",
+    "type": "Type",
+    "types": {
+      "ResistiveWaterHeater": "Electric resistance",
+      "HeatPumpWaterHeater": "Heat pump"
+    },
+    "type_hint": "Heat pump: it takes heat from the air; it heats for longer when the air is cold.",
+    "air": "Air drawn from",
+    "airs": {
+      "OutdoorAir": "Outdoors",
+      "IndoorAir": "Indoor room"
+    },
+    "sensor": "Sensor of this air",
+    "no_sensor": "none: the weather forecast",
+    "sensor_hint": "Optional. Without a sensor: the outdoor temperature of the weather entity, otherwise of Open-Meteo.",
+    "backup": "Electric backup",
+    "backup_none": "none",
+    "backup_below": "automatic below",
+    "backup_threshold": "Backup threshold (°C)",
+    "backup_hint": "Below this threshold, the backup heats instead of the pump, like a resistance."
   },
   "cycle": {
     "title": "Cycle rules of {device}",

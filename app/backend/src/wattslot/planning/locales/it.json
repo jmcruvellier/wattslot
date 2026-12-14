@@ -207,6 +207,7 @@
   "problem.configuration_issue.after_not_used": "{device}: «inizia dopo» impostato per un apparecchio che non è un ciclo.",
   "problem.configuration_issue.after_unknown": "{device}: l'apparecchio da seguire ({after}) non è nella casa.",
   "problem.configuration_issue.delay_not_used": "{device}: tolleranza di rinvio impostata per un apparecchio che non è un ciclo.",
+  "problem.configuration_issue.water_heater_not_used": "{device}: impostazioni di scaldabagno su un apparecchio che non è uno scaldabagno.",
   "problem.configuration_issue.battery_floor_range_empty": "Batteria: una fascia di minimo è vuota ({range}).",
   "problem.configuration_issue.recurrence_not_used": "{device}: ripetizione impostata per un apparecchio che non è un ciclo.",
   "problem.configuration_issue.recurrence_rule": "{device}: regola di ripetizione non supportata ({rule}): {reason}.",

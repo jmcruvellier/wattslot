@@ -191,3 +191,28 @@ def test_ha_sensors_offered_for_a_device_added_by_hand(tmp_path: Path) -> None:
     assert found["sensor.battery_level"].resets_daily is False
     with TestClient(create_app(_settings(tmp_path))) as api:
         assert api.get("/api/home/entities").status_code == 503
+        assert api.get("/api/home/temperature-sensors").status_code == 503
+
+
+def test_temperature_sensors_offered_for_a_heat_pump_water_heater() -> None:
+    """Issue 455 : sonde de l'air d'un chauffe-eau thermodynamique, en °C, °F, ou par sa classe
+    d'appareil quand l'unité manque."""
+    from wattslot.detection import temperature_choices
+    from wattslot.home_assistant import HomeSnapshot
+
+    snapshot = HomeSnapshot(
+        states={
+            "sensor.outdoor": {
+                "attributes": {"unit_of_measurement": "°C", "friendly_name": "Dehors"}
+            },
+            "sensor.garage": {"attributes": {"unit_of_measurement": "°F"}},
+            "sensor.station": {"attributes": {"device_class": "temperature"}},
+            "sensor.power": {"attributes": {"unit_of_measurement": "W"}},
+            "weather.home": {"attributes": {"temperature_unit": "°C"}},
+        }
+    )
+
+    found = temperature_choices(snapshot)
+
+    assert [c.entity_id for c in found] == ["sensor.garage", "sensor.outdoor", "sensor.station"]
+    assert found[1].name == "Dehors" and found[1].unit == "°C"

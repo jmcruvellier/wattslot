@@ -34,6 +34,10 @@ Autres règles du cycle :
   - **Au plus tard** tant d'heures après sa fin : pour que le linge mouillé n'attende pas. Le calcul garde les deux cycles proches ; si la limite ne peut pas être tenue, l'équipement est placé au plus près et un avertissement du plan le dit. Vide : pas de limite.
 - **Peut être reporté de** N jours au plus (2 par défaut) : un cycle en attente peut glisser vers un jour meilleur pour votre objectif. Avec *le coût le plus bas*, le plan compare ce que le cycle coûterait chaque jour : les heures creuses de ce soir, le soleil de demain (compté à 80 %, 70 % au-delà, une prévision pouvant se tromper), la couleur du jour une fois publiée (avant, la moyenne des couleurs). Un cycle reporté dit combien il devrait coûter ce jour-là, contre aujourd'hui.
 
+## Chauffe-eau
+
+Dans la fiche du chauffe-eau, sous **Comportement**, son **Type** : *à résistance* (par défaut) ou *thermodynamique*. Un thermodynamique prend les calories de l'air, et chauffe plus longtemps quand l'air est froid. Pour lui, dites d'où vient l'**air aspiré** (*extérieur*, ou une *pièce intérieure* comme un garage ou une cave), la **sonde de cet air** dans Home Assistant si vous en avez une (sinon la température extérieure de l'entité météo, ou d'Open-Meteo), et son **appoint électrique** : *aucun*, ou *automatique sous* une température. WattSlot s'en servira pour apprendre combien de temps le chauffe-eau met selon la température, et pour choisir les heures plus douces ; pour l'instant, ces réglages sont seulement enregistrés.
+
 ## Contraintes horaires
 
 Pour tout équipement placé, dans ses **Contraintes horaires** :
