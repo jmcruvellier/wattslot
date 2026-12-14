@@ -1362,7 +1362,23 @@
     "backup_none": "none",
     "backup_below": "automatic below",
     "backup_threshold": "Backup threshold (°C)",
-    "backup_hint": "Below this threshold, the backup heats instead of the pump, like a resistance."
+    "backup_hint": "Below this threshold, the backup heats instead of the pump, like a resistance.",
+    "learning": {
+      "title": "Heating time learned against the air temperature:",
+      "point": "around {temperature} °C: about {duration} ({energy} kWh)",
+      "basis": {
+        "sensor": "From {cycles} measured cycles, between {min} and {max} °C read by the sensor.",
+        "open_meteo": "From {cycles} measured cycles, between {min} and {max} °C outdoors according to Open-Meteo."
+      },
+      "default_curve": "Temperatures still too close: the usual heat pump curve completes the measurements.",
+      "save_first": "Save the settings to see what WattSlot has learned.",
+      "reasons": {
+        "resistive": "No learning for an electric resistance water heater.",
+        "no_history": "History unavailable: Home Assistant is not connected.",
+        "no_cycles": "No cycle measured yet for this water heater.",
+        "no_temperature": "Air temperature not found: the sensor cannot be read, or Open-Meteo cannot be reached."
+      }
+    }
   },
   "cycle": {
     "title": "Cycle rules of {device}",

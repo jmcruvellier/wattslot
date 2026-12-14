@@ -1362,7 +1362,23 @@
     "backup_none": "geen",
     "backup_below": "automatisch onder",
     "backup_threshold": "Drempel van de bijverwarming (°C)",
-    "backup_hint": "Onder deze drempel verwarmt de bijverwarming in plaats van de pomp, als een weerstand."
+    "backup_hint": "Onder deze drempel verwarmt de bijverwarming in plaats van de pomp, als een weerstand.",
+    "learning": {
+      "title": "Geleerde opwarmtijd volgens de luchttemperatuur:",
+      "point": "rond {temperature} °C: ongeveer {duration} ({energy} kWh)",
+      "basis": {
+        "sensor": "Uit {cycles} gemeten cycli, tussen {min} en {max} °C volgens de sensor.",
+        "open_meteo": "Uit {cycles} gemeten cycli, tussen {min} en {max} °C buiten volgens Open-Meteo."
+      },
+      "default_curve": "Temperaturen nog te dicht bij elkaar: de gebruikelijke curve van een warmtepomp vult de metingen aan.",
+      "save_first": "Sla de instellingen op om te zien wat WattSlot heeft geleerd.",
+      "reasons": {
+        "resistive": "Geen leren voor een boiler met weerstand.",
+        "no_history": "Geschiedenis niet beschikbaar: Home Assistant is niet verbonden.",
+        "no_cycles": "Nog geen gemeten cyclus voor deze boiler.",
+        "no_temperature": "Luchttemperatuur niet gevonden: sensor niet leesbaar of Open-Meteo onbereikbaar."
+      }
+    }
   },
   "cycle": {
     "title": "Cyclusregels van {device}",

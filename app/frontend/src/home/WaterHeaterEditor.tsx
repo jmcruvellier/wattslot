@@ -9,6 +9,7 @@ import { getJson } from "../api";
 import { Hint } from "../common/Advanced";
 import NumberInput from "../common/NumberInput";
 import { useI18n } from "../i18n/I18nProvider";
+import { duration, kwh } from "../plan/format";
 import { DEFAULT_WATER_HEATER, type AirSource, type HeaterType, type WaterHeaterSettings } from "./configuration";
 import type { EntityChoice } from "./types";
 
@@ -16,10 +17,14 @@ const DEFAULT_BACKUP = -5; // °C, proposé quand on choisit un appoint automati
 
 export default function WaterHeaterEditor({
   settings,
+  saved = null,
+  deviceKey,
   name,
   onChange,
 }: {
   settings: WaterHeaterSettings | null;
+  saved?: WaterHeaterSettings | null; // réglages enregistrés, pour l'aperçu appris
+  deviceKey: string;
   name: string;
   onChange: (settings: WaterHeaterSettings) => void;
 }) {
@@ -38,6 +43,10 @@ export default function WaterHeaterEditor({
     return () => controller.abort();
   }, [heatPump]);
   const change = (update: Partial<WaterHeaterSettings>) => onChange({ ...current, ...update });
+  // L'aperçu appris suit les réglages enregistrés : un thermodynamique pas encore enregistré, ou
+  // une autre sonde choisie, le disent avant d'enregistrer.
+  const savedHeatPump =
+    saved?.type === "HeatPumpWaterHeater" && saved.air_sensor === current.air_sensor && saved.air === current.air;
   const known = current.air_sensor === null || sensors.some((sensor) => sensor.entity_id === current.air_sensor);
 
   return (
@@ -109,8 +118,69 @@ export default function WaterHeaterEditor({
             )}
             {current.backup_below !== null && <Hint text={t("water_heater.backup_hint")} />}
           </p>
+          <LearnedPreview deviceKey={deviceKey} saved={savedHeatPump} />
         </>
       )}
     </fieldset>
+  );
+}
+
+interface LearnedPoint {
+  temperature: number;
+  minutes: number;
+  energy_kwh: number;
+}
+
+interface HeaterLearning {
+  available: boolean;
+  reason: string | null;
+  source: string | null;
+  cycles: number;
+  temperature_min: number | null;
+  temperature_max: number | null;
+  measured_slope: boolean;
+  points: LearnedPoint[];
+}
+
+/** Durée de chauffe apprise selon la température de l'air (issue 455, lot 2), d'après les
+ * réglages enregistrés : un choix pas encore enregistré le dit. */
+function LearnedPreview({ deviceKey, saved }: { deviceKey: string; saved: boolean }) {
+  const { language, t } = useI18n();
+  const [learning, setLearning] = useState<HeaterLearning | null>(null);
+  useEffect(() => {
+    if (!saved) return;
+    const controller = new AbortController();
+    getJson<HeaterLearning>(`api/home/water-heater/${encodeURIComponent(deviceKey)}/learning`, controller.signal)
+      .then(setLearning)
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [deviceKey, saved]);
+
+  if (!saved) return <p className="dim">{t("water_heater.learning.save_first")}</p>;
+  if (learning === null) return null;
+  if (!learning.available) return <p className="dim">{t(`water_heater.learning.reasons.${learning.reason ?? "no_cycles"}`)}</p>;
+  return (
+    <div className="water-heater-learning">
+      <p>{t("water_heater.learning.title")}</p>
+      <ul>
+        {learning.points.map((point) => (
+          <li key={point.temperature}>
+            {t("water_heater.learning.point", {
+              temperature: point.temperature,
+              duration: duration(point.minutes, language),
+              energy: kwh(point.energy_kwh, 1),
+            })}
+          </li>
+        ))}
+      </ul>
+      <small className="dim">
+        {t(`water_heater.learning.basis.${learning.source ?? "sensor"}`, {
+          cycles: learning.cycles,
+          min: kwh(learning.temperature_min, 0),
+          max: kwh(learning.temperature_max, 0),
+        })}
+        {!learning.measured_slope && ` ${t("water_heater.learning.default_curve")}`}
+      </small>
+    </div>
   );
 }

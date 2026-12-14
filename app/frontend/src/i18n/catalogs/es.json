@@ -1362,7 +1362,23 @@
     "backup_none": "ninguno",
     "backup_below": "automático por debajo de",
     "backup_threshold": "Umbral del apoyo (°C)",
-    "backup_hint": "Por debajo de este umbral, el apoyo calienta en lugar de la bomba, como una resistencia."
+    "backup_hint": "Por debajo de este umbral, el apoyo calienta en lugar de la bomba, como una resistencia.",
+    "learning": {
+      "title": "Tiempo de calentamiento aprendido según la temperatura del aire:",
+      "point": "hacia {temperature} °C: unos {duration} ({energy} kWh)",
+      "basis": {
+        "sensor": "Según {cycles} ciclos medidos, entre {min} y {max} °C leídos por la sonda.",
+        "open_meteo": "Según {cycles} ciclos medidos, entre {min} y {max} °C fuera según Open-Meteo."
+      },
+      "default_curve": "Temperaturas aún demasiado cercanas: la curva habitual de un aerotérmico completa las medidas.",
+      "save_first": "Guarde los ajustes para ver lo que WattSlot ha aprendido.",
+      "reasons": {
+        "resistive": "Sin aprendizaje para un termo de resistencia.",
+        "no_history": "Historial no disponible: Home Assistant no está conectado.",
+        "no_cycles": "Aún no hay ciclos medidos para este termo.",
+        "no_temperature": "Temperatura del aire no encontrada: sonda ilegible u Open-Meteo inaccesible."
+      }
+    }
   },
   "cycle": {
     "title": "Reglas del ciclo de {device}",

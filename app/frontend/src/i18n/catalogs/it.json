@@ -1362,7 +1362,23 @@
     "backup_none": "nessuna",
     "backup_below": "automatica sotto",
     "backup_threshold": "Soglia dell'integrazione (°C)",
-    "backup_hint": "Sotto questa soglia, l'integrazione scalda al posto della pompa, come una resistenza."
+    "backup_hint": "Sotto questa soglia, l'integrazione scalda al posto della pompa, come una resistenza.",
+    "learning": {
+      "title": "Durata di riscaldamento appresa secondo la temperatura dell'aria:",
+      "point": "verso {temperature} °C: circa {duration} ({energy} kWh)",
+      "basis": {
+        "sensor": "Da {cycles} cicli misurati, tra {min} e {max} °C letti dalla sonda.",
+        "open_meteo": "Da {cycles} cicli misurati, tra {min} e {max} °C all'esterno secondo Open-Meteo."
+      },
+      "default_curve": "Temperature ancora troppo vicine: la curva abituale di una pompa di calore completa le misure.",
+      "save_first": "Salva le impostazioni per vedere cosa ha imparato WattSlot.",
+      "reasons": {
+        "resistive": "Nessun apprendimento per uno scaldabagno a resistenza.",
+        "no_history": "Storico non disponibile: Home Assistant non è connesso.",
+        "no_cycles": "Ancora nessun ciclo misurato per questo scaldabagno.",
+        "no_temperature": "Temperatura dell'aria non trovata: sonda illeggibile o Open-Meteo irraggiungibile."
+      }
+    }
   },
   "cycle": {
     "title": "Regole del ciclo di {device}",

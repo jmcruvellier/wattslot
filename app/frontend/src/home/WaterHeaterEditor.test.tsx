@@ -12,11 +12,37 @@ const SENSORS = [
   { entity_id: "sensor.garage", name: null, unit: "°C", roles: [], resets_daily: false },
 ];
 
-function Harness({ initial, onSave }: { initial: WaterHeaterSettings | null; onSave: (s: WaterHeaterSettings) => void }) {
+const LEARNED = {
+  available: true,
+  reason: null,
+  source: "sensor",
+  cycles: 21,
+  temperature_min: 4,
+  temperature_max: 13,
+  measured_slope: true,
+  points: [
+    { temperature: 0, minutes: 210, energy_kwh: 2.4 },
+    { temperature: 15, minutes: 90, energy_kwh: 1.1 },
+  ],
+};
+
+let learning: Record<string, unknown> = LEARNED;
+
+function Harness({
+  initial,
+  saved = null,
+  onSave,
+}: {
+  initial: WaterHeaterSettings | null;
+  saved?: WaterHeaterSettings | null;
+  onSave: (s: WaterHeaterSettings) => void;
+}) {
   const [settings, setSettings] = useState(initial);
   return (
     <WaterHeaterEditor
       settings={settings}
+      saved={saved}
+      deviceKey="heater"
       name="Chauffe-eau"
       onChange={(next) => {
         setSettings(next);
@@ -29,9 +55,13 @@ function Harness({ initial, onSave }: { initial: WaterHeaterSettings | null; onS
 describe("réglages du chauffe-eau (issue 455)", () => {
   beforeEach(() => {
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR"]);
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
-      String(input) === "api/home/temperature-sensors" ? Response.json(SENSORS) : new Response(null, { status: 404 }),
-    );
+    learning = LEARNED;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === "api/home/temperature-sensors") return Response.json(SENSORS);
+      if (url === "api/home/water-heater/heater/learning") return Response.json(learning);
+      return new Response(null, { status: 404 });
+    });
   });
 
   afterEach(() => {
@@ -92,5 +122,40 @@ describe("réglages du chauffe-eau (issue 455)", () => {
     await screen.findByRole("option", { name: "Dehors (sensor.outdoor)" });
     expect(screen.getByLabelText("Sonde de cet air")).toHaveValue("sensor.removed");
     expect(screen.getByLabelText("Air aspiré")).toHaveValue("IndoorAir");
+  });
+
+  it("montre la durée de chauffe apprise, d'après les réglages enregistrés (lot 2)", async () => {
+    const saved: WaterHeaterSettings = {
+      type: "HeatPumpWaterHeater",
+      air: "OutdoorAir",
+      air_sensor: "sensor.outdoor",
+      backup_below: null,
+    };
+    render(
+      <I18nProvider>
+        <Harness initial={saved} saved={saved} onSave={vi.fn()} />
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByText("vers 0 °C : environ 3h30 (2,4 kWh)")).toBeInTheDocument();
+    expect(screen.getByText("vers 15 °C : environ 1h30 (1,1 kWh)")).toBeInTheDocument();
+    expect(screen.getByText(/D'après 21 cycles mesurés, entre 4 et 13 °C relevés par la sonde\./)).toBeInTheDocument();
+    expect(screen.queryByText(/courbe habituelle/)).toBeNull();
+  });
+
+  it("dit quand l'aperçu attend un enregistrement, ou pourquoi il manque", async () => {
+    const user = userEvent.setup();
+    learning = { ...LEARNED, available: false, reason: "no_cycles", points: [] };
+    const saved: WaterHeaterSettings = { type: "HeatPumpWaterHeater", air: "OutdoorAir", air_sensor: null, backup_below: null };
+    render(
+      <I18nProvider>
+        <Harness initial={saved} saved={saved} onSave={vi.fn()} />
+      </I18nProvider>,
+    );
+
+    expect(await screen.findByText("Pas encore de cycle mesuré pour ce chauffe-eau.")).toBeInTheDocument();
+    // Une autre sonde choisie, pas encore enregistrée : l'aperçu attend.
+    await user.selectOptions(await screen.findByLabelText("Sonde de cet air"), "sensor.outdoor");
+    expect(screen.getByText("Enregistrez les réglages pour voir ce que WattSlot a appris.")).toBeInTheDocument();
   });
 });

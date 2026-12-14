@@ -5,7 +5,15 @@ import { lazy, Suspense } from "react";
 
 import Advanced, { Hint } from "../common/Advanced";
 import { useI18n } from "../i18n/I18nProvider";
-import { automationFor, BEHAVIORS, CONSTRAINED, isObserved, type Behavior, type DeviceSettings as Settings } from "./configuration";
+import {
+  automationFor,
+  BEHAVIORS,
+  CONSTRAINED,
+  isObserved,
+  type Behavior,
+  type DeviceSettings as Settings,
+  type WaterHeaterSettings,
+} from "./configuration";
 import ConstraintEditor from "./ConstraintEditor";
 import CycleEditor from "./CycleEditor";
 import EnergyNeedEditor from "./EnergyNeedEditor";
@@ -19,12 +27,14 @@ const WaterHeaterEditor = lazy(() => import("./WaterHeaterEditor"));
 
 export default function DeviceSettings({
   settings,
+  savedWaterHeater = null,
   kind,
   name,
   others,
   onChange,
 }: {
   settings: Settings;
+  savedWaterHeater?: WaterHeaterSettings | null; // chauffe-eau : réglages enregistrés (aperçu appris)
   kind: DeviceKind | null; // null : équipement absent de la maison enregistrée
   name: string;
   others: { key: string; name: string }[]; // autres cycles, pour « démarre après »
@@ -67,6 +77,8 @@ export default function DeviceSettings({
         <Suspense fallback={null}>
           <WaterHeaterEditor
             settings={settings.water_heater ?? null}
+            saved={savedWaterHeater}
+            deviceKey={settings.key}
             name={name}
             onChange={(water_heater) => onChange({ water_heater })}
           />
