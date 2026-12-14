@@ -1067,6 +1067,7 @@
       "after_not_used": "{device}: «inizia dopo» impostato per un apparecchio che non è un ciclo.",
       "after_unknown": "{device}: l'apparecchio da seguire ({after}) non è nella casa.",
       "delay_not_used": "{device}: tolleranza di rinvio impostata per un apparecchio che non è un ciclo.",
+      "water_heater_not_used": "{device}: impostazioni di scaldabagno su un apparecchio che non è uno scaldabagno.",
       "battery_floor_range_empty": "Batteria: una fascia di minimo è vuota ({range}).",
       "recurrence_not_used": "{device}: ripetizione impostata per un apparecchio che non è un ciclo.",
       "recurrence_rule": "{device}: regola di ripetizione non supportata ({rule}): {reason}.",
@@ -1340,6 +1341,28 @@
     "efficiency": "Rendimento (cavi, inverter, sporcizia)",
     "clear": "Smetti di descrivere i pannelli",
     "arrays_hint": "Un campo per orientamento: la potenza di picco (kWp) è sulla fattura o sul contratto dell'installatore."
+  },
+  "water_heater": {
+    "title": "Tipo di {device}",
+    "type": "Tipo",
+    "types": {
+      "ResistiveWaterHeater": "A resistenza",
+      "HeatPumpWaterHeater": "A pompa di calore"
+    },
+    "type_hint": "A pompa di calore: prende il calore dall'aria; scalda più a lungo quando l'aria è fredda.",
+    "air": "Aria aspirata",
+    "airs": {
+      "OutdoorAir": "Esterno",
+      "IndoorAir": "Stanza interna"
+    },
+    "sensor": "Sonda di quest'aria",
+    "no_sensor": "nessuna: la previsione meteo",
+    "sensor_hint": "Facoltativa. Senza sonda: la temperatura esterna dell'entità meteo, altrimenti di Open-Meteo.",
+    "backup": "Integrazione elettrica",
+    "backup_none": "nessuna",
+    "backup_below": "automatica sotto",
+    "backup_threshold": "Soglia dell'integrazione (°C)",
+    "backup_hint": "Sotto questa soglia, l'integrazione scalda al posto della pompa, come una resistenza."
   },
   "cycle": {
     "title": "Regole del ciclo di {device}",

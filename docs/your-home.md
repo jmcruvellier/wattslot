@@ -34,6 +34,10 @@ Other cycle rules:
   - **At the latest** so many hours after it ends: so that wet laundry does not wait. The calculation keeps the two cycles close; if the limit cannot be kept, the device is placed as close as it can be and a warning of the plan says so. Empty: no limit.
 - **May be postponed by** N days at most (2 by default): a waiting cycle can move to a better day for your objective. With the *lowest cost*, the plan compares what the cycle would cost each day: tonight's off-peak hours, tomorrow's sun (counted at 80%, 70% beyond, since a forecast can be wrong), the colour of the day once it is published (before that, the average of the colours). A postponed cycle says how much it should cost that day, compared with today.
 
+## Water heater
+
+In the water heater's sheet, under **Behaviour**, its **Type**: *electric resistance* (the default) or *heat pump*. A heat pump takes heat from the air, and heats for longer when the air is cold. For one, say where its **air is drawn from** (*outdoors*, or an *indoor room* such as a garage or cellar), the Home Assistant **sensor of this air** if you have one (otherwise the outdoor temperature of the weather entity, or of Open-Meteo), and its **electric backup**: *none*, or *automatic below* a temperature. WattSlot will use these settings to learn how long the water heater takes at each temperature, and to choose the warmer hours; for now, they are only saved.
+
 ## Time constraints
 
 For any placed device, in its **Time constraints**:

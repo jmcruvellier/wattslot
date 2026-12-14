@@ -66,6 +66,9 @@ from wattslot.time_constraints import TimeConstraint
 from wattslot.time_constraints import load as load_constraints
 from wattslot.time_constraints import problems as constraint_problems
 from wattslot.time_constraints import to_triples as constraint_triples
+from wattslot.water_heater import WaterHeaterSettings
+from wattslot.water_heater import load as load_water_heater
+from wattslot.water_heater import to_triples as water_heater_triples
 
 VERSION = 1
 CONFIGURATION_IRI = NamedNode(f"{HOME}configuration")
@@ -139,6 +142,8 @@ class DeviceSettings(BaseModel):
     recurrence: Recurrence | None = None
     # Batterie : ses propres réglages ; aucun : ceux de la maison (``Configuration.battery``).
     battery: BatterySettings | None = None
+    # Chauffe-eau (issue 455) : à résistance ou thermodynamique ; aucun : à résistance.
+    water_heater: WaterHeaterSettings | None = None
 
 
 class Configuration(BaseModel):
@@ -303,6 +308,8 @@ def validate(home: HomeModel, configuration: Configuration) -> list[Issue]:
             issues.append(Issue(code="automation_not_available", device=settings.key))
         if settings.panels is not None and settings.behavior is not Behavior.PRODUCTION:
             issues.append(Issue(code="panels_not_used", device=settings.key))
+        if settings.water_heater is not None and kind is not DeviceKind.WATER_HEATER:
+            issues.append(Issue(code="water_heater_not_used", device=settings.key))
         if settings.energy is not None:
             if settings.behavior is not Behavior.ENERGY_BY_DEADLINE:
                 issues.append(Issue(code="need_not_used", device=settings.key))
@@ -411,6 +418,8 @@ def to_triples(configuration: Configuration) -> list[Triple]:
             triples += battery_triples(node, settings.battery, own=True)
         if settings.panels is not None:
             triples += panels_triples(node, settings.panels)
+        if settings.water_heater is not None:
+            triples += water_heater_triples(node, settings.water_heater)
         if settings.energy is not None:
             triples += need_triples(node, settings.energy)
         triples += constraint_triples(node, settings.constraints)
@@ -518,6 +527,7 @@ def load(graph: GraphStore) -> Configuration:
             runtime=load_runtime(graph, GRAPH_CONFIGURATION, row["settings"], VOCAB),
             energy=load_need(graph, GRAPH_CONFIGURATION, row["settings"], VOCAB),
             panels=load_panels(graph, GRAPH_CONFIGURATION, row["settings"], VOCAB),
+            water_heater=load_water_heater(graph, GRAPH_CONFIGURATION, row["settings"], VOCAB),
             constraints=load_constraints(graph, GRAPH_CONFIGURATION, row["settings"], VOCAB),
             after=row.get("after"),
             recurrence=load_recurrence(graph, GRAPH_CONFIGURATION, row["settings"], VOCAB),

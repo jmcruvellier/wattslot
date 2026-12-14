@@ -58,6 +58,7 @@ from wattslot.detection import (
     Role,
     propose,
     sensor_choices,
+    temperature_choices,
 )
 from wattslot.diagnostic import Diagnostic, diagnostic
 from wattslot.energy import EnergySources, energy_sources
@@ -827,6 +828,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Capteurs de HA qu'on peut lier à un équipement ajouté à la main, avec leurs rôles
         possibles (lot 2t.2) ; 503 sans HA connecté."""
         return sensor_choices(connected_client(request).snapshot)
+
+    @app.get("/api/home/temperature-sensors")
+    def home_temperature_sensors(request: Request) -> list[EntityChoice]:
+        """Capteurs de température de HA (sonde de l'air d'un chauffe-eau thermodynamique,
+        issue 455) ; 503 sans HA connecté."""
+        return temperature_choices(connected_client(request).snapshot)
 
     @app.get("/api/home/features")
     def home_features(request: Request) -> HomeFeatures:

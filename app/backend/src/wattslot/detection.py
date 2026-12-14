@@ -428,6 +428,27 @@ def sensor_choices(snapshot: HomeSnapshot) -> list[EntityChoice]:
     return found
 
 
+TEMPERATURE_UNITS = frozenset({"°C", "°F", "K"})
+
+
+def temperature_choices(snapshot: HomeSnapshot) -> list[EntityChoice]:
+    """Capteurs de température de HA : sonde de l'air aspiré par un chauffe-eau thermodynamique
+    (issue 455). Par l'unité, la classe d'appareil pouvant manquer."""
+    found = []
+    for entity_id, state in sorted(snapshot.states.items()):
+        if not entity_id.startswith("sensor.") or is_published(entity_id):
+            continue
+        attributes = state.get("attributes") or {}
+        unit = attributes.get("unit_of_measurement")
+        if unit in TEMPERATURE_UNITS or attributes.get("device_class") == "temperature":
+            found.append(
+                EntityChoice(
+                    entity_id=entity_id, name=attributes.get("friendly_name"), unit=unit, roles=[]
+                )
+            )
+    return found
+
+
 def propose(snapshot: HomeSnapshot) -> HomeProposal:
     preferences = snapshot.energy_preferences
     if preferences is None:

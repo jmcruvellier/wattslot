@@ -236,6 +236,37 @@
 <#azimuthDegrees> a owl:DatatypeProperty ; rdfs:domain <#PanelArray> ; rdfs:range xsd:double ;
     rdfs:label "orientation (°, 180 = sud)"@fr, "azimuth (°, 180 = south)"@en .
 
+# --- Chauffe-eau à résistance ou thermodynamique (issue 455) ---------------------------------------
+
+<#WaterHeaterSettings> a owl:Class ;
+    rdfs:label "Réglages du chauffe-eau"@fr, "Water heater settings"@en .
+<#hasWaterHeaterSettings> a owl:ObjectProperty ; rdfs:domain <#DeviceSettings> ;
+    rdfs:range <#WaterHeaterSettings> ;
+    rdfs:label "a pour réglages de chauffe-eau"@fr, "has water heater settings"@en .
+<#WaterHeaterType> a owl:Class ;
+    rdfs:label "Type de chauffe-eau"@fr, "Water heater type"@en .
+<#ResistiveWaterHeater> a <#WaterHeaterType> ;
+    rdfs:label "à résistance"@fr, "electric resistance"@en .
+<#HeatPumpWaterHeater> a <#WaterHeaterType> ;
+    rdfs:label "thermodynamique (pompe à chaleur)"@fr, "heat pump"@en .
+<#heaterType> a owl:ObjectProperty ; rdfs:domain <#WaterHeaterSettings> ;
+    rdfs:range <#WaterHeaterType> ;
+    rdfs:label "type de chauffe-eau"@fr, "water heater type"@en .
+<#AirSource> a owl:Class ;
+    rdfs:label "Air aspiré"@fr, "Air drawn"@en .
+<#OutdoorAir> a <#AirSource> ;
+    rdfs:label "extérieur"@fr, "outdoors"@en .
+<#IndoorAir> a <#AirSource> ;
+    rdfs:label "pièce intérieure"@fr, "indoor room"@en .
+<#airSource> a owl:ObjectProperty ; rdfs:domain <#WaterHeaterSettings> ; rdfs:range <#AirSource> ;
+    rdfs:label "air aspiré"@fr, "air drawn from"@en .
+<#airSensorEntity> a owl:DatatypeProperty ; rdfs:domain <#WaterHeaterSettings> ;
+    rdfs:range xsd:string ;
+    rdfs:label "sonde de l'air aspiré (entité de HA)"@fr, "sensor of the air drawn (HA entity)"@en .
+<#backupBelowCelsius> a owl:DatatypeProperty ; rdfs:domain <#WaterHeaterSettings> ;
+    rdfs:range xsd:double ;
+    rdfs:label "appoint électrique sous (°C)"@fr, "electric backup below (°C)"@en .
+
 # --- Besoin d'énergie avant une échéance (phase 3, lot 3.4) ---------------------------------------
 
 <#EnergyNeed> a owl:Class ;

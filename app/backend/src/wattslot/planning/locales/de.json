@@ -207,6 +207,7 @@
   "problem.configuration_issue.after_not_used": "{device}: „beginnt nach“ für ein Gerät eingestellt, das kein Zyklus ist.",
   "problem.configuration_issue.after_unknown": "{device}: Das zu folgende Gerät ({after}) gehört nicht zum Zuhause.",
   "problem.configuration_issue.delay_not_used": "{device}: Aufschubtoleranz für ein Gerät eingestellt, das kein Zyklus ist.",
+  "problem.configuration_issue.water_heater_not_used": "{device}: Warmwasserbereiter-Einstellungen bei einem Gerät, das kein Warmwasserbereiter ist.",
   "problem.configuration_issue.battery_floor_range_empty": "Batterie: Ein Untergrenzen-Zeitraum ist leer ({range}).",
   "problem.configuration_issue.recurrence_not_used": "{device}: Wiederholung für ein Gerät eingestellt, das kein Zyklus ist.",
   "problem.configuration_issue.recurrence_rule": "{device}: nicht unterstützte Wiederholungsregel ({rule}): {reason}.",

@@ -1067,6 +1067,7 @@
       "after_not_used": "{device}: «empieza después» ajustado para un aparato que no es un ciclo.",
       "after_unknown": "{device}: el aparato al que seguir ({after}) no está en la casa.",
       "delay_not_used": "{device}: tolerancia de aplazamiento ajustada para un aparato que no es un ciclo.",
+      "water_heater_not_used": "{device}: ajustes de termo en un equipo que no es un termo.",
       "battery_floor_range_empty": "Batería: una franja de mínimo está vacía ({range}).",
       "recurrence_not_used": "{device}: repetición ajustada para un aparato que no es un ciclo.",
       "recurrence_rule": "{device}: regla de repetición no compatible ({rule}): {reason}.",
@@ -1340,6 +1341,28 @@
     "efficiency": "Rendimiento (cables, inversor, suciedad)",
     "clear": "Dejar de describir los paneles",
     "arrays_hint": "Un campo por orientación: la potencia pico (kWp) figura en la factura o el contrato del instalador."
+  },
+  "water_heater": {
+    "title": "Tipo de {device}",
+    "type": "Tipo",
+    "types": {
+      "ResistiveWaterHeater": "De resistencia",
+      "HeatPumpWaterHeater": "Aerotérmico"
+    },
+    "type_hint": "Aerotérmico: una bomba de calor que toma el calor del aire; calienta más tiempo cuando el aire está frío.",
+    "air": "Aire aspirado",
+    "airs": {
+      "OutdoorAir": "Exterior",
+      "IndoorAir": "Habitación interior"
+    },
+    "sensor": "Sonda de este aire",
+    "no_sensor": "ninguna: la previsión meteorológica",
+    "sensor_hint": "Opcional. Sin sonda: la temperatura exterior de la entidad meteorológica, si no la de Open-Meteo.",
+    "backup": "Apoyo eléctrico",
+    "backup_none": "ninguno",
+    "backup_below": "automático por debajo de",
+    "backup_threshold": "Umbral del apoyo (°C)",
+    "backup_hint": "Por debajo de este umbral, el apoyo calienta en lugar de la bomba, como una resistencia."
   },
   "cycle": {
     "title": "Reglas del ciclo de {device}",

@@ -18,6 +18,8 @@ wattslot:Aggregate a owl:Class ;
 	rdfs:comment "Synthèse des relevés d'un capteur sur une période (quart d'heure, heure)."@fr ;
 	rdfs:label "Aggregate"@en , "Agrégat"@fr ;
 	rdfs:subClassOf sosa:Observation .
+wattslot:AirSource a owl:Class ;
+	rdfs:label "Air aspiré"@fr , "Air drawn"@en .
 wattslot:Appliance a owl:Class ;
 	rdfs:label "Appareil"@fr , "Appliance"@en ;
 	rdfs:subClassOf wattslot:Device .
@@ -120,8 +122,12 @@ wattslot:GridBehavior a wattslot:Behavior ;
 wattslot:GridConnection a owl:Class ;
 	rdfs:label "Grid connection"@en , "Raccordement au réseau"@fr ;
 	rdfs:subClassOf wattslot:Device .
+wattslot:HeatPumpWaterHeater a wattslot:WaterHeaterType ;
+	rdfs:label "heat pump"@en , "thermodynamique (pompe à chaleur)"@fr .
 wattslot:Home a owl:Class ;
 	rdfs:label "Home"@en , "Maison"@fr .
+wattslot:IndoorAir a wattslot:AirSource ;
+	rdfs:label "indoor room"@en , "pièce intérieure"@fr .
 wattslot:InformAutomation a wattslot:AutomationLevel ;
 	rdfs:label "Inform"@en , "Information"@fr .
 wattslot:Irradiance a owl:Class ;
@@ -136,6 +142,8 @@ wattslot:Objective a owl:Class ;
 wattslot:OtherLoad a owl:Class ;
 	rdfs:label "Autre consommation"@fr , "Other consumption"@en ;
 	rdfs:subClassOf wattslot:Appliance .
+wattslot:OutdoorAir a wattslot:AirSource ;
+	rdfs:label "extérieur"@fr , "outdoors"@en .
 wattslot:PanelArray a owl:Class ;
 	rdfs:label "Champ de panneaux"@fr , "Panel array"@en .
 wattslot:PhaseConnection a owl:Class ;
@@ -171,6 +179,8 @@ wattslot:RecommendAutomation a wattslot:AutomationLevel ;
 	rdfs:label "Recommandation"@fr , "Recommend"@en .
 wattslot:Recurrence a owl:Class ;
 	rdfs:label "Cycle recurrence"@en , "Récurrence d'un cycle"@fr .
+wattslot:ResistiveWaterHeater a wattslot:WaterHeaterType ;
+	rdfs:label "electric resistance"@en , "à résistance"@fr .
 wattslot:Role a owl:Class ;
 	rdfs:label "Rôle d'un capteur"@fr , "Sensor role"@en .
 wattslot:Room a owl:Class ;
@@ -231,6 +241,10 @@ wattslot:WashingMachine a owl:Class ;
 wattslot:WaterHeater a owl:Class ;
 	rdfs:label "Chauffe-eau"@fr , "Water heater"@en ;
 	rdfs:subClassOf wattslot:Appliance .
+wattslot:WaterHeaterSettings a owl:Class ;
+	rdfs:label "Réglages du chauffe-eau"@fr , "Water heater settings"@en .
+wattslot:WaterHeaterType a owl:Class ;
+	rdfs:label "Type de chauffe-eau"@fr , "Water heater type"@en .
 wattslot:activeFromHour a owl:DatatypeProperty ;
 	rdfs:domain wattslot:BatterySettings ;
 	rdfs:label "active range start"@en , "début de la plage active"@fr ;
@@ -239,6 +253,14 @@ wattslot:activeToHour a owl:DatatypeProperty ;
 	rdfs:domain wattslot:BatterySettings ;
 	rdfs:label "active range end (excluded)"@en , "fin de la plage active (exclue)"@fr ;
 	rdfs:range xsd:integer .
+wattslot:airSensorEntity a owl:DatatypeProperty ;
+	rdfs:domain wattslot:WaterHeaterSettings ;
+	rdfs:label "sensor of the air drawn (HA entity)"@en , "sonde de l'air aspiré (entité de HA)"@fr ;
+	rdfs:range xsd:string .
+wattslot:airSource a owl:ObjectProperty ;
+	rdfs:domain wattslot:WaterHeaterSettings ;
+	rdfs:label "air aspiré"@fr , "air drawn from"@en ;
+	rdfs:range wattslot:AirSource .
 wattslot:allPhases a owl:DatatypeProperty ;
 	rdfs:comment "Maison en triphasé : la batterie suit un compteur triphasé plutôt que sa seule phase."@fr ;
 	rdfs:domain wattslot:BatterySettings ;
@@ -255,6 +277,10 @@ wattslot:automation a owl:ObjectProperty ;
 wattslot:azimuthDegrees a owl:DatatypeProperty ;
 	rdfs:domain wattslot:PanelArray ;
 	rdfs:label "azimuth (°, 180 = south)"@en , "orientation (°, 180 = sud)"@fr ;
+	rdfs:range xsd:double .
+wattslot:backupBelowCelsius a owl:DatatypeProperty ;
+	rdfs:domain wattslot:WaterHeaterSettings ;
+	rdfs:label "appoint électrique sous (°C)"@fr , "electric backup below (°C)"@en ;
 	rdfs:range xsd:double .
 wattslot:basePriceEurKwh a owl:DatatypeProperty ;
 	rdfs:domain wattslot:Tariff ;
@@ -476,6 +502,14 @@ wattslot:hasTimeConstraint a owl:ObjectProperty ;
 	rdfs:domain wattslot:DeviceSettings ;
 	rdfs:label "a pour contrainte horaire"@fr , "has time constraint"@en ;
 	rdfs:range wattslot:TimeConstraint .
+wattslot:hasWaterHeaterSettings a owl:ObjectProperty ;
+	rdfs:domain wattslot:DeviceSettings ;
+	rdfs:label "a pour réglages de chauffe-eau"@fr , "has water heater settings"@en ;
+	rdfs:range wattslot:WaterHeaterSettings .
+wattslot:heaterType a owl:ObjectProperty ;
+	rdfs:domain wattslot:WaterHeaterSettings ;
+	rdfs:label "type de chauffe-eau"@fr , "water heater type"@en ;
+	rdfs:range wattslot:WaterHeaterType .
 wattslot:holidayCountry a owl:DatatypeProperty ;
 	rdfs:comment "Code ISO 3166-1 ; présent, les jours fériés de ce pays comptent comme un dimanche dans les filtres des plages."@fr , "ISO 3166-1 code; when present, this country's public holidays count as a Sunday in band filters."@en ;
 	rdfs:domain wattslot:Tariff ;
