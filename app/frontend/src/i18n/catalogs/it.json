@@ -503,6 +503,17 @@
     "reason": {
       "solar": "{pct}% solare",
       "cheap": "ore a tariffa ridotta"
+    },
+    "full_charge": {
+      "title": "Carica completa",
+      "range": "nessuna scarica dalle {from} alle {to}",
+      "variant": "Carica completa prevista per {due}. Per raggiungerla {day}: {range} quel giorno (circa {cost} in più). Da impostare nell'app della batteria.",
+      "impossible": "Carica completa prevista per {due}: non possibile entro allora con il sole previsto, nemmeno senza scarica.",
+      "week_row": "con la raccomandazione: fino al {percent} %",
+      "day_possible": "possibile quel giorno",
+      "day_note": "Da impostare nell'app della batteria: {range} (circa {cost} in più).",
+      "variant_late": "Carica completa in ritardo. Per raggiungerla {day}: {range} quel giorno (circa {cost} in più). Da impostare nell'app della batteria.",
+      "impossible_late": "Carica completa in ritardo: non possibile questa settimana con il sole previsto, nemmeno senza scarica."
     }
   },
   "sky": {

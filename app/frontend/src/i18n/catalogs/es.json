@@ -503,6 +503,17 @@
     "reason": {
       "solar": "{pct} % solar",
       "cheap": "horas valle"
+    },
+    "full_charge": {
+      "title": "Carga completa",
+      "range": "sin descarga de {from} a {to}",
+      "variant": "Carga completa prevista para el {due}. Para alcanzarla el {day}: {range} ese día (unos {cost} más). A ajustar en la aplicación de la batería.",
+      "impossible": "Carga completa prevista para el {due}: no es posible antes con el sol previsto, ni siquiera sin descarga.",
+      "week_row": "con la recomendación: hasta {percent} %",
+      "day_possible": "posible ese día",
+      "day_note": "A ajustar en la aplicación de la batería: {range} (unos {cost} más).",
+      "variant_late": "Carga completa atrasada. Para alcanzarla el {day}: {range} ese día (unos {cost} más). A ajustar en la aplicación de la batería.",
+      "impossible_late": "Carga completa atrasada: no es posible esta semana con el sol previsto, ni siquiera sin descarga."
     }
   },
   "sky": {

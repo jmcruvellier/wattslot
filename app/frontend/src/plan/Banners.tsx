@@ -12,8 +12,9 @@ import { cycleLabels } from "./cycleLabel";
 import { clock, duration, hour, kwh, percent, time } from "./format";
 import { useState, type ReactNode } from "react";
 
+import { useFullChargeTexts } from "./fullCharge";
 import { skyDayText, skyHourTemperature, skyIcon, skyLabel } from "./sky";
-import type { DayView, Departure, DeviceStatus, ReadingWeather, SkyDay, Timeline, WeatherBanner } from "./types";
+import type { DayView, Departure, FullChargeAdvice, DeviceStatus, ReadingWeather, SkyDay, Timeline, WeatherBanner } from "./types";
 import Icon from "../ui/Icon";
 import { wideScreen } from "./wideScreen";
 
@@ -72,7 +73,14 @@ function signed(value: number, unit: string): string {
   return `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value)} ${unit}`;
 }
 
-function DepartureBanner({ departure }: { departure: Departure }) {
+/** Charge complète recommandée ce jour-là (issue 462) : la plage sans décharge et son coût. */
+function FullChargeNote({ advice }: { advice: FullChargeAdvice }) {
+  const { t } = useI18n();
+  const { range, cost } = useFullChargeTexts(advice);
+  return <p className="plan-tile-note">{t("plan.full_charge.day_note", { range, cost })}</p>;
+}
+
+function DepartureBanner({ departure, fullCharge }: { departure: Departure; fullCharge?: FullChargeAdvice | null }) {
   const { language, t } = useI18n();
   const charge = departure.full_charge;
   const tone = { ok: "ok", reliable: "ok", medium: "medium", large: "bad", approximate: "bad" } as const;
@@ -97,6 +105,7 @@ function DepartureBanner({ departure }: { departure: Departure }) {
         : ago.format(-charge.days, "day"),
     ]);
   }
+  if (fullCharge) rows.push([t("plan.full_charge.title"), t("plan.full_charge.day_possible")]);
   return (
     <Tile
       label={t("plan.banner.departure_title")}
@@ -106,6 +115,7 @@ function DepartureBanner({ departure }: { departure: Departure }) {
     >
       <Rows rows={rows} />
       {charge?.priority && <p className="plan-tile-note">{t("plan.banner.charge.priority")}</p>}
+      {fullCharge && <FullChargeNote advice={fullCharge} />}
     </Tile>
   );
 }
@@ -345,7 +355,7 @@ function EquipmentPill({ timeline, future }: { timeline: Timeline; future: boole
 export default function Banners({ view }: { view: DayView }) {
   return (
     <div className="banners">
-      {view.departure && <DepartureBanner departure={view.departure} />}
+      {view.departure && <DepartureBanner departure={view.departure} fullCharge={view.full_charge} />}
       {view.solar !== false && (
         <WeatherPill weather={view.weather} reading={view.cards?.weather ?? null} sun={sunWindow(view)} />
       )}

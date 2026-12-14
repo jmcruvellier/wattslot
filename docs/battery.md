@@ -16,6 +16,16 @@ WattSlot does not control your battery: it simulates how it behaves (it charges 
 
 The capacity comes from Home Assistant when a sensor gives it, otherwise from its sheet in **My home › Devices** (**Sensors, name and type**).
 
+### When the full charge is out of reach
+
+The plan cannot always reach 100 % before the full charge is due: with too little sun, the battery covers the house during the morning and the surplus left is not enough. WattSlot does not control the battery, but it searches for a setting that would reach it: **no discharge from the start of the active range until a given hour**, on one day. The battery then keeps what it has and only charges.
+
+- **Planning › Week** opens with a notice, for instance "Full charge due Thursday 17. To reach it on Tuesday 15: no discharge from 6:00 to 13:00 that day (about €0.40 more). Set this in the battery's app." The line of that day says how high the battery would go.
+- In that day's view, the **Battery at midnight** tile repeats the range and its cost.
+- When even a whole day without discharge is not enough, the notice says the full charge is not possible by then with the forecast sun.
+
+The search starts tomorrow, tries the sunniest days first and keeps the shortest range that is enough, then the cheapest day. The cost is the difference of that day's plan with and without the range. When the full charge is already overdue, the search covers the whole week and keeps the earliest day. The plan shown stays the one of your battery as it is set.
+
 ## Several batteries
 
 The settings above apply to all your batteries. When the home has several, the **Battery** sheet lists each one under **Settings per battery**: **Give this battery its own settings** opens the same settings for that battery alone; **Go back to the home's settings** removes them.

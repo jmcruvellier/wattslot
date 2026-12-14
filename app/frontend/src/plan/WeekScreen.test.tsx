@@ -187,4 +187,65 @@ describe("vue Semaine", () => {
     const missing = within(screen.getByRole("table")).getByRole("rowheader", { name: "mardi 20" }).closest("tr")!;
     expect(missing).toHaveTextContent("La cause est expliquée dans Planning, onglet Semaine.");
   });
+
+  it("recommande la plage sans décharge qui atteint la charge complète due (issue 462)", () => {
+    renderWeek({
+      ...WEEK,
+      full_charge: {
+        due: "2026-10-19",
+        status: "variant",
+        day: "2026-10-18",
+        from_hour: 6,
+        to_hour: 13,
+        cost_eur: 0.4,
+        max_percent: 100,
+      },
+    });
+
+    const notice = screen.getByRole("list", { name: "Charge complète" });
+    expect(notice).toHaveTextContent(
+      "Charge complète due lundi 19. Pour l'atteindre dimanche 18 : pas de décharge de 6h à 13h ce jour-là (environ 0,40 € de plus).",
+    );
+    expect(screen.getByText("avec la recommandation : jusqu'à 100 %")).toBeInTheDocument();
+  });
+
+  it("prévient quand la charge complète est impossible avant son échéance", () => {
+    renderWeek({
+      ...WEEK,
+      full_charge: {
+        due: "2026-10-19",
+        status: "impossible",
+        day: null,
+        from_hour: null,
+        to_hour: null,
+        cost_eur: null,
+        max_percent: null,
+      },
+    });
+
+    expect(screen.getByRole("list", { name: "Charge complète" })).toHaveTextContent(
+      "Charge complète due lundi 19 : pas possible d'ici là avec le soleil prévu, même sans décharge.",
+    );
+    expect(screen.queryByText(/avec la recommandation/)).not.toBeInTheDocument();
+  });
+
+  it("en retard, la charge complète se cherche sur la semaine, sans échéance à donner", () => {
+    renderWeek({
+      ...WEEK,
+      full_charge: {
+        due: "2026-10-17",
+        status: "variant",
+        day: "2026-10-18",
+        from_hour: 6,
+        to_hour: 10,
+        cost_eur: 0.2,
+        max_percent: 100,
+        late: true,
+      },
+    });
+
+    expect(screen.getByRole("list", { name: "Charge complète" })).toHaveTextContent(
+      "Charge complète en retard. Pour l'atteindre dimanche 18 : pas de décharge de 6h à 10h ce jour-là",
+    );
+  });
 });

@@ -13,6 +13,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { BATTERY_DEVICE, deviceLabel } from "./batteryLabel";
 import { clock, kwh, percent, time } from "./format";
 import { availableWeekCards, shownCards, type ViewLayout, type WeekCardId } from "./layout";
+import { FullChargeNotice } from "./fullCharge";
 import { skyIcon, skyLabel, temperatureRange } from "./sky";
 import { WeekChart } from "./lazyCharts";
 import type { DayKind, Notice, WeekView } from "./types";
@@ -201,6 +202,7 @@ function shortDay(iso: string, language: string): string {
 
 function WeekAgenda({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) => void }) {
   const { language, t } = useI18n();
+  const fullCharge = view.full_charge;
   return (
     <Panel title={t("plan.week.heading")} level={3} className="week-panel">
       <ol className="week-agenda" aria-label={t("plan.week.agenda")}>
@@ -247,6 +249,12 @@ function WeekAgenda({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) 
               </span>
               {day.notices.length > 0 && (
                 <span className="week-row-notice dim">{day.notices.map((notice) => notice.text).join(" ")}</span>
+              )}
+              {/* Le jour de la charge complète recommandée : où la batterie monterait avec elle. */}
+              {fullCharge?.status === "variant" && fullCharge.day === day.day && fullCharge.max_percent !== null && (
+                <span className="week-row-notice">
+                  {t("plan.full_charge.week_row", { percent: percent(fullCharge.max_percent) })}
+                </span>
               )}
             </>
           );
@@ -387,6 +395,7 @@ export default function WeekScreen({
           </small>
         </p>
       </div>
+      {view.full_charge && <FullChargeNotice advice={view.full_charge} />}
       <Notices notices={view.notices} label={t("plan.notices")} />
       {view.waiting_not_assigned && <p className="pill">ℹ️ {t("plan.week.waiting")}</p>}
       {view.days.length === 0 && <p className="pill">ℹ️ {t("plan.missing_week")}</p>}

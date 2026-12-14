@@ -503,6 +503,17 @@
     "reason": {
       "solar": "{pct} % solaire",
       "cheap": "heures creuses"
+    },
+    "full_charge": {
+      "title": "Charge complète",
+      "range": "pas de décharge de {from} à {to}",
+      "variant": "Charge complète due {due}. Pour l'atteindre {day} : {range} ce jour-là (environ {cost} de plus). À régler dans l'application de la batterie.",
+      "impossible": "Charge complète due {due} : pas possible d'ici là avec le soleil prévu, même sans décharge.",
+      "week_row": "avec la recommandation : jusqu'à {percent} %",
+      "day_possible": "possible ce jour-là",
+      "day_note": "À régler dans l'application de la batterie : {range} (environ {cost} de plus).",
+      "variant_late": "Charge complète en retard. Pour l'atteindre {day} : {range} ce jour-là (environ {cost} de plus). À régler dans l'application de la batterie.",
+      "impossible_late": "Charge complète en retard : pas possible cette semaine avec le soleil prévu, même sans décharge."
     }
   },
   "sky": {

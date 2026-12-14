@@ -503,6 +503,17 @@
     "reason": {
       "solar": "{pct}% solar",
       "cheap": "off-peak hours"
+    },
+    "full_charge": {
+      "title": "Full charge",
+      "range": "no discharge from {from} to {to}",
+      "variant": "Full charge due {due}. To reach it on {day}: {range} that day (about {cost} more). Set this in the battery's app.",
+      "impossible": "Full charge due {due}: not possible by then with the forecast sun, even without discharge.",
+      "week_row": "with the recommendation: up to {percent} %",
+      "day_possible": "possible that day",
+      "day_note": "To set in the battery's app: {range} (about {cost} more).",
+      "variant_late": "Full charge overdue. To reach it on {day}: {range} that day (about {cost} more). Set this in the battery's app.",
+      "impossible_late": "Full charge overdue: not possible this week with the forecast sun, even without discharge."
     }
   },
   "sky": {

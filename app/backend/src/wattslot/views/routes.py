@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from wattslot import configuration, home_model, notifications, quality, reminders
 from wattslot.corrections import CorrectionStore
@@ -19,6 +19,7 @@ from wattslot.languages import language_of
 from wattslot.objective_settings import Preset
 from wattslot.planning import cancelled, declared, weather
 from wattslot.planning.engine import Objective
+from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice
 from wattslot.planning.journal import cycle_appliances
 from wattslot.planning.sources import has_production, load_settings
 from wattslot.planning.store import PlanStore
@@ -160,6 +161,9 @@ async def week_view_of(state: Any, lang: str = "fr") -> WeekView | None:
         language_of(lang),
         today_discarded,
     )
+    advice = full_charge_of(horizon.content)
+    if advice is not None and advice.status != "reached":
+        view = view.model_copy(update={"full_charge": advice})
     # Temps de chaque jour d'après l'entité météo de HA (issue 454), lue au dernier calcul.
     forecast = weather.stored(today.content) if today is not None else None
     if forecast is None:
@@ -168,9 +172,26 @@ async def week_view_of(state: Any, lang: str = "fr") -> WeekView | None:
     return view.model_copy(update={"days": days})
 
 
+def full_charge_of(content: Mapping[str, Any] | None) -> FullChargeAdvice | None:
+    """Charge complète gardée avec l'horizon (issue 462) ; None sans elle ou illisible."""
+    stored = (content or {}).get(ADVICE_KEY)
+    if not isinstance(stored, dict):
+        return None
+    try:
+        return FullChargeAdvice.model_validate(stored)
+    except ValidationError:
+        return None
+
+
 def _with_sky(state: Any, view: DayView, now: datetime | None = None) -> DayView:
-    """Vue d'un jour complétée du temps de ce jour (issue 454) ; telle quelle sans prévision."""
-    today = PlanStore(state.database).load("today")
+    """Vue d'un jour complétée du temps de ce jour (issue 454) et de la variante de charge
+    complète recommandée pour ce jour-là (issue 462)."""
+    store = PlanStore(state.database)
+    horizon = store.load("horizon")
+    advice = full_charge_of(horizon.content if horizon is not None else None)
+    if advice is not None and advice.status == "variant" and advice.day == view.day:
+        view = view.model_copy(update={"full_charge": advice})
+    today = store.load("today")
     forecast = weather.stored(today.content) if today is not None else None
     sky = sky_of(forecast, view.day, house_context(state, view.day).zone, now)
     if sky is None:

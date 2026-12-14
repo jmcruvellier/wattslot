@@ -16,6 +16,16 @@ WattSlot ne pilote pas votre batterie : il simule son comportement (elle charge 
 
 La capacité vient de Home Assistant quand un capteur la donne, sinon de sa fiche dans **Ma maison › Appareils** (**Capteurs, nom et type**).
 
+### Quand la charge complète est hors de portée
+
+Le plan ne peut pas toujours atteindre 100 % avant l'échéance de la charge complète : avec trop peu de soleil, la batterie couvre la maison le matin et le surplus qui reste ne suffit pas. WattSlot ne pilote pas la batterie, mais il cherche un réglage qui l'atteindrait : **pas de décharge de l'ouverture de la plage active jusqu'à une heure donnée**, un jour donné. La batterie garde alors ce qu'elle a et ne fait que charger.
+
+- **Planning › Semaine** commence par un avis, par exemple « Charge complète due jeudi 17. Pour l'atteindre mardi 15 : pas de décharge de 6h à 13h ce jour-là (environ 0,40 € de plus). À régler dans l'application de la batterie. » La ligne de ce jour dit jusqu'où la batterie monterait.
+- Dans la vue de ce jour, la tuile **Batterie à minuit** rappelle la plage et son coût.
+- Quand même une journée entière sans décharge ne suffit pas, l'avis dit que la charge complète n'est pas possible d'ici là avec le soleil prévu.
+
+La recherche part de demain, essaie d'abord les jours les plus ensoleillés et garde la plage la plus courte qui suffit, puis le jour le moins cher. Le coût est l'écart du plan de ce jour avec et sans la plage. Quand la charge complète est déjà en retard, la recherche couvre toute la semaine et garde le jour le plus proche. Le plan affiché reste celui de votre batterie telle qu'elle est réglée.
+
 ## Plusieurs batteries
 
 Les réglages ci-dessus valent pour toutes vos batteries. Quand la maison en a plusieurs, la feuille **Batterie** liste chacune sous **Réglages par batterie** : **Donner ses propres réglages à cette batterie** lui ouvre les mêmes réglages, pour elle seule ; **Reprendre les réglages de la maison** les retire.
