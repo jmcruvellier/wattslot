@@ -85,7 +85,16 @@ from wattslot.maintenance import (
 from wattslot.notification_events import Candidate
 from wattslot.ontology import GRAPH_CONFIGURATION, GRAPH_HOME
 from wattslot.ontology import migration as ontology_migration
-from wattslot.planning import cancelled, declared, journal, open_meteo, past, run_log, weather
+from wattslot.planning import (
+    cancelled,
+    declared,
+    heater_learning,
+    journal,
+    open_meteo,
+    past,
+    run_log,
+    weather,
+)
 from wattslot.planning.assemble import TaskRules, build_input, rules_from_tasks, to_v1
 from wattslot.planning.cancelled import router as cancelled_routes
 from wattslot.planning.choices import router as choices_routes
@@ -134,6 +143,7 @@ from wattslot.tariff import propose as propose_tariff
 from wattslot.templates import Preview, TariffEntities
 from wattslot.views import layout as views_layout
 from wattslot.views import routes as views_routes
+from wattslot.water_heater import HeaterType
 
 logger = logging.getLogger(__name__)
 
@@ -828,6 +838,66 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Capteurs de HA qu'on peut lier à un équipement ajouté à la main, avec leurs rôles
         possibles (lot 2t.2) ; 503 sans HA connecté."""
         return sensor_choices(connected_client(request).snapshot)
+
+    @app.get("/api/home/water-heater/{key}/learning")
+    async def water_heater_learning(request: Request, key: str) -> heater_learning.HeaterLearning:
+        """Durée et énergie de chauffe apprises selon la température de l'air, pour la fiche
+        d'un chauffe-eau thermodynamique (issue 455, lot 2) ; 404 si ``key`` n'est pas un
+        chauffe-eau. Sans aperçu possible : ``available`` faux et sa raison."""
+        graph = request.app.state.graph
+        model = home_model.load(graph)
+        device = next((d for d in model.devices if d.key == key), None)
+        if device is None or device.kind is not DeviceKind.WATER_HEATER:
+            raise HTTPException(status_code=404, detail="not_a_water_heater")
+        saved = configuration.effective(model, configuration.load(graph)).of(key)
+        settings = saved.water_heater if saved is not None else None
+        if settings is None or settings.type is not HeaterType.HEAT_PUMP:
+            return heater_learning.HeaterLearning(available=False, reason="resistive")
+        aggregator: Aggregator | None = request.app.state.aggregator
+        appliance = next((a for a in journal.appliances(model) if a.key == key), None)
+        if aggregator is None or appliance is None:
+            return heater_learning.HeaterLearning(available=False, reason="no_history")
+        zone = request.app.state.raw.zone
+        now = datetime.now(UTC)
+        today = now.astimezone(zone).date()
+
+        def measured() -> list[Any]:
+            cycle_journal = CycleJournal(
+                request.app.state.database, request.app.state.raw, aggregator
+            )
+            cycle_journal.measured(appliance, today)  # les 30 derniers jours inscrits au besoin
+            return cycle_journal.cycles(appliance, date(2000, 1, 1), today - timedelta(days=1))
+
+        cycles = await asyncio.to_thread(measured)
+        if not cycles:
+            return heater_learning.HeaterLearning(available=False, reason="no_cycles")
+        client: HomeAssistantClient | None = request.app.state.home_assistant
+        source = "sensor" if settings.air_sensor else "open_meteo"
+        try:
+            if settings.air_sensor:
+                if client is None or client.status.state is not ConnectionState.CONNECTED:
+                    raise LookupError
+                start = min(c.start for c in cycles) - timedelta(hours=1)
+                hourly = await heater_learning.sensor_history(
+                    client, settings.air_sensor, start, now
+                )
+            else:
+                where = open_meteo.position(client)
+                if where is None:
+                    raise LookupError
+                hourly = heater_learning.open_meteo_history(
+                    await open_meteo.fetch(heater_learning.open_meteo_query(*where))
+                )
+        except Exception:  # noqa: BLE001 — sonde illisible, HA déconnecté, Open-Meteo absent
+            return heater_learning.HeaterLearning(
+                available=False, reason="no_temperature", source=source
+            )
+        points = heater_learning.cycle_temperatures(cycles, hourly)
+        if not points:
+            return heater_learning.HeaterLearning(
+                available=False, reason="no_temperature", source=source
+            )
+        return heater_learning.summary(heater_learning.learn(points), source)
 
     @app.get("/api/home/temperature-sensors")
     def home_temperature_sensors(request: Request) -> list[EntityChoice]:

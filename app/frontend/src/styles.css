@@ -702,6 +702,22 @@ pre {
   font-weight: 500;
 }
 
+/* Durée de chauffe apprise d'un chauffe-eau thermodynamique (issue 455), sous ses réglages. */
+.water-heater-learning {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.water-heater-learning p {
+  margin: 0;
+}
+
+.water-heater-learning ul {
+  margin: 0.25rem 0;
+  padding-left: 1.1rem;
+}
+
 .pill {
   display: flex;
   gap: 0.6rem;

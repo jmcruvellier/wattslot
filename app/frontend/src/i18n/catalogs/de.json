@@ -1362,7 +1362,23 @@
     "backup_none": "keine",
     "backup_below": "automatisch unter",
     "backup_threshold": "Schwelle der Zusatzheizung (°C)",
-    "backup_hint": "Unter dieser Schwelle heizt die Zusatzheizung statt der Pumpe, wie ein Heizstab."
+    "backup_hint": "Unter dieser Schwelle heizt die Zusatzheizung statt der Pumpe, wie ein Heizstab.",
+    "learning": {
+      "title": "Gelernte Heizdauer nach Lufttemperatur:",
+      "point": "bei etwa {temperature} °C: ungefähr {duration} ({energy} kWh)",
+      "basis": {
+        "sensor": "Aus {cycles} gemessenen Zyklen, zwischen {min} und {max} °C laut Fühler.",
+        "open_meteo": "Aus {cycles} gemessenen Zyklen, zwischen {min} und {max} °C draußen laut Open-Meteo."
+      },
+      "default_curve": "Temperaturen noch zu nah beieinander: die übliche Kurve einer Wärmepumpe ergänzt die Messungen.",
+      "save_first": "Speichern Sie die Einstellungen, um zu sehen, was WattSlot gelernt hat.",
+      "reasons": {
+        "resistive": "Kein Lernen bei einem Warmwasserbereiter mit Heizstab.",
+        "no_history": "Verlauf nicht verfügbar: Home Assistant ist nicht verbunden.",
+        "no_cycles": "Noch kein gemessener Zyklus für diesen Warmwasserbereiter.",
+        "no_temperature": "Lufttemperatur nicht gefunden: Fühler nicht lesbar oder Open-Meteo nicht erreichbar."
+      }
+    }
   },
   "cycle": {
     "title": "Zyklusregeln von {device}",

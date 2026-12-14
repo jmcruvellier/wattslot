@@ -1362,7 +1362,23 @@
     "backup_none": "aucun",
     "backup_below": "automatique sous",
     "backup_threshold": "Seuil de l'appoint (°C)",
-    "backup_hint": "Sous ce seuil, l'appoint chauffe à la place de la pompe, comme une résistance."
+    "backup_hint": "Sous ce seuil, l'appoint chauffe à la place de la pompe, comme une résistance.",
+    "learning": {
+      "title": "Durée de chauffe apprise selon la température de l'air :",
+      "point": "vers {temperature} °C : environ {duration} ({energy} kWh)",
+      "basis": {
+        "sensor": "D'après {cycles} cycles mesurés, entre {min} et {max} °C relevés par la sonde.",
+        "open_meteo": "D'après {cycles} cycles mesurés, entre {min} et {max} °C dehors selon Open-Meteo."
+      },
+      "default_curve": "Températures encore trop proches : la courbe habituelle d'un thermodynamique complète les mesures.",
+      "save_first": "Enregistrez les réglages pour voir ce que WattSlot a appris.",
+      "reasons": {
+        "resistive": "Pas d'apprentissage pour un chauffe-eau à résistance.",
+        "no_history": "Historique indisponible : Home Assistant n'est pas connecté.",
+        "no_cycles": "Pas encore de cycle mesuré pour ce chauffe-eau.",
+        "no_temperature": "Température de l'air introuvable : sonde illisible, ou Open-Meteo injoignable."
+      }
+    }
   },
   "cycle": {
     "title": "Règles du cycle de {device}",

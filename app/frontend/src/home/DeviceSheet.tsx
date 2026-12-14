@@ -143,6 +143,7 @@ export default function DeviceSheet({
       {included && settings && (
         <DeviceSettings
           settings={settings}
+          savedWaterHeater={configuration.devices.find((s) => s.key === device.key)?.water_heater ?? null}
           kind={draft.kind}
           name={draft.name}
           others={configuration.devices
