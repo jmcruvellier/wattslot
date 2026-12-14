@@ -23,7 +23,7 @@ import logging
 import sqlite3
 import time
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as day_time
@@ -45,6 +45,7 @@ from wattslot.planning import (
     choices,
     declared,
     forecast_quality,
+    full_charge,
     open_meteo,
     overnight,
     past,
@@ -63,6 +64,7 @@ from wattslot.planning.engine import (
     load_kwh,
     plan_day,
 )
+from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice
 from wattslot.planning.heater_scale import heater_scales
 from wattslot.planning.horizon import HORIZON_DAYS, DayForecast, compute_horizon, end_soc_kwh
 from wattslot.planning.inputs import (
@@ -389,6 +391,31 @@ def pinned_days(database: sqlite3.Connection, today: date) -> dict[str, date]:
         for name in chosen:
             found.setdefault(name, day)
     return found
+
+
+async def full_charge_advice(
+    data: PlanningInput,
+    result: Result,
+    later: Sequence[tuple[PlanningInput, Result]],
+    today: date,
+    objective: Goal,
+) -> FullChargeAdvice | None:
+    """Charge complète due (issue 462) : atteinte par le plan, ou la variante de plage qui
+    l'atteint, ou impossible ; None sans charge complète périodique, sans batterie, ou si la
+    recherche échoue (le plan n'en dépend pas)."""
+    if data.battery.capacity_kwh <= 0:
+        return None
+    last = data.history.last_full_charge if data.history is not None else None
+    due = full_charge.due_date(last, data.battery.full_charge_every_days, today)
+    if due is None:
+        return None
+    try:
+        return await asyncio.to_thread(
+            full_charge.search, [(data, result), *later], due, today, objective
+        )
+    except Exception:
+        logger.exception("Recherche de la charge complète impossible")
+        return None
 
 
 def day_weights(data: PlanningInput, day: date, objective: Goal) -> DayWeights:
@@ -954,10 +981,12 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             ),
         )
         days = [plan_state(d, r) for d, r in horizon.days[1:]]
+        advice = await full_charge_advice(data, result, horizon.days, today, objective)
         store.save(
             "horizon",
             tomorrow,
             {
+                **({ADVICE_KEY: advice.model_dump(mode="json")} if advice else {}),
                 "jours": days,
                 "avertissements": horizon.warnings,
                 "fin_demain_kwh": end_soc_kwh(result_t),

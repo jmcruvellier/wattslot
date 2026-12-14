@@ -503,6 +503,17 @@
     "reason": {
       "solar": "{pct} % Solar",
       "cheap": "Niedertarif"
+    },
+    "full_charge": {
+      "title": "Vollladung",
+      "range": "keine Entladung von {from} bis {to}",
+      "variant": "Vollladung fällig am {due}. Um sie am {day} zu erreichen: {range} an diesem Tag (etwa {cost} mehr). In der App der Batterie einzustellen.",
+      "impossible": "Vollladung fällig am {due}: bis dahin mit der erwarteten Sonne nicht möglich, auch ohne Entladung.",
+      "week_row": "mit der Empfehlung: bis {percent} %",
+      "day_possible": "an diesem Tag möglich",
+      "day_note": "In der App der Batterie einzustellen: {range} (etwa {cost} mehr).",
+      "variant_late": "Vollladung überfällig. Um sie am {day} zu erreichen: {range} an diesem Tag (etwa {cost} mehr). In der App der Batterie einzustellen.",
+      "impossible_late": "Vollladung überfällig: diese Woche mit der erwarteten Sonne nicht möglich, auch ohne Entladung."
     }
   },
   "sky": {

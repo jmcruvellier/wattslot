@@ -348,6 +348,7 @@ export interface DayView {
   timeline: Timeline;
   departure: Departure | null;
   weather: WeatherBanner;
+  full_charge?: FullChargeAdvice | null; // variante recommandée pour ce jour-là (issue 462)
   // Faux : maison sans installation solaire (lot 7.4), ni carte Soleil ni bandeau météo.
   solar?: boolean;
   // Plan calculé pendant la reprise de l'historique de HA : compteurs restants (plan provisoire).
@@ -398,6 +399,19 @@ export interface PlannedDevice {
   end_min: number;
 }
 
+// Charge complète de la batterie (issue 462) : la plage sans décharge qui l'atteint un jour donné
+// (variante), ou impossible avant l'échéance ; dans la Semaine, et dans le jour de la variante.
+export interface FullChargeAdvice {
+  due: string;
+  status: "reached" | "variant" | "impossible";
+  day: string | null;
+  from_hour: number | null;
+  to_hour: number | null; // exclue
+  cost_eur: number | null; // en plus ce jour-là, dans la devise de la maison
+  max_percent: number | null;
+  late?: boolean; // échéance aujourd'hui ou passée : cherchée sur toute la semaine
+}
+
 export interface WeekDay {
   day: string;
   detail_view: "today" | "tomorrow" | LaterKind | null;
@@ -439,6 +453,7 @@ export interface WeekView {
   // mesure est plus ancienne que la semaine affichée.
   discarded_hours?: number[];
   solar?: boolean; // faux : maison sans panneaux, ni météo ni production
+  full_charge?: FullChargeAdvice | null;
 }
 
 export type Versions = Record<ViewKind, number | null>;

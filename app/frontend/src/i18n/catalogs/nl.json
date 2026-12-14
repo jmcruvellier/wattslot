@@ -503,6 +503,17 @@
     "reason": {
       "solar": "{pct}% zon",
       "cheap": "daluren"
+    },
+    "full_charge": {
+      "title": "Volledige lading",
+      "range": "geen ontlading van {from} tot {to}",
+      "variant": "Volledige lading verwacht op {due}. Om die op {day} te halen: {range} die dag (ongeveer {cost} meer). In te stellen in de app van de batterij.",
+      "impossible": "Volledige lading verwacht op {due}: niet mogelijk tegen dan met de voorspelde zon, zelfs zonder ontlading.",
+      "week_row": "met de aanbeveling: tot {percent} %",
+      "day_possible": "mogelijk die dag",
+      "day_note": "In te stellen in de app van de batterij: {range} (ongeveer {cost} meer).",
+      "variant_late": "Volledige lading te laat. Om die op {day} te halen: {range} die dag (ongeveer {cost} meer). In te stellen in de app van de batterij.",
+      "impossible_late": "Volledige lading te laat: niet mogelijk deze week met de voorspelde zon, zelfs zonder ontlading."
     }
   },
   "sky": {

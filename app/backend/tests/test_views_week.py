@@ -13,6 +13,7 @@ from tests.test_health import _settings
 from tests.test_views_day import V1_CONTEXT, actual_of, state_of
 from tests.v1_oracle import STATES, v1
 from wattslot.main import create_app
+from wattslot.planning.full_charge import ADVICE_KEY
 from wattslot.planning.store import PlanStore
 from wattslot.storage.database import open_database
 from wattslot.views import week
@@ -160,6 +161,38 @@ def test_route(tmp_path: Path) -> None:
 
     assert [d["day"] for d in found["days"]] == [d["date_cible"].isoformat() for d in days]
     assert len(found["points"]) == 48
+
+
+def test_route_gives_the_full_charge_advice(tmp_path: Path) -> None:
+    """Charge complète (issue 462) : la variante gardée avec l'horizon va dans la Semaine et dans
+    la vue du jour concerné ; atteinte par le plan, elle ne s'affiche pas."""
+    horizon, days = horizon_of(2)
+    day = days[1]["date_cible"]
+    advice = {
+        "due": (day + timedelta(days=1)).isoformat(),
+        "status": "variant",
+        "day": day.isoformat(),
+        "from_hour": 6,
+        "to_hour": 13,
+        "cost_eur": 0.4,
+        "max_percent": 100.0,
+        "late": False,
+    }
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        store = PlanStore(open_database(tmp_path / "data"))
+        store.save("horizon", days[0]["date_cible"], {**horizon, ADVICE_KEY: advice}, 1.0, False)
+        found = api.get("/api/views/week").json()
+        kinds = {d["day"]: d["detail_view"] for d in found["days"]}
+        of_day = api.get(f"/api/views/{kinds[day.isoformat()]}").json()
+        other = api.get(f"/api/views/{kinds[days[0]['date_cible'].isoformat()]}").json()
+        reached = {**advice, "status": "reached"}
+        store.save("horizon", days[0]["date_cible"], {**horizon, ADVICE_KEY: reached}, 1.0, False)
+        hidden = api.get("/api/views/week").json()
+
+    assert found["full_charge"] == advice
+    assert of_day["full_charge"] == advice
+    assert other.get("full_charge") is None  # champs vides omis dans les vues de jour
+    assert hidden["full_charge"] is None
 
 
 def test_route_sets_aside_impossible_measurements_of_today(tmp_path: Path) -> None:

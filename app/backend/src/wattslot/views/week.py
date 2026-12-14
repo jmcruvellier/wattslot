@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from wattslot.planning.full_charge import FullChargeAdvice
 from wattslot.planning.horizon import HORIZON_DAYS
 from wattslot.views.banners import Notice, notices, weather_quality
 from wattslot.views.display import (
@@ -74,6 +75,9 @@ class WeekView(BaseModel):
     solar: bool = True  # faux : maison sans installation solaire, ni météo ni production
     now_index: float | None = None  # position du dernier relevé sur l'axe des points
     notices: list[Notice] = []  # avertissements du calcul de l'horizon
+    # Charge complète due (issue 462) : variante de plage qui l'atteint, ou impossible ; rien si
+    # le plan l'atteint déjà, ou sans charge complète périodique.
+    full_charge: FullChargeAdvice | None = None
     waiting_not_assigned: bool = False  # tâches en attente sans affectation à un jour
     # Jours de l'horizon que le calcul n'a pas atteints : celui où il s'est arrêté et les
     # suivants, jusqu'au dernier jour prévu ; la cause est dans ``notices``.

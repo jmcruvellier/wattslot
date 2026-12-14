@@ -12,6 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from wattslot.planning.forecast_quality import ForecastQuality, assess
+from wattslot.planning.full_charge import FullChargeAdvice
 from wattslot.planning.recommendation import recommendation
 from wattslot.views.banners import (
     Departure,
@@ -254,6 +255,9 @@ class DayView(BaseModel):
     timeline: Timeline
     departure: Departure | None = None  # maison avec batterie
     weather: WeatherBanner
+    # Charge complète (issue 462) : la variante de plage recommandée pour ce jour-là ; aucune
+    # sinon.
+    full_charge: FullChargeAdvice | None = None
     solar: bool = True  # faux : maison sans installation solaire, ni carte Soleil ni bandeau
     # Plan calculé pendant la reprise de l'historique de HA : compteurs qui restaient ; aucun :
     # plan complet.
