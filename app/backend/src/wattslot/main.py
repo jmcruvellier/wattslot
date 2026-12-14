@@ -84,7 +84,7 @@ from wattslot.maintenance import (
 from wattslot.notification_events import Candidate
 from wattslot.ontology import GRAPH_CONFIGURATION, GRAPH_HOME
 from wattslot.ontology import migration as ontology_migration
-from wattslot.planning import cancelled, declared, journal, open_meteo, past, run_log
+from wattslot.planning import cancelled, declared, journal, open_meteo, past, run_log, weather
 from wattslot.planning.assemble import TaskRules, build_input, rules_from_tasks, to_v1
 from wattslot.planning.cancelled import router as cancelled_routes
 from wattslot.planning.choices import router as choices_routes
@@ -1566,6 +1566,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def request_devices(request: Request) -> list[RequestableDevice]:
         """Équipements qu'on peut demander (lot 4.5) : cycles à démarrer et besoins d'énergie."""
         return requestable(request)
+
+    @app.get("/api/weather")
+    def get_weather(request: Request) -> weather.WeatherForecast | None:
+        """Météo de HA lue au dernier calcul (issue 454) : temps et températures par heure et par
+        jour ; null sans entité météo choisie, ou avant le premier calcul du jour."""
+        today = datetime.now(UTC).astimezone(request.app.state.raw.zone).date()
+        plan = PlanStore(request.app.state.database).load("today")
+        return weather.stored(plan.content) if plan and plan.day == today else None
 
     @app.get("/api/requests")
     def get_requests(request: Request) -> list[user_requests.UserRequest]:

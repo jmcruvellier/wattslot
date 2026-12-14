@@ -38,6 +38,8 @@ class PlanningSettings(BaseModel):
     objective: Objective = Objective.COST
     todo_entity: str | None = None  # liste de tâches de HA
     forecast_entities: list[str] = []  # repli sans prévision au tableau Énergie
+    # Entité météo de HA (« weather.… ») : temps et températures prévus (``weather.py``).
+    weather_entity: str | None = Field(default=None, pattern=r"^weather\.[a-z0-9_]+$")
     # Planificateur : un calcul chaque heure à cette minute (59, comme n8n en v1).
     scheduler_enabled: bool = True
     run_minute: int = Field(default=59, ge=0, le=59)

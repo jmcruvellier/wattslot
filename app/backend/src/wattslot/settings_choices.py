@@ -1,5 +1,6 @@
 """Choix proposés par le formulaire des réglages de fonctionnement (lot 4.2) : listes de tâches,
-services de notification et entités de prévision de repli, lus dans HA au moment de la demande.
+services de notification, entités de prévision de repli et entités météo, lus dans HA au moment
+de la demande.
 
 Un service de notification n'est pas une entité (l'app compagnon déclare ``notify.mobile_app_…``
 sans entité) : il est lu par la commande ``get_services``. Les entités ``notify.*`` (Telegram
@@ -27,6 +28,7 @@ class SettingsChoices(BaseModel):
     todo_lists: list[Choice] = []
     notify_services: list[Choice] = []
     forecast_entities: list[Choice] = []
+    weather_entities: list[Choice] = []
 
 
 def _name(state: dict[str, Any]) -> str | None:
@@ -39,6 +41,15 @@ def todo_lists(snapshot: HomeSnapshot) -> list[Choice]:
         Choice(id=entity_id, name=_name(state))
         for entity_id, state in sorted(snapshot.states.items())
         if entity_id.startswith("todo.")
+    ]
+
+
+def weather_entities(snapshot: HomeSnapshot) -> list[Choice]:
+    """Entités météo de HA (issue 454)."""
+    return [
+        Choice(id=entity_id, name=_name(state))
+        for entity_id, state in sorted(snapshot.states.items())
+        if entity_id.startswith("weather.")
     ]
 
 
@@ -93,4 +104,5 @@ async def settings_choices(client: HomeAssistantClient | None) -> SettingsChoice
         todo_lists=todo_lists(snapshot),
         notify_services=notify_services(services, snapshot),
         forecast_entities=forecast_entities(snapshot),
+        weather_entities=weather_entities(snapshot),
     )

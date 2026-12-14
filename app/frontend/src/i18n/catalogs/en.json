@@ -645,6 +645,11 @@
         "at": "Sending time"
       }
     },
+    "weather": {
+      "title": "Weather",
+      "entity": "Weather entity",
+      "help": "The weather and temperatures forecast, read from Home Assistant with each computation."
+    },
     "forecast": {
       "title": "Fallback solar forecast",
       "help": "Used only if the Home Assistant Energy dashboard gives no forecast: sensors giving a power forecast in watts (like the Helios integration).",

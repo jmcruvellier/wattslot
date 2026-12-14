@@ -645,6 +645,11 @@
         "at": "Orario di invio"
       }
     },
+    "weather": {
+      "title": "Meteo",
+      "entity": "Entità meteo",
+      "help": "Il tempo e le temperature previsti, letti da Home Assistant a ogni calcolo."
+    },
     "forecast": {
       "title": "Previsione solare di riserva",
       "help": "Usata solo se la dashboard energia di Home Assistant non fornisce alcuna previsione: sensori che danno una previsione di potenza in watt (come l'integrazione Helios).",

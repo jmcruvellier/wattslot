@@ -645,6 +645,11 @@
         "at": "Hora de envío"
       }
     },
+    "weather": {
+      "title": "Tiempo",
+      "entity": "Entidad meteorológica",
+      "help": "El tiempo y las temperaturas previstos, leídos en Home Assistant en cada cálculo."
+    },
     "forecast": {
       "title": "Previsión solar de respaldo",
       "help": "Solo se usa si el panel de energía de Home Assistant no da ninguna previsión: sensores que dan una previsión de potencia en vatios (como la integración Helios).",

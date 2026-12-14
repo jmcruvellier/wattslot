@@ -645,6 +645,11 @@
         "at": "Heure d'envoi"
       }
     },
+    "weather": {
+      "title": "Météo",
+      "entity": "Entité météo",
+      "help": "Le temps et les températures prévus, lus dans Home Assistant à chaque calcul."
+    },
     "forecast": {
       "title": "Prévision solaire de repli",
       "help": "Utilisée seulement si le tableau Énergie de Home Assistant ne donne pas de prévision : capteurs qui donnent une prévision de puissance en watts (comme l'intégration Helios).",

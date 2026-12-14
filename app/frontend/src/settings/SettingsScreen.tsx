@@ -35,6 +35,9 @@ export interface PlanningSettings {
   objective: string; // ancien réglage, gardé tel quel (l'objectif se règle dans Ma maison)
   todo_entity: string | null;
   forecast_entities: string[];
+  // Entité météo de HA : temps et températures prévus, lus à chaque calcul (issue 454) ;
+  // absente des réglages d'avant.
+  weather_entity?: string | null;
   scheduler_enabled: boolean;
   run_minute: number;
   actual_refresh_minutes: number; // relecture des mesures entre deux calculs ; 0 : jamais
@@ -53,6 +56,7 @@ export interface SettingsChoices {
   todo_lists: Choice[];
   notify_services: Choice[];
   forecast_entities: Choice[];
+  weather_entities?: Choice[];
 }
 
 export interface Retention {
@@ -371,6 +375,27 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
                 </select>
               </div>
             )}
+          </SettingList>
+
+          {/* Météo de HA (issue 454) : temps et températures prévus, lus à chaque calcul. */}
+          <h3 id="weather" className="home-summary-heading">
+            {t("settings.weather.title")}
+          </h3>
+          <SettingList>
+            <div className="ui-setting-row">
+              <span>
+                <label className="ui-row-label" htmlFor="weather-entity">
+                  {t("settings.weather.entity")}
+                </label>
+                <span className="ui-row-help">{t("settings.weather.help")}</span>
+              </span>
+              <ChoiceSelect
+                id="weather-entity"
+                value={settings.weather_entity ?? null}
+                choices={choices.weather_entities ?? []}
+                onChange={(weather_entity) => change({ weather_entity })}
+              />
+            </div>
           </SettingList>
 
           <h3 id="forecast" className="home-summary-heading">

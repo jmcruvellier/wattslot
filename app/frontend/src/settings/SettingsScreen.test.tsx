@@ -36,6 +36,7 @@ const CHOICES: SettingsChoices = {
   todo_lists: [{ id: "todo.courses", name: "Courses" }],
   notify_services: [{ id: "notify.mobile_app_phone", name: null }],
   forecast_entities: [{ id: "sensor.helios_forecast", name: "Prévision" }],
+  weather_entities: [{ id: "weather.maison", name: "Maison" }],
 };
 
 type Calls = { url: string; method: string; body: unknown }[];
@@ -106,6 +107,9 @@ describe("SettingsScreen", () => {
     renderScreen("calculation");
 
     await user.selectOptions(await screen.findByLabelText("Liste de tâches"), "todo.courses");
+    // Entité météo de HA (issue 454), dans sa propre section.
+    expect(screen.getByRole("heading", { name: "Météo" })).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText("Entité météo"), "weather.maison");
     await user.click(screen.getByRole("switch", { name: "Prévision" }));
     expect(screen.getByText(/1 sur 1 utilisé/)).toBeTruthy();
     expect(screen.getByLabelText("À la minute")).toHaveValue("59");
@@ -119,6 +123,7 @@ describe("SettingsScreen", () => {
     expect(planning?.body).toEqual({
       ...SETTINGS,
       todo_entity: "todo.courses",
+      weather_entity: "weather.maison",
       forecast_entities: ["sensor.helios_forecast"],
       scheduler_enabled: false,
     });

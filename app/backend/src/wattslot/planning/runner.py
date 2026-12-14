@@ -87,6 +87,7 @@ from wattslot.planning.problem import characteristics, from_input, with_correcte
 from wattslot.planning.recommendation import recommendation
 from wattslot.planning.sources import Forecasts, PlanningSettings, has_production
 from wattslot.planning.store import PlanStore, StoredPlan
+from wattslot.planning.weather import WEATHER_KEY, read_weather
 from wattslot.storage.raw import RawStores
 from wattslot.views.cards import CONSUMPTION_TOTAL
 from wattslot.views.day import stored_initial_forecast
@@ -768,6 +769,15 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     else:
         merged.pop("historique_en_reprise", None)
     merged["texte_recommandation"] = recommendation(merged)
+    # Météo de HA (issue 454) : relue à chaque calcul ; une lecture qui échoue garde la
+    # précédente, une entité retirée des réglages l'efface.
+    forecast = await read_weather(ctx.client, ctx.settings.weather_entity, zone, now)
+    if forecast is not None:
+        merged[WEATHER_KEY] = forecast.model_dump(mode="json")
+    elif ctx.settings.weather_entity and old is not None and old.get(WEATHER_KEY):
+        merged[WEATHER_KEY] = old[WEATHER_KEY]
+    else:
+        merged.pop(WEATHER_KEY, None)
     seconds_today = time.perf_counter() - began
     store.save("today", today, merged, seconds_today, manual)
     # Journal des calculs : ce que ce calcul annonce, à côté du précédent. Un échec ici ne
