@@ -6,9 +6,11 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from tests.planning.test_time_constraints import HEATER, planned, slot, state
+from wattslot.languages import LANGUAGES
 from wattslot.planning.assignment import DayWeights, decide
 from wattslot.planning.cycles import mean_scale
 from wattslot.planning.engine import Objective, hourly_terms
+from wattslot.planning.explain import render
 from wattslot.planning.heater_learning import CycleTemperature
 from wattslot.planning.heater_scale import (
     HOURS,
@@ -96,6 +98,51 @@ def test_the_engine_moves_the_heater_to_the_warmer_hours() -> None:
     assert warm.start_min is not None and 13 * 60 <= warm.start_min < 17 * 60
     assert warm.energy_kwh is not None and free.energy_kwh is not None
     assert warm.energy_kwh < free.energy_kwh
+
+
+def test_the_plan_says_why_the_heater_starts_there() -> None:
+    """Lot 4 : la raison de la pompe à chaleur, dans les six langues ; aucune sans facteurs."""
+    data = state()
+    scales = [1.3] * HOURS
+    for hour in range(13, 17):
+        scales[hour] = 0.9
+    mild = slot(planned(replace(data, heater_scales={data.day: {HEATER: tuple(scales)}})), HEATER)
+    flat = slot(planned(replace(data, heater_scales={data.day: {HEATER: (1.0,) * HOURS}})), HEATER)
+    plain = slot(planned(data), HEATER)
+
+    codes = {r.code for r in (mild.explanation.reasons if mild.explanation else [])}
+    assert "heater_air_mild" in codes
+    reason = next(r for r in mild.explanation.reasons if r.code == "heater_air_mild")  # type: ignore[union-attr]
+    assert reason.params["percent"] == round((1.3 - 0.9) / 1.3 * 100)
+    assert "heater_air_even" in {
+        r.code for r in (flat.explanation.reasons if flat.explanation else [])
+    }
+    assert not {r.code for r in (plain.explanation.reasons if plain.explanation else [])} & {
+        "heater_air_mild",
+        "heater_air_cold",
+        "heater_air_even",
+    }
+    for lang in LANGUAGES:
+        assert "{" not in render(mild.explanation, lang)  # type: ignore[arg-type]
+    assert "31 % de moins qu'au plus froid" in render(mild.explanation, "fr")  # type: ignore[arg-type]
+
+
+def test_a_cold_start_says_what_outweighs_the_air() -> None:
+    """Départ gardé dans le froid (départ choisi par l'utilisateur, ici) : la raison dit
+    l'énergie en plus."""
+    data = state()
+    scales = [1.0] * HOURS
+    for hour in range(13, 17):
+        scales[hour] = 0.5
+    chosen = replace(
+        data,
+        heater_scales={data.day: {HEATER: tuple(scales)}},
+        chosen_starts={HEATER: 8 * 60},
+    )
+    found = slot(planned(chosen), HEATER)
+
+    reason = next(r for r in found.explanation.reasons if r.code == "heater_air_cold")  # type: ignore[union-attr]
+    assert reason.params["percent"] == 100
 
 
 def test_the_day_of_a_waiting_heater_follows_the_temperature() -> None:

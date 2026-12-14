@@ -238,6 +238,9 @@ def explain(
                 reasons.append(Reason(code="after", params={"device": parent.label}))
             if task.finish_min is not None and not task.late(starts[task.name]):
                 reasons.append(Reason(code="finish_before", params={"hour": task.finish_min // 60}))
+            air = heater_air(task, starts[task.name])
+            if air is not None:
+                reasons.append(air)
             alternatives, better = (
                 _alternatives(task, dict(starts), problem, base, evaluate, score)
                 if base is not None
@@ -277,6 +280,33 @@ def explain(
             )
         items.append(item)
     return day.model_copy(update={"items": items})
+
+
+AIR_EVEN = 0.03  # écart d'énergie entre les départs en dessous duquel l'air ne départage pas
+AIR_MILD = 0.01  # à 1 % près de l'énergie la plus basse : le départ est le plus doux
+
+
+def heater_air(task: Task, start: int) -> Reason | None:
+    """Raison d'un chauffe-eau thermodynamique (issue 455, lot 4) : l'énergie de ce départ
+    selon la température prévue, comparée aux autres départs permis du jour. ``heater_air_mild``
+    : moins qu'au plus froid ; ``heater_air_cold`` : plus qu'à l'heure la plus douce (le prix,
+    le soleil ou la batterie l'emportent) ; ``heater_air_even`` : l'air ne départage pas.
+    Aucune sans facteurs d'énergie (chauffe-eau à résistance, température inconnue)."""
+    if task.energy_scale is None:
+        return None
+    energies = [task.energy_at(s) for s in task.candidates(chosen=False)] or [task.energy_at(start)]
+    energy = task.energy_at(start)
+    low, high = min(energies), max(energies)
+    params: dict[str, Any] = {"energy_kwh": round(energy, 1)}
+    if high <= 0 or (high - low) / high < AIR_EVEN:
+        return Reason(code="heater_air_even", params=params)
+    if energy <= low * (1 + AIR_MILD):
+        return Reason(
+            code="heater_air_mild", params=params | {"percent": round((high - energy) / high * 100)}
+        )
+    return Reason(
+        code="heater_air_cold", params=params | {"percent": round((energy - low) / low * 100)}
+    )
 
 
 # --- Texte -----------------------------------------------------------------------------------
