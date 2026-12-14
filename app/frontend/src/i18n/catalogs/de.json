@@ -645,6 +645,11 @@
         "at": "Sendezeit"
       }
     },
+    "weather": {
+      "title": "Wetter",
+      "entity": "Wetter-Entität",
+      "help": "Das vorhergesagte Wetter und die Temperaturen, bei jeder Berechnung aus Home Assistant gelesen."
+    },
     "forecast": {
       "title": "Ersatz-Solarprognose",
       "help": "Nur verwendet, wenn das Energie-Dashboard von Home Assistant keine Prognose liefert: Sensoren mit einer Leistungsprognose in Watt (wie die Integration Helios).",

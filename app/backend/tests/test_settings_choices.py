@@ -78,6 +78,8 @@ def test_choices_are_read_from_home_assistant() -> None:
         "script.notifier",
     ]
     assert [c.id for c in found.forecast_entities] == ["sensor.helios_forecast"]
+    # Les entités météo, pour le temps et les températures prévus (issue 454).
+    assert [c.id for c in found.weather_entities] == ["weather.home"]
 
 
 def test_without_services_the_other_choices_remain() -> None:
@@ -97,4 +99,5 @@ def test_without_home_assistant_the_lists_are_empty(tmp_path: Path) -> None:
         "todo_lists": [],
         "notify_services": [],
         "forecast_entities": [],
+        "weather_entities": [],
     }

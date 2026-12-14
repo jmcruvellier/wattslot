@@ -268,6 +268,7 @@ def build(
             "todo_list": settings.todo_entity is not None,
             **_notifications(settings, notifications),
             "forecast_entities": len(settings.forecast_entities),
+            "weather_entity": settings.weather_entity is not None,
             "scheduler_enabled": settings.scheduler_enabled,
             "run_minute": settings.run_minute,
         },

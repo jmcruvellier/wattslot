@@ -645,6 +645,11 @@
         "at": "Verzendtijd"
       }
     },
+    "weather": {
+      "title": "Weer",
+      "entity": "Weerentiteit",
+      "help": "Het voorspelde weer en de temperaturen, bij elke berekening uit Home Assistant gelezen."
+    },
     "forecast": {
       "title": "Reserve-zonneprognose",
       "help": "Alleen gebruikt als het energiedashboard van Home Assistant geen prognose geeft: sensoren met een vermogensprognose in watt (zoals de integratie Helios).",
