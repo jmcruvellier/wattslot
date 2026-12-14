@@ -36,6 +36,7 @@ from wattslot.planning.cycles import (
     after_midnight,
     free_from_hour,
     free_from_minute,
+    mean_scale,
     measured_hourly,
     planned_hourly,
     ran_around,
@@ -97,6 +98,16 @@ class Task:
     # créneau qui la dépasse coûte comme une contrainte souple violée, plus son retard, et le
     # plan le signale.
     finish_min: int | None = None
+    # Chauffe-eau thermodynamique (issue 455, lot 3) : facteur d'énergie de chaque heure (0 à
+    # 47) selon la température prévue ; l'énergie d'un départ est multipliée par la moyenne des
+    # facteurs de son créneau. Aucun : énergie fixe.
+    energy_scale: tuple[float, ...] | None = None
+
+    def energy_at(self, start_min: int) -> float:
+        """Énergie d'un cycle qui démarre à ``start_min`` (``energy_scale``)."""
+        if self.energy_scale is None:
+            return self.energy_kwh
+        return self.energy_kwh * mean_scale(self.energy_scale, start_min, start_min + self.slot_min)
 
     def late_min(self, start_min: int) -> int:
         """Minutes de retard sur l'heure limite de la demande d'un départ à ``start_min``
@@ -115,7 +126,9 @@ class Task:
         return self.device or self.name
 
     def cycle(self, start_min: int) -> PlannedCycle:
-        return PlannedCycle(start_min, start_min + self.slot_min, self.energy_kwh, self.shape)
+        return PlannedCycle(
+            start_min, start_min + self.slot_min, self.energy_at(start_min), self.shape
+        )
 
     def hourly_kwh(self, start_min: int) -> dict[int, float]:
         """kWh par heure ; un cycle qui déborde a aussi ses heures du lendemain (24, 25…)."""
@@ -917,6 +930,7 @@ def from_input(data: PlanningInput, reference: Reference = REFERENCE) -> Problem
                     name=request.ident,
                     key=cycle_key(request.name, rank),
                     energy_kwh=energy,
+                    energy_scale=data.heater_scales.get(day, {}).get(request.name),
                     cycle_min=cycle_min,
                     slot_min=max(1, min(reference.cycle_max_hours * 60, round(cycle_min))),
                     shape=shape,

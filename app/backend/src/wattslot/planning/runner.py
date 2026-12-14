@@ -63,6 +63,7 @@ from wattslot.planning.engine import (
     load_kwh,
     plan_day,
 )
+from wattslot.planning.heater_scale import heater_scales
 from wattslot.planning.horizon import HORIZON_DAYS, DayForecast, compute_horizon, end_soc_kwh
 from wattslot.planning.inputs import (
     FrozenCycle,
@@ -443,6 +444,7 @@ async def with_assignments(
         constraints=data.constraints,
         weights={day: day_weights(data, day, objective) for day in surplus},
         in_money=objective is Objective.COST,
+        scales=data.heater_scales,
     )
     store.save_assignments(assignments)
     return replace(data, assignments={uid: a.day for uid, a in assignments.items()}), reports
@@ -663,6 +665,21 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         ctx.configuration,
         ctx.database,
     )
+    # Météo de HA (issue 454), lue une fois : gardée avec le plan, et température prévue pour
+    # l'énergie d'un chauffe-eau thermodynamique selon l'heure de départ (issue 455, lot 3).
+    weather_forecast = await read_weather(ctx.client, ctx.settings.weather_entity, zone, now)
+    scales = await heater_scales(
+        ctx.client,
+        ctx.model,
+        ctx.configuration,
+        journal,
+        weather_forecast,
+        [today + timedelta(days=k) for k in range(HORIZON_DAYS + 1)],
+        zone,
+        now,
+        open_meteo.fetch,
+    )
+    data = replace(data, heater_scales=scales)
     # Départ choisi pour une demande close depuis (faite, annulée, cochée dans HA) : oublié,
     # il ne vaut pas pour la demande suivante du même appareil.
     open_uids = {t.uid for t in (*data.due_tasks, *data.waiting_tasks) if t.uid}
@@ -771,7 +788,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     merged["texte_recommandation"] = recommendation(merged)
     # Météo de HA (issue 454) : relue à chaque calcul ; une lecture qui échoue garde la
     # précédente, une entité retirée des réglages l'efface.
-    forecast = await read_weather(ctx.client, ctx.settings.weather_entity, zone, now)
+    forecast = weather_forecast
     if forecast is not None:
         merged[WEATHER_KEY] = forecast.model_dump(mode="json")
     elif ctx.settings.weather_entity and old is not None and old.get(WEATHER_KEY):
@@ -874,6 +891,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
                 spread=True,
             ),
             assignments=data.assignments,
+            heater_scales=scales,
             chosen_starts=choices.load(ctx.database, tomorrow),
             announced_starts=announced_starts(
                 previous_tomorrow.content

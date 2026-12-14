@@ -874,20 +874,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         client: HomeAssistantClient | None = request.app.state.home_assistant
         source = "sensor" if settings.air_sensor else "open_meteo"
         try:
-            if settings.air_sensor:
-                if client is None or client.status.state is not ConnectionState.CONNECTED:
-                    raise LookupError
-                start = min(c.start for c in cycles) - timedelta(hours=1)
-                hourly = await heater_learning.sensor_history(
-                    client, settings.air_sensor, start, now
-                )
-            else:
-                where = open_meteo.position(client)
-                if where is None:
-                    raise LookupError
-                hourly = heater_learning.open_meteo_history(
-                    await open_meteo.fetch(heater_learning.open_meteo_query(*where))
-                )
+            hourly = await heater_learning.air_history(
+                client, settings, cycles, now, open_meteo.fetch
+            )
         except Exception:  # noqa: BLE001 — sonde illisible, HA déconnecté, Open-Meteo absent
             return heater_learning.HeaterLearning(
                 available=False, reason="no_temperature", source=source

@@ -123,6 +123,20 @@ def planned_hourly(cycle: PlannedCycle, days: int = 1) -> dict[int, float]:
     return spread(start, day + timedelta(minutes=cycle.end_min), cycle.energy_kwh, days)
 
 
+def mean_scale(scales: Sequence[float], start_min: int, end_min: int) -> float:
+    """Facteur moyen d'un créneau ``[start_min, end_min)`` (minutes depuis minuit du jour) sur
+    des facteurs horaires (0 à 47 : le jour puis le lendemain), chaque heure pondérée par la
+    part qu'il en occupe ; 1 hors des facteurs. Énergie d'un chauffe-eau thermodynamique selon
+    la température (``heater_scale``, issue 455)."""
+    total = weight = 0.0
+    for hour in range(start_min // 60, math.ceil(end_min / 60)):
+        part = min(end_min, (hour + 1) * 60) - max(start_min, hour * 60)
+        if part > 0 and 0 <= hour < len(scales):
+            total += scales[hour] * part
+            weight += part
+    return total / weight if weight else 1.0
+
+
 def after_midnight(hourly: Mapping[int, float]) -> dict[int, float]:
     """Part du lendemain (heures 24, 25…) ramenée aux heures du lendemain (0, 1…)."""
     return {hour - 24: kwh for hour, kwh in hourly.items() if hour >= 24 and kwh > 0}

@@ -48,7 +48,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
-from wattslot.planning.cycles import DAY_MIN, ran_around
+from wattslot.planning.cycles import DAY_MIN, mean_scale, ran_around
 from wattslot.planning.inputs import PlanningInput, TaskRequest
 from wattslot.planning.occurrences import numbered, today_tasks
 from wattslot.planning.problem import characteristics, real_cycles
@@ -283,11 +283,16 @@ def day_cost(
     weights: DayWeights,
     trust: float = 1.0,
     blocked: Sequence[Blocked | None] = (),
+    scale: Sequence[float] | None = None,
 ) -> float | None:
     """Note du jour selon l'objectif (plus bas : meilleur) : celle des meilleurs départs des
-    cycles (un seul, ou un couple), comme ``coverage`` ; None s'ils ne tiennent pas."""
+    cycles (un seul, ou un couple), comme ``coverage`` ; None s'ils ne tiennent pas.
+    ``scale`` : facteurs d'énergie horaires d'un chauffe-eau thermodynamique (issue 455), une
+    tâche seule : la puissance d'un départ est multipliée par le facteur moyen de son créneau."""
 
     def cost(start: int, duration: int, power: float) -> float:
+        if scale is not None:
+            power *= mean_scale(scale, start, start + duration)
         return slot_cost(start, duration, surplus, power, weights, trust)
 
     def score_of(start: int, duration: int, power: float) -> tuple[float, ...]:
@@ -371,6 +376,7 @@ def decide(
     constraints: Mapping[str, Sequence[TimeConstraint]] | None = None,
     weights: Mapping[date, DayWeights] | None = None,
     in_money: bool = False,
+    scales: Mapping[date, Mapping[str, Sequence[float]]] | None = None,
 ) -> tuple[dict[str, Assignment], list[dict[str, Any]]]:
     """(affectations par uid, avertissements de report).
 
@@ -453,8 +459,22 @@ def decide(
                 d: c - DAY_PENALTY * (d - today).days for d, c in coverages.items() if c is not None
             }
         else:
+            # Chauffe-eau thermodynamique : l'énergie de chaque départ selon la température
+            # prévue ce jour-là (une tâche seule ; issue 455).
+            single = group[0].name if len(group) == 1 else None
+
+            def scale_on(day: date, single: str | None = single) -> Sequence[float] | None:
+                return (scales or {}).get(day, {}).get(single) if single else None
+
             costs = _costs(
-                group_cycles, blocked_on, surplus_by_day, weights, candidates, today, first_hour
+                group_cycles,
+                blocked_on,
+                surplus_by_day,
+                weights,
+                candidates,
+                today,
+                first_hour,
+                scale_on,
             )
             # Pénalité et marge au poids moyen d'un kWh aujourd'hui (ou du premier jour noté),
             # fois l'énergie du cycle : « un quart du cycle au prix moyen par jour de retard ».
@@ -519,6 +539,7 @@ def _costs(
     candidates: Sequence[date],
     today: date,
     first_hour: int,
+    scale_on: Callable[[date], Sequence[float] | None] = lambda _: None,
 ) -> dict[date, float]:
     """Note de chaque jour candidat qui a ses poids et où les cycles tiennent."""
     found: dict[date, float] = {}
@@ -532,6 +553,7 @@ def _costs(
             weights[d],
             solar_trust((d - today).days),
             blocked_on(d),
+            scale_on(d),
         )
         if cost is not None:
             found[d] = cost

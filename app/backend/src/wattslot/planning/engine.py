@@ -981,7 +981,7 @@ def day_plan(problem: Problem, plan: Plan, run: BatteryRun) -> DayPlan:
                 end_hour=math.ceil(end / 60),
                 start_min=start,
                 end_min=end,
-                energy_kwh=task.energy_kwh,
+                energy_kwh=round(task.energy_at(start), 3),  # selon la température (issue 455)
                 cycle_min=task.cycle_min,
                 shape=list(task.shape) if task.shape is not None else None,
                 priority=task.priority,
