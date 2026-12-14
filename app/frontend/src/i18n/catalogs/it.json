@@ -279,6 +279,7 @@
         "full_charge": "Ultima carica al 100%",
         "none_since": "nessuna da {days} giorni",
         "best_day": "Giorno migliore ({days} g)",
+        "sunshine": "Soleggiamento",
         "vs_today": "Rispetto a oggi",
         "at_reading": "Misurato alla lettura",
         "last_forecast": "Ultima previsione",
@@ -502,6 +503,27 @@
     "reason": {
       "solar": "{pct}% solare",
       "cheap": "ore a tariffa ridotta"
+    }
+  },
+  "sky": {
+    "hours": "Meteo ora per ora",
+    "range": "da {min} a {max} {unit}",
+    "condition": {
+      "sunny": "soleggiato",
+      "clear-night": "notte serena",
+      "partlycloudy": "parzialmente nuvoloso",
+      "cloudy": "nuvoloso",
+      "fog": "nebbia",
+      "rainy": "pioggia",
+      "pouring": "rovescio",
+      "hail": "grandine",
+      "snowy": "neve",
+      "snowy-rainy": "nevischio",
+      "lightning": "temporale",
+      "lightning-rainy": "temporale con pioggia",
+      "windy": "ventoso",
+      "windy-variant": "ventoso e nuvoloso",
+      "exceptional": "tempo eccezionale"
     }
   },
   "requests": {

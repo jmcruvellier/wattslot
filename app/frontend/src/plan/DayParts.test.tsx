@@ -70,6 +70,33 @@ describe("vue d'un jour", () => {
     expect(grid).not.toHaveTextContent("∞");
   });
 
+  it("avec l'entité météo de HA : temps, ensoleillement et heures repères", () => {
+    // Issue 454 : le temps de HA en ligne « Météo », la qualité tirée de la production devient
+    // « Ensoleillement », et une bande des heures repères ferme la tuile.
+    const sky = {
+      condition: "rainy",
+      temperature_min: 9,
+      temperature_max: 13,
+      precipitation: 38.7,
+      temperature_unit: "°C",
+      precipitation_unit: "mm",
+      hours: [
+        { hour: 6, condition: "clear-night", temperature: 9 },
+        { hour: 12, condition: "rainy", temperature: 12.4 },
+        { hour: 15, condition: "rainy", temperature: null },
+      ],
+      now: null,
+    };
+    renderDay({ ...TODAY, weather: { ...TODAY.weather, sky } });
+
+    const weather = screen.getByLabelText("Météo");
+    const line = (label: string) => within(weather).getByText(label).closest("div");
+    expect(line("Météo")).toHaveTextContent("MétéoPluie, 38,7 mm · 9 à 13 °C");
+    expect(line("Ensoleillement")).toHaveTextContent("EnsoleillementJournée ensoleillée");
+    const hours = within(within(weather).getByRole("list", { name: "Temps heure par heure" })).getAllByRole("listitem");
+    expect(hours.map((item) => item.textContent)).toEqual(["6hnuit claire9 °C", "12hpluie12 °C", "15hpluie—"]);
+  });
+
   it("Hier : pas de ligne « Journée » dans les cartes", () => {
     renderDay(YESTERDAY);
 

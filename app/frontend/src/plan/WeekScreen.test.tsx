@@ -96,6 +96,28 @@ describe("vue Semaine", () => {
     expect(within(rows[2]).queryByRole("button")).toBeNull();
   });
 
+  it("avec l'entité météo de HA : le temps et les températures de chaque jour", () => {
+    // Issue 454 : la pluie n'était qu'une journée « couverte » tirée de la production.
+    const rain = {
+      condition: "rainy",
+      temperature_min: 9,
+      temperature_max: 13,
+      precipitation: 38.7,
+      temperature_unit: "°C",
+      precipitation_unit: "mm",
+      hours: [],
+      now: null,
+    };
+    const odd = { ...rain, condition: "brume-de-mer", temperature_min: null, temperature_max: 50, temperature_unit: "°F" };
+    renderWeek({ ...WEEK, days: [{ ...WEEK.days[0], sky: rain }, { ...WEEK.days[1], sky: odd }, WEEK.days[2]] });
+
+    const rows = within(screen.getByRole("list", { name: "Agenda de la semaine" })).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("pluie · 9 à 13 °C · 12,3 kWh");
+    // Un état inconnu tel que HA le donne, la seule température connue, dans l'unité de l'entité.
+    expect(rows[1]).toHaveTextContent("brume-de-mer · 50 °F · 12,3 kWh");
+    expect(rows[2]).toHaveTextContent("ensoleillée · 12,3 kWh"); // sans temps de HA : comme avant
+  });
+
   it("résume la batterie et le soleil sur la semaine", () => {
     renderWeek(WEEK);
     const panel = screen.getByRole("heading", { name: "Batterie sur la semaine" }).closest("section") as HTMLElement;

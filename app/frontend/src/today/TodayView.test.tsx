@@ -375,6 +375,32 @@ describe("TodayView", () => {
     expect(screen.getByRole("heading", { name: "Rien à lancer d'ici ce soir" })).toBeInTheDocument();
   });
 
+  it("avec l'entité météo de HA : le temps de l'heure en cours en tête de la tuile Soleil", async () => {
+    const sky = {
+      condition: "sunny",
+      temperature_min: 5,
+      temperature_max: 16,
+      precipitation: null,
+      temperature_unit: "°C",
+      precipitation_unit: "mm",
+      hours: [],
+      now: { hour: 14, condition: "sunny", temperature: 14.2 },
+    };
+    mockApi({ ...TODAY, weather: { ...TODAY.weather, sky }, now: NOW, next_action: null });
+    renderView();
+
+    const sun = within((await screen.findByRole("heading", { name: "Soleil" })).closest("section") as HTMLElement);
+    expect(sun.getByText("Météo").closest("div")).toHaveTextContent("MétéoEnsoleillé · 14 °C");
+  });
+
+  it("sans entité météo, pas de ligne Météo dans la tuile Soleil", async () => {
+    mockApi({ ...TODAY, now: NOW, next_action: null });
+    renderView();
+
+    const sun = within((await screen.findByRole("heading", { name: "Soleil" })).closest("section") as HTMLElement);
+    expect(sun.queryByText("Météo")).toBeNull();
+  });
+
   it("donne la consommation de la maison sous les indicateurs, comparée à la première prévision", async () => {
     mockApi({ ...TODAY, now: NOW, next_action: null });
     renderView();

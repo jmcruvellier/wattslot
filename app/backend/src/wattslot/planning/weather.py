@@ -17,6 +17,7 @@ import logging
 from collections import Counter
 from collections.abc import Mapping
 from datetime import date, datetime
+from itertools import pairwise
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -28,6 +29,8 @@ logger = logging.getLogger(__name__)
 
 WEATHER_KEY = "meteo"  # clé du plan du jour
 DAYTIME = range(8, 20)  # heures qui donnent le temps d'une journée tirée des heures
+MAX_GAP_H = 6  # au-delà, pas d'interpolation de la température entre deux points
+NEAREST_CONDITION_H = 3  # temps d'une heure : le point le plus proche, à 3 h près
 
 
 class WeatherHour(BaseModel):
@@ -54,6 +57,10 @@ class WeatherDay(BaseModel):
 class WeatherForecast(BaseModel):
     entity: str
     read_at: datetime
+    # Unités de l'entité (attributs ``temperature_unit`` et ``precipitation_unit``) : chaque
+    # intégration, et chaque maison, a les siennes (°F, pouces).
+    temperature_unit: str = "°C"
+    precipitation_unit: str = "mm"
     hours: list[WeatherHour] = []
     days: list[WeatherDay] = []
 
@@ -67,6 +74,29 @@ class WeatherForecast(BaseModel):
 
     def day(self, day: date) -> WeatherDay | None:
         return next((d for d in self.days if d.day == day), None)
+
+    def temperature_at(self, moment: datetime) -> float | None:
+        """Température à ``moment``, interpolée entre les deux points qui l'encadrent : le pas
+        de la prévision dépend de l'intégration et s'allonge avec l'échéance (1, 3 puis 6 h
+        chez Météo-France). Hors de la prévision ou entre deux points trop éloignés
+        (``MAX_GAP_H``) : None."""
+        known = sorted((h.at, h.temperature) for h in self.hours if h.temperature is not None)
+        for (before, low), (after, high) in pairwise(known):
+            if before <= moment <= after:
+                span = (after - before).total_seconds()
+                if span > MAX_GAP_H * 3600:
+                    return None
+                part = (moment - before).total_seconds() / span if span else 0.0
+                return round(low + (high - low) * part, 1)
+        return next((t for at, t in known if at == moment), None)
+
+    def condition_at(self, moment: datetime) -> str | None:
+        """Temps du point le plus proche de ``moment``, à ``NEAREST_CONDITION_H`` près."""
+        found = [h for h in self.hours if h.condition]
+        best = min(found, key=lambda h: abs((h.at - moment).total_seconds()), default=None)
+        if best is None or abs((best.at - moment).total_seconds()) > NEAREST_CONDITION_H * 3600:
+            return None
+        return best.condition
 
 
 def _number(value: Any) -> float | None:
@@ -184,9 +214,12 @@ async def read_weather(
     days = days_of(await _forecast(client, entity_id, "daily"), zone)
     if not hours and not days:
         return None
+    attributes = (client.snapshot.states.get(entity_id) or {}).get("attributes") or {}
     return WeatherForecast(
         entity=entity_id,
         read_at=now,
+        temperature_unit=str(attributes.get("temperature_unit") or "°C"),
+        precipitation_unit=str(attributes.get("precipitation_unit") or "mm"),
         hours=hours,
         days=days or days_from_hours(hours),
     )

@@ -12,7 +12,8 @@ import { cycleLabels } from "./cycleLabel";
 import { clock, duration, hour, kwh, percent, time } from "./format";
 import { useState, type ReactNode } from "react";
 
-import type { DayView, Departure, DeviceStatus, ReadingWeather, Timeline, WeatherBanner } from "./types";
+import { skyDayText, skyHourTemperature, skyIcon, skyLabel } from "./sky";
+import type { DayView, Departure, DeviceStatus, ReadingWeather, SkyDay, Timeline, WeatherBanner } from "./types";
 import Icon from "../ui/Icon";
 import { wideScreen } from "./wideScreen";
 
@@ -121,9 +122,25 @@ function WeatherPill({
   const { language, t } = useI18n();
   const energy = (value: number | null) => `${kwh(value, 1)} kWh`;
   // Sans référence pour qualifier la journée, pas de ligne « Météo » : elle disait « Production ».
-  const rows: [string, ReactNode][] = weather.quality
-    ? [[t("plan.banner.weather_title"), t(`plan.banner.weather.quality.${weather.quality}`)]]
-    : [];
+  // Avec l'entité météo de HA (issue 454) : la ligne « Météo » donne son temps, et la qualité
+  // tirée de la production devient « Ensoleillement » (un jour froid peut être ensoleillé).
+  const sky = weather.sky ?? null;
+  const rows: [string, ReactNode][] = [];
+  if (sky) {
+    rows.push([
+      t("plan.banner.weather_title"),
+      <span className="sky-text">
+        <Icon name={skyIcon(sky.condition)} size={16} />
+        {skyDayText(t, sky)}
+      </span>,
+    ]);
+  }
+  if (weather.quality) {
+    rows.push([
+      t(sky ? "plan.banner.rows.sunshine" : "plan.banner.weather_title"),
+      t(`plan.banner.weather.quality.${weather.quality}`),
+    ]);
+  }
   if (weather.quality && weather.share_percent !== null) {
     rows.push([
       t("plan.banner.rows.best_day", { days: weather.best_days ?? "" }),
@@ -171,7 +188,27 @@ function WeatherPill({
       }
     >
       <Rows rows={rows} />
+      {sky && sky.hours.length > 0 && <SkyStrip sky={sky} />}
     </Tile>
+  );
+}
+
+/** Bande des heures repères (6h à 21h) : icône du temps et température. */
+function SkyStrip({ sky }: { sky: SkyDay }) {
+  const { language, t } = useI18n();
+  return (
+    <ul className="sky-strip" aria-label={t("sky.hours")}>
+      {sky.hours.map((point) => (
+        <li key={point.hour}>
+          <span className="dim">{hour(point.hour, language)}</span>
+          <span title={skyLabel(t, point.condition)}>
+            <Icon name={skyIcon(point.condition)} size={16} />
+            <span className="visually-hidden">{skyLabel(t, point.condition)}</span>
+          </span>
+          <strong>{point.temperature === null ? "—" : skyHourTemperature(point, sky.temperature_unit)}</strong>
+        </li>
+      ))}
+    </ul>
   );
 }
 

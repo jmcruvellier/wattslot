@@ -17,7 +17,7 @@ from wattslot import configuration, home_model, notifications, quality, reminder
 from wattslot.corrections import CorrectionStore
 from wattslot.languages import language_of
 from wattslot.objective_settings import Preset
-from wattslot.planning import cancelled, declared
+from wattslot.planning import cancelled, declared, weather
 from wattslot.planning.engine import Objective
 from wattslot.planning.journal import cycle_appliances
 from wattslot.planning.sources import has_production, load_settings
@@ -26,6 +26,7 @@ from wattslot.tariff import off_peak_ranges
 from wattslot.views.day import LATER_KINDS, DayView, Kind, LaterKind, build_day
 from wattslot.views.display import Context, recalculated_production
 from wattslot.views.now import declared_pending, idle_reason, measure_now, next_action
+from wattslot.views.sky import sky_of
 from wattslot.views.timeline import split_carried
 from wattslot.views.week import WeekView, build_week
 
@@ -150,7 +151,7 @@ async def week_view_of(state: Any, lang: str = "fr") -> WeekView | None:
     today_content, today_discarded = (
         _plausible(state, today.content) if today is not None else (None, [])
     )
-    return await asyncio.to_thread(
+    view = await asyncio.to_thread(
         build_week,
         horizon.content,
         tomorrow.content if tomorrow else None,
@@ -159,6 +160,22 @@ async def week_view_of(state: Any, lang: str = "fr") -> WeekView | None:
         language_of(lang),
         today_discarded,
     )
+    # Temps de chaque jour d'après l'entité météo de HA (issue 454), lue au dernier calcul.
+    forecast = weather.stored(today.content) if today is not None else None
+    if forecast is None:
+        return view
+    days = [d.model_copy(update={"sky": sky_of(forecast, d.day, context.zone)}) for d in view.days]
+    return view.model_copy(update={"days": days})
+
+
+def _with_sky(state: Any, view: DayView, now: datetime | None = None) -> DayView:
+    """Vue d'un jour complétée du temps de ce jour (issue 454) ; telle quelle sans prévision."""
+    today = PlanStore(state.database).load("today")
+    forecast = weather.stored(today.content) if today is not None else None
+    sky = sky_of(forecast, view.day, house_context(state, view.day).zone, now)
+    if sky is None:
+        return view
+    return view.model_copy(update={"weather": view.weather.model_copy(update={"sky": sky})})
 
 
 def later_day(state: Any, kind: LaterKind) -> tuple[date, dict[str, Any]] | None:
@@ -199,7 +216,7 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
         day, later = found
         context = house_context(state, day)
         view = await asyncio.to_thread(build_day, later, kind, context, language_of(lang))
-        return view
+        return _with_sky(state, view)
     plan = PlanStore(state.database).load(kind)
     if plan is None:
         return None
@@ -234,9 +251,10 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
     )
     view = view.model_copy(update={"discarded_hours": discarded})
     if kind != "today":
-        return view
+        return _with_sky(state, view)
     # Aujourd'hui (lot 6b.3) : le moment, d'après les agrégats, et le prochain appareil à lancer.
     moment = datetime.now(UTC)
+    view = _with_sky(state, view, moment)  # avec le temps de l'heure en cours
     explanations = {e.device: e.text for e in view.explanations}
     details = {e.device: e.explanation for e in view.explanations}
     launched = declared.load(state.database, plan.day)

@@ -279,6 +279,7 @@
         "full_charge": "Última carga al 100 %",
         "none_since": "ninguna desde hace {days} días",
         "best_day": "Mejor día ({days} d)",
+        "sunshine": "Insolación",
         "vs_today": "Respecto a hoy",
         "at_reading": "Medido en la lectura",
         "last_forecast": "Última previsión",
@@ -502,6 +503,27 @@
     "reason": {
       "solar": "{pct} % solar",
       "cheap": "horas valle"
+    }
+  },
+  "sky": {
+    "hours": "Tiempo por horas",
+    "range": "{min} a {max} {unit}",
+    "condition": {
+      "sunny": "soleado",
+      "clear-night": "noche despejada",
+      "partlycloudy": "parcialmente nublado",
+      "cloudy": "nublado",
+      "fog": "niebla",
+      "rainy": "lluvia",
+      "pouring": "lluvia intensa",
+      "hail": "granizo",
+      "snowy": "nieve",
+      "snowy-rainy": "aguanieve",
+      "lightning": "tormenta",
+      "lightning-rainy": "tormenta con lluvia",
+      "windy": "ventoso",
+      "windy-variant": "ventoso y nublado",
+      "exceptional": "tiempo excepcional"
     }
   },
   "requests": {
