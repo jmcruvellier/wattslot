@@ -122,7 +122,8 @@ export default function BatteryEditor({ battery, capacityKwh, own = false, three
           ((battery.floor_ranges ?? []).length > 0 ||
             battery.active_from_hour !== DEFAULT_BATTERY.active_from_hour ||
             battery.active_to_hour !== DEFAULT_BATTERY.active_to_hour ||
-            battery.full_charge_every_days !== DEFAULT_BATTERY.full_charge_every_days)
+            battery.full_charge_every_days !== DEFAULT_BATTERY.full_charge_every_days ||
+            battery.full_charge_from_grid === true)
         }
       >
       <ul aria-label={t("battery.floor_ranges")}>
@@ -189,6 +190,19 @@ export default function BatteryEditor({ battery, capacityKwh, own = false, three
           </label>
         )}
       </p>
+      {settings.full_charge_every_days !== null && (
+        <p>
+          <label>
+            <input
+              type="checkbox"
+              checked={settings.full_charge_from_grid === true}
+              onChange={(event) => set({ full_charge_from_grid: event.target.checked })}
+            />{" "}
+            {t("battery.full_charge_grid")}
+          </label>
+          <Hint text={t("battery.full_charge_grid_hint")} />
+        </p>
+      )}
       </Advanced>
       {battery !== null && (
         <button type="button" onClick={() => onChange(null)}>

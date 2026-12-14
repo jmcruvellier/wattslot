@@ -401,15 +401,24 @@ export interface PlannedDevice {
 
 // Charge complète de la batterie (issue 462) : la plage sans décharge qui l'atteint un jour donné
 // (variante), ou impossible avant l'échéance ; dans la Semaine, et dans le jour de la variante.
-export interface FullChargeAdvice {
-  due: string;
-  status: "reached" | "variant" | "impossible";
+// Une option : pas de décharge (hold), charge depuis le réseau (grid) de from_hour à to_hour ce
+// jour-là, ou attendre (wait) le jour qui l'atteint sans rien changer (aucun : pas cette semaine).
+export interface FullChargeOption {
+  kind: "hold" | "grid" | "wait";
   day: string | null;
   from_hour: number | null;
   to_hour: number | null; // exclue
   cost_eur: number | null; // en plus ce jour-là, dans la devise de la maison
   max_percent: number | null;
+  energy_kwh?: number | null; // charge réseau : énergie stockée
+}
+
+export interface FullChargeAdvice {
+  due: string;
+  status: "reached" | "variant" | "impossible";
+  day: string | null; // jour où le plan l'atteint
   late?: boolean; // échéance aujourd'hui ou passée : cherchée sur toute la semaine
+  options?: FullChargeOption[]; // de la moins chère à la plus chère, attendre en dernier
 }
 
 export interface WeekDay {

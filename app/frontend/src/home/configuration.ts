@@ -189,6 +189,7 @@ export interface BatterySettings {
   full_charge_every_days: number | null; // null : jamais
   floor_ranges?: FloorRange[]; // plancher plus haut sur ces plages (lot 3.5)
   all_phases?: boolean; // triphasé : compense le total des trois phases, pas sa seule phase
+  full_charge_from_grid?: boolean; // charge complète hors de portée : proposer le réseau (issue 462)
 }
 
 export interface FloorRange {

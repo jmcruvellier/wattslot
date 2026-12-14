@@ -513,7 +513,15 @@
       "day_possible": "mogelijk die dag",
       "day_note": "In te stellen in de app van de batterij: {range} (ongeveer {cost} meer).",
       "variant_late": "Volledige lading te laat. Om die op {day} te halen: {range} die dag (ongeveer {cost} meer). In te stellen in de app van de batterij.",
-      "impossible_late": "Volledige lading te laat: niet mogelijk deze week met de voorspelde zon, zelfs zonder ontlading."
+      "impossible_late": "Volledige lading te laat: niet mogelijk deze week met de voorspelde zon, zelfs zonder ontlading.",
+      "range_grid": "netlading van {from} tot {to}",
+      "choice": "Volledige lading verwacht op {due}. Naar keuze, in te stellen in de app van de batterij:",
+      "choice_late": "Volledige lading te laat. Naar keuze, in te stellen in de app van de batterij:",
+      "option": "{day}: {range}, ongeveer {cost} meer",
+      "wait_day": "wachten: bereikt op {day} zonder iets te veranderen",
+      "wait_none": "wachten: niet genoeg zon deze week",
+      "variant_grid": "Volledige lading verwacht op {due}. Om die op {day} te halen: {range} (ongeveer {cost} meer). In te stellen in de app van de batterij.",
+      "variant_grid_late": "Volledige lading te laat. Om die op {day} te halen: {range} (ongeveer {cost} meer). In te stellen in de app van de batterij."
     }
   },
   "sky": {
@@ -1261,7 +1269,9 @@
     "own_intro": "Eigen instellingen van deze batterij van {capacity} kWh.",
     "own_reset": "Terug naar de instellingen van het huis",
     "all_phases": "De batterij compenseert het totaal van de drie fasen",
-    "all_phases_hint": "Vink aan als ze een driefasige meter volgt. Anders compenseert ze alleen haar eigen fase: de planning laat ze dan alleen laden op het overschot van die fase en alleen het tekort ervan dekken, zodra het verbruik van elke fase gemeten wordt (fasesensoren van de netaansluiting)."
+    "all_phases_hint": "Vink aan als ze een driefasige meter volgt. Anders compenseert ze alleen haar eigen fase: de planning laat ze dan alleen laden op het overschot van die fase en alleen het tekort ervan dekken, zodra het verbruik van elke fase gemeten wordt (fasesensoren van de netaansluiting).",
+    "full_charge_grid": "Een lading uit het net voorstellen als de zon niet volstaat",
+    "full_charge_grid_hint": "Alleen als uw batterij uit het net kan laden. WattSlot stelt de lading voor op de goedkoopste nachturen, voor het actieve bereik begint; u kiest."
   },
   "objective": {
     "title": "Doel van de berekening",

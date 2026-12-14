@@ -12,9 +12,9 @@ import { cycleLabels } from "./cycleLabel";
 import { clock, duration, hour, kwh, percent, time } from "./format";
 import { useState, type ReactNode } from "react";
 
-import { useFullChargeTexts } from "./fullCharge";
+import { actions, useOptionTexts } from "./fullCharge";
 import { skyDayText, skyHourTemperature, skyIcon, skyLabel } from "./sky";
-import type { DayView, Departure, FullChargeAdvice, DeviceStatus, ReadingWeather, SkyDay, Timeline, WeatherBanner } from "./types";
+import type { DayView, Departure, FullChargeOption, DeviceStatus, ReadingWeather, SkyDay, Timeline, WeatherBanner } from "./types";
 import Icon from "../ui/Icon";
 import { wideScreen } from "./wideScreen";
 
@@ -74,13 +74,13 @@ function signed(value: number, unit: string): string {
 }
 
 /** Charge complète recommandée ce jour-là (issue 462) : la plage sans décharge et son coût. */
-function FullChargeNote({ advice }: { advice: FullChargeAdvice }) {
+function FullChargeNote({ option }: { option: FullChargeOption }) {
   const { t } = useI18n();
-  const { range, cost } = useFullChargeTexts(advice);
+  const { range, cost } = useOptionTexts()(option);
   return <p className="plan-tile-note">{t("plan.full_charge.day_note", { range, cost })}</p>;
 }
 
-function DepartureBanner({ departure, fullCharge }: { departure: Departure; fullCharge?: FullChargeAdvice | null }) {
+function DepartureBanner({ departure, fullCharge }: { departure: Departure; fullCharge: FullChargeOption[] }) {
   const { language, t } = useI18n();
   const charge = departure.full_charge;
   const tone = { ok: "ok", reliable: "ok", medium: "medium", large: "bad", approximate: "bad" } as const;
@@ -105,7 +105,7 @@ function DepartureBanner({ departure, fullCharge }: { departure: Departure; full
         : ago.format(-charge.days, "day"),
     ]);
   }
-  if (fullCharge) rows.push([t("plan.full_charge.title"), t("plan.full_charge.day_possible")]);
+  if (fullCharge.length > 0) rows.push([t("plan.full_charge.title"), t("plan.full_charge.day_possible")]);
   return (
     <Tile
       label={t("plan.banner.departure_title")}
@@ -115,7 +115,9 @@ function DepartureBanner({ departure, fullCharge }: { departure: Departure; full
     >
       <Rows rows={rows} />
       {charge?.priority && <p className="plan-tile-note">{t("plan.banner.charge.priority")}</p>}
-      {fullCharge && <FullChargeNote advice={fullCharge} />}
+      {fullCharge.map((option) => (
+        <FullChargeNote key={option.kind} option={option} />
+      ))}
     </Tile>
   );
 }
@@ -355,7 +357,12 @@ function EquipmentPill({ timeline, future }: { timeline: Timeline; future: boole
 export default function Banners({ view }: { view: DayView }) {
   return (
     <div className="banners">
-      {view.departure && <DepartureBanner departure={view.departure} fullCharge={view.full_charge} />}
+      {view.departure && (
+        <DepartureBanner
+          departure={view.departure}
+          fullCharge={actions(view.full_charge).filter((option) => option.day === view.day)}
+        />
+      )}
       {view.solar !== false && (
         <WeatherPill weather={view.weather} reading={view.cards?.weather ?? null} sun={sunWindow(view)} />
       )}

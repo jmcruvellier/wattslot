@@ -740,6 +740,12 @@ pre {
   margin: 0;
 }
 
+/* Charge complète (issue 462) : les options au choix, en liste sous la phrase. */
+.full-charge-notice ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+}
+
 .pill > .icon {
   margin-top: 0.1rem;
   color: var(--text-dim);

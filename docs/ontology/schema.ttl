@@ -260,6 +260,11 @@ wattslot:fullChargeEveryDays a owl:DatatypeProperty ;
 	rdfs:domain wattslot:BatterySettings ;
 	rdfs:label "charge complète au moins tous les (jours)"@fr , "full charge at least every (days)"@en ;
 	rdfs:range xsd:integer .
+wattslot:fullChargeFromGrid a owl:DatatypeProperty ;
+	rdfs:comment "Charge complète hors de portée du soleil : WattSlot propose une charge depuis le réseau, aux heures les moins chères."@fr ;
+	rdfs:domain wattslot:BatterySettings ;
+	rdfs:label "proposer une charge complète depuis le réseau"@fr , "suggest a full charge from the grid"@en ;
+	rdfs:range xsd:boolean .
 wattslot:hard a owl:DatatypeProperty ;
 	rdfs:domain wattslot:TimeConstraint ;
 	rdfs:label "dure (jamais violée)"@fr , "hard (never violated)"@en ;

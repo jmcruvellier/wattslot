@@ -168,15 +168,21 @@ def test_route_gives_the_full_charge_advice(tmp_path: Path) -> None:
     la vue du jour concerné ; atteinte par le plan, elle ne s'affiche pas."""
     horizon, days = horizon_of(2)
     day = days[1]["date_cible"]
-    advice = {
-        "due": (day + timedelta(days=1)).isoformat(),
-        "status": "variant",
+    option = {
+        "kind": "hold",
         "day": day.isoformat(),
         "from_hour": 6,
         "to_hour": 13,
         "cost_eur": 0.4,
         "max_percent": 100.0,
+        "energy_kwh": None,
+    }
+    advice = {
+        "due": (day + timedelta(days=1)).isoformat(),
+        "status": "variant",
+        "day": None,
         "late": False,
+        "options": [option],
     }
     with TestClient(create_app(_settings(tmp_path))) as api:
         store = PlanStore(open_database(tmp_path / "data"))
@@ -185,7 +191,7 @@ def test_route_gives_the_full_charge_advice(tmp_path: Path) -> None:
         kinds = {d["day"]: d["detail_view"] for d in found["days"]}
         of_day = api.get(f"/api/views/{kinds[day.isoformat()]}").json()
         other = api.get(f"/api/views/{kinds[days[0]['date_cible'].isoformat()]}").json()
-        reached = {**advice, "status": "reached"}
+        reached = {**advice, "status": "reached", "options": []}
         store.save("horizon", days[0]["date_cible"], {**horizon, ADVICE_KEY: reached}, 1.0, False)
         hidden = api.get("/api/views/week").json()
 

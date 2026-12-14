@@ -194,11 +194,8 @@ describe("vue Semaine", () => {
       full_charge: {
         due: "2026-10-19",
         status: "variant",
-        day: "2026-10-18",
-        from_hour: 6,
-        to_hour: 13,
-        cost_eur: 0.4,
-        max_percent: 100,
+        day: null,
+        options: [{ kind: "hold", day: "2026-10-18", from_hour: 6, to_hour: 13, cost_eur: 0.4, max_percent: 100 }],
       },
     });
 
@@ -210,18 +207,7 @@ describe("vue Semaine", () => {
   });
 
   it("prévient quand la charge complète est impossible avant son échéance", () => {
-    renderWeek({
-      ...WEEK,
-      full_charge: {
-        due: "2026-10-19",
-        status: "impossible",
-        day: null,
-        from_hour: null,
-        to_hour: null,
-        cost_eur: null,
-        max_percent: null,
-      },
-    });
+    renderWeek({ ...WEEK, full_charge: { due: "2026-10-19", status: "impossible", day: null, options: [] } });
 
     expect(screen.getByRole("list", { name: "Charge complète" })).toHaveTextContent(
       "Charge complète due lundi 19 : pas possible d'ici là avec le soleil prévu, même sans décharge.",
@@ -235,17 +221,39 @@ describe("vue Semaine", () => {
       full_charge: {
         due: "2026-10-17",
         status: "variant",
-        day: "2026-10-18",
-        from_hour: 6,
-        to_hour: 10,
-        cost_eur: 0.2,
-        max_percent: 100,
+        day: null,
         late: true,
+        options: [{ kind: "hold", day: "2026-10-18", from_hour: 6, to_hour: 10, cost_eur: 0.2, max_percent: 100 }],
       },
     });
 
     expect(screen.getByRole("list", { name: "Charge complète" })).toHaveTextContent(
       "Charge complète en retard. Pour l'atteindre dimanche 18 : pas de décharge de 6h à 10h ce jour-là",
     );
+  });
+
+  it("donne les options au choix, charge réseau comprise, puis attendre", () => {
+    renderWeek({
+      ...WEEK,
+      full_charge: {
+        due: "2026-10-19",
+        status: "variant",
+        day: null,
+        options: [
+          { kind: "grid", day: "2026-10-18", from_hour: 2, to_hour: 4, cost_eur: 0.35, max_percent: 100, energy_kwh: 3.1 },
+          { kind: "hold", day: "2026-10-19", from_hour: 6, to_hour: 13, cost_eur: 0.4, max_percent: 100 },
+          { kind: "wait", day: null, from_hour: null, to_hour: null, cost_eur: null, max_percent: null },
+        ],
+      },
+    });
+
+    const notice = screen.getByRole("list", { name: "Charge complète" });
+    expect(notice).toHaveTextContent("Charge complète due lundi 19. Au choix, à régler dans l'application de la batterie :");
+    expect(within(notice).getAllByRole("listitem").slice(1).map((item) => item.textContent?.replace(/\s/g, " "))).toEqual([
+      "dimanche 18 : charge réseau de 2h à 4h, environ 0,35 € de plus",
+      "lundi 19 : pas de décharge de 6h à 13h, environ 0,40 € de plus",
+      "attendre : pas assez de soleil cette semaine",
+    ]);
+    expect(screen.getAllByText("avec la recommandation : jusqu'à 100 %")).toHaveLength(2);
   });
 });

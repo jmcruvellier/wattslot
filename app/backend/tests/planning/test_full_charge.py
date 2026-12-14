@@ -9,6 +9,7 @@ from tests.planning.test_time_constraints import state
 from wattslot.planning.engine import Result, plan_day
 from wattslot.planning.full_charge import (
     due_date,
+    grid_hours,
     max_percent,
     search,
     with_priority,
@@ -75,11 +76,13 @@ def test_less_sun_needs_a_longer_morning_without_discharge(sun: float, longer_th
 
     advice = search(days, data.day, TODAY)
 
-    assert advice.status == "variant" and advice.day == data.day
-    assert advice.from_hour == from_input(data).battery.active_from
-    assert advice.to_hour is not None and advice.to_hour > advice.from_hour + longer_than
-    assert advice.cost_eur is not None and advice.cost_eur > 0
-    assert advice.max_percent is not None and advice.max_percent >= 99.5
+    assert advice.status == "variant"
+    [hold] = advice.options  # sans le réglage de la charge réseau : ni réseau, ni attendre
+    assert hold.kind == "hold" and hold.day == data.day
+    assert hold.from_hour == from_input(data).battery.active_from
+    assert hold.to_hour is not None and hold.to_hour > hold.from_hour + longer_than
+    assert hold.cost_eur is not None and hold.cost_eur > 0
+    assert hold.max_percent is not None and hold.max_percent >= 99.5
 
 
 def test_too_little_sun_is_impossible() -> None:
@@ -87,7 +90,7 @@ def test_too_little_sun_is_impossible() -> None:
 
     advice = search(planned(data), data.day, TODAY)
 
-    assert advice.status == "impossible" and advice.day is None
+    assert advice.status == "impossible" and advice.options == []
 
 
 def test_moving_an_appliance_can_be_enough() -> None:
@@ -117,4 +120,70 @@ def test_a_late_full_charge_is_searched_over_the_week() -> None:
 
     advice = search(planned(data), data.day - timedelta(days=3), TODAY)
 
-    assert advice.late and advice.status == "variant" and advice.day == data.day
+    assert advice.late and advice.status == "variant" and advice.options[0].day == data.day
+
+
+def from_grid(data: PlanningInput) -> PlanningInput:
+    return replace(data, battery=replace(data.battery, full_charge_from_grid=True))
+
+
+@pytest.mark.parametrize("sun", [0.2, 0.5])
+def test_the_grid_charges_what_the_sun_cannot(sun: float) -> None:
+    """Hiver : batterie au plancher, trop peu de soleil, même sans décharge. Avec le réglage, la
+    charge depuis le réseau, la nuit avant l'ouverture de la plage active ; puis attendre."""
+    data = from_grid(day(sun, 0.12))
+    assert search(planned(day(sun, 0.12)), data.day, TODAY).status == "impossible"
+
+    advice = search(planned(data), data.day, TODAY)
+
+    assert advice.status == "variant"
+    assert [o.kind for o in advice.options] == ["grid", "wait"]
+    grid = advice.options[0]
+    active_from = from_input(data).battery.active_from
+    assert grid.day == data.day and grid.from_hour is not None and grid.to_hour == active_from
+    assert grid.energy_kwh is not None and grid.energy_kwh > 0
+    assert grid.cost_eur is not None and grid.cost_eur > 0
+    assert grid.max_percent is not None and grid.max_percent >= 99.5
+    assert advice.options[1].day is None  # pas d'autre jour dans la semaine
+
+
+def test_less_sun_needs_more_from_the_grid() -> None:
+    def energy(sun: float) -> float:
+        data = from_grid(day(sun, 0.12))
+        found = search(planned(data), data.day, TODAY).options[0].energy_kwh
+        assert found is not None
+        return found
+
+    assert energy(0.2) > energy(0.5)
+
+
+def test_the_options_are_sorted_by_cost() -> None:
+    """Sans décharge et depuis le réseau : les deux options, la moins chère d'abord."""
+    data = from_grid(day(0.55, 0.4))
+
+    options = search(planned(data), data.day, TODAY).options
+
+    assert sorted(o.kind for o in options[:2]) == ["grid", "hold"]
+    assert (options[0].cost_eur or 0) <= (options[1].cost_eur or 0)
+    assert options[-1].kind == "wait"
+
+
+def test_the_grid_charge_takes_the_cheapest_night_hours() -> None:
+    data = day(0.5, 0.12)
+    prices = data.tariff.expected_hourly(data.day, data.tariff_context)
+    start, end = grid_hours(data, 6, 2) or (0, 0)
+
+    assert end - start == 2 and end <= 6
+    assert sum(prices[h] for h in range(start, end)) == min(
+        prices[h] + prices[h + 1] for h in range(5)
+    )
+    assert grid_hours(data, 6, 7) is None  # la nuit n'a pas assez d'heures
+
+
+def test_no_night_hour_no_grid_charge() -> None:
+    """Batterie active dès minuit : pas d'heure de nuit avant elle, pas de charge réseau."""
+    data = from_grid(day(0.2, 0.12))
+    data = replace(data, battery=replace(data.battery, active_from_hour=0, schedules=()))
+    assert from_input(data).battery.active_from == 0
+
+    assert search(planned(data), data.day, TODAY).status == "impossible"

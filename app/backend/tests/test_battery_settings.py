@@ -99,6 +99,7 @@ EVENING = BatterySettings(
     full_charge_every_days=14,
     floor_ranges=[FloorRange(start_hour=18, end_hour=22, percent=50)],
     all_phases=True,
+    full_charge_from_grid=True,
 )
 TWO = HomeModel(
     devices=[
@@ -135,6 +136,8 @@ def test_combined_powers_add_up_and_floors_follow_the_capacities() -> None:
     # Plage où une batterie au moins fonctionne ; charge complète la plus fréquente.
     assert (combined.active_from_hour, combined.active_to_hour) == (0, 24)
     assert combined.full_charge_every_days == 7
+    # Charge complète depuis le réseau : proposée si une batterie le permet (issue 462).
+    assert combined.full_charge_from_grid
 
 
 def test_own_settings_are_saved_and_read_back_per_battery(tmp_path: Path) -> None:
