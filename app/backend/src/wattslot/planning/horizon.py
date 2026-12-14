@@ -122,6 +122,7 @@ def next_day_input(
         southern=first.southern,
         tariff=first.tariff,
         tariff_context=first.tariff_context,
+        heater_scales=first.heater_scales,  # chauffe-eau thermodynamique (issue 455)
         co2=first.co2,
         cycle_profiles=first.cycle_profiles,
         daily_profiles=first.daily_profiles,

@@ -234,6 +234,10 @@ class PlanningInput:
     # Tarif de la maison (lot 3.2) ; celui de la v1 par défaut (entrée au format de la v1).
     tariff: Tariff = field(default_factory=lambda: V1_TARIFF)
     tariff_context: TariffContext = field(default_factory=TariffContext)  # lu dans HA
+    # Chauffe-eau thermodynamique (issue 455, lot 3) : facteur d'énergie de chaque heure (0 à
+    # 47 : le jour puis le lendemain), par jour et par nom de tâche (``heater_scale``) ; absent :
+    # énergie fixe.
+    heater_scales: Mapping[date, Mapping[str, tuple[float, ...]]] = field(default_factory=dict)
     co2: Co2Context = field(default_factory=Co2Context)  # intensité du réseau (lot 3.6)
     history: RecentHistory | None = None
     measured_production_kwh: float | None = None  # production mesurée au relevé

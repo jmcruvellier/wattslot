@@ -16,7 +16,7 @@ d'autre des températures vues. Rien ne change encore au calcul (lot 3).
 """
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -24,8 +24,10 @@ from typing import Any
 from pydantic import BaseModel
 
 from wattslot.history import statistic_time
-from wattslot.home_assistant import HomeAssistantClient
+from wattslot.home_assistant import ConnectionState, HomeAssistantClient
 from wattslot.planning.appliances import Cycle
+from wattslot.planning.open_meteo import position
+from wattslot.water_heater import WaterHeaterSettings
 
 PRIOR_SLOPE = -0.045  # ln(durée) par °C : 1,96 fois plus long à 0 °C qu'à 15 °C
 PRIOR_WEIGHT = 8  # cycles fictifs de la courbe par défaut
@@ -36,6 +38,7 @@ MIN_MINUTES = 5  # cycle trop court pour compter
 PREVIEW = (-10, -5, 0, 5, 10, 15, 20, 25, 30)
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 OPEN_METEO_PAST_DAYS = 92
+OPEN_METEO_FORECAST_DAYS = 8  # aujourd'hui et l'horizon de 7 jours
 
 
 @dataclass(frozen=True)
@@ -46,8 +49,12 @@ class CycleTemperature:
     temperature: float  # °C, moyenne de l'air pendant le cycle
 
 
-def _hour(moment: datetime) -> datetime:
+def hour_of(moment: datetime) -> datetime:
+    """Heure pile (UTC) qui contient ``moment`` : la clé des températures horaires."""
     return moment.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+
+
+_hour = hour_of
 
 
 def cycle_temperatures(
@@ -209,10 +216,43 @@ async def sensor_history(
 
 
 def open_meteo_query(latitude: float, longitude: float) -> str:
+    """Température extérieure par heure : les 92 derniers jours (apprentissage) et les 8
+    suivants (prévision du calcul, lot 3), en une requête."""
     return (
         f"{OPEN_METEO_URL}?latitude={latitude:.2f}&longitude={longitude:.2f}"
-        f"&hourly=temperature_2m&past_days={OPEN_METEO_PAST_DAYS}&forecast_days=1&timezone=GMT"
+        f"&hourly=temperature_2m&past_days={OPEN_METEO_PAST_DAYS}"
+        f"&forecast_days={OPEN_METEO_FORECAST_DAYS}&timezone=GMT"
     )
+
+
+Fetch = Callable[[str], Awaitable[dict[str, Any]]]
+
+
+async def outdoor_hourly(client: HomeAssistantClient | None, get: Fetch) -> dict[datetime, float]:
+    """Température extérieure d'Open-Meteo par heure (UTC), passée et prévue, à la position
+    de la maison ; ``LookupError`` sans position."""
+    where = position(client)
+    if where is None:
+        raise LookupError("no_position")
+    return open_meteo_history(await get(open_meteo_query(*where)))
+
+
+async def air_history(
+    client: HomeAssistantClient | None,
+    settings: WaterHeaterSettings,
+    cycles: Sequence[Cycle],
+    now: datetime,
+    get: Fetch,
+) -> dict[datetime, float]:
+    """Température de l'air aspiré par heure (UTC) sur la période des cycles : la sonde
+    choisie (statistiques de HA), sinon Open-Meteo. ``LookupError`` si aucune n'est lisible
+    (HA déconnecté, pas de position) ; une erreur de HA ou d'Open-Meteo remonte telle quelle."""
+    if settings.air_sensor:
+        if client is None or client.status.state is not ConnectionState.CONNECTED:
+            raise LookupError("not_connected")
+        start = min((c.start for c in cycles), default=now) - timedelta(hours=1)
+        return await sensor_history(client, settings.air_sensor, start, now)
+    return await outdoor_hourly(client, get)
 
 
 def open_meteo_history(data: Mapping[str, Any]) -> dict[datetime, float]:
