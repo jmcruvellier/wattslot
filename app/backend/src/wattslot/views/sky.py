@@ -1,0 +1,75 @@
+"""Temps d'un jour d'après l'entité météo de HA (issue 454, lot 2) : la journée (temps,
+températures extrêmes, pluie), six heures repères (6 h à 21 h) et l'heure en cours.
+
+La prévision est celle gardée avec le plan du jour (``planning/weather.py``). Chaque intégration
+a sa forme : pas d'une heure, de trois ou de six, ou prévision journalière seule, champs
+absents, unités de la maison (°F, pouces). Une heure repère prend la température interpolée
+entre les points qui l'encadrent et le temps du point le plus proche ; sans l'un ni l'autre,
+elle n'est pas montrée. Sans entité météo, aucun temps : les vues gardent ensoleillée, mitigée
+ou couverte, tirés de la production.
+"""
+
+from datetime import date, datetime, tzinfo
+
+from pydantic import BaseModel
+
+from wattslot.planning.weather import WeatherForecast, days_from_hours
+
+MARK_HOURS = (6, 9, 12, 15, 18, 21)  # bande de la tuile « Soleil prévu »
+
+
+class SkyHour(BaseModel):
+    hour: int  # heure repère, ou heure en cours
+    condition: str | None = None  # état de HA (« sunny », « rainy », « clear-night »…)
+    temperature: float | None = None
+
+
+class SkyDay(BaseModel):
+    condition: str | None = None
+    temperature_min: float | None = None
+    temperature_max: float | None = None
+    precipitation: float | None = None  # s'il est donné
+    temperature_unit: str = "°C"
+    precipitation_unit: str = "mm"
+    hours: list[SkyHour] = []  # heures repères qui ont un temps ou une température
+    now: SkyHour | None = None  # aujourd'hui : l'heure en cours
+
+
+def _hour(forecast: WeatherForecast, moment: datetime, hour: int) -> SkyHour | None:
+    condition = forecast.condition_at(moment)
+    temperature = forecast.temperature_at(moment)
+    if condition is None and temperature is None:
+        return None
+    return SkyHour(hour=hour, condition=condition, temperature=temperature)
+
+
+def sky_of(
+    forecast: WeatherForecast | None, day: date, zone: tzinfo, now: datetime | None = None
+) -> SkyDay | None:
+    """Temps de ``day`` (heures locales de ``zone``) ; ``now`` : l'heure en cours, si c'est ce
+    jour-là. None sans prévision de ce jour."""
+    if forecast is None:
+        return None
+    of_day = [h for h in forecast.hours if h.at.astimezone(zone).date() == day]
+    daily = forecast.day(day) or next(iter(days_from_hours(of_day)), None)
+    if daily is None:
+        return None
+    marks = []
+    for hour in MARK_HOURS:
+        found = _hour(forecast, datetime(day.year, day.month, day.day, hour, tzinfo=zone), hour)
+        if found is not None:
+            marks.append(found)
+    current = None
+    if now is not None and now.astimezone(zone).date() == day:
+        local = now.astimezone(zone)
+        current = _hour(forecast, local, local.hour)
+    return SkyDay(
+        condition=daily.condition,
+        temperature_min=daily.temperature_min,
+        temperature_max=daily.temperature_max,
+        precipitation=daily.precipitation or None,
+        temperature_unit=forecast.temperature_unit,
+        precipitation_unit=forecast.precipitation_unit,
+        hours=marks,
+        now=current,
+    )

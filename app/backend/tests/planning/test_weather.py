@@ -20,6 +20,7 @@ from wattslot.planning.weather import (
     read_weather,
     stored,
 )
+from wattslot.views.sky import sky_of
 
 PARIS = ZoneInfo("Europe/Paris")
 NOW = datetime(2026, 12, 14, 18, 0, tzinfo=UTC)
@@ -152,3 +153,83 @@ def test_the_stored_forecast_is_read_back() -> None:
 
     assert stored(content) == found
     assert stored({}) is None and stored({WEATHER_KEY: {"hours": "illisible"}}) is None
+
+
+# Lot 2 : forme variable selon l'intégration (pas de 1, 3 ou 6 heures, unités de la maison).
+SPARSE: Points = [
+    {"datetime": "2026-12-17T01:00:00+01:00", "condition": "cloudy", "temperature": 8.0},
+    {"datetime": "2026-12-17T07:00:00+01:00", "condition": "rainy", "temperature": 9.0},
+    {"datetime": "2026-12-17T13:00:00+01:00", "condition": "rainy", "temperature": 12.0},
+    {"datetime": "2026-12-18T07:00:00+01:00", "condition": "sunny", "temperature": 4.0},
+]
+
+
+def _sparse() -> WeatherForecast:
+    return WeatherForecast(entity="weather.x", read_at=NOW, hours=hours_of(SPARSE, PARIS))
+
+
+def test_the_temperature_is_interpolated_whatever_the_step() -> None:
+    forecast = _sparse()
+    at = datetime(2026, 12, 17, 10, tzinfo=PARIS)
+
+    assert forecast.temperature_at(at) == 10.5  # à mi-chemin entre 9 °C (7 h) et 12 °C (13 h)
+    assert forecast.temperature_at(datetime(2026, 12, 17, 7, tzinfo=PARIS)) == 9.0
+    # 18 heures entre deux points : pas d'interpolation ; hors de la prévision : rien.
+    assert forecast.temperature_at(datetime(2026, 12, 17, 20, tzinfo=PARIS)) is None
+    assert forecast.temperature_at(datetime(2026, 12, 19, 12, tzinfo=PARIS)) is None
+    assert forecast.condition_at(at) == "rainy"
+    assert forecast.condition_at(datetime(2026, 12, 17, 18, tzinfo=PARIS)) is None
+
+
+def test_the_sky_of_a_day_keeps_the_marks_it_can_give() -> None:
+    sky = sky_of(_sparse(), date(2026, 12, 17), PARIS)
+
+    assert sky is not None and sky.condition == "rainy"
+    assert (sky.temperature_min, sky.temperature_max) == (8.0, 12.0)
+    # 6 h, 9 h, 12 h et 15 h ont un point proche ou une température ; 18 h et 21 h, rien.
+    assert [(h.hour, h.condition, h.temperature) for h in sky.hours] == [
+        (6, "rainy", 8.8),
+        (9, "rainy", 10.0),
+        (12, "rainy", 11.5),
+        (15, "rainy", None),
+    ]
+    assert sky_of(_sparse(), date(2026, 12, 25), PARIS) is None
+    assert sky_of(None, date(2026, 12, 17), PARIS) is None
+
+
+def test_the_current_hour_is_given_for_today_only() -> None:
+    now = datetime(2026, 12, 17, 9, 30, tzinfo=PARIS)
+
+    today = sky_of(_sparse(), date(2026, 12, 17), PARIS, now)
+    other = sky_of(_sparse(), date(2026, 12, 18), PARIS, now)
+
+    assert today is not None and today.now is not None
+    assert (today.now.hour, today.now.condition, today.now.temperature) == (9, "rainy", 10.2)
+    assert other is not None and other.now is None
+
+
+def test_the_units_of_the_entity_are_kept() -> None:
+    """Une maison en °F et en pouces : les unités de l'entité, pas des °C supposés."""
+    states = [
+        {
+            "entity_id": "weather.maison",
+            "state": "sunny",
+            "attributes": {"temperature_unit": "°F", "precipitation_unit": "in"},
+        }
+    ]
+    responses = default_responses() | {
+        "get_states": states,
+        "call_service": _service({"hourly": HOURLY, "daily": DAILY}),
+    }
+
+    async def go() -> WeatherForecast | None:
+        async with running_client(fake_home_assistant(responses)) as client:
+            return await read_weather(client, "weather.maison", PARIS, NOW)
+
+    found = asyncio.run(go())
+
+    assert found is not None
+    assert (found.temperature_unit, found.precipitation_unit) == ("°F", "in")
+    sky = sky_of(found, DAY, PARIS)
+    assert sky is not None and sky.temperature_unit == "°F"
+    assert _read({"hourly": HOURLY, "daily": DAILY}).temperature_unit == "°C"  # type: ignore[union-attr]

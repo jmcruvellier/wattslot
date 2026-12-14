@@ -279,6 +279,7 @@
         "full_charge": "Laatste lading tot 100%",
         "none_since": "geen sinds {days} dagen",
         "best_day": "Beste dag ({days} d)",
+        "sunshine": "Zonneschijn",
         "vs_today": "Ten opzichte van vandaag",
         "at_reading": "Gemeten bij de aflezing",
         "last_forecast": "Laatste prognose",
@@ -502,6 +503,27 @@
     "reason": {
       "solar": "{pct}% zon",
       "cheap": "daluren"
+    }
+  },
+  "sky": {
+    "hours": "Weer per uur",
+    "range": "{min} tot {max} {unit}",
+    "condition": {
+      "sunny": "zonnig",
+      "clear-night": "heldere nacht",
+      "partlycloudy": "half bewolkt",
+      "cloudy": "bewolkt",
+      "fog": "mist",
+      "rainy": "regen",
+      "pouring": "stortregen",
+      "hail": "hagel",
+      "snowy": "sneeuw",
+      "snowy-rainy": "natte sneeuw",
+      "lightning": "onweer",
+      "lightning-rainy": "onweer met regen",
+      "windy": "winderig",
+      "windy-variant": "winderig en bewolkt",
+      "exceptional": "uitzonderlijk weer"
     }
   },
   "requests": {

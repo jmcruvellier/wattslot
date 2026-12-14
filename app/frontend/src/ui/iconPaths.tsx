@@ -109,6 +109,29 @@ export const PATHS = {
   "chevron-left": <path d="M15 6l-6 6 6 6" />,
   "menu-collapse": <path d="M4 5v14M20 12H9M13 8l-4 4 4 4" />,
   "menu-expand": <path d="M4 5v14M9 12h11M16 8l4 4-4 4" />,
+  // Temps de l'entité météo de HA (issue 454) : même nuage que « cloud », relevé pour laisser
+  // la place à la pluie, à la neige ou à l'éclair dessous.
+  "cloud-rain": (
+    <>
+      <path d="M7 14h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 7 3.5 3.5 0 0 0 7 14z" />
+      <path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3" />
+    </>
+  ),
+  "cloud-snow": (
+    <>
+      <path d="M7 14h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 7 3.5 3.5 0 0 0 7 14z" />
+      <path d="M8 18h.01M12 18h.01M16 18h.01M10 21h.01M14 21h.01" />
+    </>
+  ),
+  "cloud-storm": (
+    <>
+      <path d="M7 14h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 7 3.5 3.5 0 0 0 7 14z" />
+      <path d="M13 15l-2 3h3l-2 3" />
+    </>
+  ),
+  fog: <path d="M4 8h16M6 12h12M4 16h16M8 20h8" />,
+  moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
+  wind: <path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7" />,
 } as const;
 
 export type IconName = keyof typeof PATHS;

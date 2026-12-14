@@ -13,6 +13,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { BATTERY_DEVICE, deviceLabel } from "./batteryLabel";
 import { clock, kwh, percent, time } from "./format";
 import { availableWeekCards, shownCards, type ViewLayout, type WeekCardId } from "./layout";
+import { skyIcon, skyLabel, temperatureRange } from "./sky";
 import { WeekChart } from "./lazyCharts";
 import type { DayKind, Notice, WeekView } from "./types";
 import type { WeekSeries } from "./Charts";
@@ -96,10 +97,16 @@ function WeekTable({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) =
                   </th>
                   {withSolar && (
                     <td className="week-wide">
-                      {day.weather && (
-                        <span title={t(`plan.week.weather.${day.weather}`)}>
-                          <Icon name={WEATHER_ICONS[day.weather]} size={18} />
+                      {day.sky ? (
+                        <span title={[skyLabel(t, day.sky.condition), temperatureRange(t, day.sky)].filter(Boolean).join(" · ")}>
+                          <Icon name={skyIcon(day.sky.condition)} size={18} />
                         </span>
+                      ) : (
+                        day.weather && (
+                          <span title={t(`plan.week.weather.${day.weather}`)}>
+                            <Icon name={WEATHER_ICONS[day.weather]} size={18} />
+                          </span>
+                        )
                       )}
                     </td>
                   )}
@@ -123,7 +130,10 @@ function WeekTable({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) =
                   <tr className="week-detail">
                     <td colSpan={columns}>
                       <p className="week-narrow">
-                        {withSolar && day.weather && `${t(`plan.week.weather.${day.weather}`)} · `}
+                        {withSolar &&
+                          (day.sky
+                            ? `${[skyLabel(t, day.sky.condition), temperatureRange(t, day.sky)].filter(Boolean).join(" · ")} · `
+                            : day.weather && `${t(`plan.week.weather.${day.weather}`)} · `)}
                         {withBattery &&
                           `${t("plan.week.soc_max")} ${percent(day.soc_max_percent)} % · `}
                         {t("plan.week.import_peak")} {kwh(day.grid_import_peak_kwh)} kWh
@@ -206,12 +216,22 @@ function WeekAgenda({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) 
                 )}
               </span>
               <span className="week-row-sun">
-                {view.solar !== false && (
+                {/* Temps de l'entité météo de HA (issue 454), même sans panneaux ; sinon le
+                    temps tiré de la production. */}
+                {day.sky ? (
                   <>
-                    {day.weather && <Icon name={WEATHER_ICONS[day.weather]} size={16} />}{" "}
-                    {day.weather ? `${t(`plan.week.weather.${day.weather}`)} · ` : ""}
-                    {kwh(day.production_kwh, 1)} kWh
+                    <Icon name={skyIcon(day.sky.condition)} size={16} />{" "}
+                    {[skyLabel(t, day.sky.condition), temperatureRange(t, day.sky)].filter(Boolean).join(" · ")}
+                    {view.solar !== false && ` · ${kwh(day.production_kwh, 1)} kWh`}
                   </>
+                ) : (
+                  view.solar !== false && (
+                    <>
+                      {day.weather && <Icon name={WEATHER_ICONS[day.weather]} size={16} />}{" "}
+                      {day.weather ? `${t(`plan.week.weather.${day.weather}`)} · ` : ""}
+                      {kwh(day.production_kwh, 1)} kWh
+                    </>
+                  )
                 )}
               </span>
               {/* Batterie du matin au soir, en passant par son plus haut. */}

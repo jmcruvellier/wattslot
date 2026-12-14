@@ -279,6 +279,7 @@
         "full_charge": "Last charge to 100%",
         "none_since": "none for {days} days",
         "best_day": "Best day ({days} d)",
+        "sunshine": "Sunshine",
         "vs_today": "Compared with today",
         "at_reading": "Measured at the reading",
         "last_forecast": "Latest forecast",
@@ -502,6 +503,27 @@
     "reason": {
       "solar": "{pct}% solar",
       "cheap": "off-peak hours"
+    }
+  },
+  "sky": {
+    "hours": "Weather by hour",
+    "range": "{min} to {max} {unit}",
+    "condition": {
+      "sunny": "sunny",
+      "clear-night": "clear night",
+      "partlycloudy": "partly cloudy",
+      "cloudy": "cloudy",
+      "fog": "fog",
+      "rainy": "rain",
+      "pouring": "heavy rain",
+      "hail": "hail",
+      "snowy": "snow",
+      "snowy-rainy": "sleet",
+      "lightning": "thunderstorm",
+      "lightning-rainy": "thunderstorm and rain",
+      "windy": "windy",
+      "windy-variant": "windy and cloudy",
+      "exceptional": "exceptional weather"
     }
   },
   "requests": {

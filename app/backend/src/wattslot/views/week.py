@@ -25,6 +25,7 @@ from wattslot.views.display import (
     planned_devices_hourly,
     recalculated_production,
 )
+from wattslot.views.sky import SkyDay
 
 
 class PlannedDevice(BaseModel):
@@ -42,6 +43,7 @@ class WeekDay(BaseModel):
     detail_view: DetailView | None = None  # vue détaillée de ce jour
     production_kwh: float
     weather: Literal["sunny", "mixed", "cloudy"] | None = None
+    sky: SkyDay | None = None  # temps d'après l'entité météo de HA (issue 454)
     soc_start_percent: float | None = None
     soc_end_percent: float | None = None
     soc_max_percent: float | None = None

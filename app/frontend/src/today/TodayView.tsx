@@ -26,6 +26,7 @@ import { BatteryList } from "../plan/BatteryList";
 import DiscardedNote from "../plan/DiscardedNote";
 import ProvisionalNote from "../plan/ProvisionalNote";
 import { shortReason } from "../plan/shortReason";
+import { capitalized, skyHourTemperature, skyIcon, skyLabel } from "../plan/sky";
 import { useHomeFeatures } from "../home/features";
 import type { DayView, LineKey, Now, Trend } from "../plan/types";
 import Button from "../ui/Button";
@@ -153,6 +154,7 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
   const unplaced = unplacedNotices(view.notices);
   const hasBattery = view.battery_capacity_kwh !== null;
   const hasSun = view.solar !== false;
+  const skyNow = view.weather.sky?.now ?? null; // temps de l'heure en cours (issue 454)
   const hasNow = hasNowTiles(view.now ?? null);
 
   return (
@@ -258,6 +260,21 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
               <Panel icon="today" title={t("today.sun.eyebrow")}>
                 <div className="indicators">
                   <dl className="indicators">
+                    {/* Temps de l'heure en cours, d'après l'entité météo de HA (issue 454). */}
+                    {skyNow && (
+                      <div className="indicator">
+                        <dt>{t("plan.banner.weather_title")}</dt>
+                        <dd className="sky-text">
+                          <Icon name={skyIcon(skyNow.condition)} size={16} />
+                          {[
+                            capitalized(skyLabel(t, skyNow.condition)),
+                            skyHourTemperature(skyNow, view.weather.sky?.temperature_unit ?? "°C"),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </dd>
+                      </div>
+                    )}
                     <div className="indicator">
                       <dt>{t("today.sun.done_label")}</dt>
                       <dd>{measuredHours ? `${kwh(produced, 1)} kWh` : "—"}</dd>

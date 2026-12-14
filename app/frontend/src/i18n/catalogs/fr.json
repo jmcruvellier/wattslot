@@ -279,6 +279,7 @@
         "full_charge": "Dernière charge à 100 %",
         "none_since": "aucune depuis {days} jours",
         "best_day": "Meilleur jour ({days} j)",
+        "sunshine": "Ensoleillement",
         "vs_today": "Par rapport à aujourd'hui",
         "at_reading": "Mesuré au relevé",
         "last_forecast": "Dernière prévision",
@@ -502,6 +503,27 @@
     "reason": {
       "solar": "{pct} % solaire",
       "cheap": "heures creuses"
+    }
+  },
+  "sky": {
+    "hours": "Temps heure par heure",
+    "range": "{min} à {max} {unit}",
+    "condition": {
+      "sunny": "ensoleillé",
+      "clear-night": "nuit claire",
+      "partlycloudy": "éclaircies",
+      "cloudy": "nuageux",
+      "fog": "brouillard",
+      "rainy": "pluie",
+      "pouring": "averses",
+      "hail": "grêle",
+      "snowy": "neige",
+      "snowy-rainy": "pluie et neige",
+      "lightning": "orage",
+      "lightning-rainy": "orage et pluie",
+      "windy": "venteux",
+      "windy-variant": "venteux et nuageux",
+      "exceptional": "temps exceptionnel"
     }
   },
   "requests": {

@@ -16,6 +16,7 @@ from wattslot.planning.explain import render
 from wattslot.planning.plan import Explanation, Plan, Slot
 from wattslot.planning.warning_texts import warning_text
 from wattslot.views.display import Context, recalculated_production
+from wattslot.views.sky import SkyDay
 
 SUNNY = 0.70  # part de la meilleure production des 30 derniers jours
 MIXED = 0.35
@@ -60,6 +61,8 @@ class WeatherBanner(BaseModel):
     best_days: int | None = None
     today_estimate_kwh: float | None = None  # Demain : production estimée d'aujourd'hui
     today_gap_percent: int | None = None
+    # Temps d'après l'entité météo de HA (issue 454) ; aucun sans entité : seul ``quality``.
+    sky: SkyDay | None = None
 
 
 class Notice(BaseModel):

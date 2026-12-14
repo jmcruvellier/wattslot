@@ -105,6 +105,26 @@ export interface WeatherBanner {
   best_days: number | null;
   today_estimate_kwh: number | null;
   today_gap_percent: number | null;
+  // Temps d'après l'entité météo de HA (issue 454) ; absent sans entité.
+  sky?: SkyDay | null;
+}
+
+// Heure du temps de HA : heure repère (6h à 21h) ou heure en cours.
+export interface SkyHour {
+  hour: number;
+  condition: string | null; // état de HA : « sunny », « rainy », « clear-night »…
+  temperature: number | null;
+}
+
+export interface SkyDay {
+  condition: string | null;
+  temperature_min: number | null;
+  temperature_max: number | null;
+  precipitation: number | null; // seulement s'il est donné
+  temperature_unit: string; // celle de l'entité (°C, °F)
+  precipitation_unit: string; // mm, in
+  hours: SkyHour[];
+  now: SkyHour | null;
 }
 
 export interface Notice {
@@ -383,6 +403,7 @@ export interface WeekDay {
   detail_view: "today" | "tomorrow" | LaterKind | null;
   production_kwh: number;
   weather: "sunny" | "mixed" | "cloudy" | null;
+  sky?: SkyDay | null; // temps d'après l'entité météo de HA (issue 454)
   soc_start_percent: number | null;
   soc_end_percent: number | null;
   soc_max_percent: number | null;
