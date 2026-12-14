@@ -120,6 +120,16 @@ fieldset {
   border-radius: 1.25rem;
   margin: 0.75rem 0;
   padding: 0.75rem 1rem;
+  /* Un fieldset ne rétrécit pas sous la largeur de son contenu (« min-content ») : une liste
+     d'entités au nom long le faisait déborder de la fiche (sonde du chauffe-eau, 14/12/2026). */
+  min-width: 0;
+}
+
+/* Une liste déroulante prend la largeur de sa plus longue option : bornée à son conteneur. */
+.expert-form select {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 
 /* Formulaires des écrans experts (réglages détaillés, appareils et capteurs) : une carte par
@@ -156,6 +166,7 @@ fieldset {
 .expert-form p > label,
 .expert-form li > label {
   display: inline-flex;
+  max-width: 100%; /* sa liste déroulante peut alors rétrécir (« .expert-form select ») */
   margin: 0.25rem 0.75rem 0.25rem 0;
 }
 
