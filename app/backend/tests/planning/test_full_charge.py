@@ -109,13 +109,31 @@ def test_moving_an_appliance_can_be_enough() -> None:
     assert search(days, data.day, TODAY).status == "reached"
 
 
-def test_today_is_not_changed() -> None:
-    """Aujourd'hui est déjà commencé : la variante se cherche à partir de demain."""
+def test_today_counts_only_after_the_computation_hour() -> None:
+    """Calcul après minuit (16/12/2026) : la plage d'aujourd'hui qui n'a pas commencé reste
+    proposée ; plus rien le soir, quand elle est passée."""
     data = day(0.55, 0.4)
 
-    advice = search(planned(data), data.day, data.day)
+    advice = search(planned(data), data.day, data.day)  # calcul à 0 h
 
-    assert advice.status == "impossible"
+    assert advice.status == "variant" and advice.options[0].day == data.day
+    hold = advice.options[0]
+    assert hold.from_hour is not None and hold.from_hour >= data.first_hour
+    evening = replace(data, first_hour=21)
+    assert search(planned(evening), data.day, data.day).status == "impossible"
+
+
+def test_tonight_s_grid_charge_stays_after_midnight() -> None:
+    """La charge réseau de la nuit en cours : seulement sur les heures qui restent."""
+    data = from_grid(day(0.2, 0.12))
+    active_from = from_input(data).battery.active_from
+    advice = search(planned(data), data.day, data.day)
+    grid = next(o for o in advice.options if o.kind == "grid")
+    assert grid.day == data.day and grid.to_hour == active_from
+    later = replace(data, first_hour=active_from - 1)
+    found = search(planned(later), data.day, data.day)
+    grids = [o for o in found.options if o.kind == "grid"]
+    assert all(o.from_hour is not None and o.from_hour >= active_from - 1 for o in grids)
 
 
 def test_a_late_full_charge_is_searched_over_the_week() -> None:

@@ -177,7 +177,7 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
         <NextActionCard view={view} onChanged={() => setAttempt((count) => count + 1)} onNavigate={onNavigate} />
         <NowCard now={view.now ?? null} />
         {/* Charge complète à préparer ce soir (issue 462) : troisième carte de la rangée. */}
-        {charge && <FullChargeCard advice={view.full_charge ?? null} option={charge} onNavigate={onNavigate} />}
+        {charge && <FullChargeCard advice={view.full_charge ?? null} option={charge} onNavigate={onNavigate} today={view.day} />}
       </div>
       {/* Appareils demandés que le calcul n'a pas placés : sans bloc ni prochaine action. */}
       {unplaced.length > 0 && (

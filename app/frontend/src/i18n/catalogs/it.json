@@ -1955,7 +1955,9 @@
         "not_connected": "Home Assistant non è connesso.",
         "failed": "La richiesta non è riuscita."
       },
-      "programmed_auto": "Programmata automaticamente: {range}"
+      "programmed_auto": "Programmata automaticamente: {range}",
+      "hold_today": "Oggi: {range}",
+      "full_at_today": "piena verso le {time}"
     }
   },
   "home_summary": {

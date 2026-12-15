@@ -19,7 +19,8 @@ atteint 100 % ; sinon, il cherche des **options**, que l'utilisateur choisit :
 - **attendre** (avec la charge réseau) : le premier jour après l'échéance qui l'atteint sans
   rien changer, s'il y en a un dans la semaine.
 
-Les jours les plus ensoleillés d'abord, à partir de demain ; au plus ``MAX_DAYS_FOUND`` jours par
+Les jours les plus ensoleillés d'abord, à partir d'aujourd'hui (seulement après l'heure du
+calcul) ; au plus ``MAX_DAYS_FOUND`` jours par
 option, la moins chère l'emporte (en retard : toute la semaine, au plus tôt). Le coût d'une
 option est l'écart du plan de ce jour avec et sans elle. WattSlot ne pilote pas la batterie : ce
 sont des recommandations, à régler dans l'application de la batterie ; le plan affiché reste
@@ -134,13 +135,16 @@ def without_discharge(data: PlanningInput, from_hour: int, to_hour: int) -> Plan
     return replace(data, battery=replace(battery, floor_ranges=ranges))
 
 
-def grid_hours(data: PlanningInput, active_from: int, count: int) -> tuple[int, int] | None:
-    """Les ``count`` heures consécutives les moins chères avant ``active_from`` (la plus proche
-    du matin à prix égal) ; None si la nuit n'en a pas autant."""
-    if count <= 0 or count > active_from:
+def grid_hours(
+    data: PlanningInput, active_from: int, count: int, first: int = 0
+) -> tuple[int, int] | None:
+    """Les ``count`` heures consécutives les moins chères avant ``active_from``, à partir de
+    ``first`` (heure du calcul, pour aujourd'hui) ; la plus proche du matin à prix égal. None si
+    la nuit qui reste n'en a pas autant."""
+    if count <= 0 or count > active_from - first:
         return None
     prices = data.tariff.expected_hourly(data.day, data.tariff_context)
-    starts = range(active_from - count + 1)
+    starts = range(first, active_from - count + 1)
     best = min(starts, key=lambda s: (sum(prices.get(h, 0.0) for h in range(s, s + count)), -s))
     return best, best + count
 
@@ -210,7 +214,10 @@ def _hold(data: PlanningInput, base: Result, run: Solve) -> FullChargeOption | N
     """Pas de décharge de l'ouverture de la plage active jusqu'à l'heure la plus tôt qui
     suffit ; None si même la plage entière ne suffit pas."""
     battery = from_input(data).battery
-    low, high = battery.active_from, battery.active_to
+    # Aujourd'hui, à partir de l'heure du calcul : une plage déjà commencée ne se règle plus.
+    low, high = max(battery.active_from, data.first_hour), battery.active_to
+    if low >= high:
+        return None
     capacity = data.battery.capacity_kwh
     whole = run(without_discharge(data, low, high))
     if not reached(whole, capacity):
@@ -248,15 +255,18 @@ def _grid(data: PlanningInput, base: Result, run: Solve) -> FullChargeOption | N
     chosen = data.battery.full_charge_grid_power_w
     if chosen:
         power = min(power, chosen / 1000)
-    if low <= 0 or power <= 0 or efficiency <= 0:
+    # Aujourd'hui (calcul après minuit), seulement les heures de nuit qui restent.
+    first = data.first_hour
+    if low - first <= 0 or power <= 0 or efficiency <= 0:
         return None
     room = capacity - data.battery.stored_kwh
-    most = min(room, power * efficiency * low)
+    most = min(room, power * efficiency * (low - first))
     if most <= 0:
         return None
 
     def trial(energy: float) -> tuple[Result, tuple[int, int]] | None:
-        hours = grid_hours(data, low, max(1, math.ceil(energy / efficiency / power - 1e-9)))
+        count = max(1, math.ceil(energy / efficiency / power - 1e-9))
+        hours = grid_hours(data, low, count, first)
         if hours is None:
             return None
         found = run(with_grid_charge(data, energy, hours, efficiency))
@@ -305,7 +315,8 @@ def search(
     solve: Solve | None = None,
 ) -> FullChargeAdvice:
     """Charge complète d'ici ``due`` d'après les plans des ``days`` (aujourd'hui, demain, puis
-    l'horizon) ; des options sinon, cherchées à partir de demain. Déjà en retard (échéance
+    l'horizon) ; des options sinon, aujourd'hui (après l'heure du calcul : la charge réseau de
+    la nuit en cours, constaté le 16/12/2026) puis les jours suivants. Déjà en retard (échéance
     aujourd'hui ou passée) : sur toute la semaine, au plus tôt."""
     run = solve or _solver(objective)
     late = due <= today
@@ -314,7 +325,7 @@ def search(
     for data, result in until:
         if reached(result, data.battery.capacity_kwh):
             return FullChargeAdvice(due=due, status="reached", day=data.day, late=late)
-    later = [entry for entry in until if entry[0].day > today]
+    later = [entry for entry in until if entry[0].day >= today]
     candidates = (
         sorted(later, key=lambda entry: entry[0].day)
         if late

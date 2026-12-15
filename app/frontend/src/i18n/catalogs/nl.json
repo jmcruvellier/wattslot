@@ -1955,7 +1955,9 @@
         "not_connected": "Home Assistant is niet verbonden.",
         "failed": "Het verzoek is mislukt."
       },
-      "programmed_auto": "Automatisch gepland: {range}"
+      "programmed_auto": "Automatisch gepland: {range}",
+      "hold_today": "Vandaag: {range}",
+      "full_at_today": "vol rond {time}"
     }
   },
   "home_summary": {

@@ -12,6 +12,7 @@ import { useCurrency } from "../i18n/currency";
 import Button from "../ui/Button";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Language } from "../i18n/translate";
+import { minuteOfDay } from "../i18n/homeTime";
 import { wholeHour } from "./format";
 import { rememberTab } from "./planView";
 import type { Bar, FullChargeAdvice, FullChargeOption, Timeline } from "./types";
@@ -96,7 +97,17 @@ export function FullChargeNotice({ advice }: { advice: FullChargeAdvice }) {
 /** Option à préparer aujourd'hui : celle de demain (une charge réseau se fait cette nuit), la
  * moins chère ; aucune sinon. Les options viennent triées par coût. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function tonight(advice: FullChargeAdvice | null | undefined, day: string): FullChargeOption | null {
+export function tonight(
+  advice: FullChargeAdvice | null | undefined,
+  day: string,
+  minute: number = minuteOfDay(),
+): FullChargeOption | null {
+  // D'abord celle d'aujourd'hui tant qu'elle n'est pas finie : passé minuit, la charge réseau
+  // de la nuit en cours est encore à faire (constaté le 16/12/2026).
+  const current = actions(advice).find(
+    (option) => option.day === day && option.to_hour != null && option.to_hour * 60 > minute,
+  );
+  if (current) return current;
   const tomorrow = new Date(`${day}T12:00:00`);
   tomorrow.setDate(tomorrow.getDate() + 1);
   const next = tomorrow.toLocaleDateString("sv"); // AAAA-MM-JJ
@@ -139,20 +150,28 @@ export function FullChargeCard({
   advice,
   option,
   onNavigate,
+  today,
 }: {
   advice: FullChargeAdvice | null; // aucun : option programmée que le calcul compte déjà
   option: FullChargeOption;
   onNavigate?: (target: string) => void;
+  today?: string; // jour de la vue : une option de ce jour-là se dit « aujourd'hui »
 }) {
   const { language, t } = useI18n();
   const { range, cost } = useOptionTexts()(option);
+  const sameDay = today !== undefined && option.day === today;
   const [control, reload] = useControl();
   const [error, setError] = useState<string | null>(null);
   const programmed = control?.programmed && same(control.programmed.option, option) ? control.programmed : null;
   const title = programmed
     ? t(control?.auto ? "today.full_charge.programmed_auto" : "today.full_charge.programmed", { range })
-    : t(option.kind === "grid" ? "today.full_charge.grid" : "today.full_charge.hold", { range });
-  const full = option.full_hour != null ? t("today.full_charge.full_at", { time: wholeHour(option.full_hour, language) }) : null;
+    : t(option.kind === "grid" ? "today.full_charge.grid" : sameDay ? "today.full_charge.hold_today" : "today.full_charge.hold", {
+        range,
+      });
+  const full =
+    option.full_hour != null
+      ? t(sameDay ? "today.full_charge.full_at_today" : "today.full_charge.full_at", { time: wholeHour(option.full_hour, language) })
+      : null;
   const hours =
     option.from_hour != null && option.to_hour != null
       ? { start: wholeHour(option.from_hour, language), end: wholeHour(option.to_hour, language) }
