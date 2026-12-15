@@ -50,6 +50,8 @@ import HourTiles from "./HourTiles";
 import { cancelTask, restoreTask } from "./cancelled";
 import { withdrawLaunched } from "./declared";
 import type { StartChoice } from "./startChoices";
+import { useProposals } from "./fullCharge";
+import type { FullChargeOption } from "./types";
 
 const AXIS = [0, 4, 8, 12, 16, 20, 24];
 // Place libre minimale, en pixels, pour écrire l'énergie d'un bloc (« 12,5 kWh » et ses marges).
@@ -141,13 +143,14 @@ function nowMinute(): number {
 }
 
 export default function TimelineCard({
-  timeline,
+  timeline: given,
   readingHour,
   choices,
   onChanged,
   day,
   hours,
   declared = [],
+  proposals = [],
 }: {
   timeline: Timeline;
   readingHour: number | null;
@@ -158,8 +161,12 @@ export default function TimelineCard({
   // Cycles déclarés lancés (« C'est lancé ») que les mesures n'ont pas encore vus : leur départ
   // ne se change plus, il faut d'abord revenir sur la déclaration (« Pas encore lancé »).
   declared?: string[];
+  // Options de charge complète de ce jour-là (issue 462) : posées sur la ligne de la batterie,
+  // qui ne montre plus alors la décharge qu'elles écartent.
+  proposals?: FullChargeOption[];
 }) {
   const { language, t } = useI18n();
+  const timeline = useProposals(given, proposals);
   // Heure d'horloge choisie d'un clic sur une piste : marquée sur toutes les lignes, son
   // détail affiché sous la frise.
   const [zone, setZone] = useState<number | null>(null);
@@ -192,6 +199,8 @@ export default function TimelineCard({
   // Ligne d'état sous le nom : le bilan du cycle de l'équipement (celui en cours, sinon le
   // dernier lancé, sinon le premier prévu) ; sans cycle jugé, l'énergie mesurée, à défaut prévue.
   const stateLine = (row: TimelineRow): string | null => {
+    const proposed = row.planned.find((bar) => bar.proposed);
+    if (proposed && row.actual.length === 0) return t("plan.timeline.state.full_proposed");
     const own = (timeline.statuses ?? []).filter((status) => (status.appliance ?? status.device) === row.device);
     const status =
       own.find((one) => one.running) ?? [...own].reverse().find((one) => one.actual_start_min !== null) ?? own[0];
@@ -268,7 +277,8 @@ export default function TimelineCard({
         else line.planned ??= bar;
         found.set(key, line);
       };
-      lane.planned.forEach((bar) => add(bar, false));
+      // Une option proposée n'est pas du prévu : elle reste dans son infobulle.
+      lane.planned.filter((bar) => !bar.proposed).forEach((bar) => add(bar, false));
       lane.actual.forEach((bar) => add(bar, true));
     }
     return [...found.values()];
@@ -389,7 +399,7 @@ export default function TimelineCard({
   const bars = (lane: Lane, items: Bar[], actual: boolean) =>
     items.map((bar, index) => {
       const row = lane.row;
-      const text = describe(row, bar, actual);
+      const text = bar.note ?? describe(row, bar, actual);
       // Un cycle qui finit le lendemain s'arrête à minuit sur la frise du jour.
       const shownEnd = Math.min(bar.end_hour, 24);
       const [free_start, span_end] = freeSpan(items, index);
@@ -407,11 +417,18 @@ export default function TimelineCard({
       // À venir : rien de réel ne le recouvre, et son créneau n'est pas fini (ou son départ se
       // change encore). Lui seul porte une pilule, donc son énergie ; les autres, un crochet.
       const upcoming =
-        !actual &&
+        bar.proposed !== undefined ||
+        (!actual &&
         !bar.launched &&
         !row.actual.some((done) => done.start_hour < bar.end_hour && done.end_hour > bar.start_hour) &&
-        (opens || readingHour === null || bar.end_hour > readingHour);
-      const kind = actual ? "tl-actual" : upcoming ? "tl-planned tl-upcoming" : "tl-planned";
+        (opens || readingHour === null || bar.end_hour > readingHour));
+      const kind = bar.proposed
+        ? `tl-planned tl-upcoming tl-proposed tl-proposed-${bar.proposed}`
+        : actual
+          ? "tl-actual"
+          : upcoming
+            ? "tl-planned tl-upcoming"
+            : "tl-planned";
       return (
         <button
           key={`${actual ? "a" : "p"}-${index}`}
@@ -420,7 +437,7 @@ export default function TimelineCard({
           style={{
             left: `${(bar.start_hour / 24) * 100}%`,
             width: `max(3px, ${(duration / 24) * 100}%)`,
-            ["--bar" as string]: color(row, bar),
+            ["--bar" as string]: bar.proposed ? `var(--proposed-${bar.proposed})` : color(row, bar),
           }}
           title={text}
           aria-label={text}
@@ -436,7 +453,11 @@ export default function TimelineCard({
               aria-hidden="true"
               style={{ left: `${(((free_start + free_end) / 2 - bar.start_hour) / duration) * 100}%` }}
             >
-              {kwh(bar.energy_kwh, 1)} kWh
+              {bar.proposed === "hold"
+                ? t("plan.timeline.proposed_hold")
+                : bar.proposed === "grid"
+                  ? t("plan.timeline.proposed_grid", { kwh: kwh(bar.energy_kwh, 1) })
+                  : `${kwh(bar.energy_kwh, 1)} kWh`}
             </span>
           )}
         </button>

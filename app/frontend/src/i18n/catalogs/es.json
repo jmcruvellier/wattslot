@@ -350,7 +350,8 @@
         "planned": "previsto a las {time}",
         "no_cycle": "no iniciado",
         "measured": "{kwh} kWh medidos",
-        "energy": "{kwh} kWh previstos"
+        "energy": "{kwh} kWh previstos",
+        "full_proposed": "100 % propuesto"
       },
       "battery_measured": "{name} (medido)",
       "no_surplus": "No se espera excedente solar (producción {production} kWh, consumo {consumption} kWh): ningún aparato programado.",
@@ -363,7 +364,11 @@
       "restore": "Restablecer {device}",
       "restore_failed": "La restauración no se ha completado.",
       "battery_phase": "Batería fase {number}",
-      "battery_total": "Batería (total)"
+      "battery_total": "Batería (total)",
+      "proposed_hold": "sin descarga",
+      "proposed_grid": "red {kwh} kWh",
+      "proposed_tip": "Propuesto: {range} · unos {cost} más",
+      "proposed_full": "llena hacia las {time}"
     },
     "indicators": {
       "title": "Indicadores del plan",
@@ -521,7 +526,8 @@
       "wait_day": "esperar: alcanzada el {day} sin cambiar nada",
       "wait_none": "esperar: no hay sol suficiente esta semana",
       "variant_grid": "Carga completa prevista para el {due}. Para alcanzarla el {day}: {range} (unos {cost} más). A ajustar en la aplicación de la batería.",
-      "variant_grid_late": "Carga completa atrasada. Para alcanzarla el {day}: {range} (unos {cost} más). A ajustar en la aplicación de la batería."
+      "variant_grid_late": "Carga completa atrasada. Para alcanzarla el {day}: {range} (unos {cost} más). A ajustar en la aplicación de la batería.",
+      "set_short": "a ajustar en la aplicación de la batería"
     }
   },
   "sky": {
@@ -1889,7 +1895,17 @@
     },
     "trend": "Diferencia con la previsión en la lectura",
     "expected_label": "Previsto por el plan a esta hora",
-    "trend_early": "muy pronto"
+    "trend_early": "muy pronto",
+    "full_charge": {
+      "eyebrow": "Carga completa",
+      "eyebrow_late": "Carga completa, atrasada",
+      "grid": "Esta noche: {range}",
+      "hold": "Mañana: {range}",
+      "cost": "unos {cost} más",
+      "full_at": "llena mañana hacia las {time}",
+      "set": "A ajustar en la aplicación de la batería.",
+      "options": "Ver las opciones"
+    }
   },
   "home_summary": {
     "loading": "Leyendo la casa…",

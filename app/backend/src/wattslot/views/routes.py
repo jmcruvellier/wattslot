@@ -185,11 +185,13 @@ def full_charge_of(content: Mapping[str, Any] | None) -> FullChargeAdvice | None
 
 def _with_sky(state: Any, view: DayView, now: datetime | None = None) -> DayView:
     """Vue d'un jour complétée du temps de ce jour (issue 454) et de la variante de charge
-    complète proposées pour ce jour-là (issue 462)."""
+    complète proposées pour ce jour-là ou le lendemain (issue 462)."""
     store = PlanStore(state.database)
     horizon = store.load("horizon")
     advice = full_charge_of(horizon.content if horizon is not None else None)
-    if advice is not None and any(o.kind != "wait" and o.day == view.day for o in advice.options):
+    # Le jour d'une option, et la veille : une charge réseau se fait la nuit qui précède.
+    days = (view.day, view.day + timedelta(days=1))
+    if advice is not None and any(o.kind != "wait" and o.day in days for o in advice.options):
         view = view.model_copy(update={"full_charge": advice})
     today = store.load("today")
     forecast = weather.stored(today.content) if today is not None else None

@@ -164,10 +164,11 @@ def test_route(tmp_path: Path) -> None:
 
 
 def test_route_gives_the_full_charge_advice(tmp_path: Path) -> None:
-    """Charge complète (issue 462) : la variante gardée avec l'horizon va dans la Semaine et dans
-    la vue du jour concerné ; atteinte par le plan, elle ne s'affiche pas."""
-    horizon, days = horizon_of(2)
-    day = days[1]["date_cible"]
+    """Charge complète (issue 462) : les options gardées avec l'horizon vont dans la Semaine, dans
+    la vue du jour concerné et dans celle de la veille (une charge réseau se fait la nuit qui
+    précède) ; atteinte par le plan, elles ne s'affichent pas."""
+    horizon, days = horizon_of(4)
+    day = days[2]["date_cible"]
     option = {
         "kind": "hold",
         "day": day.isoformat(),
@@ -175,6 +176,7 @@ def test_route_gives_the_full_charge_advice(tmp_path: Path) -> None:
         "to_hour": 13,
         "cost_eur": 0.4,
         "max_percent": 100.0,
+        "full_hour": 14,
         "energy_kwh": None,
     }
     advice = {
@@ -190,13 +192,15 @@ def test_route_gives_the_full_charge_advice(tmp_path: Path) -> None:
         found = api.get("/api/views/week").json()
         kinds = {d["day"]: d["detail_view"] for d in found["days"]}
         of_day = api.get(f"/api/views/{kinds[day.isoformat()]}").json()
-        other = api.get(f"/api/views/{kinds[days[0]['date_cible'].isoformat()]}").json()
+        eve = api.get(f"/api/views/{kinds[days[1]['date_cible'].isoformat()]}").json()
+        other = api.get(f"/api/views/{kinds[days[3]['date_cible'].isoformat()]}").json()
         reached = {**advice, "status": "reached", "options": []}
         store.save("horizon", days[0]["date_cible"], {**horizon, ADVICE_KEY: reached}, 1.0, False)
         hidden = api.get("/api/views/week").json()
 
     assert found["full_charge"] == advice
     assert of_day["full_charge"] == advice
+    assert eve["full_charge"] == advice
     assert other.get("full_charge") is None  # champs vides omis dans les vues de jour
     assert hidden["full_charge"] is None
 

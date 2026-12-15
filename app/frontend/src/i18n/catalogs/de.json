@@ -350,7 +350,8 @@
         "planned": "geplant um {time}",
         "no_cycle": "nicht gestartet",
         "measured": "{kwh} kWh gemessen",
-        "energy": "{kwh} kWh geplant"
+        "energy": "{kwh} kWh geplant",
+        "full_proposed": "100 % vorgeschlagen"
       },
       "battery_measured": "{name} (gemessen)",
       "no_surplus": "Kein Solarüberschuss erwartet (Erzeugung {production} kWh, Verbrauch {consumption} kWh): kein Gerät eingeplant.",
@@ -363,7 +364,11 @@
       "restore": "{device} wiederherstellen",
       "restore_failed": "Das Wiederherstellen ist fehlgeschlagen.",
       "battery_phase": "Batterie Phase {number}",
-      "battery_total": "Batterie (Summe)"
+      "battery_total": "Batterie (Summe)",
+      "proposed_hold": "keine Entladung",
+      "proposed_grid": "Netz {kwh} kWh",
+      "proposed_tip": "Vorgeschlagen: {range} · etwa {cost} mehr",
+      "proposed_full": "voll gegen {time}"
     },
     "indicators": {
       "title": "Kennzahlen des Plans",
@@ -521,7 +526,8 @@
       "wait_day": "warten: am {day} erreicht, ohne etwas zu ändern",
       "wait_none": "warten: diese Woche nicht genug Sonne",
       "variant_grid": "Vollladung fällig am {due}. Um sie am {day} zu erreichen: {range} (etwa {cost} mehr). In der App der Batterie einzustellen.",
-      "variant_grid_late": "Vollladung überfällig. Um sie am {day} zu erreichen: {range} (etwa {cost} mehr). In der App der Batterie einzustellen."
+      "variant_grid_late": "Vollladung überfällig. Um sie am {day} zu erreichen: {range} (etwa {cost} mehr). In der App der Batterie einzustellen.",
+      "set_short": "in der App der Batterie einzustellen"
     }
   },
   "sky": {
@@ -1889,7 +1895,17 @@
     },
     "trend": "Abweichung von der Prognose bei der Messung",
     "expected_label": "Vom Plan für diese Uhrzeit vorgesehen",
-    "trend_early": "zu früh"
+    "trend_early": "zu früh",
+    "full_charge": {
+      "eyebrow": "Vollladung",
+      "eyebrow_late": "Vollladung, überfällig",
+      "grid": "Heute Nacht: {range}",
+      "hold": "Morgen: {range}",
+      "cost": "etwa {cost} mehr",
+      "full_at": "morgen gegen {time} voll",
+      "set": "In der App der Batterie einzustellen.",
+      "options": "Optionen ansehen"
+    }
   },
   "home_summary": {
     "loading": "Zuhause wird gelesen…",

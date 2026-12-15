@@ -2,6 +2,9 @@
    lot 6b.1) ; téléphone d'abord : rien ne dépasse 360 px de large. */
 
 :root {
+  /* Option de charge complète proposée sur la frise (issue 462). */
+  --proposed-grid: var(--warning);
+  --proposed-hold: var(--battery);
   font-family: var(--font);
   line-height: 1.45;
 }
@@ -1374,6 +1377,17 @@ pre {
 
 .tl-bar:hover:not(:disabled) {
   border-color: transparent;
+}
+
+/* Option de charge complète proposée sur la ligne de la batterie (issue 462) : pilule hachurée
+   sous son crochet, à la couleur du réseau pour une charge réseau, de la batterie pour une plage
+   sans décharge ; ce n'est pas le plan, d'où le hachuré plutôt qu'un aplat. */
+.tl-proposed::after {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--bar) 30%, transparent) 0 0.3rem,
+    transparent 0.3rem 0.6rem
+  );
 }
 
 /* Énergie centrée sur la plus grande partie visible du bloc (TimelineCard.tsx). */

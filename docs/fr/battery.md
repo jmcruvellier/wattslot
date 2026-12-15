@@ -26,7 +26,8 @@ Le plan ne peut pas toujours atteindre 100 % avant l'échéance de la charge com
 - **attendre**, avec la charge réseau : le premier jour après l'échéance qui l'atteint sans rien changer, s'il y en a un dans la semaine.
 
 - **Planning › Semaine** commence par un avis : une option en une phrase, par exemple « Charge complète due jeudi 17. Pour l'atteindre mardi 15 : pas de décharge de 6h à 13h ce jour-là (environ 0,40 € de plus). À régler dans l'application de la batterie. », ou plusieurs au choix, chacune avec son jour et son coût. La ligne de chacun de ces jours dit jusqu'où la batterie monterait.
-- Dans la vue de ce jour, la tuile **Batterie à minuit** rappelle l'option et son coût.
+- Dans la vue de ce jour, la tuile **Batterie à minuit** rappelle l'option et son coût, et le **planning des équipements** la montre sur la ligne de la batterie, en hachuré : une charge réseau remplace les décharges prévues, une plage sans décharge les remplace sur ses heures. Son infobulle donne le coût et l'heure où la batterie serait pleine.
+- **Aujourd'hui** affiche, la veille, une carte **Charge complète** avec l'option de demain la moins chère : une charge réseau se fait pendant la nuit. **Voir les options** ouvre **Planning › Semaine**.
 - Quand aucune option ne suffit, l'avis dit que la charge complète n'est pas possible d'ici là.
 
 La recherche part de demain, essaie d'abord les jours les plus ensoleillés et garde, pour chaque option, le jour le moins cher. Le coût est l'écart du plan de ce jour avec et sans l'option ; pour une charge réseau, il comprend le prix des heures de nuit. Quand la charge complète est déjà en retard, la recherche couvre toute la semaine et garde le jour le plus proche. Le plan affiché reste celui de votre batterie telle qu'elle est réglée.

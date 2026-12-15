@@ -181,6 +181,10 @@ export interface Bar {
   // Barre prévue d'un cycle déjà lancé : le créneau annoncé avant son lancement, qui peut
   // être loin du réel ; ni à venir, ni à déplacer.
   launched?: boolean;
+  // Interface seule : option de charge complète proposée sur la ligne de la batterie (issue
+  // 462), charge réseau ou plage sans décharge, et son infobulle ; pas dans le plan.
+  proposed?: "grid" | "hold";
+  note?: string;
 }
 
 // Une batterie sous la ligne qui en réunit plusieurs : son mesuré seulement, le plan n'ayant de
@@ -410,6 +414,7 @@ export interface FullChargeOption {
   to_hour: number | null; // exclue
   cost_eur: number | null; // en plus ce jour-là, dans la devise de la maison
   max_percent: number | null;
+  full_hour?: number | null; // fin de la première heure où la batterie serait pleine
   energy_kwh?: number | null; // charge réseau : énergie stockée
 }
 

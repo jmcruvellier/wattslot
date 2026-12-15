@@ -350,7 +350,8 @@
         "planned": "planned at {time}",
         "no_cycle": "not started",
         "measured": "{kwh} kWh measured",
-        "energy": "{kwh} kWh planned"
+        "energy": "{kwh} kWh planned",
+        "full_proposed": "100 % suggested"
       },
       "battery_measured": "{name} (measured)",
       "no_surplus": "No solar surplus expected (production {production} kWh, consumption {consumption} kWh): no device scheduled.",
@@ -363,7 +364,11 @@
       "restore": "Restore {device}",
       "restore_failed": "The restoration failed.",
       "battery_phase": "Battery phase {number}",
-      "battery_total": "Battery (total)"
+      "battery_total": "Battery (total)",
+      "proposed_hold": "no discharge",
+      "proposed_grid": "grid {kwh} kWh",
+      "proposed_tip": "Suggested: {range} · about {cost} more",
+      "proposed_full": "full around {time}"
     },
     "indicators": {
       "title": "Plan indicators",
@@ -521,7 +526,8 @@
       "wait_day": "wait: reached on {day} without changing anything",
       "wait_none": "wait: not enough sun this week",
       "variant_grid": "Full charge due {due}. To reach it on {day}: {range} (about {cost} more). Set this in the battery's app.",
-      "variant_grid_late": "Full charge overdue. To reach it on {day}: {range} (about {cost} more). Set this in the battery's app."
+      "variant_grid_late": "Full charge overdue. To reach it on {day}: {range} (about {cost} more). Set this in the battery's app.",
+      "set_short": "to set in the battery's app"
     }
   },
   "sky": {
@@ -1889,7 +1895,17 @@
     },
     "trend": "Difference from the forecast at the reading",
     "expected_label": "Planned for this hour",
-    "trend_early": "too early"
+    "trend_early": "too early",
+    "full_charge": {
+      "eyebrow": "Full charge",
+      "eyebrow_late": "Full charge, overdue",
+      "grid": "Tonight: {range}",
+      "hold": "Tomorrow: {range}",
+      "cost": "about {cost} more",
+      "full_at": "full tomorrow around {time}",
+      "set": "To set in the battery's app.",
+      "options": "See the options"
+    }
   },
   "home_summary": {
     "loading": "Reading the home…",

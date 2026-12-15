@@ -350,7 +350,8 @@
         "planned": "previsto alle {time}",
         "no_cycle": "non avviato",
         "measured": "{kwh} kWh misurati",
-        "energy": "{kwh} kWh previsti"
+        "energy": "{kwh} kWh previsti",
+        "full_proposed": "100 % proposto"
       },
       "battery_measured": "{name} (misurato)",
       "no_surplus": "Nessun surplus solare previsto (produzione {production} kWh, consumo {consumption} kWh): nessun apparecchio programmato.",
@@ -363,7 +364,11 @@
       "restore": "Ripristina {device}",
       "restore_failed": "Il ripristino non è riuscito.",
       "battery_phase": "Batteria fase {number}",
-      "battery_total": "Batteria (totale)"
+      "battery_total": "Batteria (totale)",
+      "proposed_hold": "senza scarica",
+      "proposed_grid": "rete {kwh} kWh",
+      "proposed_tip": "Proposto: {range} · circa {cost} in più",
+      "proposed_full": "piena verso le {time}"
     },
     "indicators": {
       "title": "Indicatori del piano",
@@ -521,7 +526,8 @@
       "wait_day": "attendere: raggiunta {day} senza cambiare nulla",
       "wait_none": "attendere: sole insufficiente questa settimana",
       "variant_grid": "Carica completa prevista per {due}. Per raggiungerla {day}: {range} (circa {cost} in più). Da impostare nell'app della batteria.",
-      "variant_grid_late": "Carica completa in ritardo. Per raggiungerla {day}: {range} (circa {cost} in più). Da impostare nell'app della batteria."
+      "variant_grid_late": "Carica completa in ritardo. Per raggiungerla {day}: {range} (circa {cost} in più). Da impostare nell'app della batteria.",
+      "set_short": "da impostare nell'app della batteria"
     }
   },
   "sky": {
@@ -1889,7 +1895,17 @@
     },
     "trend": "Differenza con la previsione alla lettura",
     "expected_label": "Previsto dal piano a quest'ora",
-    "trend_early": "troppo presto"
+    "trend_early": "troppo presto",
+    "full_charge": {
+      "eyebrow": "Carica completa",
+      "eyebrow_late": "Carica completa, in ritardo",
+      "grid": "Stanotte: {range}",
+      "hold": "Domani: {range}",
+      "cost": "circa {cost} in più",
+      "full_at": "piena domani verso le {time}",
+      "set": "Da impostare nell'app della batteria.",
+      "options": "Vedi le opzioni"
+    }
   },
   "home_summary": {
     "loading": "Lettura della casa…",

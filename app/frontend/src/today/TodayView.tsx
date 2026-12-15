@@ -13,6 +13,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { hourOfDay, minuteOfDay } from "../i18n/homeTime";
 import { clock, kwh, percent, time } from "../plan/format";
 import { RUN_EVENT } from "../plan/planView";
+import { FullChargeCard, tonight } from "../plan/fullCharge";
 import { IndicatorsCard } from "../plan/InsightCards";
 import { TrendMark } from "../plan/SummaryCards";
 import { DEFAULT_LAYOUT } from "../plan/layout";
@@ -156,6 +157,7 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
   const hasSun = view.solar !== false;
   const skyNow = view.weather.sky?.now ?? null; // temps de l'heure en cours (issue 454)
   const hasNow = hasNowTiles(view.now ?? null);
+  const charge = tonight(view.full_charge, view.day);
 
   return (
     <div className="today">
@@ -169,9 +171,17 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
       <ProvisionalNote view={view} />
       {/* Côte à côte quand la largeur le permet ; sans mesures du moment, la prochaine action
           prend toute la largeur. */}
-      <div className={hasNow ? "today-row today-row-split" : "today-row"}>
+      <div className={hasNow || charge ? "today-row today-row-split" : "today-row"}>
         <NextActionCard view={view} onChanged={() => setAttempt((count) => count + 1)} onNavigate={onNavigate} />
-        <NowCard now={view.now ?? null} />
+        {/* Charge complète à préparer ce soir (issue 462) : sous les mesures du moment. */}
+        {charge && view.full_charge ? (
+          <div className="today-stack">
+            <NowCard now={view.now ?? null} />
+            <FullChargeCard advice={view.full_charge} option={charge} onNavigate={onNavigate} />
+          </div>
+        ) : (
+          <NowCard now={view.now ?? null} />
+        )}
       </div>
       {/* Appareils demandés que le calcul n'a pas placés : sans bloc ni prochaine action. */}
       {unplaced.length > 0 && (
