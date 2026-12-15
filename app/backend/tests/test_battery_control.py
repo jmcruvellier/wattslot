@@ -22,7 +22,14 @@ from wattslot.storage.database import open_database
 SCRIPT = "script.batterie_charge_complete"
 DAY = date(2026, 12, 16)
 GRID = FullChargeOption(
-    kind="grid", day=DAY, from_hour=4, to_hour=6, cost_eur=-0.08, full_hour=6, energy_kwh=4.5
+    kind="grid",
+    day=DAY,
+    from_hour=4,
+    to_hour=6,
+    cost_eur=-0.08,
+    full_hour=6,
+    energy_kwh=4.5,
+    power_w=1500,
 )
 
 
@@ -59,6 +66,7 @@ def test_the_script_runs_at_the_start_then_at_the_end(database: sqlite3.Connecti
             "end": "06:00",
             "target_percent": 100,
             "energy_kwh": 4.5,
+            "power_w": 1500,
         },
         {"action": "end"},
     ]

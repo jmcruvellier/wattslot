@@ -1314,7 +1314,9 @@
       "confirm": "nach meiner Zustimmung",
       "auto": "automatisch",
       "when_hint": "Nach Ihrer Zustimmung: „Planen“ auf der Karte Heute. Automatisch: WattSlot plant die günstigste Option von morgen selbst, ohne zu fragen; Sie können sie jederzeit abbrechen."
-    }
+    },
+    "full_charge_grid_power": "Leistung der Ladung aus dem Netz",
+    "full_charge_grid_power_hint": "Leer gelassen: die maximale Ladeleistung. Mit einer niedrigeren Leistung dauert die Ladung länger, weiterhin in den günstigsten Stunden vor Beginn des aktiven Zeitraums. Das Skript der Batterie erhält sie (power_w)."
   },
   "objective": {
     "title": "Ziel der Berechnung",

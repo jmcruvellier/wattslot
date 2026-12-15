@@ -287,6 +287,19 @@ export default function BatteryEditor({ battery, capacityKwh, own = false, three
           <Hint text={t("battery.full_charge_grid_hint")} />
         </p>
       )}
+      {/* Puissance de cette charge (W) : la charge maximale est une capacité de la batterie, pas
+          la charge voulue ; vide, c'est elle qui sert. */}
+      {settings.full_charge_every_days !== null && settings.full_charge_from_grid === true && (
+        <p>
+          <Power
+            label={t("battery.full_charge_grid_power")}
+            value={settings.full_charge_grid_power_w ?? null}
+            automatic={settings.charge_max_w ?? automatic}
+            onChange={(full_charge_grid_power_w) => set({ full_charge_grid_power_w })}
+          />
+          <Hint text={t("battery.full_charge_grid_power_hint")} />
+        </p>
+      )}
       {settings.full_charge_every_days !== null && (
         <ControlScript
           value={settings.full_charge_script ?? null}

@@ -62,6 +62,7 @@ class FullChargeOption(BaseModel):
     full_hour: int | None = None  # fin de la première heure où elle est pleine
     end_percent: float | None = None  # batterie en fin de journée avec l'option
     energy_kwh: float | None = None  # charge réseau : énergie stockée
+    power_w: float | None = None  # charge réseau : puissance de charge, tirée du réseau
 
 
 class FullChargeAdvice(BaseModel):
@@ -243,6 +244,10 @@ def _grid(data: PlanningInput, base: Result, run: Solve) -> FullChargeOption | N
     model = from_input(data).battery
     low, capacity = model.active_from, data.battery.capacity_kwh
     power, efficiency = model.charge_max_kw, model.charge_efficiency
+    # Puissance choisie pour cette charge, jamais au-delà de la charge maximale.
+    chosen = data.battery.full_charge_grid_power_w
+    if chosen:
+        power = min(power, chosen / 1000)
     if low <= 0 or power <= 0 or efficiency <= 0:
         return None
     room = capacity - data.battery.stored_kwh
@@ -280,6 +285,7 @@ def _grid(data: PlanningInput, base: Result, run: Solve) -> FullChargeOption | N
         full_hour=max(full_hour(result, capacity) or end, end),
         energy_kwh=round(energy, 1),
         end_percent=end_percent(result, capacity),
+        power_w=round(power * 1000),
     )
 
 

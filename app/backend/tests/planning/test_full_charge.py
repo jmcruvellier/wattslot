@@ -283,3 +283,20 @@ def test_a_programmed_range_without_discharge_raises_the_floor() -> None:
     data = day(1.0, 0.5)
     option = FullChargeOption(kind="hold", day=data.day, from_hour=6, to_hour=13)
     assert with_programmed(data, option).battery.floor_ranges[-1] == (6, 13, 100.0)
+
+
+def test_the_grid_charge_uses_the_chosen_power() -> None:
+    """Puissance choisie pour la charge réseau, plus basse que la charge maximale : plus d'heures
+    de nuit pour la même énergie ; au-delà de la charge maximale, celle-ci reste la limite."""
+    data = from_grid(day(0.2, 0.12))
+    fast = search(planned(data), data.day, TODAY).options[0]
+    maximum = from_input(data).battery.charge_max_kw * 1000
+    slow_data = replace(data, battery=replace(data.battery, full_charge_grid_power_w=maximum / 2))
+    slow = search(planned(slow_data), data.day, TODAY).options[0]
+    assert fast.kind == slow.kind == "grid"
+    assert fast.power_w == round(maximum) and slow.power_w == round(maximum / 2)
+    assert fast.from_hour is not None and fast.to_hour is not None
+    assert slow.from_hour is not None and slow.to_hour is not None
+    assert slow.to_hour - slow.from_hour > fast.to_hour - fast.from_hour
+    above = replace(data, battery=replace(data.battery, full_charge_grid_power_w=maximum * 4))
+    assert search(planned(above), data.day, TODAY).options[0].power_w == round(maximum)

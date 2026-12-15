@@ -107,6 +107,8 @@ def start_variables(option: FullChargeOption) -> dict[str, Any]:
     }
     if option.kind == "grid" and option.energy_kwh is not None:
         variables["energy_kwh"] = option.energy_kwh
+    if option.kind == "grid" and option.power_w is not None:
+        variables["power_w"] = option.power_w  # puissance choisie pour la charge réseau
     return variables
 
 

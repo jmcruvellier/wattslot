@@ -179,6 +179,7 @@ def test_route_gives_the_full_charge_advice(tmp_path: Path) -> None:
         "full_hour": 14,
         "end_percent": 62.0,
         "energy_kwh": None,
+        "power_w": None,
     }
     advice = {
         "due": (day + timedelta(days=1)).isoformat(),

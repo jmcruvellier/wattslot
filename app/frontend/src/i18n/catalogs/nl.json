@@ -1314,7 +1314,9 @@
       "confirm": "na mijn akkoord",
       "auto": "automatisch",
       "when_hint": "Na uw akkoord: „Plannen” op de kaart Vandaag. Automatisch: WattSlot plant zelf de goedkoopste optie van morgen, zonder te vragen; u kunt die altijd annuleren."
-    }
+    },
+    "full_charge_grid_power": "Vermogen van de lading uit het net",
+    "full_charge_grid_power_hint": "Leeg gelaten: het maximale laadvermogen. Met een lager vermogen duurt het laden langer, nog steeds in de goedkoopste uren voor het actieve bereik opent. Het script van de batterij ontvangt het (power_w)."
   },
   "objective": {
     "title": "Doel van de berekening",
