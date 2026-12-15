@@ -141,6 +141,8 @@ function useControl(): [Control | null, () => void] {
   return [control, useCallback(() => setAttempt((count) => count + 1), [])];
 }
 
+const NOON_MIN = 12 * 60;
+
 const same = (a: FullChargeOption, b: FullChargeOption) => a.kind === b.kind && a.day === b.day;
 
 /** Carte d'Aujourd'hui : l'option de demain à régler dès ce soir, avec son coût et l'heure où la
@@ -163,11 +165,20 @@ export function FullChargeCard({
   const [control, reload] = useControl();
   const [error, setError] = useState<string | null>(null);
   const programmed = control?.programmed && same(control.programmed.option, option) ? control.programmed : null;
+  // Charge réseau du lendemain vue avant midi (après minuit) : c'est la nuit prochaine, pas
+  // « cette nuit » (constaté le 16/12/2026) ; le soir, et pour celle du jour, « cette nuit ».
+  const nextNight = option.kind === "grid" && today !== undefined && !sameDay && minuteOfDay() < NOON_MIN;
+  const titleKey =
+    option.kind === "grid"
+      ? nextNight
+        ? "today.full_charge.grid_next"
+        : "today.full_charge.grid"
+      : sameDay
+        ? "today.full_charge.hold_today"
+        : "today.full_charge.hold";
   const title = programmed
     ? t(control?.auto ? "today.full_charge.programmed_auto" : "today.full_charge.programmed", { range })
-    : t(option.kind === "grid" ? "today.full_charge.grid" : sameDay ? "today.full_charge.hold_today" : "today.full_charge.hold", {
-        range,
-      });
+    : t(titleKey, { range });
   const full =
     option.full_hour != null
       ? t(sameDay ? "today.full_charge.full_at_today" : "today.full_charge.full_at", { time: wholeHour(option.full_hour, language) })

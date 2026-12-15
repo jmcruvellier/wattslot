@@ -1957,7 +1957,8 @@
       },
       "programmed_auto": "Automatisch gepland: {range}",
       "hold_today": "Vandaag: {range}",
-      "full_at_today": "vol rond {time}"
+      "full_at_today": "vol rond {time}",
+      "grid_next": "Komende nacht: {range}"
     }
   },
   "home_summary": {

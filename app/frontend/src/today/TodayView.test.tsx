@@ -587,6 +587,7 @@ describe("TodayView", () => {
   });
 
   it("prévient dès ce soir de la charge réseau proposée pour demain, et ouvre les options (issue 462)", async () => {
+    vi.setSystemTime(new Date("2026-10-17T20:00:00")); // le soir : « cette nuit »
     mockApi({
       ...TODAY,
       now: NOW,
@@ -619,6 +620,21 @@ describe("TodayView", () => {
     expect(window.localStorage.getItem(TAB_KEY)).toBe("week");
   });
 
+  it("après minuit, la charge réseau du lendemain est pour la nuit prochaine (16/12/2026)", async () => {
+    vi.setSystemTime(new Date("2026-10-17T00:30:00"));
+    const nextOption = { kind: "grid" as const, day: "2026-10-18", from_hour: 1, to_hour: 6, cost_eur: 0, max_percent: 100, full_hour: 6, energy_kwh: 4.5 };
+    mockApi({
+      ...TODAY,
+      now: NOW,
+      next_action: ACTION,
+      full_charge: { due: "2026-10-17", status: "variant", day: null, late: true, options: [nextOption] },
+    });
+    renderView();
+
+    const card = await screen.findByRole("region", { name: "La nuit prochaine : charge réseau de 1h à 6h" });
+    expect(card.textContent?.replace(/\s/g, " ")).toContain("pleine demain vers 6h");
+  });
+
   it("passé minuit, la charge réseau de la nuit reste sur la carte et la frise (16/12/2026)", async () => {
     vi.setSystemTime(new Date("2026-10-17T00:30:00"));
     const tonightOption = { kind: "grid" as const, day: "2026-10-17", from_hour: 1, to_hour: 6, cost_eur: -0.07, max_percent: 100, full_hour: 6, energy_kwh: 4.5 };
@@ -636,6 +652,7 @@ describe("TodayView", () => {
   });
 
   it("avec un script de la batterie : programmer l'option, puis l'annuler (issue 462, lot 5)", async () => {
+    vi.setSystemTime(new Date("2026-10-17T20:00:00")); // le soir : « cette nuit »
     control = { script: "script.batterie_charge_complete", programmed: null };
     mockApi({
       ...TODAY,
