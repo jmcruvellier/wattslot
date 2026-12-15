@@ -192,6 +192,10 @@
     rdfs:range xsd:boolean ;
     rdfs:label "proposer une charge complète depuis le réseau"@fr, "suggest a full charge from the grid"@en ;
     rdfs:comment "Charge complète hors de portée du soleil : WattSlot propose une charge depuis le réseau, aux heures les moins chères."@fr .
+<#fullChargeScript> a owl:DatatypeProperty ; rdfs:domain <#BatterySettings> ;
+    rdfs:range xsd:string ;
+    rdfs:label "script qui applique une charge complète programmée"@fr, "script applying a scheduled full charge"@en ;
+    rdfs:comment "Script de Home Assistant lancé au début et à la fin d'une option de charge complète programmée (variable action : grid_charge, hold ou end)."@fr .
 
 # --- Durée de fonctionnement à placer (phase 3, lot 3.4) ------------------------------------------
 

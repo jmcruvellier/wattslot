@@ -1294,7 +1294,16 @@
     "all_phases": "La batería compensa el total de las tres fases",
     "all_phases_hint": "Márquelo si sigue un contador trifásico. Si no, solo compensa su fase: la planificación la hace cargar entonces solo con el excedente de esa fase y cubrir solo su déficit, en cuanto se mide el consumo de cada fase (sensores por fase de la conexión a la red).",
     "full_charge_grid": "Proponer una carga desde la red cuando el sol no basta",
-    "full_charge_grid_hint": "Solo si su batería puede cargarse desde la red. WattSlot propone la carga en las horas más baratas de la noche, antes de que empiece el rango activo; usted elige."
+    "full_charge_grid_hint": "Solo si su batería puede cargarse desde la red. WattSlot propone la carga en las horas más baratas de la noche, antes de que empiece el rango activo; usted elige.",
+    "control": {
+      "script": "Aplicar las opciones con el script",
+      "hint": "Experimental. Con un script de Home Assistant, «Programar» en la tarjeta Hoy hace que WattSlot lance el script al inicio de la opción (variable action: grid_charge o hold, con start, end, energy_kwh y target_percent) y luego al final (action: end). El script ajusta la batería.",
+      "test": "Probar el script (solo el final)",
+      "testing": "Probando…",
+      "tested": "Script lanzado con action: end.",
+      "save_first": "Guarde primero el script.",
+      "test_failed": "No se pudo lanzar el script: compruébelo en Home Assistant."
+    }
   },
   "objective": {
     "title": "Objetivo del cálculo",
@@ -1920,7 +1929,19 @@
       "hold": "Mañana: {range}",
       "full_at": "llena mañana hacia las {time}",
       "set": "A ajustar en la aplicación de la batería.",
-      "options": "Ver las opciones"
+      "options": "Ver las opciones",
+      "programmed": "Programada: {range}",
+      "calls": "script lanzado a las {start}, luego a las {end} para terminar",
+      "running": "en curso, termina a las {end}",
+      "program": "Programar",
+      "cancel": "Cancelar",
+      "error": {
+        "no_script": "Ningún script de la batería: elíjalo en Mi casa.",
+        "no_option": "Esta opción ya no se propone.",
+        "passed": "La hora de esta opción ha pasado.",
+        "not_connected": "Home Assistant no está conectado.",
+        "failed": "La solicitud ha fallado."
+      }
     }
   },
   "home_summary": {

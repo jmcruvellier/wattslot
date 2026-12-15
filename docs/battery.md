@@ -33,6 +33,49 @@ The plan cannot always reach 100 % before the full charge is due: with too littl
 
 The search starts tomorrow, tries the sunniest days first and keeps, for each option, the cheapest day. The cost is the difference of that day's plan with and without the option; for a grid charge, it includes the price of the night hours. When the full charge is already overdue, the search covers the whole week and keeps the earliest day. The plan shown stays the one of your battery as it is set.
 
+### Applying an option with a script (experimental)
+
+WattSlot does not talk to your battery directly: each integration exposes its own entities. Under **My home › Battery › Advanced**, **Apply the options with the script** takes a Home Assistant script that sets your battery. The **Full charge** card of **Today** then shows **Schedule**: WattSlot runs the script when the option starts, then when it ends.
+
+| Variable | At the start | At the end |
+|---|---|---|
+| `action` | `grid_charge` or `hold` (no discharge) | `end` |
+| `start`, `end` | the option's hours, such as `"04:00"` and `"06:00"` | |
+| `energy_kwh` | grid charge: energy to store | |
+| `target_percent` | `100` | |
+
+`end` puts the battery back in its usual mode. **Cancel** before the start runs nothing; during the option, it runs `end` at once. An option whose end has passed while WattSlot was stopped is not started late. **Try the script (end only)** runs `action: end` with `test: true`. The calls need Home Assistant to be connected; the card shows **Scheduled** with the hours of the calls.
+
+An example to adapt to your battery's entities:
+
+```yaml
+alias: Battery full charge
+mode: queued
+fields:
+  action: {}
+  energy_kwh: {}
+sequence:
+  - choose:
+      - conditions: "{{ action == 'grid_charge' }}"
+        sequence:
+          - action: select.select_option
+            target: {entity_id: select.my_battery_mode}
+            data: {option: Force charge}
+      - conditions: "{{ action == 'hold' }}"
+        sequence:
+          - action: number.set_value
+            target: {entity_id: number.my_battery_discharge_limit}
+            data: {value: 0}
+      - conditions: "{{ action == 'end' }}"
+        sequence:
+          - action: select.select_option
+            target: {entity_id: select.my_battery_mode}
+            data: {option: Self-consumption}
+          - action: number.set_value
+            target: {entity_id: number.my_battery_discharge_limit}
+            data: {value: 100}
+```
+
 ## Several batteries
 
 The settings above apply to all your batteries. When the home has several, the **Battery** sheet lists each one under **Settings per battery**: **Give this battery its own settings** opens the same settings for that battery alone; **Go back to the home's settings** removes them.

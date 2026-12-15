@@ -1294,7 +1294,16 @@
     "all_phases": "De batterij compenseert het totaal van de drie fasen",
     "all_phases_hint": "Vink aan als ze een driefasige meter volgt. Anders compenseert ze alleen haar eigen fase: de planning laat ze dan alleen laden op het overschot van die fase en alleen het tekort ervan dekken, zodra het verbruik van elke fase gemeten wordt (fasesensoren van de netaansluiting).",
     "full_charge_grid": "Een lading uit het net voorstellen als de zon niet volstaat",
-    "full_charge_grid_hint": "Alleen als uw batterij uit het net kan laden. WattSlot stelt de lading voor op de goedkoopste nachturen, voor het actieve bereik begint; u kiest."
+    "full_charge_grid_hint": "Alleen als uw batterij uit het net kan laden. WattSlot stelt de lading voor op de goedkoopste nachturen, voor het actieve bereik begint; u kiest.",
+    "control": {
+      "script": "Opties toepassen met het script",
+      "hint": "Experimenteel. Met een Home Assistant-script laat „Plannen” op de kaart Vandaag WattSlot het script starten aan het begin van de optie (variabele action: grid_charge of hold, met start, end, energy_kwh en target_percent), en aan het einde (action: end). Het script stelt de batterij in.",
+      "test": "Script testen (alleen einde)",
+      "testing": "Testen…",
+      "tested": "Script gestart met action: end.",
+      "save_first": "Sla eerst het script op.",
+      "test_failed": "Het script kon niet worden gestart: controleer het in Home Assistant."
+    }
   },
   "objective": {
     "title": "Doel van de berekening",
@@ -1920,7 +1929,19 @@
       "hold": "Morgen: {range}",
       "full_at": "morgen vol rond {time}",
       "set": "In te stellen in de app van de batterij.",
-      "options": "Opties bekijken"
+      "options": "Opties bekijken",
+      "programmed": "Gepland: {range}",
+      "calls": "script gestart om {start}, daarna om {end} om te eindigen",
+      "running": "bezig, einde om {end}",
+      "program": "Plannen",
+      "cancel": "Annuleren",
+      "error": {
+        "no_script": "Geen script van de batterij: kies het onder Mijn huis.",
+        "no_option": "Deze optie wordt niet meer voorgesteld.",
+        "passed": "De tijd van deze optie is voorbij.",
+        "not_connected": "Home Assistant is niet verbonden.",
+        "failed": "Het verzoek is mislukt."
+      }
     }
   },
   "home_summary": {

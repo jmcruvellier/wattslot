@@ -2,6 +2,9 @@
 // charge complète périodique. Plusieurs batteries sont vues comme une seule par le calcul ;
 // `own` : les réglages propres à l'une d'elles (BatteriesEditor).
 
+import { useEffect, useState } from "react";
+
+import { ApiError, getJson, postJson } from "../api";
 import Advanced, { Hint } from "../common/Advanced";
 import NumberInput from "../common/NumberInput";
 import { useI18n } from "../i18n/I18nProvider";
@@ -9,6 +12,77 @@ import { wholeHour } from "../plan/format";
 import { C_RATE, DEFAULT_BATTERY, type BatterySettings, type FloorRange } from "./configuration";
 
 const HOURS = Array.from({ length: 25 }, (_, hour) => hour);
+const SCRIPT = /^script\.[a-z0-9_]+$/;
+
+/** Scripts de HA, proposés pour le pilotage (lus avec les services de notification). */
+function useScripts(): string[] {
+  const [scripts, setScripts] = useState<string[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    getJson<{ notify_services?: { id: string }[] }>("api/settings/choices", controller.signal)
+      .then((found) => setScripts((found.notify_services ?? []).map((c) => c.id).filter((id) => id.startsWith("script."))))
+      .catch(() => undefined); // sans la liste, la saisie reste possible
+    return () => controller.abort();
+  }, []);
+  return scripts;
+}
+
+/** Script qui applique une option de charge complète programmée (issue 462, lot 5) : choisi dans
+ * la liste des scripts de HA, avec un essai qui lance seulement la fin (`action: end`). */
+function ControlScript({ value, onChange }: { value: string | null; onChange: (value: string | null) => void }) {
+  const { t } = useI18n();
+  const scripts = useScripts();
+  const [text, setText] = useState(value ?? "");
+  const [test, setTest] = useState<string | null>(null);
+  const valid = text === "" || SCRIPT.test(text);
+  const onTest = async () => {
+    setTest(t("battery.control.testing"));
+    try {
+      await postJson("api/battery-control/test", {});
+      setTest(t("battery.control.tested"));
+    } catch (error) {
+      const detail = error instanceof ApiError ? error.detail : null;
+      setTest(t(detail === "no_script" ? "battery.control.save_first" : "battery.control.test_failed"));
+    }
+  };
+  return (
+    <>
+    <p>
+      <label>
+        {t("battery.control.script")}{" "}
+        <input
+          list="battery-scripts"
+          size={34}
+          placeholder="script.…"
+          value={text}
+          aria-invalid={!valid}
+          onChange={(event) => {
+            const found = event.target.value.trim();
+            setText(found);
+            if (found === "") onChange(null);
+            else if (SCRIPT.test(found)) onChange(found);
+          }}
+        />
+      </label>
+      <datalist id="battery-scripts">
+        {scripts.map((script) => (
+          <option key={script} value={script} />
+        ))}
+      </datalist>
+      <Hint text={t("battery.control.hint")} />
+    </p>
+    {/* Essai : un réglage à part, avec l'espacement des autres paragraphes de l'éditeur. */}
+    {value && (
+      <p>
+        <button type="button" onClick={() => void onTest()}>
+          {t("battery.control.test")}
+        </button>
+        {test && <span className="settings-note"> {test}</span>}
+      </p>
+    )}
+    </>
+  );
+}
 
 function Power({ label, value, automatic, onChange }: {
   label: string;
@@ -123,7 +197,8 @@ export default function BatteryEditor({ battery, capacityKwh, own = false, three
             battery.active_from_hour !== DEFAULT_BATTERY.active_from_hour ||
             battery.active_to_hour !== DEFAULT_BATTERY.active_to_hour ||
             battery.full_charge_every_days !== DEFAULT_BATTERY.full_charge_every_days ||
-            battery.full_charge_from_grid === true)
+            battery.full_charge_from_grid === true ||
+            Boolean(battery.full_charge_script))
         }
       >
       <ul aria-label={t("battery.floor_ranges")}>
@@ -202,6 +277,12 @@ export default function BatteryEditor({ battery, capacityKwh, own = false, three
           </label>
           <Hint text={t("battery.full_charge_grid_hint")} />
         </p>
+      )}
+      {settings.full_charge_every_days !== null && (
+        <ControlScript
+          value={settings.full_charge_script ?? null}
+          onChange={(full_charge_script) => set({ full_charge_script })}
+        />
       )}
       </Advanced>
       {battery !== null && (

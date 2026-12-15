@@ -50,6 +50,8 @@ from wattslot.assistant import open_webui
 from wattslot.assistant import prompts as assistant_prompts
 from wattslot.assistant import server as assistant_server
 from wattslot.assistant.tools import problem_text
+from wattslot.battery_control import ControlLoop
+from wattslot.battery_control import router as battery_control_routes
 from wattslot.corrections import CorrectionStore
 from wattslot.detection import (
     DeviceKind,
@@ -622,6 +624,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         if reminder_loop:
             reminder_loop.start()
+        # Script de la batterie (issue 462, lot 5) : début et fin d'une option programmée.
+        control_loop = (
+            ControlLoop(client, database, lambda: raw.zone) if client is not None else None
+        )
+        if control_loop:
+            control_loop.start()
         # Processeur et mémoire relevés toutes les minutes (État de l'application).
         resources = ResourceMonitor(settings.data_dir, database)
         resources.start()
@@ -638,6 +646,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             steps: list[tuple[str, Callable[[], Awaitable[object]] | None]] = [
                 ("ressources", resources.stop),
                 ("rappels", reminder_loop.stop if reminder_loop else None),
+                ("script de la batterie", control_loop.stop if control_loop else None),
                 ("capteurs publiés", publisher.stop if publisher else None),
                 ("planification", scheduler.stop if scheduler else None),
                 ("maintenance", maintenance.stop if maintenance else None),
@@ -662,6 +671,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.mcp = mcp_server
     app.include_router(assistant_prompts.router)
     app.include_router(reminders_routes)
+    app.include_router(battery_control_routes)
     app.include_router(published_sensors.router)
     app.include_router(quality_routes)
     app.include_router(choices_routes)

@@ -190,6 +190,7 @@ export interface BatterySettings {
   floor_ranges?: FloorRange[]; // plancher plus haut sur ces plages (lot 3.5)
   all_phases?: boolean; // triphasé : compense le total des trois phases, pas sa seule phase
   full_charge_from_grid?: boolean; // charge complète hors de portée : proposer le réseau (issue 462)
+  full_charge_script?: string | null; // script de HA qui applique une option programmée (lot 5)
 }
 
 export interface FloorRange {
