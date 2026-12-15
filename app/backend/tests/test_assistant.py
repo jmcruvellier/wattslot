@@ -1198,3 +1198,42 @@ def test_the_charge_now_weighs_each_battery(
         {"name": "Grande batterie", "charge": "80\u00a0%"},
         {"name": "Petite batterie", "charge": "40\u00a0%"},
     ]
+
+
+def test_the_sky_of_the_weather_entity_in_words() -> None:
+    """Issue 465 : le temps de l'entité météo de HA, en mots dans la langue, pour « va-t-il
+    pleuvoir demain ? » ; les heures repères pour aujourd'hui et demain ; rien sans entité."""
+    from wattslot.assistant.tools import _sky
+    from wattslot.views.sky import SkyDay, SkyHour
+
+    sky = SkyDay(
+        condition="rainy",
+        temperature_min=8.6,
+        temperature_max=13.8,
+        precipitation=4.2,
+        hours=[SkyHour(hour=6, condition="cloudy", temperature=9.1), SkyHour(hour=15)],
+    )
+    found = _sky(sky, "fr", hourly=True)["sky"]
+    assert found["condition"] == "pluie"
+    assert found["temperature"] == "9 à 14 °C"
+    nbsp = chr(160)  # espace insécable des nombres et unités
+    assert found["precipitation"] == f"4,2{nbsp}mm"
+    assert found["hours"] == {"06:00": f"nuageux, 9{nbsp}°C"}  # heure sans rien : omise
+    assert "hours" not in _sky(sky, "en")["sky"]
+    assert _sky(sky, "en")["sky"]["condition"] == "rain"
+    assert _sky(None, "fr") == {}
+    assert "precipitation" not in _sky(sky.model_copy(update={"precipitation": None}), "fr")["sky"]
+
+
+def test_every_sky_condition_has_words_in_every_language() -> None:
+    from wattslot.planning.explain import catalog
+
+    conditions = [
+        "sunny", "clear-night", "partlycloudy", "cloudy", "fog", "rainy", "pouring", "hail",
+        "snowy", "snowy-rainy", "lightning", "lightning-rainy", "windy", "windy-variant",
+        "exceptional",
+    ]  # fmt: skip
+    for lang in LANGUAGES:
+        texts = catalog(lang)
+        assert all(f"assistant.sky.{code}" in texts for code in conditions), lang
+        assert "{min}" in texts["assistant.sky_range"]

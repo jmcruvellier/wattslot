@@ -229,5 +229,21 @@
   "problem.connection_error.token_refused": "Home Assistant refuse le jeton d'accès : reconnectez l'application (ou vérifiez le jeton dans le fichier .env si la connexion y est réglée).",
   "problem.connection_error.unknown": "La connexion à Home Assistant a échoué.",
   "problem.none": "Rien à signaler : tout fonctionne.",
-  "problem.configuration_issue.battery_not_used": "{device} : réglages de batterie pour un équipement qui n'en est pas une."
+  "problem.configuration_issue.battery_not_used": "{device} : réglages de batterie pour un équipement qui n'en est pas une.",
+  "assistant.sky_range": "{min} à {max} {unit}",
+  "assistant.sky.sunny": "ensoleillé",
+  "assistant.sky.clear-night": "nuit claire",
+  "assistant.sky.partlycloudy": "éclaircies",
+  "assistant.sky.cloudy": "nuageux",
+  "assistant.sky.fog": "brouillard",
+  "assistant.sky.rainy": "pluie",
+  "assistant.sky.pouring": "averses",
+  "assistant.sky.hail": "grêle",
+  "assistant.sky.snowy": "neige",
+  "assistant.sky.snowy-rainy": "pluie et neige",
+  "assistant.sky.lightning": "orage",
+  "assistant.sky.lightning-rainy": "orage et pluie",
+  "assistant.sky.windy": "venteux",
+  "assistant.sky.windy-variant": "venteux et nuageux",
+  "assistant.sky.exceptional": "temps exceptionnel"
 }
