@@ -1752,7 +1752,9 @@ pre {
   cursor: pointer;
 }
 
-.week-devices-cell {
+/* Équipements sur plusieurs lignes : le sélecteur doit primer sur « .week-table td » (nowrap). */
+.week-table .week-devices-cell {
+  min-width: 10rem;
   max-width: 14rem;
   white-space: normal;
 }
