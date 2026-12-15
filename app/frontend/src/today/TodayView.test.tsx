@@ -598,6 +598,8 @@ describe("TodayView", () => {
     const card = await screen.findByRole("region", { name: "Cette nuit : charge réseau de 3h à 6h" });
     expect(card).toHaveTextContent("Charge complète, en retard");
     expect(card.textContent?.replace(/\s/g, " ")).toContain("environ 0,35 € de plus · pleine demain vers 14h");
+    // Troisième carte de la rangée du haut, à côté de la prochaine action et des mesures.
+    expect(card.parentElement).toHaveClass("today-row-three");
     await userEvent.click(within(card).getByRole("button", { name: "Voir les options" }));
     expect(onNavigate).toHaveBeenCalledWith("#/planning");
     expect(window.localStorage.getItem(TAB_KEY)).toBe("week");

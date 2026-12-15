@@ -2705,6 +2705,28 @@ a.ui-setting-row {
   }
 }
 
+/* Prochaine action, mesures du moment et charge complète (issue 462) : trois cartes de même
+   hauteur côte à côte ; la troisième sous les deux autres quand la largeur manque. */
+@media (min-width: 52rem) {
+  .today-row-three {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .today-row-three > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 72rem) {
+  .today-row-three {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .today-row-three > :nth-child(3) {
+    grid-column: auto;
+  }
+}
+
 /* Indicateurs et consommation à gauche, batterie et soleil à droite, l'un sous l'autre. */
 .today-stack {
   display: grid;
@@ -2944,6 +2966,24 @@ a.ui-setting-row {
   text-align: right;
 }
 
+/* Charge complète proposée (issue 462) : dans la couleur et le hachuré de son bloc sur la
+   frise, pour la distinguer du plan tel qu'il est réglé. */
+.agenda-proposed {
+  /* Le texte reste aligné sur les autres lignes : le fond déborde de chaque côté. */
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+  border-radius: 0.25rem;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--proposed) 18%, transparent) 0 0.3rem,
+    transparent 0.3rem 0.6rem
+  );
+}
+
+.agenda-proposed .agenda-title {
+  color: var(--proposed);
+}
+
 .agenda-now {
   margin: 0.35rem 0 0.15rem;
   padding-top: 0.25rem;
@@ -3068,6 +3108,35 @@ button.week-line {
   white-space: nowrap;
 }
 
+/* Charge complète proposée ce jour-là (issue 462) : la batterie avec la proposition, dans la
+   couleur de la charge réseau, et dessous telle qu'elle est réglée. */
+.week-proposed-grid {
+  --proposed: var(--proposed-grid);
+}
+
+.week-proposed-hold {
+  --proposed: var(--proposed-hold);
+}
+
+.week-row-battery-proposed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.week-proposed-levels,
+.week-row-proposed {
+  color: var(--proposed);
+}
+
+.week-proposed-levels {
+  font-weight: 600;
+}
+
+.week-as-set {
+  font-size: 0.8rem;
+}
+
 .week-line > .icon {
   color: var(--text-dim);
 }
@@ -3095,6 +3164,10 @@ button.week-line {
   .week-row-battery {
     grid-column: 2;
     grid-row: 2;
+  }
+
+  .week-row-battery-proposed {
+    align-items: flex-start;
   }
 
   .week-row-devices,

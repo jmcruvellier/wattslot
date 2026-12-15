@@ -60,6 +60,7 @@ class FullChargeOption(BaseModel):
     cost_eur: float | None = None  # en plus ce jour-là
     max_percent: float | None = None  # plus haut de la batterie ce jour-là
     full_hour: int | None = None  # fin de la première heure où elle est pleine
+    end_percent: float | None = None  # batterie en fin de journée avec l'option
     energy_kwh: float | None = None  # charge réseau : énergie stockée
 
 
@@ -104,6 +105,17 @@ def full_hour(result: Result, capacity_kwh: float) -> int | None:
             for hour in sorted(item.soc_kwh):
                 if item.soc_kwh[hour] >= FULL_RATIO * capacity_kwh:
                     return int(hour) + 1
+    return None
+
+
+def end_percent(result: Result, capacity_kwh: float) -> float | None:
+    """État de charge en fin de journée du plan, en % de ``capacity_kwh`` ; None sans batterie."""
+    if capacity_kwh <= 0:
+        return None
+    for item in result.day.items:
+        if isinstance(item, BatteryPlan) and item.soc_kwh:
+            last = item.soc_kwh[max(item.soc_kwh)]
+            return round(float(last) / capacity_kwh * 100, 1)
     return None
 
 
@@ -198,6 +210,7 @@ def _hold(data: PlanningInput, base: Result, run: Solve) -> FullChargeOption | N
         cost_eur=round(_cost(best) - _cost(base), 2),
         max_percent=round(max_percent(best, capacity) or 0.0, 1),
         full_hour=full_hour(best, capacity),
+        end_percent=end_percent(best, capacity),
     )
 
 
@@ -243,6 +256,7 @@ def _grid(data: PlanningInput, base: Result, run: Solve) -> FullChargeOption | N
         # Pleine au plus tôt à la fin de la charge : le calcul la fait partir de minuit.
         full_hour=max(full_hour(result, capacity) or end, end),
         energy_kwh=round(energy, 1),
+        end_percent=end_percent(result, capacity),
     )
 
 

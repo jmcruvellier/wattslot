@@ -4,12 +4,15 @@
 // jusqu'au dernier relevé), la batterie est racontée d'après ses mesures, pas d'après le plan :
 // le plan gardé assemble des calculs horaires qui repartent chacun du niveau mesuré, et son
 // maximum pouvait tomber après le début d'une décharge prévue (constaté le 22/11/2026). Le
-// résumé de la journée donne la plage où le soleil produit le plus.
+// résumé de la journée donne la plage où le soleil produit le plus. Une option de charge
+// complète proposée ce jour-là (issue 462) s'y ajoute à son heure, avec l'heure où la batterie
+// serait pleine ; le reste raconte le plan de la batterie telle qu'elle est réglée.
 
 import { hourOfDay } from "../i18n/homeTime";
 import { cycleLabels } from "./cycleLabel";
 import type { OtherStart } from "./OtherStarts";
-import type { Bar, DayView, TimelineRow } from "./types";
+import { actions } from "./fullCharge";
+import type { Bar, DayView, FullChargeOption, TimelineRow } from "./types";
 
 export type AgendaEntry =
   | {
@@ -30,7 +33,10 @@ export type AgendaEntry =
   | { kind: "runtime"; minute: number; end: number; device: string; mode: string | null }
   // `phase` : les batteries d'une phase (calcul par phase), 0 : celles qui compensent le total.
   | { kind: "battery_charge" | "battery_discharge"; minute: number; end: number; phase?: number | null }
-  | { kind: "battery_max"; minute: number; percent: number };
+  | { kind: "battery_max"; minute: number; percent: number }
+  // Charge complète proposée (pas dans le plan affiché) : l'option, puis la batterie pleine.
+  | { kind: "proposed"; minute: number; end: number; option: FullChargeOption }
+  | { kind: "proposed_full"; minute: number; option: FullChargeOption };
 
 const toMinute = (hour: number) => Math.round(hour * 60);
 // Heure mesurée, au pas de cinq minutes : « 8h25 », pas « 8h23 ».
@@ -152,6 +158,11 @@ export function agenda(view: DayView): AgendaEntry[] {
     );
     entries.push({ kind: "battery_max", minute: after ? after.minute : top.minute, percent: top.percent });
   }
+  for (const option of actions(view.full_charge).filter((one) => one.day === view.day)) {
+    if (option.from_hour == null || option.to_hour == null) continue;
+    entries.push({ kind: "proposed", minute: toMinute(option.from_hour), end: toMinute(option.to_hour), option });
+    if (option.full_hour != null) entries.push({ kind: "proposed_full", minute: toMinute(option.full_hour), option });
+  }
   // À la même heure : les actions à faire d'abord, puis la batterie dans l'ordre de sa journée
   // (début de charge, maximum, relais du soir).
   return entries.sort((a, b) => a.minute - b.minute || ORDER[a.kind] - ORDER[b.kind]);
@@ -163,6 +174,8 @@ const ORDER: Record<AgendaEntry["kind"], number> = {
   battery_charge: 1,
   battery_max: 2,
   battery_discharge: 3,
+  proposed: 1,
+  proposed_full: 2,
 };
 
 /** Explications qu'aucune ligne de l'agenda ne porte (la batterie, un appareil sans créneau). */

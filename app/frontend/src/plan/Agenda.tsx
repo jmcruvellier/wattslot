@@ -12,6 +12,7 @@ import { minuteOfDay } from "../i18n/homeTime";
 import { agenda, type AgendaEntry, firstUpcoming, otherExplanations } from "./agendaEntries";
 import { batteryLabel, deviceLabel } from "./batteryLabel";
 import { clock, duration, hour, kwh, percent } from "./format";
+import { useOptionTexts } from "./fullCharge";
 import OtherStarts from "./OtherStarts";
 import type { DayView } from "./types";
 import Icon from "../ui/Icon";
@@ -39,6 +40,7 @@ function Entry({
   onChanged?: () => void; // Aujourd'hui : les autres départs se choisissent ici
 }) {
   const { language, t } = useI18n();
+  const texts = useOptionTexts();
   const time = <span className="agenda-time">{hour(entry.minute / 60, language)}</span>;
 
   if (entry.kind === "cycle") {
@@ -104,9 +106,22 @@ function Entry({
     case "battery_max":
       title = t("plan.agenda.battery_max", { pct: percent(entry.percent) });
       break;
+    case "proposed":
+      title = t(`plan.full_charge.day_proposed_${entry.option.kind === "grid" ? "grid" : "hold"}`, {
+        to: hour(entry.end / 60, language),
+      });
+      detail = texts(entry.option).cost;
+      break;
+    case "proposed_full":
+      title = t("plan.full_charge.day_full");
+      break;
   }
+  const proposed = entry.kind === "proposed" || entry.kind === "proposed_full";
   return (
-    <li className="agenda-entry agenda-row" data-kind={entry.kind}>
+    <li
+      className={proposed ? `agenda-entry agenda-row agenda-proposed week-proposed-${entry.option.kind}` : "agenda-entry agenda-row"}
+      data-kind={entry.kind}
+    >
       {time}
       <span className="agenda-title">{title}</span>
       {detail && <span className="agenda-detail">{detail}</span>}

@@ -269,6 +269,26 @@ describe("Agenda", () => {
     expect(screen.queryByText("Maintenant")).toBeNull(); // demain : pas de repère
   });
 
+  it("ajoute la charge complète proposée ce jour-là, à son heure, puis la batterie pleine (issue 462)", () => {
+    const option = {
+      kind: "grid" as const,
+      day: TOMORROW.day,
+      from_hour: 4,
+      to_hour: 6,
+      cost_eur: 0,
+      max_percent: 100,
+      full_hour: 6,
+      energy_kwh: 2,
+    };
+    renderAgenda({ ...TOMORROW, full_charge: { due: TOMORROW.day, status: "variant", day: null, options: [option] } });
+    const items = within(screen.getByRole("list", { name: "Agenda de la journée" })).getAllByRole("listitem");
+    expect(items.slice(0, 2).map((item) => item.textContent)).toEqual([
+      "4hCharge réseau proposée jusqu'à 6hsans surcoût",
+      "6hBatterie pleine, 100 % (avec la proposition)",
+    ]);
+    expect(items[0]).toHaveClass("agenda-proposed");
+  });
+
   it("sous Hier, « Pourquoi ce plan » ne redit pas le texte du plan, écrit au présent", () => {
     const view: DayView = {
       ...TODAY,

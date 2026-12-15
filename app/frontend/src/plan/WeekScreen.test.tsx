@@ -195,7 +195,9 @@ describe("vue Semaine", () => {
         due: "2026-10-19",
         status: "variant",
         day: null,
-        options: [{ kind: "hold", day: "2026-10-18", from_hour: 6, to_hour: 13, cost_eur: 0.4, max_percent: 100 }],
+        options: [
+          { kind: "hold", day: "2026-10-18", from_hour: 6, to_hour: 13, cost_eur: 0.4, max_percent: 100, end_percent: 70 },
+        ],
       },
     });
 
@@ -203,7 +205,10 @@ describe("vue Semaine", () => {
     expect(notice).toHaveTextContent(
       "Charge complète due lundi 19. Pour l'atteindre dimanche 18 : pas de décharge de 6h à 13h ce jour-là (environ 0,40 € de plus).",
     );
-    expect(screen.getByText("avec la recommandation : jusqu'à 100 %")).toBeInTheDocument();
+    // La batterie avec la proposition, et dessous telle qu'elle est réglée.
+    expect(screen.getByText("40 → 100 → 70 %")).toBeInTheDocument();
+    expect(screen.getByText("réglée telle quelle : 40 → 98 → 55 %")).toBeInTheDocument();
+    expect(screen.getByText("proposé : pas de décharge de 6h à 13h")).toBeInTheDocument();
   });
 
   it("prévient quand la charge complète est impossible avant son échéance", () => {
@@ -212,7 +217,7 @@ describe("vue Semaine", () => {
     expect(screen.getByRole("list", { name: "Charge complète" })).toHaveTextContent(
       "Charge complète due lundi 19 : pas possible d'ici là avec le soleil prévu, même sans décharge.",
     );
-    expect(screen.queryByText(/avec la recommandation/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/réglée telle quelle/)).not.toBeInTheDocument();
   });
 
   it("en retard, la charge complète se cherche sur la semaine, sans échéance à donner", () => {
@@ -230,6 +235,27 @@ describe("vue Semaine", () => {
     expect(screen.getByRole("list", { name: "Charge complète" })).toHaveTextContent(
       "Charge complète en retard. Pour l'atteindre dimanche 18 : pas de décharge de 6h à 10h ce jour-là",
     );
+  });
+
+  it("dit « sans surcoût » ou l'économie plutôt qu'un coût nul", () => {
+    renderWeek({
+      ...WEEK,
+      full_charge: {
+        due: "2026-10-19",
+        status: "variant",
+        day: null,
+        options: [
+          { kind: "grid", day: "2026-10-18", from_hour: 4, to_hour: 6, cost_eur: -0.12, max_percent: 100, energy_kwh: 2 },
+          { kind: "hold", day: "2026-10-19", from_hour: 6, to_hour: 13, cost_eur: 0.004, max_percent: 100 },
+        ],
+      },
+    });
+
+    const notice = screen.getByRole("list", { name: "Charge complète" });
+    expect(within(notice).getAllByRole("listitem").slice(1).map((item) => item.textContent?.replace(/\s/g, " "))).toEqual([
+      "dimanche 18 : charge réseau de 4h à 6h, environ 0,12 € d'économie",
+      "lundi 19 : pas de décharge de 6h à 13h, sans surcoût",
+    ]);
   });
 
   it("donne les options au choix, charge réseau comprise, puis attendre", () => {
@@ -254,6 +280,7 @@ describe("vue Semaine", () => {
       "lundi 19 : pas de décharge de 6h à 13h, environ 0,40 € de plus",
       "attendre : pas assez de soleil cette semaine",
     ]);
-    expect(screen.getAllByText("avec la recommandation : jusqu'à 100 %")).toHaveLength(2);
+    expect(screen.getAllByText("40 → 100 → 55 %")).toHaveLength(2);
+    expect(screen.getByText("proposé : charge réseau de 2h à 4h")).toBeInTheDocument();
   });
 });
