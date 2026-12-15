@@ -151,6 +151,20 @@ def _alternatives(
     return alternatives, better
 
 
+def _reaches_full(problem: Problem, day: DayPlan) -> bool:
+    """Le plan remplit-il la batterie (seuil de la charge complète) dans la journée ?"""
+    battery = problem.battery
+    if battery.capacity_kwh <= 0:
+        return False
+    return any(
+        kwh >= battery.full_kwh - 1e-3  # niveaux du plan arrondis au Wh
+        for item in day.items
+        if isinstance(item, BatteryPlan)
+        for hour, kwh in item.soc_kwh.items()
+        if hour < 24
+    )
+
+
 def explain(
     problem: Problem,
     day: DayPlan,
@@ -170,6 +184,8 @@ def explain(
     # Avec un calcul prolongé après minuit, les autres départs se comparent sur la journée et
     # le prolongement : le plan retenu aussi.
     base = evaluate(dict(starts)) if problem.overnight and day.indicators else day.indicators
+    # Charge complète atteinte par ce plan : seule raison de dire qu'elle « passe d'abord ».
+    full_first = problem.battery.full_priority and _reaches_full(problem, day)
     items = []
     for item in day.items:
         explanation = Explanation()
@@ -256,7 +272,7 @@ def explain(
                 # 22/11/2026).
                 late = Reason(code="finish_late", params={"hour": task.finish_min // 60})
                 reasons = [late] + [r for r in reasons if r.code != "objective"]
-            elif better and problem.battery.full_priority:
+            elif better and full_first:
                 # Un autre départ coûterait moins : le surplus va d'abord à la charge complète.
                 reasons = [Reason(code="full_charge_first")] + [
                     r for r in reasons if r.code != "objective"
