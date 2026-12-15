@@ -14,6 +14,7 @@ WattSlot does not control your battery: it simulates how it behaves (it charges 
 | **The battery charges and discharges from … to …** | all day | For batteries that only work at some hours |
 | **Aim for a full charge regularly**, at least every N days | off | Lithium batteries recalibrate their charge measure when they reach 100 %: the plan then keeps enough surplus for it, and may skip some pool hours on those days, only when the battery can actually reach 100 % that day |
 | **Suggest a charge from the grid when the sun is not enough** | off | Only if your battery can charge from the grid: see below |
+| **Power of the charge from the grid**, once the box above is ticked | empty: the maximum charge power | The power the grid charge is computed with; a lower power makes it last longer. Never above the maximum charge power |
 
 The capacity comes from Home Assistant when a sensor gives it, otherwise from its sheet in **My home › Devices** (**Sensors, name and type**).
 
@@ -42,6 +43,7 @@ WattSlot does not talk to your battery directly: each integration exposes its ow
 | `action` | `grid_charge` or `hold` (no discharge) | `end` |
 | `start`, `end` | the option's hours, such as `"04:00"` and `"06:00"` | |
 | `energy_kwh` | grid charge: energy to store | |
+| `power_w` | grid charge: its power, the one set in **Power of the charge from the grid** or else the maximum charge power | |
 | `target_percent` | `100` | |
 
 `end` puts the battery back in its usual mode. **Cancel** before the start runs nothing; during the option, it runs `end` at once. An option whose end has passed while WattSlot was stopped is not started late. **Try the script (end only)** runs `action: end` with `test: true`. The calls need Home Assistant to be connected; the card shows **Scheduled** with the hours of the calls.

@@ -1314,7 +1314,9 @@
       "confirm": "after my approval",
       "auto": "automatically",
       "when_hint": "After your approval: “Schedule” on the Today card. Automatically: WattSlot schedules tomorrow's cheapest option itself, without asking; you can always cancel it."
-    }
+    },
+    "full_charge_grid_power": "Power of the charge from the grid",
+    "full_charge_grid_power_hint": "Left empty: the maximum charge power. With a lower power, the charge lasts longer, still in the cheapest hours before the active range opens. The battery script receives it (power_w)."
   },
   "objective": {
     "title": "Planning objective",

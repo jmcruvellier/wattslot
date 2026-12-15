@@ -430,6 +430,11 @@ wattslot:fullChargeFromGrid a owl:DatatypeProperty ;
 	rdfs:domain wattslot:BatterySettings ;
 	rdfs:label "proposer une charge complète depuis le réseau"@fr , "suggest a full charge from the grid"@en ;
 	rdfs:range xsd:boolean .
+wattslot:fullChargeGridPowerW a owl:DatatypeProperty ;
+	rdfs:comment "Puissance choisie pour la charge depuis le réseau proposée par WattSlot ; sans elle, la puissance de charge maximale."@fr ;
+	rdfs:domain wattslot:BatterySettings ;
+	rdfs:label "power of the full charge from the grid (W)"@en , "puissance de la charge complète depuis le réseau (W)"@fr ;
+	rdfs:range xsd:double .
 wattslot:fullChargeScript a owl:DatatypeProperty ;
 	rdfs:comment "Script de Home Assistant lancé au début et à la fin d'une option de charge complète programmée (variable action : grid_charge, hold ou end)."@fr ;
 	rdfs:domain wattslot:BatterySettings ;

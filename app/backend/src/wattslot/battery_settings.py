@@ -62,6 +62,10 @@ class BatterySettings(BaseModel):
     # Charge complète hors de portée du soleil : proposer une charge depuis le réseau (issue 462,
     # lot 2). Seulement si la batterie le permet : WattSlot propose, l'utilisateur choisit.
     full_charge_from_grid: bool = False
+    # Puissance de cette charge depuis le réseau (W), choisie par l'utilisateur : la charge
+    # maximale est une capacité de la batterie, pas la charge voulue. Aucune : la charge
+    # maximale ; jamais au-delà d'elle.
+    full_charge_grid_power_w: float | None = Field(default=None, gt=0)
     # Script de HA qui applique une option de charge complète programmée (issue 462, lot 5) :
     # lancé au début (``action`` : grid_charge ou hold) et à la fin (``end``). Aucun : WattSlot
     # recommande seulement.
@@ -97,6 +101,7 @@ def share_of(house: BatterySettings, fraction: float) -> BatterySettings:
         update={
             "charge_max_w": part(house.charge_max_w),
             "discharge_max_w": part(house.discharge_max_w),
+            "full_charge_grid_power_w": part(house.full_charge_grid_power_w),
         }
     )
 
@@ -149,6 +154,13 @@ def combine(parts: Sequence[tuple[float, BatterySettings]]) -> BatterySettings:
         active_to_hour=max(s.active_to_hour for _, s in parts),
         full_charge_every_days=min(every) if every else None,
         full_charge_from_grid=any(s.full_charge_from_grid for _, s in parts),
+        # Réunies, chaque batterie charge à sa puissance choisie, sinon à sa charge maximale.
+        full_charge_grid_power_w=sum(
+            s.full_charge_grid_power_w or charge
+            for (_, s), (charge, _) in zip(parts, powers, strict=True)
+        )
+        if any(s.full_charge_grid_power_w for _, s in parts)
+        else None,
         full_charge_script=next(
             (s.full_charge_script for _, s in parts if s.full_charge_script), None
         ),
@@ -197,6 +209,7 @@ def to_triples(owner: NamedNode, settings: BatterySettings, own: bool = False) -
     for name, value in (
         ("chargeMaxW", settings.charge_max_w),
         ("dischargeMaxW", settings.discharge_max_w),
+        ("fullChargeGridPowerW", settings.full_charge_grid_power_w),
     ):
         if value is not None:
             triples.append(
@@ -252,7 +265,8 @@ def load(
     for row in graph.select(
         f"""
         PREFIX wattslot: <{vocab_ns}>
-        SELECT ?floor ?from ?to ?charge ?discharge ?full ?all ?grid ?script ?auto WHERE {{
+        SELECT ?floor ?from ?to ?charge ?discharge ?full ?all ?grid ?gridpower ?script ?auto
+        WHERE {{
           GRAPH <{graph_iri}> {{
             <{owner.value}> wattslot:{_link(own)} ?battery .
             ?battery wattslot:floorPercent ?floor ; wattslot:activeFromHour ?from ;
@@ -262,6 +276,7 @@ def load(
             OPTIONAL {{ ?battery wattslot:fullChargeEveryDays ?full }}
             OPTIONAL {{ ?battery wattslot:allPhases ?all }}
             OPTIONAL {{ ?battery wattslot:fullChargeFromGrid ?grid }}
+            OPTIONAL {{ ?battery wattslot:fullChargeGridPowerW ?gridpower }}
             OPTIONAL {{ ?battery wattslot:fullChargeScript ?script }}
             OPTIONAL {{ ?battery wattslot:fullChargeAuto ?auto }}
           }}
@@ -278,6 +293,7 @@ def load(
             floor_ranges=_floor_ranges(graph, graph_iri, owner, vocab_ns, own),
             all_phases=row.get("all") == "true",
             full_charge_from_grid=row.get("grid") == "true",
+            full_charge_grid_power_w=float(row["gridpower"]) if "gridpower" in row else None,
             full_charge_script=row.get("script") or None,
             full_charge_auto=row.get("auto") == "true",
         )

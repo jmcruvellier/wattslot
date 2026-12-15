@@ -410,11 +410,17 @@ describe("réglages de Ma maison", () => {
       name: "Proposer une charge depuis le réseau quand le soleil ne suffit pas",
     });
     expect(grid).not.toBeChecked();
+    expect(within(sheet).queryByLabelText(/^Puissance de la charge depuis le réseau/)).toBeNull();
     await userEvent.click(grid);
+    // Cochée : sa puissance, vide par défaut (la charge maximale en indication).
+    const power = within(sheet).getByLabelText(/^Puissance de la charge depuis le réseau/);
+    expect((power as HTMLInputElement).value).toBe("");
+    await userEvent.type(power, "1200");
     await save(sheet);
 
     await saved();
     expect(sent[0].battery!.full_charge_from_grid).toBe(true);
+    expect(sent[0].battery!.full_charge_grid_power_w).toBe(1200);
   });
 
   it("choisit le script qui applique les options de charge complète (issue 462, lot 5)", async () => {

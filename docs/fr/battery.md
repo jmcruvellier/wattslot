@@ -14,6 +14,7 @@ WattSlot ne pilote pas votre batterie : il simule son comportement (elle charge 
 | **La batterie charge et décharge de … à …** | toute la journée | Pour les batteries qui ne fonctionnent qu'à certaines heures |
 | **Viser régulièrement une charge complète**, au moins tous les N jours | non | Les batteries au lithium recalent leur mesure de charge quand elles atteignent 100 % : le plan garde alors assez de surplus pour cela, et peut sauter quelques heures de piscine ces jours-là, seulement si la batterie peut vraiment atteindre 100 % ce jour-là |
 | **Proposer une charge depuis le réseau quand le soleil ne suffit pas** | non | Seulement si votre batterie peut se charger depuis le réseau : voir plus bas |
+| **Puissance de la charge depuis le réseau**, une fois la case ci-dessus cochée | vide : la puissance de charge maximale | La puissance avec laquelle la charge réseau est calculée ; plus basse, la charge dure plus longtemps. Jamais au-delà de la puissance de charge maximale |
 
 La capacité vient de Home Assistant quand un capteur la donne, sinon de sa fiche dans **Ma maison › Appareils** (**Capteurs, nom et type**).
 
@@ -42,6 +43,7 @@ WattSlot ne parle pas directement à votre batterie : chaque intégration a ses 
 | `action` | `grid_charge` ou `hold` (pas de décharge) | `end` |
 | `start`, `end` | les heures de l'option, comme `"04:00"` et `"06:00"` | |
 | `energy_kwh` | charge réseau : énergie à stocker | |
+| `power_w` | charge réseau : sa puissance, celle réglée dans **Puissance de la charge depuis le réseau** ou sinon la puissance de charge maximale | |
 | `target_percent` | `100` | |
 
 `end` remet la batterie dans son mode habituel. **Annuler** avant le début ne lance rien ; pendant l'option, `end` part tout de suite. Une option dont la fin est passée pendant que WattSlot était arrêté n'est pas lancée en retard. **Essayer le script (fin seulement)** lance `action: end` avec `test: true`. Les appels demandent que Home Assistant soit connecté ; la carte affiche **Programmée** avec les heures des appels.

@@ -1314,7 +1314,9 @@
       "confirm": "tras mi aprobación",
       "auto": "automáticamente",
       "when_hint": "Tras su aprobación: «Programar» en la tarjeta Hoy. Automáticamente: WattSlot programa él mismo la opción más barata de mañana, sin preguntar; siempre puede cancelarla."
-    }
+    },
+    "full_charge_grid_power": "Potencia de la carga desde la red",
+    "full_charge_grid_power_hint": "Vacía: la potencia de carga máxima. Con una potencia menor, la carga dura más, siempre en las horas más baratas antes de que se abra la franja activa. El script de la batería la recibe (power_w)."
   },
   "objective": {
     "title": "Objetivo del cálculo",
