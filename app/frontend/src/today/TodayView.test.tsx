@@ -619,6 +619,22 @@ describe("TodayView", () => {
     expect(window.localStorage.getItem(TAB_KEY)).toBe("week");
   });
 
+  it("passé minuit, la charge réseau de la nuit reste sur la carte et la frise (16/12/2026)", async () => {
+    vi.setSystemTime(new Date("2026-10-17T00:30:00"));
+    const tonightOption = { kind: "grid" as const, day: "2026-10-17", from_hour: 1, to_hour: 6, cost_eur: -0.07, max_percent: 100, full_hour: 6, energy_kwh: 4.5 };
+    mockApi({
+      ...TODAY,
+      now: NOW,
+      next_action: ACTION,
+      full_charge: { due: "2026-10-17", status: "variant", day: null, late: true, options: [tonightOption] },
+    });
+    renderView();
+
+    const card = await screen.findByRole("region", { name: "Cette nuit : charge réseau de 1h à 6h" });
+    expect(card.textContent?.replace(/\s/g, " ")).toContain("pleine vers 6h");
+    expect(screen.getByRole("button", { name: /^Proposé : charge réseau de 1h à 6h/ })).toBeInTheDocument();
+  });
+
   it("avec un script de la batterie : programmer l'option, puis l'annuler (issue 462, lot 5)", async () => {
     control = { script: "script.batterie_charge_complete", programmed: null };
     mockApi({

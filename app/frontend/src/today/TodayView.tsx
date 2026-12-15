@@ -13,7 +13,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { hourOfDay, minuteOfDay } from "../i18n/homeTime";
 import { clock, kwh, percent, time } from "../plan/format";
 import { RUN_EVENT } from "../plan/planView";
-import { FullChargeCard, tonight } from "../plan/fullCharge";
+import { actions, FullChargeCard, tonight } from "../plan/fullCharge";
 import { IndicatorsCard } from "../plan/InsightCards";
 import { TrendMark } from "../plan/SummaryCards";
 import { DEFAULT_LAYOUT } from "../plan/layout";
@@ -198,6 +198,11 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
         hours={view.hours}
         declared={view.declared_launches ?? []}
         programmed={view.full_charge_programmed?.day === view.day ? view.full_charge_programmed : null}
+        // Option de charge complète du jour pas encore finie (la charge réseau de la nuit, passé
+        // minuit) : sur la ligne de la batterie, comme dans Courbes.
+        proposals={actions(view.full_charge).filter(
+          (option) => option.day === view.day && option.to_hour != null && option.to_hour * 60 > minuteOfDay(),
+        )}
       />
       <div className={hasBattery || hasSun ? "today-row today-row-split" : "today-row"}>
         {/* Les indicateurs à leur hauteur, la consommation de la maison dessous : deux blocs de
