@@ -117,7 +117,7 @@ def _alternatives(
     # Cycles à finir avant : celui dont il dépend, et le précédent du même équipement.
     for parent in (by_key.get(task.depends_on or ""), by_name.get(task.follows or "")):
         if parent is not None and parent.name in starts:
-            earliest = max(earliest, starts[parent.name] + parent.slot_min)
+            earliest = max(earliest, parent.end_at(starts[parent.name]))
     children = [
         starts[t.name]
         for t in problem.tasks
@@ -126,9 +126,9 @@ def _alternatives(
     latest_end = min(children) if children else math.inf
     found: list[tuple[float, int, Indicators]] = []
     for start in task.candidates(earliest, chosen=False):
-        if start == starts[task.name] or start + task.slot_min > latest_end:
+        if start == starts[task.name] or task.end_at(start) > latest_end:
             continue
-        if problem.hard_blocks(task.label, start, start + task.slot_min):
+        if problem.hard_blocks(task.label, start, task.end_at(start)):
             continue
         # Heure limite de la demande : pas d'autre départ qui la dépasse quand le plan la
         # tient, ni qui la dépasse davantage quand il est déjà en retard (« Autre départ
@@ -310,19 +310,29 @@ def heater_air(task: Task, start: int) -> Reason | None:
     Aucune sans facteurs d'énergie (chauffe-eau à résistance, température inconnue)."""
     if task.energy_scale is None:
         return None
-    energies = [task.energy_at(s) for s in task.candidates(chosen=False)] or [task.energy_at(start)]
+    starts = task.candidates(chosen=False) or [start]
+    energies = [task.energy_at(s) for s in starts]
     energy = task.energy_at(start)
     low, high = min(energies), max(energies)
     params: dict[str, Any] = {"energy_kwh": round(energy, 1)}
+    # Durée selon la température (issue 464) : celle de ce départ, et celle du départ comparé
+    # (le plus doux, ou le plus froid) avec son heure ; codes « _time ».
+    timed = task.duration_scale is not None
+    suffix = "_time" if timed else ""
+    if timed:
+        params["duration"] = task.slot_at(start)
     if high <= 0 or (high - low) / high < AIR_EVEN:
-        return Reason(code="heater_air_even", params=params)
+        return Reason(code=f"heater_air_even{suffix}", params=params)
     if energy <= low * (1 + AIR_MILD):
-        return Reason(
-            code="heater_air_mild", params=params | {"percent": round((high - energy) / high * 100)}
-        )
-    return Reason(
-        code="heater_air_cold", params=params | {"percent": round((energy - low) / low * 100)}
-    )
+        other = starts[energies.index(high)]
+        params["percent"] = round((high - energy) / high * 100)
+    else:
+        other = starts[energies.index(low)]
+        params["percent"] = round((energy - low) / low * 100)
+    if timed:
+        params |= {"other_duration": task.slot_at(other), "other_at": other}
+    code = "heater_air_mild" if energy <= low * (1 + AIR_MILD) else "heater_air_cold"
+    return Reason(code=f"{code}{suffix}", params=params)
 
 
 # --- Texte -----------------------------------------------------------------------------------
@@ -348,7 +358,19 @@ def _param(name: str, value: Any, lang: str) -> str:
         return _clock(str(value), lang)
     if name == "constraints":
         return labels_in(str(value), lang)
+    if name in ("duration", "other_duration"):
+        return duration_text(int(value), lang)
+    if name == "other_at":
+        return clock(int(value), lang)
     return str(value)
+
+
+def duration_text(minutes: int, lang: str) -> str:
+    """Durée d'un créneau : « 4 h 40 » en français, « 4 h 40 min » ailleurs ; « 3 h » ronde."""
+    hours, rest = divmod(minutes, 60)
+    if rest == 0:
+        return f"{hours} h"
+    return f"{hours} h {rest:02d}" if lang == "fr" else f"{hours} h {rest:02d} min"
 
 
 def clock(minutes: int, lang: str) -> str:

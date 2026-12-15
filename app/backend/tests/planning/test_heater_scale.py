@@ -174,3 +174,86 @@ def test_the_day_of_a_waiting_heater_follows_the_temperature() -> None:
 
     assert same["h"].day == today
     assert colder_today["h"].day == tomorrow
+
+
+# Durée de chauffe selon la température (issue 464).
+
+
+def _durations(night: float, afternoon: float) -> tuple[float, ...]:
+    """Facteurs de durée : ``night`` hors de 13 h à 17 h, ``afternoon`` dedans."""
+    return tuple(afternoon if 13 <= hour % 24 < 17 else night for hour in range(HOURS))
+
+
+def test_the_slot_length_follows_the_start() -> None:
+    from wattslot.planning.problem import from_input
+
+    data = state()
+    scaled = replace(data, heater_duration_scales={data.day: {HEATER: _durations(1.3, 0.8)}})
+    task = next(t for t in from_input(scaled).tasks if t.name == HEATER)
+    base = task.slot_min
+    assert task.slot_at(2 * 60) == round(base * 1.3 / 5) * 5  # la nuit : plus long
+    assert task.slot_at(13 * 60) <= round(base * 0.8 / 5) * 5 + 5  # l'après-midi : plus court
+    assert task.end_at(2 * 60) == 2 * 60 + task.slot_at(2 * 60)
+    assert task.longest_min == task.slot_at(2 * 60)
+    plain = next(t for t in from_input(data).tasks if t.name == HEATER)
+    assert plain.slot_at(2 * 60) == plain.slot_min  # sans facteurs : durée fixe
+
+
+def test_the_planned_slot_has_the_length_of_its_start() -> None:
+    data = state()
+    durations = _durations(1.3, 0.8)
+    scaled = replace(
+        data,
+        heater_duration_scales={data.day: {HEATER: durations}},
+        chosen_starts={HEATER: 13 * 60},
+    )
+    found = slot(planned(scaled), HEATER)
+    plain = slot(planned(replace(data, chosen_starts={HEATER: 13 * 60})), HEATER)
+    assert found.start_min == plain.start_min == 13 * 60
+    assert found.end_min is not None and plain.end_min is not None
+    assert found.end_min < plain.end_min  # plus court dans l'air doux
+    assert found.cycle_min is not None and plain.cycle_min is not None
+    assert found.cycle_min < plain.cycle_min
+
+
+def test_a_finish_before_counts_the_length_of_each_start() -> None:
+    """Terminé avant 12 h : un départ de nuit qui tenait en durée fixe déborde avec la durée
+    du froid, il est signalé en retard."""
+    from wattslot.planning.problem import from_input
+
+    data = state()
+    scaled = replace(data, heater_duration_scales={data.day: {HEATER: _durations(1.5, 1.0)}})
+    task = next(t for t in from_input(scaled).tasks if t.name == HEATER)
+    finish = 6 * 60 + task.slot_min + 10
+    timed = replace(task, finish_min=finish)
+    fixed = replace(task, duration_scale=None, finish_min=finish)
+    assert not fixed.late(6 * 60)
+    assert timed.late(6 * 60)
+
+
+def test_the_plan_says_the_heating_time() -> None:
+    data = state()
+    energy = [1.3] * HOURS
+    for hour in range(13, 17):
+        energy[hour] = 0.9
+    scaled = replace(
+        data,
+        heater_scales={data.day: {HEATER: tuple(energy)}},
+        heater_duration_scales={data.day: {HEATER: _durations(1.3, 0.9)}},
+    )
+    found = slot(planned(scaled), HEATER)
+    assert found.explanation is not None
+    reason = next(r for r in found.explanation.reasons if r.code.startswith("heater_air"))
+    assert reason.code.endswith("_time")
+    assert {"duration", "other_duration", "other_at"} <= set(reason.params)
+    for lang in LANGUAGES:
+        assert "{" not in render(found.explanation, lang)
+    assert " de chauffe à ce départ" in render(found.explanation, "fr")
+
+
+def test_durations_are_written_like_the_screen() -> None:
+    from wattslot.planning.explain import duration_text
+
+    assert duration_text(280, "fr") == "4 h 40"
+    assert duration_text(180, "fr") == "3 h"
+    assert duration_text(285, "en") == "4 h 45 min"

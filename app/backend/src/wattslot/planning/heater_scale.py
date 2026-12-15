@@ -10,10 +10,10 @@ derniers jours, qui font l'énergie médiane du profil. La tâche multiplie son 
 moyenne des facteurs des heures de son créneau (``problem.Task.cycle``).
 
 Température prévue : l'entité météo de HA (issue 454, interpolée), sinon Open-Meteo. Une heure
-sans température garde le facteur 1. La durée du créneau ne change pas encore (lot à part : elle
-touche aux contraintes et aux enchaînements). Le recalage de la prévision sur la sonde viendra
-plus tard. Un chauffe-eau à résistance, ou sans cycles mesurés, n'a pas de facteurs : rien ne
-change pour lui.
+sans température garde le facteur 1. La durée du créneau suit de même (issue 464) : facteurs de
+durée tirés de la pente apprise pour la durée (``Learned.minutes_slope``). Le recalage de la
+prévision sur la sonde viendra plus tard. Un chauffe-eau à résistance, ou sans cycles mesurés,
+n'a pas de facteurs : rien ne change pour lui.
 """
 
 import logging
@@ -96,13 +96,14 @@ async def heater_scales(
     zone: ZoneInfo,
     now: datetime,
     get: heater_learning.Fetch,
-) -> dict[date, dict[str, Scales]]:
-    """Facteurs d'énergie par jour et par nom de chauffe-eau thermodynamique ; vide sans
-    chauffe-eau thermodynamique, ou si la température ou les cycles manquent. Un échec n'empêche
-    jamais le calcul : il se fait alors comme avant."""
+) -> tuple[dict[date, dict[str, Scales]], dict[date, dict[str, Scales]]]:
+    """Facteurs d'énergie, puis de durée (issue 464), par jour et par nom de chauffe-eau
+    thermodynamique ; vides sans chauffe-eau thermodynamique, ou si la température ou les cycles
+    manquent. Un échec n'empêche jamais le calcul : il se fait alors comme avant."""
     if model is None or configuration is None:
-        return {}
+        return {}, {}
     found: dict[date, dict[str, Scales]] = {}
+    durations: dict[date, dict[str, Scales]] = {}
     today = now.astimezone(zone).date()
     for appliance in appliances(model, frozenset({DeviceKind.WATER_HEATER})):
         settings = configuration.of(appliance.key)
@@ -137,4 +138,7 @@ async def heater_scales(
             found.setdefault(day, {})[appliance.name] = day_scales(
                 learned.energy_slope, reference, source, day, zone
             )
-    return found
+            durations.setdefault(day, {})[appliance.name] = day_scales(
+                learned.minutes_slope, reference, source, day, zone
+            )
+    return found, durations
