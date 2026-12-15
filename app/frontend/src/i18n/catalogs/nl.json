@@ -640,6 +640,12 @@
       "own_service": "Apparaat",
       "common_service": "het gemeenschappelijke apparaat",
       "test_of": "Test versturen: {name}",
+      "evening": {
+        "label": "Planning voor morgen de avond ervoor",
+        "help": "Stuurt de aanbeveling voor morgen ook 's avonds, zodat een nachtelijke start niet wordt gemist",
+        "at": "Tijd van de planning voor morgen",
+        "summary": "planning voor morgen vanaf {time}"
+      },
       "cadence": {
         "label": "Frequentie",
         "every_run": "na elke berekening (elk uur, zoals de vorige versie)",

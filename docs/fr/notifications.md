@@ -20,7 +20,7 @@ Si vos notifications passent déjà par un script de Home Assistant, choisissez-
 |---|---|
 | `title` | Le titre de la notification |
 | `message` | Son texte |
-| `kind` | La notification : `recommendation`, `week`, `device_now`, `plan_gap`, `battery_full`, `forecast_drop` ou `resources` |
+| `kind` | La notification : `recommendation`, `recommendation_tomorrow` (plan de demain la veille au soir), `week`, `device_now`, `plan_gap`, `battery_full`, `forecast_drop` ou `resources` |
 
 Le script décide qui reçoit quoi, par exemple d'après `kind`. WattSlot n'attend pas sa fin. Exemple :
 
@@ -42,7 +42,7 @@ script:
 
 | Notification | Quand |
 |---|---|
-| **Recommandation du jour** | Le plan du jour : équipements, batterie, piscine, bilan et avertissements. **Rythme** : seulement quand le plan change (par défaut : ce qu'il y a à faire, comme le départ d'un équipement, une plage de fonctionnement ou un avertissement, pas ses chiffres), à chaque calcul (un plan sans équipement à lancer n'est pas répété tant qu'il ne change pas), ou une fois par jour à partir d'une heure donnée |
+| **Recommandation du jour** | Le plan du jour : équipements, batterie, piscine, bilan et avertissements. **Rythme** : seulement quand le plan change (par défaut : ce qu'il y a à faire, comme le départ d'un équipement, une plage de fonctionnement ou un avertissement, pas ses chiffres), à chaque calcul (un plan sans équipement à lancer n'est pas répété tant qu'il ne change pas), ou une fois par jour à partir d'une heure donnée. **Plan de demain la veille au soir** (désactivé par défaut) : le même message pour demain, envoyé une fois le soir à partir d'une heure donnée (21 h par défaut), pour ne pas rater un départ de nuit. Le plan de demain est recalculé toutes les heures jusqu'à minuit : un départ annoncé le soir peut encore bouger un peu |
 | **Planning de la semaine** | Les appareils prévus pour les jours à venir, une ligne par jour (« Samedi 17 Octobre : Lave-linge 11h–13h »). **Jours et heure d'envoi** : un ou plusieurs jours de la semaine, à partir d'une heure donnée (le dimanche à partir de 18h par défaut) |
 | **« Lancez X maintenant »** | Le cycle prévu d'un équipement va démarrer et il n'est pas encore lancé. Envoyée au dernier calcul automatique avant le départ ; à plus de dix minutes, le message dit l'heure au lieu de « maintenant » |
 | **Écart au plan** | Un cycle prévu n'a pas démarré 30 minutes après son heure, ou la production solaire s'écarte de plus de 25 % de la prévision |

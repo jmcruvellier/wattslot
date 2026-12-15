@@ -27,6 +27,7 @@
   "alternative": "Anderer möglicher Start um {time}: {cost} und {grid} kWh Netzbezug gegenüber diesem Plan.",
   "alternative_same": "Ein Start um {time} wäre bis auf wenige Cent genauso gut.",
   "recommendation.title": "Energieplan des Tages",
+  "recommendation.title_tomorrow": "Energieplan für morgen",
   "recommendation.objective": "Ziel: {objective}.",
   "recommendation.appliances": "Zu startende Geräte:",
   "recommendation.none": "- Kein Gerät einzuplanen.",

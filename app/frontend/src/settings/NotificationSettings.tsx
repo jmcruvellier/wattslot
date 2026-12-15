@@ -42,7 +42,11 @@ export interface Rule {
 export interface RecommendationRule extends Rule {
   cadence: "every_run" | "when_changed" | "daily";
   daily_at: string;
+  // La veille au soir, le plan de demain, à partir de cette heure ; null : pas d'envoi.
+  evening_at?: string | null;
 }
+
+const DEFAULT_EVENING = "21:00";
 
 export interface WeekRule extends Rule {
   weekdays: number[]; // lundi = 0
@@ -158,12 +162,13 @@ export default function NotificationSettingsSection({
     const rule = settings[kind];
     const parts: string[] = [];
     if (kind === "recommendation") {
-      const { cadence, daily_at } = settings.recommendation;
+      const { cadence, daily_at, evening_at } = settings.recommendation;
       parts.push(
         cadence === "daily"
           ? `${t("settings.notification.cadence.daily")} ${t("settings.notification.cadence.at")} ${hhmm(daily_at)}`
           : t(`settings.notification.cadence.${cadence}`),
       );
+      if (evening_at) parts.push(t("settings.notification.evening.summary", { time: hhmm(evening_at) }));
     }
     if (kind === "week") {
       const { weekdays, at } = settings.week;
@@ -296,6 +301,39 @@ export default function NotificationSettingsSection({
                               value={hhmm(settings.recommendation.daily_at)}
                               onChange={(event) =>
                                 event.target.value && setRule("recommendation", { daily_at: event.target.value })
+                              }
+                            />
+                          </label>
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  {kind === "recommendation" && (
+                    <div className="ui-setting-row">
+                      <span>
+                        <label className="ui-row-label" htmlFor="notify-evening">
+                          {t("settings.notification.evening.label")}
+                        </label>
+                        <span className="ui-row-help">{t("settings.notification.evening.help")}</span>
+                      </span>
+                      <span className="settings-actions settings-actions-wrap">
+                        <input
+                          id="notify-evening"
+                          type="checkbox"
+                          checked={Boolean(settings.recommendation.evening_at)}
+                          onChange={(event) =>
+                            setRule("recommendation", { evening_at: event.target.checked ? DEFAULT_EVENING : null })
+                          }
+                        />
+                        {settings.recommendation.evening_at && (
+                          <label className="settings-inline">
+                            {t("settings.notification.cadence.at")}{" "}
+                            <input
+                              type="time"
+                              aria-label={t("settings.notification.evening.at")}
+                              value={hhmm(settings.recommendation.evening_at)}
+                              onChange={(event) =>
+                                event.target.value && setRule("recommendation", { evening_at: event.target.value })
                               }
                             />
                           </label>

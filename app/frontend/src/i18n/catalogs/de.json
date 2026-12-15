@@ -640,6 +640,12 @@
       "own_service": "Gerät",
       "common_service": "das gemeinsame Gerät",
       "test_of": "Test senden: {name}",
+      "evening": {
+        "label": "Plan für morgen am Vorabend",
+        "help": "Sendet die Empfehlung für morgen auch am Abend, damit ein Start in der Nacht nicht verpasst wird",
+        "at": "Uhrzeit des Plans für morgen",
+        "summary": "Plan für morgen ab {time}"
+      },
       "cadence": {
         "label": "Häufigkeit",
         "every_run": "nach jeder Berechnung (stündlich, wie die bisherige Version)",

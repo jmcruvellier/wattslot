@@ -27,6 +27,7 @@
   "alternative": "Autre départ possible à {time} : {cost} et {grid} kWh soutirés par rapport à ce plan.",
   "alternative_same": "Départ à {time} aussi bon, à quelques centimes près.",
   "recommendation.title": "Planning énergétique du jour",
+  "recommendation.title_tomorrow": "Planning énergétique de demain",
   "recommendation.objective": "Objectif : {objective}.",
   "recommendation.appliances": "Équipements à lancer :",
   "recommendation.none": "- Aucun équipement à placer.",

@@ -640,6 +640,12 @@
       "own_service": "Appareil",
       "common_service": "l'appareil commun",
       "test_of": "Envoyer un essai : {name}",
+      "evening": {
+        "label": "Plan de demain la veille au soir",
+        "help": "Envoie aussi la recommandation de demain le soir, pour ne pas rater un départ de nuit",
+        "at": "Heure du plan de demain",
+        "summary": "plan de demain à partir de {time}"
+      },
       "cadence": {
         "label": "Rythme",
         "every_run": "à chaque calcul (chaque heure, comme l'ancienne version)",

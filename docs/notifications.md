@@ -20,7 +20,7 @@ If you already route your notifications through a Home Assistant script, choose 
 |---|---|
 | `title` | The notification's title |
 | `message` | Its text |
-| `kind` | The notification: `recommendation`, `week`, `device_now`, `plan_gap`, `battery_full`, `forecast_drop` or `resources` |
+| `kind` | The notification: `recommendation`, `recommendation_tomorrow` (tomorrow's plan the evening before), `week`, `device_now`, `plan_gap`, `battery_full`, `forecast_drop` or `resources` |
 
 The script decides who receives what, for instance from `kind`. WattSlot does not wait for it to finish. Example:
 
@@ -42,7 +42,7 @@ script:
 
 | Notification | When |
 |---|---|
-| **Today's recommendation** | Today's plan: appliances, battery, pool, balance and warnings. **Frequency**: only when the plan changes (by default: what there is to do, such as an appliance's start, a running period or a warning, not its figures), after each run (a plan with no appliance to start is not repeated until it changes), or once a day from a given hour |
+| **Today's recommendation** | Today's plan: appliances, battery, pool, balance and warnings. **Frequency**: only when the plan changes (by default: what there is to do, such as an appliance's start, a running period or a warning, not its figures), after each run (a plan with no appliance to start is not repeated until it changes), or once a day from a given hour. **Tomorrow's plan the evening before** (off by default): the same message for tomorrow, sent once in the evening from a given hour (9 pm by default), so that a night start is not missed. Tomorrow's plan is recalculated every hour until midnight: a start announced in the evening can still move a little |
 | **This week's plan** | The appliances planned for the coming days, one line per day ("Saturday, October 17: Washing machine 11 AM–1 PM"). **Sending days and hour**: one or more days of the week, from a given hour (Sunday from 6 pm by default) |
 | **“Start X now”** | An appliance's planned cycle is about to start and it has not been started yet. Sent with the last automatic run before the start; more than ten minutes ahead, the message gives the time instead of “now” |
 | **Off plan** | A planned cycle has not started 30 minutes after its time, or solar production is more than 25 % away from the forecast |

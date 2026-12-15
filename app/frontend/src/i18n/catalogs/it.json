@@ -640,6 +640,12 @@
       "own_service": "Dispositivo",
       "common_service": "il dispositivo comune",
       "test_of": "Invia una prova: {name}",
+      "evening": {
+        "label": "Piano di domani la sera prima",
+        "help": "Invia anche la raccomandazione di domani la sera, per non perdere un avvio notturno",
+        "at": "Ora del piano di domani",
+        "summary": "piano di domani dalle {time}"
+      },
       "cadence": {
         "label": "Frequenza",
         "every_run": "dopo ogni calcolo (ogni ora, come la versione precedente)",

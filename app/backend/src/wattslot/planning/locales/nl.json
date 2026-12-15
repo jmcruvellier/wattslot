@@ -27,6 +27,7 @@
   "alternative": "Andere mogelijke start om {time}: {cost} en {grid} kWh afname ten opzichte van dit plan.",
   "alternative_same": "Starten om {time} zou op enkele centen na even goed zijn.",
   "recommendation.title": "Energieplan van de dag",
+  "recommendation.title_tomorrow": "Energieplanning voor morgen",
   "recommendation.objective": "Doel: {objective}.",
   "recommendation.appliances": "Te starten apparaten:",
   "recommendation.none": "- Geen apparaat in te plannen.",
