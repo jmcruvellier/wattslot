@@ -54,6 +54,8 @@ from wattslot.time_constraints import TimeConstraint
 # moins que le délai d'une recommandation non suivie (même délai que les blocs gelés).
 HOLD_AHEAD_MIN = 60
 HOLD_LATE_MIN = UNFOLLOWED_MIN
+# Durée d'un créneau qui suit la température (chauffe-eau thermodynamique, issue 464).
+SLOT_STEP_MIN = 5
 
 
 @dataclass(frozen=True)
@@ -102,19 +104,43 @@ class Task:
     # 47) selon la température prévue ; l'énergie d'un départ est multipliée par la moyenne des
     # facteurs de son créneau. Aucun : énergie fixe.
     energy_scale: tuple[float, ...] | None = None
+    # De même pour la durée (issue 464) : le créneau d'un départ est ``slot_min`` multiplié par
+    # la moyenne des facteurs de ses heures, arrondi à ``SLOT_STEP_MIN`` et borné à
+    # ``slot_max_min``. Aucun : durée fixe.
+    duration_scale: tuple[float, ...] | None = None
+    slot_max_min: int | None = None
+
+    def slot_at(self, start_min: int) -> int:
+        """Durée du créneau d'un départ à ``start_min`` (``duration_scale``)."""
+        if self.duration_scale is None:
+            return self.slot_min
+        factor = mean_scale(self.duration_scale, start_min, start_min + self.slot_min)
+        found = max(SLOT_STEP_MIN, round(self.slot_min * factor / SLOT_STEP_MIN) * SLOT_STEP_MIN)
+        return min(found, self.slot_max_min) if self.slot_max_min else found
+
+    def end_at(self, start_min: int) -> int:
+        """Fin du créneau d'un départ à ``start_min``."""
+        return start_min + self.slot_at(start_min)
+
+    @property
+    def longest_min(self) -> int:
+        """Plus long créneau possible de la journée (prolongement après minuit)."""
+        if self.duration_scale is None:
+            return self.slot_min
+        return max(self.slot_at(hour * 60) for hour in range(24))
 
     def energy_at(self, start_min: int) -> float:
         """Énergie d'un cycle qui démarre à ``start_min`` (``energy_scale``)."""
         if self.energy_scale is None:
             return self.energy_kwh
-        return self.energy_kwh * mean_scale(self.energy_scale, start_min, start_min + self.slot_min)
+        return self.energy_kwh * mean_scale(self.energy_scale, start_min, self.end_at(start_min))
 
     def late_min(self, start_min: int) -> int:
         """Minutes de retard sur l'heure limite de la demande d'un départ à ``start_min``
         (0 : cycle fini à temps, ou pas d'heure limite)."""
         if self.finish_min is None:
             return 0
-        return max(0, start_min + self.slot_min - self.finish_min)
+        return max(0, self.end_at(start_min) - self.finish_min)
 
     def late(self, start_min: int) -> bool:
         """Un départ à ``start_min`` fait finir le cycle après l'heure limite de sa demande."""
@@ -127,12 +153,12 @@ class Task:
 
     def cycle(self, start_min: int) -> PlannedCycle:
         return PlannedCycle(
-            start_min, start_min + self.slot_min, self.energy_at(start_min), self.shape
+            start_min, self.end_at(start_min), self.energy_at(start_min), self.shape
         )
 
     def hourly_kwh(self, start_min: int) -> dict[int, float]:
         """kWh par heure ; un cycle qui déborde a aussi ses heures du lendemain (24, 25…)."""
-        overnight = start_min + self.slot_min > DAY_MIN
+        overnight = self.end_at(start_min) > DAY_MIN
         return planned_hourly(self.cycle(start_min), days=2 if overnight else 1)
 
     def candidates(self, earliest_min: int | None = None, chosen: bool = True) -> list[int]:
@@ -145,18 +171,18 @@ class Task:
         if (
             chosen_min is not None
             and earliest <= chosen_min < DAY_MIN
-            and chosen_min + self.slot_min <= limit
+            and self.end_at(chosen_min) <= limit
         ):
             return [chosen_min]
         # Départ imminent tenu, sauf derrière un cycle encore à placer (il le suit) ;
         # ``chosen=False`` (autres départs de l'explication) : sans en tenir compte.
         if chosen and self.held_min is not None and chosen_min is None and self.depends_on is None:
             held = max(self.held_min, earliest)
-            if held < DAY_MIN and held + self.slot_min <= limit:
+            if held < DAY_MIN and self.end_at(held) <= limit:
                 return [held]
         first_full_hour = math.ceil(earliest / 60) * 60
         starts = [earliest] + [m for m in range(first_full_hour, DAY_MIN, 60) if m != earliest]
-        return [s for s in starts if s < DAY_MIN and s + self.slot_min <= limit]
+        return [s for s in starts if s < DAY_MIN and self.end_at(s) <= limit]
 
 
 @dataclass(frozen=True)
@@ -934,6 +960,8 @@ def from_input(data: PlanningInput, reference: Reference = REFERENCE) -> Problem
                     key=cycle_key(request.name, rank),
                     energy_kwh=energy,
                     energy_scale=data.heater_scales.get(day, {}).get(request.name),
+                    duration_scale=data.heater_duration_scales.get(day, {}).get(request.name),
+                    slot_max_min=reference.cycle_max_hours * 60,
                     cycle_min=cycle_min,
                     slot_min=max(1, min(reference.cycle_max_hours * 60, round(cycle_min))),
                     shape=shape,
@@ -1096,7 +1124,7 @@ def _overnight(
     next_day = data.next_day
     if next_day is None or not next_day.prices_known:
         return None
-    longest = max((task.slot_min for task in tasks), default=0)
+    longest = max((task.longest_min for task in tasks), default=0)
     hours = max(math.ceil(longest / 60), max(tail, default=-1) + 1)
     hours = min(hours, reference.cycle_max_hours, 24)
     if hours <= 0:

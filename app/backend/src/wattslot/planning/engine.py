@@ -271,18 +271,16 @@ def solve(problem: Problem, objective: Goal = Objective.COST, time_limit_s: floa
         for parent in before:
             if parent is not None and task.chosen_min is None:
                 candidates |= {
-                    s + parent.slot_min
+                    parent.end_at(s)
                     for s in parent.candidates()
-                    if s + parent.slot_min >= task.earliest_min
-                    and s + parent.slot_min < 24 * 60
-                    and s + parent.slot_min + task.slot_min <= 24 * 60 + task.overflow_min
+                    if parent.end_at(s) >= task.earliest_min
+                    and parent.end_at(s) < 24 * 60
+                    and task.end_at(parent.end_at(s)) <= 24 * 60 + task.overflow_min
                 }
-        allowed = {
-            s for s in candidates if not problem.hard_blocks(task.label, s, s + task.slot_min)
-        }
+        allowed = {s for s in candidates if not problem.hard_blocks(task.label, s, task.end_at(s))}
         choices[task.name] = {s: var(0, 1, True) for s in sorted(allowed)}
         for s, x in choices[task.name].items():
-            violated = problem.soft_violated(task.label, s, s + task.slot_min)
+            violated = problem.soft_violated(task.label, s, task.end_at(s))
             # Heure limite de la demande : souple, comptée comme une contrainte de plus, et
             # chaque heure de retard autant. Sans ce retard, tous les créneaux trop tardifs se
             # valaient et le moins cher gagnait : « avant 13 h » demandé à 12 h 37 partait à
@@ -297,13 +295,13 @@ def solve(problem: Problem, objective: Goal = Objective.COST, time_limit_s: floa
         if parent is not None:
             h.addConstr(skips[task.name] >= skips[parent.name])  # pas sans la précédente
             start = sum(s * x for s, x in choices[task.name].items())
-            parent_end = sum((s + parent.slot_min) * x for s, x in choices[parent.name].items())
+            parent_end = sum(parent.end_at(s) * x for s, x in choices[parent.name].items())
             h.addConstr(start >= parent_end - 24 * 60 * skips[task.name])
         if task.within_min is not None and (parent is not None or task.after_end_min is not None):
             # Délai maximal après la fin du cycle suivi : le retard (minutes) est pénalisé.
             start = sum(s * x for s, x in choices[task.name].items())
             after_end: Any = (
-                sum((s + parent.slot_min) * x for s, x in choices[parent.name].items())
+                sum(parent.end_at(s) * x for s, x in choices[parent.name].items())
                 if parent is not None
                 else task.after_end_min
             )
@@ -315,9 +313,7 @@ def solve(problem: Problem, objective: Goal = Objective.COST, time_limit_s: floa
             # Un cycle à la fois : celui-ci après la fin du précédent, s'il est placé (un cycle
             # non placé finit à 0) ; non placé lui-même, rien ne le retient.
             start = sum(s * x for s, x in choices[task.name].items())
-            preceding_end = sum(
-                (s + preceding.slot_min) * x for s, x in choices[preceding.name].items()
-            )
+            preceding_end = sum(preceding.end_at(s) * x for s, x in choices[preceding.name].items())
             limit = 24 * 60 + preceding.overflow_min
             h.addConstr(start >= preceding_end - limit * skips[task.name])
 
@@ -851,7 +847,7 @@ def _hhmm(minutes: int) -> str:
 
 def _justification(plan: Plan, parent: Task | None) -> str:
     if parent is not None and parent.name in plan.starts:
-        end = _hhmm(plan.starts[parent.name] + parent.slot_min)
+        end = _hhmm(parent.end_at(plan.starts[parent.name]))
         return f"Démarre après la fin de '{parent.label}' ({end}), le même jour."
     return "Placé par l'optimiseur au meilleur moment de la journée."
 
@@ -865,9 +861,7 @@ def _occurrence(rank: int, uid: str | None) -> dict[str, Any]:
 def _blocked(problem: Problem, task: Task) -> bool:
     """Tâche que ses contraintes dures empêchent de placer alors que le temps le permettait."""
     starts = task.candidates()
-    return bool(starts) and all(
-        problem.hard_blocks(task.label, s, s + task.slot_min) for s in starts
-    )
+    return bool(starts) and all(problem.hard_blocks(task.label, s, task.end_at(s)) for s in starts)
 
 
 def _impossible(problem: Problem, name: str) -> dict[str, Any]:
@@ -938,7 +932,7 @@ def day_plan(problem: Problem, plan: Plan, run: BatteryRun) -> DayPlan:
                 }
             )
             continue
-        end = start + task.slot_min
+        end = task.end_at(start)
         _check_soft(problem, task.label, [(start, end)], warnings)
         if task.finish_min is not None and task.late(start):
             warnings.append(
@@ -953,7 +947,7 @@ def day_plan(problem: Problem, plan: Plan, run: BatteryRun) -> DayPlan:
             )
         parent = by_key.get(task.depends_on or "")
         after_end = (
-            plan.starts[parent.name] + parent.slot_min
+            parent.end_at(plan.starts[parent.name])
             if parent is not None and parent.name in plan.starts
             else task.after_end_min
         )
@@ -982,7 +976,10 @@ def day_plan(problem: Problem, plan: Plan, run: BatteryRun) -> DayPlan:
                 start_min=start,
                 end_min=end,
                 energy_kwh=round(task.energy_at(start), 3),  # selon la température (issue 455)
-                cycle_min=task.cycle_min,
+                # Durée de ce départ (issue 464) : celle du profil, à l'échelle du créneau.
+                cycle_min=round(task.cycle_min * (end - start) / task.slot_min, 1)
+                if task.duration_scale is not None and task.slot_min
+                else task.cycle_min,
                 shape=list(task.shape) if task.shape is not None else None,
                 priority=task.priority,
                 justification=_justification(plan, parent),

@@ -704,7 +704,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     # Météo de HA (issue 454), lue une fois : gardée avec le plan, et température prévue pour
     # l'énergie d'un chauffe-eau thermodynamique selon l'heure de départ (issue 455, lot 3).
     weather_forecast = await read_weather(ctx.client, ctx.settings.weather_entity, zone, now)
-    scales = await heater_scales(
+    scales, durations = await heater_scales(
         ctx.client,
         ctx.model,
         ctx.configuration,
@@ -715,7 +715,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         now,
         open_meteo.fetch,
     )
-    data = replace(data, heater_scales=scales)
+    data = replace(data, heater_scales=scales, heater_duration_scales=durations)
     # Départ choisi pour une demande close depuis (faite, annulée, cochée dans HA) : oublié,
     # il ne vaut pas pour la demande suivante du même appareil.
     open_uids = {t.uid for t in (*data.due_tasks, *data.waiting_tasks) if t.uid}
@@ -931,6 +931,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             ),
             assignments=data.assignments,
             heater_scales=scales,
+            heater_duration_scales=durations,
             chosen_starts=choices.load(ctx.database, tomorrow),
             announced_starts=announced_starts(
                 previous_tomorrow.content

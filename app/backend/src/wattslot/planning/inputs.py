@@ -239,6 +239,10 @@ class PlanningInput:
     # 47 : le jour puis le lendemain), par jour et par nom de tâche (``heater_scale``) ; absent :
     # énergie fixe.
     heater_scales: Mapping[date, Mapping[str, tuple[float, ...]]] = field(default_factory=dict)
+    # De même pour la durée de chauffe (issue 464) : facteur de durée de chaque heure.
+    heater_duration_scales: Mapping[date, Mapping[str, tuple[float, ...]]] = field(
+        default_factory=dict
+    )
     co2: Co2Context = field(default_factory=Co2Context)  # intensité du réseau (lot 3.6)
     history: RecentHistory | None = None
     measured_production_kwh: float | None = None  # production mesurée au relevé
