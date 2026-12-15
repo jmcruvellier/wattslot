@@ -74,13 +74,23 @@ function signed(value: number, unit: string): string {
 }
 
 /** Charge complète recommandée ce jour-là (issue 462) : la plage sans décharge et son coût. */
-function FullChargeNote({ option }: { option: FullChargeOption }) {
+function FullChargeNote({ option, programmed = false }: { option: FullChargeOption; programmed?: boolean }) {
   const { t } = useI18n();
   const { range, cost } = useOptionTexts()(option);
+  // Programmée (lot 5) : appliquée par le script, plus rien à régler à la main.
+  if (programmed) return <p className="plan-tile-note">{t("plan.full_charge.day_note_programmed", { range })}</p>;
   return <p className="plan-tile-note">{t("plan.full_charge.day_note", { range, cost })}</p>;
 }
 
-function DepartureBanner({ departure, fullCharge }: { departure: Departure; fullCharge: FullChargeOption[] }) {
+function DepartureBanner({
+  departure,
+  fullCharge,
+  programmed = null,
+}: {
+  departure: Departure;
+  fullCharge: FullChargeOption[];
+  programmed?: FullChargeOption | null; // option programmée ce jour-là (lot 5)
+}) {
   const { language, t } = useI18n();
   const charge = departure.full_charge;
   const tone = { ok: "ok", reliable: "ok", medium: "medium", large: "bad", approximate: "bad" } as const;
@@ -105,7 +115,8 @@ function DepartureBanner({ departure, fullCharge }: { departure: Departure; full
         : ago.format(-charge.days, "day"),
     ]);
   }
-  if (fullCharge.length > 0) rows.push([t("plan.full_charge.title"), t("plan.full_charge.day_possible")]);
+  if (programmed) rows.push([t("plan.full_charge.title"), t("plan.full_charge.day_programmed")]);
+  else if (fullCharge.length > 0) rows.push([t("plan.full_charge.title"), t("plan.full_charge.day_possible")]);
   return (
     <Tile
       label={t("plan.banner.departure_title")}
@@ -115,9 +126,11 @@ function DepartureBanner({ departure, fullCharge }: { departure: Departure; full
     >
       <Rows rows={rows} />
       {charge?.priority && <p className="plan-tile-note">{t("plan.banner.charge.priority")}</p>}
-      {fullCharge.map((option) => (
-        <FullChargeNote key={option.kind} option={option} />
-      ))}
+      {programmed ? (
+        <FullChargeNote option={programmed} programmed />
+      ) : (
+        fullCharge.map((option) => <FullChargeNote key={option.kind} option={option} />)
+      )}
     </Tile>
   );
 }
@@ -361,6 +374,7 @@ export default function Banners({ view }: { view: DayView }) {
         <DepartureBanner
           departure={view.departure}
           fullCharge={actions(view.full_charge).filter((option) => option.day === view.day)}
+          programmed={view.full_charge_programmed?.day === view.day ? view.full_charge_programmed : null}
         />
       )}
       {view.solar !== false && (

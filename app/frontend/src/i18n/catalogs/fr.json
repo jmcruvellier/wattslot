@@ -368,7 +368,8 @@
       "proposed_hold": "sans décharge",
       "proposed_grid": "réseau {kwh} kWh",
       "proposed_tip": "Proposé : {range} · {cost}",
-      "proposed_full": "pleine vers {time}"
+      "proposed_full": "pleine vers {time}",
+      "programmed_tip": "Programmée : {range} · script lancé à {start}, puis à {end}"
     },
     "indicators": {
       "title": "Indicateurs du plan",
@@ -534,7 +535,13 @@
       "week_proposed": "proposé : {range}",
       "day_proposed_grid": "Charge réseau proposée jusqu'à {to}",
       "day_proposed_hold": "Pas de décharge proposé jusqu'à {to}",
-      "day_full": "Batterie pleine, 100 % (avec la proposition)"
+      "day_full": "Batterie pleine, 100 % (avec la proposition)",
+      "day_programmed_grid": "Charge réseau programmée jusqu'à {to}",
+      "day_programmed_hold": "Pas de décharge programmé jusqu'à {to}",
+      "day_programmed_detail": "par le script",
+      "week_programmed": "programmé : {range}",
+      "day_programmed": "programmée",
+      "day_note_programmed": "Programmée : {range}, appliquée par le script de la batterie."
     }
   },
   "sky": {
@@ -1302,7 +1309,11 @@
       "testing": "Essai…",
       "tested": "Script lancé avec action : end.",
       "save_first": "Enregistrez d'abord le script.",
-      "test_failed": "Le script n'a pas pu être lancé : vérifiez-le dans Home Assistant."
+      "test_failed": "Le script n'a pas pu être lancé : vérifiez-le dans Home Assistant.",
+      "when": "Quand",
+      "confirm": "après mon accord",
+      "auto": "automatiquement",
+      "when_hint": "Après votre accord : « Programmer » sur la carte d'Aujourd'hui. Automatiquement : WattSlot programme lui-même l'option la moins chère de demain, sans rien demander ; vous pouvez toujours l'annuler."
     }
   },
   "objective": {
@@ -1941,7 +1952,8 @@
         "passed": "L'heure de cette option est passée.",
         "not_connected": "Home Assistant n'est pas connecté.",
         "failed": "La demande a échoué."
-      }
+      },
+      "programmed_auto": "Programmée automatiquement : {range}"
     }
   },
   "home_summary": {

@@ -46,6 +46,8 @@ WattSlot ne parle pas directement à votre batterie : chaque intégration a ses 
 
 `end` remet la batterie dans son mode habituel. **Annuler** avant le début ne lance rien ; pendant l'option, `end` part tout de suite. Une option dont la fin est passée pendant que WattSlot était arrêté n'est pas lancée en retard. **Essayer le script (fin seulement)** lance `action: end` avec `test: true`. Les appels demandent que Home Assistant soit connecté ; la carte affiche **Programmée** avec les heures des appels.
 
+**Quand**, une fois le script choisi : **après mon accord** (le bouton **Programmer**) ou **automatiquement** : WattSlot programme alors lui-même l'option la moins chère de demain dès que le plan la propose, et une option que vous annulez n'est pas reprogrammée. Une option programmée compte comme réglée : le plan de son jour l'inclut (la batterie part plus haut après une charge réseau, ou ne décharge pas sur la plage), elle n'est donc plus proposée et la notification ne part pas. Le planning des équipements la montre en bloc plein sur la ligne de la batterie, **La journée** la donne à son heure, et la semaine la signale sur la ligne de son jour.
+
 Un exemple à adapter aux entités de votre batterie :
 
 ```yaml

@@ -191,6 +191,7 @@ export interface BatterySettings {
   all_phases?: boolean; // triphasé : compense le total des trois phases, pas sa seule phase
   full_charge_from_grid?: boolean; // charge complète hors de portée : proposer le réseau (issue 462)
   full_charge_script?: string | null; // script de HA qui applique une option programmée (lot 5)
+  full_charge_auto?: boolean; // avec le script : programmée sans attendre « Programmer »
 }
 
 export interface FloorRange {

@@ -368,7 +368,8 @@
       "proposed_hold": "no discharge",
       "proposed_grid": "grid {kwh} kWh",
       "proposed_tip": "Suggested: {range} · {cost}",
-      "proposed_full": "full around {time}"
+      "proposed_full": "full around {time}",
+      "programmed_tip": "Scheduled: {range} · script run at {start}, then at {end}"
     },
     "indicators": {
       "title": "Plan indicators",
@@ -534,7 +535,13 @@
       "week_proposed": "suggested: {range}",
       "day_proposed_grid": "Suggested grid charge until {to}",
       "day_proposed_hold": "Suggested: no discharge until {to}",
-      "day_full": "Battery full, 100 % (with the suggestion)"
+      "day_full": "Battery full, 100 % (with the suggestion)",
+      "day_programmed_grid": "Grid charge scheduled until {to}",
+      "day_programmed_hold": "No discharge scheduled until {to}",
+      "day_programmed_detail": "by the script",
+      "week_programmed": "scheduled: {range}",
+      "day_programmed": "scheduled",
+      "day_note_programmed": "Scheduled: {range}, applied by the battery script."
     }
   },
   "sky": {
@@ -1302,7 +1309,11 @@
       "testing": "Trying…",
       "tested": "Script run with action: end.",
       "save_first": "Save the script first.",
-      "test_failed": "The script could not be run: check it in Home Assistant."
+      "test_failed": "The script could not be run: check it in Home Assistant.",
+      "when": "When",
+      "confirm": "after my approval",
+      "auto": "automatically",
+      "when_hint": "After your approval: “Schedule” on the Today card. Automatically: WattSlot schedules tomorrow's cheapest option itself, without asking; you can always cancel it."
     }
   },
   "objective": {
@@ -1941,7 +1952,8 @@
         "passed": "This option's time has passed.",
         "not_connected": "Home Assistant is not connected.",
         "failed": "The request failed."
-      }
+      },
+      "programmed_auto": "Scheduled automatically: {range}"
     }
   },
   "home_summary": {

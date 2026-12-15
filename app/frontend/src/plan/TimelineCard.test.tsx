@@ -756,6 +756,36 @@ describe("frise des équipements", () => {
     expect(screen.getByText("100 % proposé")).toBeInTheDocument();
   });
 
+  it("montre l'option programmée en bloc plein, sans retirer la décharge prévue (lot 5)", () => {
+    const battery = {
+      device: "Batterie",
+      kind: "battery",
+      planned: [{ start_hour: 17, end_hour: 23, energy_kwh: 2.6, action: "discharge", mode: null }],
+      actual: [],
+    } as unknown as Timeline["rows"][number];
+    render(
+      <I18nProvider>
+        <TimelineCard
+          timeline={{ ...TODAY.timeline, rows: [battery] }}
+          readingHour={null}
+          day="2026-10-18"
+          programmed={{ kind: "grid", day: "2026-10-18", from_hour: 4, to_hour: 6, cost_eur: 0, max_percent: 100, energy_kwh: 4.5 }}
+          // L'avis gardé peut encore la proposer jusqu'au calcul suivant : elle la remplace.
+          proposals={[
+            { kind: "grid", day: "2026-10-18", from_hour: 4, to_hour: 6, cost_eur: 0, max_percent: 100, full_hour: 6, energy_kwh: 4.5 },
+          ]}
+        />
+      </I18nProvider>,
+    );
+
+    const grid = screen.getByRole("button", { name: /^Programmée : charge réseau de 4h à 6h/ });
+    expect(grid).toHaveClass("tl-proposed-grid", "tl-programmed");
+    expect(grid.getAttribute("aria-label")).toBe("Programmée : charge réseau de 4h à 6h · script lancé à 4h, puis à 6h");
+    expect(screen.getByRole("button", { name: /^Prévu 17h → 23h : décharge/ })).toBeInTheDocument();
+    expect(screen.queryByText("100 % proposé")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Proposé/ })).toBeNull();
+  });
+
   it("ne retire la décharge que sur les heures de la plage sans décharge proposée", () => {
     const battery = {
       device: "Batterie",

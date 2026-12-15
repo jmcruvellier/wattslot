@@ -1390,6 +1390,11 @@ pre {
   );
 }
 
+/* Option programmée (lot 5) : appliquée par le script, bloc plein comme une charge prévue. */
+.tl-programmed::after {
+  background: color-mix(in srgb, var(--bar) 45%, transparent);
+}
+
 /* Énergie centrée sur la plus grande partie visible du bloc (TimelineCard.tsx). */
 .tl-value {
   position: absolute;
@@ -2982,6 +2987,11 @@ a.ui-setting-row {
 
 .agenda-proposed .agenda-title {
   color: var(--proposed);
+}
+
+/* Programmée (lot 5) : fond plein, comme son bloc sur la frise. */
+.agenda-programmed {
+  background: color-mix(in srgb, var(--proposed) 14%, transparent);
 }
 
 .agenda-now {

@@ -638,12 +638,28 @@ describe("TodayView", () => {
     renderView();
 
     const card = await screen.findByRole("region", { name: "Cette nuit : charge réseau de 4h à 6h" });
+    // Une fois l'état du pilotage lu (bouton « Programmer ») : plus rien à régler à la main.
+    const program = await within(card).findByRole("button", { name: "Programmer" });
     expect(card).not.toHaveTextContent("À régler dans l'application de la batterie.");
-    await userEvent.click(await within(card).findByRole("button", { name: "Programmer" }));
-    const programmed = await screen.findByRole("region", { name: "Programmée : charge réseau de 4h à 6h" });
+    await userEvent.click(program);
+    // Après le clic : nouvelle lecture de l'état ; marge pour une suite complète chargée.
+    const programmed = await screen.findByRole("region", { name: "Programmée : charge réseau de 4h à 6h" }, { timeout: 5000 });
     expect(programmed).toHaveTextContent("script lancé à 4h, puis à 6h pour finir · pleine demain vers 6h");
     await userEvent.click(within(programmed).getByRole("button", { name: "Annuler" }));
-    expect(await within(card).findByRole("button", { name: "Programmer" })).toBeInTheDocument();
+    expect(await within(card).findByRole("button", { name: "Programmer" }, { timeout: 5000 })).toBeInTheDocument();
+    control = { script: null, programmed: null };
+  });
+
+  it("programmée automatiquement, la carte reste quand le calcul ne propose plus rien (lot 5)", async () => {
+    const option = { kind: "grid" as const, day: "2026-10-18", from_hour: 4, to_hour: 6, cost_eur: 0, max_percent: 100, full_hour: 6, energy_kwh: 4.5 };
+    control = { script: "script.batterie_charge_complete", programmed: { option, script: "script.batterie_charge_complete", state: "scheduled" } };
+    (control as { auto?: boolean }).auto = true;
+    mockApi({ ...TODAY, now: NOW, next_action: ACTION, full_charge: null, full_charge_programmed: option });
+    renderView();
+
+    const card = await screen.findByRole("region", { name: "Programmée automatiquement : charge réseau de 4h à 6h" });
+    expect(card).toHaveTextContent("script lancé à 4h, puis à 6h pour finir");
+    expect(within(card).getByRole("button", { name: "Annuler" })).toBeInTheDocument();
     control = { script: null, programmed: null };
   });
 

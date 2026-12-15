@@ -196,6 +196,10 @@
     rdfs:range xsd:string ;
     rdfs:label "script qui applique une charge complète programmée"@fr, "script applying a scheduled full charge"@en ;
     rdfs:comment "Script de Home Assistant lancé au début et à la fin d'une option de charge complète programmée (variable action : grid_charge, hold ou end)."@fr .
+<#fullChargeAuto> a owl:DatatypeProperty ; rdfs:domain <#BatterySettings> ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "programmer la charge complète automatiquement"@fr, "schedule the full charge automatically"@en ;
+    rdfs:comment "Avec le script de la charge complète : l'option du lendemain est programmée sans attendre l'accord de l'utilisateur."@fr .
 
 # --- Durée de fonctionnement à placer (phase 3, lot 3.4) ------------------------------------------
 

@@ -211,6 +211,14 @@ describe("vue Semaine", () => {
     expect(screen.getByText("proposé : pas de décharge de 6h à 13h")).toBeInTheDocument();
   });
 
+  it("signale l'option programmée sur la ligne de son jour (lot 5)", () => {
+    renderWeek({
+      ...WEEK,
+      full_charge_programmed: { kind: "grid", day: "2026-10-18", from_hour: 4, to_hour: 6, cost_eur: 0, max_percent: 100 },
+    });
+    expect(screen.getByText("programmé : charge réseau de 4h à 6h")).toBeInTheDocument();
+  });
+
   it("prévient quand la charge complète est impossible avant son échéance", () => {
     renderWeek({ ...WEEK, full_charge: { due: "2026-10-19", status: "impossible", day: null, options: [] } });
 

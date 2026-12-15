@@ -112,14 +112,24 @@ function Entry({
       });
       detail = texts(entry.option).cost;
       break;
+    case "programmed":
+      title = t(`plan.full_charge.day_programmed_${entry.option.kind === "grid" ? "grid" : "hold"}`, {
+        to: hour(entry.end / 60, language),
+      });
+      detail = t("plan.full_charge.day_programmed_detail");
+      break;
     case "proposed_full":
       title = t("plan.full_charge.day_full");
       break;
   }
-  const proposed = entry.kind === "proposed" || entry.kind === "proposed_full";
+  const proposed = entry.kind === "proposed" || entry.kind === "proposed_full" || entry.kind === "programmed";
   return (
     <li
-      className={proposed ? `agenda-entry agenda-row agenda-proposed week-proposed-${entry.option.kind}` : "agenda-entry agenda-row"}
+      className={
+        proposed
+          ? `agenda-entry agenda-row agenda-proposed week-proposed-${entry.option.kind}${entry.kind === "programmed" ? " agenda-programmed" : ""}`
+          : "agenda-entry agenda-row"
+      }
       data-kind={entry.kind}
     >
       {time}

@@ -368,7 +368,8 @@
       "proposed_hold": "keine Entladung",
       "proposed_grid": "Netz {kwh} kWh",
       "proposed_tip": "Vorgeschlagen: {range} · {cost}",
-      "proposed_full": "voll gegen {time}"
+      "proposed_full": "voll gegen {time}",
+      "programmed_tip": "Geplant: {range} · Skript um {start} gestartet, dann um {end}"
     },
     "indicators": {
       "title": "Kennzahlen des Plans",
@@ -534,7 +535,13 @@
       "week_proposed": "vorgeschlagen: {range}",
       "day_proposed_grid": "Vorgeschlagene Netzladung bis {to}",
       "day_proposed_hold": "Vorgeschlagen: keine Entladung bis {to}",
-      "day_full": "Batterie voll, 100 % (mit dem Vorschlag)"
+      "day_full": "Batterie voll, 100 % (mit dem Vorschlag)",
+      "day_programmed_grid": "Netzladung geplant bis {to}",
+      "day_programmed_hold": "Keine Entladung geplant bis {to}",
+      "day_programmed_detail": "durch das Skript",
+      "week_programmed": "geplant: {range}",
+      "day_programmed": "geplant",
+      "day_note_programmed": "Geplant: {range}, angewendet durch das Skript der Batterie."
     }
   },
   "sky": {
@@ -1302,7 +1309,11 @@
       "testing": "Test…",
       "tested": "Skript mit action: end gestartet.",
       "save_first": "Speichern Sie zuerst das Skript.",
-      "test_failed": "Das Skript konnte nicht gestartet werden: prüfen Sie es in Home Assistant."
+      "test_failed": "Das Skript konnte nicht gestartet werden: prüfen Sie es in Home Assistant.",
+      "when": "Wann",
+      "confirm": "nach meiner Zustimmung",
+      "auto": "automatisch",
+      "when_hint": "Nach Ihrer Zustimmung: „Planen“ auf der Karte Heute. Automatisch: WattSlot plant die günstigste Option von morgen selbst, ohne zu fragen; Sie können sie jederzeit abbrechen."
     }
   },
   "objective": {
@@ -1941,7 +1952,8 @@
         "passed": "Die Zeit dieser Option ist vorbei.",
         "not_connected": "Home Assistant ist nicht verbunden.",
         "failed": "Die Anfrage ist fehlgeschlagen."
-      }
+      },
+      "programmed_auto": "Automatisch geplant: {range}"
     }
   },
   "home_summary": {

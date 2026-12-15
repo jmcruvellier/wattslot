@@ -474,7 +474,11 @@ async def dispatch(
         and local.time() >= charge_rule.at
     ):
         try:
-            for found in events.full_charge(full_charge_advice(store), local, lang):
+            # Une option programmée (lot 5) est appliquée par le script : rien à régler.
+            from wattslot.planning.runner import programmed_option
+
+            advice = None if programmed_option(database) else full_charge_advice(store)
+            for found in events.full_charge(advice, local, lang):
                 if not already_sent(database, "full_charge", found.key, found.day):
                     await deliver(
                         "full_charge",

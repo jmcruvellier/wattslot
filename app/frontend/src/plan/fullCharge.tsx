@@ -113,6 +113,7 @@ interface Programmed {
 
 interface Control {
   script: string | null;
+  auto?: boolean; // programmée sans attendre « Programmer »
   programmed: Programmed | null;
 }
 
@@ -139,7 +140,7 @@ export function FullChargeCard({
   option,
   onNavigate,
 }: {
-  advice: FullChargeAdvice;
+  advice: FullChargeAdvice | null; // aucun : option programmée que le calcul compte déjà
   option: FullChargeOption;
   onNavigate?: (target: string) => void;
 }) {
@@ -149,7 +150,7 @@ export function FullChargeCard({
   const [error, setError] = useState<string | null>(null);
   const programmed = control?.programmed && same(control.programmed.option, option) ? control.programmed : null;
   const title = programmed
-    ? t("today.full_charge.programmed", { range })
+    ? t(control?.auto ? "today.full_charge.programmed_auto" : "today.full_charge.programmed", { range })
     : t(option.kind === "grid" ? "today.full_charge.grid" : "today.full_charge.hold", { range });
   const full = option.full_hour != null ? t("today.full_charge.full_at", { time: wholeHour(option.full_hour, language) }) : null;
   const hours =
@@ -171,7 +172,7 @@ export function FullChargeCard({
       <div className="ui-panel-head">
         <p className="ui-panel-title">
           <Icon name="battery" size={16} />
-          {t(advice.late ? "today.full_charge.eyebrow_late" : "today.full_charge.eyebrow")}
+          {t(advice?.late ? "today.full_charge.eyebrow_late" : "today.full_charge.eyebrow")}
         </p>
       </div>
       <h3 id="full-charge-title" className="next-action-title">
@@ -247,14 +248,20 @@ function outside(bar: Bar, from: number, to: number): Bar[] {
  * première, celle de toutes ou d'une phase) : la charge réseau proposée à la place de toute
  * décharge prévue, ou la plage sans décharge à la place de la décharge sur ces heures. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function useProposals(timeline: Timeline, proposals: FullChargeOption[]): Timeline {
+export function useProposals(
+  timeline: Timeline,
+  proposals: FullChargeOption[],
+  programmed: FullChargeOption | null = null,
+): Timeline {
   const { language, t } = useI18n();
   const texts = useOptionTexts();
   const index = timeline.rows.findIndex((row) => row.kind === "battery");
-  if (proposals.length === 0 || index < 0) return timeline;
+  if ((proposals.length === 0 && programmed === null) || index < 0) return timeline;
   const row = timeline.rows[index];
   let planned = row.planned.filter((bar) => !bar.proposed);
-  for (const option of proposals) {
+  // Programmée : elle remplace les propositions (l'avis gardé peut les donner encore jusqu'au
+  // calcul suivant, qui la compte comme réglée).
+  for (const option of programmed === null ? proposals : []) {
     if (option.from_hour == null || option.to_hour == null) continue;
     const { from_hour: from, to_hour: to } = option;
     planned = option.kind === "grid" ? planned.filter((bar) => bar.action !== "discharge") : planned.flatMap((bar) => outside(bar, from, to));
@@ -268,6 +275,25 @@ export function useProposals(timeline: Timeline, proposals: FullChargeOption[]):
       mode: null,
       proposed: option.kind === "grid" ? "grid" : "hold",
       note: [t("plan.timeline.proposed_tip", { range, cost }), full, t("plan.full_charge.set_short")].filter(Boolean).join(" · "),
+    });
+  }
+  // Programmée (lot 5) : le plan l'a déjà comptée (la batterie part plus haut, ou ne décharge
+  // pas) ; la frise montre seulement le bloc de la charge, plein et non hachuré.
+  if (programmed !== null && programmed.from_hour != null && programmed.to_hour != null) {
+    const { range } = texts(programmed);
+    planned.push({
+      start_hour: programmed.from_hour,
+      end_hour: programmed.to_hour,
+      energy_kwh: programmed.energy_kwh ?? 0,
+      action: programmed.kind === "grid" ? "charge" : null,
+      mode: null,
+      proposed: programmed.kind === "grid" ? "grid" : "hold",
+      programmed: true,
+      note: t("plan.timeline.programmed_tip", {
+        range,
+        start: wholeHour(programmed.from_hour, language),
+        end: wholeHour(programmed.to_hour, language),
+      }),
     });
   }
   planned.sort((a, b) => a.start_hour - b.start_hour);

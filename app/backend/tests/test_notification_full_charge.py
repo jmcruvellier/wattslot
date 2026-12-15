@@ -121,3 +121,15 @@ def test_test_send_uses_a_sample_without_advice(database: sqlite3.Connection) ->
     assert sent.message.startswith("[Essai] Cette nuit : charge réseau de 4h à 6h, sans surcoût.")
     assert _titles(client) == ["Charge complète : à régler ce soir"]
     assert notifications.last_sent(database, "full_charge", "option:2026-10-17") is None
+
+
+def test_nothing_is_sent_once_the_option_is_programmed(database: sqlite3.Connection) -> None:
+    from wattslot.battery_control import Programmed
+    from wattslot.battery_control import save as program
+
+    _store(database, _advice(_grid()))
+    save(database, NotificationSettings(service=PHONE, full_charge=FullChargeRule(enabled=True)))
+    program(database, Programmed(option=_grid(), script="script.batterie"))
+    client = FakeHA()
+    _run(client, database, _at(18))
+    assert client.sent == []
