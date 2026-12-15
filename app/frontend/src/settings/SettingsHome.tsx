@@ -20,7 +20,16 @@ import BetaCards from "./BetaCards";
 import type { NotificationKind, NotificationSettings } from "./NotificationSettings";
 import type { PlanningSettings, SettingsChoices } from "./SettingsScreen";
 
-const KINDS: NotificationKind[] = ["recommendation", "week", "device_now", "plan_gap", "battery_full", "forecast_drop", "resources"];
+const KINDS: NotificationKind[] = [
+  "recommendation",
+  "week",
+  "device_now",
+  "plan_gap",
+  "battery_full",
+  "forecast_drop",
+  "full_charge",
+  "resources",
+];
 
 interface Summaries {
   notifications?: NotificationSettings;
@@ -70,7 +79,7 @@ export default function SettingsHome() {
   const notificationsText = () => {
     const settings = found.notifications;
     if (!settings) return null;
-    const active = KINDS.filter((kind) => settings[kind].enabled).length;
+    const active = KINDS.filter((kind) => settings[kind]?.enabled).length;
     if (active === 0) return t("settings_home.notifications_none");
     const service = settings.service;
     const device = found.choices?.notify_services.find((choice) => choice.id === service)?.name ?? service;

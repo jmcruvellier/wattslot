@@ -73,6 +73,7 @@ class FullChargeAdvice(BaseModel):
     day: date | None = None  # jour où le plan l'atteint
     late: bool = False  # échéance aujourd'hui ou passée : cherchée sur toute la semaine
     options: list[FullChargeOption] = []  # de la moins chère à la plus chère, attendre en dernier
+    from_grid: bool = False  # charge réseau permise par le réglage de la batterie
 
 
 def due_date(last_full: date | None, every: int | None, today: date) -> date | None:
@@ -280,6 +281,7 @@ def search(
     aujourd'hui ou passée) : sur toute la semaine, au plus tôt."""
     run = solve or _solver(objective)
     late = due <= today
+    from_grid = any(data.battery.full_charge_from_grid for data, _ in days)
     until = [(data, result) for data, result in days if late or data.day <= due]
     for data, result in until:
         if reached(result, data.battery.capacity_kwh):
@@ -290,7 +292,6 @@ def search(
         if late
         else sorted(later, key=lambda entry: -sum(entry[0].production_kwh.values()))
     )
-    from_grid = any(data.battery.full_charge_from_grid for data, _ in days)
     holds: list[FullChargeOption] = []
     grids: list[FullChargeOption] = []
     for data, _ in candidates:
@@ -312,11 +313,13 @@ def search(
             grids.append(grid)
     options = [o for o in (_best(holds, late), _best(grids, late)) if o is not None]
     if not options:
-        return FullChargeAdvice(due=due, status="impossible", late=late)
+        return FullChargeAdvice(due=due, status="impossible", late=late, from_grid=from_grid)
     options.sort(key=lambda o: o.cost_eur or 0.0)
     if from_grid:
         options.append(_wait(days, due, late, run))
-    return FullChargeAdvice(due=due, status="variant", late=late, options=options)
+    return FullChargeAdvice(
+        due=due, status="variant", late=late, options=options, from_grid=from_grid
+    )
 
 
 def _wait(

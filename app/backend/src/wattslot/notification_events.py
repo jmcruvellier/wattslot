@@ -11,6 +11,10 @@ heures de silence et l'appareil sont l'affaire de ``notifications``.
 - Batterie pleine avant midi : le plan prévoit 100 % avant 12 h, et cette heure est à venir.
 - Prévision de demain qui chute : la production prévue pour demain a baissé de plus de 30 % par
   rapport à la plus haute prévision vue pour ce jour.
+- Charge complète (issue 462) : la veille du jour d'une option de charge complète (charge réseau
+  la nuit, ou pas de décharge le matin), celle à régler, avec son coût ; une seule fois par
+  échéance, qu'elle n'est pas possible de la semaine. L'heure d'envoi est l'affaire de
+  ``notifications``.
 
 Le planning de la semaine (``week``) n'a pas de condition : c'est un texte, une ligne par jour à
 venir de la vue Semaine, envoyé les jours choisis (``notifications``).
@@ -21,7 +25,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from wattslot import currency
 from wattslot.languages import number
+from wattslot.planning.full_charge import FullChargeAdvice
 from wattslot.planning.warning_texts import catalog as warning_catalog
 from wattslot.planning.warning_texts import hour_minutes, long_date
 from wattslot.views.day import build_day
@@ -57,6 +63,30 @@ TEXTS: dict[str, dict[str, str]] = {
             "Prévision de demain en baisse : {kwh} kWh de production, contre {reference} kWh "
             "prévus plus tôt ({gap} %)."
         ),
+        "full_charge.title": "Charge complète de la batterie",
+        "full_charge.title_tonight": "Charge complète : à régler ce soir",
+        "full_charge.title_tomorrow": "Charge complète : à régler pour demain",
+        "full_charge.title_late": "Charge complète en retard",
+        "full_charge.title_out": "Charge complète hors de portée",
+        "full_charge.grid": "Cette nuit : charge réseau de {start} à {end}, {cost}.",
+        "full_charge.hold": "Demain : pas de décharge de {start} à {end}, {cost}.",
+        "full_charge.full_tomorrow": "Batterie pleine demain vers {time}.",
+        "full_charge.full": "Batterie pleine vers {time}.",
+        "full_charge.set": "À régler dans l'application de la batterie.",
+        "full_charge.others": "Autres options dans Planning \u203a Semaine.",
+        "full_charge.cost_more": "environ {amount} de plus",
+        "full_charge.cost_none": "sans surcoût",
+        "full_charge.cost_saving": "environ {amount} d'économie",
+        "full_charge.impossible": (
+            "Charge complète due {date} : pas possible d'ici là avec le soleil prévu, même "
+            "sans décharge."
+        ),
+        "full_charge.impossible_late": (
+            "Pas possible cette semaine avec le soleil prévu, même sans décharge."
+        ),
+        "full_charge.grid_hint": (
+            "Une charge depuis le réseau peut être proposée : réglage de la batterie dans WattSlot."
+        ),
         "test": "[Essai] {message}",
         "week.title": "Planning de la semaine",
         "resources.title": "Ressources de WattSlot",
@@ -87,6 +117,30 @@ TEXTS: dict[str, dict[str, str]] = {
         "forecast_drop": (
             "Tomorrow's forecast drops: {kwh} kWh of production, against {reference} kWh "
             "forecast earlier ({gap} %)."
+        ),
+        "full_charge.title": "Battery full charge",
+        "full_charge.title_tonight": "Full charge: set it tonight",
+        "full_charge.title_tomorrow": "Full charge: set it for tomorrow",
+        "full_charge.title_late": "Full charge overdue",
+        "full_charge.title_out": "Full charge out of reach",
+        "full_charge.grid": "Tonight: grid charge from {start} to {end}, {cost}.",
+        "full_charge.hold": "Tomorrow: no discharge from {start} to {end}, {cost}.",
+        "full_charge.full_tomorrow": "Battery full tomorrow around {time}.",
+        "full_charge.full": "Battery full around {time}.",
+        "full_charge.set": "Set this in the battery's app.",
+        "full_charge.others": "Other options in Planning \u203a Week.",
+        "full_charge.cost_more": "about {amount} more",
+        "full_charge.cost_none": "no extra cost",
+        "full_charge.cost_saving": "about {amount} saved",
+        "full_charge.impossible": (
+            "Full charge due {date}: not possible by then with the expected sun, even without "
+            "discharge."
+        ),
+        "full_charge.impossible_late": (
+            "Not possible this week with the expected sun, even without discharge."
+        ),
+        "full_charge.grid_hint": (
+            "A charge from the grid can be suggested: battery setting in WattSlot."
         ),
         "test": "[Test] {message}",
         "week.title": "This week's plan",
@@ -120,6 +174,31 @@ TEXTS: dict[str, dict[str, str]] = {
             "Prognose für morgen sinkt: {kwh} kWh Erzeugung, gegenüber {reference} kWh "
             "zuvor prognostiziert ({gap} %)."
         ),
+        "full_charge.title": "Vollladung der Batterie",
+        "full_charge.title_tonight": "Vollladung: heute Abend einstellen",
+        "full_charge.title_tomorrow": "Vollladung: für morgen einstellen",
+        "full_charge.title_late": "Vollladung überfällig",
+        "full_charge.title_out": "Vollladung außer Reichweite",
+        "full_charge.grid": "Heute Nacht: Netzladung von {start} bis {end}, {cost}.",
+        "full_charge.hold": "Morgen: keine Entladung von {start} bis {end}, {cost}.",
+        "full_charge.full_tomorrow": "Batterie morgen gegen {time} voll.",
+        "full_charge.full": "Batterie gegen {time} voll.",
+        "full_charge.set": "In der App der Batterie einzustellen.",
+        "full_charge.others": "Weitere Optionen unter Planung \u203a Woche.",
+        "full_charge.cost_more": "etwa {amount} mehr",
+        "full_charge.cost_none": "ohne Mehrkosten",
+        "full_charge.cost_saving": "etwa {amount} gespart",
+        "full_charge.impossible": (
+            "Vollladung fällig am {date}: bis dahin mit der erwarteten Sonne nicht möglich, "
+            "auch ohne Entladung."
+        ),
+        "full_charge.impossible_late": (
+            "Diese Woche mit der erwarteten Sonne nicht möglich, auch ohne Entladung."
+        ),
+        "full_charge.grid_hint": (
+            "Eine Ladung aus dem Netz kann vorgeschlagen werden: Einstellung der Batterie in "
+            "WattSlot."
+        ),
         "test": "[Test] {message}",
         "week.title": "Wochenplan",
         "resources.title": "Ressourcen von WattSlot",
@@ -150,6 +229,30 @@ TEXTS: dict[str, dict[str, str]] = {
         "forecast_drop": (
             "Prognose voor morgen daalt: {kwh} kWh productie, tegenover {reference} kWh "
             "eerder voorspeld ({gap} %)."
+        ),
+        "full_charge.title": "Volledige lading van de batterij",
+        "full_charge.title_tonight": "Volledige lading: vanavond instellen",
+        "full_charge.title_tomorrow": "Volledige lading: voor morgen instellen",
+        "full_charge.title_late": "Volledige lading te laat",
+        "full_charge.title_out": "Volledige lading buiten bereik",
+        "full_charge.grid": "Vannacht: netlading van {start} tot {end}, {cost}.",
+        "full_charge.hold": "Morgen: geen ontlading van {start} tot {end}, {cost}.",
+        "full_charge.full_tomorrow": "Batterij morgen rond {time} vol.",
+        "full_charge.full": "Batterij rond {time} vol.",
+        "full_charge.set": "In te stellen in de app van de batterij.",
+        "full_charge.others": "Andere opties in Planning \u203a Week.",
+        "full_charge.cost_more": "ongeveer {amount} meer",
+        "full_charge.cost_none": "zonder meerkosten",
+        "full_charge.cost_saving": "ongeveer {amount} besparing",
+        "full_charge.impossible": (
+            "Volledige lading verwacht op {date}: tot dan niet mogelijk met de verwachte zon, "
+            "zelfs zonder ontlading."
+        ),
+        "full_charge.impossible_late": (
+            "Deze week niet mogelijk met de verwachte zon, zelfs zonder ontlading."
+        ),
+        "full_charge.grid_hint": (
+            "Een lading uit het net kan worden voorgesteld: instelling van de batterij in WattSlot."
         ),
         "test": "[Test] {message}",
         "week.title": "Weekplanning",
@@ -182,6 +285,30 @@ TEXTS: dict[str, dict[str, str]] = {
             "La previsión de mañana baja: {kwh} kWh de producción, frente a {reference} kWh "
             "previstos antes ({gap} %)."
         ),
+        "full_charge.title": "Carga completa de la batería",
+        "full_charge.title_tonight": "Carga completa: ajustar esta noche",
+        "full_charge.title_tomorrow": "Carga completa: ajustar para mañana",
+        "full_charge.title_late": "Carga completa atrasada",
+        "full_charge.title_out": "Carga completa fuera de alcance",
+        "full_charge.grid": "Esta noche: carga desde la red de {start} a {end}, {cost}.",
+        "full_charge.hold": "Mañana: sin descarga de {start} a {end}, {cost}.",
+        "full_charge.full_tomorrow": "Batería llena mañana hacia las {time}.",
+        "full_charge.full": "Batería llena hacia las {time}.",
+        "full_charge.set": "A ajustar en la aplicación de la batería.",
+        "full_charge.others": "Otras opciones en Planificación \u203a Semana.",
+        "full_charge.cost_more": "unos {amount} más",
+        "full_charge.cost_none": "sin coste adicional",
+        "full_charge.cost_saving": "unos {amount} de ahorro",
+        "full_charge.impossible": (
+            "Carga completa prevista para el {date}: no es posible hasta entonces con el sol "
+            "previsto, ni siquiera sin descarga."
+        ),
+        "full_charge.impossible_late": (
+            "No es posible esta semana con el sol previsto, ni siquiera sin descarga."
+        ),
+        "full_charge.grid_hint": (
+            "Se puede proponer una carga desde la red: ajuste de la batería en WattSlot."
+        ),
         "test": "[Prueba] {message}",
         "week.title": "Planificación de la semana",
         "resources.title": "Recursos de WattSlot",
@@ -212,6 +339,30 @@ TEXTS: dict[str, dict[str, str]] = {
         "forecast_drop": (
             "La previsione di domani cala: {kwh} kWh di produzione, contro {reference} kWh "
             "previsti prima ({gap} %)."
+        ),
+        "full_charge.title": "Carica completa della batteria",
+        "full_charge.title_tonight": "Carica completa: da impostare stasera",
+        "full_charge.title_tomorrow": "Carica completa: da impostare per domani",
+        "full_charge.title_late": "Carica completa in ritardo",
+        "full_charge.title_out": "Carica completa fuori portata",
+        "full_charge.grid": "Stanotte: carica dalla rete dalle {start} alle {end}, {cost}.",
+        "full_charge.hold": "Domani: nessuna scarica dalle {start} alle {end}, {cost}.",
+        "full_charge.full_tomorrow": "Batteria piena domani verso le {time}.",
+        "full_charge.full": "Batteria piena verso le {time}.",
+        "full_charge.set": "Da impostare nell'app della batteria.",
+        "full_charge.others": "Altre opzioni in Pianificazione \u203a Settimana.",
+        "full_charge.cost_more": "circa {amount} in più",
+        "full_charge.cost_none": "senza costi aggiuntivi",
+        "full_charge.cost_saving": "circa {amount} di risparmio",
+        "full_charge.impossible": (
+            "Carica completa prevista per {date}: non possibile entro allora con il sole "
+            "previsto, nemmeno senza scarica."
+        ),
+        "full_charge.impossible_late": (
+            "Non possibile questa settimana con il sole previsto, nemmeno senza scarica."
+        ),
+        "full_charge.grid_hint": (
+            "Si può proporre una carica dalla rete: impostazione della batteria in WattSlot."
         ),
         "test": "[Prova] {message}",
         "week.title": "Programma della settimana",
@@ -244,6 +395,65 @@ class Candidate:
     key: str
     day: str
     message: str
+    title: str | None = None  # autre que celui de la notification
+
+
+def _hour(hour: int, lang: str) -> str:
+    """Heure ronde : « 4h » / « 4:00 »."""
+    return f"{hour % 24}h" if lang == "fr" else f"{hour % 24}:00"
+
+
+def _cost(value: float | None, lang: str) -> str:
+    """Écart du plan du jour avec l'option : « sans surcoût » à un centime près."""
+    delta = value or 0.0
+    if abs(delta) < 0.01:
+        return text(lang, "full_charge.cost_none")
+    key = "full_charge.cost_more" if delta > 0 else "full_charge.cost_saving"
+    return text(lang, key, amount=currency.amount(abs(delta), lang))
+
+
+def full_charge(advice: FullChargeAdvice | None, local: datetime, lang: str) -> list[Candidate]:
+    """L'option de demain à régler dès ce soir (la moins chère : elles viennent triées par
+    coût) ; ou, une fois par échéance, qu'elle n'est pas possible."""
+    if advice is None:
+        return []
+    if advice.status == "impossible":
+        if advice.late:
+            body = text(lang, "full_charge.impossible_late")
+        else:
+            body = text(lang, "full_charge.impossible", date=_short_date(advice.due, lang))
+        if not advice.from_grid:
+            body = f"{body} {text(lang, 'full_charge.grid_hint')}"
+        title = text(lang, "full_charge.title_late" if advice.late else "full_charge.title_out")
+        due = advice.due.isoformat()
+        return [Candidate(key=f"impossible:{due}", day=due, message=body, title=title)]
+    if advice.status != "variant":
+        return []
+    tomorrow = local.date() + timedelta(days=1)
+    actions = [o for o in advice.options if o.kind != "wait"]
+    option = next((o for o in actions if o.day == tomorrow), None)
+    if option is None or option.from_hour is None or option.to_hour is None:
+        return []
+    grid = option.kind == "grid"
+    params = {
+        "start": _hour(option.from_hour, lang),
+        "end": _hour(option.to_hour, lang),
+        "cost": _cost(option.cost_eur, lang),
+    }
+    parts = [text(lang, "full_charge.grid" if grid else "full_charge.hold", **params)]
+    if option.full_hour is not None:
+        key = "full_charge.full_tomorrow" if grid else "full_charge.full"
+        parts.append(text(lang, key, time=_hour(option.full_hour, lang)))
+    parts.append(text(lang, "full_charge.set"))
+    if len(advice.options) > 1:
+        parts.append(text(lang, "full_charge.others"))
+    title = text(lang, "full_charge.title_tonight" if grid else "full_charge.title_tomorrow")
+    day = local.date().isoformat()
+    return [
+        Candidate(
+            key=f"option:{tomorrow.isoformat()}", day=day, message=" ".join(parts), title=title
+        )
+    ]
 
 
 def _day(state: Mapping[str, Any]) -> str:

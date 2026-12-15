@@ -691,6 +691,10 @@
           "title": "Planning de la semaine",
           "help": "Les appareils prévus pour les jours à venir, jour par jour, envoyés les jours choisis. Au-delà de deux ou trois jours, le plan suit une prévision météo encore incertaine et peut changer."
         },
+        "full_charge": {
+          "title": "Charge complète de la batterie",
+          "help": "Quand le plan n'atteint pas la charge complète due, la veille du jour concerné : l'option à régler dans l'application de la batterie, son coût et l'heure où elle serait pleine. Aussi, une fois, quand elle n'est pas possible de la semaine."
+        },
         "resources": {
           "title": "Alertes des ressources",
           "help": "Disque presque plein, mémoire très utilisée ou calcul du plan très long : une fois par jour tant que cela dure. Activé par défaut."

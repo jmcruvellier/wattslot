@@ -29,6 +29,7 @@ Le plan ne peut pas toujours atteindre 100 % avant l'échéance de la charge com
 - Dans la vue de ce jour, la tuile **Batterie à minuit** rappelle l'option et son coût, et le **planning des équipements** la montre sur la ligne de la batterie, en hachuré : une charge réseau remplace les décharges prévues, une plage sans décharge les remplace sur ses heures. Son infobulle donne le coût et l'heure où la batterie serait pleine. Sous **Planning**, **La journée** donne l'option à son heure, puis l'heure où la batterie serait pleine.
 - **Aujourd'hui** affiche, la veille, une carte **Charge complète** avec l'option de demain la moins chère : une charge réseau se fait pendant la nuit. **Voir les options** ouvre **Planning › Semaine**.
 - Quand aucune option ne suffit, l'avis dit que la charge complète n'est pas possible d'ici là.
+- La [notification](notifications.md) **Charge complète de la batterie** (désactivée par défaut) envoie l'option à régler la veille, à partir de 18h.
 
 La recherche part de demain, essaie d'abord les jours les plus ensoleillés et garde, pour chaque option, le jour le moins cher. Le coût est l'écart du plan de ce jour avec et sans l'option ; pour une charge réseau, il comprend le prix des heures de nuit. Quand la charge complète est déjà en retard, la recherche couvre toute la semaine et garde le jour le plus proche. Le plan affiché reste celui de votre batterie telle qu'elle est réglée.
 

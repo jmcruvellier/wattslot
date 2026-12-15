@@ -38,7 +38,7 @@ script:
           message: "{{ message }}"
 ```
 
-## The seven notifications
+## The eight notifications
 
 | Notification | When |
 |---|---|
@@ -48,6 +48,7 @@ script:
 | **Off plan** | A planned cycle has not started 30 minutes after its time, or solar production is more than 25 % away from the forecast |
 | **Battery full before noon** | The plan expects a full battery before noon: a good time to start an appliance, as the next surplus would go to the grid |
 | **Tomorrow's forecast drops** | Tomorrow's planned production drops by more than 30 % against the highest forecast seen so far |
+| **Battery full charge** | The plan does not reach the [full charge](battery.md#when-the-full-charge-is-out-of-reach) when it is due: the day before the option's day, the option to set in the battery's app (a grid charge tonight, or no discharge tomorrow morning), with its cost and the time the battery would be full. Once per due date, also when it is not possible this week. **Sending hour**: from 6 pm by default, before the night |
 | **Resource alerts** | The data disk is nearly full, WattSlot uses a lot of memory, or a plan computation takes very long (see [Troubleshooting](troubleshooting.md)). Once a day for each alert while it lasts. **On by default**: switch it off here |
 
 **Quiet hours**, on each notification: nothing is sent between two hours (the night, for instance).

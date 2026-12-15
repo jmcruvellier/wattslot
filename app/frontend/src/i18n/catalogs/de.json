@@ -691,6 +691,10 @@
           "title": "Wochenplan",
           "help": "Die für die kommenden Tage geplanten Geräte, Tag für Tag, an den gewählten Tagen gesendet. Über zwei oder drei Tage hinaus folgt der Plan einer noch unsicheren Wetterprognose und kann sich ändern."
         },
+        "full_charge": {
+          "title": "Vollladung der Batterie",
+          "help": "Wenn der Plan die fällige Vollladung nicht erreicht, am Vortag: die in der App der Batterie einzustellende Option, ihre Kosten und wann die Batterie voll wäre. Außerdem einmal, wenn sie diese Woche nicht möglich ist."
+        },
         "resources": {
           "title": "Ressourcenwarnungen",
           "help": "Festplatte fast voll, Arbeitsspeicher stark belegt oder sehr lange Planberechnung: einmal am Tag, solange es anhält. Standardmäßig aktiviert."

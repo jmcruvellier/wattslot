@@ -29,6 +29,7 @@ The plan cannot always reach 100 % before the full charge is due: with too littl
 - In that day's view, the **Battery at midnight** tile repeats the option and its cost, and the **appliance schedule** shows it on the battery line, hatched: a grid charge replaces the planned discharges, a range without discharge replaces them over its hours. Its tooltip gives the cost and the time the battery would be full. Under **Planning**, **The day** lists the option at its time, then the time the battery would be full.
 - **Today** shows, the day before, a **Full charge** card with tomorrow's cheapest option: a grid charge happens during the night. **See the options** opens **Planning › Week**.
 - When no option is enough, the notice says the full charge is not possible by then.
+- The **Battery full charge** [notification](notifications.md) (off by default) sends the option to set the day before, from 6 pm.
 
 The search starts tomorrow, tries the sunniest days first and keeps, for each option, the cheapest day. The cost is the difference of that day's plan with and without the option; for a grid charge, it includes the price of the night hours. When the full charge is already overdue, the search covers the whole week and keeps the earliest day. The plan shown stays the one of your battery as it is set.
 
