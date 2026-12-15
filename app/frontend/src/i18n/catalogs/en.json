@@ -1957,7 +1957,8 @@
       },
       "programmed_auto": "Scheduled automatically: {range}",
       "hold_today": "Today: {range}",
-      "full_at_today": "full around {time}"
+      "full_at_today": "full around {time}",
+      "grid_next": "Next night: {range}"
     }
   },
   "home_summary": {
