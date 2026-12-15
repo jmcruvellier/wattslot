@@ -64,7 +64,7 @@ from wattslot.planning.engine import (
     load_kwh,
     plan_day,
 )
-from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice
+from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice, FullChargeOption
 from wattslot.planning.heater_scale import heater_scales
 from wattslot.planning.horizon import HORIZON_DAYS, DayForecast, compute_horizon, end_soc_kwh
 from wattslot.planning.inputs import (
@@ -391,6 +391,15 @@ def pinned_days(database: sqlite3.Connection, today: date) -> dict[str, date]:
         for name in chosen:
             found.setdefault(name, day)
     return found
+
+
+def programmed_option(database: sqlite3.Connection) -> FullChargeOption | None:
+    """Option de charge complète programmée (issue 462, lot 5), en attente ou en cours : le
+    script la fera appliquer, le calcul la compte comme réglée."""
+    from wattslot import battery_control  # appelle le script : hors du calcul, chargé ici
+
+    found = battery_control.load(database)
+    return found.option if found is not None and found.state in battery_control.OPEN else None
 
 
 async def full_charge_advice(
@@ -742,6 +751,9 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     try:
         # Prévision recalée sur la production mesurée : calcul et plan enregistré la partagent.
         data = with_corrected_forecast(data)
+        programmed = programmed_option(ctx.database)
+        if programmed is not None:
+            data = full_charge.with_programmed(data, programmed)
         problem = from_input(data)
         # Solveur hors de la boucle : pendant le calcul, le serveur répond et les vues lisent le
         # dernier plan gardé (« Lecture du plan… » sans fin auparavant).
@@ -934,6 +946,8 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             ),
         )
         data_t = overnight.with_carried(data_t, overnight.carried_from(merged_plan))
+        if programmed is not None:
+            data_t = full_charge.with_programmed(data_t, programmed)
         result_t = await asyncio.to_thread(plan_day, from_input(data_t), objective)
         engine_seconds += result_t.seconds
         state_t = plan_state(data_t, result_t, {"derniere_execution": execution})

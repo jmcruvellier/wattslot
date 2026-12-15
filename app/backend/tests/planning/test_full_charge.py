@@ -243,3 +243,43 @@ def test_full_charge_first_only_when_the_plan_reaches_it() -> None:
     for item in result.day.items:
         if item.explanation is not None:
             assert "full_charge_first" not in [r.code for r in item.explanation.reasons]
+
+
+# Option programmée (lot 5) : le calcul la compte comme réglée.
+
+
+def test_a_programmed_grid_charge_is_counted_by_the_plan() -> None:
+    from wattslot.planning.full_charge import FullChargeOption, with_programmed
+
+    data = with_priority(day(0.05, 0.1))
+    capacity = data.battery.capacity_kwh
+    option = FullChargeOption(
+        kind="grid", day=data.day, from_hour=2, to_hour=5, energy_kwh=capacity * 0.9
+    )
+    found = with_programmed(data, option)
+    assert found.battery.stored_kwh == pytest.approx(data.battery.stored_kwh + capacity * 0.9)
+    assert reached(plan_day(from_input(found), explained=False), capacity)
+    # La recherche ne propose plus rien : le jour l'atteint tel qu'il est calculé.
+    advice = search(planned(found), found.day, TODAY)
+    assert advice.status == "reached"
+    # Un autre jour, ou des heures déjà passées : rien ne change.
+    assert with_programmed(data, option.model_copy(update={"day": TODAY})) is data
+    later = replace(data, first_hour=6)
+    assert with_programmed(later, option) is later
+
+
+def test_a_programmed_grid_charge_under_way_counts_what_remains() -> None:
+    from wattslot.planning.full_charge import FullChargeOption, with_programmed
+
+    data = replace(day(0.05, 0.1), first_hour=3)
+    option = FullChargeOption(kind="grid", day=data.day, from_hour=2, to_hour=5, energy_kwh=3.0)
+    found = with_programmed(data, option)
+    assert found.battery.stored_kwh == pytest.approx(data.battery.stored_kwh + 2.0)  # 2 h sur 3
+
+
+def test_a_programmed_range_without_discharge_raises_the_floor() -> None:
+    from wattslot.planning.full_charge import FullChargeOption, with_programmed
+
+    data = day(1.0, 0.5)
+    option = FullChargeOption(kind="hold", day=data.day, from_hour=6, to_hour=13)
+    assert with_programmed(data, option).battery.floor_ranges[-1] == (6, 13, 100.0)

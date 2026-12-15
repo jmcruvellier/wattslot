@@ -13,6 +13,11 @@ Variables passées au script (``script.turn_on``, qui n'attend pas la fin du scr
   ``energy_kwh`` (charge réseau : énergie à stocker) et ``target_percent`` (100) ;
 - à la fin : ``action: end``, pour remettre la batterie dans son mode habituel.
 
+Mode automatique (``BatterySettings.full_charge_auto``, deuxième PR) : la boucle programme
+elle-même l'option la moins chère d'aujourd'hui ou de demain qui n'a pas commencé, sans attendre
+« Programmer » ; une option annulée n'est pas reprogrammée. Programmée, l'option est comptée
+comme réglée par le calcul (``full_charge.with_programmed``) : il ne la propose plus.
+
 Une seule programmation à la fois, gardée dans ``app_settings``. Une boucle d'une minute, comme
 les rappels, lance les appels à l'heure si HA est connecté. Annulée avant son début, rien n'est
 appelé ; pendant, la fin part tout de suite. Une option dont la fin est passée sans que le début
@@ -38,6 +43,7 @@ from wattslot.home_assistant import ConnectionState, HomeAssistantClient
 from wattslot.notifications import full_charge_advice
 from wattslot.planning.full_charge import FullChargeOption
 from wattslot.planning.store import PlanStore
+from wattslot.storage.graph import GraphStore
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +147,54 @@ async def run_due(
     return programmed.state
 
 
+def settings_of(graph: GraphStore) -> tuple[str | None, bool]:
+    """Script de la batterie et mode automatique : ceux de la maison, sinon ceux d'une de ses
+    batteries qui a un script."""
+    found = configuration.load(graph)
+    for battery in [found.battery, *(device.battery for device in found.devices)]:
+        if battery is not None and battery.full_charge_script:
+            return battery.full_charge_script, battery.full_charge_auto
+    return None, False
+
+
+def _same(a: FullChargeOption, b: FullChargeOption) -> bool:
+    return a.kind == b.kind and a.day == b.day
+
+
+def program_auto(
+    database: sqlite3.Connection, graph: GraphStore, now: datetime, zone: ZoneInfo
+) -> Programmed | None:
+    """Mode automatique : programme l'option la moins chère d'aujourd'hui ou de demain qui n'a
+    pas commencé, s'il n'y a rien en attente ; jamais une option déjà programmée (annulée par
+    l'utilisateur, terminée ou manquée). Renvoie la programmation faite."""
+    script, auto = settings_of(graph)
+    if script is None or not auto:
+        return None
+    previous = load(database)
+    if previous is not None and previous.state in OPEN:
+        return None
+    advice = full_charge_advice(PlanStore(database))
+    if advice is None or advice.status != "variant":
+        return None
+    today = now.astimezone(zone).date()
+    for option in advice.options:  # de la moins chère à la plus chère
+        if (
+            option.kind == "wait"
+            or option.day not in (today, today + timedelta(days=1))
+            or option.from_hour is None
+            or option.to_hour is None
+            or (previous is not None and _same(previous.option, option))
+        ):
+            continue
+        start, _ = bounds(option, zone)
+        if now >= start:
+            continue
+        programmed = Programmed(option=option, script=script)
+        save(database, programmed)
+        return programmed
+    return None
+
+
 class ControlLoop:
     """Toutes les minutes, les appels du script arrivés à leur heure, si HA est connecté.
     ``zone`` est lu à chaque tour, comme pour les rappels."""
@@ -150,10 +204,12 @@ class ControlLoop:
         client: HomeAssistantClient,
         database: sqlite3.Connection,
         zone: Callable[[], ZoneInfo],
+        graph: GraphStore | None = None,
     ) -> None:
         self._client = client
         self._database = database
         self._zone = zone
+        self._graph = graph
         self._task: asyncio.Task[None] | None = None
 
     def start(self) -> None:
@@ -169,7 +225,10 @@ class ControlLoop:
         while True:
             if self._client.status.state is ConnectionState.CONNECTED:
                 try:
-                    await run_due(self._client, self._database, datetime.now(UTC), self._zone())
+                    now, zone = datetime.now(UTC), self._zone()
+                    if self._graph is not None:
+                        program_auto(self._database, self._graph, now, zone)
+                    await run_due(self._client, self._database, now, zone)
                 except Exception:  # nouvel essai à la minute suivante
                     logger.exception("Script de la batterie impossible à lancer")
             await asyncio.sleep(INTERVAL_S)
@@ -182,6 +241,7 @@ router = APIRouter()
 
 class Control(BaseModel):
     script: str | None  # aucun : WattSlot recommande seulement
+    auto: bool = False  # programmée sans attendre « Programmer »
     programmed: Programmed | None  # en attente ou en cours ; les terminées ne sont pas rendues
 
 
@@ -191,14 +251,7 @@ class ProgramRequest(BaseModel):
 
 
 def script_of(request: Request) -> str | None:
-    """Script de la batterie : celui de la maison, sinon celui d'une de ses batteries."""
-    found = configuration.load(request.app.state.graph)
-    if found.battery is not None and found.battery.full_charge_script:
-        return found.battery.full_charge_script
-    for device in found.devices:
-        if device.battery is not None and device.battery.full_charge_script:
-            return device.battery.full_charge_script
-    return None
+    return settings_of(request.app.state.graph)[0]
 
 
 def _open(database: sqlite3.Connection) -> Programmed | None:
@@ -215,7 +268,8 @@ def _client(request: Request) -> HomeAssistantClient:
 
 @router.get("/api/battery-control")
 def control(request: Request) -> Control:
-    return Control(script=script_of(request), programmed=_open(request.app.state.database))
+    script, auto = settings_of(request.app.state.graph)
+    return Control(script=script, auto=auto, programmed=_open(request.app.state.database))
 
 
 @router.post("/api/battery-control/program", status_code=201)

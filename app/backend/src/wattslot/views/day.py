@@ -12,7 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from wattslot.planning.forecast_quality import ForecastQuality, assess
-from wattslot.planning.full_charge import FullChargeAdvice
+from wattslot.planning.full_charge import FullChargeAdvice, FullChargeOption
 from wattslot.planning.recommendation import recommendation
 from wattslot.views.banners import (
     Departure,
@@ -258,6 +258,9 @@ class DayView(BaseModel):
     # Charge complète (issue 462) : quand une de ses options porte sur ce jour-là ou le
     # lendemain (une charge réseau se fait la nuit qui précède) ; aucune sinon.
     full_charge: FullChargeAdvice | None = None
+    # Option programmée (issue 462, lot 5) portant sur ce jour-là ou le lendemain : appliquée
+    # par le script.
+    full_charge_programmed: FullChargeOption | None = None
     solar: bool = True  # faux : maison sans installation solaire, ni carte Soleil ni bandeau
     # Plan calculé pendant la reprise de l'historique de HA : compteurs qui restaient ; aucun :
     # plan complet.

@@ -368,7 +368,8 @@
       "proposed_hold": "sin descarga",
       "proposed_grid": "red {kwh} kWh",
       "proposed_tip": "Propuesto: {range} · {cost}",
-      "proposed_full": "llena hacia las {time}"
+      "proposed_full": "llena hacia las {time}",
+      "programmed_tip": "Programada: {range} · script lanzado a las {start}, luego a las {end}"
     },
     "indicators": {
       "title": "Indicadores del plan",
@@ -534,7 +535,13 @@
       "week_proposed": "propuesto: {range}",
       "day_proposed_grid": "Carga desde la red propuesta hasta las {to}",
       "day_proposed_hold": "Propuesto: sin descarga hasta las {to}",
-      "day_full": "Batería llena, 100 % (con la propuesta)"
+      "day_full": "Batería llena, 100 % (con la propuesta)",
+      "day_programmed_grid": "Carga desde la red programada hasta las {to}",
+      "day_programmed_hold": "Sin descarga programada hasta las {to}",
+      "day_programmed_detail": "por el script",
+      "week_programmed": "programado: {range}",
+      "day_programmed": "programada",
+      "day_note_programmed": "Programada: {range}, aplicada por el script de la batería."
     }
   },
   "sky": {
@@ -1302,7 +1309,11 @@
       "testing": "Probando…",
       "tested": "Script lanzado con action: end.",
       "save_first": "Guarde primero el script.",
-      "test_failed": "No se pudo lanzar el script: compruébelo en Home Assistant."
+      "test_failed": "No se pudo lanzar el script: compruébelo en Home Assistant.",
+      "when": "Cuándo",
+      "confirm": "tras mi aprobación",
+      "auto": "automáticamente",
+      "when_hint": "Tras su aprobación: «Programar» en la tarjeta Hoy. Automáticamente: WattSlot programa él mismo la opción más barata de mañana, sin preguntar; siempre puede cancelarla."
     }
   },
   "objective": {
@@ -1941,7 +1952,8 @@
         "passed": "La hora de esta opción ha pasado.",
         "not_connected": "Home Assistant no está conectado.",
         "failed": "La solicitud ha fallado."
-      }
+      },
+      "programmed_auto": "Programada automáticamente: {range}"
     }
   },
   "home_summary": {

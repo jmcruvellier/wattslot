@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from wattslot.planning.full_charge import FullChargeAdvice
+from wattslot.planning.full_charge import FullChargeAdvice, FullChargeOption
 from wattslot.planning.horizon import HORIZON_DAYS
 from wattslot.views.banners import Notice, notices, weather_quality
 from wattslot.views.display import (
@@ -78,6 +78,8 @@ class WeekView(BaseModel):
     # Charge complète due (issue 462) : les options qui l'atteignent, ou impossible ; rien si
     # le plan l'atteint déjà, ou sans charge complète périodique.
     full_charge: FullChargeAdvice | None = None
+    # Option programmée (issue 462, lot 5) : appliquée par le script, comptée par le calcul.
+    full_charge_programmed: FullChargeOption | None = None
     waiting_not_assigned: bool = False  # tâches en attente sans affectation à un jour
     # Jours de l'horizon que le calcul n'a pas atteints : celui où il s'est arrêté et les
     # suivants, jusqu'au dernier jour prévu ; la cause est dans ``notices``.

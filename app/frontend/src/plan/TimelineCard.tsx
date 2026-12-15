@@ -151,6 +151,7 @@ export default function TimelineCard({
   hours,
   declared = [],
   proposals = [],
+  programmed = null,
 }: {
   timeline: Timeline;
   readingHour: number | null;
@@ -164,9 +165,11 @@ export default function TimelineCard({
   // Options de charge complète de ce jour-là (issue 462) : posées sur la ligne de la batterie,
   // qui ne montre plus alors la décharge qu'elles écartent.
   proposals?: FullChargeOption[];
+  // Option programmée (lot 5) portant sur ce jour-là : bloc plein, sans retirer la décharge.
+  programmed?: FullChargeOption | null;
 }) {
   const { language, t } = useI18n();
-  const timeline = useProposals(given, proposals);
+  const timeline = useProposals(given, proposals, programmed);
   // Heure d'horloge choisie d'un clic sur une piste : marquée sur toutes les lignes, son
   // détail affiché sous la frise.
   const [zone, setZone] = useState<number | null>(null);
@@ -199,7 +202,7 @@ export default function TimelineCard({
   // Ligne d'état sous le nom : le bilan du cycle de l'équipement (celui en cours, sinon le
   // dernier lancé, sinon le premier prévu) ; sans cycle jugé, l'énergie mesurée, à défaut prévue.
   const stateLine = (row: TimelineRow): string | null => {
-    const proposed = row.planned.find((bar) => bar.proposed);
+    const proposed = row.planned.find((bar) => bar.proposed && !bar.programmed);
     if (proposed && row.actual.length === 0) return t("plan.timeline.state.full_proposed");
     const own = (timeline.statuses ?? []).filter((status) => (status.appliance ?? status.device) === row.device);
     const status =
@@ -423,7 +426,7 @@ export default function TimelineCard({
         !row.actual.some((done) => done.start_hour < bar.end_hour && done.end_hour > bar.start_hour) &&
         (opens || readingHour === null || bar.end_hour > readingHour));
       const kind = bar.proposed
-        ? `tl-planned tl-upcoming tl-proposed tl-proposed-${bar.proposed}`
+        ? `tl-planned tl-upcoming tl-proposed tl-proposed-${bar.proposed}${bar.programmed ? " tl-programmed" : ""}`
         : actual
           ? "tl-actual"
           : upcoming

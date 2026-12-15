@@ -431,10 +431,15 @@ describe("réglages de Ma maison", () => {
     expect(script).toHaveAttribute("aria-invalid", "true");
     await userEvent.clear(script);
     await userEvent.type(script, "script.batterie_charge_complete");
+    // Avec un script : quand l'appliquer, après accord par défaut (lot 5, deuxième PR).
+    const when = within(sheet).getByRole("combobox", { name: "Quand" });
+    expect(when).toHaveValue("confirm");
+    await userEvent.selectOptions(when, "auto");
     await save(sheet);
 
     await saved();
     expect(sent[0].battery!.full_charge_script).toBe("script.batterie_charge_complete");
+    expect(sent[0].battery!.full_charge_auto).toBe(true);
   });
 
   it("n'affiche pas la batterie d'une maison qui n'en a pas", async () => {

@@ -66,6 +66,8 @@ class BatterySettings(BaseModel):
     # lancé au début (``action`` : grid_charge ou hold) et à la fin (``end``). Aucun : WattSlot
     # recommande seulement.
     full_charge_script: str | None = Field(default=None, pattern=r"^script\.[a-z0-9_]+$")
+    # Avec le script : programmer l'option du lendemain sans attendre « Programmer » (lot 5).
+    full_charge_auto: bool = False
     floor_ranges: list[FloorRange] = []  # plancher plus haut sur ces plages (lot 3.5)
     # Maison en triphasé : la batterie compense le total des trois phases (elle suit un compteur
     # triphasé) plutôt que sa seule phase (``configuration.battery_line``).
@@ -150,6 +152,7 @@ def combine(parts: Sequence[tuple[float, BatterySettings]]) -> BatterySettings:
         full_charge_script=next(
             (s.full_charge_script for _, s in parts if s.full_charge_script), None
         ),
+        full_charge_auto=any(s.full_charge_auto for _, s in parts if s.full_charge_script),
         floor_ranges=ranges,
     )
 
@@ -217,6 +220,8 @@ def to_triples(owner: NamedNode, settings: BatterySettings, own: bool = False) -
         triples.append(
             Triple(node, vocab("fullChargeScript"), Literal(settings.full_charge_script))
         )
+    if settings.full_charge_auto:
+        triples.append(Triple(node, vocab("fullChargeAuto"), Literal("true", datatype=XSD_BOOLEAN)))
     for index, floor in enumerate(settings.floor_ranges):
         range_node = BlankNode(f"{prefix}floorrange{index}")
         triples += [
@@ -247,7 +252,7 @@ def load(
     for row in graph.select(
         f"""
         PREFIX wattslot: <{vocab_ns}>
-        SELECT ?floor ?from ?to ?charge ?discharge ?full ?all ?grid ?script WHERE {{
+        SELECT ?floor ?from ?to ?charge ?discharge ?full ?all ?grid ?script ?auto WHERE {{
           GRAPH <{graph_iri}> {{
             <{owner.value}> wattslot:{_link(own)} ?battery .
             ?battery wattslot:floorPercent ?floor ; wattslot:activeFromHour ?from ;
@@ -258,6 +263,7 @@ def load(
             OPTIONAL {{ ?battery wattslot:allPhases ?all }}
             OPTIONAL {{ ?battery wattslot:fullChargeFromGrid ?grid }}
             OPTIONAL {{ ?battery wattslot:fullChargeScript ?script }}
+            OPTIONAL {{ ?battery wattslot:fullChargeAuto ?auto }}
           }}
         }}
         """
@@ -273,6 +279,7 @@ def load(
             all_phases=row.get("all") == "true",
             full_charge_from_grid=row.get("grid") == "true",
             full_charge_script=row.get("script") or None,
+            full_charge_auto=row.get("auto") == "true",
         )
     return None
 

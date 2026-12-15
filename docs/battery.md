@@ -46,6 +46,8 @@ WattSlot does not talk to your battery directly: each integration exposes its ow
 
 `end` puts the battery back in its usual mode. **Cancel** before the start runs nothing; during the option, it runs `end` at once. An option whose end has passed while WattSlot was stopped is not started late. **Try the script (end only)** runs `action: end` with `test: true`. The calls need Home Assistant to be connected; the card shows **Scheduled** with the hours of the calls.
 
+**When**, once a script is chosen: **after my approval** (the **Schedule** button) or **automatically**: WattSlot then schedules tomorrow's cheapest option itself as soon as the plan suggests it, and an option you cancel is not scheduled again. A scheduled option counts as set: the plan of its day includes it (the battery starts higher after a grid charge, or does not discharge over the range), so it is no longer suggested and the notification is not sent. The appliance schedule shows it as a solid block on the battery line, **The day** lists it at its time, and the week shows it on the line of its day.
+
 An example to adapt to your battery's entities:
 
 ```yaml

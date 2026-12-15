@@ -93,7 +93,7 @@ class ConnectedHA(FakeHA):
 
 
 def _app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str | None) -> TestClient:
-    monkeypatch.setattr(battery_control, "script_of", lambda request: script)
+    monkeypatch.setattr(battery_control, "settings_of", lambda graph: (script, False))
     return TestClient(create_app(_settings(tmp_path)))
 
 
@@ -146,3 +146,58 @@ def test_the_test_runs_end_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         api.app.state.home_assistant = client  # type: ignore[attr-defined]
         assert api.post("/api/battery-control/test").json() == {"script": SCRIPT}
     assert _calls(client) == [{"action": "end", "test": True}]
+
+
+# --- Mode automatique (deuxième PR) -----------------------------------------------------------
+
+TOMORROW = date(2026, 12, 17)
+CHEAP = GRID.model_copy(update={"day": TOMORROW, "cost_eur": -0.08})
+DEAR = FullChargeOption(kind="hold", day=TOMORROW, from_hour=6, to_hour=13, cost_eur=0.4)
+
+
+def _auto(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, auto: bool = True) -> sqlite3.Connection:
+    monkeypatch.setattr(battery_control, "settings_of", lambda graph: (SCRIPT, auto))
+    found = open_database(tmp_path)
+    advice = FullChargeAdvice(due=DAY, status="variant", options=[CHEAP, DEAR])
+    PlanStore(found).save("horizon", DAY, {ADVICE_KEY: advice.model_dump(mode="json")}, 1.0, False)
+    return found
+
+
+def test_auto_programs_tomorrow_s_cheapest_option(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database = _auto(tmp_path, monkeypatch)
+    found = battery_control.program_auto(database, None, _at(18), PARIS)  # type: ignore[arg-type]
+    assert found is not None and found.option == CHEAP and found.state == "scheduled"
+    # Une seule à la fois : rien de plus tant qu'elle est en attente.
+    assert battery_control.program_auto(database, None, _at(19), PARIS) is None  # type: ignore[arg-type]
+
+
+def test_auto_does_not_program_a_cancelled_option_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database = _auto(tmp_path, monkeypatch)
+    save(database, Programmed(option=CHEAP, script=SCRIPT, state="cancelled"))
+    found = battery_control.program_auto(database, None, _at(18), PARIS)  # type: ignore[arg-type]
+    assert found is not None and found.option == DEAR  # la suivante, pas celle annulée
+
+
+def test_auto_off_programs_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    database = _auto(tmp_path, monkeypatch, auto=False)
+    assert battery_control.program_auto(database, None, _at(18), PARIS) is None  # type: ignore[arg-type]
+    assert load(database) is None
+
+
+def test_the_week_view_shows_the_programmed_option(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.test_views_week import horizon_of
+
+    with _app(tmp_path, monkeypatch, SCRIPT) as api:
+        horizon, days = horizon_of(4)
+        store = PlanStore(api.app.state.database)  # type: ignore[attr-defined]
+        store.save("horizon", days[0]["date_cible"], horizon, 1.0, False)
+        option = GRID.model_copy(update={"day": days[1]["date_cible"]})
+        save(api.app.state.database, Programmed(option=option, script=SCRIPT))  # type: ignore[attr-defined]
+        found = api.get("/api/views/week").json()
+    assert found["full_charge_programmed"]["kind"] == "grid"

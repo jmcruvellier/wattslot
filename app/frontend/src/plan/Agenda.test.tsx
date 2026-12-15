@@ -289,6 +289,14 @@ describe("Agenda", () => {
     expect(items[0]).toHaveClass("agenda-proposed");
   });
 
+  it("donne l'option programmée à son heure, appliquée par le script (lot 5)", () => {
+    const option = { kind: "grid" as const, day: TOMORROW.day, from_hour: 4, to_hour: 6, cost_eur: 0, max_percent: 100, energy_kwh: 2 };
+    renderAgenda({ ...TOMORROW, full_charge_programmed: option });
+    const items = within(screen.getByRole("list", { name: "Agenda de la journée" })).getAllByRole("listitem");
+    expect(items[0].textContent).toBe("4hCharge réseau programmée jusqu'à 6hpar le script");
+    expect(items[0]).toHaveClass("agenda-proposed");
+  });
+
   it("sous Hier, « Pourquoi ce plan » ne redit pas le texte du plan, écrit au présent", () => {
     const view: DayView = {
       ...TODAY,

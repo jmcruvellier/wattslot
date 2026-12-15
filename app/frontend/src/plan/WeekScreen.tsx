@@ -202,7 +202,8 @@ function shortDay(iso: string, language: string): string {
 
 function WeekAgenda({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) => void }) {
   const { language, t } = useI18n();
-  const fullCharge = actions(view.full_charge);
+  // Programmée (lot 5) : elle remplace les propositions jusqu'au calcul suivant.
+  const fullCharge = view.full_charge_programmed ? [] : actions(view.full_charge);
   const texts = useOptionTexts();
   return (
     <Panel title={t("plan.week.heading")} level={3} className="week-panel">
@@ -262,6 +263,12 @@ function WeekAgenda({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) 
               </span>
               {day.notices.length > 0 && (
                 <span className="week-row-notice dim">{day.notices.map((notice) => notice.text).join(" ")}</span>
+              )}
+              {/* Option programmée ce jour-là (lot 5) : le plan l'a déjà comptée. */}
+              {view.full_charge_programmed?.day === day.day && (
+                <span className={`week-row-notice week-row-proposed week-proposed-${view.full_charge_programmed.kind}`}>
+                  {t("plan.full_charge.week_programmed", { range: texts(view.full_charge_programmed).range })}
+                </span>
               )}
               {/* Un jour d'une option de charge complète : laquelle. */}
               {proposed && (
@@ -408,7 +415,7 @@ export default function WeekScreen({
           </small>
         </p>
       </div>
-      {view.full_charge && <FullChargeNotice advice={view.full_charge} />}
+      {view.full_charge && !view.full_charge_programmed && <FullChargeNotice advice={view.full_charge} />}
       <Notices notices={view.notices} label={t("plan.notices")} />
       {view.waiting_not_assigned && <p className="pill">ℹ️ {t("plan.week.waiting")}</p>}
       {view.days.length === 0 && <p className="pill">ℹ️ {t("plan.missing_week")}</p>}

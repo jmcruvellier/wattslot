@@ -626,7 +626,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             reminder_loop.start()
         # Script de la batterie (issue 462, lot 5) : début et fin d'une option programmée.
         control_loop = (
-            ControlLoop(client, database, lambda: raw.zone) if client is not None else None
+            ControlLoop(client, database, lambda: raw.zone, graph) if client is not None else None
         )
         if control_loop:
             control_loop.start()

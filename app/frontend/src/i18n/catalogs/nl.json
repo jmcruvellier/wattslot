@@ -368,7 +368,8 @@
       "proposed_hold": "geen ontlading",
       "proposed_grid": "net {kwh} kWh",
       "proposed_tip": "Voorgesteld: {range} · {cost}",
-      "proposed_full": "vol rond {time}"
+      "proposed_full": "vol rond {time}",
+      "programmed_tip": "Gepland: {range} · script gestart om {start}, daarna om {end}"
     },
     "indicators": {
       "title": "Kengetallen van het plan",
@@ -534,7 +535,13 @@
       "week_proposed": "voorgesteld: {range}",
       "day_proposed_grid": "Voorgestelde netlading tot {to}",
       "day_proposed_hold": "Voorgesteld: geen ontlading tot {to}",
-      "day_full": "Batterij vol, 100 % (met het voorstel)"
+      "day_full": "Batterij vol, 100 % (met het voorstel)",
+      "day_programmed_grid": "Netlading gepland tot {to}",
+      "day_programmed_hold": "Geen ontlading gepland tot {to}",
+      "day_programmed_detail": "door het script",
+      "week_programmed": "gepland: {range}",
+      "day_programmed": "gepland",
+      "day_note_programmed": "Gepland: {range}, toegepast door het script van de batterij."
     }
   },
   "sky": {
@@ -1302,7 +1309,11 @@
       "testing": "Testen…",
       "tested": "Script gestart met action: end.",
       "save_first": "Sla eerst het script op.",
-      "test_failed": "Het script kon niet worden gestart: controleer het in Home Assistant."
+      "test_failed": "Het script kon niet worden gestart: controleer het in Home Assistant.",
+      "when": "Wanneer",
+      "confirm": "na mijn akkoord",
+      "auto": "automatisch",
+      "when_hint": "Na uw akkoord: „Plannen” op de kaart Vandaag. Automatisch: WattSlot plant zelf de goedkoopste optie van morgen, zonder te vragen; u kunt die altijd annuleren."
     }
   },
   "objective": {
@@ -1941,7 +1952,8 @@
         "passed": "De tijd van deze optie is voorbij.",
         "not_connected": "Home Assistant is niet verbonden.",
         "failed": "Het verzoek is mislukt."
-      }
+      },
+      "programmed_auto": "Automatisch gepland: {range}"
     }
   },
   "home_summary": {

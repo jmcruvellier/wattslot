@@ -2,7 +2,7 @@
 // charge complète périodique. Plusieurs batteries sont vues comme une seule par le calcul ;
 // `own` : les réglages propres à l'une d'elles (BatteriesEditor).
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ApiError, getJson, postJson } from "../api";
 import Advanced, { Hint } from "../common/Advanced";
@@ -29,7 +29,15 @@ function useScripts(): string[] {
 
 /** Script qui applique une option de charge complète programmée (issue 462, lot 5) : choisi dans
  * la liste des scripts de HA, avec un essai qui lance seulement la fin (`action: end`). */
-function ControlScript({ value, onChange }: { value: string | null; onChange: (value: string | null) => void }) {
+function ControlScript({
+  value,
+  onChange,
+  children,
+}: {
+  value: string | null;
+  onChange: (value: string | null) => void;
+  children?: ReactNode; // réglages du script (« Quand »), entre le champ et l'essai
+}) {
   const { t } = useI18n();
   const scripts = useScripts();
   const [text, setText] = useState(value ?? "");
@@ -71,6 +79,7 @@ function ControlScript({ value, onChange }: { value: string | null; onChange: (v
       </datalist>
       <Hint text={t("battery.control.hint")} />
     </p>
+    {children}
     {/* Essai : un réglage à part, avec l'espacement des autres paragraphes de l'éditeur. */}
     {value && (
       <p>
@@ -282,7 +291,23 @@ export default function BatteryEditor({ battery, capacityKwh, own = false, three
         <ControlScript
           value={settings.full_charge_script ?? null}
           onChange={(full_charge_script) => set({ full_charge_script })}
-        />
+        >
+          {settings.full_charge_script && (
+            <p>
+              <label>
+                {t("battery.control.when")}{" "}
+                <select
+                  value={settings.full_charge_auto ? "auto" : "confirm"}
+                  onChange={(event) => set({ full_charge_auto: event.target.value === "auto" })}
+                >
+                  <option value="confirm">{t("battery.control.confirm")}</option>
+                  <option value="auto">{t("battery.control.auto")}</option>
+                </select>
+              </label>
+              <Hint text={t("battery.control.when_hint")} />
+            </p>
+          )}
+        </ControlScript>
       )}
       </Advanced>
       {battery !== null && (

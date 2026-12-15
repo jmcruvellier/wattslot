@@ -160,6 +160,28 @@ def with_grid_charge(
     )
 
 
+def with_programmed(data: PlanningInput, option: FullChargeOption) -> PlanningInput:
+    """Entrée du jour avec une option programmée (lot 5) : le script la fera appliquer, le plan
+    la compte donc comme réglée. Pour aujourd'hui, seulement ce qui reste de ses heures : la
+    part déjà faite est dans le niveau mesuré de la batterie."""
+    if option.day != data.day or option.from_hour is None or option.to_hour is None:
+        return data
+    start = max(option.from_hour, data.first_hour)
+    if start >= option.to_hour:
+        return data
+    if option.kind == "hold":
+        return without_discharge(data, start, option.to_hour)
+    if option.kind != "grid" or not option.energy_kwh:
+        return data
+    share = (option.to_hour - start) / (option.to_hour - option.from_hour)
+    efficiency = from_input(data).battery.charge_efficiency
+    room = max(0.0, data.battery.capacity_kwh - data.battery.stored_kwh)
+    energy = min(option.energy_kwh * share, room)
+    if energy <= 0 or efficiency <= 0:
+        return data
+    return with_grid_charge(data, energy, (start, option.to_hour), efficiency)
+
+
 def with_priority(data: PlanningInput) -> PlanningInput:
     """Entrée du jour où la charge complète est due (dernière charge il y a ``every`` jours) :
     le calcul lui donne alors sa forte prime."""

@@ -157,7 +157,9 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
   const hasSun = view.solar !== false;
   const skyNow = view.weather.sky?.now ?? null; // temps de l'heure en cours (issue 454)
   const hasNow = hasNowTiles(view.now ?? null);
-  const charge = tonight(view.full_charge, view.day);
+  // Option programmée (lot 5), en attente ou en cours : sa carte reste, même quand le calcul,
+  // qui la compte comme réglée, ne propose plus rien ; sinon l'option à régler ce soir.
+  const charge = view.full_charge_programmed ?? tonight(view.full_charge, view.day);
 
   return (
     <div className="today">
@@ -175,7 +177,7 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
         <NextActionCard view={view} onChanged={() => setAttempt((count) => count + 1)} onNavigate={onNavigate} />
         <NowCard now={view.now ?? null} />
         {/* Charge complète à préparer ce soir (issue 462) : troisième carte de la rangée. */}
-        {charge && view.full_charge && <FullChargeCard advice={view.full_charge} option={charge} onNavigate={onNavigate} />}
+        {charge && <FullChargeCard advice={view.full_charge ?? null} option={charge} onNavigate={onNavigate} />}
       </div>
       {/* Appareils demandés que le calcul n'a pas placés : sans bloc ni prochaine action. */}
       {unplaced.length > 0 && (
@@ -195,6 +197,7 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
         onChanged={() => setAttempt((count) => count + 1)}
         hours={view.hours}
         declared={view.declared_launches ?? []}
+        programmed={view.full_charge_programmed?.day === view.day ? view.full_charge_programmed : null}
       />
       <div className={hasBattery || hasSun ? "today-row today-row-split" : "today-row"}>
         {/* Les indicateurs à leur hauteur, la consommation de la maison dessous : deux blocs de

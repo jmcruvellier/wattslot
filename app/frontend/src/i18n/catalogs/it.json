@@ -368,7 +368,8 @@
       "proposed_hold": "senza scarica",
       "proposed_grid": "rete {kwh} kWh",
       "proposed_tip": "Proposto: {range} · {cost}",
-      "proposed_full": "piena verso le {time}"
+      "proposed_full": "piena verso le {time}",
+      "programmed_tip": "Programmata: {range} · script avviato alle {start}, poi alle {end}"
     },
     "indicators": {
       "title": "Indicatori del piano",
@@ -534,7 +535,13 @@
       "week_proposed": "proposto: {range}",
       "day_proposed_grid": "Carica dalla rete proposta fino alle {to}",
       "day_proposed_hold": "Proposto: nessuna scarica fino alle {to}",
-      "day_full": "Batteria piena, 100 % (con la proposta)"
+      "day_full": "Batteria piena, 100 % (con la proposta)",
+      "day_programmed_grid": "Carica dalla rete programmata fino alle {to}",
+      "day_programmed_hold": "Nessuna scarica programmata fino alle {to}",
+      "day_programmed_detail": "dallo script",
+      "week_programmed": "programmato: {range}",
+      "day_programmed": "programmata",
+      "day_note_programmed": "Programmata: {range}, applicata dallo script della batteria."
     }
   },
   "sky": {
@@ -1302,7 +1309,11 @@
       "testing": "Prova…",
       "tested": "Script avviato con action: end.",
       "save_first": "Salvi prima lo script.",
-      "test_failed": "Impossibile avviare lo script: lo verifichi in Home Assistant."
+      "test_failed": "Impossibile avviare lo script: lo verifichi in Home Assistant.",
+      "when": "Quando",
+      "confirm": "dopo il mio consenso",
+      "auto": "automaticamente",
+      "when_hint": "Dopo il suo consenso: «Programma» nella scheda Oggi. Automaticamente: WattSlot programma da sé l'opzione più economica di domani, senza chiedere; può sempre annullarla."
     }
   },
   "objective": {
@@ -1941,7 +1952,8 @@
         "passed": "L'ora di questa opzione è passata.",
         "not_connected": "Home Assistant non è connesso.",
         "failed": "La richiesta non è riuscita."
-      }
+      },
+      "programmed_auto": "Programmata automaticamente: {range}"
     }
   },
   "home_summary": {
