@@ -1294,7 +1294,16 @@
     "all_phases": "La batterie compense le total des trois phases",
     "all_phases_hint": "Cochez si elle suit un compteur triphasé. Sinon elle ne compense que sa phase : le planning la fait alors charger sur le seul surplus de cette phase et couvrir son seul déficit, dès que la consommation de chaque phase est mesurée (capteurs par phase du réseau).",
     "full_charge_grid": "Proposer une charge depuis le réseau quand le soleil ne suffit pas",
-    "full_charge_grid_hint": "Seulement si votre batterie peut se charger depuis le réseau. WattSlot propose la charge aux heures les moins chères de la nuit, avant l'ouverture de la plage active ; vous choisissez."
+    "full_charge_grid_hint": "Seulement si votre batterie peut se charger depuis le réseau. WattSlot propose la charge aux heures les moins chères de la nuit, avant l'ouverture de la plage active ; vous choisissez.",
+    "control": {
+      "script": "Appliquer les options par le script",
+      "hint": "Expérimental. Avec un script de Home Assistant, « Programmer » sur la carte d'Aujourd'hui fait lancer le script par WattSlot au début de l'option (variable action : grid_charge ou hold, avec start, end, energy_kwh et target_percent), puis à sa fin (action : end). C'est le script qui règle la batterie.",
+      "test": "Essayer le script (fin seulement)",
+      "testing": "Essai…",
+      "tested": "Script lancé avec action : end.",
+      "save_first": "Enregistrez d'abord le script.",
+      "test_failed": "Le script n'a pas pu être lancé : vérifiez-le dans Home Assistant."
+    }
   },
   "objective": {
     "title": "Objectif du calcul",
@@ -1920,7 +1929,19 @@
       "hold": "Demain : {range}",
       "full_at": "pleine demain vers {time}",
       "set": "À régler dans l'application de la batterie.",
-      "options": "Voir les options"
+      "options": "Voir les options",
+      "programmed": "Programmée : {range}",
+      "calls": "script lancé à {start}, puis à {end} pour finir",
+      "running": "en cours, fin à {end}",
+      "program": "Programmer",
+      "cancel": "Annuler",
+      "error": {
+        "no_script": "Aucun script de la batterie : choisissez-le dans Ma maison.",
+        "no_option": "Cette option n'est plus proposée.",
+        "passed": "L'heure de cette option est passée.",
+        "not_connected": "Home Assistant n'est pas connecté.",
+        "failed": "La demande a échoué."
+      }
     }
   },
   "home_summary": {

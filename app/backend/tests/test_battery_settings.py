@@ -100,6 +100,7 @@ EVENING = BatterySettings(
     floor_ranges=[FloorRange(start_hour=18, end_hour=22, percent=50)],
     all_phases=True,
     full_charge_from_grid=True,
+    full_charge_script="script.batterie_charge_complete",
 )
 TWO = HomeModel(
     devices=[
@@ -138,6 +139,8 @@ def test_combined_powers_add_up_and_floors_follow_the_capacities() -> None:
     assert combined.full_charge_every_days == 7
     # Charge complète depuis le réseau : proposée si une batterie le permet (issue 462).
     assert combined.full_charge_from_grid
+    # Script de pilotage (lot 5) : celui d'une batterie qui en a un.
+    assert combined.full_charge_script == "script.batterie_charge_complete"
 
 
 def test_own_settings_are_saved_and_read_back_per_battery(tmp_path: Path) -> None:

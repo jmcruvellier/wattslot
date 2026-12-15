@@ -1294,7 +1294,16 @@
     "all_phases": "Die Batterie gleicht die Summe der drei Phasen aus",
     "all_phases_hint": "Ankreuzen, wenn sie einem dreiphasigen Zähler folgt. Sonst gleicht sie nur ihre eigene Phase aus: Die Planung lässt sie dann nur aus dem Überschuss dieser Phase laden und nur deren Defizit decken, sobald der Verbrauch jeder Phase gemessen wird (Phasensensoren des Netzanschlusses).",
     "full_charge_grid": "Eine Ladung aus dem Netz vorschlagen, wenn die Sonne nicht reicht",
-    "full_charge_grid_hint": "Nur wenn Ihre Batterie aus dem Netz laden kann. WattSlot schlägt die Ladung zu den günstigsten Nachtstunden vor, bevor der aktive Bereich beginnt; Sie entscheiden."
+    "full_charge_grid_hint": "Nur wenn Ihre Batterie aus dem Netz laden kann. WattSlot schlägt die Ladung zu den günstigsten Nachtstunden vor, bevor der aktive Bereich beginnt; Sie entscheiden.",
+    "control": {
+      "script": "Optionen per Skript anwenden",
+      "hint": "Experimentell. Mit einem Home-Assistant-Skript lässt „Planen“ auf der Karte Heute WattSlot das Skript zu Beginn der Option starten (Variable action: grid_charge oder hold, mit start, end, energy_kwh und target_percent), dann an ihrem Ende (action: end). Das Skript stellt die Batterie ein.",
+      "test": "Skript testen (nur Ende)",
+      "testing": "Test…",
+      "tested": "Skript mit action: end gestartet.",
+      "save_first": "Speichern Sie zuerst das Skript.",
+      "test_failed": "Das Skript konnte nicht gestartet werden: prüfen Sie es in Home Assistant."
+    }
   },
   "objective": {
     "title": "Ziel der Berechnung",
@@ -1920,7 +1929,19 @@
       "hold": "Morgen: {range}",
       "full_at": "morgen gegen {time} voll",
       "set": "In der App der Batterie einzustellen.",
-      "options": "Optionen ansehen"
+      "options": "Optionen ansehen",
+      "programmed": "Geplant: {range}",
+      "calls": "Skript um {start} gestartet, dann um {end} zum Beenden",
+      "running": "läuft, Ende um {end}",
+      "program": "Planen",
+      "cancel": "Abbrechen",
+      "error": {
+        "no_script": "Kein Skript der Batterie: wählen Sie es unter Mein Zuhause.",
+        "no_option": "Diese Option wird nicht mehr vorgeschlagen.",
+        "passed": "Die Zeit dieser Option ist vorbei.",
+        "not_connected": "Home Assistant ist nicht verbunden.",
+        "failed": "Die Anfrage ist fehlgeschlagen."
+      }
     }
   },
   "home_summary": {

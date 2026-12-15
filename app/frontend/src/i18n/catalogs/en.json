@@ -1294,7 +1294,16 @@
     "all_phases": "The battery offsets the total of the three phases",
     "all_phases_hint": "Tick if it follows a three-phase meter. Otherwise it only offsets its own phase: the plan then has it charge on the surplus of that phase only and cover its deficit only, once the consumption of each phase is measured (phase sensors of the grid connection).",
     "full_charge_grid": "Suggest a charge from the grid when the sun is not enough",
-    "full_charge_grid_hint": "Only if your battery can charge from the grid. WattSlot suggests the charge at the cheapest night hours, before the active range opens; you choose."
+    "full_charge_grid_hint": "Only if your battery can charge from the grid. WattSlot suggests the charge at the cheapest night hours, before the active range opens; you choose.",
+    "control": {
+      "script": "Apply the options with the script",
+      "hint": "Experimental. With a Home Assistant script, “Schedule” on the Today card has WattSlot run the script when the option starts (variable action: grid_charge or hold, with start, end, energy_kwh and target_percent), then when it ends (action: end). The script sets the battery.",
+      "test": "Try the script (end only)",
+      "testing": "Trying…",
+      "tested": "Script run with action: end.",
+      "save_first": "Save the script first.",
+      "test_failed": "The script could not be run: check it in Home Assistant."
+    }
   },
   "objective": {
     "title": "Planning objective",
@@ -1920,7 +1929,19 @@
       "hold": "Tomorrow: {range}",
       "full_at": "full tomorrow around {time}",
       "set": "To set in the battery's app.",
-      "options": "See the options"
+      "options": "See the options",
+      "programmed": "Scheduled: {range}",
+      "calls": "script run at {start}, then at {end} to finish",
+      "running": "running, ends at {end}",
+      "program": "Schedule",
+      "cancel": "Cancel",
+      "error": {
+        "no_script": "No battery script: choose it in My home.",
+        "no_option": "This option is no longer suggested.",
+        "passed": "This option's time has passed.",
+        "not_connected": "Home Assistant is not connected.",
+        "failed": "The request failed."
+      }
     }
   },
   "home_summary": {

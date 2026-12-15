@@ -265,6 +265,11 @@ wattslot:fullChargeFromGrid a owl:DatatypeProperty ;
 	rdfs:domain wattslot:BatterySettings ;
 	rdfs:label "proposer une charge complète depuis le réseau"@fr , "suggest a full charge from the grid"@en ;
 	rdfs:range xsd:boolean .
+wattslot:fullChargeScript a owl:DatatypeProperty ;
+	rdfs:comment "Script de Home Assistant lancé au début et à la fin d'une option de charge complète programmée (variable action : grid_charge, hold ou end)."@fr ;
+	rdfs:domain wattslot:BatterySettings ;
+	rdfs:label "script applying a scheduled full charge"@en , "script qui applique une charge complète programmée"@fr ;
+	rdfs:range xsd:string .
 wattslot:hard a owl:DatatypeProperty ;
 	rdfs:domain wattslot:TimeConstraint ;
 	rdfs:label "dure (jamais violée)"@fr , "hard (never violated)"@en ;

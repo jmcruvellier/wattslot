@@ -417,6 +417,26 @@ describe("réglages de Ma maison", () => {
     expect(sent[0].battery!.full_charge_from_grid).toBe(true);
   });
 
+  it("choisit le script qui applique les options de charge complète (issue 462, lot 5)", async () => {
+    const home: HomeModel = {
+      devices: [...HOME.devices, { key: "battery", kind: "Battery", name: "Batterie", sensors: [], capacity_kwh: 5 }],
+    };
+    const [sent, put] = recording();
+    mockApi(put, { home });
+    renderHome();
+
+    const sheet = await openSheet("L'essentiel", /^Batterie/, "Batterie");
+    const script = await within(sheet).findByRole("combobox", { name: "Appliquer les options par le script" });
+    await userEvent.type(script, "pas un script");
+    expect(script).toHaveAttribute("aria-invalid", "true");
+    await userEvent.clear(script);
+    await userEvent.type(script, "script.batterie_charge_complete");
+    await save(sheet);
+
+    await saved();
+    expect(sent[0].battery!.full_charge_script).toBe("script.batterie_charge_complete");
+  });
+
   it("n'affiche pas la batterie d'une maison qui n'en a pas", async () => {
     mockApi();
     renderHome();

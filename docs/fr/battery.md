@@ -33,6 +33,49 @@ Le plan ne peut pas toujours atteindre 100 % avant l'échéance de la charge com
 
 La recherche part de demain, essaie d'abord les jours les plus ensoleillés et garde, pour chaque option, le jour le moins cher. Le coût est l'écart du plan de ce jour avec et sans l'option ; pour une charge réseau, il comprend le prix des heures de nuit. Quand la charge complète est déjà en retard, la recherche couvre toute la semaine et garde le jour le plus proche. Le plan affiché reste celui de votre batterie telle qu'elle est réglée.
 
+### Appliquer une option par un script (expérimental)
+
+WattSlot ne parle pas directement à votre batterie : chaque intégration a ses propres entités. Sous **Ma maison › Batterie › Avancé**, **Appliquer les options par le script** prend un script de Home Assistant qui règle votre batterie. La carte **Charge complète** d'**Aujourd'hui** propose alors **Programmer** : WattSlot lance le script au début de l'option, puis à sa fin.
+
+| Variable | Au début | À la fin |
+|---|---|---|
+| `action` | `grid_charge` ou `hold` (pas de décharge) | `end` |
+| `start`, `end` | les heures de l'option, comme `"04:00"` et `"06:00"` | |
+| `energy_kwh` | charge réseau : énergie à stocker | |
+| `target_percent` | `100` | |
+
+`end` remet la batterie dans son mode habituel. **Annuler** avant le début ne lance rien ; pendant l'option, `end` part tout de suite. Une option dont la fin est passée pendant que WattSlot était arrêté n'est pas lancée en retard. **Essayer le script (fin seulement)** lance `action: end` avec `test: true`. Les appels demandent que Home Assistant soit connecté ; la carte affiche **Programmée** avec les heures des appels.
+
+Un exemple à adapter aux entités de votre batterie :
+
+```yaml
+alias: Charge complète de la batterie
+mode: queued
+fields:
+  action: {}
+  energy_kwh: {}
+sequence:
+  - choose:
+      - conditions: "{{ action == 'grid_charge' }}"
+        sequence:
+          - action: select.select_option
+            target: {entity_id: select.mode_de_ma_batterie}
+            data: {option: Force charge}
+      - conditions: "{{ action == 'hold' }}"
+        sequence:
+          - action: number.set_value
+            target: {entity_id: number.limite_de_decharge_de_ma_batterie}
+            data: {value: 0}
+      - conditions: "{{ action == 'end' }}"
+        sequence:
+          - action: select.select_option
+            target: {entity_id: select.mode_de_ma_batterie}
+            data: {option: Self-consumption}
+          - action: number.set_value
+            target: {entity_id: number.limite_de_decharge_de_ma_batterie}
+            data: {value: 100}
+```
+
 ## Plusieurs batteries
 
 Les réglages ci-dessus valent pour toutes vos batteries. Quand la maison en a plusieurs, la feuille **Batterie** liste chacune sous **Réglages par batterie** : **Donner ses propres réglages à cette batterie** lui ouvre les mêmes réglages, pour elle seule ; **Reprendre les réglages de la maison** les retire.

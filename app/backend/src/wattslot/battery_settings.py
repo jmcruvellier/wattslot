@@ -62,6 +62,10 @@ class BatterySettings(BaseModel):
     # Charge complète hors de portée du soleil : proposer une charge depuis le réseau (issue 462,
     # lot 2). Seulement si la batterie le permet : WattSlot propose, l'utilisateur choisit.
     full_charge_from_grid: bool = False
+    # Script de HA qui applique une option de charge complète programmée (issue 462, lot 5) :
+    # lancé au début (``action`` : grid_charge ou hold) et à la fin (``end``). Aucun : WattSlot
+    # recommande seulement.
+    full_charge_script: str | None = Field(default=None, pattern=r"^script\.[a-z0-9_]+$")
     floor_ranges: list[FloorRange] = []  # plancher plus haut sur ces plages (lot 3.5)
     # Maison en triphasé : la batterie compense le total des trois phases (elle suit un compteur
     # triphasé) plutôt que sa seule phase (``configuration.battery_line``).
@@ -143,6 +147,9 @@ def combine(parts: Sequence[tuple[float, BatterySettings]]) -> BatterySettings:
         active_to_hour=max(s.active_to_hour for _, s in parts),
         full_charge_every_days=min(every) if every else None,
         full_charge_from_grid=any(s.full_charge_from_grid for _, s in parts),
+        full_charge_script=next(
+            (s.full_charge_script for _, s in parts if s.full_charge_script), None
+        ),
         floor_ranges=ranges,
     )
 
@@ -206,6 +213,10 @@ def to_triples(owner: NamedNode, settings: BatterySettings, own: bool = False) -
         triples.append(
             Triple(node, vocab("fullChargeFromGrid"), Literal("true", datatype=XSD_BOOLEAN))
         )
+    if settings.full_charge_script:
+        triples.append(
+            Triple(node, vocab("fullChargeScript"), Literal(settings.full_charge_script))
+        )
     for index, floor in enumerate(settings.floor_ranges):
         range_node = BlankNode(f"{prefix}floorrange{index}")
         triples += [
@@ -236,7 +247,7 @@ def load(
     for row in graph.select(
         f"""
         PREFIX wattslot: <{vocab_ns}>
-        SELECT ?floor ?from ?to ?charge ?discharge ?full ?all ?grid WHERE {{
+        SELECT ?floor ?from ?to ?charge ?discharge ?full ?all ?grid ?script WHERE {{
           GRAPH <{graph_iri}> {{
             <{owner.value}> wattslot:{_link(own)} ?battery .
             ?battery wattslot:floorPercent ?floor ; wattslot:activeFromHour ?from ;
@@ -246,6 +257,7 @@ def load(
             OPTIONAL {{ ?battery wattslot:fullChargeEveryDays ?full }}
             OPTIONAL {{ ?battery wattslot:allPhases ?all }}
             OPTIONAL {{ ?battery wattslot:fullChargeFromGrid ?grid }}
+            OPTIONAL {{ ?battery wattslot:fullChargeScript ?script }}
           }}
         }}
         """
@@ -260,6 +272,7 @@ def load(
             floor_ranges=_floor_ranges(graph, graph_iri, owner, vocab_ns, own),
             all_phases=row.get("all") == "true",
             full_charge_from_grid=row.get("grid") == "true",
+            full_charge_script=row.get("script") or None,
         )
     return None
 

@@ -5,6 +5,9 @@
 // recommandations, à régler dans l'application de la batterie, et l'utilisateur choisit. Avis en
 // tête de la Semaine, ligne des jours concernés, et tuile « Batterie à minuit » de ces jours-là.
 
+import { useCallback, useEffect, useState } from "react";
+
+import { ApiError, deleteRequest, getJson, postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import Button from "../ui/Button";
 import { useI18n } from "../i18n/I18nProvider";
@@ -100,8 +103,37 @@ export function tonight(advice: FullChargeAdvice | null | undefined, day: string
   return actions(advice).find((option) => option.day === next) ?? null;
 }
 
+/** Pilotage par un script de HA (issue 462, lot 5) : le script choisi, et l'option programmée
+ * en attente ou en cours. */
+interface Programmed {
+  option: FullChargeOption;
+  script: string;
+  state: "scheduled" | "started";
+}
+
+interface Control {
+  script: string | null;
+  programmed: Programmed | null;
+}
+
+function useControl(): [Control | null, () => void] {
+  const [control, setControl] = useState<Control | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    getJson<Control>("api/battery-control", controller.signal)
+      .then(setControl)
+      .catch(() => setControl(null)); // sans réponse : la carte recommande seulement
+    return () => controller.abort();
+  }, [attempt]);
+  return [control, useCallback(() => setAttempt((count) => count + 1), [])];
+}
+
+const same = (a: FullChargeOption, b: FullChargeOption) => a.kind === b.kind && a.day === b.day;
+
 /** Carte d'Aujourd'hui : l'option de demain à régler dès ce soir, avec son coût et l'heure où la
- * batterie serait pleine ; « Voir les options » ouvre Planning › Semaine. */
+ * batterie serait pleine ; « Voir les options » ouvre Planning › Semaine. Avec un script de la
+ * batterie, « Programmer » la fait appliquer par WattSlot, puis « Annuler ». */
 export function FullChargeCard({
   advice,
   option,
@@ -113,8 +145,27 @@ export function FullChargeCard({
 }) {
   const { language, t } = useI18n();
   const { range, cost } = useOptionTexts()(option);
-  const title = t(option.kind === "grid" ? "today.full_charge.grid" : "today.full_charge.hold", { range });
+  const [control, reload] = useControl();
+  const [error, setError] = useState<string | null>(null);
+  const programmed = control?.programmed && same(control.programmed.option, option) ? control.programmed : null;
+  const title = programmed
+    ? t("today.full_charge.programmed", { range })
+    : t(option.kind === "grid" ? "today.full_charge.grid" : "today.full_charge.hold", { range });
   const full = option.full_hour != null ? t("today.full_charge.full_at", { time: wholeHour(option.full_hour, language) }) : null;
+  const hours =
+    option.from_hour != null && option.to_hour != null
+      ? { start: wholeHour(option.from_hour, language), end: wholeHour(option.to_hour, language) }
+      : null;
+  const act = async (run: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await run();
+    } catch (failure) {
+      const detail = failure instanceof ApiError && typeof failure.detail === "string" ? failure.detail : "failed";
+      setError(t(`today.full_charge.error.${["no_script", "no_option", "passed", "not_connected"].includes(detail) ? detail : "failed"}`));
+    }
+    reload();
+  };
   return (
     <section className="ui-card ui-panel full-charge-card" aria-labelledby="full-charge-title">
       <div className="ui-panel-head">
@@ -126,10 +177,41 @@ export function FullChargeCard({
       <h3 id="full-charge-title" className="next-action-title">
         {title}
       </h3>
-      <p className="next-action-line">{[cost, full].filter(Boolean).join(" · ")}</p>
-      <p className="next-action-line">{t("today.full_charge.set")}</p>
-      {onNavigate && (
-        <div className="next-action-buttons">
+      {programmed && hours ? (
+        <p className="next-action-line">
+          {[
+            t(programmed.state === "started" ? "today.full_charge.running" : "today.full_charge.calls", hours),
+            full,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      ) : (
+        <>
+          <p className="next-action-line">{[cost, full].filter(Boolean).join(" · ")}</p>
+          {!control?.script && <p className="next-action-line">{t("today.full_charge.set")}</p>}
+        </>
+      )}
+      {error && (
+        <p className="next-action-line" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="next-action-buttons">
+        {control?.script && !programmed && (
+          <Button
+            variant="primary"
+            onClick={() => void act(() => postJson("api/battery-control/program", { kind: option.kind, day: option.day }))}
+          >
+            {t("today.full_charge.program")}
+          </Button>
+        )}
+        {programmed && (
+          <Button onClick={() => void act(() => deleteRequest("api/battery-control/program"))}>
+            {t("today.full_charge.cancel")}
+          </Button>
+        )}
+        {onNavigate && !programmed && (
           <Button
             onClick={() => {
               rememberTab("week");
@@ -138,8 +220,8 @@ export function FullChargeCard({
           >
             {t("today.full_charge.options")}
           </Button>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

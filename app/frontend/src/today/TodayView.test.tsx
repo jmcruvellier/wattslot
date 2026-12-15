@@ -32,9 +32,23 @@ const ACTION: NextAction = {
   can_remind: true,
 };
 
+// Pilotage de la batterie (issue 462, lot 5) : sans script par défaut.
+let control: { script: string | null; programmed: object | null } = { script: null, programmed: null };
+
 function mockApi(view: DayView | null, features: object | null = null) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
+    if (url === "api/battery-control") return Response.json(control);
+    if (url === "api/battery-control/program" && init?.method === "POST") {
+      const body = JSON.parse(String(init.body)) as { kind: string; day: string };
+      const option = view?.full_charge?.options?.find((found) => found.kind === body.kind && found.day === body.day);
+      control = { ...control, programmed: { option, script: control.script, state: "scheduled" } };
+      return Response.json(control.programmed, { status: 201 });
+    }
+    if (url === "api/battery-control/program" && init?.method === "DELETE") {
+      control = { ...control, programmed: null };
+      return new Response(null, { status: 204 });
+    }
     if (url === "api/home/features" && features) return Response.json(features);
     if (url.startsWith("api/views/today")) {
       return view === null ? new Response(null, { status: 404 }) : Response.json(view);
@@ -603,6 +617,34 @@ describe("TodayView", () => {
     await userEvent.click(within(card).getByRole("button", { name: "Voir les options" }));
     expect(onNavigate).toHaveBeenCalledWith("#/planning");
     expect(window.localStorage.getItem(TAB_KEY)).toBe("week");
+  });
+
+  it("avec un script de la batterie : programmer l'option, puis l'annuler (issue 462, lot 5)", async () => {
+    control = { script: "script.batterie_charge_complete", programmed: null };
+    mockApi({
+      ...TODAY,
+      now: NOW,
+      next_action: ACTION,
+      full_charge: {
+        due: "2026-10-15",
+        status: "variant",
+        day: null,
+        late: true,
+        options: [
+          { kind: "grid", day: "2026-10-18", from_hour: 4, to_hour: 6, cost_eur: -0.08, max_percent: 100, full_hour: 6, energy_kwh: 4.5 },
+        ],
+      },
+    });
+    renderView();
+
+    const card = await screen.findByRole("region", { name: "Cette nuit : charge réseau de 4h à 6h" });
+    expect(card).not.toHaveTextContent("À régler dans l'application de la batterie.");
+    await userEvent.click(await within(card).findByRole("button", { name: "Programmer" }));
+    const programmed = await screen.findByRole("region", { name: "Programmée : charge réseau de 4h à 6h" });
+    expect(programmed).toHaveTextContent("script lancé à 4h, puis à 6h pour finir · pleine demain vers 6h");
+    await userEvent.click(within(programmed).getByRole("button", { name: "Annuler" }));
+    expect(await within(card).findByRole("button", { name: "Programmer" })).toBeInTheDocument();
+    control = { script: null, programmed: null };
   });
 
   it("sans option pour demain, pas de carte de charge complète", async () => {
