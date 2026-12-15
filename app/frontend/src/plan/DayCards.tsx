@@ -11,6 +11,7 @@ import { availableDayCards, type DayCardId, type IndicatorLayout, shownCards, ty
 import { EnergyChart, GridChart, SocChart } from "./lazyCharts";
 import SummaryCards from "./SummaryCards";
 import TimelineCard from "./TimelineCard";
+import { actions } from "./fullCharge";
 import { startChoices, type StartChoice } from "./startChoices";
 import type { DayView } from "./types";
 import Icon from "../ui/Icon";
@@ -51,6 +52,7 @@ function useRenderers(
         choices={timelineChoices}
         onChanged={onTimelineChanged}
         day={timelineDay}
+        proposals={actions(view.full_charge).filter((option) => option.day === view.day)}
       />
     ),
     soc: (view) => (

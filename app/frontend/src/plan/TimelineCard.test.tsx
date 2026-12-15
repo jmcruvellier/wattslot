@@ -720,4 +720,63 @@ describe("frise des équipements", () => {
     expect(document.querySelector(".tl-link")).toBeNull();
     expect(screen.queryByText(/À la suite/)).toBeNull();
   });
+
+  it("pose la charge réseau proposée sur la ligne de la batterie, sans la décharge prévue (issue 462)", () => {
+    stubTrackWidth(960);
+    const battery = {
+      device: "Batterie",
+      kind: "battery",
+      planned: [
+        { start_hour: 10, end_hour: 17, energy_kwh: 2.7, action: "charge", mode: null },
+        { start_hour: 17, end_hour: 23, energy_kwh: 2.6, action: "discharge", mode: null },
+      ],
+      actual: [],
+    } as unknown as Timeline["rows"][number];
+    render(
+      <I18nProvider>
+        <TimelineCard
+          timeline={{ ...TODAY.timeline, rows: [battery] }}
+          readingHour={null}
+          day="2026-10-18"
+          proposals={[
+            { kind: "grid", day: "2026-10-18", from_hour: 3, to_hour: 6, cost_eur: 0.35, max_percent: 100, full_hour: 14, energy_kwh: 3.1 },
+          ]}
+        />
+      </I18nProvider>,
+    );
+
+    const grid = screen.getByRole("button", { name: /^Proposé : charge réseau de 3h à 6h/ });
+    expect(grid).toHaveClass("tl-proposed", "tl-proposed-grid");
+    expect(grid.getAttribute("aria-label")?.replace(/\s/g, " ")).toBe(
+      "Proposé : charge réseau de 3h à 6h · environ 0,35 € de plus · pleine vers 14h · à régler dans l'application de la batterie",
+    );
+    expect(grid).toHaveTextContent("réseau 3,1 kWh");
+    expect(screen.getByRole("button", { name: /^Prévu 10h → 17h : charge/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /décharge/ })).toBeNull();
+    expect(screen.getByText("100 % proposé")).toBeInTheDocument();
+  });
+
+  it("ne retire la décharge que sur les heures de la plage sans décharge proposée", () => {
+    const battery = {
+      device: "Batterie",
+      kind: "battery",
+      planned: [{ start_hour: 0, end_hour: 12, energy_kwh: 1.2, action: "discharge", mode: null }],
+      actual: [],
+    } as unknown as Timeline["rows"][number];
+    render(
+      <I18nProvider>
+        <TimelineCard
+          timeline={{ ...TODAY.timeline, rows: [battery] }}
+          readingHour={null}
+          day="2026-10-18"
+          proposals={[
+            { kind: "hold", day: "2026-10-18", from_hour: 6, to_hour: 13, cost_eur: 0.4, max_percent: 100, full_hour: 15 },
+          ]}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: /^Prévu 0h → 6h : décharge, 0,60 kWh/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Proposé : pas de décharge de 6h à 13h/ })).toHaveClass("tl-proposed-hold");
+  });
 });

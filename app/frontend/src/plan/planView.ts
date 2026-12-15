@@ -27,7 +27,8 @@ function savedTab(): ViewKind {
   }
 }
 
-function rememberTab(kind: ViewKind) {
+/** Onglet de Planning ouvert à la prochaine visite (aussi depuis Aujourd'hui). */
+export function rememberTab(kind: ViewKind) {
   try {
     window.localStorage.setItem(TAB_KEY, kind);
   } catch {

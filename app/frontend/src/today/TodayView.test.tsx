@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
-import { RUN_EVENT } from "../plan/planView";
+import { RUN_EVENT, TAB_KEY } from "../plan/planView";
 import { TODAY } from "../plan/testViews";
 import type { DayView, NextAction, Now } from "../plan/types";
 import TodayView from "./TodayView";
@@ -570,5 +570,54 @@ describe("TodayView", () => {
       window.dispatchEvent(new Event(RUN_EVENT));
     });
     await waitFor(() => expect(screen.queryByText(/Rafraîchissement impossible/)).not.toBeInTheDocument());
+  });
+
+  it("prévient dès ce soir de la charge réseau proposée pour demain, et ouvre les options (issue 462)", async () => {
+    mockApi({
+      ...TODAY,
+      now: NOW,
+      next_action: ACTION,
+      full_charge: {
+        due: "2026-10-15",
+        status: "variant",
+        day: null,
+        late: true,
+        options: [
+          { kind: "grid", day: "2026-10-18", from_hour: 3, to_hour: 6, cost_eur: 0.35, max_percent: 100, full_hour: 14, energy_kwh: 3.1 },
+          { kind: "wait", day: null, from_hour: null, to_hour: null, cost_eur: null, max_percent: null },
+        ],
+      },
+    });
+    const onNavigate = vi.fn();
+    render(
+      <I18nProvider>
+        <TodayView onNavigate={onNavigate} />
+      </I18nProvider>,
+    );
+
+    const card = await screen.findByRole("region", { name: "Cette nuit : charge réseau de 3h à 6h" });
+    expect(card).toHaveTextContent("Charge complète, en retard");
+    expect(card.textContent?.replace(/\s/g, " ")).toContain("environ 0,35 € de plus · pleine demain vers 14h");
+    await userEvent.click(within(card).getByRole("button", { name: "Voir les options" }));
+    expect(onNavigate).toHaveBeenCalledWith("#/planning");
+    expect(window.localStorage.getItem(TAB_KEY)).toBe("week");
+  });
+
+  it("sans option pour demain, pas de carte de charge complète", async () => {
+    mockApi({
+      ...TODAY,
+      now: NOW,
+      next_action: ACTION,
+      full_charge: {
+        due: "2026-10-20",
+        status: "variant",
+        day: null,
+        options: [{ kind: "hold", day: "2026-10-19", from_hour: 6, to_hour: 13, cost_eur: 0.4, max_percent: 100 }],
+      },
+    });
+    renderView();
+
+    await screen.findByText(/Lancez/);
+    expect(screen.queryByRole("region", { name: /Cette nuit|Demain :/ })).toBeNull();
   });
 });

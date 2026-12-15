@@ -350,7 +350,8 @@
         "planned": "gepland om {time}",
         "no_cycle": "niet gestart",
         "measured": "{kwh} kWh gemeten",
-        "energy": "{kwh} kWh gepland"
+        "energy": "{kwh} kWh gepland",
+        "full_proposed": "100 % voorgesteld"
       },
       "battery_measured": "{name} (gemeten)",
       "no_surplus": "Geen zonne-overschot verwacht (productie {production} kWh, verbruik {consumption} kWh): geen apparaat gepland.",
@@ -363,7 +364,11 @@
       "restore": "{device} herstellen",
       "restore_failed": "Het herstellen is mislukt.",
       "battery_phase": "Batterij fase {number}",
-      "battery_total": "Batterij (totaal)"
+      "battery_total": "Batterij (totaal)",
+      "proposed_hold": "geen ontlading",
+      "proposed_grid": "net {kwh} kWh",
+      "proposed_tip": "Voorgesteld: {range} · ongeveer {cost} meer",
+      "proposed_full": "vol rond {time}"
     },
     "indicators": {
       "title": "Kengetallen van het plan",
@@ -521,7 +526,8 @@
       "wait_day": "wachten: bereikt op {day} zonder iets te veranderen",
       "wait_none": "wachten: niet genoeg zon deze week",
       "variant_grid": "Volledige lading verwacht op {due}. Om die op {day} te halen: {range} (ongeveer {cost} meer). In te stellen in de app van de batterij.",
-      "variant_grid_late": "Volledige lading te laat. Om die op {day} te halen: {range} (ongeveer {cost} meer). In te stellen in de app van de batterij."
+      "variant_grid_late": "Volledige lading te laat. Om die op {day} te halen: {range} (ongeveer {cost} meer). In te stellen in de app van de batterij.",
+      "set_short": "in te stellen in de app van de batterij"
     }
   },
   "sky": {
@@ -1889,7 +1895,17 @@
     },
     "trend": "Verschil met de voorspelling bij de meting",
     "expected_label": "Door het plan voorzien op dit uur",
-    "trend_early": "te vroeg"
+    "trend_early": "te vroeg",
+    "full_charge": {
+      "eyebrow": "Volledige lading",
+      "eyebrow_late": "Volledige lading, te laat",
+      "grid": "Vannacht: {range}",
+      "hold": "Morgen: {range}",
+      "cost": "ongeveer {cost} meer",
+      "full_at": "morgen vol rond {time}",
+      "set": "In te stellen in de app van de batterij.",
+      "options": "Opties bekijken"
+    }
   },
   "home_summary": {
     "loading": "Huis wordt gelezen…",

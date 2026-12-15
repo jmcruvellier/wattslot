@@ -6,10 +6,12 @@
 // tête de la Semaine, ligne des jours concernés, et tuile « Batterie à minuit » de ces jours-là.
 
 import { useCurrency } from "../i18n/currency";
+import Button from "../ui/Button";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Language } from "../i18n/translate";
 import { wholeHour } from "./format";
-import type { FullChargeAdvice, FullChargeOption } from "./types";
+import { rememberTab } from "./planView";
+import type { Bar, FullChargeAdvice, FullChargeOption, Timeline } from "./types";
 import Icon from "../ui/Icon";
 
 /** Jour en long : « mardi 15 ». */
@@ -79,4 +81,107 @@ export function FullChargeNotice({ advice }: { advice: FullChargeAdvice }) {
       </li>
     </ul>
   );
+}
+
+/** Option à préparer aujourd'hui : celle de demain (une charge réseau se fait cette nuit), la
+ * moins chère ; aucune sinon. Les options viennent triées par coût. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function tonight(advice: FullChargeAdvice | null | undefined, day: string): FullChargeOption | null {
+  const tomorrow = new Date(`${day}T12:00:00`);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const next = tomorrow.toLocaleDateString("sv"); // AAAA-MM-JJ
+  return actions(advice).find((option) => option.day === next) ?? null;
+}
+
+/** Carte d'Aujourd'hui : l'option de demain à régler dès ce soir, avec son coût et l'heure où la
+ * batterie serait pleine ; « Voir les options » ouvre Planning › Semaine. */
+export function FullChargeCard({
+  advice,
+  option,
+  onNavigate,
+}: {
+  advice: FullChargeAdvice;
+  option: FullChargeOption;
+  onNavigate?: (target: string) => void;
+}) {
+  const { language, t } = useI18n();
+  const { range, cost } = useOptionTexts()(option);
+  const title = t(option.kind === "grid" ? "today.full_charge.grid" : "today.full_charge.hold", { range });
+  const full = option.full_hour != null ? t("today.full_charge.full_at", { time: wholeHour(option.full_hour, language) }) : null;
+  return (
+    <section className="ui-card ui-panel full-charge-card" aria-labelledby="full-charge-title">
+      <div className="ui-panel-head">
+        <p className="ui-panel-title">
+          <Icon name="battery" size={16} />
+          {t(advice.late ? "today.full_charge.eyebrow_late" : "today.full_charge.eyebrow")}
+        </p>
+      </div>
+      <h3 id="full-charge-title" className="next-action-title">
+        {title}
+      </h3>
+      <p className="next-action-line">{[t("today.full_charge.cost", { cost }), full].filter(Boolean).join(" · ")}</p>
+      <p className="next-action-line">{t("today.full_charge.set")}</p>
+      {onNavigate && (
+        <div className="next-action-buttons">
+          <Button
+            onClick={() => {
+              rememberTab("week");
+              onNavigate("#/planning");
+            }}
+          >
+            {t("today.full_charge.options")}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Une décharge prévue, sans la partie qui tombe dans [from, to[ : rien, un ou deux morceaux,
+ * l'énergie au prorata. */
+function outside(bar: Bar, from: number, to: number): Bar[] {
+  if (bar.action !== "discharge" || bar.end_hour <= from || bar.start_hour >= to) return [bar];
+  const length = bar.end_hour - bar.start_hour;
+  const piece = (start: number, end: number): Bar => ({
+    ...bar,
+    start_hour: start,
+    end_hour: end,
+    energy_kwh: length > 0 ? (bar.energy_kwh * (end - start)) / length : 0,
+  });
+  return [
+    ...(bar.start_hour < from ? [piece(bar.start_hour, from)] : []),
+    ...(bar.end_hour > to ? [piece(to, bar.end_hour)] : []),
+  ];
+}
+
+/** La frise avec les options de charge complète de ce jour-là sur la ligne de la batterie (la
+ * première, celle de toutes ou d'une phase) : la charge réseau proposée à la place de toute
+ * décharge prévue, ou la plage sans décharge à la place de la décharge sur ces heures. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useProposals(timeline: Timeline, proposals: FullChargeOption[]): Timeline {
+  const { language, t } = useI18n();
+  const texts = useOptionTexts();
+  const index = timeline.rows.findIndex((row) => row.kind === "battery");
+  if (proposals.length === 0 || index < 0) return timeline;
+  const row = timeline.rows[index];
+  let planned = row.planned.filter((bar) => !bar.proposed);
+  for (const option of proposals) {
+    if (option.from_hour == null || option.to_hour == null) continue;
+    const { from_hour: from, to_hour: to } = option;
+    planned = option.kind === "grid" ? planned.filter((bar) => bar.action !== "discharge") : planned.flatMap((bar) => outside(bar, from, to));
+    const { range, cost } = texts(option);
+    const full = option.full_hour != null ? t("plan.timeline.proposed_full", { time: wholeHour(option.full_hour, language) }) : null;
+    planned.push({
+      start_hour: from,
+      end_hour: to,
+      energy_kwh: option.energy_kwh ?? 0,
+      action: option.kind === "grid" ? "charge" : null,
+      mode: null,
+      proposed: option.kind === "grid" ? "grid" : "hold",
+      note: [t("plan.timeline.proposed_tip", { range, cost }), full, t("plan.full_charge.set_short")].filter(Boolean).join(" · "),
+    });
+  }
+  planned.sort((a, b) => a.start_hour - b.start_hour);
+  const rows = timeline.rows.map((found, i) => (i === index ? { ...found, planned } : found));
+  return { ...timeline, rows };
 }
