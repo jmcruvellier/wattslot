@@ -367,7 +367,7 @@
       "battery_total": "Battery (total)",
       "proposed_hold": "no discharge",
       "proposed_grid": "grid {kwh} kWh",
-      "proposed_tip": "Suggested: {range} · about {cost} more",
+      "proposed_tip": "Suggested: {range} · {cost}",
       "proposed_full": "full around {time}"
     },
     "indicators": {
@@ -512,22 +512,29 @@
     "full_charge": {
       "title": "Full charge",
       "range": "no discharge from {from} to {to}",
-      "variant": "Full charge due {due}. To reach it on {day}: {range} that day (about {cost} more). Set this in the battery's app.",
+      "variant": "Full charge due {due}. To reach it on {day}: {range} that day ({cost}). Set this in the battery's app.",
       "impossible": "Full charge due {due}: not possible by then with the forecast sun, even without discharge.",
-      "week_row": "with the recommendation: up to {percent} %",
       "day_possible": "possible that day",
-      "day_note": "To set in the battery's app: {range} (about {cost} more).",
-      "variant_late": "Full charge overdue. To reach it on {day}: {range} that day (about {cost} more). Set this in the battery's app.",
+      "day_note": "To set in the battery's app: {range} ({cost}).",
+      "variant_late": "Full charge overdue. To reach it on {day}: {range} that day ({cost}). Set this in the battery's app.",
       "impossible_late": "Full charge overdue: not possible this week with the forecast sun, even without discharge.",
       "range_grid": "grid charge from {from} to {to}",
       "choice": "Full charge due {due}. Your choice, to set in the battery's app:",
       "choice_late": "Full charge overdue. Your choice, to set in the battery's app:",
-      "option": "{day}: {range}, about {cost} more",
+      "option": "{day}: {range}, {cost}",
       "wait_day": "wait: reached on {day} without changing anything",
       "wait_none": "wait: not enough sun this week",
-      "variant_grid": "Full charge due {due}. To reach it on {day}: {range} (about {cost} more). Set this in the battery's app.",
-      "variant_grid_late": "Full charge overdue. To reach it on {day}: {range} (about {cost} more). Set this in the battery's app.",
-      "set_short": "to set in the battery's app"
+      "variant_grid": "Full charge due {due}. To reach it on {day}: {range} ({cost}). Set this in the battery's app.",
+      "variant_grid_late": "Full charge overdue. To reach it on {day}: {range} ({cost}). Set this in the battery's app.",
+      "set_short": "to set in the battery's app",
+      "cost_more": "about {amount} more",
+      "cost_none": "no extra cost",
+      "cost_saving": "about {amount} saved",
+      "week_as_set": "as set: {levels} %",
+      "week_proposed": "suggested: {range}",
+      "day_proposed_grid": "Suggested grid charge until {to}",
+      "day_proposed_hold": "Suggested: no discharge until {to}",
+      "day_full": "Battery full, 100 % (with the suggestion)"
     }
   },
   "sky": {
@@ -1901,7 +1908,6 @@
       "eyebrow_late": "Full charge, overdue",
       "grid": "Tonight: {range}",
       "hold": "Tomorrow: {range}",
-      "cost": "about {cost} more",
       "full_at": "full tomorrow around {time}",
       "set": "To set in the battery's app.",
       "options": "See the options"

@@ -13,7 +13,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { BATTERY_DEVICE, deviceLabel } from "./batteryLabel";
 import { clock, kwh, percent, time } from "./format";
 import { availableWeekCards, shownCards, type ViewLayout, type WeekCardId } from "./layout";
-import { actions, FullChargeNotice } from "./fullCharge";
+import { actions, FullChargeNotice, useOptionTexts } from "./fullCharge";
 import { skyIcon, skyLabel, temperatureRange } from "./sky";
 import { WeekChart } from "./lazyCharts";
 import type { DayKind, Notice, WeekView } from "./types";
@@ -203,12 +203,16 @@ function shortDay(iso: string, language: string): string {
 function WeekAgenda({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) => void }) {
   const { language, t } = useI18n();
   const fullCharge = actions(view.full_charge);
+  const texts = useOptionTexts();
   return (
     <Panel title={t("plan.week.heading")} level={3} className="week-panel">
       <ol className="week-agenda" aria-label={t("plan.week.agenda")}>
         {view.days.map((day) => {
           const devices = day.devices.filter((device) => device.device !== BATTERY_DEVICE);
           const withBattery = day.soc_max_percent !== null;
+          // Option de charge complète de ce jour-là : la batterie avec elle, la plus chère après.
+          const proposed = fullCharge.find((option) => option.day === day.day && option.max_percent !== null);
+          const levels = `${percent(day.soc_start_percent)} → ${percent(day.soc_max_percent)} → ${percent(day.soc_end_percent)}`;
           const line = (
             <>
               <span className="week-row-day">
@@ -237,9 +241,18 @@ function WeekAgenda({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) 
                 )}
               </span>
               {/* Batterie du matin au soir, en passant par son plus haut. */}
-              <span className="week-row-battery">
-                {withBattery &&
-                  `${percent(day.soc_start_percent)} → ${percent(day.soc_max_percent)} → ${percent(day.soc_end_percent)} %`}
+              {/* Avec une proposition de charge complète : la batterie avec elle, et dessous telle
+                  qu'elle est réglée (le plan affiché). */}
+              <span className={proposed ? `week-row-battery week-row-battery-proposed week-proposed-${proposed.kind}` : "week-row-battery"}>
+                {withBattery && !proposed && `${levels} %`}
+                {withBattery && proposed && (
+                  <>
+                    <span className="week-proposed-levels">
+                      {`${percent(day.soc_start_percent)} → ${percent(proposed.max_percent)} → ${percent(proposed.end_percent ?? day.soc_end_percent)} %`}
+                    </span>
+                    <span className="week-as-set">{t("plan.full_charge.week_as_set", { levels })}</span>
+                  </>
+                )}
               </span>
               {day.detail_view && <Icon name="chevron-right" size={16} />}
               <span className={devices.length ? "week-row-devices" : "week-row-devices dim"}>
@@ -250,15 +263,12 @@ function WeekAgenda({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) 
               {day.notices.length > 0 && (
                 <span className="week-row-notice dim">{day.notices.map((notice) => notice.text).join(" ")}</span>
               )}
-              {/* Un jour d'une option de charge complète : où la batterie monterait avec elle. */}
-              {fullCharge
-                .filter((option) => option.day === day.day && option.max_percent !== null)
-                .slice(0, 1)
-                .map((option) => (
-                  <span key={option.kind} className="week-row-notice">
-                    {t("plan.full_charge.week_row", { percent: percent(option.max_percent) })}
-                  </span>
-                ))}
+              {/* Un jour d'une option de charge complète : laquelle. */}
+              {proposed && (
+                <span className={`week-row-notice week-row-proposed week-proposed-${proposed.kind}`}>
+                  {t("plan.full_charge.week_proposed", { range: texts(proposed).range })}
+                </span>
+              )}
             </>
           );
           return (

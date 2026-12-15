@@ -367,7 +367,7 @@
       "battery_total": "Batterie (Summe)",
       "proposed_hold": "keine Entladung",
       "proposed_grid": "Netz {kwh} kWh",
-      "proposed_tip": "Vorgeschlagen: {range} · etwa {cost} mehr",
+      "proposed_tip": "Vorgeschlagen: {range} · {cost}",
       "proposed_full": "voll gegen {time}"
     },
     "indicators": {
@@ -512,22 +512,29 @@
     "full_charge": {
       "title": "Vollladung",
       "range": "keine Entladung von {from} bis {to}",
-      "variant": "Vollladung fällig am {due}. Um sie am {day} zu erreichen: {range} an diesem Tag (etwa {cost} mehr). In der App der Batterie einzustellen.",
+      "variant": "Vollladung fällig am {due}. Um sie am {day} zu erreichen: {range} an diesem Tag ({cost}). In der App der Batterie einzustellen.",
       "impossible": "Vollladung fällig am {due}: bis dahin mit der erwarteten Sonne nicht möglich, auch ohne Entladung.",
-      "week_row": "mit der Empfehlung: bis {percent} %",
       "day_possible": "an diesem Tag möglich",
-      "day_note": "In der App der Batterie einzustellen: {range} (etwa {cost} mehr).",
-      "variant_late": "Vollladung überfällig. Um sie am {day} zu erreichen: {range} an diesem Tag (etwa {cost} mehr). In der App der Batterie einzustellen.",
+      "day_note": "In der App der Batterie einzustellen: {range} ({cost}).",
+      "variant_late": "Vollladung überfällig. Um sie am {day} zu erreichen: {range} an diesem Tag ({cost}). In der App der Batterie einzustellen.",
       "impossible_late": "Vollladung überfällig: diese Woche mit der erwarteten Sonne nicht möglich, auch ohne Entladung.",
       "range_grid": "Netzladung von {from} bis {to}",
       "choice": "Vollladung fällig am {due}. Zur Wahl, in der App der Batterie einzustellen:",
       "choice_late": "Vollladung überfällig. Zur Wahl, in der App der Batterie einzustellen:",
-      "option": "{day}: {range}, etwa {cost} mehr",
+      "option": "{day}: {range}, {cost}",
       "wait_day": "warten: am {day} erreicht, ohne etwas zu ändern",
       "wait_none": "warten: diese Woche nicht genug Sonne",
-      "variant_grid": "Vollladung fällig am {due}. Um sie am {day} zu erreichen: {range} (etwa {cost} mehr). In der App der Batterie einzustellen.",
-      "variant_grid_late": "Vollladung überfällig. Um sie am {day} zu erreichen: {range} (etwa {cost} mehr). In der App der Batterie einzustellen.",
-      "set_short": "in der App der Batterie einzustellen"
+      "variant_grid": "Vollladung fällig am {due}. Um sie am {day} zu erreichen: {range} ({cost}). In der App der Batterie einzustellen.",
+      "variant_grid_late": "Vollladung überfällig. Um sie am {day} zu erreichen: {range} ({cost}). In der App der Batterie einzustellen.",
+      "set_short": "in der App der Batterie einzustellen",
+      "cost_more": "etwa {amount} mehr",
+      "cost_none": "ohne Mehrkosten",
+      "cost_saving": "etwa {amount} gespart",
+      "week_as_set": "wie eingestellt: {levels} %",
+      "week_proposed": "vorgeschlagen: {range}",
+      "day_proposed_grid": "Vorgeschlagene Netzladung bis {to}",
+      "day_proposed_hold": "Vorgeschlagen: keine Entladung bis {to}",
+      "day_full": "Batterie voll, 100 % (mit dem Vorschlag)"
     }
   },
   "sky": {
@@ -1901,7 +1908,6 @@
       "eyebrow_late": "Vollladung, überfällig",
       "grid": "Heute Nacht: {range}",
       "hold": "Morgen: {range}",
-      "cost": "etwa {cost} mehr",
       "full_at": "morgen gegen {time} voll",
       "set": "In der App der Batterie einzustellen.",
       "options": "Optionen ansehen"

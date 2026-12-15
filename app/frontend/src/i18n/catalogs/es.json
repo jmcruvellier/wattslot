@@ -367,7 +367,7 @@
       "battery_total": "Batería (total)",
       "proposed_hold": "sin descarga",
       "proposed_grid": "red {kwh} kWh",
-      "proposed_tip": "Propuesto: {range} · unos {cost} más",
+      "proposed_tip": "Propuesto: {range} · {cost}",
       "proposed_full": "llena hacia las {time}"
     },
     "indicators": {
@@ -512,22 +512,29 @@
     "full_charge": {
       "title": "Carga completa",
       "range": "sin descarga de {from} a {to}",
-      "variant": "Carga completa prevista para el {due}. Para alcanzarla el {day}: {range} ese día (unos {cost} más). A ajustar en la aplicación de la batería.",
+      "variant": "Carga completa prevista para el {due}. Para alcanzarla el {day}: {range} ese día ({cost}). A ajustar en la aplicación de la batería.",
       "impossible": "Carga completa prevista para el {due}: no es posible antes con el sol previsto, ni siquiera sin descarga.",
-      "week_row": "con la recomendación: hasta {percent} %",
       "day_possible": "posible ese día",
-      "day_note": "A ajustar en la aplicación de la batería: {range} (unos {cost} más).",
-      "variant_late": "Carga completa atrasada. Para alcanzarla el {day}: {range} ese día (unos {cost} más). A ajustar en la aplicación de la batería.",
+      "day_note": "A ajustar en la aplicación de la batería: {range} ({cost}).",
+      "variant_late": "Carga completa atrasada. Para alcanzarla el {day}: {range} ese día ({cost}). A ajustar en la aplicación de la batería.",
       "impossible_late": "Carga completa atrasada: no es posible esta semana con el sol previsto, ni siquiera sin descarga.",
       "range_grid": "carga desde la red de {from} a {to}",
       "choice": "Carga completa prevista para el {due}. A elegir, a ajustar en la aplicación de la batería:",
       "choice_late": "Carga completa atrasada. A elegir, a ajustar en la aplicación de la batería:",
-      "option": "{day}: {range}, unos {cost} más",
+      "option": "{day}: {range}, {cost}",
       "wait_day": "esperar: alcanzada el {day} sin cambiar nada",
       "wait_none": "esperar: no hay sol suficiente esta semana",
-      "variant_grid": "Carga completa prevista para el {due}. Para alcanzarla el {day}: {range} (unos {cost} más). A ajustar en la aplicación de la batería.",
-      "variant_grid_late": "Carga completa atrasada. Para alcanzarla el {day}: {range} (unos {cost} más). A ajustar en la aplicación de la batería.",
-      "set_short": "a ajustar en la aplicación de la batería"
+      "variant_grid": "Carga completa prevista para el {due}. Para alcanzarla el {day}: {range} ({cost}). A ajustar en la aplicación de la batería.",
+      "variant_grid_late": "Carga completa atrasada. Para alcanzarla el {day}: {range} ({cost}). A ajustar en la aplicación de la batería.",
+      "set_short": "a ajustar en la aplicación de la batería",
+      "cost_more": "unos {amount} más",
+      "cost_none": "sin coste adicional",
+      "cost_saving": "unos {amount} de ahorro",
+      "week_as_set": "tal como está ajustada: {levels} %",
+      "week_proposed": "propuesto: {range}",
+      "day_proposed_grid": "Carga desde la red propuesta hasta las {to}",
+      "day_proposed_hold": "Propuesto: sin descarga hasta las {to}",
+      "day_full": "Batería llena, 100 % (con la propuesta)"
     }
   },
   "sky": {
@@ -1901,7 +1908,6 @@
       "eyebrow_late": "Carga completa, atrasada",
       "grid": "Esta noche: {range}",
       "hold": "Mañana: {range}",
-      "cost": "unos {cost} más",
       "full_at": "llena mañana hacia las {time}",
       "set": "A ajustar en la aplicación de la batería.",
       "options": "Ver las opciones"

@@ -367,7 +367,7 @@
       "battery_total": "Batterij (totaal)",
       "proposed_hold": "geen ontlading",
       "proposed_grid": "net {kwh} kWh",
-      "proposed_tip": "Voorgesteld: {range} · ongeveer {cost} meer",
+      "proposed_tip": "Voorgesteld: {range} · {cost}",
       "proposed_full": "vol rond {time}"
     },
     "indicators": {
@@ -512,22 +512,29 @@
     "full_charge": {
       "title": "Volledige lading",
       "range": "geen ontlading van {from} tot {to}",
-      "variant": "Volledige lading verwacht op {due}. Om die op {day} te halen: {range} die dag (ongeveer {cost} meer). In te stellen in de app van de batterij.",
+      "variant": "Volledige lading verwacht op {due}. Om die op {day} te halen: {range} die dag ({cost}). In te stellen in de app van de batterij.",
       "impossible": "Volledige lading verwacht op {due}: niet mogelijk tegen dan met de voorspelde zon, zelfs zonder ontlading.",
-      "week_row": "met de aanbeveling: tot {percent} %",
       "day_possible": "mogelijk die dag",
-      "day_note": "In te stellen in de app van de batterij: {range} (ongeveer {cost} meer).",
-      "variant_late": "Volledige lading te laat. Om die op {day} te halen: {range} die dag (ongeveer {cost} meer). In te stellen in de app van de batterij.",
+      "day_note": "In te stellen in de app van de batterij: {range} ({cost}).",
+      "variant_late": "Volledige lading te laat. Om die op {day} te halen: {range} die dag ({cost}). In te stellen in de app van de batterij.",
       "impossible_late": "Volledige lading te laat: niet mogelijk deze week met de voorspelde zon, zelfs zonder ontlading.",
       "range_grid": "netlading van {from} tot {to}",
       "choice": "Volledige lading verwacht op {due}. Naar keuze, in te stellen in de app van de batterij:",
       "choice_late": "Volledige lading te laat. Naar keuze, in te stellen in de app van de batterij:",
-      "option": "{day}: {range}, ongeveer {cost} meer",
+      "option": "{day}: {range}, {cost}",
       "wait_day": "wachten: bereikt op {day} zonder iets te veranderen",
       "wait_none": "wachten: niet genoeg zon deze week",
-      "variant_grid": "Volledige lading verwacht op {due}. Om die op {day} te halen: {range} (ongeveer {cost} meer). In te stellen in de app van de batterij.",
-      "variant_grid_late": "Volledige lading te laat. Om die op {day} te halen: {range} (ongeveer {cost} meer). In te stellen in de app van de batterij.",
-      "set_short": "in te stellen in de app van de batterij"
+      "variant_grid": "Volledige lading verwacht op {due}. Om die op {day} te halen: {range} ({cost}). In te stellen in de app van de batterij.",
+      "variant_grid_late": "Volledige lading te laat. Om die op {day} te halen: {range} ({cost}). In te stellen in de app van de batterij.",
+      "set_short": "in te stellen in de app van de batterij",
+      "cost_more": "ongeveer {amount} meer",
+      "cost_none": "zonder meerkosten",
+      "cost_saving": "ongeveer {amount} besparing",
+      "week_as_set": "zoals ingesteld: {levels} %",
+      "week_proposed": "voorgesteld: {range}",
+      "day_proposed_grid": "Voorgestelde netlading tot {to}",
+      "day_proposed_hold": "Voorgesteld: geen ontlading tot {to}",
+      "day_full": "Batterij vol, 100 % (met het voorstel)"
     }
   },
   "sky": {
@@ -1901,7 +1908,6 @@
       "eyebrow_late": "Volledige lading, te laat",
       "grid": "Vannacht: {range}",
       "hold": "Morgen: {range}",
-      "cost": "ongeveer {cost} meer",
       "full_at": "morgen vol rond {time}",
       "set": "In te stellen in de app van de batterij.",
       "options": "Opties bekijken"

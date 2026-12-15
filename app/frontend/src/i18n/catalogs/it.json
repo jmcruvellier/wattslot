@@ -367,7 +367,7 @@
       "battery_total": "Batteria (totale)",
       "proposed_hold": "senza scarica",
       "proposed_grid": "rete {kwh} kWh",
-      "proposed_tip": "Proposto: {range} · circa {cost} in più",
+      "proposed_tip": "Proposto: {range} · {cost}",
       "proposed_full": "piena verso le {time}"
     },
     "indicators": {
@@ -512,22 +512,29 @@
     "full_charge": {
       "title": "Carica completa",
       "range": "nessuna scarica dalle {from} alle {to}",
-      "variant": "Carica completa prevista per {due}. Per raggiungerla {day}: {range} quel giorno (circa {cost} in più). Da impostare nell'app della batteria.",
+      "variant": "Carica completa prevista per {due}. Per raggiungerla {day}: {range} quel giorno ({cost}). Da impostare nell'app della batteria.",
       "impossible": "Carica completa prevista per {due}: non possibile entro allora con il sole previsto, nemmeno senza scarica.",
-      "week_row": "con la raccomandazione: fino al {percent} %",
       "day_possible": "possibile quel giorno",
-      "day_note": "Da impostare nell'app della batteria: {range} (circa {cost} in più).",
-      "variant_late": "Carica completa in ritardo. Per raggiungerla {day}: {range} quel giorno (circa {cost} in più). Da impostare nell'app della batteria.",
+      "day_note": "Da impostare nell'app della batteria: {range} ({cost}).",
+      "variant_late": "Carica completa in ritardo. Per raggiungerla {day}: {range} quel giorno ({cost}). Da impostare nell'app della batteria.",
       "impossible_late": "Carica completa in ritardo: non possibile questa settimana con il sole previsto, nemmeno senza scarica.",
       "range_grid": "carica dalla rete dalle {from} alle {to}",
       "choice": "Carica completa prevista per {due}. A scelta, da impostare nell'app della batteria:",
       "choice_late": "Carica completa in ritardo. A scelta, da impostare nell'app della batteria:",
-      "option": "{day}: {range}, circa {cost} in più",
+      "option": "{day}: {range}, {cost}",
       "wait_day": "attendere: raggiunta {day} senza cambiare nulla",
       "wait_none": "attendere: sole insufficiente questa settimana",
-      "variant_grid": "Carica completa prevista per {due}. Per raggiungerla {day}: {range} (circa {cost} in più). Da impostare nell'app della batteria.",
-      "variant_grid_late": "Carica completa in ritardo. Per raggiungerla {day}: {range} (circa {cost} in più). Da impostare nell'app della batteria.",
-      "set_short": "da impostare nell'app della batteria"
+      "variant_grid": "Carica completa prevista per {due}. Per raggiungerla {day}: {range} ({cost}). Da impostare nell'app della batteria.",
+      "variant_grid_late": "Carica completa in ritardo. Per raggiungerla {day}: {range} ({cost}). Da impostare nell'app della batteria.",
+      "set_short": "da impostare nell'app della batteria",
+      "cost_more": "circa {amount} in più",
+      "cost_none": "senza costi aggiuntivi",
+      "cost_saving": "circa {amount} di risparmio",
+      "week_as_set": "così com'è impostata: {levels} %",
+      "week_proposed": "proposto: {range}",
+      "day_proposed_grid": "Carica dalla rete proposta fino alle {to}",
+      "day_proposed_hold": "Proposto: nessuna scarica fino alle {to}",
+      "day_full": "Batteria piena, 100 % (con la proposta)"
     }
   },
   "sky": {
@@ -1901,7 +1908,6 @@
       "eyebrow_late": "Carica completa, in ritardo",
       "grid": "Stanotte: {range}",
       "hold": "Domani: {range}",
-      "cost": "circa {cost} in più",
       "full_at": "piena domani verso le {time}",
       "set": "Da impostare nell'app della batteria.",
       "options": "Vedi le opzioni"

@@ -84,6 +84,7 @@ def test_less_sun_needs_a_longer_morning_without_discharge(sun: float, longer_th
     assert hold.cost_eur is not None and hold.cost_eur > 0
     assert hold.max_percent is not None and hold.max_percent >= 99.5
     assert hold.full_hour is not None and hold.to_hour <= hold.full_hour + 1
+    assert hold.end_percent is not None and 0 <= hold.end_percent <= hold.max_percent
 
 
 def test_too_little_sun_is_impossible() -> None:
@@ -146,6 +147,7 @@ def test_the_grid_charges_what_the_sun_cannot(sun: float) -> None:
     assert grid.cost_eur is not None and grid.cost_eur > 0
     assert grid.max_percent is not None and grid.max_percent >= 99.5
     assert grid.full_hour is not None and active_from <= grid.full_hour <= 24  # pas avant la fin
+    assert grid.end_percent is not None and 0 <= grid.end_percent <= grid.max_percent
     assert advice.options[1].day is None  # pas d'autre jour dans la semaine
 
 

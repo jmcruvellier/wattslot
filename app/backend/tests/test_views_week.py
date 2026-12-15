@@ -177,6 +177,7 @@ def test_route_gives_the_full_charge_advice(tmp_path: Path) -> None:
         "cost_eur": 0.4,
         "max_percent": 100.0,
         "full_hour": 14,
+        "end_percent": 62.0,
         "energy_kwh": None,
     }
     advice = {

@@ -412,10 +412,11 @@ export interface FullChargeOption {
   day: string | null;
   from_hour: number | null;
   to_hour: number | null; // exclue
-  cost_eur: number | null; // en plus ce jour-là, dans la devise de la maison
+  cost_eur: number | null; // en plus ce jour-là (négatif : économie), dans la devise de la maison
   max_percent: number | null;
   full_hour?: number | null; // fin de la première heure où la batterie serait pleine
   energy_kwh?: number | null; // charge réseau : énergie stockée
+  end_percent?: number | null; // batterie en fin de journée avec l'option
 }
 
 export interface FullChargeAdvice {
