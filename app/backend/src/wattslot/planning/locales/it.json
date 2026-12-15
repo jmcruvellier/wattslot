@@ -27,6 +27,7 @@
   "alternative": "Altro avvio possibile alle {time}: {cost} e {grid} kWh prelevati rispetto a questo piano.",
   "alternative_same": "Avviare alle {time} sarebbe altrettanto buono, a pochi centesimi.",
   "recommendation.title": "Piano energetico del giorno",
+  "recommendation.title_tomorrow": "Piano energetico di domani",
   "recommendation.objective": "Obiettivo: {objective}.",
   "recommendation.appliances": "Apparecchi da avviare:",
   "recommendation.none": "- Nessun apparecchio da programmare.",

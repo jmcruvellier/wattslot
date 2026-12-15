@@ -140,8 +140,9 @@ def _balance(indicators: Indicators | None, lang: str, first_hour: int = 0) -> s
     return text
 
 
-def title(lang: str = "fr") -> str:
-    return _text(lang, "title")
+def title(lang: str = "fr", tomorrow: bool = False) -> str:
+    """Titre de la recommandation ; ``tomorrow`` : celle du soir, sur le plan de demain."""
+    return _text(lang, "title_tomorrow" if tomorrow else "title")
 
 
 def has_appliances(state: Mapping[str, Any]) -> bool:

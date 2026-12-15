@@ -27,6 +27,7 @@
   "alternative": "Otro arranque posible a las {time}: {cost} y {grid} kWh comprados respecto a este plan.",
   "alternative_same": "Arrancar a las {time} sería igual de bueno, a unos céntimos.",
   "recommendation.title": "Plan energético del día",
+  "recommendation.title_tomorrow": "Plan energético de mañana",
   "recommendation.objective": "Objetivo: {objective}.",
   "recommendation.appliances": "Aparatos que poner:",
   "recommendation.none": "- Ningún aparato que programar.",

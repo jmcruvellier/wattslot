@@ -135,6 +135,62 @@ def test_daily_sends_once_from_its_hour(database: sqlite3.Connection) -> None:
     assert len(client.sent) == 2
 
 
+def _titles(client: FakeHA) -> list[str]:
+    return [c["service_data"]["title"] for c in client.sent]
+
+
+def test_tomorrow_is_sent_once_in_the_evening(database: sqlite3.Connection) -> None:
+    """15/12/2026 : envoyée à 7 h, la recommandation du jour arrivait après un départ de nuit.
+    La veille au soir, le plan de demain part une fois, à partir de l'heure choisie."""
+    tomorrow = {**_plan(), "date_cible": "2026-10-17"}
+    PlanStore(database).save("tomorrow", date(2026, 10, 17), tomorrow, 1.0, False)
+    save(database, _with(cadence="daily", daily_at=time(7, 0), evening_at=time(21, 0)))
+    client = FakeHA()
+
+    _run(client, database, _at(20))  # trop tôt pour demain
+    _run(client, database, _at(21))
+    _run(client, database, _at(22))
+
+    assert _titles(client) == ["Planning énergétique du jour", "Planning énergétique de demain"]
+    assert client.messages()[1] == recommendation(tomorrow, "fr")
+
+
+def test_tomorrow_is_not_sent_by_default_nor_from_an_old_plan(
+    database: sqlite3.Connection,
+) -> None:
+    assert RecommendationRule().evening_at is None
+    tomorrow = {**_plan(), "date_cible": "2026-10-17"}
+    PlanStore(database).save("tomorrow", date(2026, 10, 17), tomorrow, 1.0, False)
+    save(database, _with(cadence="daily", daily_at=time(7, 0)))
+    client = FakeHA()
+    _run(client, database, _at(21))
+    assert _titles(client) == ["Planning énergétique du jour"]
+
+    # Plan de demain d'un autre jour (calcul arrêté) : rien n'est annoncé.
+    save(database, _with(cadence="daily", daily_at=time(7, 0), evening_at=time(21, 0)))
+    later = FakeHA()
+    _run(later, database, _at(21, day=18))
+    assert "Planning énergétique de demain" not in _titles(later)
+
+
+def test_tomorrow_tells_a_script_its_kind(database: sqlite3.Connection) -> None:
+    tomorrow = {**_plan(), "date_cible": "2026-10-17"}
+    PlanStore(database).save("tomorrow", date(2026, 10, 17), tomorrow, 1.0, False)
+    save(
+        database,
+        NotificationSettings(
+            service="script.notifier",
+            recommendation=RecommendationRule(
+                enabled=True, cadence="daily", daily_at=time(23, 0), evening_at=time(21, 0)
+            ),
+        ),
+    )
+    client = FakeHA()
+    _run(client, database, _at(21))
+    (call,) = client.sent
+    assert call["service_data"]["variables"]["kind"] == "recommendation_tomorrow"
+
+
 def test_quiet_hours_skip_and_daily_waits_for_their_end(database: sqlite3.Connection) -> None:
     quiet = QuietHours(start=time(22, 0), end=time(8, 0))
     assert quiet.contains(time(23, 0)) and quiet.contains(time(7, 59))

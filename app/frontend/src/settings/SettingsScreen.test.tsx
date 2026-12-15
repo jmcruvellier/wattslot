@@ -243,6 +243,25 @@ describe("SettingsScreen", () => {
     expect((saved?.body as NotificationSettings).resources.enabled).toBe(true); // OFF au départ
   });
 
+  it("envoie aussi, au choix, le plan de demain la veille au soir", async () => {
+    // 15/12/2026 : la recommandation de 7 h arrivait après un départ de nuit.
+    const user = userEvent.setup();
+    const calls = mockApi();
+    renderScreen();
+
+    const recommendation = await screen.findByRole("group", { name: "Recommandation du jour" });
+    await user.click(within(recommendation).getByLabelText("Recommandation du jour"));
+    await user.click(within(recommendation).getByLabelText("Plan de demain la veille au soir"));
+    const at = within(recommendation).getByLabelText("Heure du plan de demain") as HTMLInputElement;
+    expect(at.value).toBe("21:00");
+    expect(within(recommendation).getByText(/plan de demain à partir de 21:00/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText("Réglages enregistrés.")).toBeTruthy();
+    const put = calls.find((call) => call.method === "PUT" && call.url === "api/settings/notifications");
+    expect((put?.body as NotificationSettings).recommendation).toMatchObject({ enabled: true, evening_at: "21:00" });
+  });
+
   it("règle chaque notification : activation, rythme, appareil, heures de silence", async () => {
     const user = userEvent.setup();
     const calls = mockApi();

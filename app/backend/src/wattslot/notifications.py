@@ -29,7 +29,7 @@ import hashlib
 import json
 import sqlite3
 from collections.abc import Awaitable, Callable, Set
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Annotated, Any, Literal, get_args
 from zoneinfo import ZoneInfo
 
@@ -86,6 +86,9 @@ class RecommendationRule(Rule):
     # une vingtaine de messages par jour, surtout « aucun appareil à lancer » (issue #224).
     cadence: Cadence = "when_changed"
     daily_at: time = time(7, 0)  # rythme « une fois par jour »
+    # Aussi la veille au soir, le plan de demain, à partir de cette heure ; aucune : pas d'envoi.
+    # Un départ de nuit était annoncé par la recommandation du matin, trop tard (15/12/2026).
+    evening_at: time | None = None
 
 
 class WeekRule(Rule):
@@ -194,6 +197,18 @@ def due(
     )
 
 
+def evening_due(
+    rule: RecommendationRule, previous: tuple[str, str] | None, local: datetime
+) -> bool:
+    """La recommandation de demain part-elle à ce calcul : l'heure du soir passée, pas encore
+    envoyée ce soir ?"""
+    return (
+        rule.evening_at is not None
+        and local.time() >= rule.evening_at
+        and (previous is None or previous[0] != local.date().isoformat())
+    )
+
+
 def week_due(rule: WeekRule, previous: tuple[str, str] | None, local: datetime) -> bool:
     """Le planning de la semaine part-il à ce calcul : un jour choisi, à partir de l'heure
     choisie, pas encore envoyé ce jour-là ?"""
@@ -214,11 +229,32 @@ def notification_title(kind: Kind, lang: str) -> str:
     return title(lang) if kind == "recommendation" else events.text(lang, f"{kind}.title")
 
 
+TOMORROW = "recommendation_tomorrow"  # recommandation de demain, pour un script (``kind``)
+
+
 async def send(
-    client: HomeAssistantClient, service: str, kind: Kind, message: str, lang: str
+    client: HomeAssistantClient,
+    service: str,
+    kind: Kind,
+    message: str,
+    lang: str,
+    tomorrow: bool = False,
 ) -> None:
-    """Notification par un service ``notify.*`` de HA, une entité ``notify.*`` ou un script."""
+    """Notification par un service ``notify.*`` de HA, une entité ``notify.*`` ou un script.
+    ``tomorrow`` : la recommandation du soir, sur le plan de demain."""
+    if tomorrow:
+        await notify(client, service, title(lang, tomorrow=True), message, TOMORROW)
+        return
     await notify(client, service, notification_title(kind, lang), message, kind)
+
+
+def tomorrow_plan_of(tomorrow: dict[str, Any] | None, local: datetime) -> dict[str, Any] | None:
+    """Plan de demain s'il est bien celui du lendemain de ``local`` (un plan gardé d'un autre jour
+    n'est pas annoncé)."""
+    if tomorrow is None:
+        return None
+    day = str(tomorrow.get("date_cible"))
+    return tomorrow if day == (local.date() + timedelta(days=1)).isoformat() else None
 
 
 def already_sent(database: sqlite3.Connection, kind: str, key: str, day: str) -> bool:
@@ -312,9 +348,15 @@ async def dispatch(
         errors.append(f"notification {kind} : {type(exc).__name__}: {exc}")
 
     async def deliver(
-        kind: Kind, key: str, day: str, message: str, service: str, mark: str | None = None
+        kind: Kind,
+        key: str,
+        day: str,
+        message: str,
+        service: str,
+        mark: str | None = None,
+        tomorrow: bool = False,
     ) -> None:
-        await send(client, service, kind, message, lang)
+        await send(client, service, kind, message, lang, tomorrow)
         record(database, kind, key, now, day, message if mark is None else mark)
         sent.append(Sent(kind=kind, service=service, message=message))
 
@@ -332,6 +374,26 @@ async def dispatch(
                 )
             except Exception as exc:  # noqa: BLE001 — noté, les autres continuent
                 failed("recommendation", exc)
+    # La veille au soir, le plan de demain : une fois par soir, à partir de l'heure choisie.
+    evening = tomorrow_plan_of(tomorrow, local)
+    if (
+        rule.enabled
+        and service is not None
+        and evening is not None
+        and not _quiet(rule, local)
+        and evening_due(rule, last_sent(database, "recommendation", "tomorrow"), local)
+    ):
+        try:
+            await deliver(
+                "recommendation",
+                "tomorrow",
+                local.date().isoformat(),
+                recommendation(evening, lang),
+                service,
+                tomorrow=True,
+            )
+        except Exception as exc:  # noqa: BLE001 — noté, les autres continuent
+            failed("recommendation", exc)
 
     for kind in EVENT_KINDS:
         event_rule: Rule = getattr(settings, kind)

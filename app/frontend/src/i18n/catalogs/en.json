@@ -647,6 +647,12 @@
       "own_service": "Device",
       "common_service": "the common device",
       "test_of": "Send a test: {name}",
+      "evening": {
+        "label": "Tomorrow's plan the evening before",
+        "help": "Also sends tomorrow's recommendation in the evening, so that a night start is not missed",
+        "at": "Time of tomorrow's plan",
+        "summary": "tomorrow's plan from {time}"
+      },
       "cadence": {
         "label": "Frequency",
         "every_run": "after each run (every hour, like the previous version)",
