@@ -11,11 +11,13 @@ from wattslot.planning.full_charge import (
     due_date,
     grid_hours,
     max_percent,
+    reached,
     search,
     with_priority,
     without_discharge,
 )
 from wattslot.planning.inputs import PlanningInput
+from wattslot.planning.plan import RuntimePlan
 from wattslot.planning.problem import from_input
 
 DATA = state()
@@ -191,3 +193,53 @@ def test_no_night_hour_no_grid_charge() -> None:
     assert from_input(data).battery.active_from == 0
 
     assert search(planned(data), data.day, TODAY).status == "impossible"
+
+
+# Journée sautée par la filtration un jour de charge complète due (retour du 15/12/2026).
+
+
+def runtime_codes(result: Result) -> list[str]:
+    found = next(i for i in result.day.items if isinstance(i, RuntimePlan))
+    assert found.explanation is not None
+    return [reason.code for reason in found.explanation.reasons]
+
+
+def running_hours(result: Result) -> int:
+    found = next(i for i in result.day.items if isinstance(i, RuntimePlan))
+    return sum(s.end_hour - s.start_hour for s in found.segments if s.mode != "off")
+
+
+def test_off_season_runtime_is_not_skipped_for_the_full_charge() -> None:
+    # Saison réglée sur 0 h : l'arrêt vient de la saison, pas de la batterie.
+    pool = replace(DATA.runtimes[0], minimum_hours={"summer": 0, "mid_season": 0, "winter": 0})
+    data = with_priority(replace(day(1.0, 0.5), runtimes=(pool,)))
+    [runtime] = from_input(data).runtimes
+    assert not runtime.skipped and runtime.off_season
+    assert "skipped_full_charge" not in runtime_codes(plan_day(from_input(data)))
+
+
+def test_runtime_keeps_its_minimum_when_the_full_charge_is_out_of_reach() -> None:
+    # Trop peu de soleil pour 100 % : sauter la filtration ne servirait à rien.
+    data = with_priority(replace(day(0.05, 0.1), runtimes=DATA.runtimes))
+    problem = from_input(data)
+    assert problem.runtimes[0].skipped  # jour de charge complète due, saut permis
+    result = plan_day(problem)
+    assert not reached(result, data.battery.capacity_kwh)
+    assert "skipped_full_charge" not in runtime_codes(result)
+    assert running_hours(result) >= problem.runtimes[0].skipped_hours > 0
+
+
+def test_runtime_is_skipped_when_the_full_charge_is_reached() -> None:
+    data = with_priority(replace(day(1.0, 0.9), runtimes=DATA.runtimes))
+    result = plan_day(from_input(data))
+    assert reached(result, data.battery.capacity_kwh)
+    assert "skipped_full_charge" in runtime_codes(result)
+
+
+def test_full_charge_first_only_when_the_plan_reaches_it() -> None:
+    data = with_priority(day(0.05, 0.1, tasks=True))
+    result = plan_day(from_input(data))
+    assert not reached(result, data.battery.capacity_kwh)
+    for item in result.day.items:
+        if item.explanation is not None:
+            assert "full_charge_first" not in [r.code for r in item.explanation.reasons]

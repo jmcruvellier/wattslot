@@ -12,7 +12,7 @@ WattSlot does not control your battery: it simulates how it behaves (it charges 
 | **Higher floor over some ranges** | none | A higher reserve at some hours, for instance 30 % from 6 pm to 10 pm |
 | **Maximum charge power** / **discharge power** | enough to charge or empty half the battery in one hour | Your battery's limits, on its datasheet |
 | **The battery charges and discharges from … to …** | all day | For batteries that only work at some hours |
-| **Aim for a full charge regularly**, at least every N days | off | Lithium batteries recalibrate their charge measure when they reach 100 %: the plan then keeps enough surplus for it, and may skip some pool hours on those days |
+| **Aim for a full charge regularly**, at least every N days | off | Lithium batteries recalibrate their charge measure when they reach 100 %: the plan then keeps enough surplus for it, and may skip some pool hours on those days, only when the battery can actually reach 100 % that day |
 | **Suggest a charge from the grid when the sun is not enough** | off | Only if your battery can charge from the grid: see below |
 
 The capacity comes from Home Assistant when a sensor gives it, otherwise from its sheet in **My home › Devices** (**Sensors, name and type**).

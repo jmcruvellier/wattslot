@@ -12,7 +12,7 @@ WattSlot ne pilote pas votre batterie : il simule son comportement (elle charge 
 | **Plancher plus haut sur certaines plages** | aucun | Une réserve plus haute à certaines heures, par exemple 30 % de 18 h à 22 h |
 | **Puissance de charge maximale** / **de décharge maximale** | de quoi charger ou vider la moitié de la batterie en une heure | Les limites de votre batterie, sur sa fiche technique |
 | **La batterie charge et décharge de … à …** | toute la journée | Pour les batteries qui ne fonctionnent qu'à certaines heures |
-| **Viser régulièrement une charge complète**, au moins tous les N jours | non | Les batteries au lithium recalent leur mesure de charge quand elles atteignent 100 % : le plan garde alors assez de surplus pour cela, et peut sauter quelques heures de piscine ces jours-là |
+| **Viser régulièrement une charge complète**, au moins tous les N jours | non | Les batteries au lithium recalent leur mesure de charge quand elles atteignent 100 % : le plan garde alors assez de surplus pour cela, et peut sauter quelques heures de piscine ces jours-là, seulement si la batterie peut vraiment atteindre 100 % ce jour-là |
 | **Proposer une charge depuis le réseau quand le soleil ne suffit pas** | non | Seulement si votre batterie peut se charger depuis le réseau : voir plus bas |
 
 La capacité vient de Home Assistant quand un capteur la donne, sinon de sa fiche dans **Ma maison › Appareils** (**Capteurs, nom et type**).

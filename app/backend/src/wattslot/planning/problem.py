@@ -234,6 +234,9 @@ class RuntimeModel:
     minimum_forced: bool  # vitesse la plus basse seulement, pas au-delà du minimum
     max_starts: int = 2
     skipped: bool = False  # journée sautée pour la charge complète de la batterie
+    # Durée minimale dont la journée sautée dispense : rendue si la charge complète est hors
+    # de portée ce jour-là (``engine.plan_day``).
+    skipped_hours: int = 0
     # Saison réglée sur 0 h : aucune heure ce jour-là, même sur un surplus solaire. À ne pas
     # confondre avec ``min_hours == 0`` d'un minimum déjà fait, où le surplus reste permis.
     off_season: bool = False
@@ -969,19 +972,22 @@ def from_input(data: PlanningInput, reference: Reference = REFERENCE) -> Problem
     drifting, priority_day = _context(data, reference)
     runtimes = []
     for runtime in data.runtimes:
-        skipped = priority_day and _skip_allowed(data, runtime)
         past_hours = sum(
             1 for hour, mode in runtime.past.items() if hour < first_hour and mode != "off"
         )
         needed = runtime.minimum_hours.get(season(day, data.southern), 0)
+        # Hors saison (0 h), rien à sauter : l'arrêt vient de la saison, pas de la batterie.
+        skipped = priority_day and needed > 0 and _skip_allowed(data, runtime)
+        remaining = max(0, needed - past_hours)
         runtimes.append(
             RuntimeModel(
                 name=runtime.name,
                 speeds=runtime.speeds,
-                min_hours=0 if skipped else max(0, needed - past_hours),
+                min_hours=0 if skipped else remaining,
                 minimum_forced=drifting or priority_day,
                 max_starts=runtime.max_starts,
                 skipped=skipped,
+                skipped_hours=remaining if skipped else 0,
                 off_season=needed <= 0,
             )
         )

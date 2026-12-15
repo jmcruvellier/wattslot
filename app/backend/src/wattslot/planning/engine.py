@@ -1218,6 +1218,23 @@ def _score(objective: Goal, price_scale: float = 1.0) -> Callable[[Indicators], 
     )
 
 
+def reaches_full(problem: Problem, run: BatteryRun) -> bool:
+    """La batterie est-elle pleine (seuil de la charge complète) à une heure de la journée ?"""
+    battery = problem.battery
+    if battery.capacity_kwh <= 0:
+        return False
+    return any(kwh >= battery.full_kwh - 1e-6 for hour, kwh in run.soc_kwh.items() if hour < 24)
+
+
+def with_runtimes_due(problem: Problem) -> Problem:
+    """Le problème sans journée sautée : chaque durée retrouve son minimum du jour."""
+    runtimes = [
+        replace(r, skipped=False, min_hours=r.skipped_hours, skipped_hours=0) if r.skipped else r
+        for r in problem.runtimes
+    ]
+    return replace(problem, runtimes=runtimes)
+
+
 def plan_day(problem: Problem, objective: Goal = Objective.COST, explained: bool = True) -> Result:
     """Plan de la journée : décision, simulation, sortie au format de la v1 ; avec les
     explications de chaque élément (lot 3.7), sauf pour les jours de l'horizon au-delà de
@@ -1225,6 +1242,13 @@ def plan_day(problem: Problem, objective: Goal = Objective.COST, explained: bool
     began = time.perf_counter()
     plan = solve(problem, objective)
     run = simulate_plan(problem, plan)
+    if any(r.skipped for r in problem.runtimes) and not reaches_full(problem, run):
+        # Journée sautée pour une charge complète que le plan n'atteint pas : la filtration
+        # serait perdue pour rien (et comptée parmi les jours sans) ; sa durée minimale lui est
+        # rendue, et le plan refait.
+        problem = with_runtimes_due(problem)
+        plan = solve(problem, objective)
+        run = simulate_plan(problem, plan)
     day = day_plan(problem, plan, run)
     if explained:
 
