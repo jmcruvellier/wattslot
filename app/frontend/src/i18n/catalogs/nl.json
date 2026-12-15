@@ -691,6 +691,10 @@
           "title": "Weekplanning",
           "help": "De apparaten die voor de komende dagen gepland zijn, dag voor dag, verstuurd op de gekozen dagen. Na twee of drie dagen volgt het plan een nog onzekere weersverwachting en kan het veranderen."
         },
+        "full_charge": {
+          "title": "Volledige lading van de batterij",
+          "help": "Wanneer het plan de verwachte volledige lading niet haalt, de dag ervoor: de optie om in de app van de batterij in te stellen, de kosten en wanneer de batterij vol zou zijn. Ook één keer wanneer die deze week niet mogelijk is."
+        },
         "resources": {
           "title": "Waarschuwingen over middelen",
           "help": "Schijf bijna vol, geheugen zwaar belast of een zeer lange planberekening: één keer per dag zolang het duurt. Standaard ingeschakeld."

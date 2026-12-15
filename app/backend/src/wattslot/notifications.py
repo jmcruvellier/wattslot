@@ -18,6 +18,10 @@ Le planning de la semaine part les jours choisis, une fois, au premier calcul à
 l'heure choisie : les appareils prévus jour par jour, d'après la vue Semaine. Celle-ci a besoin
 de l'état de l'application ; ``dispatch`` et ``send_test`` la reçoivent donc par ``week_of``.
 
+La charge complète de la batterie (issue 462) part la veille du jour d'une option à régler, une
+fois, au premier calcul à partir de l'heure choisie ; qu'elle n'est pas possible, une seule fois
+par échéance. Elle lit l'avis gardé avec le plan de l'horizon.
+
 Les alertes de ressources (disque, mémoire, calcul lent : problèmes du diagnostic), seules
 activées par défaut, partent une fois par alerte et par jour tant qu'elles durent.
 
@@ -40,6 +44,7 @@ from wattslot.home_assistant import HomeAssistantClient
 from wattslot.languages import Language
 from wattslot.notify_target import notify
 from wattslot.planning import declared
+from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice, FullChargeOption
 from wattslot.planning.recommendation import has_appliances, recommendation, signature, title
 from wattslot.planning.sources import load_settings
 from wattslot.planning.store import PlanStore
@@ -50,7 +55,14 @@ SETTINGS_KEY = "notifications"
 SERVICE_PATTERN = r"^(notify|script)\.[a-z0-9_]+$"
 
 Kind = Literal[
-    "recommendation", "device_now", "plan_gap", "battery_full", "forecast_drop", "week", "resources"
+    "recommendation",
+    "device_now",
+    "plan_gap",
+    "battery_full",
+    "forecast_drop",
+    "week",
+    "full_charge",
+    "resources",
 ]
 EVENT_KINDS: tuple[Kind, ...] = ("device_now", "plan_gap", "battery_full", "forecast_drop")
 FORECAST_KEY = "notifications_forecast_reference"  # plus haute prévision vue pour demain
@@ -96,6 +108,10 @@ class WeekRule(Rule):
     at: time = time(18, 0)
 
 
+class FullChargeRule(Rule):
+    at: time = time(18, 0)  # la veille, à partir de cette heure : avant la nuit
+
+
 class NotificationSettings(BaseModel):
     service: str | None = Field(default=None, pattern=SERVICE_PATTERN)  # appareil commun
     language: Language = "fr"  # une des six langues (lot 5.7)
@@ -105,6 +121,7 @@ class NotificationSettings(BaseModel):
     battery_full: Rule = Rule()
     forecast_drop: Rule = Rule()
     week: WeekRule = WeekRule()
+    full_charge: FullChargeRule = FullChargeRule()
     # Seule activée par défaut : une alerte de ressources ne double rien de la v1.
     resources: Rule = Rule(enabled=True)
 
@@ -239,13 +256,15 @@ async def send(
     message: str,
     lang: str,
     tomorrow: bool = False,
+    heading: str | None = None,
 ) -> None:
     """Notification par un service ``notify.*`` de HA, une entité ``notify.*`` ou un script.
-    ``tomorrow`` : la recommandation du soir, sur le plan de demain."""
+    ``tomorrow`` : la recommandation du soir, sur le plan de demain ; ``heading`` : un titre
+    propre à ce message."""
     if tomorrow:
         await notify(client, service, title(lang, tomorrow=True), message, TOMORROW)
         return
-    await notify(client, service, notification_title(kind, lang), message, kind)
+    await notify(client, service, heading or notification_title(kind, lang), message, kind)
 
 
 def tomorrow_plan_of(tomorrow: dict[str, Any] | None, local: datetime) -> dict[str, Any] | None:
@@ -255,6 +274,18 @@ def tomorrow_plan_of(tomorrow: dict[str, Any] | None, local: datetime) -> dict[s
         return None
     day = str(tomorrow.get("date_cible"))
     return tomorrow if day == (local.date() + timedelta(days=1)).isoformat() else None
+
+
+def full_charge_advice(store: PlanStore) -> FullChargeAdvice | None:
+    """Avis de charge complète gardé avec le plan de l'horizon ; aucun s'il est illisible."""
+    horizon = store.load("horizon")
+    found = horizon.content.get(ADVICE_KEY) if horizon is not None else None
+    if not isinstance(found, dict):
+        return None
+    try:
+        return FullChargeAdvice.model_validate(found)
+    except ValueError:
+        return None
 
 
 def already_sent(database: sqlite3.Connection, kind: str, key: str, day: str) -> bool:
@@ -355,8 +386,9 @@ async def dispatch(
         service: str,
         mark: str | None = None,
         tomorrow: bool = False,
+        heading: str | None = None,
     ) -> None:
-        await send(client, service, kind, message, lang, tomorrow)
+        await send(client, service, kind, message, lang, tomorrow, heading)
         record(database, kind, key, now, day, message if mark is None else mark)
         sent.append(Sent(kind=kind, service=service, message=message))
 
@@ -433,6 +465,28 @@ async def dispatch(
         except Exception as exc:  # noqa: BLE001 — noté, les autres continuent
             failed("week", exc)
 
+    charge_rule = settings.full_charge
+    service = settings.service_of("full_charge")
+    if (
+        charge_rule.enabled
+        and service is not None
+        and not _quiet(charge_rule, local)
+        and local.time() >= charge_rule.at
+    ):
+        try:
+            for found in events.full_charge(full_charge_advice(store), local, lang):
+                if not already_sent(database, "full_charge", found.key, found.day):
+                    await deliver(
+                        "full_charge",
+                        found.key,
+                        found.day,
+                        found.message,
+                        service,
+                        heading=found.title,
+                    )
+        except Exception as exc:  # noqa: BLE001 — noté, les autres continuent
+            failed("full_charge", exc)
+
     alert_rule = settings.resources
     service = settings.service_of("resources")
     if (
@@ -458,6 +512,15 @@ SAMPLES: dict[Kind, tuple[str, dict[str, str]]] = {
     "battery_full": ("battery_full", {"time": ""}),
     "forecast_drop": ("forecast_drop", {"kwh": "6.0", "reference": "12.0", "gap": "-50"}),
 }
+
+
+def _sample_advice(local: datetime) -> FullChargeAdvice:
+    """Exemple d'essai : une charge réseau cette nuit, de 4h à 6h, sans surcoût."""
+    tomorrow = local.date() + timedelta(days=1)
+    option = FullChargeOption(
+        kind="grid", day=tomorrow, from_hour=4, to_hour=6, cost_eur=0.0, full_hour=6
+    )
+    return FullChargeAdvice(due=tomorrow, status="variant", options=[option], from_grid=True)
 
 
 def sample(kind: Kind, local: datetime, lang: str) -> str:
@@ -502,6 +565,15 @@ async def send_test(
         if plan is None:
             raise LookupError("no_plan")
         message = recommendation(plan.content, lang)
+    elif kind == "full_charge":
+        # L'option du moment si l'avis en a une pour demain, sinon un exemple.
+        local = (now or datetime.now(zone)).astimezone(zone)
+        found = events.full_charge(full_charge_advice(PlanStore(database)), local, lang)
+        example = events.full_charge(_sample_advice(local), local, lang)
+        candidate = (found or example)[0]
+        message = events.text(lang, "test", message=candidate.message)
+        await send(client, service, kind, message, lang, heading=candidate.title)
+        return Sent(kind=kind, service=service, message=message)
     else:
         local = (now or datetime.now(zone)).astimezone(zone)
         # Sans référence pour la prévision de demain : toujours l'exemple.

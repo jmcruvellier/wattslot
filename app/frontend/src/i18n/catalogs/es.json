@@ -691,6 +691,10 @@
           "title": "Planificación de la semana",
           "help": "Los aparatos previstos para los próximos días, día a día, enviados los días elegidos. Más allá de dos o tres días, el plan sigue una previsión meteorológica aún incierta y puede cambiar."
         },
+        "full_charge": {
+          "title": "Carga completa de la batería",
+          "help": "Cuando el plan no alcanza la carga completa prevista, la víspera: la opción a ajustar en la aplicación de la batería, su coste y cuándo estaría llena. También, una vez, cuando no es posible esta semana."
+        },
         "resources": {
           "title": "Alertas de recursos",
           "help": "Disco casi lleno, memoria muy ocupada o cálculo del plan muy largo: una vez al día mientras dure. Activado por defecto."

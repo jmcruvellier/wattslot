@@ -38,7 +38,7 @@ script:
           message: "{{ message }}"
 ```
 
-## Les sept notifications
+## Les huit notifications
 
 | Notification | Quand |
 |---|---|
@@ -48,6 +48,7 @@ script:
 | **Écart au plan** | Un cycle prévu n'a pas démarré 30 minutes après son heure, ou la production solaire s'écarte de plus de 25 % de la prévision |
 | **Batterie pleine avant midi** | Le plan prévoit la batterie pleine avant midi : bon moment pour lancer un appareil, le surplus suivant partirait sur le réseau |
 | **Prévision de demain en baisse** | La production prévue pour demain baisse de plus de 30 % par rapport à la prévision la plus haute vue jusque-là |
+| **Charge complète de la batterie** | Le plan n'atteint pas la [charge complète](battery.md#quand-la-charge-complète-est-hors-de-portée) due : la veille du jour de l'option, celle à régler dans l'application de la batterie (une charge réseau cette nuit, ou pas de décharge demain matin), avec son coût et l'heure où la batterie serait pleine. Une seule fois par échéance, aussi quand elle n'est pas possible de la semaine. **Heure d'envoi** : à partir de 18h par défaut, avant la nuit |
 | **Alertes des ressources** | Le disque des données est presque plein, WattSlot utilise beaucoup de mémoire, ou un calcul du plan est très long (voir [Dépannage](troubleshooting.md)). Une fois par jour pour chaque alerte tant qu'elle dure. **Activées par défaut** : désactivez-les ici |
 
 **Heures de silence**, sur chaque notification : rien n'est envoyé entre deux heures (la nuit, par exemple).

@@ -22,8 +22,18 @@ export type NotificationKind =
   | "plan_gap"
   | "battery_full"
   | "forecast_drop"
+  | "full_charge"
   | "resources";
-const KINDS: NotificationKind[] = ["recommendation", "week", "device_now", "plan_gap", "battery_full", "forecast_drop", "resources"];
+const KINDS: NotificationKind[] = [
+  "recommendation",
+  "week",
+  "device_now",
+  "plan_gap",
+  "battery_full",
+  "forecast_drop",
+  "full_charge",
+  "resources",
+];
 
 // Jours de la semaine, lundi = 0 comme côté serveur ; libellés de l'éditeur de cycle.
 const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"] as const;
@@ -53,6 +63,11 @@ export interface WeekRule extends Rule {
   at: string;
 }
 
+// Charge complète de la batterie (issue 462) : la veille, à partir de cette heure.
+export interface FullChargeRule extends Rule {
+  at: string;
+}
+
 export interface NotificationSettings {
   service: string | null;
   language: Language;
@@ -62,6 +77,7 @@ export interface NotificationSettings {
   plan_gap: Rule;
   battery_full: Rule;
   forecast_drop: Rule;
+  full_charge?: FullChargeRule; // absente d'un serveur d'avant l'issue 462
   resources: Rule; // alertes de ressources (disque, mémoire, calcul lent), activées par défaut
 }
 
@@ -159,7 +175,7 @@ export default function NotificationSettingsSection({
 
   // Résumé des options d'une notification : rythme, appareil, heures de silence.
   const summary = (kind: NotificationKind) => {
-    const rule = settings[kind];
+    const rule = settings[kind]!;
     const parts: string[] = [];
     if (kind === "recommendation") {
       const { cadence, daily_at, evening_at } = settings.recommendation;
@@ -174,6 +190,9 @@ export default function NotificationSettingsSection({
       const { weekdays, at } = settings.week;
       const days = [...weekdays].sort((a, b) => a - b).map((day) => t(`cycle.weekdays.${WEEKDAYS[day]}`));
       parts.push(`${days.join(", ")} ${t("settings.notification.cadence.at")} ${hhmm(at)}`);
+    }
+    if (kind === "full_charge" && settings.full_charge) {
+      parts.push(`${t("settings.notification.cadence.at")} ${hhmm(settings.full_charge.at)}`);
     }
     const own = rule.service && choices.find((choice) => choice.id === rule.service);
     parts.push(rule.service ? (own ? label(own) : rule.service) : t("settings.notification.common_service"));
@@ -254,11 +273,15 @@ export default function NotificationSettingsSection({
       <SettingList>
         {KINDS.filter(
           // Sans batterie ni panneaux, leurs messages n'ont pas lieu d'être (sauf déjà activés).
+          // La charge complète : seulement avec une batterie, et un serveur qui la connaît.
           (kind) =>
-            settings[kind].enabled ||
-            ((kind !== "battery_full" || features.battery) && (kind !== "forecast_drop" || features.solar)),
+            settings[kind] !== undefined &&
+            (settings[kind].enabled ||
+              ((kind !== "battery_full" || features.battery) &&
+                (kind !== "full_charge" || features.battery) &&
+                (kind !== "forecast_drop" || features.solar))),
         ).map((kind) => {
-          const rule = settings[kind];
+          const rule = settings[kind]!;
           const test = tests[kind] ?? { status: "idle" };
           const service = rule.service ?? settings.service;
           const title = t(`settings.notification.kinds.${kind}.title`);
@@ -380,6 +403,19 @@ export default function NotificationSettingsSection({
                           type="time"
                           value={hhmm(settings.week.at)}
                           onChange={(event) => event.target.value && setRule("week", { at: event.target.value })}
+                        />
+                      </label>
+                    </div>
+                  )}
+                  {kind === "full_charge" && settings.full_charge && (
+                    <div className="ui-setting-row">
+                      <span className="ui-row-label">{t("settings.notification.week.at")}</span>
+                      <label className="settings-inline">
+                        {t("settings.notification.cadence.at")}{" "}
+                        <input
+                          type="time"
+                          value={hhmm(settings.full_charge.at)}
+                          onChange={(event) => event.target.value && setRule("full_charge", { at: event.target.value })}
                         />
                       </label>
                     </div>

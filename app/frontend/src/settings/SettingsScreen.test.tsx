@@ -27,6 +27,7 @@ const NOTIFICATIONS: NotificationSettings = {
   plan_gap: OFF,
   battery_full: OFF,
   forecast_drop: OFF,
+  full_charge: { ...OFF, at: "18:00:00" },
   resources: OFF,
   week: { ...OFF, weekdays: [6], at: "18:00:00" },
 };
@@ -337,6 +338,24 @@ describe("SettingsScreen", () => {
     const put = calls.find((call) => call.method === "PUT" && call.url === "api/settings/notifications");
     expect((put?.body as NotificationSettings).week).toMatchObject({ enabled: true, weekdays: [0, 6], at: "07:30" });
     expect(calls.some((call) => call.url === "api/notifications/week/test")).toBe(true);
+  });
+
+  it("charge complète de la batterie : heure d'envoi la veille et résumé (issue 462)", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi();
+    renderScreen();
+
+    await user.selectOptions(await screen.findByLabelText("Appareil commun"), "notify.mobile_app_phone");
+    const charge = screen.getByRole("group", { name: "Charge complète de la batterie" });
+    await user.click(within(charge).getByLabelText("Charge complète de la batterie"));
+    expect(within(charge).getByText("À partir de 18:00 · l'appareil commun")).toBeTruthy();
+    fireEvent.change(within(charge).getByLabelText("à partir de"), { target: { value: "20:00" } });
+    expect(within(charge).getByText("À partir de 20:00 · l'appareil commun")).toBeTruthy();
+
+    await user.click(within(charge).getByRole("button", { name: "Envoyer un essai : Charge complète de la batterie" }));
+    const put = calls.find((call) => call.method === "PUT" && call.url === "api/settings/notifications");
+    expect((put?.body as NotificationSettings).full_charge).toMatchObject({ enabled: true, at: "20:00" });
+    expect(calls.some((call) => call.url === "api/notifications/full_charge/test")).toBe(true);
   });
 
   it("accepte un service saisi à la main et dit pourquoi l'essai échoue", async () => {

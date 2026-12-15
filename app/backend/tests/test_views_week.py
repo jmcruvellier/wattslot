@@ -186,6 +186,7 @@ def test_route_gives_the_full_charge_advice(tmp_path: Path) -> None:
         "day": None,
         "late": False,
         "options": [option],
+        "from_grid": False,
     }
     with TestClient(create_app(_settings(tmp_path))) as api:
         store = PlanStore(open_database(tmp_path / "data"))
