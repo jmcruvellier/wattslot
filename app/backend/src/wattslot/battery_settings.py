@@ -59,6 +59,9 @@ class BatterySettings(BaseModel):
     active_from_hour: int = Field(default=0, ge=0, le=23)
     active_to_hour: int = Field(default=24, ge=1, le=24)  # exclue
     full_charge_every_days: int | None = Field(default=7, ge=1)  # None : jamais
+    # Charge complète hors de portée du soleil : proposer une charge depuis le réseau (issue 462,
+    # lot 2). Seulement si la batterie le permet : WattSlot propose, l'utilisateur choisit.
+    full_charge_from_grid: bool = False
     floor_ranges: list[FloorRange] = []  # plancher plus haut sur ces plages (lot 3.5)
     # Maison en triphasé : la batterie compense le total des trois phases (elle suit un compteur
     # triphasé) plutôt que sa seule phase (``configuration.battery_line``).
@@ -139,6 +142,7 @@ def combine(parts: Sequence[tuple[float, BatterySettings]]) -> BatterySettings:
         active_from_hour=min(s.active_from_hour for _, s in parts),
         active_to_hour=max(s.active_to_hour for _, s in parts),
         full_charge_every_days=min(every) if every else None,
+        full_charge_from_grid=any(s.full_charge_from_grid for _, s in parts),
         floor_ranges=ranges,
     )
 
@@ -198,6 +202,10 @@ def to_triples(owner: NamedNode, settings: BatterySettings, own: bool = False) -
         )
     if settings.all_phases:
         triples.append(Triple(node, vocab("allPhases"), Literal("true", datatype=XSD_BOOLEAN)))
+    if settings.full_charge_from_grid:
+        triples.append(
+            Triple(node, vocab("fullChargeFromGrid"), Literal("true", datatype=XSD_BOOLEAN))
+        )
     for index, floor in enumerate(settings.floor_ranges):
         range_node = BlankNode(f"{prefix}floorrange{index}")
         triples += [
@@ -228,7 +236,7 @@ def load(
     for row in graph.select(
         f"""
         PREFIX wattslot: <{vocab_ns}>
-        SELECT ?floor ?from ?to ?charge ?discharge ?full ?all WHERE {{
+        SELECT ?floor ?from ?to ?charge ?discharge ?full ?all ?grid WHERE {{
           GRAPH <{graph_iri}> {{
             <{owner.value}> wattslot:{_link(own)} ?battery .
             ?battery wattslot:floorPercent ?floor ; wattslot:activeFromHour ?from ;
@@ -237,6 +245,7 @@ def load(
             OPTIONAL {{ ?battery wattslot:dischargeMaxW ?discharge }}
             OPTIONAL {{ ?battery wattslot:fullChargeEveryDays ?full }}
             OPTIONAL {{ ?battery wattslot:allPhases ?all }}
+            OPTIONAL {{ ?battery wattslot:fullChargeFromGrid ?grid }}
           }}
         }}
         """
@@ -250,6 +259,7 @@ def load(
             full_charge_every_days=int(row["full"]) if "full" in row else None,
             floor_ranges=_floor_ranges(graph, graph_iri, owner, vocab_ns, own),
             all_phases=row.get("all") == "true",
+            full_charge_from_grid=row.get("grid") == "true",
         )
     return None
 

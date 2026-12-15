@@ -397,6 +397,26 @@ describe("réglages de Ma maison", () => {
     expect(sent[0].battery!.floor_ranges).toEqual([{ start_hour: 0, end_hour: 6, percent: 30 }]);
   });
 
+  it("propose la charge complète depuis le réseau, si la batterie le permet (issue 462)", async () => {
+    const home: HomeModel = {
+      devices: [...HOME.devices, { key: "battery", kind: "Battery", name: "Batterie", sensors: [], capacity_kwh: 5 }],
+    };
+    const [sent, put] = recording();
+    mockApi(put, { home });
+    renderHome();
+
+    const sheet = await openSheet("L'essentiel", /^Batterie/, "Batterie");
+    const grid = await within(sheet).findByRole("checkbox", {
+      name: "Proposer une charge depuis le réseau quand le soleil ne suffit pas",
+    });
+    expect(grid).not.toBeChecked();
+    await userEvent.click(grid);
+    await save(sheet);
+
+    await saved();
+    expect(sent[0].battery!.full_charge_from_grid).toBe(true);
+  });
+
   it("n'affiche pas la batterie d'une maison qui n'en a pas", async () => {
     mockApi();
     renderHome();

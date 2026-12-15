@@ -286,6 +286,7 @@ async def build_input(
             active_from_hour=battery_settings.active_from_hour,
             active_to_hour=battery_settings.active_to_hour,
             full_charge_every_days=battery_settings.full_charge_every_days,
+            full_charge_from_grid=battery_settings.full_charge_from_grid,
             charge_efficiency_percent=efficiencies.charge_percent if efficiencies.ok else None,
             discharge_efficiency_percent=efficiencies.discharge_percent
             if efficiencies.ok
@@ -807,5 +808,6 @@ def _with_settings(battery: Battery, settings: BatterySettings) -> Battery:
         active_from_hour=settings.active_from_hour,
         active_to_hour=settings.active_to_hour,
         full_charge_every_days=settings.full_charge_every_days,
+        full_charge_from_grid=settings.full_charge_from_grid,
         floor_ranges=tuple((r.start_hour, r.end_hour, r.percent) for r in settings.floor_ranges),
     )

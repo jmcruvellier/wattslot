@@ -75,7 +75,7 @@ class WeekView(BaseModel):
     solar: bool = True  # faux : maison sans installation solaire, ni météo ni production
     now_index: float | None = None  # position du dernier relevé sur l'axe des points
     notices: list[Notice] = []  # avertissements du calcul de l'horizon
-    # Charge complète due (issue 462) : variante de plage qui l'atteint, ou impossible ; rien si
+    # Charge complète due (issue 462) : les options qui l'atteignent, ou impossible ; rien si
     # le plan l'atteint déjà, ou sans charge complète périodique.
     full_charge: FullChargeAdvice | None = None
     waiting_not_assigned: bool = False  # tâches en attente sans affectation à un jour

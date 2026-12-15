@@ -513,7 +513,15 @@
       "day_possible": "possible ce jour-là",
       "day_note": "À régler dans l'application de la batterie : {range} (environ {cost} de plus).",
       "variant_late": "Charge complète en retard. Pour l'atteindre {day} : {range} ce jour-là (environ {cost} de plus). À régler dans l'application de la batterie.",
-      "impossible_late": "Charge complète en retard : pas possible cette semaine avec le soleil prévu, même sans décharge."
+      "impossible_late": "Charge complète en retard : pas possible cette semaine avec le soleil prévu, même sans décharge.",
+      "range_grid": "charge réseau de {from} à {to}",
+      "choice": "Charge complète due {due}. Au choix, à régler dans l'application de la batterie :",
+      "choice_late": "Charge complète en retard. Au choix, à régler dans l'application de la batterie :",
+      "option": "{day} : {range}, environ {cost} de plus",
+      "wait_day": "attendre : atteinte {day} sans rien changer",
+      "wait_none": "attendre : pas assez de soleil cette semaine",
+      "variant_grid": "Charge complète due {due}. Pour l'atteindre {day} : {range} (environ {cost} de plus). À régler dans l'application de la batterie.",
+      "variant_grid_late": "Charge complète en retard. Pour l'atteindre {day} : {range} (environ {cost} de plus). À régler dans l'application de la batterie."
     }
   },
   "sky": {
@@ -1261,7 +1269,9 @@
     "own_intro": "Réglages propres à cette batterie de {capacity} kWh.",
     "own_reset": "Reprendre les réglages de la maison",
     "all_phases": "La batterie compense le total des trois phases",
-    "all_phases_hint": "Cochez si elle suit un compteur triphasé. Sinon elle ne compense que sa phase : le planning la fait alors charger sur le seul surplus de cette phase et couvrir son seul déficit, dès que la consommation de chaque phase est mesurée (capteurs par phase du réseau)."
+    "all_phases_hint": "Cochez si elle suit un compteur triphasé. Sinon elle ne compense que sa phase : le planning la fait alors charger sur le seul surplus de cette phase et couvrir son seul déficit, dès que la consommation de chaque phase est mesurée (capteurs par phase du réseau).",
+    "full_charge_grid": "Proposer une charge depuis le réseau quand le soleil ne suffit pas",
+    "full_charge_grid_hint": "Seulement si votre batterie peut se charger depuis le réseau. WattSlot propose la charge aux heures les moins chères de la nuit, avant l'ouverture de la plage active ; vous choisissez."
   },
   "objective": {
     "title": "Objectif du calcul",

@@ -513,7 +513,15 @@
       "day_possible": "possibile quel giorno",
       "day_note": "Da impostare nell'app della batteria: {range} (circa {cost} in più).",
       "variant_late": "Carica completa in ritardo. Per raggiungerla {day}: {range} quel giorno (circa {cost} in più). Da impostare nell'app della batteria.",
-      "impossible_late": "Carica completa in ritardo: non possibile questa settimana con il sole previsto, nemmeno senza scarica."
+      "impossible_late": "Carica completa in ritardo: non possibile questa settimana con il sole previsto, nemmeno senza scarica.",
+      "range_grid": "carica dalla rete dalle {from} alle {to}",
+      "choice": "Carica completa prevista per {due}. A scelta, da impostare nell'app della batteria:",
+      "choice_late": "Carica completa in ritardo. A scelta, da impostare nell'app della batteria:",
+      "option": "{day}: {range}, circa {cost} in più",
+      "wait_day": "attendere: raggiunta {day} senza cambiare nulla",
+      "wait_none": "attendere: sole insufficiente questa settimana",
+      "variant_grid": "Carica completa prevista per {due}. Per raggiungerla {day}: {range} (circa {cost} in più). Da impostare nell'app della batteria.",
+      "variant_grid_late": "Carica completa in ritardo. Per raggiungerla {day}: {range} (circa {cost} in più). Da impostare nell'app della batteria."
     }
   },
   "sky": {
@@ -1261,7 +1269,9 @@
     "own_intro": "Impostazioni proprie di questa batteria da {capacity} kWh.",
     "own_reset": "Tornare alle impostazioni della casa",
     "all_phases": "La batteria compensa il totale delle tre fasi",
-    "all_phases_hint": "Selezionare se segue un contatore trifase. Altrimenti compensa solo la sua fase: la pianificazione la fa allora caricare solo sul surplus di quella fase e coprirne solo il deficit, non appena il consumo di ogni fase è misurato (sensori per fase dell'allacciamento alla rete)."
+    "all_phases_hint": "Selezionare se segue un contatore trifase. Altrimenti compensa solo la sua fase: la pianificazione la fa allora caricare solo sul surplus di quella fase e coprirne solo il deficit, non appena il consumo di ogni fase è misurato (sensori per fase dell'allacciamento alla rete).",
+    "full_charge_grid": "Proporre una carica dalla rete quando il sole non basta",
+    "full_charge_grid_hint": "Solo se la batteria può caricarsi dalla rete. WattSlot propone la carica nelle ore notturne più economiche, prima dell'apertura della fascia attiva; la scelta è vostra."
   },
   "objective": {
     "title": "Obiettivo del calcolo",

@@ -513,7 +513,15 @@
       "day_possible": "possible that day",
       "day_note": "To set in the battery's app: {range} (about {cost} more).",
       "variant_late": "Full charge overdue. To reach it on {day}: {range} that day (about {cost} more). Set this in the battery's app.",
-      "impossible_late": "Full charge overdue: not possible this week with the forecast sun, even without discharge."
+      "impossible_late": "Full charge overdue: not possible this week with the forecast sun, even without discharge.",
+      "range_grid": "grid charge from {from} to {to}",
+      "choice": "Full charge due {due}. Your choice, to set in the battery's app:",
+      "choice_late": "Full charge overdue. Your choice, to set in the battery's app:",
+      "option": "{day}: {range}, about {cost} more",
+      "wait_day": "wait: reached on {day} without changing anything",
+      "wait_none": "wait: not enough sun this week",
+      "variant_grid": "Full charge due {due}. To reach it on {day}: {range} (about {cost} more). Set this in the battery's app.",
+      "variant_grid_late": "Full charge overdue. To reach it on {day}: {range} (about {cost} more). Set this in the battery's app."
     }
   },
   "sky": {
@@ -1261,7 +1269,9 @@
     "own_intro": "Own settings of this {capacity} kWh battery.",
     "own_reset": "Go back to the home's settings",
     "all_phases": "The battery offsets the total of the three phases",
-    "all_phases_hint": "Tick if it follows a three-phase meter. Otherwise it only offsets its own phase: the plan then has it charge on the surplus of that phase only and cover its deficit only, once the consumption of each phase is measured (phase sensors of the grid connection)."
+    "all_phases_hint": "Tick if it follows a three-phase meter. Otherwise it only offsets its own phase: the plan then has it charge on the surplus of that phase only and cover its deficit only, once the consumption of each phase is measured (phase sensors of the grid connection).",
+    "full_charge_grid": "Suggest a charge from the grid when the sun is not enough",
+    "full_charge_grid_hint": "Only if your battery can charge from the grid. WattSlot suggests the charge at the cheapest night hours, before the active range opens; you choose."
   },
   "objective": {
     "title": "Planning objective",

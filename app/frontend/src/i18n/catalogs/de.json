@@ -513,7 +513,15 @@
       "day_possible": "an diesem Tag möglich",
       "day_note": "In der App der Batterie einzustellen: {range} (etwa {cost} mehr).",
       "variant_late": "Vollladung überfällig. Um sie am {day} zu erreichen: {range} an diesem Tag (etwa {cost} mehr). In der App der Batterie einzustellen.",
-      "impossible_late": "Vollladung überfällig: diese Woche mit der erwarteten Sonne nicht möglich, auch ohne Entladung."
+      "impossible_late": "Vollladung überfällig: diese Woche mit der erwarteten Sonne nicht möglich, auch ohne Entladung.",
+      "range_grid": "Netzladung von {from} bis {to}",
+      "choice": "Vollladung fällig am {due}. Zur Wahl, in der App der Batterie einzustellen:",
+      "choice_late": "Vollladung überfällig. Zur Wahl, in der App der Batterie einzustellen:",
+      "option": "{day}: {range}, etwa {cost} mehr",
+      "wait_day": "warten: am {day} erreicht, ohne etwas zu ändern",
+      "wait_none": "warten: diese Woche nicht genug Sonne",
+      "variant_grid": "Vollladung fällig am {due}. Um sie am {day} zu erreichen: {range} (etwa {cost} mehr). In der App der Batterie einzustellen.",
+      "variant_grid_late": "Vollladung überfällig. Um sie am {day} zu erreichen: {range} (etwa {cost} mehr). In der App der Batterie einzustellen."
     }
   },
   "sky": {
@@ -1261,7 +1269,9 @@
     "own_intro": "Eigene Einstellungen dieser Batterie mit {capacity} kWh.",
     "own_reset": "Zu den Einstellungen des Hauses zurückkehren",
     "all_phases": "Die Batterie gleicht die Summe der drei Phasen aus",
-    "all_phases_hint": "Ankreuzen, wenn sie einem dreiphasigen Zähler folgt. Sonst gleicht sie nur ihre eigene Phase aus: Die Planung lässt sie dann nur aus dem Überschuss dieser Phase laden und nur deren Defizit decken, sobald der Verbrauch jeder Phase gemessen wird (Phasensensoren des Netzanschlusses)."
+    "all_phases_hint": "Ankreuzen, wenn sie einem dreiphasigen Zähler folgt. Sonst gleicht sie nur ihre eigene Phase aus: Die Planung lässt sie dann nur aus dem Überschuss dieser Phase laden und nur deren Defizit decken, sobald der Verbrauch jeder Phase gemessen wird (Phasensensoren des Netzanschlusses).",
+    "full_charge_grid": "Eine Ladung aus dem Netz vorschlagen, wenn die Sonne nicht reicht",
+    "full_charge_grid_hint": "Nur wenn Ihre Batterie aus dem Netz laden kann. WattSlot schlägt die Ladung zu den günstigsten Nachtstunden vor, bevor der aktive Bereich beginnt; Sie entscheiden."
   },
   "objective": {
     "title": "Ziel der Berechnung",

@@ -513,7 +513,15 @@
       "day_possible": "posible ese día",
       "day_note": "A ajustar en la aplicación de la batería: {range} (unos {cost} más).",
       "variant_late": "Carga completa atrasada. Para alcanzarla el {day}: {range} ese día (unos {cost} más). A ajustar en la aplicación de la batería.",
-      "impossible_late": "Carga completa atrasada: no es posible esta semana con el sol previsto, ni siquiera sin descarga."
+      "impossible_late": "Carga completa atrasada: no es posible esta semana con el sol previsto, ni siquiera sin descarga.",
+      "range_grid": "carga desde la red de {from} a {to}",
+      "choice": "Carga completa prevista para el {due}. A elegir, a ajustar en la aplicación de la batería:",
+      "choice_late": "Carga completa atrasada. A elegir, a ajustar en la aplicación de la batería:",
+      "option": "{day}: {range}, unos {cost} más",
+      "wait_day": "esperar: alcanzada el {day} sin cambiar nada",
+      "wait_none": "esperar: no hay sol suficiente esta semana",
+      "variant_grid": "Carga completa prevista para el {due}. Para alcanzarla el {day}: {range} (unos {cost} más). A ajustar en la aplicación de la batería.",
+      "variant_grid_late": "Carga completa atrasada. Para alcanzarla el {day}: {range} (unos {cost} más). A ajustar en la aplicación de la batería."
     }
   },
   "sky": {
@@ -1261,7 +1269,9 @@
     "own_intro": "Ajustes propios de esta batería de {capacity} kWh.",
     "own_reset": "Volver a los ajustes de la casa",
     "all_phases": "La batería compensa el total de las tres fases",
-    "all_phases_hint": "Márquelo si sigue un contador trifásico. Si no, solo compensa su fase: la planificación la hace cargar entonces solo con el excedente de esa fase y cubrir solo su déficit, en cuanto se mide el consumo de cada fase (sensores por fase de la conexión a la red)."
+    "all_phases_hint": "Márquelo si sigue un contador trifásico. Si no, solo compensa su fase: la planificación la hace cargar entonces solo con el excedente de esa fase y cubrir solo su déficit, en cuanto se mide el consumo de cada fase (sensores por fase de la conexión a la red).",
+    "full_charge_grid": "Proponer una carga desde la red cuando el sol no basta",
+    "full_charge_grid_hint": "Solo si su batería puede cargarse desde la red. WattSlot propone la carga en las horas más baratas de la noche, antes de que empiece el rango activo; usted elige."
   },
   "objective": {
     "title": "Objetivo del cálculo",

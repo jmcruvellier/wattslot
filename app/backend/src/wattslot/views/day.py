@@ -255,8 +255,7 @@ class DayView(BaseModel):
     timeline: Timeline
     departure: Departure | None = None  # maison avec batterie
     weather: WeatherBanner
-    # Charge complète (issue 462) : la variante de plage recommandée pour ce jour-là ; aucune
-    # sinon.
+    # Charge complète (issue 462) : quand une de ses options porte sur ce jour-là ; aucune sinon.
     full_charge: FullChargeAdvice | None = None
     solar: bool = True  # faux : maison sans installation solaire, ni carte Soleil ni bandeau
     # Plan calculé pendant la reprise de l'historique de HA : compteurs qui restaient ; aucun :

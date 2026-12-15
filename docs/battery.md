@@ -13,18 +13,23 @@ WattSlot does not control your battery: it simulates how it behaves (it charges 
 | **Maximum charge power** / **discharge power** | enough to charge or empty half the battery in one hour | Your battery's limits, on its datasheet |
 | **The battery charges and discharges from … to …** | all day | For batteries that only work at some hours |
 | **Aim for a full charge regularly**, at least every N days | off | Lithium batteries recalibrate their charge measure when they reach 100 %: the plan then keeps enough surplus for it, and may skip some pool hours on those days |
+| **Suggest a charge from the grid when the sun is not enough** | off | Only if your battery can charge from the grid: see below |
 
 The capacity comes from Home Assistant when a sensor gives it, otherwise from its sheet in **My home › Devices** (**Sensors, name and type**).
 
 ### When the full charge is out of reach
 
-The plan cannot always reach 100 % before the full charge is due: with too little sun, the battery covers the house during the morning and the surplus left is not enough. WattSlot does not control the battery, but it searches for a setting that would reach it: **no discharge from the start of the active range until a given hour**, on one day. The battery then keeps what it has and only charges.
+The plan cannot always reach 100 % before the full charge is due: with too little sun, the battery covers the house during the morning and the surplus left is not enough. WattSlot does not control the battery, but it searches for settings that would reach it, and you choose:
 
-- **Planning › Week** opens with a notice, for instance "Full charge due Thursday 17. To reach it on Tuesday 15: no discharge from 6:00 to 13:00 that day (about €0.40 more). Set this in the battery's app." The line of that day says how high the battery would go.
-- In that day's view, the **Battery at midnight** tile repeats the range and its cost.
-- When even a whole day without discharge is not enough, the notice says the full charge is not possible by then with the forecast sun.
+- **no discharge from the start of the active range until a given hour**, on one day. The battery then keeps what it has and only charges;
+- **a charge from the grid**, at the cheapest night hours before the active range opens, when **Suggest a charge from the grid when the sun is not enough** is ticked. WattSlot looks for the smallest charge that is enough; the battery's active range must not start at midnight;
+- **wait**, with the grid option: the first day after the due date that reaches it without changing anything, if there is one in the week.
 
-The search starts tomorrow, tries the sunniest days first and keeps the shortest range that is enough, then the cheapest day. The cost is the difference of that day's plan with and without the range. When the full charge is already overdue, the search covers the whole week and keeps the earliest day. The plan shown stays the one of your battery as it is set.
+- **Planning › Week** opens with a notice: one option in one sentence, for instance "Full charge due Thursday 17. To reach it on Tuesday 15: no discharge from 6:00 to 13:00 that day (about €0.40 more). Set this in the battery's app.", or several to choose from, each with its day and cost. The line of each of those days says how high the battery would go.
+- In that day's view, the **Battery at midnight** tile repeats the option and its cost.
+- When no option is enough, the notice says the full charge is not possible by then.
+
+The search starts tomorrow, tries the sunniest days first and keeps, for each option, the cheapest day. The cost is the difference of that day's plan with and without the option; for a grid charge, it includes the price of the night hours. When the full charge is already overdue, the search covers the whole week and keeps the earliest day. The plan shown stays the one of your battery as it is set.
 
 ## Several batteries
 

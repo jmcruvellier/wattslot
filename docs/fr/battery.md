@@ -13,18 +13,23 @@ WattSlot ne pilote pas votre batterie : il simule son comportement (elle charge 
 | **Puissance de charge maximale** / **de décharge maximale** | de quoi charger ou vider la moitié de la batterie en une heure | Les limites de votre batterie, sur sa fiche technique |
 | **La batterie charge et décharge de … à …** | toute la journée | Pour les batteries qui ne fonctionnent qu'à certaines heures |
 | **Viser régulièrement une charge complète**, au moins tous les N jours | non | Les batteries au lithium recalent leur mesure de charge quand elles atteignent 100 % : le plan garde alors assez de surplus pour cela, et peut sauter quelques heures de piscine ces jours-là |
+| **Proposer une charge depuis le réseau quand le soleil ne suffit pas** | non | Seulement si votre batterie peut se charger depuis le réseau : voir plus bas |
 
 La capacité vient de Home Assistant quand un capteur la donne, sinon de sa fiche dans **Ma maison › Appareils** (**Capteurs, nom et type**).
 
 ### Quand la charge complète est hors de portée
 
-Le plan ne peut pas toujours atteindre 100 % avant l'échéance de la charge complète : avec trop peu de soleil, la batterie couvre la maison le matin et le surplus qui reste ne suffit pas. WattSlot ne pilote pas la batterie, mais il cherche un réglage qui l'atteindrait : **pas de décharge de l'ouverture de la plage active jusqu'à une heure donnée**, un jour donné. La batterie garde alors ce qu'elle a et ne fait que charger.
+Le plan ne peut pas toujours atteindre 100 % avant l'échéance de la charge complète : avec trop peu de soleil, la batterie couvre la maison le matin et le surplus qui reste ne suffit pas. WattSlot ne pilote pas la batterie, mais il cherche des réglages qui l'atteindraient, et vous choisissez :
 
-- **Planning › Semaine** commence par un avis, par exemple « Charge complète due jeudi 17. Pour l'atteindre mardi 15 : pas de décharge de 6h à 13h ce jour-là (environ 0,40 € de plus). À régler dans l'application de la batterie. » La ligne de ce jour dit jusqu'où la batterie monterait.
-- Dans la vue de ce jour, la tuile **Batterie à minuit** rappelle la plage et son coût.
-- Quand même une journée entière sans décharge ne suffit pas, l'avis dit que la charge complète n'est pas possible d'ici là avec le soleil prévu.
+- **pas de décharge de l'ouverture de la plage active jusqu'à une heure donnée**, un jour donné. La batterie garde alors ce qu'elle a et ne fait que charger ;
+- **une charge depuis le réseau**, aux heures les moins chères de la nuit, avant l'ouverture de la plage active, quand **Proposer une charge depuis le réseau quand le soleil ne suffit pas** est coché. WattSlot cherche la plus petite charge qui suffit ; la plage active de la batterie ne doit pas commencer à minuit ;
+- **attendre**, avec la charge réseau : le premier jour après l'échéance qui l'atteint sans rien changer, s'il y en a un dans la semaine.
 
-La recherche part de demain, essaie d'abord les jours les plus ensoleillés et garde la plage la plus courte qui suffit, puis le jour le moins cher. Le coût est l'écart du plan de ce jour avec et sans la plage. Quand la charge complète est déjà en retard, la recherche couvre toute la semaine et garde le jour le plus proche. Le plan affiché reste celui de votre batterie telle qu'elle est réglée.
+- **Planning › Semaine** commence par un avis : une option en une phrase, par exemple « Charge complète due jeudi 17. Pour l'atteindre mardi 15 : pas de décharge de 6h à 13h ce jour-là (environ 0,40 € de plus). À régler dans l'application de la batterie. », ou plusieurs au choix, chacune avec son jour et son coût. La ligne de chacun de ces jours dit jusqu'où la batterie monterait.
+- Dans la vue de ce jour, la tuile **Batterie à minuit** rappelle l'option et son coût.
+- Quand aucune option ne suffit, l'avis dit que la charge complète n'est pas possible d'ici là.
+
+La recherche part de demain, essaie d'abord les jours les plus ensoleillés et garde, pour chaque option, le jour le moins cher. Le coût est l'écart du plan de ce jour avec et sans l'option ; pour une charge réseau, il comprend le prix des heures de nuit. Quand la charge complète est déjà en retard, la recherche couvre toute la semaine et garde le jour le plus proche. Le plan affiché reste celui de votre batterie telle qu'elle est réglée.
 
 ## Plusieurs batteries
 

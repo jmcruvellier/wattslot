@@ -138,6 +138,7 @@ class Battery:
     active_from_hour: int = 6
     active_to_hour: int = 24
     full_charge_every_days: int | None = 6
+    full_charge_from_grid: bool = False  # proposer une charge réseau (issue 462, lot 2)
     floor_ranges: tuple[tuple[int, int, float], ...] = ()  # (début, fin exclue, %), lot 3.5
     # Heure en cours : part déjà écoulée et variation mesurée du contenu stocké depuis son début
     # (kWh) ; ``stored_kwh`` est alors le contenu mesuré maintenant.
