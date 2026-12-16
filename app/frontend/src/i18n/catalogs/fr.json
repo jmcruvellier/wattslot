@@ -1444,6 +1444,11 @@
         "open_meteo": "D'après {cycles} cycles mesurés, entre {min} et {max} °C dehors selon Open-Meteo."
       },
       "default_curve": "Températures encore trop proches : la courbe habituelle d'un thermodynamique complète les mesures.",
+      "air_fit": {
+        "above": "La sonde lit en moyenne {gap} °C de plus que dehors (Open-Meteo, {days} jours de relevés) : la prévision est recalée d'autant, heure par heure.",
+        "below": "La sonde lit en moyenne {gap} °C de moins que dehors (Open-Meteo, {days} jours de relevés) : la prévision est recalée d'autant, heure par heure.",
+        "damped": "La sonde varie moins que dehors (vers {at_0} °C quand il fait 0 °C, {at_15} °C à 15 °C) : la prévision est recalée d'après {days} jours de relevés."
+      },
       "save_first": "Enregistrez les réglages pour voir ce que WattSlot a appris.",
       "reasons": {
         "resistive": "Pas d'apprentissage pour un chauffe-eau à résistance.",

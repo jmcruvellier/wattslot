@@ -90,6 +90,7 @@ from wattslot.ontology import migration as ontology_migration
 from wattslot.planning import (
     cancelled,
     declared,
+    heater_air,
     heater_learning,
     journal,
     open_meteo,
@@ -896,7 +897,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return heater_learning.HeaterLearning(
                 available=False, reason="no_temperature", source=source
             )
-        return heater_learning.summary(heater_learning.learn(points), source)
+        found = heater_learning.summary(heater_learning.learn(points), source)
+        if found.available and settings.air_sensor:
+            # Le recalage de la prévision sur la sonde, tel que le calcul le fait (issue 464).
+            try:
+                outdoor = await heater_learning.outdoor_hourly(client, open_meteo.fetch)
+            except Exception:  # noqa: BLE001 — sans position ni Open-Meteo : pas de recalage
+                outdoor = {}
+            air = heater_air.fit(hourly, outdoor, zone, now)
+            found.air_fit = heater_air.summary(air) if air is not None else None
+        return found
 
     @app.get("/api/home/temperature-sensors")
     def home_temperature_sensors(request: Request) -> list[EntityChoice]:

@@ -1444,6 +1444,11 @@
         "open_meteo": "From {cycles} measured cycles, between {min} and {max} °C outdoors according to Open-Meteo."
       },
       "default_curve": "Temperatures still too close: the usual heat pump curve completes the measurements.",
+      "air_fit": {
+        "above": "The sensor reads {gap} °C more than outdoors on average (Open-Meteo, {days} days of readings): the forecast is corrected by as much, hour by hour.",
+        "below": "The sensor reads {gap} °C less than outdoors on average (Open-Meteo, {days} days of readings): the forecast is corrected by as much, hour by hour.",
+        "damped": "The sensor varies less than outdoors (around {at_0} °C when it is 0 °C, {at_15} °C at 15 °C): the forecast is corrected from {days} days of readings."
+      },
       "save_first": "Save the settings to see what WattSlot has learned.",
       "reasons": {
         "resistive": "No learning for an electric resistance water heater.",

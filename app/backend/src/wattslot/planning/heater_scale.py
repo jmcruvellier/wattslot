@@ -11,9 +11,9 @@ moyenne des facteurs des heures de son créneau (``problem.Task.cycle``).
 
 Température prévue : l'entité météo de HA (issue 454, interpolée), sinon Open-Meteo. Une heure
 sans température garde le facteur 1. La durée du créneau suit de même (issue 464) : facteurs de
-durée tirés de la pente apprise pour la durée (``Learned.minutes_slope``). Le recalage de la
-prévision sur la sonde viendra plus tard. Un chauffe-eau à résistance, ou sans cycles mesurés,
-n'a pas de facteurs : rien ne change pour lui.
+durée tirés de la pente apprise pour la durée (``Learned.minutes_slope``). Avec une sonde, la
+prévision est recalée sur elle (``heater_air``). Un chauffe-eau à résistance, ou sans cycles
+mesurés, n'a pas de facteurs : rien ne change pour lui.
 """
 
 import logging
@@ -26,7 +26,7 @@ from wattslot.configuration import Configuration
 from wattslot.detection import DeviceKind
 from wattslot.home_assistant import HomeAssistantClient
 from wattslot.home_model import HomeModel
-from wattslot.planning import heater_learning
+from wattslot.planning import heater_air, heater_learning
 from wattslot.planning.appliances import Cycle
 from wattslot.planning.journal import PROFILE_DAYS, CycleJournal, appliances
 from wattslot.planning.weather import WeatherForecast
@@ -126,14 +126,23 @@ async def heater_scales(
                 continue
             # Sans sonde, la prévision d'Open-Meteo est déjà lue avec l'historique.
             outdoor = history if not heater.air_sensor else None
-            if weather is None and outdoor is None:
-                outdoor = await heater_learning.outdoor_hourly(client, get)
         except Exception:  # noqa: BLE001 — sans température ni cycles : énergie fixe, comme avant
             logger.info(
                 "Chauffe-eau %s : énergie selon la température indisponible", appliance.name
             )
             continue
-        source = temperature_source(weather, outdoor)
+        air = None
+        if heater.air_sensor:
+            # Avec une sonde : l'extérieur d'Open-Meteo, pour la prévision sans entité météo et
+            # pour recaler la prévision sur la sonde (issue 464, point 2).
+            try:
+                outdoor = await heater_learning.outdoor_hourly(client, get)
+                air = heater_air.fit(history, outdoor, zone, now)
+            except Exception:  # noqa: BLE001 — sans position ni Open-Meteo : pas de recalage
+                logger.info("Chauffe-eau %s : prévision non recalée sur la sonde", appliance.name)
+            if weather is None and outdoor is None:
+                continue
+        source = heater_air.corrected(temperature_source(weather, outdoor), air, zone)
         for day in days:
             found.setdefault(day, {})[appliance.name] = day_scales(
                 learned.energy_slope, reference, source, day, zone

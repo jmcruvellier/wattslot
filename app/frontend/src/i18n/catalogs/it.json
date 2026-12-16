@@ -1444,6 +1444,11 @@
         "open_meteo": "Da {cycles} cicli misurati, tra {min} e {max} °C all'esterno secondo Open-Meteo."
       },
       "default_curve": "Temperature ancora troppo vicine: la curva abituale di una pompa di calore completa le misure.",
+      "air_fit": {
+        "above": "La sonda misura in media {gap} °C in più rispetto all'esterno (Open-Meteo, {days} giorni di letture): la previsione è corretta di altrettanto, ora per ora.",
+        "below": "La sonda misura in media {gap} °C in meno rispetto all'esterno (Open-Meteo, {days} giorni di letture): la previsione è corretta di altrettanto, ora per ora.",
+        "damped": "La sonda varia meno dell'esterno (circa {at_0} °C quando fuori ci sono 0 °C, {at_15} °C a 15 °C): la previsione è corretta in base a {days} giorni di letture."
+      },
       "save_first": "Salva le impostazioni per vedere cosa ha imparato WattSlot.",
       "reasons": {
         "resistive": "Nessun apprendimento per uno scaldabagno a resistenza.",

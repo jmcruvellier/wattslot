@@ -1444,6 +1444,11 @@
         "open_meteo": "Uit {cycles} gemeten cycli, tussen {min} en {max} °C buiten volgens Open-Meteo."
       },
       "default_curve": "Temperaturen nog te dicht bij elkaar: de gebruikelijke curve van een warmtepomp vult de metingen aan.",
+      "air_fit": {
+        "above": "De sensor meet gemiddeld {gap} °C meer dan buiten (Open-Meteo, {days} dagen metingen): de voorspelling wordt uur per uur evenveel bijgesteld.",
+        "below": "De sensor meet gemiddeld {gap} °C minder dan buiten (Open-Meteo, {days} dagen metingen): de voorspelling wordt uur per uur evenveel bijgesteld.",
+        "damped": "De sensor schommelt minder dan buiten (ongeveer {at_0} °C bij 0 °C buiten, {at_15} °C bij 15 °C): de voorspelling wordt bijgesteld op basis van {days} dagen metingen."
+      },
       "save_first": "Sla de instellingen op om te zien wat WattSlot heeft geleerd.",
       "reasons": {
         "resistive": "Geen leren voor een boiler met weerstand.",

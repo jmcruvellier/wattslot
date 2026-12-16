@@ -1444,6 +1444,11 @@
         "open_meteo": "Según {cycles} ciclos medidos, entre {min} y {max} °C fuera según Open-Meteo."
       },
       "default_curve": "Temperaturas aún demasiado cercanas: la curva habitual de un aerotérmico completa las medidas.",
+      "air_fit": {
+        "above": "La sonda marca de media {gap} °C más que fuera (Open-Meteo, {days} días de lecturas): la previsión se corrige otro tanto, hora a hora.",
+        "below": "La sonda marca de media {gap} °C menos que fuera (Open-Meteo, {days} días de lecturas): la previsión se corrige otro tanto, hora a hora.",
+        "damped": "La sonda varía menos que fuera (unos {at_0} °C cuando hace 0 °C, {at_15} °C a 15 °C): la previsión se corrige a partir de {days} días de lecturas."
+      },
       "save_first": "Guarde los ajustes para ver lo que WattSlot ha aprendido.",
       "reasons": {
         "resistive": "Sin aprendizaje para un termo de resistencia.",

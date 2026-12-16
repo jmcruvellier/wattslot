@@ -140,6 +140,25 @@ interface HeaterLearning {
   temperature_max: number | null;
   measured_slope: boolean;
   points: LearnedPoint[];
+  // Avec une sonde : le recalage de la prévision sur elle (issue 464, point 2).
+  air_fit?: AirFit | null;
+}
+
+interface AirFit {
+  follows: boolean; // la sonde suit l'extérieur : son écart moyen ; sinon, deux exemples
+  gap: number;
+  at_0: number;
+  at_15: number;
+  days: number;
+}
+
+/** Phrase du recalage : l'écart d'une sonde qui suit l'extérieur, sinon ce qu'elle lit à 0 et
+ * 15 °C dehors (une cave qui amortit). */
+function airFitText(air: AirFit, t: ReturnType<typeof useI18n>["t"]): string {
+  if (!air.follows) {
+    return t("water_heater.learning.air_fit.damped", { at_0: kwh(air.at_0, 0), at_15: kwh(air.at_15, 0), days: air.days });
+  }
+  return t(`water_heater.learning.air_fit.${air.gap >= 0 ? "above" : "below"}`, { gap: kwh(Math.abs(air.gap), 1), days: air.days });
 }
 
 /** Durée de chauffe apprise selon la température de l'air (issue 455, lot 2), d'après les
@@ -180,6 +199,7 @@ function LearnedPreview({ deviceKey, saved }: { deviceKey: string; saved: boolea
           max: kwh(learning.temperature_max, 0),
         })}
         {!learning.measured_slope && ` ${t("water_heater.learning.default_curve")}`}
+        {learning.air_fit && ` ${airFitText(learning.air_fit, t)}`}
       </small>
     </div>
   );
