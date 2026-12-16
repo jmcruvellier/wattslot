@@ -427,7 +427,10 @@ WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
         (
             34,
             "Quel temps fera-t-il ce week-end ?",
-            ("get_week", "get_forecast"),
+            # get_week seul (un autre outil : orange) : avec get_forecast, qwen3 demandait
+            # « demain » (un jeudi) et le décrivait comme le week-end, 3 fois sur 5 (banc du
+            # 16/12/2026).
+            ("get_week",),
             # Samedi et dimanche seulement : qwen3 y comptait le vendredi et mêlait les jours
             # (banc du 16/12/2026), une réponse verte puisque l'outil était le bon.
             (
