@@ -158,6 +158,10 @@ def test_day_plan_and_week(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> 
         f"demain, {long_date(days[1]['date_cible'], 'fr')}"
     ]
     assert week["days"][0]["production_kwh"] > 0
+    # Samedi et dimanche marqués : le vendredi était compté dans « ce week-end ».
+    assert all(
+        d.get("weekend", False) == (days[1]["date_cible"].weekday() >= 5) for d in week["days"]
+    )
     assert (
         week["forecast_end"]
         == f"Pas de prévision au-delà du {long_date(days[1]['date_cible'], 'fr')}."
@@ -190,6 +194,34 @@ def test_day_plan_and_week(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> 
         _call(api, "get_forecast", {"day": "0"})["day"]
         == _call(api, "get_forecast", {"day": "today"})["day"]
     )
+
+
+def test_the_week_marks_saturday_and_sunday(monkeypatch: pytest.MonkeyPatch) -> None:
+    """« Ce week-end » : samedi et dimanche marqués, le vendredi non (banc du 16/12/2026)."""
+    from wattslot.assistant import tools
+
+    today = date(2026, 12, 17)  # un jeudi
+
+    def card(day: date) -> SimpleNamespace:
+        return SimpleNamespace(
+            day=day,
+            production_kwh=1.0,
+            weather=None,
+            sky=None,
+            soc_end_percent=None,
+            grid_import_kwh=0.0,
+            devices=[],
+            notices=[],
+        )
+
+    async def view(_state: Any, _lang: str) -> SimpleNamespace:
+        return SimpleNamespace(days=[card(today + timedelta(days=i)) for i in range(5)], notices=[])
+
+    monkeypatch.setattr(tools, "week_view_of", view)
+    monkeypatch.setattr(tools, "today_of", lambda _: today)
+    monkeypatch.setattr(tools, "language", lambda _: "fr")
+    week = asyncio.run(tools.get_week(SimpleNamespace()))
+    assert [d.get("weekend", False) for d in week["days"]] == [False, True, True, False]
 
 
 def test_days_of_the_week_in_words() -> None:

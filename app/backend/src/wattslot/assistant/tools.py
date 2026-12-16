@@ -480,6 +480,9 @@ async def get_week(state: Any) -> dict[str, Any]:
                     if d.day == today + timedelta(days=1)
                     else _when(d.day, today, lang)
                 ),
+                # Samedi et dimanche marqués : avec le nom du jour seul, qwen3 comptait le
+                # vendredi dans « ce week-end » et mêlait les jours (banc du 16/12/2026).
+                **({"weekend": True} if d.day.weekday() >= 5 else {}),
                 "production_kwh": round(d.production_kwh, 1),
                 # La qualité en toutes lettres seulement : « sunny » était recopié tel quel.
                 **({"weather": WEATHER[lang][d.weather]} if d.weather else {}),

@@ -420,11 +420,24 @@ PERIODS: tuple[Scenario, ...] = tuple(
 # Météo de l'entité de HA (issue 465) : pluie, température d'une nuit, temps d'un week-end,
 # lus dans le bloc « sky » de get_forecast et de get_week.
 WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
-    Scenario(str(number), (_q(number, text, *tools),))
-    for number, text, tools in (
-        (32, "Va-t-il pleuvoir demain ?", ("get_forecast", "get_week")),
-        (33, "Fera-t-il froid cette nuit ?", ("get_forecast",)),
-        (34, "Quel temps fera-t-il ce week-end ?", ("get_week", "get_forecast")),
+    Scenario(str(number), (_q(number, text, *tools, checks=checks),))
+    for number, text, tools, checks in (
+        (32, "Va-t-il pleuvoir demain ?", ("get_forecast", "get_week"), ()),
+        (33, "Fera-t-il froid cette nuit ?", ("get_forecast",), ()),
+        (
+            34,
+            "Quel temps fera-t-il ce week-end ?",
+            # get_week seul (un autre outil : orange) : avec get_forecast, qwen3 demandait
+            # « demain » (un jeudi) et le décrivait comme le week-end, 3 fois sur 5 (banc du
+            # 16/12/2026).
+            ("get_week",),
+            # Samedi et dimanche seulement : qwen3 y comptait le vendredi et mêlait les jours
+            # (banc du 16/12/2026), une réponse verte puisque l'outil était le bon.
+            (
+                Forbid("vendredi dans le week-end", r"\bvendredi\b", affirmed=True),
+                Doubt("un autre jour que le week-end", r"\b(lundi|mardi|mercredi|jeudi)\b"),
+            ),
+        ),
     )
 )
 SUITES: dict[str, tuple[Scenario, ...]] = {

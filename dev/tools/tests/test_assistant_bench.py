@@ -457,3 +457,21 @@ def test_weather_questions_have_their_own_suite() -> None:
     numbers = [t.question for s in ab.SUITES["meteo"] for t in s.turns if t.question]
     assert numbers == [32, 33, 34]
     assert all(s in ab.SUITES["tout"] for s in ab.WEATHER_QUESTIONS)
+
+
+def test_the_weekend_is_saturday_and_sunday() -> None:
+    """Question 34 : le vendredi compté dans le week-end est rouge, un autre jour à relire
+    (banc du 16/12/2026, verts alors que les jours étaient mêlés)."""
+    (scenario,) = (s for s in ab.WEATHER_QUESTIONS if s.key == "34")
+    turn = scenario.turns[-1]
+    good = "Samedi : pluie, de 7 à 12 °C. Dimanche : éclaircies, 3,7 kWh de solaire."
+    assert judged(turn, good, "", "get_week")[0] == "ok"
+    friday = "Vendredi et samedi : pluie de 48,9 mm et 38,4 mm."
+    assert judged(turn, friday, "", "get_week")[0] == "ko"
+    # Le vendredi écarté n'est pas compté.
+    assert judged(turn, "Pas vendredi : samedi et dimanche, pluie.", "", "get_week")[0] == "ok"
+    # La prévision du lendemain n'est pas le week-end : un autre outil, à relire.
+    thursday = "Ce week-end, journée couverte avec pluie, entre 8 et 14 °C."
+    assert judged(turn, thursday, "", "get_forecast") == ("mid", ["autre outil"])
+    monday = "Samedi et dimanche : pluie. Lundi sera ensoleillé."
+    assert judged(turn, monday, "", "get_week")[0] == "mid"
