@@ -103,6 +103,18 @@ def test_states_of_the_three_sensors() -> None:
     assert "computed_at" not in found[sensors.TOMORROW].attributes
 
 
+def test_today_is_the_day_of_the_screen() -> None:
+    """Mesurée jusqu'au relevé puis prévue, comme la ligne « Journée » d'Aujourd'hui : la somme
+    des heures prévues gardait la prévision des heures passées (16/12/2026 : 19,79 kWh publiés,
+    17,8 à l'écran). Le reste de la journée ne change pas."""
+    today = sensors.Forecast(DAY, HOURS, total=10.5)
+
+    found = sensors.consumption_states(today, None, at(18, 30))
+
+    assert found[sensors.TODAY].state == "10.50"
+    assert found[sensors.REMAINING_TODAY].state == "2.75"
+
+
 def test_a_plan_of_another_day_is_unavailable_rather_than_wrong() -> None:
     """Juste après minuit, avant le premier calcul : les plans gardés sont ceux de la veille."""
     yesterday = sensors.Forecast(DAY - timedelta(days=1), HOURS)
@@ -317,6 +329,9 @@ def test_forecasts_are_the_consumption_of_the_views(tmp_path: Path) -> None:
     assert found.day == today
     assert list(found.hours) == [hour["consumption_kwh"] for hour in view["hours"]]
     assert sum(found.hours) > 0
+    # La journée de l'écran (ligne « Journée » d'Aujourd'hui), quand la vue l'a.
+    day = [line for line in (view["cards"] or {}).get("day") or [] if line["key"] == "consumption"]
+    assert found.total == (day[0]["measured_kwh"] if day else None)
 
 
 def test_routes_read_and_save_the_setting(tmp_path: Path) -> None:

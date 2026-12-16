@@ -3,7 +3,8 @@
 Premier lot : la prévision de consommation de la maison, pour qu'une autre intégration (pilotage
 d'une batterie…) la lise au lieu d'estimer la sienne. Trois capteurs en kWh : le reste de la
 journée, la journée entière et demain ; les mêmes nombres que les courbes des vues (consommation
-habituelle plus équipements placés).
+habituelle plus équipements placés). La journée d'aujourd'hui est celle de l'écran : mesurée
+jusqu'au relevé, prévue ensuite.
 
 Deuxième lot (issue 437), réglé à part : le plan du jour, pour un widget, une carte ou une
 automatisation. ``sensor.wattslot_next_action`` dit le prochain cycle à lancer, comme la carte
@@ -134,6 +135,10 @@ class Forecast:
     day: date
     hours: tuple[float, ...]
     computed_at: datetime | None = None
+    # Aujourd'hui : la journée comme l'écran la dit, mesurée jusqu'au relevé puis prévue ; la
+    # somme des heures prévues gardait la prévision des heures passées (16/12/2026 : 19,8 kWh
+    # publiés pour 17,8 à l'écran).
+    total: float | None = None
 
 
 @dataclass(frozen=True)
@@ -165,6 +170,10 @@ def _sensor(entity_id: str, kwh: float | None, forecast: Forecast | None) -> Sen
     return SensorState(f"{kwh:.2f}", attributes)
 
 
+def _total(forecast: Forecast) -> float:
+    return forecast.total if forecast.total is not None else sum(forecast.hours)
+
+
 def consumption_states(
     today: Forecast | None, tomorrow: Forecast | None, local: datetime
 ) -> dict[str, SensorState]:
@@ -179,7 +188,7 @@ def consumption_states(
         REMAINING_TODAY: _sensor(
             REMAINING_TODAY, remaining_kwh(today.hours, local) if today else None, today
         ),
-        TODAY: _sensor(TODAY, sum(today.hours) if today else None, today),
+        TODAY: _sensor(TODAY, _total(today) if today else None, today),
         TOMORROW: _sensor(TOMORROW, sum(tomorrow.hours) if tomorrow else None, tomorrow),
     }
 

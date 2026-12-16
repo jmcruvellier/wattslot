@@ -13,10 +13,10 @@ Three sensors appear in Home Assistant, in kWh:
 | Sensor | Value |
 |---|---|
 | `sensor.wattslot_home_consumption_forecast_remaining_today` | Expected consumption of the home from now until midnight |
-| `sensor.wattslot_home_consumption_forecast_today` | Expected consumption of the whole day |
+| `sensor.wattslot_home_consumption_forecast_today` | Consumption of the whole day: measured until the last reading, expected after |
 | `sensor.wattslot_home_consumption_forecast_tomorrow` | Expected consumption of tomorrow |
 
-These are the numbers behind the consumption curve of the **Today** and **Planning** screens: the usual consumption of your home at each hour (same day of the week first), plus the appliances the plan has placed. The battery is not part of it.
+These are the numbers behind the consumption curve of the **Today** and **Planning** screens: the usual consumption of your home at each hour (same day of the week first), plus the appliances the plan has placed. The battery is not part of it. The whole day of today is the **Day estimated now** of the Consumption card on the Today screen: what was measured until the last reading, then the forecast of the hours left.
 
 Each sensor also carries two attributes: `forecast_date` (the day the forecast is for) and `computed_at` (when the plan was last computed).
 

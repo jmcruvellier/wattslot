@@ -334,8 +334,17 @@ async def _consumption_forecasts(
         view = await views_routes.day_view_of(state, kind, "en")
         if view is None:
             return None
+        # Aujourd'hui : la ligne « Journée » de l'écran, mesurée jusqu'au relevé puis prévue.
+        day_line = (
+            next((line for line in (view.cards.day or []) if line.key == "consumption"), None)
+            if view.cards is not None
+            else None
+        )
         return published_sensors.Forecast(
-            view.day, tuple(hour.consumption_kwh for hour in view.hours), view.computed_at
+            view.day,
+            tuple(hour.consumption_kwh for hour in view.hours),
+            view.computed_at,
+            day_line.measured_kwh if day_line is not None else None,
         )
 
     return await of("today"), await of("tomorrow")
