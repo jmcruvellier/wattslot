@@ -1444,6 +1444,11 @@
         "open_meteo": "Aus {cycles} gemessenen Zyklen, zwischen {min} und {max} °C draußen laut Open-Meteo."
       },
       "default_curve": "Temperaturen noch zu nah beieinander: die übliche Kurve einer Wärmepumpe ergänzt die Messungen.",
+      "air_fit": {
+        "above": "Der Fühler misst im Mittel {gap} °C mehr als draußen (Open-Meteo, {days} Tage Messwerte): Die Vorhersage wird Stunde für Stunde entsprechend korrigiert.",
+        "below": "Der Fühler misst im Mittel {gap} °C weniger als draußen (Open-Meteo, {days} Tage Messwerte): Die Vorhersage wird Stunde für Stunde entsprechend korrigiert.",
+        "damped": "Der Fühler schwankt weniger als draußen (etwa {at_0} °C bei 0 °C draußen, {at_15} °C bei 15 °C): Die Vorhersage wird anhand von {days} Tagen Messwerten korrigiert."
+      },
       "save_first": "Speichern Sie die Einstellungen, um zu sehen, was WattSlot gelernt hat.",
       "reasons": {
         "resistive": "Kein Lernen bei einem Warmwasserbereiter mit Heizstab.",

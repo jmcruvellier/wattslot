@@ -143,6 +143,32 @@ describe("réglages du chauffe-eau (issue 455)", () => {
     expect(screen.queryByText(/courbe habituelle/)).toBeNull();
   });
 
+  it("dit comment la prévision est recalée sur la sonde (issue 464)", async () => {
+    const saved: WaterHeaterSettings = { type: "HeatPumpWaterHeater", air: "OutdoorAir", air_sensor: "sensor.outdoor", backup_below: null };
+    const shown = async (air_fit: Record<string, unknown>) => {
+      learning = { ...LEARNED, air_fit };
+      const view = render(
+        <I18nProvider>
+          <Harness initial={saved} saved={saved} onSave={vi.fn()} />
+        </I18nProvider>,
+      );
+      await screen.findByText(/D'après 21 cycles mesurés/);
+      const text = document.querySelector(".water-heater-learning small")?.textContent ?? "";
+      view.unmount();
+      return text;
+    };
+
+    // Une sonde dans un abri, qui suit l'extérieur : son écart.
+    expect(await shown({ follows: true, gap: 3.3, at_0: 3.3, at_15: 18.3, days: 30 })).toContain(
+      "La sonde lit en moyenne 3,3 °C de plus que dehors (Open-Meteo, 30 jours de relevés) : la prévision est recalée d'autant, heure par heure.",
+    );
+    expect(await shown({ follows: true, gap: -1.2, at_0: -1.2, at_15: 13.8, days: 12 })).toContain("1,2 °C de moins que dehors");
+    // Une cave qui amortit l'extérieur : deux exemples.
+    expect(await shown({ follows: false, gap: 4, at_0: 11, at_15: 14, days: 30 })).toContain(
+      "La sonde varie moins que dehors (vers 11 °C quand il fait 0 °C, 14 °C à 15 °C) : la prévision est recalée d'après 30 jours de relevés.",
+    );
+  });
+
   it("dit quand l'aperçu attend un enregistrement, ou pourquoi il manque", async () => {
     const user = userEvent.setup();
     learning = { ...LEARNED, available: false, reason: "no_cycles", points: [] };

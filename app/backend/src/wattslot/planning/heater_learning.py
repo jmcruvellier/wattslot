@@ -26,6 +26,7 @@ from pydantic import BaseModel
 from wattslot.history import statistic_time
 from wattslot.home_assistant import ConnectionState, HomeAssistantClient
 from wattslot.planning.appliances import Cycle
+from wattslot.planning.heater_air import AirFitSummary
 from wattslot.planning.open_meteo import position
 from wattslot.water_heater import WaterHeaterSettings
 
@@ -175,6 +176,7 @@ class HeaterLearning(BaseModel):
     temperature_max: float | None = None
     measured_slope: bool = False  # sinon : la courbe par défaut seule
     points: list[LearnedPoint] = []
+    air_fit: AirFitSummary | None = None  # avec une sonde : le recalage de la prévision (464)
 
 
 def summary(learned: Learned | None, source: str) -> HeaterLearning:
