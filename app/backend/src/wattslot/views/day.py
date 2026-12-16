@@ -261,6 +261,7 @@ class DayView(BaseModel):
     # Option programmée (issue 462, lot 5) portant sur ce jour-là ou le lendemain : appliquée
     # par le script.
     full_charge_programmed: FullChargeOption | None = None
+    full_charge_by_hand: bool = False  # réglée à la main (« C'est réglé »), sans script
     solar: bool = True  # faux : maison sans installation solaire, ni carte Soleil ni bandeau
     # Plan calculé pendant la reprise de l'historique de HA : compteurs qui restaient ; aucun :
     # plan complet.

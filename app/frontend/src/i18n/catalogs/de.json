@@ -369,7 +369,8 @@
       "proposed_grid": "Netz {kwh} kWh",
       "proposed_tip": "Vorgeschlagen: {range} · {cost}",
       "proposed_full": "voll gegen {time}",
-      "programmed_tip": "Geplant: {range} · Skript um {start} gestartet, dann um {end}"
+      "programmed_tip": "Geplant: {range} · Skript um {start} gestartet, dann um {end}",
+      "by_hand_tip": "Eingestellt: {range} · im Plan berücksichtigt"
     },
     "indicators": {
       "title": "Kennzahlen des Plans",
@@ -541,7 +542,13 @@
       "day_programmed_detail": "durch das Skript",
       "week_programmed": "geplant: {range}",
       "day_programmed": "geplant",
-      "day_note_programmed": "Geplant: {range}, angewendet durch das Skript der Batterie."
+      "day_note_programmed": "Geplant: {range}, angewendet durch das Skript der Batterie.",
+      "day_by_hand_grid": "Netzladung eingestellt bis {to}",
+      "day_by_hand_hold": "Keine Entladung eingestellt bis {to}",
+      "day_by_hand_detail": "von Hand eingestellt",
+      "week_by_hand": "eingestellt: {range}",
+      "day_by_hand": "eingestellt",
+      "day_note_by_hand": "Eingestellt: {range}, im Plan berücksichtigt."
     }
   },
   "sky": {
@@ -1314,7 +1321,9 @@
       "confirm": "nach meiner Zustimmung",
       "auto": "automatisch",
       "when_hint": "Nach Ihrer Zustimmung: „Planen“ auf der Karte Heute. Automatisch: WattSlot plant die günstigste Option von morgen selbst, ohne zu fragen; Sie können sie jederzeit abbrechen."
-    }
+    },
+    "full_charge_grid_power": "Leistung der Ladung aus dem Netz",
+    "full_charge_grid_power_hint": "Leer gelassen: die maximale Ladeleistung. Mit einer niedrigeren Leistung dauert die Ladung länger, weiterhin in den günstigsten Stunden vor Beginn des aktiven Zeitraums. Das Skript der Batterie erhält sie (power_w)."
   },
   "objective": {
     "title": "Ziel der Berechnung",
@@ -1953,7 +1962,13 @@
         "not_connected": "Home Assistant ist nicht verbunden.",
         "failed": "Die Anfrage ist fehlgeschlagen."
       },
-      "programmed_auto": "Automatisch geplant: {range}"
+      "programmed_auto": "Automatisch geplant: {range}",
+      "hold_today": "Heute: {range}",
+      "full_at_today": "voll gegen {time}",
+      "grid_next": "Nächste Nacht: {range}",
+      "set_done": "Ist eingestellt",
+      "by_hand": "Eingestellt: {range}",
+      "counted": "im Plan berücksichtigt"
     }
   },
   "home_summary": {

@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import date, timedelta
+from typing import Any
 
 import pytest
 
@@ -109,13 +110,31 @@ def test_moving_an_appliance_can_be_enough() -> None:
     assert search(days, data.day, TODAY).status == "reached"
 
 
-def test_today_is_not_changed() -> None:
-    """Aujourd'hui est déjà commencé : la variante se cherche à partir de demain."""
+def test_today_counts_only_after_the_computation_hour() -> None:
+    """Calcul après minuit (16/12/2026) : la plage d'aujourd'hui qui n'a pas commencé reste
+    proposée ; plus rien le soir, quand elle est passée."""
     data = day(0.55, 0.4)
 
-    advice = search(planned(data), data.day, data.day)
+    advice = search(planned(data), data.day, data.day)  # calcul à 0 h
 
-    assert advice.status == "impossible"
+    assert advice.status == "variant" and advice.options[0].day == data.day
+    hold = advice.options[0]
+    assert hold.from_hour is not None and hold.from_hour >= data.first_hour
+    evening = replace(data, first_hour=21)
+    assert search(planned(evening), data.day, data.day).status == "impossible"
+
+
+def test_tonight_s_grid_charge_stays_after_midnight() -> None:
+    """La charge réseau de la nuit en cours : seulement sur les heures qui restent."""
+    data = from_grid(day(0.2, 0.12))
+    active_from = from_input(data).battery.active_from
+    advice = search(planned(data), data.day, data.day)
+    grid = next(o for o in advice.options if o.kind == "grid")
+    assert grid.day == data.day and grid.to_hour == active_from
+    later = replace(data, first_hour=active_from - 1)
+    found = search(planned(later), data.day, data.day)
+    grids = [o for o in found.options if o.kind == "grid"]
+    assert all(o.from_hour is not None and o.from_hour >= active_from - 1 for o in grids)
 
 
 def test_a_late_full_charge_is_searched_over_the_week() -> None:
@@ -283,3 +302,55 @@ def test_a_programmed_range_without_discharge_raises_the_floor() -> None:
     data = day(1.0, 0.5)
     option = FullChargeOption(kind="hold", day=data.day, from_hour=6, to_hour=13)
     assert with_programmed(data, option).battery.floor_ranges[-1] == (6, 13, 100.0)
+
+
+def test_the_grid_charge_uses_the_chosen_power() -> None:
+    """Puissance choisie pour la charge réseau, plus basse que la charge maximale : plus d'heures
+    de nuit pour la même énergie ; au-delà de la charge maximale, celle-ci reste la limite."""
+    data = from_grid(day(0.2, 0.12))
+    fast = search(planned(data), data.day, TODAY).options[0]
+    maximum = from_input(data).battery.charge_max_kw * 1000
+    slow_data = replace(data, battery=replace(data.battery, full_charge_grid_power_w=maximum / 2))
+    slow = search(planned(slow_data), data.day, TODAY).options[0]
+    assert fast.kind == slow.kind == "grid"
+    assert fast.power_w == round(maximum) and slow.power_w == round(maximum / 2)
+    assert fast.from_hour is not None and fast.to_hour is not None
+    assert slow.from_hour is not None and slow.to_hour is not None
+    assert slow.to_hour - slow.from_hour > fast.to_hour - fast.from_hour
+    above = replace(data, battery=replace(data.battery, full_charge_grid_power_w=maximum * 4))
+    assert search(planned(above), data.day, TODAY).options[0].power_w == round(maximum)
+
+
+def test_the_plan_curve_rises_during_a_programmed_grid_charge() -> None:
+    """La courbe gardée ne part plus de la batterie déjà chargée : elle monte de 2 h à 5 h, sans
+    descendre sous le plancher (saut à minuit sur la courbe du lendemain, 16/12/2026)."""
+    from wattslot.planning.full_charge import FullChargeOption, spread_grid_charge, with_programmed
+
+    data = day(0.05, 0.5)
+    capacity = data.battery.capacity_kwh
+    energy = capacity * 0.3
+    option = FullChargeOption(kind="grid", day=data.day, from_hour=2, to_hour=5, energy_kwh=energy)
+    after = with_programmed(data, option)
+    high = after.battery.stored_kwh
+    battery: dict[str, Any] = {"equipement": "Batterie", "soc_initial_kwh": high}
+    battery["soc_horaire_kwh"] = {str(h): high for h in range(24)}
+    state = {"planning": [{"equipement": "Lave-linge"}, battery]}
+    found = spread_grid_charge(state, data, after, option)
+    soc = found["planning"][1]["soc_horaire_kwh"]
+    start = data.battery.stored_kwh
+    assert found["planning"][1]["soc_initial_kwh"] == pytest.approx(start, abs=1e-3)
+    assert [soc[str(h)] for h in range(6)] == pytest.approx(
+        [start, start, start + energy / 3, start + energy * 2 / 3, high, high], abs=1e-3
+    )
+    assert found["planning"][0] == {"equipement": "Lave-linge"}
+    assert battery["soc_horaire_kwh"]["0"] == high  # l'état reçu n'est pas modifié
+    # Une heure du plan au plancher y reste : la charge n'est pas encore faite.
+    floor = capacity * data.battery.floor_percent / 100
+    low = {**battery, "soc_horaire_kwh": {"0": floor}}
+    assert spread_grid_charge({"planning": [low]}, data, after, option)["planning"][0][
+        "soc_horaire_kwh"
+    ]["0"] == pytest.approx(floor, abs=1e-3)
+    # Une plage sans décharge, ou rien d'ajouté : le plan tel quel.
+    hold = option.model_copy(update={"kind": "hold"})
+    assert spread_grid_charge(state, data, after, hold) is state
+    assert spread_grid_charge(state, data, data, option) is state

@@ -14,6 +14,7 @@ WattSlot ne pilote pas votre batterie : il simule son comportement (elle charge 
 | **La batterie charge et décharge de … à …** | toute la journée | Pour les batteries qui ne fonctionnent qu'à certaines heures |
 | **Viser régulièrement une charge complète**, au moins tous les N jours | non | Les batteries au lithium recalent leur mesure de charge quand elles atteignent 100 % : le plan garde alors assez de surplus pour cela, et peut sauter quelques heures de piscine ces jours-là, seulement si la batterie peut vraiment atteindre 100 % ce jour-là |
 | **Proposer une charge depuis le réseau quand le soleil ne suffit pas** | non | Seulement si votre batterie peut se charger depuis le réseau : voir plus bas |
+| **Puissance de la charge depuis le réseau**, une fois la case ci-dessus cochée | vide : la puissance de charge maximale | La puissance avec laquelle la charge réseau est calculée ; plus basse, la charge dure plus longtemps. Jamais au-delà de la puissance de charge maximale |
 
 La capacité vient de Home Assistant quand un capteur la donne, sinon de sa fiche dans **Ma maison › Appareils** (**Capteurs, nom et type**).
 
@@ -27,11 +28,11 @@ Le plan ne peut pas toujours atteindre 100 % avant l'échéance de la charge com
 
 - **Planning › Semaine** commence par un avis : une option en une phrase, par exemple « Charge complète due jeudi 17. Pour l'atteindre mardi 15 : pas de décharge de 6h à 13h ce jour-là (environ 0,40 € de plus). À régler dans l'application de la batterie. », ou plusieurs au choix, chacune avec son jour et son coût. Le coût est l'écart avec le plan de ce jour : « sans surcoût », ou une économie quand la charge de nuit coûte moins que les heures pleines qu'elle évite. Sur la ligne de chacun de ces jours, la colonne de la batterie donne ses niveaux avec l'option (matin, plus haut, soir), avec dessous ses niveaux telle qu'elle est réglée, et l'option elle-même sous les appareils.
 - Dans la vue de ce jour, la tuile **Batterie à minuit** rappelle l'option et son coût, et le **planning des équipements** la montre sur la ligne de la batterie, en hachuré : une charge réseau remplace les décharges prévues, une plage sans décharge les remplace sur ses heures. Son infobulle donne le coût et l'heure où la batterie serait pleine. Sous **Planning**, **La journée** donne l'option à son heure, puis l'heure où la batterie serait pleine.
-- **Aujourd'hui** affiche, la veille, une carte **Charge complète** avec l'option de demain la moins chère : une charge réseau se fait pendant la nuit. **Voir les options** ouvre **Planning › Semaine**.
+- **Aujourd'hui** affiche, la veille, une carte **Charge complète** avec l'option de demain la moins chère : une charge réseau se fait pendant la nuit. Passé minuit, la carte garde l'option de la nuit jusqu'à sa fin ; une charge réseau prévue la nuit suivante s'affiche alors **La nuit prochaine**. **Voir les options** ouvre **Planning › Semaine**. Sans script de batterie, **C'est réglé** sur la carte dit à WattSlot que vous avez réglé l'option dans l'application de la batterie : un nouveau calcul la compte aussitôt (la batterie part plus haut après une charge réseau), le planning, **La journée** et la semaine la montrent réglée, et elle n'est plus proposée. **Annuler** revient en arrière.
 - Quand aucune option ne suffit, l'avis dit que la charge complète n'est pas possible d'ici là.
 - La [notification](notifications.md) **Charge complète de la batterie** (désactivée par défaut) envoie l'option à régler la veille, à partir de 18h.
 
-La recherche part de demain, essaie d'abord les jours les plus ensoleillés et garde, pour chaque option, le jour le moins cher. Le coût est l'écart du plan de ce jour avec et sans l'option ; pour une charge réseau, il comprend le prix des heures de nuit. Quand la charge complète est déjà en retard, la recherche couvre toute la semaine et garde le jour le plus proche. Le plan affiché reste celui de votre batterie telle qu'elle est réglée.
+La recherche part d'aujourd'hui, avec seulement ce qui n'a pas commencé à l'heure du calcul (passé minuit, la charge réseau de la nuit reste proposée), essaie d'abord les jours les plus ensoleillés et garde, pour chaque option, le jour le moins cher. Le coût est l'écart du plan de ce jour avec et sans l'option ; pour une charge réseau, il comprend le prix des heures de nuit. Quand la charge complète est déjà en retard, la recherche couvre toute la semaine et garde le jour le plus proche. Le plan affiché reste celui de votre batterie telle qu'elle est réglée.
 
 ### Appliquer une option par un script (expérimental)
 
@@ -42,6 +43,7 @@ WattSlot ne parle pas directement à votre batterie : chaque intégration a ses 
 | `action` | `grid_charge` ou `hold` (pas de décharge) | `end` |
 | `start`, `end` | les heures de l'option, comme `"04:00"` et `"06:00"` | |
 | `energy_kwh` | charge réseau : énergie à stocker | |
+| `power_w` | charge réseau : sa puissance, celle réglée dans **Puissance de la charge depuis le réseau** ou sinon la puissance de charge maximale | |
 | `target_percent` | `100` | |
 
 `end` remet la batterie dans son mode habituel. **Annuler** avant le début ne lance rien ; pendant l'option, `end` part tout de suite. Une option dont la fin est passée pendant que WattSlot était arrêté n'est pas lancée en retard. **Essayer le script (fin seulement)** lance `action: end` avec `test: true`. Les appels demandent que Home Assistant soit connecté ; la carte affiche **Programmée** avec les heures des appels.

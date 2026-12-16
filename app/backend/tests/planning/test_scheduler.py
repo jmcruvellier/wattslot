@@ -237,11 +237,13 @@ def test_next_actual_every_quarter_hour() -> None:
 
 
 def test_near_hourly_on_both_sides_of_the_run_minute() -> None:
-    assert near_hourly(paris(2026, 10, 18, 10, 55), 59, PARIS)
+    # Relecture toutes les 5 min, calcul à h59 : h55 passe (16/12/2026), h00 est sautée.
+    assert not near_hourly(paris(2026, 10, 18, 10, 55), 59, PARIS)
+    assert near_hourly(paris(2026, 10, 18, 10, 58), 59, PARIS)
     assert near_hourly(paris(2026, 10, 18, 11, 0), 59, PARIS)
+    assert not near_hourly(paris(2026, 10, 18, 11, 1), 59, PARIS)
     assert not near_hourly(paris(2026, 10, 18, 10, 45), 59, PARIS)
-    assert not near_hourly(paris(2026, 10, 18, 11, 15), 59, PARIS)
-    assert near_hourly(paris(2026, 10, 18, 10, 58), 0, PARIS)
+    assert near_hourly(paris(2026, 10, 18, 10, 59), 0, PARIS)
 
 
 def test_refresh_actual_rereads_today_between_two_runs() -> None:

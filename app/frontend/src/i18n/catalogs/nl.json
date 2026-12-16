@@ -369,7 +369,8 @@
       "proposed_grid": "net {kwh} kWh",
       "proposed_tip": "Voorgesteld: {range} · {cost}",
       "proposed_full": "vol rond {time}",
-      "programmed_tip": "Gepland: {range} · script gestart om {start}, daarna om {end}"
+      "programmed_tip": "Gepland: {range} · script gestart om {start}, daarna om {end}",
+      "by_hand_tip": "Ingesteld: {range} · meegeteld in het plan"
     },
     "indicators": {
       "title": "Kengetallen van het plan",
@@ -541,7 +542,13 @@
       "day_programmed_detail": "door het script",
       "week_programmed": "gepland: {range}",
       "day_programmed": "gepland",
-      "day_note_programmed": "Gepland: {range}, toegepast door het script van de batterij."
+      "day_note_programmed": "Gepland: {range}, toegepast door het script van de batterij.",
+      "day_by_hand_grid": "Netlading ingesteld tot {to}",
+      "day_by_hand_hold": "Geen ontlading ingesteld tot {to}",
+      "day_by_hand_detail": "met de hand ingesteld",
+      "week_by_hand": "ingesteld: {range}",
+      "day_by_hand": "ingesteld",
+      "day_note_by_hand": "Ingesteld: {range}, meegeteld in het plan."
     }
   },
   "sky": {
@@ -1314,7 +1321,9 @@
       "confirm": "na mijn akkoord",
       "auto": "automatisch",
       "when_hint": "Na uw akkoord: „Plannen” op de kaart Vandaag. Automatisch: WattSlot plant zelf de goedkoopste optie van morgen, zonder te vragen; u kunt die altijd annuleren."
-    }
+    },
+    "full_charge_grid_power": "Vermogen van de lading uit het net",
+    "full_charge_grid_power_hint": "Leeg gelaten: het maximale laadvermogen. Met een lager vermogen duurt het laden langer, nog steeds in de goedkoopste uren voor het actieve bereik opent. Het script van de batterij ontvangt het (power_w)."
   },
   "objective": {
     "title": "Doel van de berekening",
@@ -1953,7 +1962,13 @@
         "not_connected": "Home Assistant is niet verbonden.",
         "failed": "Het verzoek is mislukt."
       },
-      "programmed_auto": "Automatisch gepland: {range}"
+      "programmed_auto": "Automatisch gepland: {range}",
+      "hold_today": "Vandaag: {range}",
+      "full_at_today": "vol rond {time}",
+      "grid_next": "Komende nacht: {range}",
+      "set_done": "Is ingesteld",
+      "by_hand": "Ingesteld: {range}",
+      "counted": "meegeteld in het plan"
     }
   },
   "home_summary": {

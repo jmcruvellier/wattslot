@@ -22,7 +22,14 @@ from wattslot.storage.database import open_database
 SCRIPT = "script.batterie_charge_complete"
 DAY = date(2026, 12, 16)
 GRID = FullChargeOption(
-    kind="grid", day=DAY, from_hour=4, to_hour=6, cost_eur=-0.08, full_hour=6, energy_kwh=4.5
+    kind="grid",
+    day=DAY,
+    from_hour=4,
+    to_hour=6,
+    cost_eur=-0.08,
+    full_hour=6,
+    energy_kwh=4.5,
+    power_w=1500,
 )
 
 
@@ -59,6 +66,7 @@ def test_the_script_runs_at_the_start_then_at_the_end(database: sqlite3.Connecti
             "end": "06:00",
             "target_percent": 100,
             "energy_kwh": 4.5,
+            "power_w": 1500,
         },
         {"action": "end"},
     ]
@@ -201,3 +209,36 @@ def test_the_week_view_shows_the_programmed_option(
         save(api.app.state.database, Programmed(option=option, script=SCRIPT))  # type: ignore[attr-defined]
         found = api.get("/api/views/week").json()
     assert found["full_charge_programmed"]["kind"] == "grid"
+
+
+# --- Réglée à la main (« C'est réglé », sans script) -----------------------------------------
+
+
+def test_an_option_set_by_hand_calls_nothing(tmp_path: Path) -> None:
+    database = open_database(tmp_path)
+    save(database, Programmed(option=GRID, script=None))
+    client = FakeHA()
+    assert _run(client, database, _at(4)) == "started"
+    assert _run(client, database, _at(6)) == "ended"
+    assert client.sent == []  # aucun script : la batterie est réglée dans son application
+
+
+def test_set_by_hand_without_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    later = GRID.model_copy(update={"day": date.today() + timedelta(days=1)})
+    with _app(tmp_path, monkeypatch, None) as api:
+        _advice(api, later)
+        day = later.day.isoformat() if later.day else ""
+        body = {"kind": "grid", "day": day, "manual": True}
+        found = api.post("/api/battery-control/program", json=body)
+        assert found.status_code == 201 and found.json()["script"] is None
+        assert api.get("/api/battery-control").json()["programmed"]["script"] is None
+        assert api.delete("/api/battery-control/program").status_code == 204
+
+
+def test_the_plan_keeps_the_option_it_counts() -> None:
+    """Le plan du jour garde l'option réglée qu'il compte : la courbe du SoC y ajoute la charge."""
+    from wattslot.planning.runner import PROGRAMMED_KEY, programmed_extra
+
+    assert programmed_extra(GRID, DAY) == {PROGRAMMED_KEY: GRID.model_dump(mode="json")}
+    assert programmed_extra(GRID, DAY + timedelta(days=1)) == {}
+    assert programmed_extra(None, DAY) == {}

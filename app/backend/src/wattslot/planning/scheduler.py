@@ -52,8 +52,10 @@ class SchedulerStatus(BaseModel):
     last_actual_seconds: float | None = None  # sa durée
 
 
-# Pas de relecture à moins de 5 min du calcul horaire : il relit lui-même le réel.
-ACTUAL_GUARD_MINUTES = 5
+# Pas de relecture à moins de 2 min du calcul horaire : il relit lui-même le réel. À 5 min,
+# avec une relecture toutes les 5 min, celle de h55 était sautée avant le calcul de h59 : neuf
+# minutes sans relevé (constaté le 16/12/2026).
+ACTUAL_GUARD_MINUTES = 2
 # Nouveaux essais d'un calcul interrompu par une coupure de la connexion à HA (secondes après
 # l'échec précédent) : HA se reconnecte d'ordinaire en quelques secondes ; avant l'heure
 # suivante.

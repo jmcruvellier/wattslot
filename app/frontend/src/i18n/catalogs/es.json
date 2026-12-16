@@ -369,7 +369,8 @@
       "proposed_grid": "red {kwh} kWh",
       "proposed_tip": "Propuesto: {range} · {cost}",
       "proposed_full": "llena hacia las {time}",
-      "programmed_tip": "Programada: {range} · script lanzado a las {start}, luego a las {end}"
+      "programmed_tip": "Programada: {range} · script lanzado a las {start}, luego a las {end}",
+      "by_hand_tip": "Ajustada: {range} · contada en el plan"
     },
     "indicators": {
       "title": "Indicadores del plan",
@@ -541,7 +542,13 @@
       "day_programmed_detail": "por el script",
       "week_programmed": "programado: {range}",
       "day_programmed": "programada",
-      "day_note_programmed": "Programada: {range}, aplicada por el script de la batería."
+      "day_note_programmed": "Programada: {range}, aplicada por el script de la batería.",
+      "day_by_hand_grid": "Carga desde la red ajustada hasta las {to}",
+      "day_by_hand_hold": "Sin descarga ajustada hasta las {to}",
+      "day_by_hand_detail": "ajustada a mano",
+      "week_by_hand": "ajustado: {range}",
+      "day_by_hand": "ajustada",
+      "day_note_by_hand": "Ajustada: {range}, contada en el plan."
     }
   },
   "sky": {
@@ -1314,7 +1321,9 @@
       "confirm": "tras mi aprobación",
       "auto": "automáticamente",
       "when_hint": "Tras su aprobación: «Programar» en la tarjeta Hoy. Automáticamente: WattSlot programa él mismo la opción más barata de mañana, sin preguntar; siempre puede cancelarla."
-    }
+    },
+    "full_charge_grid_power": "Potencia de la carga desde la red",
+    "full_charge_grid_power_hint": "Vacía: la potencia de carga máxima. Con una potencia menor, la carga dura más, siempre en las horas más baratas antes de que se abra la franja activa. El script de la batería la recibe (power_w)."
   },
   "objective": {
     "title": "Objetivo del cálculo",
@@ -1953,7 +1962,13 @@
         "not_connected": "Home Assistant no está conectado.",
         "failed": "La solicitud ha fallado."
       },
-      "programmed_auto": "Programada automáticamente: {range}"
+      "programmed_auto": "Programada automáticamente: {range}",
+      "hold_today": "Hoy: {range}",
+      "full_at_today": "llena hacia las {time}",
+      "grid_next": "La próxima noche: {range}",
+      "set_done": "Ya está ajustada",
+      "by_hand": "Ajustada: {range}",
+      "counted": "contada en el plan"
     }
   },
   "home_summary": {

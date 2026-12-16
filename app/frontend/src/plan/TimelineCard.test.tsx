@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -190,6 +190,31 @@ describe("frise des équipements", () => {
       .find((one) => one.textContent?.includes("Lave-linge")) as HTMLElement;
     expect(within(row).getAllByRole("cell")).toHaveLength(6);
     expect(row).toHaveTextContent(/\+5 min \+30 %$/);
+  });
+
+  it("dit l'écart d'énergie de la batterie une fois son bloc prévu terminé (16/12/2026)", async () => {
+    const user = userEvent.setup();
+    const short = (timeline: Timeline, kwh: number): Timeline => ({
+      ...timeline,
+      rows: timeline.rows.map((row) =>
+        row.kind === "battery" ? { ...row, actual: row.actual.map((bar) => ({ ...bar, energy_kwh: kwh })) } : row,
+      ),
+    });
+    const batteryRow = () =>
+      within(screen.getByRole("status"))
+        .getAllByRole("row")
+        .find((one) => one.textContent?.includes("Batterie")) as HTMLElement;
+
+    // Charge réseau arrêtée plus tôt : 1,2 kWh mesurés pour 2 prévus.
+    renderTimeline(short(TODAY.timeline, 1.2), 14.5);
+    await user.click(screen.getByRole("button", { name: /^Réel 9h15/ }));
+    expect(batteryRow()).toHaveTextContent(/−40 %$/);
+    cleanup();
+
+    // Bloc prévu pas encore fini : pas d'écart.
+    renderTimeline(short(TODAY.timeline, 1.2), 12);
+    await user.click(screen.getByRole("button", { name: /^Réel 9h15/ }));
+    expect(batteryRow()).not.toHaveTextContent("%");
   });
 
   it("la dernière heure se dit « 23h → 24h », comme la fin de l'axe (07/12/2026)", () => {
@@ -754,6 +779,25 @@ describe("frise des équipements", () => {
     expect(screen.getByRole("button", { name: /^Prévu 10h → 17h : charge/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /décharge/ })).toBeNull();
     expect(screen.getByText("100 % proposé")).toBeInTheDocument();
+  });
+
+  it("ajoute la ligne de la batterie quand le plan n'y prévoit rien (16/12/2026)", () => {
+    const heater = TODAY.timeline.rows.find((row) => row.kind !== "battery")!;
+    render(
+      <I18nProvider>
+        <TimelineCard
+          timeline={{ ...TODAY.timeline, rows: [heater] }}
+          readingHour={null}
+          day="2026-10-18"
+          proposals={[
+            { kind: "grid", day: "2026-10-18", from_hour: 1, to_hour: 6, cost_eur: 0, max_percent: 100, full_hour: 6, energy_kwh: 4.5 },
+          ]}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: /^Proposé : charge réseau de 1h à 6h/ })).toBeInTheDocument();
+    expect(screen.getByText("Batterie")).toBeInTheDocument();
   });
 
   it("montre l'option programmée en bloc plein, sans retirer la décharge prévue (lot 5)", () => {

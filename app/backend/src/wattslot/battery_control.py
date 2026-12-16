@@ -18,6 +18,10 @@ elle-même l'option la moins chère d'aujourd'hui ou de demain qui n'a pas comme
 « Programmer » ; une option annulée n'est pas reprogrammée. Programmée, l'option est comptée
 comme réglée par le calcul (``full_charge.with_programmed``) : il ne la propose plus.
 
+Sans script, « C'est réglé » (16/12/2026) : l'utilisateur dit avoir réglé l'option lui-même dans
+l'application de la batterie. Elle est gardée comme une programmation sans script : le calcul la
+compte de même, et la boucle ne lance rien (elle suit seulement son début et sa fin).
+
 Une seule programmation à la fois, gardée dans ``app_settings``. Une boucle d'une minute, comme
 les rappels, lance les appels à l'heure si HA est connecté. Annulée avant son début, rien n'est
 appelé ; pendant, la fin part tout de suite. Une option dont la fin est passée sans que le début
@@ -59,7 +63,7 @@ class Programmed(BaseModel):
     """Option de charge complète programmée, et où en sont les appels du script."""
 
     option: FullChargeOption
-    script: str
+    script: str | None  # aucun : réglée à la main dans l'application de la batterie
     state: State = "scheduled"
     started_at: datetime | None = None
     ended_at: datetime | None = None
@@ -107,6 +111,8 @@ def start_variables(option: FullChargeOption) -> dict[str, Any]:
     }
     if option.kind == "grid" and option.energy_kwh is not None:
         variables["energy_kwh"] = option.energy_kwh
+    if option.kind == "grid" and option.power_w is not None:
+        variables["power_w"] = option.power_w  # puissance choisie pour la charge réseau
     return variables
 
 
@@ -134,12 +140,14 @@ async def run_due(
             # Fin déjà passée (WattSlot arrêté) : pas de charge lancée hors de son créneau.
             programmed.state = "missed"
         elif now >= start:
-            await run_script(client, programmed.script, start_variables(programmed.option))
+            if programmed.script is not None:
+                await run_script(client, programmed.script, start_variables(programmed.option))
             programmed.state, programmed.started_at = "started", now
         else:
             return None
     elif now >= end:
-        await run_script(client, programmed.script, {"action": "end"})
+        if programmed.script is not None:
+            await run_script(client, programmed.script, {"action": "end"})
         programmed.state, programmed.ended_at = "ended", now
     else:
         return None
@@ -248,6 +256,7 @@ class Control(BaseModel):
 class ProgramRequest(BaseModel):
     kind: Literal["grid", "hold"]
     day: date
+    manual: bool = False  # « C'est réglé » : réglée à la main, sans script
 
 
 def script_of(request: Request) -> str | None:
@@ -274,10 +283,11 @@ def control(request: Request) -> Control:
 
 @router.post("/api/battery-control/program", status_code=201)
 def program(request: Request, body: ProgramRequest) -> Programmed:
-    """Programme une option de l'avis de charge complète ; 409 « no_script » sans script, 404
-    « no_option » si l'avis ne l'a pas (ou plus), 409 « passed » si sa fin est passée."""
-    script = script_of(request)
-    if script is None:
+    """Programme une option de l'avis de charge complète, ou la note réglée à la main
+    (``manual``) ; 409 « no_script » sans script ni ``manual``, 404 « no_option » si l'avis ne
+    l'a pas (ou plus), 409 « passed » si sa fin est passée."""
+    script = None if body.manual else script_of(request)
+    if script is None and not body.manual:
         raise HTTPException(status_code=409, detail="no_script")
     database = request.app.state.database
     advice = full_charge_advice(PlanStore(database))
@@ -310,7 +320,7 @@ async def cancel(request: Request) -> None:
     programmed = _open(database)
     if programmed is None:
         raise HTTPException(status_code=404, detail="not_programmed")
-    if programmed.state == "started":
+    if programmed.state == "started" and programmed.script is not None:
         await run_script(_client(request), programmed.script, {"action": "end"})
         programmed.ended_at = datetime.now(UTC)
     programmed.state = "cancelled"

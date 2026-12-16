@@ -192,6 +192,10 @@
     rdfs:range xsd:boolean ;
     rdfs:label "proposer une charge complète depuis le réseau"@fr, "suggest a full charge from the grid"@en ;
     rdfs:comment "Charge complète hors de portée du soleil : WattSlot propose une charge depuis le réseau, aux heures les moins chères."@fr .
+<#fullChargeGridPowerW> a owl:DatatypeProperty ; rdfs:domain <#BatterySettings> ;
+    rdfs:range xsd:double ;
+    rdfs:label "puissance de la charge complète depuis le réseau (W)"@fr, "power of the full charge from the grid (W)"@en ;
+    rdfs:comment "Puissance choisie pour la charge depuis le réseau proposée par WattSlot ; sans elle, la puissance de charge maximale."@fr .
 <#fullChargeScript> a owl:DatatypeProperty ; rdfs:domain <#BatterySettings> ;
     rdfs:range xsd:string ;
     rdfs:label "script qui applique une charge complète programmée"@fr, "script applying a scheduled full charge"@en ;

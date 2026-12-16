@@ -38,7 +38,7 @@ export type AgendaEntry =
   | { kind: "proposed"; minute: number; end: number; option: FullChargeOption }
   | { kind: "proposed_full"; minute: number; option: FullChargeOption }
   // Programmée (lot 5) : appliquée par le script ; le plan l'a déjà comptée.
-  | { kind: "programmed"; minute: number; end: number; option: FullChargeOption };
+  | { kind: "programmed"; minute: number; end: number; option: FullChargeOption; byHand: boolean };
 
 const toMinute = (hour: number) => Math.round(hour * 60);
 // Heure mesurée, au pas de cinq minutes : « 8h25 », pas « 8h23 ».
@@ -175,6 +175,7 @@ export function agenda(view: DayView): AgendaEntry[] {
       minute: toMinute(programmed.from_hour),
       end: toMinute(programmed.to_hour),
       option: programmed,
+      byHand: view.full_charge_by_hand === true,
     });
   }
   // À la même heure : les actions à faire d'abord, puis la batterie dans l'ordre de sa journée

@@ -110,6 +110,7 @@ function rowIcon(row: TimelineRow): IconName {
 // Écart de démarrage toléré, comme le bilan du serveur (« à l'heure ») : au-delà, la pastille
 // de l'écart est mise en avant.
 const SHIFT_MIN = 15;
+const ENERGY_GAP_PERCENT = 10; // backend : views.timeline.ENERGY_GAP_PERCENT
 
 const TONES = { battery: "var(--battery)", cycle: "var(--cycle)", runtime: "var(--pool-eco)" };
 
@@ -152,6 +153,7 @@ export default function TimelineCard({
   declared = [],
   proposals = [],
   programmed = null,
+  byHand = false,
 }: {
   timeline: Timeline;
   readingHour: number | null;
@@ -167,9 +169,10 @@ export default function TimelineCard({
   proposals?: FullChargeOption[];
   // Option programmée (lot 5) portant sur ce jour-là : bloc plein, sans retirer la décharge.
   programmed?: FullChargeOption | null;
+  byHand?: boolean; // programmée réglée à la main (« C'est réglé »), sans script
 }) {
   const { language, t } = useI18n();
-  const timeline = useProposals(given, proposals, programmed);
+  const timeline = useProposals(given, proposals, programmed, byHand);
   // Heure d'horloge choisie d'un clic sur une piste : marquée sur toutes les lignes, son
   // détail affiché sous la frise.
   const [zone, setZone] = useState<number | null>(null);
@@ -255,6 +258,7 @@ export default function TimelineCard({
     planned?: Bar;
     actual?: Bar;
     cycle: boolean;
+    gapPercent?: number | null; // batterie : écart d'énergie du bloc prévu terminé
   };
   const details = (at: number): Detail[] => {
     const found = new Map<string, Detail>();
@@ -283,6 +287,21 @@ export default function TimelineCard({
       // Une option proposée n'est pas du prévu : elle reste dans son infobulle.
       lane.planned.filter((bar) => !bar.proposed).forEach((bar) => add(bar, false));
       lane.actual.forEach((bar) => add(bar, true));
+      // Écart d'énergie d'un bloc prévu de la batterie terminé : le réel du même sens sur ses
+      // heures, au-delà du seuil des cycles (16/12/2026 : charge réseau arrêtée plus tôt).
+      // Sans aucun relevé (le lendemain), rien à comparer.
+      if (lane.row.kind === "battery" && lane.actual.length > 0) {
+        for (const line of found.values()) {
+          const { planned } = line;
+          if (!line.key.startsWith(`${lane.key}|`) || !planned?.action || planned.energy_kwh <= 0) continue;
+          if (readingHour !== null && planned.end_hour > readingHour) continue;
+          const measured = lane.actual
+            .filter((bar) => bar.action === planned.action && bar.start_hour < planned.end_hour && bar.end_hour > planned.start_hour)
+            .reduce((sum, bar) => sum + bar.energy_kwh, 0);
+          const value = Math.round(((measured - planned.energy_kwh) / planned.energy_kwh) * 100);
+          line.gapPercent = Math.abs(value) > ENERGY_GAP_PERCENT ? value : null;
+        }
+      }
     }
     return [...found.values()];
   };
@@ -350,7 +369,7 @@ export default function TimelineCard({
                 line.cycle && planned && actual
                   ? (timeline.statuses ?? []).find((one) => one.device === (planned.cycle ?? line.device))
                   : undefined;
-              const percent = status?.energy_gap_percent ?? null;
+              const percent = status?.energy_gap_percent ?? line.gapPercent ?? null;
               const side = (bar: Bar | undefined, label: string) => (
                 <>
                   <span role="cell" className="tl-block tl-block-span" data-label={label}>

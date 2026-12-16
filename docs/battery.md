@@ -14,6 +14,7 @@ WattSlot does not control your battery: it simulates how it behaves (it charges 
 | **The battery charges and discharges from … to …** | all day | For batteries that only work at some hours |
 | **Aim for a full charge regularly**, at least every N days | off | Lithium batteries recalibrate their charge measure when they reach 100 %: the plan then keeps enough surplus for it, and may skip some pool hours on those days, only when the battery can actually reach 100 % that day |
 | **Suggest a charge from the grid when the sun is not enough** | off | Only if your battery can charge from the grid: see below |
+| **Power of the charge from the grid**, once the box above is ticked | empty: the maximum charge power | The power the grid charge is computed with; a lower power makes it last longer. Never above the maximum charge power |
 
 The capacity comes from Home Assistant when a sensor gives it, otherwise from its sheet in **My home › Devices** (**Sensors, name and type**).
 
@@ -27,11 +28,11 @@ The plan cannot always reach 100 % before the full charge is due: with too littl
 
 - **Planning › Week** opens with a notice: one option in one sentence, for instance "Full charge due Thursday 17. To reach it on Tuesday 15: no discharge from 6:00 to 13:00 that day (about €0.40 more). Set this in the battery's app.", or several to choose from, each with its day and cost. The cost is the difference with the plan of that day: "no extra cost", or a saving when the night charge costs less than the peak hours it avoids. In the line of each of those days, the battery column shows the levels with the option (morning, highest, evening), with the levels as the battery is set below them, and the option itself under the appliances.
 - In that day's view, the **Battery at midnight** tile repeats the option and its cost, and the **appliance schedule** shows it on the battery line, hatched: a grid charge replaces the planned discharges, a range without discharge replaces them over its hours. Its tooltip gives the cost and the time the battery would be full. Under **Planning**, **The day** lists the option at its time, then the time the battery would be full.
-- **Today** shows, the day before, a **Full charge** card with tomorrow's cheapest option: a grid charge happens during the night. **See the options** opens **Planning › Week**.
+- **Today** shows, the day before, a **Full charge** card with tomorrow's cheapest option: a grid charge happens during the night. After midnight, the card keeps tonight's option until it ends; a grid charge planned for the following night is then shown as **Next night**. **See the options** opens **Planning › Week**. Without a battery script, **It's set** on the card tells WattSlot you have set the option in the battery's app: a new computation counts it at once (the battery starts higher after a grid charge), the schedule, **The day** and the week show it as set, and it is no longer suggested. **Cancel** undoes it.
 - When no option is enough, the notice says the full charge is not possible by then.
 - The **Battery full charge** [notification](notifications.md) (off by default) sends the option to set the day before, from 6 pm.
 
-The search starts tomorrow, tries the sunniest days first and keeps, for each option, the cheapest day. The cost is the difference of that day's plan with and without the option; for a grid charge, it includes the price of the night hours. When the full charge is already overdue, the search covers the whole week and keeps the earliest day. The plan shown stays the one of your battery as it is set.
+The search starts today, with only what has not begun yet at the time of the computation (after midnight, tonight's grid charge stays suggested), tries the sunniest days first and keeps, for each option, the cheapest day. The cost is the difference of that day's plan with and without the option; for a grid charge, it includes the price of the night hours. When the full charge is already overdue, the search covers the whole week and keeps the earliest day. The plan shown stays the one of your battery as it is set.
 
 ### Applying an option with a script (experimental)
 
@@ -42,6 +43,7 @@ WattSlot does not talk to your battery directly: each integration exposes its ow
 | `action` | `grid_charge` or `hold` (no discharge) | `end` |
 | `start`, `end` | the option's hours, such as `"04:00"` and `"06:00"` | |
 | `energy_kwh` | grid charge: energy to store | |
+| `power_w` | grid charge: its power, the one set in **Power of the charge from the grid** or else the maximum charge power | |
 | `target_percent` | `100` | |
 
 `end` puts the battery back in its usual mode. **Cancel** before the start runs nothing; during the option, it runs `end` at once. An option whose end has passed while WattSlot was stopped is not started late. **Try the script (end only)** runs `action: end` with `test: true`. The calls need Home Assistant to be connected; the card shows **Scheduled** with the hours of the calls.

@@ -21,7 +21,7 @@ from wattslot.planning import cancelled, declared, weather
 from wattslot.planning.engine import Objective
 from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice
 from wattslot.planning.journal import cycle_appliances
-from wattslot.planning.runner import programmed_option
+from wattslot.planning.runner import programmed_by_hand, programmed_option
 from wattslot.planning.sources import has_production, load_settings
 from wattslot.planning.store import PlanStore
 from wattslot.tariff import off_peak_ranges
@@ -167,7 +167,12 @@ async def week_view_of(state: Any, lang: str = "fr") -> WeekView | None:
         view = view.model_copy(update={"full_charge": advice})
     programmed = programmed_option(state.database)
     if programmed is not None:
-        view = view.model_copy(update={"full_charge_programmed": programmed})
+        view = view.model_copy(
+            update={
+                "full_charge_programmed": programmed,
+                "full_charge_by_hand": programmed_by_hand(state.database),
+            }
+        )
     # Temps de chaque jour d'après l'entité météo de HA (issue 454), lue au dernier calcul.
     forecast = weather.stored(today.content) if today is not None else None
     if forecast is None:
@@ -199,7 +204,12 @@ def _with_sky(state: Any, view: DayView, now: datetime | None = None) -> DayView
         view = view.model_copy(update={"full_charge": advice})
     programmed = programmed_option(state.database)
     if programmed is not None and programmed.day in days:  # la veille : la carte d'Aujourd'hui
-        view = view.model_copy(update={"full_charge_programmed": programmed})
+        view = view.model_copy(
+            update={
+                "full_charge_programmed": programmed,
+                "full_charge_by_hand": programmed_by_hand(state.database),
+            }
+        )
     today = store.load("today")
     forecast = weather.stored(today.content) if today is not None else None
     sky = sky_of(forecast, view.day, house_context(state, view.day).zone, now)

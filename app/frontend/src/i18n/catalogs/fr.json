@@ -369,7 +369,8 @@
       "proposed_grid": "réseau {kwh} kWh",
       "proposed_tip": "Proposé : {range} · {cost}",
       "proposed_full": "pleine vers {time}",
-      "programmed_tip": "Programmée : {range} · script lancé à {start}, puis à {end}"
+      "programmed_tip": "Programmée : {range} · script lancé à {start}, puis à {end}",
+      "by_hand_tip": "Réglée : {range} · comptée dans le plan"
     },
     "indicators": {
       "title": "Indicateurs du plan",
@@ -541,7 +542,13 @@
       "day_programmed_detail": "par le script",
       "week_programmed": "programmé : {range}",
       "day_programmed": "programmée",
-      "day_note_programmed": "Programmée : {range}, appliquée par le script de la batterie."
+      "day_note_programmed": "Programmée : {range}, appliquée par le script de la batterie.",
+      "day_by_hand_grid": "Charge réseau réglée jusqu'à {to}",
+      "day_by_hand_hold": "Pas de décharge réglé jusqu'à {to}",
+      "day_by_hand_detail": "réglée à la main",
+      "week_by_hand": "réglé : {range}",
+      "day_by_hand": "réglée",
+      "day_note_by_hand": "Réglée : {range}, comptée dans le plan."
     }
   },
   "sky": {
@@ -1314,7 +1321,9 @@
       "confirm": "après mon accord",
       "auto": "automatiquement",
       "when_hint": "Après votre accord : « Programmer » sur la carte d'Aujourd'hui. Automatiquement : WattSlot programme lui-même l'option la moins chère de demain, sans rien demander ; vous pouvez toujours l'annuler."
-    }
+    },
+    "full_charge_grid_power": "Puissance de la charge depuis le réseau",
+    "full_charge_grid_power_hint": "Laissée vide : la puissance de charge maximale. Avec une puissance plus basse, la charge dure plus longtemps, toujours aux heures les moins chères avant l'ouverture de la plage active. Le script de la batterie la reçoit (power_w)."
   },
   "objective": {
     "title": "Objectif du calcul",
@@ -1953,7 +1962,13 @@
         "not_connected": "Home Assistant n'est pas connecté.",
         "failed": "La demande a échoué."
       },
-      "programmed_auto": "Programmée automatiquement : {range}"
+      "programmed_auto": "Programmée automatiquement : {range}",
+      "hold_today": "Aujourd'hui : {range}",
+      "full_at_today": "pleine vers {time}",
+      "grid_next": "La nuit prochaine : {range}",
+      "set_done": "C'est réglé",
+      "by_hand": "Réglée : {range}",
+      "counted": "comptée dans le plan"
     }
   },
   "home_summary": {
