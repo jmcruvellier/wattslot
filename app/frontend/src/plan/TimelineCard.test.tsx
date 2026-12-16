@@ -756,6 +756,25 @@ describe("frise des équipements", () => {
     expect(screen.getByText("100 % proposé")).toBeInTheDocument();
   });
 
+  it("ajoute la ligne de la batterie quand le plan n'y prévoit rien (16/12/2026)", () => {
+    const heater = TODAY.timeline.rows.find((row) => row.kind !== "battery")!;
+    render(
+      <I18nProvider>
+        <TimelineCard
+          timeline={{ ...TODAY.timeline, rows: [heater] }}
+          readingHour={null}
+          day="2026-10-18"
+          proposals={[
+            { kind: "grid", day: "2026-10-18", from_hour: 1, to_hour: 6, cost_eur: 0, max_percent: 100, full_hour: 6, energy_kwh: 4.5 },
+          ]}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: /^Proposé : charge réseau de 1h à 6h/ })).toBeInTheDocument();
+    expect(screen.getByText("Batterie")).toBeInTheDocument();
+  });
+
   it("montre l'option programmée en bloc plein, sans retirer la décharge prévue (lot 5)", () => {
     const battery = {
       device: "Batterie",

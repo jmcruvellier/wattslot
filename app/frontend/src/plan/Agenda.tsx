@@ -113,10 +113,10 @@ function Entry({
       detail = texts(entry.option).cost;
       break;
     case "programmed":
-      title = t(`plan.full_charge.day_programmed_${entry.option.kind === "grid" ? "grid" : "hold"}`, {
+      title = t(`plan.full_charge.day_${entry.byHand ? "by_hand" : "programmed"}_${entry.option.kind === "grid" ? "grid" : "hold"}`, {
         to: hour(entry.end / 60, language),
       });
-      detail = t("plan.full_charge.day_programmed_detail");
+      detail = t(entry.byHand ? "plan.full_charge.day_by_hand_detail" : "plan.full_charge.day_programmed_detail");
       break;
     case "proposed_full":
       title = t("plan.full_charge.day_full");

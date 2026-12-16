@@ -54,6 +54,7 @@ function useRenderers(
         day={timelineDay}
         proposals={actions(view.full_charge).filter((option) => option.day === view.day)}
         programmed={view.full_charge_programmed?.day === view.day ? view.full_charge_programmed : null}
+        byHand={view.full_charge_by_hand === true}
       />
     ),
     soc: (view) => (

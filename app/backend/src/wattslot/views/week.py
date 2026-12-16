@@ -80,6 +80,7 @@ class WeekView(BaseModel):
     full_charge: FullChargeAdvice | None = None
     # Option programmée (issue 462, lot 5) : appliquée par le script, comptée par le calcul.
     full_charge_programmed: FullChargeOption | None = None
+    full_charge_by_hand: bool = False  # réglée à la main (« C'est réglé »), sans script
     waiting_not_assigned: bool = False  # tâches en attente sans affectation à un jour
     # Jours de l'horizon que le calcul n'a pas atteints : celui où il s'est arrêté et les
     # suivants, jusqu'au dernier jour prévu ; la cause est dans ``notices``.

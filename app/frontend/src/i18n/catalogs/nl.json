@@ -369,7 +369,8 @@
       "proposed_grid": "net {kwh} kWh",
       "proposed_tip": "Voorgesteld: {range} · {cost}",
       "proposed_full": "vol rond {time}",
-      "programmed_tip": "Gepland: {range} · script gestart om {start}, daarna om {end}"
+      "programmed_tip": "Gepland: {range} · script gestart om {start}, daarna om {end}",
+      "by_hand_tip": "Ingesteld: {range} · meegeteld in het plan"
     },
     "indicators": {
       "title": "Kengetallen van het plan",
@@ -541,7 +542,13 @@
       "day_programmed_detail": "door het script",
       "week_programmed": "gepland: {range}",
       "day_programmed": "gepland",
-      "day_note_programmed": "Gepland: {range}, toegepast door het script van de batterij."
+      "day_note_programmed": "Gepland: {range}, toegepast door het script van de batterij.",
+      "day_by_hand_grid": "Netlading ingesteld tot {to}",
+      "day_by_hand_hold": "Geen ontlading ingesteld tot {to}",
+      "day_by_hand_detail": "met de hand ingesteld",
+      "week_by_hand": "ingesteld: {range}",
+      "day_by_hand": "ingesteld",
+      "day_note_by_hand": "Ingesteld: {range}, meegeteld in het plan."
     }
   },
   "sky": {
@@ -1958,7 +1965,10 @@
       "programmed_auto": "Automatisch gepland: {range}",
       "hold_today": "Vandaag: {range}",
       "full_at_today": "vol rond {time}",
-      "grid_next": "Komende nacht: {range}"
+      "grid_next": "Komende nacht: {range}",
+      "set_done": "Is ingesteld",
+      "by_hand": "Ingesteld: {range}",
+      "counted": "meegeteld in het plan"
     }
   },
   "home_summary": {

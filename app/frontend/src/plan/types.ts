@@ -356,6 +356,7 @@ export interface DayView {
   full_charge?: FullChargeAdvice | null; // variante recommandée pour ce jour-là (issue 462)
   // Option programmée ce jour-là ou le lendemain (lot 5), appliquée par le script.
   full_charge_programmed?: FullChargeOption | null;
+  full_charge_by_hand?: boolean; // réglée à la main (« C'est réglé »), sans script
   // Faux : maison sans installation solaire (lot 7.4), ni carte Soleil ni bandeau météo.
   solar?: boolean;
   // Plan calculé pendant la reprise de l'historique de HA : compteurs restants (plan provisoire).
@@ -473,6 +474,7 @@ export interface WeekView {
   solar?: boolean; // faux : maison sans panneaux, ni météo ni production
   full_charge?: FullChargeAdvice | null;
   full_charge_programmed?: FullChargeOption | null; // option programmée (lot 5)
+  full_charge_by_hand?: boolean; // réglée à la main (« C'est réglé »), sans script
 }
 
 export type Versions = Record<ViewKind, number | null>;

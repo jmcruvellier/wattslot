@@ -369,7 +369,8 @@
       "proposed_grid": "grid {kwh} kWh",
       "proposed_tip": "Suggested: {range} · {cost}",
       "proposed_full": "full around {time}",
-      "programmed_tip": "Scheduled: {range} · script run at {start}, then at {end}"
+      "programmed_tip": "Scheduled: {range} · script run at {start}, then at {end}",
+      "by_hand_tip": "Set: {range} · counted in the plan"
     },
     "indicators": {
       "title": "Plan indicators",
@@ -541,7 +542,13 @@
       "day_programmed_detail": "by the script",
       "week_programmed": "scheduled: {range}",
       "day_programmed": "scheduled",
-      "day_note_programmed": "Scheduled: {range}, applied by the battery script."
+      "day_note_programmed": "Scheduled: {range}, applied by the battery script.",
+      "day_by_hand_grid": "Grid charge set until {to}",
+      "day_by_hand_hold": "No discharge set until {to}",
+      "day_by_hand_detail": "set by hand",
+      "week_by_hand": "set: {range}",
+      "day_by_hand": "set",
+      "day_note_by_hand": "Set: {range}, counted in the plan."
     }
   },
   "sky": {
@@ -1958,7 +1965,10 @@
       "programmed_auto": "Scheduled automatically: {range}",
       "hold_today": "Today: {range}",
       "full_at_today": "full around {time}",
-      "grid_next": "Next night: {range}"
+      "grid_next": "Next night: {range}",
+      "set_done": "It's set",
+      "by_hand": "Set: {range}",
+      "counted": "counted in the plan"
     }
   },
   "home_summary": {

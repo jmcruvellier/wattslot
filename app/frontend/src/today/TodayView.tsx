@@ -177,7 +177,13 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
         <NextActionCard view={view} onChanged={() => setAttempt((count) => count + 1)} onNavigate={onNavigate} />
         <NowCard now={view.now ?? null} />
         {/* Charge complète à préparer ce soir (issue 462) : troisième carte de la rangée. */}
-        {charge && <FullChargeCard advice={view.full_charge ?? null} option={charge} onNavigate={onNavigate} today={view.day} />}
+        {charge && <FullChargeCard
+            advice={view.full_charge ?? null}
+            option={charge}
+            onNavigate={onNavigate}
+            today={view.day}
+            onChanged={() => setAttempt((count) => count + 1)}
+          />}
       </div>
       {/* Appareils demandés que le calcul n'a pas placés : sans bloc ni prochaine action. */}
       {unplaced.length > 0 && (
@@ -198,6 +204,7 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
         hours={view.hours}
         declared={view.declared_launches ?? []}
         programmed={view.full_charge_programmed?.day === view.day ? view.full_charge_programmed : null}
+        byHand={view.full_charge_by_hand === true}
         // Option de charge complète du jour pas encore finie (la charge réseau de la nuit, passé
         // minuit) : sur la ligne de la batterie, comme dans Courbes.
         proposals={actions(view.full_charge).filter(

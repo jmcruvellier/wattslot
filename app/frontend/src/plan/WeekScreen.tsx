@@ -267,7 +267,9 @@ function WeekAgenda({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) 
               {/* Option programmée ce jour-là (lot 5) : le plan l'a déjà comptée. */}
               {view.full_charge_programmed?.day === day.day && (
                 <span className={`week-row-notice week-row-proposed week-proposed-${view.full_charge_programmed.kind}`}>
-                  {t("plan.full_charge.week_programmed", { range: texts(view.full_charge_programmed).range })}
+                  {t(view.full_charge_by_hand ? "plan.full_charge.week_by_hand" : "plan.full_charge.week_programmed", {
+                    range: texts(view.full_charge_programmed).range,
+                  })}
                 </span>
               )}
               {/* Un jour d'une option de charge complète : laquelle. */}
