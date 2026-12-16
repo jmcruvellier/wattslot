@@ -401,6 +401,17 @@ def programmed_by_hand(database: sqlite3.Connection) -> bool:
     return found is not None and found.state in battery_control.OPEN and found.script is None
 
 
+PROGRAMMED_KEY = "charge_complete_programmee"  # lu par ``views.display.programmed_grid``
+
+
+def programmed_extra(option: FullChargeOption | None, day: date) -> dict[str, Any]:
+    """L'option programmée comptée dans le plan de ``day``, gardée avec lui : la courbe du SoC
+    des vues, resimulée sur le réel, y ajoute la charge réseau (16/12/2026)."""
+    if option is None or option.day != day:
+        return {}
+    return {PROGRAMMED_KEY: option.model_dump(mode="json")}
+
+
 def programmed_option(database: sqlite3.Connection) -> FullChargeOption | None:
     """Option de charge complète programmée (issue 462, lot 5), en attente ou en cours : le
     script la fera appliquer, le calcul la compte comme réglée."""
@@ -773,6 +784,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         data,
         result,
         {
+            **programmed_extra(programmed, data.day),
             "reports": reports,
             "derniere_execution": {"heure_iso": now.astimezone(zone).isoformat(), "manuel": manual},
         },
@@ -959,7 +971,11 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             data_t = full_charge.with_programmed(data_t, programmed)
         result_t = await asyncio.to_thread(plan_day, from_input(data_t), objective)
         engine_seconds += result_t.seconds
-        state_t = plan_state(data_t, result_t, {"derniere_execution": execution})
+        state_t = plan_state(
+            data_t,
+            result_t,
+            {"derniere_execution": execution, **programmed_extra(programmed, data_t.day)},
+        )
         state_t["texte_recommandation"] = recommendation(state_t)
         if best is not None:
             state_t["production_max_recente"] = best

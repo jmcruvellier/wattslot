@@ -387,3 +387,22 @@ def test_the_following_days_take_the_weather_reference_of_tomorrow(tmp_path: Pat
     assert without["weather"]["quality"] is None
     assert found["weather"]["quality"] in ("sunny", "mixed", "cloudy")
     assert found["weather"]["best_kwh"] == 20.0
+
+
+def test_the_soc_curve_counts_a_grid_charge_that_is_set() -> None:
+    """« C'est réglé » (16/12/2026) : le calcul compte la charge réseau, mais la courbe du SoC,
+    resimulée sur le réel, ne voyait que le soleil et la maison ; elle restait au niveau mesuré."""
+    state = state_of(STATES[0])
+    actual = actual_of(state, hour=1)
+    capacity = state.get("capacite_batterie_kwh") or 1.0
+    plain = display.displayed_soc(state, actual, V1_CONTEXT).soc_percent
+    option = {"kind": "grid", "from_hour": 2, "to_hour": 6, "energy_kwh": capacity * 0.6}
+    found = display.displayed_soc(
+        {**state, "charge_complete_programmee": option}, actual, V1_CONTEXT
+    ).soc_percent
+    assert found[0] == plain[0]  # heure mesurée : inchangée
+    assert found[5] >= plain[5] + 55  # 60 % de plus à 6 h (à la capacité près)
+    assert all(found[h] <= found[h + 1] for h in range(2, 5))  # monte pendant la charge
+    hold = {**option, "kind": "hold"}
+    same = display.displayed_soc({**state, "charge_complete_programmee": hold}, actual, V1_CONTEXT)
+    assert same.soc_percent == plain  # pas de décharge : déjà dans le plan, rien à ajouter

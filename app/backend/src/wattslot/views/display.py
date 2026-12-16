@@ -263,6 +263,7 @@ def resimulated_soc(
         int(h): pct / 100 * capacity
         for h, pct in (actual.get("soc_pct_fin_heure") or actual.get("soc_pct_reel") or {}).items()
     }
+    grid = programmed_grid(state)
     found = []
     for h in range(24):
         fraction = 1.0
@@ -286,8 +287,27 @@ def resimulated_soc(
             h,
         )
         current = run.end_kwh
+        # Charge réseau réglée (« C'est réglé » ou programmée), comptée par le calcul mais pas
+        # par cette resimulation, qui ne voit que le soleil et la maison (16/12/2026) : sa part
+        # de chaque heure à venir.
+        if h >= limit and h in grid:
+            current = min(capacity, current + grid[h] * fraction)
         found.append(round(current / capacity * 100, 1))
     return found
+
+
+PROGRAMMED_KEY = "charge_complete_programmee"  # ``runner.PROGRAMMED_KEY``
+
+
+def programmed_grid(state: Mapping[str, Any]) -> dict[int, float]:
+    """Énergie stockée par heure d'une charge réseau réglée, gardée avec le plan ; vide sinon."""
+    option = state.get(PROGRAMMED_KEY)
+    if not isinstance(option, Mapping) or option.get("kind") != "grid":
+        return {}
+    start, end, energy = option.get("from_hour"), option.get("to_hour"), option.get("energy_kwh")
+    if not isinstance(start, int) or not isinstance(end, int) or not energy or end <= start:
+        return {}
+    return {h: float(energy) / (end - start) for h in range(start, end)}
 
 
 @dataclass(frozen=True)
