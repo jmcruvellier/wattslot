@@ -233,3 +233,12 @@ def test_set_by_hand_without_script(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         assert found.status_code == 201 and found.json()["script"] is None
         assert api.get("/api/battery-control").json()["programmed"]["script"] is None
         assert api.delete("/api/battery-control/program").status_code == 204
+
+
+def test_the_plan_keeps_the_option_it_counts() -> None:
+    """Le plan du jour garde l'option réglée qu'il compte : la courbe du SoC y ajoute la charge."""
+    from wattslot.planning.runner import PROGRAMMED_KEY, programmed_extra
+
+    assert programmed_extra(GRID, DAY) == {PROGRAMMED_KEY: GRID.model_dump(mode="json")}
+    assert programmed_extra(GRID, DAY + timedelta(days=1)) == {}
+    assert programmed_extra(None, DAY) == {}
