@@ -369,7 +369,8 @@
       "proposed_grid": "rete {kwh} kWh",
       "proposed_tip": "Proposto: {range} · {cost}",
       "proposed_full": "piena verso le {time}",
-      "programmed_tip": "Programmata: {range} · script avviato alle {start}, poi alle {end}"
+      "programmed_tip": "Programmata: {range} · script avviato alle {start}, poi alle {end}",
+      "by_hand_tip": "Impostata: {range} · considerata nel piano"
     },
     "indicators": {
       "title": "Indicatori del piano",
@@ -541,7 +542,13 @@
       "day_programmed_detail": "dallo script",
       "week_programmed": "programmato: {range}",
       "day_programmed": "programmata",
-      "day_note_programmed": "Programmata: {range}, applicata dallo script della batteria."
+      "day_note_programmed": "Programmata: {range}, applicata dallo script della batteria.",
+      "day_by_hand_grid": "Carica dalla rete impostata fino alle {to}",
+      "day_by_hand_hold": "Nessuna scarica impostata fino alle {to}",
+      "day_by_hand_detail": "impostata a mano",
+      "week_by_hand": "impostato: {range}",
+      "day_by_hand": "impostata",
+      "day_note_by_hand": "Impostata: {range}, considerata nel piano."
     }
   },
   "sky": {
@@ -1958,7 +1965,10 @@
       "programmed_auto": "Programmata automaticamente: {range}",
       "hold_today": "Oggi: {range}",
       "full_at_today": "piena verso le {time}",
-      "grid_next": "La prossima notte: {range}"
+      "grid_next": "La prossima notte: {range}",
+      "set_done": "È impostata",
+      "by_hand": "Impostata: {range}",
+      "counted": "considerata nel piano"
     }
   },
   "home_summary": {

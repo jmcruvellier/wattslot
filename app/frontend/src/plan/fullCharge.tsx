@@ -13,6 +13,7 @@ import Button from "../ui/Button";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Language } from "../i18n/translate";
 import { minuteOfDay } from "../i18n/homeTime";
+import { BATTERY_DEVICE } from "./batteryLabel";
 import { wholeHour } from "./format";
 import { rememberTab } from "./planView";
 import type { Bar, FullChargeAdvice, FullChargeOption, Timeline } from "./types";
@@ -118,7 +119,7 @@ export function tonight(
  * en attente ou en cours. */
 interface Programmed {
   option: FullChargeOption;
-  script: string;
+  script: string | null; // aucun : réglée à la main (« C'est réglé »)
   state: "scheduled" | "started";
 }
 
@@ -153,11 +154,13 @@ export function FullChargeCard({
   option,
   onNavigate,
   today,
+  onChanged,
 }: {
   advice: FullChargeAdvice | null; // aucun : option programmée que le calcul compte déjà
   option: FullChargeOption;
   onNavigate?: (target: string) => void;
   today?: string; // jour de la vue : une option de ce jour-là se dit « aujourd'hui »
+  onChanged?: () => void; // relit la vue après un nouveau calcul
 }) {
   const { language, t } = useI18n();
   const { range, cost } = useOptionTexts()(option);
@@ -176,8 +179,11 @@ export function FullChargeCard({
       : sameDay
         ? "today.full_charge.hold_today"
         : "today.full_charge.hold";
+  const byHand = programmed !== null && programmed.script === null;
   const title = programmed
-    ? t(control?.auto ? "today.full_charge.programmed_auto" : "today.full_charge.programmed", { range })
+    ? t(byHand ? "today.full_charge.by_hand" : control?.auto ? "today.full_charge.programmed_auto" : "today.full_charge.programmed", {
+        range,
+      })
     : t(titleKey, { range });
   const full =
     option.full_hour != null
@@ -187,10 +193,16 @@ export function FullChargeCard({
     option.from_hour != null && option.to_hour != null
       ? { start: wholeHour(option.from_hour, language), end: wholeHour(option.to_hour, language) }
       : null;
-  const act = async (run: () => Promise<unknown>) => {
+  // Réglée à la main ou annulée : nouveau calcul aussitôt, qui la compte (ou plus), puis la vue
+  // relue ; sans cela, le plan ne changeait qu'au calcul de l'heure suivante.
+  const act = async (run: () => Promise<unknown>, recompute = false) => {
     setError(null);
     try {
       await run();
+      if (recompute) {
+        await postJson("api/planning/run", {});
+        onChanged?.();
+      }
     } catch (failure) {
       const detail = failure instanceof ApiError && typeof failure.detail === "string" ? failure.detail : "failed";
       setError(t(`today.full_charge.error.${["no_script", "no_option", "passed", "not_connected"].includes(detail) ? detail : "failed"}`));
@@ -211,7 +223,9 @@ export function FullChargeCard({
       {programmed && hours ? (
         <p className="next-action-line">
           {[
-            t(programmed.state === "started" ? "today.full_charge.running" : "today.full_charge.calls", hours),
+            byHand
+              ? t("today.full_charge.counted")
+              : t(programmed.state === "started" ? "today.full_charge.running" : "today.full_charge.calls", hours),
             full,
           ]
             .filter(Boolean)
@@ -237,8 +251,23 @@ export function FullChargeCard({
             {t("today.full_charge.program")}
           </Button>
         )}
+        {/* Sans script : l'utilisateur dit l'avoir réglée dans l'application de la batterie ;
+            le calcul la compte alors (16/12/2026). */}
+        {control && !control.script && !programmed && (
+          <Button
+            variant="primary"
+            onClick={() =>
+              void act(
+                () => postJson("api/battery-control/program", { kind: option.kind, day: option.day, manual: true }),
+                true,
+              )
+            }
+          >
+            {t("today.full_charge.set_done")}
+          </Button>
+        )}
         {programmed && (
-          <Button onClick={() => void act(() => deleteRequest("api/battery-control/program"))}>
+          <Button onClick={() => void act(() => deleteRequest("api/battery-control/program"), byHand)}>
             {t("today.full_charge.cancel")}
           </Button>
         )}
@@ -282,12 +311,19 @@ export function useProposals(
   timeline: Timeline,
   proposals: FullChargeOption[],
   programmed: FullChargeOption | null = null,
+  byHand = false,
 ): Timeline {
   const { language, t } = useI18n();
   const texts = useOptionTexts();
-  const index = timeline.rows.findIndex((row) => row.kind === "battery");
-  if ((proposals.length === 0 && programmed === null) || index < 0) return timeline;
-  const row = timeline.rows[index];
+  if (proposals.length === 0 && programmed === null) return timeline;
+  // Sans mouvement de la batterie prévu ni mesuré ce jour-là, la frise n'a pas de ligne pour
+  // elle : la proposition disparaissait avec (constaté le 16/12/2026, batterie au plancher toute
+  // la journée). La ligne est alors ajoutée, en tête comme d'habitude.
+  const found = timeline.rows.findIndex((row) => row.kind === "battery");
+  const source =
+    found >= 0 ? timeline : { ...timeline, rows: [{ device: BATTERY_DEVICE, kind: "battery" as const, planned: [], actual: [] }, ...timeline.rows] };
+  const index = found >= 0 ? found : 0;
+  const row = source.rows[index];
   let planned = row.planned.filter((bar) => !bar.proposed);
   // Programmée : elle remplace les propositions (l'avis gardé peut les donner encore jusqu'au
   // calcul suivant, qui la compte comme réglée).
@@ -319,14 +355,16 @@ export function useProposals(
       mode: null,
       proposed: programmed.kind === "grid" ? "grid" : "hold",
       programmed: true,
-      note: t("plan.timeline.programmed_tip", {
-        range,
-        start: wholeHour(programmed.from_hour, language),
-        end: wholeHour(programmed.to_hour, language),
-      }),
+      note: byHand
+        ? t("plan.timeline.by_hand_tip", { range })
+        : t("plan.timeline.programmed_tip", {
+            range,
+            start: wholeHour(programmed.from_hour, language),
+            end: wholeHour(programmed.to_hour, language),
+          }),
     });
   }
   planned.sort((a, b) => a.start_hour - b.start_hour);
-  const rows = timeline.rows.map((found, i) => (i === index ? { ...found, planned } : found));
+  const rows = source.rows.map((one, i) => (i === index ? { ...one, planned } : one));
   return { ...timeline, rows };
 }

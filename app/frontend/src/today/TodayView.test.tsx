@@ -651,6 +651,36 @@ describe("TodayView", () => {
     expect(screen.getByRole("button", { name: /^Proposé : charge réseau de 1h à 6h/ })).toBeInTheDocument();
   });
 
+  it("sans script : « C'est réglé » fait compter la charge, puis « Annuler » (16/12/2026)", async () => {
+    vi.setSystemTime(new Date("2026-10-17T20:00:00"));
+    control = { script: null, programmed: null };
+    const calls = mockApi({
+      ...TODAY,
+      now: NOW,
+      next_action: ACTION,
+      full_charge: {
+        due: "2026-10-15",
+        status: "variant",
+        day: null,
+        late: true,
+        options: [
+          { kind: "grid", day: "2026-10-18", from_hour: 1, to_hour: 6, cost_eur: -0.07, max_percent: 100, full_hour: 6, energy_kwh: 4.5 },
+        ],
+      },
+    });
+    renderView();
+
+    const card = await screen.findByRole("region", { name: "Cette nuit : charge réseau de 1h à 6h" });
+    await userEvent.click(await within(card).findByRole("button", { name: "C'est réglé" }));
+    const set = await screen.findByRole("region", { name: "Réglée : charge réseau de 1h à 6h" }, { timeout: 5000 });
+    expect(set).toHaveTextContent("comptée dans le plan");
+    const sent = calls.mock.calls.map(([input, init]) => [String(input), init?.method ?? "GET", init?.body ? String(init.body) : ""]);
+    expect(sent).toContainEqual(["api/battery-control/program", "POST", JSON.stringify({ kind: "grid", day: "2026-10-18", manual: true })]);
+    expect(sent.some(([url, method]) => url === "api/planning/run" && method === "POST")).toBe(true);
+    await userEvent.click(within(set).getByRole("button", { name: "Annuler" }));
+    expect(await within(card).findByRole("button", { name: "C'est réglé" }, { timeout: 5000 })).toBeInTheDocument();
+  });
+
   it("avec un script de la batterie : programmer l'option, puis l'annuler (issue 462, lot 5)", async () => {
     vi.setSystemTime(new Date("2026-10-17T20:00:00")); // le soir : « cette nuit »
     control = { script: "script.batterie_charge_complete", programmed: null };

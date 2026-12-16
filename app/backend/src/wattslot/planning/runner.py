@@ -393,6 +393,14 @@ def pinned_days(database: sqlite3.Connection, today: date) -> dict[str, date]:
     return found
 
 
+def programmed_by_hand(database: sqlite3.Connection) -> bool:
+    """L'option programmée a-t-elle été réglée à la main (« C'est réglé », sans script) ?"""
+    from wattslot import battery_control
+
+    found = battery_control.load(database)
+    return found is not None and found.state in battery_control.OPEN and found.script is None
+
+
 def programmed_option(database: sqlite3.Connection) -> FullChargeOption | None:
     """Option de charge complète programmée (issue 462, lot 5), en attente ou en cours : le
     script la fera appliquer, le calcul la compte comme réglée."""

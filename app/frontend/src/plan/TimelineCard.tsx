@@ -152,6 +152,7 @@ export default function TimelineCard({
   declared = [],
   proposals = [],
   programmed = null,
+  byHand = false,
 }: {
   timeline: Timeline;
   readingHour: number | null;
@@ -167,9 +168,10 @@ export default function TimelineCard({
   proposals?: FullChargeOption[];
   // Option programmée (lot 5) portant sur ce jour-là : bloc plein, sans retirer la décharge.
   programmed?: FullChargeOption | null;
+  byHand?: boolean; // programmée réglée à la main (« C'est réglé »), sans script
 }) {
   const { language, t } = useI18n();
-  const timeline = useProposals(given, proposals, programmed);
+  const timeline = useProposals(given, proposals, programmed, byHand);
   // Heure d'horloge choisie d'un clic sur une piste : marquée sur toutes les lignes, son
   // détail affiché sous la frise.
   const [zone, setZone] = useState<number | null>(null);

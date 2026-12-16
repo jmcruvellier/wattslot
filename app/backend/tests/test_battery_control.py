@@ -209,3 +209,27 @@ def test_the_week_view_shows_the_programmed_option(
         save(api.app.state.database, Programmed(option=option, script=SCRIPT))  # type: ignore[attr-defined]
         found = api.get("/api/views/week").json()
     assert found["full_charge_programmed"]["kind"] == "grid"
+
+
+# --- Réglée à la main (« C'est réglé », sans script) -----------------------------------------
+
+
+def test_an_option_set_by_hand_calls_nothing(tmp_path: Path) -> None:
+    database = open_database(tmp_path)
+    save(database, Programmed(option=GRID, script=None))
+    client = FakeHA()
+    assert _run(client, database, _at(4)) == "started"
+    assert _run(client, database, _at(6)) == "ended"
+    assert client.sent == []  # aucun script : la batterie est réglée dans son application
+
+
+def test_set_by_hand_without_script(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    later = GRID.model_copy(update={"day": date.today() + timedelta(days=1)})
+    with _app(tmp_path, monkeypatch, None) as api:
+        _advice(api, later)
+        day = later.day.isoformat() if later.day else ""
+        body = {"kind": "grid", "day": day, "manual": True}
+        found = api.post("/api/battery-control/program", json=body)
+        assert found.status_code == 201 and found.json()["script"] is None
+        assert api.get("/api/battery-control").json()["programmed"]["script"] is None
+        assert api.delete("/api/battery-control/program").status_code == 204
