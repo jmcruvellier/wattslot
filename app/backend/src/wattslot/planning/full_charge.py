@@ -31,13 +31,13 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date, timedelta
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
 from wattslot.planning.engine import Goal, Objective, Result, plan_day
 from wattslot.planning.inputs import PlanningInput, RecentHistory
-from wattslot.planning.plan import BatteryPlan
+from wattslot.planning.plan import BATTERY, BatteryPlan
 from wattslot.planning.problem import from_input
 
 ADVICE_KEY = "charge_complete"  # clé de l'horizon gardé
@@ -185,6 +185,40 @@ def with_programmed(data: PlanningInput, option: FullChargeOption) -> PlanningIn
     if energy <= 0 or efficiency <= 0:
         return data
     return with_grid_charge(data, energy, (start, option.to_hour), efficiency)
+
+
+def spread_grid_charge(
+    state: dict[str, Any], before: PlanningInput, after: PlanningInput, option: FullChargeOption
+) -> dict[str, Any]:
+    """Plan gardé dont la courbe de la batterie monte pendant la charge réseau réglée.
+
+    Le calcul la compte en faisant partir la batterie plus haut (``with_grid_charge``) : sans
+    cela, la courbe du lendemain sautait à minuit (16/12/2026). Chaque heure perd ici la part de
+    la charge pas encore faite à sa fin, sans descendre sous le plancher."""
+    added = after.battery.stored_kwh - before.battery.stored_kwh
+    if option.kind != "grid" or option.to_hour is None or option.from_hour is None or added <= 0:
+        return state
+    start, end = max(option.from_hour, before.first_hour), option.to_hour
+    if start >= end:
+        return state
+    floor = after.battery.capacity_kwh * after.battery.floor_percent / 100
+
+    def pending(hour: int) -> float:
+        return added * min(1.0, max(0.0, (end - 1 - hour) / (end - start)))
+
+    planning = []
+    for item in state.get("planning") or []:
+        if item.get("equipement") == BATTERY and "soc_horaire_kwh" in item:
+            soc = {
+                h: round(max(min(float(v), floor), float(v) - pending(int(h))), 3)
+                for h, v in item["soc_horaire_kwh"].items()
+            }
+            item = {**item, "soc_horaire_kwh": soc}
+            if item.get("soc_initial_kwh") is not None:
+                start_kwh = float(item["soc_initial_kwh"])
+                item["soc_initial_kwh"] = round(max(min(start_kwh, floor), start_kwh - added), 3)
+        planning.append(item)
+    return {**state, "planning": planning}
 
 
 def with_priority(data: PlanningInput) -> PlanningInput:
