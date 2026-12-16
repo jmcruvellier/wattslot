@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import date, timedelta
+from typing import Any
 
 import pytest
 
@@ -318,3 +319,38 @@ def test_the_grid_charge_uses_the_chosen_power() -> None:
     assert slow.to_hour - slow.from_hour > fast.to_hour - fast.from_hour
     above = replace(data, battery=replace(data.battery, full_charge_grid_power_w=maximum * 4))
     assert search(planned(above), data.day, TODAY).options[0].power_w == round(maximum)
+
+
+def test_the_plan_curve_rises_during_a_programmed_grid_charge() -> None:
+    """La courbe gardée ne part plus de la batterie déjà chargée : elle monte de 2 h à 5 h, sans
+    descendre sous le plancher (saut à minuit sur la courbe du lendemain, 16/12/2026)."""
+    from wattslot.planning.full_charge import FullChargeOption, spread_grid_charge, with_programmed
+
+    data = day(0.05, 0.5)
+    capacity = data.battery.capacity_kwh
+    energy = capacity * 0.3
+    option = FullChargeOption(kind="grid", day=data.day, from_hour=2, to_hour=5, energy_kwh=energy)
+    after = with_programmed(data, option)
+    high = after.battery.stored_kwh
+    battery: dict[str, Any] = {"equipement": "Batterie", "soc_initial_kwh": high}
+    battery["soc_horaire_kwh"] = {str(h): high for h in range(24)}
+    state = {"planning": [{"equipement": "Lave-linge"}, battery]}
+    found = spread_grid_charge(state, data, after, option)
+    soc = found["planning"][1]["soc_horaire_kwh"]
+    start = data.battery.stored_kwh
+    assert found["planning"][1]["soc_initial_kwh"] == pytest.approx(start, abs=1e-3)
+    assert [soc[str(h)] for h in range(6)] == pytest.approx(
+        [start, start, start + energy / 3, start + energy * 2 / 3, high, high], abs=1e-3
+    )
+    assert found["planning"][0] == {"equipement": "Lave-linge"}
+    assert battery["soc_horaire_kwh"]["0"] == high  # l'état reçu n'est pas modifié
+    # Une heure du plan au plancher y reste : la charge n'est pas encore faite.
+    floor = capacity * data.battery.floor_percent / 100
+    low = {**battery, "soc_horaire_kwh": {"0": floor}}
+    assert spread_grid_charge({"planning": [low]}, data, after, option)["planning"][0][
+        "soc_horaire_kwh"
+    ]["0"] == pytest.approx(floor, abs=1e-3)
+    # Une plage sans décharge, ou rien d'ajouté : le plan tel quel.
+    hold = option.model_copy(update={"kind": "hold"})
+    assert spread_grid_charge(state, data, after, hold) is state
+    assert spread_grid_charge(state, data, data, option) is state

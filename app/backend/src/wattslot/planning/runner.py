@@ -771,6 +771,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         # Prévision recalée sur la production mesurée : calcul et plan enregistré la partagent.
         data = with_corrected_forecast(data)
         programmed = programmed_option(ctx.database)
+        before_programmed = data
         if programmed is not None:
             data = full_charge.with_programmed(data, programmed)
         problem = from_input(data)
@@ -789,6 +790,8 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             "derniere_execution": {"heure_iso": now.astimezone(zone).isoformat(), "manuel": manual},
         },
     )
+    if programmed is not None:
+        state = full_charge.spread_grid_charge(state, before_programmed, data, programmed)
     merged = merge_plans(
         state,
         old,
@@ -967,6 +970,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             ),
         )
         data_t = overnight.with_carried(data_t, overnight.carried_from(merged_plan))
+        before_t = data_t
         if programmed is not None:
             data_t = full_charge.with_programmed(data_t, programmed)
         result_t = await asyncio.to_thread(plan_day, from_input(data_t), objective)
@@ -976,6 +980,8 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             result_t,
             {"derniere_execution": execution, **programmed_extra(programmed, data_t.day)},
         )
+        if programmed is not None:
+            state_t = full_charge.spread_grid_charge(state_t, before_t, data_t, programmed)
         state_t["texte_recommandation"] = recommendation(state_t)
         if best is not None:
             state_t["production_max_recente"] = best
