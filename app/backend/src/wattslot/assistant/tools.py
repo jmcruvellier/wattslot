@@ -30,6 +30,7 @@ from wattslot.planning.warning_texts import long_date
 from wattslot.tariff import NO_CONTEXT, Tariff, TariffContext, TariffKind, off_peak_ranges
 from wattslot.views.day import DayView
 from wattslot.views.routes import day_view_of, objective_of, week_view_of
+from wattslot.views.sky import SkyDay
 from wattslot.views.timeline import Bar
 
 Day = Literal["yesterday", "today", "tomorrow"]
@@ -482,6 +483,7 @@ async def get_week(state: Any) -> dict[str, Any]:
                 "production_kwh": round(d.production_kwh, 1),
                 # La qualité en toutes lettres seulement : « sunny » était recopié tel quel.
                 **({"weather": WEATHER[lang][d.weather]} if d.weather else {}),
+                **_sky(d.sky, lang),
                 # En phrase : avec « battery_end_of_day_percent: 12 », qwen3-4b-thinking écrivait
                 # « la batterie se charge à 12 % chaque jour » (banc du 06/11).
                 **(
@@ -907,6 +909,51 @@ async def get_forecast(state: Any, day: str = "today") -> dict[str, Any]:
     return await _hourly_forecast(state, "today" if wanted == today else "tomorrow")
 
 
+def _sky(sky: SkyDay | None, lang: str, hourly: bool = False) -> dict[str, Any]:
+    """Temps d'après l'entité météo de HA (issue 465), en mots dans la langue : état, plus basse
+    et plus haute températures, pluie s'il y en a ; avec ``hourly``, les heures repères (6 h à
+    21 h, comme l'écran). Vide sans entité météo : le temps tiré de la prévision solaire
+    (``weather``) reste alors seul. En phrases courtes : les modèles recopiaient les codes."""
+    if sky is None:
+        return {}
+    texts = catalog(lang)
+
+    def condition(code: str | None) -> str | None:
+        return texts.get(f"assistant.sky.{code}", code) if code else None
+
+    def degrees(value: float) -> str:
+        return f"{number(value, lang, 0)}\u00a0{sky.temperature_unit}"
+
+    found: dict[str, Any] = {}
+    if sky.condition:
+        found["condition"] = condition(sky.condition)
+    if sky.temperature_min is not None and sky.temperature_max is not None:
+        found["temperature"] = texts["assistant.sky_range"].format(
+            min=number(sky.temperature_min, lang, 0),
+            max=number(sky.temperature_max, lang, 0),
+            unit=sky.temperature_unit,
+        )
+    if sky.precipitation:
+        found["precipitation"] = (
+            f"{number(sky.precipitation, lang, 1)}\u00a0{sky.precipitation_unit}"
+        )
+    if hourly:
+        marks = {
+            clock(h.hour): ", ".join(
+                part
+                for part in (
+                    condition(h.condition),
+                    degrees(h.temperature) if h.temperature is not None else None,
+                )
+                if part
+            )
+            for h in sky.hours
+        }
+        if any(marks.values()):
+            found["hours"] = {hour: text for hour, text in marks.items() if text}
+    return {"sky": found} if found else {}
+
+
 async def _later_forecast(state: Any, wanted: date, today: date, lang: str) -> dict[str, Any]:
     """Après demain : la journée telle que l'horizon la prévoit, ou la fin des prévisions."""
     week = await week_view_of(state, lang)
@@ -922,6 +969,7 @@ async def _later_forecast(state: Any, wanted: date, today: date, lang: str) -> d
         "day": _when(wanted, today, lang),
         "production_kwh": round(found.production_kwh, 1),
         **({"weather": WEATHER[lang][found.weather]} if found.weather else {}),
+        **_sky(found.sky, lang),
     }
 
 
@@ -930,9 +978,10 @@ async def _hourly_forecast(state: Any, day: Day) -> dict[str, Any]:
     if view is None:
         return NO_PLAN
     when = _when(view.day, today_of(state), language(state))
-    if not view.solar:  # maison sans installation solaire (lot 7.4)
-        return {"day": when, "solar_installation": False, "production_kwh": 0}
     lang = language(state)
+    sky = _sky(view.weather.sky, lang, hourly=True)
+    if not view.solar:  # maison sans installation solaire (lot 7.4)
+        return {"day": when, "solar_installation": False, "production_kwh": 0, **sky}
     producing = [h for h in view.hours if h.production_kwh]
     peak = max(producing, key=lambda h: h.production_kwh, default=None)
     kwh = round(view.weather.production_kwh, 1)
@@ -956,6 +1005,7 @@ async def _hourly_forecast(state: Any, day: Day) -> dict[str, Any]:
         "production_kwh": kwh,
         **({"weather": WEATHER[lang][view.weather.quality]} if view.weather.quality else {}),
         "hourly_kwh": {f"{h.hour:02d}:00": round(h.production_kwh, 2) for h in producing},
+        **sky,
     }
 
 

@@ -229,5 +229,21 @@
   "problem.connection_error.token_refused": "Home Assistant rechaza el token de acceso: vuelva a conectar la aplicación (o compruebe el token en el archivo .env si allí está definida la conexión).",
   "problem.connection_error.unknown": "La conexión a Home Assistant ha fallado.",
   "problem.none": "Nada que señalar: todo funciona.",
-  "problem.configuration_issue.battery_not_used": "{device}: ajustes de batería en un equipo que no es una batería."
+  "problem.configuration_issue.battery_not_used": "{device}: ajustes de batería en un equipo que no es una batería.",
+  "assistant.sky_range": "{min} a {max} {unit}",
+  "assistant.sky.sunny": "soleado",
+  "assistant.sky.clear-night": "noche despejada",
+  "assistant.sky.partlycloudy": "parcialmente nublado",
+  "assistant.sky.cloudy": "nublado",
+  "assistant.sky.fog": "niebla",
+  "assistant.sky.rainy": "lluvia",
+  "assistant.sky.pouring": "lluvia intensa",
+  "assistant.sky.hail": "granizo",
+  "assistant.sky.snowy": "nieve",
+  "assistant.sky.snowy-rainy": "aguanieve",
+  "assistant.sky.lightning": "tormenta",
+  "assistant.sky.lightning-rainy": "tormenta con lluvia",
+  "assistant.sky.windy": "ventoso",
+  "assistant.sky.windy-variant": "ventoso y nublado",
+  "assistant.sky.exceptional": "tiempo excepcional"
 }

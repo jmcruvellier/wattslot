@@ -417,11 +417,22 @@ PERIODS: tuple[Scenario, ...] = tuple(
         (31, "Combien ai-je acheté au réseau cette semaine ?", "this_week"),
     )
 )
+# Météo de l'entité de HA (issue 465) : pluie, température d'une nuit, temps d'un week-end,
+# lus dans le bloc « sky » de get_forecast et de get_week.
+WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
+    Scenario(str(number), (_q(number, text, *tools),))
+    for number, text, tools in (
+        (32, "Va-t-il pleuvoir demain ?", ("get_forecast", "get_week")),
+        (33, "Fera-t-il froid cette nuit ?", ("get_forecast",)),
+        (34, "Quel temps fera-t-il ce week-end ?", ("get_week", "get_forecast")),
+    )
+)
 SUITES: dict[str, tuple[Scenario, ...]] = {
     "comparatif": SCENARIOS,
     "garde-fous": GUARDRAILS,
     "periodes": PERIODS,
-    "tout": SCENARIOS + GUARDRAILS + PERIODS,
+    "meteo": WEATHER_QUESTIONS,
+    "tout": SCENARIOS + GUARDRAILS + PERIODS + WEATHER_QUESTIONS,
 }
 
 # Défauts visibles dans une réponse (le fond se juge à la lecture).

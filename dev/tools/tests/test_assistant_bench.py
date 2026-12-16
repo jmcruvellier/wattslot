@@ -447,4 +447,13 @@ def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
     assert "| 22 | 🟢 " in report and "| 24 | 🔴 " in report and "| 1 | - |" in report
     assert played("--questions", "18,22")[0] == ["18", "22"]
     assert played("--suite", "periodes")[0] == ["26", "27", "28", "29", "30", "31"]
-    assert len(played("--suite", "tout")[0]) == len(ab.SCENARIOS) + 6 + len(ab.PERIODS)
+    assert len(played("--suite", "tout")[0]) == (
+        len(ab.SCENARIOS) + 6 + len(ab.PERIODS) + len(ab.WEATHER_QUESTIONS)
+    )
+
+
+def test_weather_questions_have_their_own_suite() -> None:
+    """Issue 465 : pluie, nuit et week-end, à part du comparatif."""
+    numbers = [t.question for s in ab.SUITES["meteo"] for t in s.turns if t.question]
+    assert numbers == [32, 33, 34]
+    assert all(s in ab.SUITES["tout"] for s in ab.WEATHER_QUESTIONS)
