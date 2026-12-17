@@ -281,10 +281,26 @@ def test_a_programmed_grid_charge_is_counted_by_the_plan() -> None:
     # La recherche ne propose plus rien : le jour l'atteint tel qu'il est calculé.
     advice = search(planned(found), found.day, TODAY)
     assert advice.status == "reached"
-    # Un autre jour, ou des heures déjà passées : rien ne change.
+    # Un autre jour : rien ne change ; des heures déjà passées : la prime seule.
     assert with_programmed(data, option.model_copy(update={"day": TODAY})) is data
     later = replace(data, first_hour=6)
-    assert with_programmed(later, option) is later
+    assert with_programmed(later, option) == with_priority(later)
+
+
+def test_a_confirmed_option_brings_the_priority_of_its_day() -> None:
+    """Comme quand l'option a été cherchée : sans la prime, un jour de l'horizon dépensait dès
+    le matin l'énergie de la nuit et n'atteignait pas 100 % (constaté le 17/12/2026)."""
+    from wattslot.planning.full_charge import FullChargeOption, with_programmed
+
+    data = day(0.05, 0.1)  # sans dernière charge connue, comme un jour de l'horizon
+    capacity = data.battery.capacity_kwh
+    option = FullChargeOption(
+        kind="grid", day=data.day, from_hour=2, to_hour=5, energy_kwh=capacity * 0.9
+    )
+    found = with_programmed(data, option)
+
+    assert found.history == with_priority(data).history
+    assert reached(plan_day(from_input(found), explained=False), capacity)
 
 
 def test_a_programmed_grid_charge_under_way_counts_what_remains() -> None:

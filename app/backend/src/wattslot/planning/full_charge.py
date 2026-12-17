@@ -171,6 +171,11 @@ def with_programmed(data: PlanningInput, option: FullChargeOption) -> PlanningIn
     part déjà faite est dans le niveau mesuré de la batterie."""
     if option.day != data.day or option.from_hour is None or option.to_hour is None:
         return data
+    # Avec la prime du jour où la charge complète est due, comme quand l'option a été cherchée
+    # (``search``) : sans elle, le plan d'un jour de l'horizon, qui ne connaît pas la dernière
+    # charge, dépensait dès le matin l'énergie de la nuit et n'atteignait jamais 100 % (constaté
+    # le 17/12/2026 : 71 % à 6h, puis 61 % au plus haut, pour « pleine vers 16h »).
+    data = with_priority(data)
     start = max(option.from_hour, data.first_hour)
     if start >= option.to_hour:
         return data
