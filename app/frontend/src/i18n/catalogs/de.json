@@ -493,7 +493,10 @@
       "battery_charge_of": "{battery}: lädt",
       "battery_discharge_of": "{battery}: übernimmt",
       "heading": "Der Tag",
-      "launched": "gestartet"
+      "launched": "gestartet",
+      "battery_full": "Batterie voll, 100 %",
+      "charge_end": "Batterie bei {pct} %",
+      "charge_end_detail": "Ende der Netzladung"
     },
     "discarded": "Unmöglicher Messwert um {hours} verworfen: vermutlich ein Sensorausfall.",
     "discarded_link": "Daten ansehen",
@@ -543,12 +546,23 @@
       "week_programmed": "geplant: {range}",
       "day_programmed": "geplant",
       "day_note_programmed": "Geplant: {range}, angewendet durch das Skript der Batterie.",
-      "day_by_hand_grid": "Netzladung eingestellt bis {to}",
-      "day_by_hand_hold": "Keine Entladung eingestellt bis {to}",
+      "day_by_hand_grid": "Netzladung bestätigt bis {to}",
+      "day_by_hand_hold": "Keine Entladung bestätigt bis {to}",
       "day_by_hand_detail": "von Hand eingestellt",
       "week_by_hand": "eingestellt: {range}",
       "day_by_hand": "eingestellt",
-      "day_note_by_hand": "Eingestellt: {range}, im Plan berücksichtigt."
+      "day_note_by_hand": "Eingestellt: {range}, im Plan berücksichtigt.",
+      "panel": {
+        "proposed": "vorgeschlagen",
+        "confirmed": "bestätigt",
+        "programmed": "programmiert",
+        "confirm": "Bestätigen",
+        "cancel": "Abbrechen",
+        "counted_by_hand": "im Plan berücksichtigt · in der App der Batterie einzustellen",
+        "counted_script": "im Plan berücksichtigt · vom Skript der Batterie angewendet",
+        "full_at": "voll gegen {time}",
+        "computing": "Neue Berechnung…"
+      }
     }
   },
   "sky": {

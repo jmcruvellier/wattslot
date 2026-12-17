@@ -18,6 +18,9 @@ import type { DayView } from "./types";
 import Icon from "../ui/Icon";
 import { wideScreen } from "./wideScreen";
 
+// Maximum dit « batterie pleine » : 100 % à l'arrondi près.
+const FULL_PERCENT = 99.5;
+
 function nowMinute(): number {
   return minuteOfDay(); // heure de la maison, celle des heures du plan
 }
@@ -104,7 +107,12 @@ function Entry({
       detail = t("plan.agenda.until", { time: hour(entry.end / 60, language) });
       break;
     case "battery_max":
-      title = t("plan.agenda.battery_max", { pct: percent(entry.percent) });
+      // Pleine : dite comme telle, et pas « au plus haut, 100 % ».
+      title = entry.percent >= FULL_PERCENT ? t("plan.agenda.battery_full") : t("plan.agenda.battery_max", { pct: percent(entry.percent) });
+      break;
+    case "charge_end":
+      title = t("plan.agenda.charge_end", { pct: percent(entry.percent) });
+      detail = t("plan.agenda.charge_end_detail");
       break;
     case "proposed":
       title = t(`plan.full_charge.day_proposed_${entry.option.kind === "grid" ? "grid" : "hold"}`, {
@@ -116,7 +124,11 @@ function Entry({
       title = t(`plan.full_charge.day_${entry.byHand ? "by_hand" : "programmed"}_${entry.option.kind === "grid" ? "grid" : "hold"}`, {
         to: hour(entry.end / 60, language),
       });
-      detail = t(entry.byHand ? "plan.full_charge.day_by_hand_detail" : "plan.full_charge.day_programmed_detail");
+      // Confirmée : l'énergie de la charge, comme un appareil ; programmée : par qui.
+      detail =
+        entry.byHand && entry.option.kind === "grid" && entry.option.energy_kwh != null
+          ? `${kwh(entry.option.energy_kwh, 1)} kWh`
+          : t(entry.byHand ? "plan.full_charge.day_by_hand_detail" : "plan.full_charge.day_programmed_detail");
       break;
     case "proposed_full":
       title = t("plan.full_charge.day_full");

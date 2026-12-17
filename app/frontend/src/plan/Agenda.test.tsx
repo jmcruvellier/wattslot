@@ -297,11 +297,13 @@ describe("Agenda", () => {
     expect(items[0]).toHaveClass("agenda-proposed");
   });
 
-  it("donne l'option réglée à la main comme telle (« C'est réglé », sans script)", () => {
+  it("donne l'option confirmée comme telle, avec son énergie et le niveau qu'elle laisse (17/12/2026)", () => {
     const option = { kind: "grid" as const, day: TOMORROW.day, from_hour: 1, to_hour: 6, cost_eur: 0, max_percent: 100, energy_kwh: 2 };
-    renderAgenda({ ...TOMORROW, full_charge_programmed: option, full_charge_by_hand: true });
+    const hours = TOMORROW.hours.map((one) => (one.hour === 5 ? { ...one, soc_percent: 67 } : one));
+    renderAgenda({ ...TOMORROW, hours, full_charge_programmed: option, full_charge_by_hand: true });
     const items = within(screen.getByRole("list", { name: "Agenda de la journée" })).getAllByRole("listitem");
-    expect(items[0].textContent).toBe("1hCharge réseau réglée jusqu'à 6hréglée à la main");
+    expect(items[0].textContent).toBe("1hCharge réseau confirmée jusqu'à 6h2,0 kWh");
+    expect(items.map((item) => item.textContent)).toContain("6hBatterie à 67 %fin de la charge réseau");
   });
 
   it("sous Hier, « Pourquoi ce plan » ne redit pas le texte du plan, écrit au présent", () => {

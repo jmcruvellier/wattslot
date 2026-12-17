@@ -493,7 +493,10 @@
       "battery_charge_of": "{battery}: carica",
       "battery_discharge_of": "{battery}: subentra",
       "heading": "La giornata",
-      "launched": "avviato"
+      "launched": "avviato",
+      "battery_full": "Batteria piena, 100 %",
+      "charge_end": "Batteria al {pct} %",
+      "charge_end_detail": "fine della carica dalla rete"
     },
     "discarded": "Misura impossibile scartata alle {hours}: probabilmente un'interruzione di un sensore.",
     "discarded_link": "Vedi i dati",
@@ -543,12 +546,23 @@
       "week_programmed": "programmato: {range}",
       "day_programmed": "programmata",
       "day_note_programmed": "Programmata: {range}, applicata dallo script della batteria.",
-      "day_by_hand_grid": "Carica dalla rete impostata fino alle {to}",
-      "day_by_hand_hold": "Nessuna scarica impostata fino alle {to}",
+      "day_by_hand_grid": "Carica dalla rete confermata fino alle {to}",
+      "day_by_hand_hold": "Nessuna scarica confermata fino alle {to}",
       "day_by_hand_detail": "impostata a mano",
       "week_by_hand": "impostato: {range}",
       "day_by_hand": "impostata",
-      "day_note_by_hand": "Impostata: {range}, considerata nel piano."
+      "day_note_by_hand": "Impostata: {range}, considerata nel piano.",
+      "panel": {
+        "proposed": "proposta",
+        "confirmed": "confermata",
+        "programmed": "programmata",
+        "confirm": "Conferma",
+        "cancel": "Annulla",
+        "counted_by_hand": "contata nel piano · da impostare nell'app della batteria",
+        "counted_script": "contata nel piano · applicata dallo script della batteria",
+        "full_at": "piena verso le {time}",
+        "computing": "Nuovo calcolo…"
+      }
     }
   },
   "sky": {
