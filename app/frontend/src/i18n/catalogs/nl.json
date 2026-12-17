@@ -561,7 +561,8 @@
         "counted_by_hand": "meegeteld in het plan · in te stellen in de app van de batterij",
         "counted_script": "meegeteld in het plan · toegepast door het script van de batterij",
         "full_at": "vol rond {time}",
-        "computing": "Nieuwe berekening…"
+        "computing": "Nieuwe berekening…",
+        "dismiss": "Negeren"
       }
     }
   },

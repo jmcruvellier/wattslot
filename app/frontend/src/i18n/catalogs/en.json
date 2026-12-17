@@ -561,7 +561,8 @@
         "counted_by_hand": "counted in the plan · to set in the battery app",
         "counted_script": "counted in the plan · applied by the battery script",
         "full_at": "full around {time}",
-        "computing": "New calculation…"
+        "computing": "New calculation…",
+        "dismiss": "Dismiss"
       }
     }
   },

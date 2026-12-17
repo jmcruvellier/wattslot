@@ -13,7 +13,14 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ValidationError
 
-from wattslot import configuration, home_model, notifications, quality, reminders
+from wattslot import (
+    configuration,
+    full_charge_dismissed,
+    home_model,
+    notifications,
+    quality,
+    reminders,
+)
 from wattslot.corrections import CorrectionStore
 from wattslot.languages import language_of
 from wattslot.objective_settings import Preset
@@ -162,7 +169,9 @@ async def week_view_of(state: Any, lang: str = "fr") -> WeekView | None:
         language_of(lang),
         today_discarded,
     )
-    advice = full_charge_of(horizon.content)
+    advice = full_charge_dismissed.filtered(
+        full_charge_of(horizon.content), full_charge_dismissed.load(state.database)
+    )
     if advice is not None and advice.status != "reached":
         view = view.model_copy(update={"full_charge": advice})
     programmed = programmed_option(state.database)
@@ -197,7 +206,10 @@ def _with_sky(state: Any, view: DayView, now: datetime | None = None) -> DayView
     complète proposées pour ce jour-là ou le lendemain (issue 462)."""
     store = PlanStore(state.database)
     horizon = store.load("horizon")
-    advice = full_charge_of(horizon.content if horizon is not None else None)
+    advice = full_charge_dismissed.filtered(
+        full_charge_of(horizon.content if horizon is not None else None),
+        full_charge_dismissed.load(state.database),
+    )
     # Le jour d'une option, et la veille : une charge réseau se fait la nuit qui précède.
     days = (view.day, view.day + timedelta(days=1))
     if advice is not None and any(o.kind != "wait" and o.day in days for o in advice.options):

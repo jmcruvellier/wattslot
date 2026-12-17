@@ -303,12 +303,13 @@ export function PlanFullChargePanel({ view, onChanged }: { view: DayView; onChan
     : actions(view.full_charge).filter((one) => one.day === view.day && one.from_hour != null && one.to_hour != null);
   if (options.length === 0) return null;
   const byHand = view.full_charge_by_hand === true;
-  const act = async (run: () => Promise<unknown>) => {
+  // Confirmer ou annuler change le plan : nouveau calcul ; ignorer ne change que l'avis.
+  const act = async (run: () => Promise<unknown>, recompute = true) => {
     setError(null);
     setBusy(true);
     try {
       await run();
-      await postJson("api/planning/run", {});
+      if (recompute) await postJson("api/planning/run", {});
       onChanged();
     } catch (failure) {
       const detail = failure instanceof ApiError && typeof failure.detail === "string" ? failure.detail : "failed";
@@ -344,6 +345,16 @@ export function PlanFullChargePanel({ view, onChanged }: { view: DayView; onChan
                   </button>
                 ) : (
                   control && (
+                    <>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(() => postJson("api/battery-control/dismiss", { kind: option.kind, day: option.day }), false)
+                      }
+                    >
+                      {t("plan.full_charge.panel.dismiss")}
+                    </button>
                     <Button
                       variant="primary"
                       disabled={busy}
@@ -359,6 +370,7 @@ export function PlanFullChargePanel({ view, onChanged }: { view: DayView; onChan
                     >
                       {t("plan.full_charge.panel.confirm")}
                     </Button>
+                    </>
                   )
                 )}
               </span>

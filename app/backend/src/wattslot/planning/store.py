@@ -52,6 +52,10 @@ class PlanStore:
     def __init__(self, database: sqlite3.Connection) -> None:
         self._database = database
 
+    @property
+    def database(self) -> sqlite3.Connection:
+        return self._database
+
     def save(self, kind: str, day: date, content: Any, seconds: float, manual: bool) -> None:
         with self._database:
             self._database.execute(
