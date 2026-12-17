@@ -15,6 +15,7 @@ from wattslot.views.timeline import (
     MIN_BATTERY_BAR_KWH,
     build_timeline,
     planned_devices,
+    running_at_midnight,
     statuses,
 )
 
@@ -334,6 +335,46 @@ def test_yesterday_finishes_a_cycle_running_at_midnight_with_its_suite() -> None
     # Sans suite (aucun plan d'aujourd'hui), le cycle reste en cours, comme gardé à minuit.
     timeline = build_timeline(state, actual, 24.0, 10.0, 8.0, Context(zone=PARIS))
     assert (timeline.statuses[0].actual_kwh, timeline.statuses[0].running) == (1.13, True)
+
+
+def test_today_tells_the_whole_cycle_started_the_day_before() -> None:
+    """17/12/2026 : chauffe-eau lancé la veille à 22 h, fini à 0 h 10. La vue Aujourd'hui disait
+    « Réel 0h01 → 0h10, 0,11 kWh », comme un nouveau cycle ; la vue Hier, « 22h → 0h10 ». La
+    barre part de 0 h, et dit le départ de la veille et l'énergie du cycle entier."""
+    yesterday = {
+        "equipements_reels_horaire": {
+            "Chauffe-eau": [
+                segment(
+                    datetime(2026, 10, 17, 22, 0, tzinfo=PARIS).isoformat(),
+                    datetime(2026, 10, 18, 0, 0, tzinfo=PARIS).isoformat(),
+                    1.14,
+                    running=True,
+                )
+            ]
+        }
+    }
+    heads = running_at_midnight(yesterday)
+    state = {
+        "planning": [cycle("Chauffe-eau", 22, 24)],
+        "suite_veille": [{"equipement": "Chauffe-eau", "fin_min": 73, "energie_kwh": 0.9}],
+    }
+    actual = {"equipements_reels_horaire": {"Chauffe-eau": [segment(iso(0, 1), iso(0, 10), 0.11)]}}
+
+    timeline = build_timeline(
+        state, actual, 0.2, 10.0, 8.0, Context(zone=PARIS), previous_day=heads
+    )
+
+    bar = next(row for row in timeline.rows if row.device == "Chauffe-eau").actual[0]
+    assert (bar.start_hour, bar.end_hour, bar.energy_kwh) == (0.0, 0.1667, 0.11)
+    assert (bar.since_hour, bar.whole_kwh) == (22.0, 1.25)
+    over = timeline.carried_over[0]
+    assert (over.since_min, over.whole_kwh, over.energy_kwh) == (1320, 1.25, 0.11)
+
+    # Sans la vue Hier (rien de gardé), comme avant : la suite seule.
+    timeline = build_timeline(state, actual, 0.2, 10.0, 8.0, Context(zone=PARIS))
+    bar = next(row for row in timeline.rows if row.device == "Chauffe-eau").actual[0]
+    assert (bar.start_hour, bar.since_hour, bar.whole_kwh) == (0.0167, None, None)
+    assert timeline.carried_over[0].since_min is None
 
 
 def test_several_cycles_of_one_device_share_a_row() -> None:

@@ -292,7 +292,9 @@
         "planned": "gepland om {time}",
         "unplanned": "buiten de planning, {time}",
         "carried": "vervolg van gisteren, klaar om {time}",
-        "carried_running": "vervolg van gisteren, bezig"
+        "carried_running": "vervolg van gisteren, bezig",
+        "carried_since": "gisteren gestart om {since}, klaar om {time}",
+        "carried_since_running": "gisteren gestart om {since}, bezig"
       }
     },
     "summary": {
@@ -329,6 +331,7 @@
       "tip_planned": "Gepland {start} → {end}: {what}, {kwh} kWh",
       "tip_carried": "Vervolg van de vorige dag {start} → {end}: {what}, {kwh} kWh",
       "tip_actual": "Werkelijk {start} → {end}: {what}, {kwh} kWh",
+      "tip_actual_since": "Werkelijk {start} (gisteren) → {end}: {what}, {kwh} kWh",
       "legend_sun": "Zonneproductie",
       "legend_off_peak": "Daluren",
       "legend_link": "Na een ander apparaat (stippellijn: nog niet gestart)",
@@ -338,6 +341,7 @@
         "gap": "Verschil",
         "planned": "Gepland",
         "actual": "Werkelijk",
+        "since": "{time} (gisteren)",
         "carried": "vervolg van de vorige dag",
         "off_peak": "daluren",
         "peak": "piekuren",

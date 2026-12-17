@@ -364,11 +364,13 @@ def build_day(
     lang: str = "fr",
     today_estimate_kwh: float | None = None,
     next_day: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
+    previous_day: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> DayView:
     """Vue d'un plan gardé en base (format de la v1). Les données réelles du plan ne servent
     pas à la vue Demain ; ``today_estimate_kwh`` : production estimée d'aujourd'hui, comparée
     à celle de demain ; ``next_day`` (vue Hier) : suite mesurée aujourd'hui des cycles en cours
-    à minuit, qui les finit (``timeline.completed``)."""
+    à minuit, qui les finit (``timeline.completed``) ; ``previous_day`` (vue Aujourd'hui) : leur
+    départ la veille (``timeline.running_at_midnight``)."""
     # Demain et les jours suivants : prévision seulement, affichés de la même façon.
     later = kind in LATER_KINDS
     shown: Kind = "tomorrow" if later else kind
@@ -419,6 +421,7 @@ def build_day(
         sum(point.consumption_kwh for point in hours),
         context,
         next_day,
+        previous_day,
     )
     execution = state.get("derniere_execution") or {}
     computed_at = _datetime(execution.get("heure_iso"))

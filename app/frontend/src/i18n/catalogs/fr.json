@@ -292,7 +292,9 @@
         "planned": "prévu à {time}",
         "unplanned": "hors planning, {time}",
         "carried": "suite d'hier, fini à {time}",
-        "carried_running": "suite d'hier, en cours"
+        "carried_running": "suite d'hier, en cours",
+        "carried_since": "lancé hier à {since}, fini à {time}",
+        "carried_since_running": "lancé hier à {since}, en cours"
       }
     },
     "summary": {
@@ -329,6 +331,7 @@
       "tip_planned": "Prévu {start} → {end} : {what}, {kwh} kWh",
       "tip_carried": "Suite de la veille {start} → {end} : {what}, {kwh} kWh",
       "tip_actual": "Réel {start} → {end} : {what}, {kwh} kWh",
+      "tip_actual_since": "Réel {start} (hier) → {end} : {what}, {kwh} kWh",
       "legend_sun": "Production solaire",
       "legend_off_peak": "Heures creuses",
       "legend_link": "À la suite d'un autre équipement (pointillé : pas encore lancé)",
@@ -338,6 +341,7 @@
         "gap": "Écart",
         "planned": "Prévu",
         "actual": "Réel",
+        "since": "{time} (hier)",
         "carried": "suite de la veille",
         "off_peak": "heures creuses",
         "peak": "heures pleines",

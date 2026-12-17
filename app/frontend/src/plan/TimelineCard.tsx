@@ -193,12 +193,21 @@ export default function TimelineCard({
       : bar.mode
         ? t("plan.timeline.mode", { mode: bar.mode })
         : (cycleNames(row, timeline.statuses ?? []).get(bar) ?? row.device);
-    const tip = actual ? "plan.timeline.tip_actual" : bar.carried ? "plan.timeline.tip_carried" : "plan.timeline.tip_planned";
+    // Suite mesurée d'un cycle de la veille : le cycle entier, départ de la veille compris.
+    const since = actual && bar.since_hour != null ? bar.since_hour : null;
+    const tip =
+      since !== null
+        ? "plan.timeline.tip_actual_since"
+        : actual
+          ? "plan.timeline.tip_actual"
+          : bar.carried
+            ? "plan.timeline.tip_carried"
+            : "plan.timeline.tip_planned";
     return t(tip, {
-      start: hour(Math.round(bar.start_hour * 60) / 60, lang),
+      start: hour(Math.round((since ?? bar.start_hour) * 60) / 60, lang),
       end: hour(Math.round(bar.end_hour * 60) / 60, lang),
       what,
-      kwh: kwh(bar.energy_kwh),
+      kwh: kwh(since !== null ? (bar.whole_kwh ?? bar.energy_kwh) : bar.energy_kwh),
     });
   };
 
@@ -223,7 +232,7 @@ export default function TimelineCard({
     const items = measured ? row.actual : row.planned;
     if (items.length === 0) return null;
     const sum = (action?: string) =>
-      kwh(items.reduce((total, bar) => (action && bar.action !== action ? total : total + bar.energy_kwh), 0), 1);
+      kwh(items.reduce((total, bar) => (action && bar.action !== action ? total : total + (bar.whole_kwh ?? bar.energy_kwh)), 0), 1);
     return t(measured ? "plan.timeline.state.measured" : "plan.timeline.state.energy", {
       kwh: row.kind === "battery" ? `+${sum("charge")} / −${sum("discharge")}` : sum(),
     });
@@ -318,9 +327,15 @@ export default function TimelineCard({
 
   // Horaire d'un bloc, en trois morceaux : dans le tableau, les flèches d'une même colonne
   // s'alignent, le début calé à droite et la fin à gauche (styles.css).
+  // Suite mesurée d'un cycle de la veille : son départ de la veille, comme l'infobulle.
   const span = (bar: Bar) => (
     <span className="tl-span">
-      <span>{hour(Math.round(bar.start_hour * 60) / 60, lang)}</span> → <span>{hour(Math.round(bar.end_hour * 60) / 60, lang)}</span>
+      <span>
+        {bar.since_hour != null
+          ? t("plan.timeline.detail.since", { time: hour(Math.round(bar.since_hour * 60) / 60, lang) })
+          : hour(Math.round(bar.start_hour * 60) / 60, lang)}
+      </span>{" "}
+      → <span>{hour(Math.round(bar.end_hour * 60) / 60, lang)}</span>
     </span>
   );
 
@@ -386,7 +401,7 @@ export default function TimelineCard({
                     {bar ? span(bar) : <span className="dim">—</span>}
                   </span>{" "}
                   <span role="cell" className={bar ? "tl-block tl-block-kwh" : "tl-block tl-block-kwh tl-none"}>
-                    {bar ? kwh(bar.energy_kwh) : <span className="dim">—</span>}
+                    {bar ? kwh(bar.whole_kwh ?? bar.energy_kwh) : <span className="dim">—</span>}
                   </span>{" "}
                 </>
               );

@@ -292,7 +292,9 @@
         "planned": "für {time} geplant",
         "unplanned": "außerhalb des Plans, {time}",
         "carried": "Fortsetzung von gestern, fertig um {time}",
-        "carried_running": "Fortsetzung von gestern, läuft"
+        "carried_running": "Fortsetzung von gestern, läuft",
+        "carried_since": "gestern um {since} gestartet, fertig um {time}",
+        "carried_since_running": "gestern um {since} gestartet, läuft"
       }
     },
     "summary": {
@@ -329,6 +331,7 @@
       "tip_planned": "Geplant {start} → {end}: {what}, {kwh} kWh",
       "tip_carried": "Fortsetzung vom Vortag {start} → {end}: {what}, {kwh} kWh",
       "tip_actual": "Tatsächlich {start} → {end}: {what}, {kwh} kWh",
+      "tip_actual_since": "Tatsächlich {start} (gestern) → {end}: {what}, {kwh} kWh",
       "legend_sun": "Solarproduktion",
       "legend_off_peak": "Niedertarif",
       "legend_link": "Läuft nach einem anderen Gerät (gestrichelt: noch nicht gestartet)",
@@ -338,6 +341,7 @@
         "gap": "Abweichung",
         "planned": "Geplant",
         "actual": "Tatsächlich",
+        "since": "{time} (gestern)",
         "carried": "Fortsetzung vom Vortag",
         "off_peak": "Niedertarif",
         "peak": "Hochtarif",

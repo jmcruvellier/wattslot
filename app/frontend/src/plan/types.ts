@@ -165,6 +165,8 @@ export interface CarriedOver {
   end_min: number;
   energy_kwh: number;
   running: boolean;
+  since_min?: number | null; // départ la veille, minutes depuis minuit de la veille
+  whole_kwh?: number | null; // énergie du cycle entier, veille comprise
 }
 
 export interface Bar {
@@ -174,6 +176,10 @@ export interface Bar {
   action: "charge" | "discharge" | null;
   mode: string | null;
   carried?: boolean; // fin d'un cycle commencé la veille avant minuit : rien à lancer
+  // Vue Aujourd'hui, barre mesurée de la suite d'un cycle commencé la veille : son départ la
+  // veille (heure d'horloge) et l'énergie du cycle entier, pour l'infobulle.
+  since_hour?: number | null;
+  whole_kwh?: number | null;
   // Barre prévue d'un cycle : son identité, le nom de l'équipement ou, à partir de son deuxième
   // cycle de la journée, ce nom et son rang (« Lave-linge #2 ») ; c'est elle que prennent le
   // départ choisi et « Annuler ».

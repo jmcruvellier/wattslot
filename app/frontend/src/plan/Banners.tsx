@@ -312,11 +312,19 @@ function EquipmentPill({ timeline, future }: { timeline: Timeline; future: boole
   ];
   // Suite d'un cycle commencé la veille (le chauffe-eau lancé à 22 h) : ni lancée ni prévue
   // aujourd'hui, dite à part et pas comptée.
-  const carried = (timeline.carried_over ?? []).map((c): [string, string, string] => [
-    c.device,
-    c.running ? t("plan.banner.rows.carried_running") : t("plan.banner.rows.carried", { time: clock(c.end_min, language) }),
-    `${kwh(c.energy_kwh)} kWh`,
-  ]);
+  // Départ de la veille connu : le cycle entier, comme la vue Hier.
+  const carried = (timeline.carried_over ?? []).map((c): [string, string, string] => {
+    const since = c.since_min != null ? clock(c.since_min, language) : null;
+    const text =
+      since !== null
+        ? c.running
+          ? t("plan.banner.rows.carried_since_running", { since })
+          : t("plan.banner.rows.carried_since", { since, time: clock(c.end_min, language) })
+        : c.running
+          ? t("plan.banner.rows.carried_running")
+          : t("plan.banner.rows.carried", { time: clock(c.end_min, language) });
+    return [c.device, text, `${kwh(c.whole_kwh ?? c.energy_kwh)} kWh`];
+  });
   // Jour à venir : pas de bilan au relevé, mais les créneaux prévus de la frise (la fin d'un
   // cycle commencé la veille n'en est pas un).
   const lines =
