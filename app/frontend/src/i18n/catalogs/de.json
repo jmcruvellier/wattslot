@@ -370,7 +370,7 @@
       "proposed_tip": "Vorgeschlagen: {range} · {cost}",
       "proposed_full": "voll gegen {time}",
       "programmed_tip": "Geplant: {range} · Skript um {start} gestartet, dann um {end}",
-      "by_hand_tip": "Eingestellt: {range} · im Plan berücksichtigt"
+      "by_hand_tip": "Bestätigt: {range} · im Plan berücksichtigt"
     },
     "indicators": {
       "title": "Kennzahlen des Plans",
@@ -548,10 +548,10 @@
       "day_note_programmed": "Geplant: {range}, angewendet durch das Skript der Batterie.",
       "day_by_hand_grid": "Netzladung bestätigt bis {to}",
       "day_by_hand_hold": "Keine Entladung bestätigt bis {to}",
-      "day_by_hand_detail": "von Hand eingestellt",
-      "week_by_hand": "eingestellt: {range}",
-      "day_by_hand": "eingestellt",
-      "day_note_by_hand": "Eingestellt: {range}, im Plan berücksichtigt.",
+      "day_by_hand_detail": "bestätigt",
+      "week_by_hand": "bestätigt: {range}",
+      "day_by_hand": "bestätigt",
+      "day_note_by_hand": "Bestätigt: {range}, im Plan berücksichtigt.",
       "panel": {
         "proposed": "vorgeschlagen",
         "confirmed": "bestätigt",
@@ -1986,8 +1986,8 @@
       "hold_today": "Heute: {range}",
       "full_at_today": "voll gegen {time}",
       "grid_next": "Nächste Nacht: {range}",
-      "set_done": "Ist eingestellt",
-      "by_hand": "Eingestellt: {range}",
+      "set_done": "Bestätigen",
+      "by_hand": "Bestätigt: {range}",
       "counted": "im Plan berücksichtigt"
     }
   },

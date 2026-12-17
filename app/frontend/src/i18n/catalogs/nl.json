@@ -370,7 +370,7 @@
       "proposed_tip": "Voorgesteld: {range} · {cost}",
       "proposed_full": "vol rond {time}",
       "programmed_tip": "Gepland: {range} · script gestart om {start}, daarna om {end}",
-      "by_hand_tip": "Ingesteld: {range} · meegeteld in het plan"
+      "by_hand_tip": "Bevestigd: {range} · meegeteld in het plan"
     },
     "indicators": {
       "title": "Kengetallen van het plan",
@@ -548,10 +548,10 @@
       "day_note_programmed": "Gepland: {range}, toegepast door het script van de batterij.",
       "day_by_hand_grid": "Netlading bevestigd tot {to}",
       "day_by_hand_hold": "Geen ontlading bevestigd tot {to}",
-      "day_by_hand_detail": "met de hand ingesteld",
-      "week_by_hand": "ingesteld: {range}",
-      "day_by_hand": "ingesteld",
-      "day_note_by_hand": "Ingesteld: {range}, meegeteld in het plan.",
+      "day_by_hand_detail": "bevestigd",
+      "week_by_hand": "bevestigd: {range}",
+      "day_by_hand": "bevestigd",
+      "day_note_by_hand": "Bevestigd: {range}, meegeteld in het plan.",
       "panel": {
         "proposed": "voorgesteld",
         "confirmed": "bevestigd",
@@ -1986,8 +1986,8 @@
       "hold_today": "Vandaag: {range}",
       "full_at_today": "vol rond {time}",
       "grid_next": "Komende nacht: {range}",
-      "set_done": "Is ingesteld",
-      "by_hand": "Ingesteld: {range}",
+      "set_done": "Bevestigen",
+      "by_hand": "Bevestigd: {range}",
       "counted": "meegeteld in het plan"
     }
   },

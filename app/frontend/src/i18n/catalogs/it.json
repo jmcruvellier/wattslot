@@ -370,7 +370,7 @@
       "proposed_tip": "Proposto: {range} · {cost}",
       "proposed_full": "piena verso le {time}",
       "programmed_tip": "Programmata: {range} · script avviato alle {start}, poi alle {end}",
-      "by_hand_tip": "Impostata: {range} · considerata nel piano"
+      "by_hand_tip": "Confermata: {range} · considerata nel piano"
     },
     "indicators": {
       "title": "Indicatori del piano",
@@ -548,10 +548,10 @@
       "day_note_programmed": "Programmata: {range}, applicata dallo script della batteria.",
       "day_by_hand_grid": "Carica dalla rete confermata fino alle {to}",
       "day_by_hand_hold": "Nessuna scarica confermata fino alle {to}",
-      "day_by_hand_detail": "impostata a mano",
-      "week_by_hand": "impostato: {range}",
-      "day_by_hand": "impostata",
-      "day_note_by_hand": "Impostata: {range}, considerata nel piano.",
+      "day_by_hand_detail": "confermata",
+      "week_by_hand": "confermato: {range}",
+      "day_by_hand": "confermata",
+      "day_note_by_hand": "Confermata: {range}, considerata nel piano.",
       "panel": {
         "proposed": "proposta",
         "confirmed": "confermata",
@@ -1986,8 +1986,8 @@
       "hold_today": "Oggi: {range}",
       "full_at_today": "piena verso le {time}",
       "grid_next": "La prossima notte: {range}",
-      "set_done": "È impostata",
-      "by_hand": "Impostata: {range}",
+      "set_done": "Conferma",
+      "by_hand": "Confermata: {range}",
       "counted": "considerata nel piano"
     }
   },

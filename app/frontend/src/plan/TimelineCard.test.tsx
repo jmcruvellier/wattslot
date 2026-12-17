@@ -845,7 +845,7 @@ describe("frise des équipements", () => {
       </I18nProvider>,
     );
 
-    await user.click(screen.getByRole("button", { name: /^Réglée : charge réseau de 4h à 6h/ }));
+    await user.click(screen.getByRole("button", { name: /^Confirmée : charge réseau de 4h à 6h/ }));
     const status = screen.getByRole("status");
     // « Rien de prévu ni de mesuré » disait l'heure vide alors que le plan compte la charge.
     expect(status).not.toHaveTextContent("Rien de prévu");
