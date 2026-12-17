@@ -1438,6 +1438,11 @@
       "HeatPumpWaterHeater": "Thermodynamique"
     },
     "type_hint": "Thermodynamique : une pompe à chaleur qui prend les calories de l'air ; elle chauffe plus longtemps quand l'air est froid.",
+    "gap": "Écart entre deux chauffes",
+    "gap_none": "aucun",
+    "gap_min": "au moins",
+    "gap_hours": "Écart minimal (heures)",
+    "gap_hint": "Après une chauffe, la suivante ne part pas avant cet écart, même à une heure moins chère : pas de seconde chauffe d'un ballon encore chaud.",
     "air": "Air aspiré",
     "airs": {
       "OutdoorAir": "Extérieur",

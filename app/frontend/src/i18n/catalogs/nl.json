@@ -1438,6 +1438,11 @@
       "HeatPumpWaterHeater": "Warmtepomp"
     },
     "type_hint": "Warmtepomp: haalt warmte uit de lucht; verwarmt langer als de lucht koud is.",
+    "gap": "Tussentijd tussen twee opwarmingen",
+    "gap_none": "geen",
+    "gap_min": "minstens",
+    "gap_hours": "Minimale tussentijd (uren)",
+    "gap_hint": "Na een opwarming start de volgende niet vóór deze tussentijd, ook niet op een goedkoper uur: geen tweede opwarming van een boiler die nog warm is.",
     "air": "Aangezogen lucht",
     "airs": {
       "OutdoorAir": "Buiten",

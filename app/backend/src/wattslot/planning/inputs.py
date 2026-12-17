@@ -255,6 +255,11 @@ class PlanningInput:
     # commencés la veille, reprises comme consommation déjà décidée.
     next_day: NextDay | None = None
     carried: tuple[CarriedCycle, ...] = ()
+    # Écart minimal entre deux chauffes d'un chauffe-eau (``WaterHeaterSettings``), en minutes,
+    # par clé d'équipement (``task_key``) ; et fin du dernier cycle de la veille de chacun, en
+    # minutes depuis minuit du jour (négative : finie avant minuit ; positive : débordement).
+    min_gaps: Mapping[str, int] = field(default_factory=dict)
+    previous_ends: Mapping[str, int] = field(default_factory=dict)
     # Maison en triphasé (limite de puissance par phase) : phase de chaque élément du plan, par
     # nom (tâche, besoin, durée) ; part de la production branchée sur chaque phase.
     three_phase: bool = False

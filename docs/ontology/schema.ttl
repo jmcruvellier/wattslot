@@ -387,6 +387,10 @@ wattslot:maxStarts a owl:DatatypeProperty ;
 	rdfs:domain wattslot:RuntimeSettings ;
 	rdfs:label "démarrages par jour au plus"@fr , "maximum starts per day"@en ;
 	rdfs:range xsd:integer .
+wattslot:minGapHours a owl:DatatypeProperty ;
+	rdfs:domain wattslot:WaterHeaterSettings ;
+	rdfs:label "minimum gap between two heatings (h)"@en , "écart minimal entre deux chauffes (h)"@fr ;
+	rdfs:range xsd:integer .
 wattslot:minimumHours a owl:ObjectProperty ;
 	rdfs:domain wattslot:RuntimeSettings ;
 	rdfs:label "heures minimales par saison"@fr , "minimum hours per season"@en .

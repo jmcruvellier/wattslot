@@ -1438,6 +1438,11 @@
       "HeatPumpWaterHeater": "Heat pump"
     },
     "type_hint": "Heat pump: it takes heat from the air; it heats for longer when the air is cold.",
+    "gap": "Gap between two heatings",
+    "gap_none": "none",
+    "gap_min": "at least",
+    "gap_hours": "Minimum gap (hours)",
+    "gap_hint": "After a heating, the next one does not start before this gap, even at a cheaper hour: no second heating of a tank that is still hot.",
     "air": "Air drawn from",
     "airs": {
       "OutdoorAir": "Outdoors",

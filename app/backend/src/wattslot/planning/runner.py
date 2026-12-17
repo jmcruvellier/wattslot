@@ -46,6 +46,7 @@ from wattslot.planning import (
     declared,
     forecast_quality,
     full_charge,
+    heater_gap,
     open_meteo,
     overnight,
     past,
@@ -748,7 +749,15 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         now,
         open_meteo.fetch,
     )
-    data = replace(data, heater_scales=scales, heater_duration_scales=durations)
+    # Écart minimal d'un chauffe-eau après son dernier cycle de la veille (17/12/2026).
+    gaps = heater_gap.min_gaps(ctx.model, ctx.configuration)
+    data = replace(
+        data,
+        heater_scales=scales,
+        heater_duration_scales=durations,
+        min_gaps=gaps,
+        previous_ends=heater_gap.ends_of_journal(journal, ctx.model, gaps, today, zone),
+    )
     # Départ choisi pour une demande close depuis (faite, annulée, cochée dans HA) : oublié,
     # il ne vaut pas pour la demande suivante du même appareil.
     open_uids = {t.uid for t in (*data.due_tasks, *data.waiting_tasks) if t.uid}
@@ -969,6 +978,8 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             assignments=data.assignments,
             heater_scales=scales,
             heater_duration_scales=durations,
+            min_gaps=data.min_gaps,
+            previous_ends=heater_gap.ends_of_plan(merged_plan),
             chosen_starts=choices.load(ctx.database, tomorrow),
             announced_starts=announced_starts(
                 previous_tomorrow.content

@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
 
-from wattslot.planning import full_charge, overnight
+from wattslot.planning import full_charge, heater_gap, overnight
 from wattslot.planning.engine import (
     Goal,
     ImpossibleDataError,
@@ -82,10 +82,12 @@ def next_day_input(
     chosen: Mapping[str, int] | None = None,
     carried: tuple[CarriedCycle, ...] = (),
     following: DayForecast | None = None,
+    previous_ends: Mapping[str, int] | None = None,
 ) -> PlanningInput:
     """Entrée d'un jour de l'horizon au-delà du premier ; ``chosen`` : départs choisis par
     l'utilisateur pour ce jour ; ``carried`` : fins des cycles de la veille qui débordent ;
-    ``following`` : prévision du jour suivant, pour déborder après minuit."""
+    ``following`` : prévision du jour suivant, pour déborder après minuit ; ``previous_ends`` :
+    fins des derniers cycles de la veille (écart d'un chauffe-eau)."""
     tomorrow = day + timedelta(days=1)
     next_day = (
         overnight.next_day(
@@ -118,6 +120,8 @@ def next_day_input(
         assignments=first.assignments,
         chosen_starts=dict(chosen or {}),
         carried=carried,
+        min_gaps=first.min_gaps,  # écart d'un chauffe-eau après la veille (17/12/2026)
+        previous_ends=dict(previous_ends or {}),
         next_day=next_day,
         runtimes=tuple(replace(r, past={}) for r in first.runtimes),
         needs=tuple(n for n in first.needs if n.daily),
@@ -201,6 +205,7 @@ async def compute_horizon(
             (chosen or {}).get(day),
             overnight.carried_from(horizon.days[-1][1].day),
             await following(day + timedelta(days=1)),
+            heater_gap.ends_of_plan(horizon.days[-1][1].day),
         )
         if programmed is not None and programmed.day == day:
             counted = full_charge.with_programmed(data, programmed)

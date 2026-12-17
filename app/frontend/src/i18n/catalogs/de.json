@@ -1438,6 +1438,11 @@
       "HeatPumpWaterHeater": "Wärmepumpe"
     },
     "type_hint": "Wärmepumpe: Sie nimmt die Wärme aus der Luft; bei kalter Luft heizt sie länger.",
+    "gap": "Abstand zwischen zwei Aufheizungen",
+    "gap_none": "keiner",
+    "gap_min": "mindestens",
+    "gap_hours": "Mindestabstand (Stunden)",
+    "gap_hint": "Nach einer Aufheizung beginnt die nächste nicht vor diesem Abstand, auch nicht zu einer günstigeren Stunde: kein zweites Aufheizen eines noch warmen Speichers.",
     "air": "Angesaugte Luft",
     "airs": {
       "OutdoorAir": "Außen",

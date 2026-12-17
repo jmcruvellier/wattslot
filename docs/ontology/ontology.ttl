@@ -590,6 +590,10 @@ wattslot:meterSumsPhases a owl:DatatypeProperty ;
 	rdfs:domain wattslot:Home ;
 	rdfs:label "le compteur additionne les phases"@fr , "the meter sums the phases"@en ;
 	rdfs:range xsd:boolean .
+wattslot:minGapHours a owl:DatatypeProperty ;
+	rdfs:domain wattslot:WaterHeaterSettings ;
+	rdfs:label "minimum gap between two heatings (h)"@en , "écart minimal entre deux chauffes (h)"@fr ;
+	rdfs:range xsd:integer .
 wattslot:minimumHours a owl:ObjectProperty ;
 	rdfs:domain wattslot:RuntimeSettings ;
 	rdfs:label "heures minimales par saison"@fr , "minimum hours per season"@en .
