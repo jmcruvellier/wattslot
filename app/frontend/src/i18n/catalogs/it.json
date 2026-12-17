@@ -1438,6 +1438,11 @@
       "HeatPumpWaterHeater": "A pompa di calore"
     },
     "type_hint": "A pompa di calore: prende il calore dall'aria; scalda più a lungo quando l'aria è fredda.",
+    "gap": "Intervallo tra due riscaldamenti",
+    "gap_none": "nessuno",
+    "gap_min": "almeno",
+    "gap_hours": "Intervallo minimo (ore)",
+    "gap_hint": "Dopo un riscaldamento, il successivo non parte prima di questo intervallo, nemmeno a un'ora più economica: niente secondo riscaldamento di un serbatoio ancora caldo.",
     "air": "Aria aspirata",
     "airs": {
       "OutdoorAir": "Esterno",

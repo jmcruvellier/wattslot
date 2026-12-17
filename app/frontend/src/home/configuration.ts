@@ -125,6 +125,8 @@ export interface WaterHeaterSettings {
   air: AirSource;
   air_sensor: string | null;
   backup_below: number | null;
+  // Écart minimal, en heures, entre la fin d'une chauffe et le départ de la suivante ; null : aucun.
+  min_gap_hours?: number | null;
 }
 
 export const DEFAULT_WATER_HEATER: WaterHeaterSettings = {
@@ -132,6 +134,7 @@ export const DEFAULT_WATER_HEATER: WaterHeaterSettings = {
   air: "OutdoorAir",
   air_sensor: null,
   backup_below: null,
+  min_gap_hours: null,
 };
 
 export interface PriceBand {

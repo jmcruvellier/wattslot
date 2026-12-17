@@ -658,6 +658,27 @@ def _held(announced_min: int | None, now: datetime | None) -> int | None:
     return None
 
 
+def _spaced(tasks: list[Task], data: PlanningInput) -> list[Task]:
+    """Écart minimal d'un chauffe-eau après son dernier cycle de la veille (débordement compris) :
+    sans lui, un cycle fini à 1h laissait placer celui du jour à 2h, ballon encore chaud
+    (17/12/2026). Un départ déjà fixé ne bouge pas ; l'écart s'arrête où le cycle tient encore
+    dans la journée, pour ne jamais rendre le jour impossible."""
+    ends = dict(data.previous_ends)
+    for carried in data.carried:
+        key = task_key(carried.name)
+        ends[key] = max(ends.get(key, carried.end_min), carried.end_min)
+    spaced = []
+    for task in tasks:
+        key = task_key(task.label)
+        gap = data.min_gaps.get(key)
+        if gap and key in ends and task.chosen_min is None and task.held_min is None:
+            latest = DAY_MIN - math.ceil(task.cycle_min)
+            wanted = min(ends[key] + gap, latest)
+            task = replace(task, earliest_min=max(task.earliest_min, wanted))
+        spaced.append(task)
+    return spaced
+
+
 def _earliest(first_hour: int, now: datetime | None, chosen_min: int | None) -> int:
     """Départ au plus tôt d'une tâche à placer : l'instant du calcul, pas le début de l'heure
     en cours. Un calcul lancé à 11 h 59 plaçait un départ à 11 h 00, passé de 59 minutes ;
@@ -991,6 +1012,7 @@ def from_input(data: PlanningInput, reference: Reference = REFERENCE) -> Problem
         replace(task, earliest_min=max(task.earliest_min, busy.get(task_key(task.label), 0)))
         for task in tasks
     ]
+    tasks = _spaced(tasks, data)
 
     overnight = _overnight(data, tasks, tail, reference)
     if overnight is not None:

@@ -14,6 +14,7 @@ import { DEFAULT_WATER_HEATER, type AirSource, type HeaterType, type WaterHeater
 import type { EntityChoice } from "./types";
 
 const DEFAULT_BACKUP = -5; // °C, proposé quand on choisit un appoint automatique
+const DEFAULT_GAP = 12; // heures, proposé quand on choisit un écart entre deux chauffes
 
 export default function WaterHeaterEditor({
   settings,
@@ -60,6 +61,37 @@ export default function WaterHeaterEditor({
         </select>
       </label>
       <Hint text={t("water_heater.type_hint")} />
+      {/* Écart entre deux chauffes, tous types : un cycle fini à 1h ne laisse plus placer le
+          suivant à 2h, ballon encore chaud (17/12/2026). */}
+      <p>
+        <label>
+          {t("water_heater.gap")}{" "}
+          <select
+            value={current.min_gap_hours ? "min" : "none"}
+            onChange={(event) =>
+              change({ min_gap_hours: event.target.value === "none" ? null : current.min_gap_hours || DEFAULT_GAP })
+            }
+          >
+            <option value="none">{t("water_heater.gap_none")}</option>
+            <option value="min">{t("water_heater.gap_min")}</option>
+          </select>
+        </label>{" "}
+        {!!current.min_gap_hours && (
+          <>
+            <NumberInput
+              aria-label={t("water_heater.gap_hours")}
+              min={1}
+              max={24}
+              step={1}
+              integer
+              value={current.min_gap_hours}
+              onChange={(min_gap_hours) => change({ min_gap_hours })}
+            />{" "}
+            h
+          </>
+        )}
+        <Hint text={t("water_heater.gap_hint")} />
+      </p>
       {heatPump && (
         <>
           <p>

@@ -104,9 +104,28 @@ describe("réglages du chauffe-eau (issue 455)", () => {
       air: "OutdoorAir",
       air_sensor: "sensor.outdoor",
       backup_below: -5,
+      min_gap_hours: null,
     });
     await user.selectOptions(screen.getByLabelText("Appoint électrique"), "none");
     expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ backup_below: null }));
+  });
+
+  it("écart entre deux chauffes, quel que soit le type", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(
+      <I18nProvider>
+        <Harness initial={null} onSave={onSave} />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByLabelText("Écart entre deux chauffes")).toHaveValue("none");
+    expect(screen.queryByLabelText("Écart minimal (heures)")).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Écart entre deux chauffes"), "min");
+    expect(screen.getByLabelText("Écart minimal (heures)")).toHaveValue("12");
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ type: "ResistiveWaterHeater", min_gap_hours: 12 }));
+    await user.selectOptions(screen.getByLabelText("Écart entre deux chauffes"), "none");
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ min_gap_hours: null }));
   });
 
   it("une sonde enregistrée que HA ne propose plus reste affichée", async () => {

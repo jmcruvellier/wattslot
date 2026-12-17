@@ -1438,6 +1438,11 @@
       "HeatPumpWaterHeater": "Aerotérmico"
     },
     "type_hint": "Aerotérmico: una bomba de calor que toma el calor del aire; calienta más tiempo cuando el aire está frío.",
+    "gap": "Intervalo entre dos calentamientos",
+    "gap_none": "ninguno",
+    "gap_min": "al menos",
+    "gap_hours": "Intervalo mínimo (horas)",
+    "gap_hint": "Tras un calentamiento, el siguiente no empieza antes de este intervalo, aunque haya una hora más barata: no se vuelve a calentar un depósito aún caliente.",
     "air": "Aire aspirado",
     "airs": {
       "OutdoorAir": "Exterior",

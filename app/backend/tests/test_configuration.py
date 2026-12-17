@@ -278,6 +278,19 @@ def test_water_heater_settings_are_saved_and_checked(tmp_path: Path) -> None:
     found = configuration.load(graph).of("heater")
     assert found is not None and found.water_heater == WaterHeaterSettings()
 
+    # Écart minimal entre deux chauffes : gardé quel que soit le type (17/12/2026).
+    spaced = Configuration(
+        devices=[
+            DeviceSettings(
+                key="heater",
+                behavior=Behavior.CYCLE,
+                water_heater=WaterHeaterSettings(min_gap_hours=12),
+            )
+        ]
+    )
+    configuration.save(graph, spaced)
+    assert configuration.load(graph) == spaced
+
     misplaced = Configuration(
         devices=[DeviceSettings(key="washer", behavior=Behavior.CYCLE, water_heater=heat_pump)]
     )
