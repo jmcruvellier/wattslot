@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
 
-from wattslot.planning import overnight
+from wattslot.planning import full_charge, overnight
 from wattslot.planning.engine import (
     Goal,
     ImpossibleDataError,
@@ -35,6 +35,7 @@ from wattslot.planning.engine import (
     plan_day,
 )
 from wattslot.planning.forecast_quality import BaselineQuality
+from wattslot.planning.full_charge import FullChargeOption
 from wattslot.planning.inputs import CarriedCycle, PlanningInput, with_battery
 from wattslot.planning.problem import from_input
 from wattslot.planning.recurrence import tasks_of_day
@@ -63,6 +64,9 @@ class Horizon:
     days: list[tuple[PlanningInput, Result]]
     warnings: list[dict[str, Any]] = field(default_factory=list)
     seconds: list[float] = field(default_factory=list)
+    # Jour qui compte l'option de charge complète confirmée : son entrée d'avant l'option, pour
+    # que la courbe gardée monte pendant la charge (``full_charge.spread_grid_charge``).
+    before_programmed: dict[date, PlanningInput] = field(default_factory=dict)
 
 
 def end_soc_kwh(result: Result) -> float | None:
@@ -157,9 +161,12 @@ async def compute_horizon(
     on_no_plan: OnNoPlan | None = None,
     on_impossible: OnImpossible | None = None,
     chosen: Mapping[date, Mapping[str, int]] | None = None,
+    programmed: FullChargeOption | None = None,
 ) -> Horizon:
     """Le premier jour tel quel, puis au plus ``days - 1`` jours calculés à la suite ;
-    ``chosen`` : départs choisis par l'utilisateur, par jour."""
+    ``chosen`` : départs choisis par l'utilisateur, par jour ; ``programmed`` : l'option de
+    charge complète confirmée, comptée le jour où elle tombe (17/12/2026 : de J+2 à J+6, elle
+    n'était comptée nulle part)."""
     horizon = Horizon(days=[(first, first_result)])
     known: dict[date, DayForecast] = {}
 
@@ -195,6 +202,11 @@ async def compute_horizon(
             overnight.carried_from(horizon.days[-1][1].day),
             await following(day + timedelta(days=1)),
         )
+        if programmed is not None and programmed.day == day:
+            counted = full_charge.with_programmed(data, programmed)
+            if counted is not data:
+                horizon.before_programmed[day] = data
+                data = counted
         try:
             # Solveur hors de la boucle : le serveur répond pendant le calcul (``runner.run``).
             result = await asyncio.to_thread(plan_day, from_input(data), objective, False)

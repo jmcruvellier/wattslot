@@ -187,6 +187,47 @@ def test_horizon_days_take_the_starts_chosen_for_them() -> None:
     assert by_day[first.day + timedelta(days=1)].chosen_starts == {}
 
 
+def test_a_confirmed_grid_charge_counts_on_its_horizon_day() -> None:
+    """Une charge réseau confirmée pour un jour de l'horizon : il part plus haut ; son
+    plan gardé la porte, et sa courbe monte pendant la charge au lieu de partir pleine (17/12/2026 :
+    de J+2 à J+6, l'option confirmée n'était comptée nulle part)."""
+    from wattslot.planning.full_charge import FullChargeOption
+    from wattslot.planning.runner import PROGRAMMED_KEY, horizon_state
+
+    first_state, _ = load(state_named("tomorrow_laundry"))
+    first = from_v1(first_state)
+    rng = random.Random(0)
+    available = {first.day + timedelta(days=k): forecast(rng) for k in range(1, 3)}
+    later = first.day + timedelta(days=1)  # le premier jour de l'horizon après « demain »
+
+    async def forecast_of(day: date) -> DayForecast:
+        surplus = available[day]
+        return DayForecast(surplus["net_horaire_signe"], surplus["production_solaire_horaire"])
+
+    energy = 1.0
+    option = FullChargeOption(kind="grid", day=later, from_hour=2, to_hour=4, energy_kwh=energy)
+    first_result = plan_day(from_input(first))
+    plain = asyncio.run(compute_horizon(first, first_result, forecast_of, days=3))
+    found = asyncio.run(
+        compute_horizon(first, first_result, forecast_of, days=3, programmed=option)
+    )
+
+    assert list(found.before_programmed) == [later]
+    before = found.before_programmed[later]
+    data, result = found.days[1]
+    assert data.battery.stored_kwh == pytest.approx(
+        before.battery.stored_kwh + energy * 0.95, abs=0.1
+    )
+    assert before.battery.stored_kwh == plain.days[1][0].battery.stored_kwh
+    state = horizon_state(data, result, option, before)
+    assert state[PROGRAMMED_KEY]["day"] == later.isoformat()
+    battery = next(item for item in state["planning"] if item.get("equipement") == "Batterie")
+    assert battery["soc_initial_kwh"] == pytest.approx(before.battery.stored_kwh, abs=1e-3)
+    # Les autres jours : rien de gardé ni de changé.
+    other = horizon_state(*found.days[2], option, None)
+    assert PROGRAMMED_KEY not in other
+
+
 def test_horizon_stops_at_the_day_without_plan_and_hands_it_over(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
