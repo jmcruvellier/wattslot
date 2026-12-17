@@ -370,7 +370,7 @@
       "proposed_tip": "Suggested: {range} · {cost}",
       "proposed_full": "full around {time}",
       "programmed_tip": "Scheduled: {range} · script run at {start}, then at {end}",
-      "by_hand_tip": "Set: {range} · counted in the plan"
+      "by_hand_tip": "Confirmed: {range} · counted in the plan"
     },
     "indicators": {
       "title": "Plan indicators",
@@ -548,10 +548,10 @@
       "day_note_programmed": "Scheduled: {range}, applied by the battery script.",
       "day_by_hand_grid": "Grid charge confirmed until {to}",
       "day_by_hand_hold": "No discharge confirmed until {to}",
-      "day_by_hand_detail": "set by hand",
-      "week_by_hand": "set: {range}",
-      "day_by_hand": "set",
-      "day_note_by_hand": "Set: {range}, counted in the plan.",
+      "day_by_hand_detail": "confirmed",
+      "week_by_hand": "confirmed: {range}",
+      "day_by_hand": "confirmed",
+      "day_note_by_hand": "Confirmed: {range}, counted in the plan.",
       "panel": {
         "proposed": "proposed",
         "confirmed": "confirmed",
@@ -1986,8 +1986,8 @@
       "hold_today": "Today: {range}",
       "full_at_today": "full around {time}",
       "grid_next": "Next night: {range}",
-      "set_done": "It's set",
-      "by_hand": "Set: {range}",
+      "set_done": "Confirm",
+      "by_hand": "Confirmed: {range}",
       "counted": "counted in the plan"
     }
   },
