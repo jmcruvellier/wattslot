@@ -412,6 +412,20 @@ def programmed_extra(option: FullChargeOption | None, day: date) -> dict[str, An
     return {PROGRAMMED_KEY: option.model_dump(mode="json")}
 
 
+def horizon_state(
+    data: PlanningInput,
+    result: Result,
+    programmed: FullChargeOption | None,
+    before: PlanningInput | None,
+) -> dict[str, Any]:
+    """Plan gardé d'un jour de l'horizon ; le jour de l'option confirmée, avec elle (gardée
+    pour la courbe du SoC) et une courbe qui monte pendant la charge, comme demain."""
+    state = plan_state(data, result, programmed_extra(programmed, data.day))
+    if programmed is not None and before is not None:
+        state = full_charge.spread_grid_charge(state, before, data, programmed)
+    return state
+
+
 def programmed_option(database: sqlite3.Connection) -> FullChargeOption | None:
     """Option de charge complète programmée (issue 462, lot 5), en attente ou en cours : le
     script la fera appliquer, le calcul la compte comme réglée."""
@@ -1024,8 +1038,12 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             chosen=choices.load_days(
                 ctx.database, (tomorrow + timedelta(days=k) for k in range(1, HORIZON_DAYS))
             ),
+            programmed=programmed,
         )
-        days = [plan_state(d, r) for d, r in horizon.days[1:]]
+        days = [
+            horizon_state(d, r, programmed, horizon.before_programmed.get(d.day))
+            for d, r in horizon.days[1:]
+        ]
         advice = await full_charge_advice(data, result, horizon.days, today, objective)
         store.save(
             "horizon",
