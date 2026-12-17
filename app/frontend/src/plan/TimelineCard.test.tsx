@@ -830,6 +830,28 @@ describe("frise des équipements", () => {
     expect(screen.queryByRole("button", { name: /^Proposé/ })).toBeNull();
   });
 
+  it("au clic sur l'heure d'une charge confirmée, la donne comme prévue (17/12/2026)", async () => {
+    const user = userEvent.setup();
+    const battery = { device: "Batterie", kind: "battery", planned: [], actual: [] } as unknown as Timeline["rows"][number];
+    render(
+      <I18nProvider>
+        <TimelineCard
+          timeline={{ ...TODAY.timeline, rows: [battery] }}
+          readingHour={null}
+          day="2026-10-18"
+          programmed={{ kind: "grid", day: "2026-10-18", from_hour: 4, to_hour: 6, cost_eur: 0, max_percent: 100, energy_kwh: 3 }}
+          byHand
+        />
+      </I18nProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: /^Réglée : charge réseau de 4h à 6h/ }));
+    const status = screen.getByRole("status");
+    // « Rien de prévu ni de mesuré » disait l'heure vide alors que le plan compte la charge.
+    expect(status).not.toHaveTextContent("Rien de prévu");
+    expect(status).toHaveTextContent("Batterie charge 4h → 6h 3,00");
+  });
+
   it("ne retire la décharge que sur les heures de la plage sans décharge proposée", () => {
     const battery = {
       device: "Batterie",

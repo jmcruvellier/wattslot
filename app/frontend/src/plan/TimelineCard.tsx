@@ -276,7 +276,15 @@ export default function TimelineCard({
       const names = cycleNames(lane.row, timeline.statuses ?? []);
       const add = (bar: Bar, actual: boolean) => {
         if (!(bar.start_hour < at + 1 && bar.end_hour > at)) return;
-        const what = bar.action ? t(`plan.timeline.${bar.action}`) : bar.mode ? t("plan.timeline.mode", { mode: bar.mode }) : null;
+        // Plage sans décharge confirmée : pas de sens de la batterie, elle se dit comme sur son bloc.
+        const what =
+          bar.proposed === "hold"
+            ? t("plan.timeline.proposed_hold")
+            : bar.action
+              ? t(`plan.timeline.${bar.action}`)
+              : bar.mode
+                ? t("plan.timeline.mode", { mode: bar.mode })
+                : null;
         const name = names.get(bar) ?? lane.label;
         const key = `${lane.key}|${name}|${what ?? ""}`;
         const line = found.get(key) ?? { key, name, device: lane.row.device, what, cycle: lane.row.kind === "cycle" };
@@ -284,8 +292,10 @@ export default function TimelineCard({
         else line.planned ??= bar;
         found.set(key, line);
       };
-      // Une option proposée n'est pas du prévu : elle reste dans son infobulle.
-      lane.planned.filter((bar) => !bar.proposed).forEach((bar) => add(bar, false));
+      // Une option proposée n'est pas du prévu : elle reste dans son infobulle. Confirmée, le plan
+      // la compte : elle est du prévu, et l'heure de la charge ne dit plus « rien de prévu »
+      // (constaté le 17/12/2026).
+      lane.planned.filter((bar) => !bar.proposed || bar.programmed).forEach((bar) => add(bar, false));
       lane.actual.forEach((bar) => add(bar, true));
       // Écart d'énergie d'un bloc prévu de la batterie terminé : le réel du même sens sur ses
       // heures, au-delà du seuil des cycles (16/12/2026 : charge réseau arrêtée plus tôt).
