@@ -88,12 +88,14 @@ def _battery(day: DayPlan, lang: str) -> str:
     if not soc or max(levels) - min(levels) < STILL_KWH:
         return _text(lang, "battery_still") + _why(battery.explanation, lang)
     hour = max(soc, key=lambda h: soc[h])
+    # Niveau de fin d'heure : atteint à la fin de l'heure ``hour``, comme le disent « La
+    # journée » et la carte « SoC max » (« vers 15h » contre 16h ailleurs, 17/12/2026).
     return _text(
         lang,
         "battery",
         start=number(battery.start_kwh or 0.0, lang, 2),
         top=number(soc[hour], lang, 2),
-        hour=hour,
+        hour=hour + 1,
         end=number(battery.end_kwh or 0.0, lang, 2),
     ) + _why(battery.explanation, lang)
 
