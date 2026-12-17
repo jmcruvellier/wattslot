@@ -493,7 +493,10 @@
       "battery_charge_of": "{battery}: laadt",
       "battery_discharge_of": "{battery}: neemt het over",
       "heading": "De dag",
-      "launched": "gestart"
+      "launched": "gestart",
+      "battery_full": "Batterij vol, 100%",
+      "charge_end": "Batterij op {pct}%",
+      "charge_end_detail": "einde van de netlading"
     },
     "discarded": "Onmogelijke meting weggelaten om {hours}: waarschijnlijk een sensoronderbreking.",
     "discarded_link": "Gegevens bekijken",
@@ -543,12 +546,23 @@
       "week_programmed": "gepland: {range}",
       "day_programmed": "gepland",
       "day_note_programmed": "Gepland: {range}, toegepast door het script van de batterij.",
-      "day_by_hand_grid": "Netlading ingesteld tot {to}",
-      "day_by_hand_hold": "Geen ontlading ingesteld tot {to}",
+      "day_by_hand_grid": "Netlading bevestigd tot {to}",
+      "day_by_hand_hold": "Geen ontlading bevestigd tot {to}",
       "day_by_hand_detail": "met de hand ingesteld",
       "week_by_hand": "ingesteld: {range}",
       "day_by_hand": "ingesteld",
-      "day_note_by_hand": "Ingesteld: {range}, meegeteld in het plan."
+      "day_note_by_hand": "Ingesteld: {range}, meegeteld in het plan.",
+      "panel": {
+        "proposed": "voorgesteld",
+        "confirmed": "bevestigd",
+        "programmed": "gepland",
+        "confirm": "Bevestigen",
+        "cancel": "Annuleren",
+        "counted_by_hand": "meegeteld in het plan · in te stellen in de app van de batterij",
+        "counted_script": "meegeteld in het plan · toegepast door het script van de batterij",
+        "full_at": "vol rond {time}",
+        "computing": "Nieuwe berekening…"
+      }
     }
   },
   "sky": {

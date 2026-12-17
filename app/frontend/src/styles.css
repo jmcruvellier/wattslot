@@ -3250,6 +3250,17 @@ button.week-line {
   font-size: 0.85rem;
 }
 
+/* Charge complète de Planning (17/12/2026) : la plage et son état sur la première ligne, ses
+   chiffres dessous, les boutons à droite, comme « Mes demandes ». */
+.plan-full-charge-item > .badge {
+  justify-self: end;
+}
+
+.plan-full-charge-item > .requests-state {
+  grid-column: 1 / -1;
+  text-align: left;
+}
+
 /* « Plus tard » sous Aujourd'hui : les demandes placées un jour suivant, sous un filet. */
 .requests-later {
   margin: 0.75rem 0 0;

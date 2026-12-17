@@ -14,10 +14,11 @@ import { useI18n } from "../i18n/I18nProvider";
 import type { Language } from "../i18n/translate";
 import { minuteOfDay } from "../i18n/homeTime";
 import { BATTERY_DEVICE } from "./batteryLabel";
-import { wholeHour } from "./format";
+import { kwh, wholeHour } from "./format";
 import { rememberTab } from "./planView";
-import type { Bar, FullChargeAdvice, FullChargeOption, Timeline } from "./types";
+import type { Bar, DayView, FullChargeAdvice, FullChargeOption, Timeline } from "./types";
 import Icon from "../ui/Icon";
+import Panel from "../ui/Panel";
 
 /** Jour en long : « mardi 15 ». */
 function longDay(iso: string, language: Language): string {
@@ -283,6 +284,91 @@ export function FullChargeCard({
         )}
       </div>
     </section>
+  );
+}
+
+/** Carte « Charge complète » de Planning (17/12/2026) : l'option proposée pour le jour affiché,
+ * à confirmer (le calcul la compte alors, ce jour-là et les suivants), puis à annuler ; comme
+ * « Mes demandes ». Avec un script de la batterie, confirmer la programme ; sans, elle est notée
+ * à régler dans l'application de la batterie. Un nouveau calcul suit, puis la vue est relue. */
+export function PlanFullChargePanel({ view, onChanged }: { view: DayView; onChanged: () => void }) {
+  const { language, t } = useI18n();
+  const texts = useOptionTexts();
+  const [control, reload] = useControl();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const programmed = view.full_charge_programmed?.day === view.day ? view.full_charge_programmed : null;
+  const options = programmed
+    ? [programmed]
+    : actions(view.full_charge).filter((one) => one.day === view.day && one.from_hour != null && one.to_hour != null);
+  if (options.length === 0) return null;
+  const byHand = view.full_charge_by_hand === true;
+  const act = async (run: () => Promise<unknown>) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await run();
+      await postJson("api/planning/run", {});
+      onChanged();
+    } catch (failure) {
+      const detail = failure instanceof ApiError && typeof failure.detail === "string" ? failure.detail : "failed";
+      setError(t(`today.full_charge.error.${["no_option", "passed", "not_connected"].includes(detail) ? detail : "failed"}`));
+    }
+    setBusy(false);
+    reload();
+  };
+  return (
+    <Panel title={t("plan.full_charge.title")} className="plan-full-charge">
+      <ul className="requests-list">
+        {options.map((option) => {
+          const { range, cost } = texts(option);
+          const state = programmed ? (byHand ? "confirmed" : "programmed") : "proposed";
+          const facts = programmed
+            ? [t(byHand ? "plan.full_charge.panel.counted_by_hand" : "plan.full_charge.panel.counted_script")]
+            : [
+                option.kind === "grid" && option.energy_kwh != null ? `${kwh(option.energy_kwh, 1)} kWh` : null,
+                cost,
+                option.full_hour != null ? t("plan.full_charge.panel.full_at", { time: wholeHour(option.full_hour, language) }) : null,
+              ].filter(Boolean);
+          return (
+            <li key={`${option.kind}-${option.day}`} className="plan-full-charge-item">
+              <span className="requests-name">{range.charAt(0).toUpperCase() + range.slice(1)}</span>
+              <span className={`badge ${state === "proposed" ? "badge-medium" : "badge-ok"}`}>
+                {t(`plan.full_charge.panel.${state}`)}
+              </span>
+              <span className="requests-state">{facts.join(" · ")}</span>
+              <span className="requests-actions">
+                {programmed ? (
+                  <button type="button" disabled={busy} onClick={() => void act(() => deleteRequest("api/battery-control/program"))}>
+                    {t("plan.full_charge.panel.cancel")}
+                  </button>
+                ) : (
+                  control && (
+                    <Button
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(() =>
+                          postJson("api/battery-control/program", {
+                            kind: option.kind,
+                            day: option.day,
+                            ...(control.script ? {} : { manual: true }),
+                          }),
+                        )
+                      }
+                    >
+                      {t("plan.full_charge.panel.confirm")}
+                    </Button>
+                  )
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {busy && <p className="dim">{t("plan.full_charge.panel.computing")}</p>}
+      {error && <p role="alert">{error}</p>}
+    </Panel>
   );
 }
 

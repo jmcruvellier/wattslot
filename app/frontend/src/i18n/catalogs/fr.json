@@ -493,7 +493,10 @@
       "battery_charge_of": "{battery} : charge",
       "battery_discharge_of": "{battery} : prend le relais",
       "heading": "La journée",
-      "launched": "lancé"
+      "launched": "lancé",
+      "battery_full": "Batterie pleine, 100 %",
+      "charge_end": "Batterie à {pct} %",
+      "charge_end_detail": "fin de la charge réseau"
     },
     "discarded": "Mesure impossible écartée à {hours} : sans doute une coupure d'un capteur.",
     "discarded_link": "Voir les données",
@@ -543,12 +546,23 @@
       "week_programmed": "programmé : {range}",
       "day_programmed": "programmée",
       "day_note_programmed": "Programmée : {range}, appliquée par le script de la batterie.",
-      "day_by_hand_grid": "Charge réseau réglée jusqu'à {to}",
-      "day_by_hand_hold": "Pas de décharge réglé jusqu'à {to}",
+      "day_by_hand_grid": "Charge réseau confirmée jusqu'à {to}",
+      "day_by_hand_hold": "Pas de décharge confirmé jusqu'à {to}",
       "day_by_hand_detail": "réglée à la main",
       "week_by_hand": "réglé : {range}",
       "day_by_hand": "réglée",
-      "day_note_by_hand": "Réglée : {range}, comptée dans le plan."
+      "day_note_by_hand": "Réglée : {range}, comptée dans le plan.",
+      "panel": {
+        "proposed": "proposée",
+        "confirmed": "confirmée",
+        "programmed": "programmée",
+        "confirm": "Confirmer",
+        "cancel": "Annuler",
+        "counted_by_hand": "comptée dans le plan · à régler dans l'application de la batterie",
+        "counted_script": "comptée dans le plan · appliquée par le script de la batterie",
+        "full_at": "pleine vers {time}",
+        "computing": "Nouveau calcul…"
+      }
     }
   },
   "sky": {

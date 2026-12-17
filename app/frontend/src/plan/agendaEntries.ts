@@ -38,7 +38,10 @@ export type AgendaEntry =
   | { kind: "proposed"; minute: number; end: number; option: FullChargeOption }
   | { kind: "proposed_full"; minute: number; option: FullChargeOption }
   // Programmée (lot 5) : appliquée par le script ; le plan l'a déjà comptée.
-  | { kind: "programmed"; minute: number; end: number; option: FullChargeOption; byHand: boolean };
+  | { kind: "programmed"; minute: number; end: number; option: FullChargeOption; byHand: boolean }
+  // Fin d'une charge réseau comptée par le plan : le niveau qu'elle laisse (17/12/2026 : sans
+  // lui, « pleine à 15h » ne se comprenait pas).
+  | { kind: "charge_end"; minute: number; percent: number };
 
 const toMinute = (hour: number) => Math.round(hour * 60);
 // Heure mesurée, au pas de cinq minutes : « 8h25 », pas « 8h23 ».
@@ -177,6 +180,10 @@ export function agenda(view: DayView): AgendaEntry[] {
       option: programmed,
       byHand: view.full_charge_by_hand === true,
     });
+    const level = view.hours.find((one) => one.hour === programmed.to_hour! - 1)?.soc_percent;
+    if (programmed.kind === "grid" && level != null) {
+      entries.push({ kind: "charge_end", minute: toMinute(programmed.to_hour), percent: level });
+    }
   }
   // À la même heure : les actions à faire d'abord, puis la batterie dans l'ordre de sa journée
   // (début de charge, maximum, relais du soir).
@@ -192,6 +199,7 @@ const ORDER: Record<AgendaEntry["kind"], number> = {
   proposed: 1,
   proposed_full: 2,
   programmed: 1,
+  charge_end: 1,
 };
 
 /** Explications qu'aucune ligne de l'agenda ne porte (la batterie, un appareil sans créneau). */

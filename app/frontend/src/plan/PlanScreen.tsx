@@ -13,6 +13,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import RequestsSection from "../start/RequestsSection";
 import Agenda from "./Agenda";
 import Banners from "./Banners";
+import { PlanFullChargePanel } from "./fullCharge";
 import { IndicatorsCard } from "./InsightCards";
 import BatteriesCard from "./BatteryList";
 import PhasesCard from "./PhasesCard";
@@ -102,6 +103,8 @@ export default function PlanScreen() {
                 <BatteriesCard view={load.view} />
                 <PhasesCard view={load.view} />
               </div>
+              {/* Charge complète proposée ou confirmée ce jour-là : au-dessus des demandes. */}
+              <PlanFullChargePanel view={load.view} onChanged={reload} />
               {requests}
             </div>
           </div>
