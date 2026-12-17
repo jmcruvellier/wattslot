@@ -66,6 +66,17 @@ def test_a_battery_that_does_not_move_has_no_maximum() -> None:
     assert "maximum prévu" not in text
 
 
+def test_the_maximum_is_said_at_the_end_of_its_hour() -> None:
+    """Le niveau de 15h est celui de la fin de l'heure : atteint vers 16h, comme le disent « La
+    journée » et la carte « SoC max » (17/12/2026 : « vers 15h » contre 16h ailleurs)."""
+    state = copy.deepcopy(output(STATES[0]))
+    battery = next(item for item in state["planning"] if "soc_horaire_kwh" in item)
+    battery["soc_horaire_kwh"] = {hour: 1.0 for hour in battery["soc_horaire_kwh"]}
+    battery["soc_horaire_kwh"][15] = 5.12
+
+    assert "maximum prévu 5,12 kWh vers 16h" in recommendation(state)
+
+
 @pytest.mark.parametrize("lang", ["fr", "en", "de", "es", "it", "nl"])
 def test_the_text_does_not_say_today(lang: str) -> None:
     """Le même texte se lit sous Demain et les jours suivants : « Équipements à lancer
