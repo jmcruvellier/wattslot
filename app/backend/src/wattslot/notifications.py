@@ -277,15 +277,19 @@ def tomorrow_plan_of(tomorrow: dict[str, Any] | None, local: datetime) -> dict[s
 
 
 def full_charge_advice(store: PlanStore) -> FullChargeAdvice | None:
-    """Avis de charge complète gardé avec le plan de l'horizon ; aucun s'il est illisible."""
+    """Avis de charge complète gardé avec le plan de l'horizon, sans les options ignorées dans
+    Planning (``full_charge_dismissed``) ; aucun s'il est illisible."""
+    from wattslot import full_charge_dismissed
+
     horizon = store.load("horizon")
     found = horizon.content.get(ADVICE_KEY) if horizon is not None else None
     if not isinstance(found, dict):
         return None
     try:
-        return FullChargeAdvice.model_validate(found)
+        advice = FullChargeAdvice.model_validate(found)
     except ValueError:
         return None
+    return full_charge_dismissed.filtered(advice, full_charge_dismissed.load(store.database))
 
 
 def already_sent(database: sqlite3.Connection, kind: str, key: str, day: str) -> bool:

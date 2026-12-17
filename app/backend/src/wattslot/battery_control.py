@@ -312,6 +312,22 @@ def program(request: Request, body: ProgramRequest) -> Programmed:
     return programmed
 
 
+class DismissRequest(BaseModel):
+    kind: Literal["grid", "hold"]
+    day: date
+
+
+@router.post("/api/battery-control/dismiss")
+def dismiss(request: Request, body: DismissRequest) -> DismissRequest:
+    """Ignore une option proposée (Planning, 17/12/2026) : elle n'est plus montrée, ni notifiée,
+    ni programmée en mode automatique (``full_charge_dismissed``)."""
+    from wattslot import full_charge_dismissed
+
+    today = datetime.now(request.app.state.raw.zone).date()
+    full_charge_dismissed.dismiss(request.app.state.database, body.kind, body.day, today)
+    return body
+
+
 @router.delete("/api/battery-control/program", status_code=204)
 async def cancel(request: Request) -> None:
     """Annule l'option programmée ; déjà commencée, la fin est lancée tout de suite. 404 s'il

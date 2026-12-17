@@ -32,6 +32,7 @@ function mockApi(script: string | null) {
     if (url === "api/battery-control") return Response.json({ script, programmed: null });
     if (url === "api/battery-control/program") return Response.json({}, { status: 201 });
     if (url === "api/planning/run") return Response.json({});
+    if (url === "api/battery-control/dismiss") return Response.json({});
     return new Response(null, { status: 404 });
   });
 }
@@ -68,6 +69,19 @@ describe("PlanFullChargePanel", () => {
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ kind: "grid", day: TOMORROW.day, manual: true });
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(fetchMock.mock.calls.some(([url]) => String(url) === "api/planning/run")).toBe(true);
+  });
+
+  it("ignorer l'écarte sans nouveau calcul : seul l'avis change", async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockApi(null);
+    const onChanged = renderPanel(PROPOSED);
+
+    await user.click(await screen.findByRole("button", { name: "Ignorer" }));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    const post = fetchMock.mock.calls.find(([url]) => String(url) === "api/battery-control/dismiss");
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ kind: "grid", day: TOMORROW.day });
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === "api/planning/run")).toBe(false);
   });
 
   it("avec un script, confirmer la programme", async () => {

@@ -561,7 +561,8 @@
         "counted_by_hand": "im Plan berücksichtigt · in der App der Batterie einzustellen",
         "counted_script": "im Plan berücksichtigt · vom Skript der Batterie angewendet",
         "full_at": "voll gegen {time}",
-        "computing": "Neue Berechnung…"
+        "computing": "Neue Berechnung…",
+        "dismiss": "Ignorieren"
       }
     }
   },

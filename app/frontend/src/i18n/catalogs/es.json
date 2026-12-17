@@ -561,7 +561,8 @@
         "counted_by_hand": "contada en el plan · a ajustar en la aplicación de la batería",
         "counted_script": "contada en el plan · aplicada por el script de la batería",
         "full_at": "llena hacia las {time}",
-        "computing": "Nuevo cálculo…"
+        "computing": "Nuevo cálculo…",
+        "dismiss": "Ignorar"
       }
     }
   },
