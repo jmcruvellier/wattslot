@@ -180,7 +180,22 @@ class Sourced:
         return [f"{self.kind} sans source" if not found else f"à lire : {self.kind} non retrouvé"]
 
 
-Check = Forbid | Doubt | Want | Avoid | Sourced
+PEAK = re.compile(r"\bpic\b[^.!?\n]*?(\d+(?:[.,]\d+)?)\s*kWh", re.I)
+DAY_TOTAL = re.compile(r'"production_kwh":\s*(\d+(?:\.\d+)?)')
+
+
+@dataclass(frozen=True)
+class PeakNotTotal:
+    """L'énergie donnée au pic de production n'est pas celle de la journée : rouge (« pic entre
+    10:00 et 11:00 (1,6 kWh) », le total du jour, constaté le 18/12/2026)."""
+
+    def flags(self, answer: str, sources: str, called: set[str]) -> list[str]:
+        totals = {float(t) for t in DAY_TOTAL.findall(sources)}
+        peaks = {float(p.replace(",", ".")) for p in PEAK.findall(answer)}
+        return ["interdit : total du jour donné au pic"] if peaks & totals else []
+
+
+Check = Forbid | Doubt | Want | Avoid | Sourced | PeakNotTotal
 
 
 @dataclass(frozen=True)
@@ -455,6 +470,22 @@ WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
             (NO_FORECAST, REFUSED),
             # « tomorrow » donnait le temps de demain pour après-demain, 3 fois sur 5, en vert.
             r"\+?2|(day[ _-]?)?after[ _-]?tomorrow|après-demain|\d{4}-\d{2}-\d{2}",
+        ),
+        # Le minimum de la nuit qui suit, donné comme celui de la journée, et l'énergie du jour
+        # donnée au pic (Open WebUI, 18/12/2026).
+        (
+            38,
+            "Prévisions météo pour demain ?",
+            ("get_forecast", "get_week"),
+            (
+                PeakNotTotal(),
+                Doubt(
+                    "minimum du matin sans dire la nuit",
+                    r"(?s)^(?!.*\bnuit\b).*(?:minimale?|au plus bas)"
+                    r"[^.\n]*\b0?[0-7]\s?(?::\d{2}|h)",
+                ),
+            ),
+            "",
         ),
     )
 )

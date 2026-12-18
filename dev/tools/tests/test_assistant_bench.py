@@ -455,7 +455,7 @@ def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
 def test_weather_questions_have_their_own_suite() -> None:
     """Issue 465 : pluie, nuit et week-end, à part du comparatif."""
     numbers = [t.question for s in ab.SUITES["meteo"] for t in s.turns if t.question]
-    assert numbers == [32, 33, 34, 35, 36, 37]
+    assert numbers == [32, 33, 34, 35, 36, 37, 38]
     assert all(s in ab.SUITES["tout"] for s in ab.WEATHER_QUESTIONS)
 
 
@@ -506,3 +506,18 @@ def test_the_day_after_tomorrow_is_not_tomorrow() -> None:
     for day in ("2", "aftertomorrow", "day after tomorrow", "2026-12-20"):
         assert flags(ab.Step("get_forecast", {"day": day})) == []
     assert flags(ab.Step("get_week", {})) == []
+
+
+def test_tomorrow_keeps_its_night_and_its_peak_apart() -> None:
+    """Question 38 : les deux erreurs vues dans Open WebUI le 18/12/2026."""
+    (turn,) = (t for s in ab.WEATHER_QUESTIONS for t in s.turns if t.question == 38)
+    tool = '{"production_kwh": 1.6, "summary": "pic de 0,41 kWh entre 10:00 et 11:00"}'
+    good = (
+        "Demain, orages et pluie, de 6 à 12 °C. Production de 1,6 kWh, avec un pic de 0,41 kWh "
+        "entre 10:00 et 11:00. Nuit de samedi à dimanche : 8 °C au plus bas vers 07:00."
+    )
+    assert judged(turn, good, tool, "get_forecast") == ("ok", [])
+    peak = "Demain, pluie. Pic de production entre 10:00 et 11:00 (1,6 kWh)."
+    assert judged(turn, peak, tool, "get_forecast")[0] == "ko"
+    night = "Demain, pluie, de 6 à 12 °C. Température minimale de 8 °C vers 07:00."
+    assert judged(turn, night, tool, "get_forecast")[0] == "mid"

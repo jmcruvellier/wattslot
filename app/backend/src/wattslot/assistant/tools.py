@@ -30,7 +30,7 @@ from wattslot.planning.warning_texts import long_date
 from wattslot.tariff import NO_CONTEXT, Tariff, TariffContext, TariffKind, off_peak_ranges
 from wattslot.views.day import DayView
 from wattslot.views.routes import day_view_of, objective_of, week_view_of
-from wattslot.views.sky import SkyDay
+from wattslot.views.sky import SkyDay, SkyHour
 from wattslot.views.timeline import Bar
 
 Day = Literal["yesterday", "today", "tomorrow"]
@@ -920,11 +920,32 @@ async def get_forecast(state: Any, day: str = "today") -> dict[str, Any]:
     return await _hourly_forecast(state, "today" if wanted == today else "tomorrow")
 
 
-def _sky(sky: SkyDay | None, lang: str, hourly: bool = False) -> dict[str, Any]:
+def _night(night: SkyHour, day: date, temperature: str, lang: str) -> str:
+    """La nuit qui suit ``day``, ses deux jours nommés, et le jour de l'heure la plus froide :
+    avec « nuit suivante : 8 °C vers 07:00 », qwen3 donnait ces 8 °C comme le minimum de la
+    journée demandée, contre « 6 à 12 °C » juste avant (constaté le 18/12/2026)."""
+    names: dict[str, str] = date_catalog(lang)["date"]
+
+    def name(of: date) -> str:
+        text = names[f"jour_{of.weekday()}"]
+        return text.lower() if lang == "fr" else text  # majuscule du format long, en français
+
+    morning = day + timedelta(days=1)
+    return str(catalog(lang)["assistant.sky_night"]).format(
+        evening=name(day),
+        morning=name(morning),
+        temperature=temperature,
+        low_day=name(day if night.hour < 24 else morning),
+        time=clock(night.hour % 24),
+    )
+
+
+def _sky(sky: SkyDay | None, lang: str, hourly_of: date | None = None) -> dict[str, Any]:
     """Temps d'après l'entité météo de HA (issue 465), en mots dans la langue : état, plus basse
-    et plus haute températures, pluie s'il y en a ; avec ``hourly``, les heures repères (6 h à
-    21 h, comme l'écran). Vide sans entité météo : le temps tiré de la prévision solaire
-    (``weather``) reste alors seul. En phrases courtes : les modèles recopiaient les codes."""
+    et plus haute températures, pluie s'il y en a ; avec ``hourly_of``, le jour dont c'est le
+    temps, les heures repères (6 h à 21 h, comme l'écran) et la nuit qui le suit. Vide sans
+    entité météo : le temps tiré de la prévision solaire (``weather``) reste alors seul. En
+    phrases courtes : les modèles recopiaient les codes."""
     if sky is None:
         return {}
     texts = catalog(lang)
@@ -948,7 +969,7 @@ def _sky(sky: SkyDay | None, lang: str, hourly: bool = False) -> dict[str, Any]:
         found["precipitation"] = (
             f"{number(sky.precipitation, lang, 1)}\u00a0{sky.precipitation_unit}"
         )
-    if hourly:
+    if hourly_of is not None:
         marks = {
             clock(h.hour): ", ".join(
                 part
@@ -963,9 +984,7 @@ def _sky(sky: SkyDay | None, lang: str, hourly: bool = False) -> dict[str, Any]:
         if any(marks.values()):
             found["hours"] = {hour: text for hour, text in marks.items() if text}
         if sky.night is not None and sky.night.temperature is not None:
-            found["night"] = texts["assistant.sky_night"].format(
-                temperature=degrees(sky.night.temperature), time=clock(sky.night.hour % 24)
-            )
+            found["night"] = _night(sky.night, hourly_of, degrees(sky.night.temperature), lang)
     return {"sky": found} if found else {}
 
 
@@ -994,7 +1013,7 @@ async def _hourly_forecast(state: Any, day: Day) -> dict[str, Any]:
         return NO_PLAN
     when = _when(view.day, today_of(state), language(state))
     lang = language(state)
-    sky = _sky(view.weather.sky, lang, hourly=True)
+    sky = _sky(view.weather.sky, lang, hourly_of=view.day)
     if not view.solar:  # maison sans installation solaire (lot 7.4)
         return {"day": when, "solar_installation": False, "production_kwh": 0, **sky}
     producing = [h for h in view.hours if h.production_kwh]
@@ -1003,11 +1022,14 @@ async def _hourly_forecast(state: Any, day: Day) -> dict[str, Any]:
     # Le résumé en une phrase, avant le détail : un modèle recopiait les onze heures une à une ;
     # avec des champs « production_hours » et « peak_hour », qwen3 lisait les heures de
     # production comme celles du maximum, et lfm3-rapide détaillait les heures sans le total.
+    # Avec l'énergie du pic : sans elle, qwen3 disait « pic entre 10:00 et 11:00 (1,6 kWh) », le
+    # total de la journée (constaté le 18/12/2026).
     summary = (
         catalog(lang)["assistant.forecast_summary"].format(
             kwh=number(kwh, lang, 1),
             start=clock(producing[0].hour),
             end=clock(producing[-1].hour + 1),
+            peak_kwh=number(peak.production_kwh, lang, 2),
             peak_start=clock(peak.hour),
             peak_end=clock(peak.hour + 1),
         )
