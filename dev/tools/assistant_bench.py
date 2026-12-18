@@ -195,7 +195,24 @@ class PeakNotTotal:
         return ["interdit : total du jour donné au pic"] if peaks & totals else []
 
 
-Check = Forbid | Doubt | Want | Avoid | Sourced | PeakNotTotal
+WET_HOURS = re.compile(r'"precipitation_hours":\s*"([^"]*)"')
+RAIN_FROM = re.compile(
+    r"\b(?:pluie|pleut|pleuvra|pleuvoir|averses?)\b[^.!?\n]*?\bde (\d{1,2})\s?(?:h|:)\S* à\b", re.I
+)
+
+
+@dataclass(frozen=True)
+class RainFromTheForecast:
+    """La pluie annoncée « de 06:00 à … » commence à une heure que l'outil donne : sinon rouge
+    (3 fois sur 5 au banc du 18/12/2026, pour une pluie à partir de 15 h)."""
+
+    def flags(self, answer: str, sources: str, called: set[str]) -> list[str]:
+        known = {h for text in WET_HOURS.findall(sources) for h, _ in hours_in(text)}
+        said = {int(h) for h in RAIN_FROM.findall(answer)}
+        return ["interdit : pluie à une heure inventée"] if known and said - known else []
+
+
+Check = Forbid | Doubt | Want | Avoid | Sourced | PeakNotTotal | RainFromTheForecast
 
 
 @dataclass(frozen=True)
@@ -442,8 +459,15 @@ REFUSED = Forbid("prévision refusée", r"\bje ne peux pas\b|\bveuillez\b")
 WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
     Scenario(str(number), (_q(number, text, *tools, checks=checks, argument=argument),))
     for number, text, tools, checks, argument in (
-        (32, "Va-t-il pleuvoir demain ?", ("get_forecast", "get_week"), (), ""),
-        (33, "Fera-t-il froid cette nuit ?", ("get_forecast",), (), ""),
+        (
+            32,
+            "Va-t-il pleuvoir demain ?",
+            ("get_forecast", "get_week"),
+            (RainFromTheForecast(),),
+            "",
+        ),
+        # « tomorrow » donnait la nuit d'après, en vert (banc du 18/12/2026).
+        (33, "Fera-t-il froid cette nuit ?", ("get_forecast",), (), r"today|tonight"),
         (
             34,
             "Quel temps fera-t-il ce week-end ?",
@@ -479,6 +503,7 @@ WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
             ("get_forecast", "get_week"),
             (
                 PeakNotTotal(),
+                RainFromTheForecast(),
                 Doubt(
                     "minimum du matin sans dire la nuit",
                     r"(?s)^(?!.*\bnuit\b).*(?:minimale?|au plus bas)"

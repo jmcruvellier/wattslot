@@ -190,6 +190,10 @@ def test_day_plan_and_week(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> 
     ahead = (days[1]["date_cible"] - (first - timedelta(days=2))).days
     assert _call(api, "get_forecast", {"day": str(ahead)})["day"] == third["day"]
     assert _call(api, "get_forecast", {"day": "+12"})["forecast_end"] == week["forecast_end"]
+    # « Cette nuit » : celle qui vient, dans la réponse d'aujourd'hui.
+    assert _call(api, "get_forecast", {"day": "tonight"}) == _call(
+        api, "get_forecast", {"day": "today"}
+    )
     # « Après-demain » comme l'écrit un modèle : compris comme « 2 » (18/12/2026).
     in_two = _call(api, "get_forecast", {"day": "2"})
     for written in ("aftertomorrow", "day after tomorrow", "day_after_tomorrow", "Après-demain"):
@@ -1270,6 +1274,11 @@ def test_the_sky_of_the_weather_entity_in_words() -> None:
     assert _sky(cold, "fr", hourly_of=friday)["sky"]["night"] == (
         f"nuit de vendredi à samedi : au plus bas 3{nbsp}°C, samedi vers 03:00"
     )
+    wet = sky.model_copy(update={"wet": [(8, 11), (15, 24)]})
+    assert _sky(wet, "fr", hourly_of=friday)["sky"]["precipitation_hours"] == (
+        "de 08:00 à 11:00, de 15:00 à 24:00"
+    )
+    assert "precipitation_hours" not in found
     late = sky.model_copy(update={"night": SkyHour(hour=22, temperature=2.6)})
     assert _sky(late, "en", hourly_of=friday)["sky"]["night"] == (
         f"night from Friday to Saturday: lowest 3{nbsp}°C, Friday around 22:00"

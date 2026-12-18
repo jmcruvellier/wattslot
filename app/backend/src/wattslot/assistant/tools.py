@@ -885,7 +885,9 @@ async def get_forecast(state: Any, day: str = "today") -> dict[str, Any]:
     vois que deux jours » à « dans 10 jours », sans chercher plus loin."""
     lang = language(state)
     today = today_of(state)
-    relative = {"today": today, "tomorrow": today + timedelta(days=1)}
+    # « tonight » : pour « cette nuit », qwen3 demandait « tomorrow » 3 fois sur 5 et donnait la
+    # nuit d'après (banc du 18/12/2026) ; la nuit qui vient est dans la réponse d'aujourd'hui.
+    relative = {"today": today, "tonight": today, "tomorrow": today + timedelta(days=1)}
     asked = day.strip().lower()
     try:
         if asked.lstrip("+").isdigit():
@@ -899,8 +901,8 @@ async def get_forecast(state: Any, day: str = "today") -> dict[str, Any]:
     except (ValueError, OverflowError):
         return {
             "error": "invalid_date",
-            "hint": "Call again with today, tomorrow, aftertomorrow, a number of days from "
-            "today or YYYY-MM-DD; "
+            "hint": "Call again with today, tonight, tomorrow, aftertomorrow, a number of days "
+            "from today or YYYY-MM-DD; "
             f"today is {today.isoformat()}.",
         }
     if wanted < today:
@@ -970,6 +972,14 @@ def _sky(sky: SkyDay | None, lang: str, hourly_of: date | None = None) -> dict[s
             f"{number(sky.precipitation, lang, 1)}\u00a0{sky.precipitation_unit}"
         )
     if hourly_of is not None:
+        if sky.wet:
+            found["precipitation_hours"] = ", ".join(
+                texts["assistant.sky_wet"].format(
+                    start=clock(start),
+                    end=f"{end:02d}:00",  # « 24:00 » : « 00:00 » se lisait comme un début
+                )
+                for start, end in sky.wet
+            )
         marks = {
             clock(h.hour): ", ".join(
                 part

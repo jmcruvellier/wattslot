@@ -231,6 +231,7 @@
   "problem.none": "Nichts zu melden: Alles funktioniert.",
   "problem.configuration_issue.battery_not_used": "{device}: Batterieeinstellungen an einem Gerät, das keine Batterie ist.",
   "assistant.sky_night": "Nacht von {evening} auf {morning}: am tiefsten {temperature}, {low_day} gegen {time}",
+  "assistant.sky_wet": "von {start} bis {end}",
   "assistant.sky_range": "{min} bis {max} {unit}",
   "assistant.sky.sunny": "sonnig",
   "assistant.sky.clear-night": "klare Nacht",

@@ -231,6 +231,7 @@
   "problem.none": "Nada que señalar: todo funciona.",
   "problem.configuration_issue.battery_not_used": "{device}: ajustes de batería en un equipo que no es una batería.",
   "assistant.sky_night": "noche del {evening} al {morning}: lo más bajo {temperature}, {low_day} hacia las {time}",
+  "assistant.sky_wet": "de {start} a {end}",
   "assistant.sky_range": "{min} a {max} {unit}",
   "assistant.sky.sunny": "soleado",
   "assistant.sky.clear-night": "noche despejada",

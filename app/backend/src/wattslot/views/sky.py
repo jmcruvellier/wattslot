@@ -17,6 +17,8 @@ from wattslot.planning.weather import WeatherForecast, days_from_hours
 
 MARK_HOURS = (6, 9, 12, 15, 18, 21)  # bande de la tuile « Soleil prévu »
 NIGHT_HOURS = range(21, 32)  # de 21 h au lendemain 7 h : la nuit qui suit le jour
+# États de HA où il tombe de l'eau, de la neige ou de la grêle.
+WET = frozenset({"rainy", "pouring", "lightning-rainy", "snowy", "snowy-rainy", "hail"})
 
 
 class SkyHour(BaseModel):
@@ -38,6 +40,9 @@ class SkyDay(BaseModel):
     # ne voyait que les heures repères jusqu'à 21 h pour « fera-t-il froid cette nuit ? »
     # (18/12/2026).
     night: SkyHour | None = None
+    # Plages de précipitations [début, fin[, en heures de la journée : déduites des six heures
+    # repères, les modèles annonçaient la pluie dès 6 h quand elle commence à 15 h (18/12/2026).
+    wet: list[tuple[int, int]] = []
 
 
 def _hour(forecast: WeatherForecast, moment: datetime, hour: int) -> SkyHour | None:
@@ -46,6 +51,20 @@ def _hour(forecast: WeatherForecast, moment: datetime, hour: int) -> SkyHour | N
     if condition is None and temperature is None:
         return None
     return SkyHour(hour=hour, condition=condition, temperature=temperature)
+
+
+def _wet(forecast: WeatherForecast, start: datetime) -> list[tuple[int, int]]:
+    """Plages de précipitations du jour qui commence à ``start`` ; une heure sans pluie entre
+    deux averses ne les sépare pas."""
+    found: list[tuple[int, int]] = []
+    for hour in range(24):
+        if forecast.condition_at(start + timedelta(hours=hour)) not in WET:
+            continue
+        if found and hour - found[-1][1] <= 1:
+            found[-1] = (found[-1][0], hour + 1)
+        else:
+            found.append((hour, hour + 1))
+    return found
 
 
 def sky_of(
@@ -85,4 +104,5 @@ def sky_of(
         hours=marks,
         now=current,
         night=min(night, key=lambda h: h.temperature or 0.0) if night else None,
+        wet=_wet(forecast, start),
     )
