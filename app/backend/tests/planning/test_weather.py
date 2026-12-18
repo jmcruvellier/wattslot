@@ -217,6 +217,29 @@ def test_the_coldest_hour_of_the_following_night() -> None:
     assert sparse is not None and sparse.night is None
 
 
+def test_the_hours_of_rain_of_a_day() -> None:
+    """Pluie à partir de 15 h : annoncée dès 6 h par un modèle, d'après les heures repères
+    (18/12/2026). Une heure sans pluie ne coupe pas la plage, deux la coupent."""
+
+    def wet(rainy: set[int]) -> list[tuple[int, int]]:
+        points: Points = [
+            {
+                "datetime": f"2026-12-17T{hour:02d}:00:00+01:00",
+                "condition": "rainy" if hour in rainy else "cloudy",
+                "temperature": 8.0,
+            }
+            for hour in range(24)
+        ]
+        forecast = WeatherForecast(entity="weather.x", read_at=NOW, hours=hours_of(points, PARIS))
+        sky = sky_of(forecast, date(2026, 12, 17), PARIS)
+        assert sky is not None
+        return sky.wet
+
+    assert wet(set(range(15, 24))) == [(15, 24)]
+    assert wet({8, 10, 13}) == [(8, 11), (13, 14)]
+    assert wet(set()) == []
+
+
 def test_the_current_hour_is_given_for_today_only() -> None:
     now = datetime(2026, 12, 17, 9, 30, tzinfo=PARIS)
 

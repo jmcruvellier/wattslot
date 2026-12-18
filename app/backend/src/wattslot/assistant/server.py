@@ -98,9 +98,10 @@ def build(state: Callable[[], Any], problems: Callable[[], Awaitable[Sequence[An
         # « aftertomorrow » en toutes lettres : pour « après-demain », qwen3 demandait
         # « tomorrow » 3 fois sur 5 et donnait le temps de demain ; avec « "2": day after
         # tomorrow », il inventait « afternoon », aussi 3 fois sur 5 (bancs du 18/12/2026).
-        """Weather and solar forecast of one day: today, tomorrow, aftertomorrow, YYYY-MM-DD,
-        or days from today ("10": in 10 days). Hour by hour today and tomorrow;
-        says when it ends. Several days or the weekend: get_week."""
+        # « tonight » : même raison, pour « cette nuit » (« tomorrow » 3 fois sur 5).
+        """Weather and solar forecast of one day: today, tonight, tomorrow, aftertomorrow,
+        YYYY-MM-DD, or days from today ("10": in 10 days). Hour by hour today and tomorrow; says
+        when it ends. Several days or the weekend: get_week."""
         return await tools.get_forecast(state(), day)
 
     @server.tool(annotations=READ_ONLY)

@@ -190,6 +190,10 @@ def test_day_plan_and_week(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> 
     ahead = (days[1]["date_cible"] - (first - timedelta(days=2))).days
     assert _call(api, "get_forecast", {"day": str(ahead)})["day"] == third["day"]
     assert _call(api, "get_forecast", {"day": "+12"})["forecast_end"] == week["forecast_end"]
+    # « Cette nuit » : celle qui vient, dans la réponse d'aujourd'hui.
+    assert _call(api, "get_forecast", {"day": "tonight"}) == _call(
+        api, "get_forecast", {"day": "today"}
+    )
     # « Après-demain » comme l'écrit un modèle : compris comme « 2 » (18/12/2026).
     in_two = _call(api, "get_forecast", {"day": "2"})
     for written in ("aftertomorrow", "day after tomorrow", "day_after_tomorrow", "Après-demain"):
@@ -364,8 +368,12 @@ def test_energy_forecast_home_status_and_problems(api: TestClient) -> None:
     first = min(forecast["hourly_kwh"])
     peak = max(forecast["hourly_kwh"], key=forecast["hourly_kwh"].get)
     total = f"{forecast['production_kwh']:.1f}".replace(".", ",")
-    assert forecast["summary"].startswith(f"Production prévue : {total} kWh, de {first} à ")
-    assert f"pic entre {peak} et " in forecast["summary"]
+    assert forecast["summary"].startswith(
+        f"Production prévue : {total} kWh sur la journée, de {first}"
+    )
+    # Le pic avec son énergie : sans elle, un modèle lui donnait celle de la journée.
+    top = f"{forecast['hourly_kwh'][peak]:.2f}".replace(".", ",")
+    assert f"pic de {top} kWh entre {peak} et " in forecast["summary"]
     assert list(forecast)[:2] == ["day", "summary"]
 
     home = _call(api, "get_home")
@@ -1250,7 +1258,8 @@ def test_the_sky_of_the_weather_entity_in_words() -> None:
         precipitation=4.2,
         hours=[SkyHour(hour=6, condition="cloudy", temperature=9.1), SkyHour(hour=15)],
     )
-    found = _sky(sky, "fr", hourly=True)["sky"]
+    friday = date(2026, 12, 18)
+    found = _sky(sky, "fr", hourly_of=friday)["sky"]
     assert found["condition"] == "pluie"
     assert found["temperature"] == "9 à 14 °C"
     nbsp = chr(160)  # espace insécable des nombres et unités
@@ -1262,9 +1271,20 @@ def test_the_sky_of_the_weather_entity_in_words() -> None:
     assert "precipitation" not in _sky(sky.model_copy(update={"precipitation": None}), "fr")["sky"]
     # La nuit qui suit, à l'heure la plus froide (18/12/2026), avec les heures repères seulement.
     cold = sky.model_copy(update={"night": SkyHour(hour=27, temperature=2.6)})
-    assert _sky(cold, "fr", hourly=True)["sky"]["night"] == (
-        f"nuit suivante : au plus bas 3{nbsp}°C vers 03:00"
+    assert _sky(cold, "fr", hourly_of=friday)["sky"]["night"] == (
+        f"nuit de vendredi à samedi : au plus bas 3{nbsp}°C, samedi vers 03:00"
     )
+    wet = sky.model_copy(update={"wet": [(8, 11), (15, 24)]})
+    assert _sky(wet, "fr", hourly_of=friday)["sky"]["precipitation_hours"] == (
+        "de 08:00 à 11:00, de 15:00 à 24:00"
+    )
+    assert "precipitation_hours" not in found
+    late = sky.model_copy(update={"night": SkyHour(hour=22, temperature=2.6)})
+    assert _sky(late, "en", hourly_of=friday)["sky"]["night"] == (
+        f"night from Friday to Saturday: lowest 3{nbsp}°C, Friday around 22:00"
+    )
+    for lang in LANGUAGES:
+        assert "{" not in _sky(cold, lang, hourly_of=friday)["sky"]["night"]
     assert "night" not in _sky(cold, "fr")["sky"]
 
 
