@@ -36,7 +36,7 @@ from wattslot.views.day import LATER_KINDS, DayView, Kind, LaterKind, build_day
 from wattslot.views.display import Context, recalculated_production
 from wattslot.views.now import declared_pending, idle_reason, measure_now, next_action
 from wattslot.views.sky import sky_of
-from wattslot.views.timeline import split_carried
+from wattslot.views.timeline import running_at_midnight, split_carried
 from wattslot.views.week import WeekView, build_week
 
 router = APIRouter()
@@ -297,9 +297,17 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
                 following.get("suite_veille") or [],
                 house_context(state, today.day),
             )
+    previous_day = None
+    if kind == "today":
+        # Cycles en cours à minuit hier : leur départ et leur énergie de la veille.
+        yesterday = PlanStore(state.database).load("yesterday")
+        if yesterday is not None and yesterday.day == plan.day - timedelta(days=1):
+            previous_day = running_at_midnight(
+                _plausible(state, yesterday.content)[0].get("donnees_reelles_cache")
+            )
     language = language_of(lang)
     view = await asyncio.to_thread(
-        build_day, content, kind, context, language, today_estimate, next_day
+        build_day, content, kind, context, language, today_estimate, next_day, previous_day
     )
     view = view.model_copy(update={"discarded_hours": discarded})
     if kind != "today":

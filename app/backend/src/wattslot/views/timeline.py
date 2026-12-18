@@ -38,6 +38,11 @@ class Bar(BaseModel):
     # Fin d'un cycle commencé la veille avant minuit (débordement) : de 0 h à sa fin, rien à
     # lancer. Un cycle qui déborde a, lui, ``end_hour`` au-delà de 24.
     carried: bool = False
+    # Vue Aujourd'hui, barre mesurée de la suite d'un cycle commencé la veille : son départ la
+    # veille (heure d'horloge, « 22h ») et l'énergie du cycle entier, veille comprise. La barre
+    # part de 0 h ; seule l'infobulle dit le cycle entier, comme la vue Hier (17/12/2026).
+    since_hour: float | None = None
+    whole_kwh: float | None = None
     # Barre prévue d'un cycle : son identité (``reference.ident``), le nom de l'équipement ou,
     # à partir de son deuxième cycle de la journée, ce nom et son rang (« Lave-linge #2 »).
     # C'est elle que prennent le départ choisi, « Annuler » et « C'est lancé ».
@@ -120,6 +125,10 @@ class CarriedOver(BaseModel):
     end_min: int  # fin mesurée, minutes depuis minuit
     energy_kwh: float  # énergie mesurée depuis minuit
     running: bool = False
+    # Départ la veille (minutes depuis minuit de la veille) et énergie du cycle entier, si la
+    # vue Hier les a mesurés.
+    since_min: int | None = None
+    whole_kwh: float | None = None
 
 
 class Timeline(BaseModel):
@@ -457,6 +466,45 @@ def split_carried(
     return {**(actual or {}), "equipements_reels_horaire": kept}, removed
 
 
+def running_at_midnight(actual: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
+    """Mesures d'un jour passé : par équipement, l'activité encore en cours à minuit (son départ
+    et son énergie jusqu'à minuit), pour que la vue du lendemain dise le cycle entier."""
+    found: dict[str, Mapping[str, Any]] = {}
+    for name, segments in ((actual or {}).get("equipements_reels_horaire") or {}).items():
+        running = [s for s in segments if s.get("en_cours")]
+        if running:
+            found[name] = running[-1]
+    return found
+
+
+def _joined(
+    row: TimelineRow,
+    suite: Sequence[Mapping[str, Any]],
+    head: Mapping[str, Any],
+    context: Context,
+) -> None:
+    """Barres mesurées de la suite d'un cycle de la veille réunies en une, de 0 h à sa fin, avec
+    le départ de la veille et l'énergie du cycle entier : la vue Aujourd'hui disait « Réel 0h01
+    → 0h10, 0,11 kWh » pour un chauffe-eau lancé la veille à 22h (17/12/2026)."""
+    try:
+        starts = {round(_hours(s["debut_iso"], context), 4) for s in suite}
+        since = round(_hours(head["debut_iso"], context), 4)
+    except (KeyError, TypeError, ValueError):
+        return
+    parts = [bar for bar in row.actual if bar.start_hour in starts]
+    if not parts:
+        return
+    energy = round(sum(bar.energy_kwh for bar in parts), 3)
+    merged = Bar(
+        start_hour=0.0,
+        end_hour=max(bar.end_hour for bar in parts),
+        energy_kwh=energy,
+        since_hour=since,
+        whole_kwh=round((head.get("energie_kwh") or 0) + energy, 3),
+    )
+    row.actual = [merged, *(bar for bar in row.actual if bar.start_hour not in starts)]
+
+
 def completed(
     actual: Mapping[str, Any] | None,
     next_day: Mapping[str, Sequence[Mapping[str, Any]]],
@@ -626,9 +674,11 @@ def build_timeline(
     consumption_kwh: float,
     context: Context,
     next_day: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
+    previous_day: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> Timeline:
     """Frise d'un plan ; ``reference_hour`` : heure du dernier relevé (24 pour Hier) ;
-    ``next_day`` : suite mesurée le lendemain des cycles en cours à minuit (``completed``)."""
+    ``next_day`` : suite mesurée le lendemain des cycles en cours à minuit (``completed``) ;
+    ``previous_day`` (vue Aujourd'hui) : leur départ la veille (``running_at_midnight``)."""
     actual = completed(actual, next_day or {})
     planning = state.get("planning", [])
     measured = dict((actual or {}).get("equipements_reels_horaire") or {})
@@ -780,6 +830,10 @@ def build_timeline(
     if not any_planned:
         empty = "no_surplus" if production_kwh < consumption_kwh else "nothing"
     own_day, suites = split_carried(actual, state.get("suite_veille") or [], context)
+    heads = previous_day or {}
+    for row in rows:
+        if row.device in suites and row.device in heads:
+            _joined(row, suites[row.device], heads[row.device], context)
     found, unplanned, badge = statuses(
         planned_devices(planning, context, asked_times(state)),
         own_day,
@@ -805,15 +859,31 @@ def build_timeline(
         unplanned=unplanned,
         badge=badge,  # type: ignore[arg-type]
         links=links(shown, cycles),
-        carried_over=[_carried_over(name, suite, context) for name, suite in suites.items()],
+        carried_over=[
+            _carried_over(name, suite, context, heads.get(name)) for name, suite in suites.items()
+        ],
     )
 
 
-def _carried_over(name: str, suite: Sequence[Mapping[str, Any]], context: Context) -> CarriedOver:
+def _carried_over(
+    name: str,
+    suite: Sequence[Mapping[str, Any]],
+    context: Context,
+    head: Mapping[str, Any] | None = None,
+) -> CarriedOver:
     last = max(suite, key=lambda s: str(s.get("fin_iso")))
+    energy = round(sum(s.get("energie_kwh") or 0 for s in suite), 3)
+    since = None
+    if head is not None:
+        try:
+            since = _minutes(head["debut_iso"], context)
+        except (KeyError, TypeError, ValueError):
+            head = None
     return CarriedOver(
         device=name,
         end_min=_minutes(last["fin_iso"], context),
-        energy_kwh=round(sum(s.get("energie_kwh") or 0 for s in suite), 3),
+        energy_kwh=energy,
         running=bool(last.get("en_cours")),
+        since_min=since,
+        whole_kwh=round((head.get("energie_kwh") or 0) + energy, 3) if head is not None else None,
     )

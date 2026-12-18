@@ -173,6 +173,14 @@ describe("vue d'un jour", () => {
       "Chauffe-eausuite d'hier, fini à 3h403,22 kWh",
     );
 
+    // Départ de la veille connu (vue Hier gardée) : le cycle entier (17/12/2026).
+    cleanup();
+    const whole = [{ ...carried_over[0], since_min: 1320, whole_kwh: 4.35 }];
+    renderDay({ ...TODAY, timeline: { ...TODAY.timeline, statuses: [], unplanned: [], badge: null, carried_over: whole } });
+    expect(within(screen.getByLabelText("Équipements")).getByText("Chauffe-eau").closest("li")).toHaveTextContent(
+      "Chauffe-eaulancé hier à 22h, fini à 3h404,35 kWh",
+    );
+
     // Seule la suite : la tuile le dit, sans « 0 lancé ».
     cleanup();
     renderDay({

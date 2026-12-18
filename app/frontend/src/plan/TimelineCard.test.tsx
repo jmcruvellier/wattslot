@@ -525,6 +525,29 @@ describe("frise des équipements", () => {
     expect(evening).toHaveClass("tl-pickable");
   });
 
+  it("dit le cycle entier de la suite mesurée d'un cycle de la veille (17/12/2026)", async () => {
+    vi.setSystemTime(new Date("2026-10-17T00:15:00"));
+    const user = userEvent.setup();
+    const heater = {
+      device: "Chauffe-eau",
+      kind: "cycle",
+      planned: [{ start_hour: 0, end_hour: 1.2167, energy_kwh: 0.88, action: null, mode: null, carried: true }],
+      actual: [
+        { start_hour: 0, end_hour: 0.25, energy_kwh: 0.15, action: null, mode: null, since_hour: 22, whole_kwh: 1.3 },
+      ],
+    } as unknown as Timeline["rows"][number];
+    renderTimeline({ ...TODAY.timeline, rows: [heater], statuses: [] }, 0.25);
+
+    // « Réel 0h01 → 0h15, 0,15 kWh » se lisait comme un nouveau cycle.
+    const measured = screen.getByRole("button", { name: "Réel 22h (hier) → 0h15 : Chauffe-eau, 1,30 kWh" });
+    await user.click(measured);
+    const row = within(screen.getByRole("status"))
+      .getAllByRole("row")
+      .find((one) => one.textContent?.includes("Chauffe-eau")) as HTMLElement;
+    expect(row).toHaveTextContent("22h (hier) → 0h15 1,30");
+    expect(document.body).toHaveTextContent("1,3 kWh mesurés");
+  });
+
   it("montre jusqu'à minuit une activité mesurée qui passe minuit (vue Hier)", () => {
     const heater = {
       device: "Chauffe-eau",
