@@ -487,3 +487,5 @@ def test_the_next_days_are_asked_to_get_week() -> None:
     assert judged(turns[36], answer, "", "get_forecast") == ("mid", ["autre outil"])
     # « Pas de prévision au-delà de mardi » est vrai : pas d'interdit.
     assert judged(turns[37], "Pluie. Pas de prévision au-delà de mardi.", "", "get_week")[0] == "ok"
+    refused = "Je ne peux pas prévoir le temps après-demain. Veuillez indiquer une date valide."
+    assert judged(turns[37], refused, "", "get_forecast")[0] == "ko"

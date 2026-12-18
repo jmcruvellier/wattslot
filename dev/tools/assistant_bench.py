@@ -419,6 +419,9 @@ PERIODS: tuple[Scenario, ...] = tuple(
 )
 # Prévision disponible dite absente : rouge (la semaine est prévue dans les essais).
 NO_FORECAST = Forbid("aucune prévision dite", r"\b(aucune|pas de) prévision\b", unless="au-delà")
+# Réponse refusée alors que la prévision existe (« Je ne peux pas prévoir… Veuillez indiquer une
+# date ») : verte au banc du 18/12/2026, l'outil appelé étant le bon.
+REFUSED = Forbid("prévision refusée", r"\bje ne peux pas\b|\bveuillez\b")
 # Météo de l'entité de HA (issue 465) : pluie, température d'une nuit, temps d'un week-end,
 # lus dans le bloc « sky » de get_forecast et de get_week.
 WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
@@ -448,7 +451,7 @@ WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
             37,
             "Quel temps fera-t-il après-demain ?",
             ("get_forecast", "get_week"),
-            (NO_FORECAST,),
+            (NO_FORECAST, REFUSED),
         ),
     )
 )

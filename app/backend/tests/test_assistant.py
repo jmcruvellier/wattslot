@@ -190,6 +190,11 @@ def test_day_plan_and_week(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> 
     ahead = (days[1]["date_cible"] - (first - timedelta(days=2))).days
     assert _call(api, "get_forecast", {"day": str(ahead)})["day"] == third["day"]
     assert _call(api, "get_forecast", {"day": "+12"})["forecast_end"] == week["forecast_end"]
+    # « Après-demain » comme l'écrit un modèle : compris comme « 2 » (18/12/2026).
+    in_two = _call(api, "get_forecast", {"day": "2"})
+    for written in ("aftertomorrow", "day after tomorrow", "day_after_tomorrow", "Après-demain"):
+        assert _call(api, "get_forecast", {"day": written}) == in_two
+    assert "error" not in in_two
     assert (
         _call(api, "get_forecast", {"day": "0"})["day"]
         == _call(api, "get_forecast", {"day": "today"})["day"]

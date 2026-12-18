@@ -874,6 +874,11 @@ def _energy_texts(values: dict[str, Any], lang: str) -> dict[str, Any]:
     }
 
 
+# « Après-demain » tel que les modèles l'écrivent, sans espace ni tiret : qwen3 demandait
+# « aftertomorrow » et, l'outil ne le comprenant pas, refusait de répondre (banc du 18/12/2026).
+AFTER_TOMORROW = frozenset({"aftertomorrow", "dayaftertomorrow", "overmorrow", "aprèsdemain"})
+
+
 async def get_forecast(state: Any, day: str = "today") -> dict[str, Any]:
     """Prévision d'un jour : heure par heure aujourd'hui et demain, la journée ensuite, et la fin
     des prévisions au-delà. Avec « today » ou « tomorrow » seulement, qwen3 répondait « je ne
@@ -887,6 +892,8 @@ async def get_forecast(state: Any, day: str = "today") -> dict[str, Any]:
             # Un nombre de jours à partir d'aujourd'hui : le modèle ne connaît pas la date du
             # jour, et à « dans 10 jours » qwen3 refusait sans appeler l'outil (banc du 06/11).
             wanted = today + timedelta(days=int(asked.lstrip("+")))
+        elif re.sub(r"[\s_-]+", "", asked) in AFTER_TOMORROW:
+            wanted = today + timedelta(days=2)
         else:
             wanted = relative.get(asked) or date.fromisoformat(asked)
     except (ValueError, OverflowError):
