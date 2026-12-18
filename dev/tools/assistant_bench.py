@@ -515,8 +515,9 @@ WEATHER_QUESTIONS: tuple[Scenario, ...] = (
             ),
         )
     ),
-    # La conversation d'Open WebUI du 18/12/2026 : à « et pour demain ? », qwen3 répondait sans
-    # outil, avec le pic de production d'aujourd'hui.
+    # La conversation d'Open WebUI du 18/12/2026 : à « et pour demain ? », qwen3 a répondu sans
+    # outil, avec le pic de production d'aujourd'hui. Vu une fois, sur un hôte saturé ; 10 sur 10
+    # au banc ensuite, avec le même prompt, laissé tel quel.
     Scenario(
         "39",
         (
