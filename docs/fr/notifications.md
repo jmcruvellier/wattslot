@@ -44,7 +44,7 @@ script:
 |---|---|
 | **Recommandation du jour** | Le plan du jour : équipements, batterie, piscine, bilan et avertissements. **Rythme** : seulement quand le plan change (par défaut : ce qu'il y a à faire, comme le départ d'un équipement, une plage de fonctionnement ou un avertissement, pas ses chiffres), à chaque calcul (un plan sans équipement à lancer n'est pas répété tant qu'il ne change pas), ou une fois par jour à partir d'une heure donnée. **Plan de demain la veille au soir** (désactivé par défaut) : le même message pour demain, envoyé une fois le soir à partir d'une heure donnée (21 h par défaut), pour ne pas rater un départ de nuit. Le plan de demain est recalculé toutes les heures jusqu'à minuit : un départ annoncé le soir peut encore bouger un peu |
 | **Planning de la semaine** | Les appareils prévus pour les jours à venir, une ligne par jour (« Samedi 17 Octobre : Lave-linge 11h–13h »). **Jours et heure d'envoi** : un ou plusieurs jours de la semaine, à partir d'une heure donnée (le dimanche à partir de 18h par défaut) |
-| **« Lancez X maintenant »** | Le cycle prévu d'un équipement va démarrer et il n'est pas encore lancé. Envoyée au dernier calcul automatique avant le départ ; à plus de dix minutes, le message dit l'heure au lieu de « maintenant » |
+| **« Lancez X à 14h00 »** | Le cycle prévu d'un équipement va démarrer et il n'est pas encore lancé. Envoyée à la minute, **Prévenir** avant le départ (à l'heure du départ, ou de 5 minutes à 2 heures avant ; 15 minutes par défaut), puis, si vous le choisissez, de nouveau toutes les **Rappeler** minutes jusqu'à l'heure, où part « Lancez X maintenant ». Le rappel est plus court que l'avance. Plus rien une fois l'appareil lancé ou **C'est lancé** touché. Un départ peu après minuit est annoncé la veille au soir |
 | **Écart au plan** | Un cycle prévu n'a pas démarré 30 minutes après son heure, ou la production solaire s'écarte de plus de 25 % de la prévision |
 | **Batterie pleine avant midi** | Le plan prévoit la batterie pleine avant midi : bon moment pour lancer un appareil, le surplus suivant partirait sur le réseau |
 | **Prévision de demain en baisse** | La production prévue pour demain baisse de plus de 30 % par rapport à la prévision la plus haute vue jusque-là |
@@ -53,11 +53,11 @@ script:
 
 **Heures de silence**, sur chaque notification : rien n'est envoyé entre deux heures (la nuit, par exemple).
 
-Une notification envoyée « à partir d'une heure » part avec le premier calcul automatique après cette heure (les calculs ont lieu chaque heure, à la minute choisie dans **Réglages › Calcul et données**). Le planning de la semaine est une prévision : au-delà de deux ou trois jours, il suit une prévision météo encore incertaine, et le plan est recalculé chaque heure. « Lancez X maintenant » et les rappels suivent le plan du moment.
+Une notification envoyée « à partir d'une heure » part avec le premier calcul automatique après cette heure (les calculs ont lieu chaque heure, à la minute choisie dans **Réglages › Calcul et données**). Le planning de la semaine est une prévision : au-delà de deux ou trois jours, il suit une prévision météo encore incertaine, et le plan est recalculé chaque heure. « Lancez X à 14h00 » et les rappels suivent le plan du moment.
 
 ## Rappels
 
-Sur **Aujourd'hui**, sous le prochain appareil à lancer, **Me le rappeler** envoie une notification au début de son créneau. Elle part sur l'appareil de **« Lancez X maintenant »**, ou sur l'appareil commun. Si l'appareil n'est pas lancé et qu'un calcul suivant déplace son créneau, le rappel repart à la nouvelle heure ; il prend fin quand l'appareil est lancé. Un départ déjà annoncé par « Lancez X maintenant » n'est pas répété.
+Sur **Aujourd'hui**, sous le prochain appareil à lancer, **Me le rappeler** envoie une notification au début de son créneau. Elle part sur l'appareil de **« Lancez X à 14h00 »**, ou sur l'appareil commun. Si l'appareil n'est pas lancé et qu'un calcul suivant déplace son créneau, le rappel repart à la nouvelle heure ; il prend fin quand l'appareil est lancé. Un départ déjà annoncé à son heure par « Lancez X à 14h00 » n'est pas répété.
 
 ## Des demandes depuis Home Assistant
 

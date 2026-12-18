@@ -17,6 +17,7 @@ from tests.test_views_day import actual_of, state_of
 from tests.v1_oracle import state_named
 from wattslot import notification_events as events
 from wattslot.notifications import (
+    DeviceNowRule,
     NotificationSettings,
     QuietHours,
     Rule,
@@ -83,6 +84,45 @@ def test_device_now_only_for_a_cycle_starting_within_the_hour() -> None:
     assert [c.key for c in events.device_now(_today(), _local(12, 0), "fr")] == ["Sèche-linge@730"]
     english = events.device_now(_today(), _local(10, 59), "en")[0].message
     assert english.startswith("Start the Lave-linge now: its cycle is planned at 11:00")
+
+
+def test_ahead_marks_from_the_lead_and_the_repeat() -> None:
+    """Avance, puis rappels jusqu'à l'heure, où part « maintenant » (18/12/2026)."""
+    assert events.ahead_marks(15, None) == [15]
+    assert events.ahead_marks(15, 5) == [15, 10, 5, 0]
+    assert events.ahead_marks(30, 20) == [30, 10, 0]
+    assert events.ahead_marks(0, None) == [0]
+
+
+def test_device_ahead_at_each_mark() -> None:
+    marks = events.ahead_marks(15, 5)  # lave-linge prévu à 11 h
+    first = events.device_ahead(_today(), _local(10, 45), "fr", marks)
+    assert [c.key for c in first] == ["Lave-linge@660-15"]
+    assert first[0].message.startswith("Lancez Lave-linge à 11h00, dans 15 min : son cycle")
+    assert [c.key for c in events.device_ahead(_today(), _local(10, 50), "fr", marks)] == [
+        "Lave-linge@660-10"
+    ]
+    # À l'heure : « maintenant », avec la clé des rappels « Me le rappeler » (pas de double).
+    now = events.device_ahead(_today(), _local(11, 0), "fr", marks)
+    assert [c.key for c in now] == ["Lave-linge@660"]
+    assert now[0].message.startswith("Lancez Lave-linge maintenant")
+    # Entre deux marques, ou longtemps après la dernière : rien.
+    assert events.device_ahead(_today(), _local(10, 40), "fr", marks) == []
+    assert events.device_ahead(_today(), _local(10, 47), "fr", marks)[0].key.endswith("-15")
+    assert events.device_ahead(_today(), _local(11, 6), "fr", marks) == []
+    # Déclaré lancé : plus rien.
+    assert events.device_ahead(_today(), _local(10, 45), "fr", marks, {"Lave-linge"}) == []
+
+
+def test_a_start_just_after_midnight_is_announced_the_day_before() -> None:
+    """Plan de demain : un départ à 0 h 05 avec 15 min d'avance s'annonce à 23 h 50."""
+    state = _today()
+    found = events.device_ahead(state, _local(23, 50, day=14), "fr", [15], day_offset_min=-1440)
+    assert found == []  # aucun cycle de ce plan à 0 h 05 : le lave-linge est à 11 h
+    late = events.device_ahead(
+        state, _local(10, 45, day=14), "fr", [15 + 1440], day_offset_min=-1440
+    )
+    assert [c.key for c in late] == ["Lave-linge@660-1455"]
 
 
 def test_device_now_skips_a_device_declared_launched() -> None:
@@ -170,17 +210,15 @@ def _enable(database: sqlite3.Connection, language: str = "fr", **rules: Rule) -
 
 
 def test_each_notification_is_sent_once_per_key_and_day(database: sqlite3.Connection) -> None:
-    _save_plan(database, "today", _today())
-    _enable(database, device_now=Rule(enabled=True))
+    _save_plan(database, "today", _full_at(_today(), 10))
+    # « Lancez X » ne part plus avec le calcul, mais à la minute (``reminders.send_ahead``).
+    _enable(database, device_now=DeviceNowRule(enabled=True), battery_full=Rule(enabled=True))
     client = FakeHA()
-    _run(client, database, _local(10, 1))  # le calcul de 10 h 59 est plus proche du départ
-    assert client.sent == []
-    _run(client, database, _local(10, 59))
-    _run(client, database, _local(10, 59))  # déjà envoyée : pas deux fois
+    _run(client, database, _local(9))
+    _run(client, database, _local(9, 30))  # déjà envoyée : pas deux fois
+    assert [c["service_data"]["title"] for c in client.sent] == ["Batterie pleine avant midi"]
+    _run(client, database, _local(10, 59))  # le lave-linge part à 11 h : pas par le calcul
     assert len(client.sent) == 1
-    assert client.sent[0]["service_data"]["title"] == "À lancer maintenant"
-    _run(client, database, _local(12, 0))  # le sèche-linge, une autre clé
-    assert len(client.sent) == 2
 
 
 def test_disabled_notifications_and_quiet_hours(database: sqlite3.Connection) -> None:
@@ -229,19 +267,20 @@ def test_forecast_drop_compares_calculations(database: sqlite3.Connection) -> No
 
 
 def test_a_failing_notification_does_not_stop_the_others(database: sqlite3.Connection) -> None:
-    _save_plan(database, "today", _full_at(_today(), 10))
-    _enable(database, device_now=Rule(enabled=True), battery_full=Rule(enabled=True))
+    # Relevé de 14 h sans cycle : le lave-linge de 11 h est en retard ; batterie pleine à 10 h.
+    _save_plan(database, "today", _without_cycles(_full_at(_today(), 10)))
+    _enable(database, plan_gap=Rule(enabled=True), battery_full=Rule(enabled=True))
 
     class Flaky(FakeHA):
         async def command(self, command: str, **params: Any) -> None:
-            if params["service_data"]["title"] == "À lancer maintenant":
+            if params["service_data"]["title"] == "Écart au plan":
                 raise RuntimeError("service inconnu")
             await super().command(command, **params)
 
     client = Flaky()
     errors: list[str] = []
-    asyncio.run(dispatch(client, database, _local(10, 59).astimezone(UTC), PARIS, errors))  # type: ignore[arg-type]
-    assert errors == ["notification device_now : RuntimeError: service inconnu"]
+    asyncio.run(dispatch(client, database, _local(9).astimezone(UTC), PARIS, errors))  # type: ignore[arg-type]
+    assert errors == ["notification plan_gap : RuntimeError: service inconnu"]
     assert [c["service_data"]["title"] for c in client.sent] == ["Batterie pleine avant midi"]
 
 

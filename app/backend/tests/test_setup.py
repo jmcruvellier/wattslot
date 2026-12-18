@@ -20,7 +20,7 @@ from wattslot.configuration import Automation, Behavior, Configuration, DeviceSe
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import ConnectionState, HomeAssistantClient, HomeSnapshot
 from wattslot.main import create_app
-from wattslot.notifications import NotificationSettings, Rule
+from wattslot.notifications import DeviceNowRule, NotificationSettings
 from wattslot.planning import open_meteo
 from wattslot.planning.sources import PlanningSettings, save_settings
 from wattslot.planning.store import PlanStore
@@ -184,7 +184,7 @@ def test_the_notification_step_follows_the_notification_settings(tmp_path: Path)
     notifications.save(
         database,
         NotificationSettings(
-            device_now=Rule(enabled=True, service="notify.mobile_app_tablet"),
+            device_now=DeviceNowRule(enabled=True, service="notify.mobile_app_tablet"),
         ),
     )
     assert states(run(Client(), graph, tmp_path))["notification"] == "done"

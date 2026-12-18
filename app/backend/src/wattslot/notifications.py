@@ -37,7 +37,7 @@ from datetime import datetime, time, timedelta
 from typing import Annotated, Any, Literal, get_args
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from wattslot import notification_events as events
 from wattslot.home_assistant import HomeAssistantClient
@@ -64,7 +64,8 @@ Kind = Literal[
     "full_charge",
     "resources",
 ]
-EVENT_KINDS: tuple[Kind, ...] = ("device_now", "plan_gap", "battery_full", "forecast_drop")
+# Après chaque calcul ; « appareil à lancer » part à la minute, avec son avance (``reminders``).
+EVENT_KINDS: tuple[Kind, ...] = ("plan_gap", "battery_full", "forecast_drop")
 FORECAST_KEY = "notifications_forecast_reference"  # plus haute prévision vue pour demain
 Cadence = Literal["every_run", "when_changed", "daily"]
 Weekday = Annotated[int, Field(ge=0, le=6)]  # lundi = 0, comme ``date.weekday()``
@@ -103,6 +104,21 @@ class RecommendationRule(Rule):
     evening_at: time | None = None
 
 
+class DeviceNowRule(Rule):
+    """« Lancez X » (18/12/2026) : annoncé ``lead_min`` minutes avant le départ prévu, par pas
+    de 5, puis tous les ``repeat_min`` jusqu'à l'heure ; à l'heure même avec une avance nulle.
+    Le rappel est plus fréquent que l'avance : sinon, il n'y aurait rien à rappeler."""
+
+    lead_min: int = Field(default=15, ge=0, le=120, multiple_of=5)
+    repeat_min: int | None = Field(default=None, ge=5, le=115, multiple_of=5)
+
+    @model_validator(mode="after")
+    def _repeat_shorter_than_lead(self) -> "DeviceNowRule":
+        if self.repeat_min is not None and self.repeat_min >= self.lead_min:
+            raise ValueError("repeat_min must be shorter than lead_min")
+        return self
+
+
 class WeekRule(Rule):
     weekdays: list[Weekday] = Field(default=[6], min_length=1)  # dimanche par défaut
     at: time = time(18, 0)
@@ -116,7 +132,7 @@ class NotificationSettings(BaseModel):
     service: str | None = Field(default=None, pattern=SERVICE_PATTERN)  # appareil commun
     language: Language = "fr"  # une des six langues (lot 5.7)
     recommendation: RecommendationRule = RecommendationRule()
-    device_now: Rule = Rule()
+    device_now: DeviceNowRule = DeviceNowRule()
     plan_gap: Rule = Rule()
     battery_full: Rule = Rule()
     forecast_drop: Rule = Rule()
@@ -349,8 +365,11 @@ def _next_run(database: sqlite3.Connection, local: datetime) -> int | None:
     return (planning.run_minute - local.minute - 1) % 60 + 1
 
 
-def _quiet(rule: Rule, local: datetime) -> bool:
+def quiet(rule: Rule, local: datetime) -> bool:
     return rule.quiet_hours is not None and rule.quiet_hours.contains(local.time())
+
+
+_quiet = quiet
 
 
 async def dispatch(

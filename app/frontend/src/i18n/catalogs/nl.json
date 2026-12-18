@@ -705,8 +705,8 @@
           "help": "Het dagplan: apparaten, batterij, zwembad, balans en waarschuwingen."
         },
         "device_now": {
-          "title": "„Start X nu”",
-          "help": "Wanneer de geplande cyclus van een apparaat binnen het uur begint en het nog niet gestart is."
+          "title": "„Start X om 14:00”",
+          "help": "Vóór de geplande start van een apparaat dat nog niet is gestart, en desgewenst herinnerd tot het tijdstip."
         },
         "plan_gap": {
           "title": "Afwijking van het plan",
@@ -740,6 +740,16 @@
       "week": {
         "days": "Verzenddagen",
         "at": "Verzendtijd"
+      },
+      "ahead": {
+        "lead": "Melden",
+        "at_start": "op het starttijdstip",
+        "before": "{duration} vooraf",
+        "repeat": "Herinneren",
+        "repeat_help": "vaker dan de voorsprong, tot de start",
+        "never": "nooit",
+        "every": "elke {duration}",
+        "summary_repeat": "herinnering elke {duration}"
       }
     },
     "weather": {

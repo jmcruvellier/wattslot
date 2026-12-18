@@ -705,8 +705,8 @@
           "help": "Der Tagesplan: Geräte, Batterie, Pool, Bilanz und Hinweise."
         },
         "device_now": {
-          "title": "„X jetzt starten“",
-          "help": "Wenn der geplante Zyklus eines Geräts innerhalb der nächsten Stunde beginnt und es noch nicht gestartet ist."
+          "title": "„X um 14:00 starten“",
+          "help": "Vor dem geplanten Start eines noch nicht gestarteten Geräts, dann auf Wunsch bis zur Uhrzeit erinnert."
         },
         "plan_gap": {
           "title": "Abweichung vom Plan",
@@ -740,6 +740,16 @@
       "week": {
         "days": "Sendetage",
         "at": "Sendezeit"
+      },
+      "ahead": {
+        "lead": "Benachrichtigen",
+        "at_start": "zur Startzeit",
+        "before": "{duration} vorher",
+        "repeat": "Erinnern",
+        "repeat_help": "häufiger als der Vorlauf, bis zum Start",
+        "never": "nie",
+        "every": "alle {duration}",
+        "summary_repeat": "Erinnerung alle {duration}"
       }
     },
     "weather": {

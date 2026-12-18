@@ -402,11 +402,43 @@ describe("SettingsScreen", () => {
     renderScreen();
 
     await user.selectOptions(await screen.findByLabelText("Appareil commun"), "notify.mobile_app_phone");
-    const deviceNow = screen.getByRole("group", { name: "« Lancez X maintenant »" });
-    await user.click(within(deviceNow).getByLabelText("« Lancez X maintenant »"));
-    await user.click(screen.getByRole("button", { name: "Envoyer un essai : « Lancez X maintenant »" }));
+    const deviceNow = screen.getByRole("group", { name: "« Lancez X à 14h00 »" });
+    await user.click(within(deviceNow).getByLabelText("« Lancez X à 14h00 »"));
+    await user.click(screen.getByRole("button", { name: "Envoyer un essai : « Lancez X à 14h00 »" }));
 
     expect(await screen.findByText("Essai envoyé : « [Essai] Lancez Lave-linge maintenant. »")).toBeTruthy();
     expect(calls.some((call) => call.url === "api/notifications/device_now/test")).toBe(true);
+  });
+
+  it("règle l'avance de « Lancez X » et un rappel plus fréquent qu'elle (18/12/2026)", async () => {
+    const user = userEvent.setup();
+    mockApi();
+    renderScreen();
+
+    await user.selectOptions(await screen.findByLabelText("Appareil commun"), "notify.mobile_app_phone");
+    const deviceNow = screen.getByRole("group", { name: "« Lancez X à 14h00 »" });
+    await user.click(within(deviceNow).getByLabelText("« Lancez X à 14h00 »"));
+    const lead = screen.getByLabelText("Prévenir") as HTMLSelectElement;
+    expect(lead.value).toBe("15"); // par défaut
+    expect(screen.getByText(/15 min avant · l'appareil commun/)).toBeTruthy();
+
+    await user.selectOptions(lead, "30");
+    const repeat = screen.getByLabelText("Rappeler") as HTMLSelectElement;
+    // Seuls les rappels plus fréquents que l'avance : 5, 10, 15 et 20 min.
+    expect([...repeat.options].map((option) => option.textContent)).toEqual([
+      "jamais",
+      "toutes les 5 min",
+      "toutes les 10 min",
+      "toutes les 15 min",
+      "toutes les 20 min",
+    ]);
+    await user.selectOptions(repeat, "20");
+    expect(screen.getByText(/30 min avant · rappel toutes les 20 min/)).toBeTruthy();
+    // Une avance plus courte que le rappel le retire.
+    await user.selectOptions(lead, "15");
+    expect((screen.getByLabelText("Rappeler") as HTMLSelectElement).value).toBe("");
+    // À l'heure du départ : rien à rappeler.
+    await user.selectOptions(lead, "0");
+    expect(screen.queryByLabelText("Rappeler")).toBeNull();
   });
 });
