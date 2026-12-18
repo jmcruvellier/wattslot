@@ -455,7 +455,7 @@ def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
 def test_weather_questions_have_their_own_suite() -> None:
     """Issue 465 : pluie, nuit et week-end, à part du comparatif."""
     numbers = [t.question for s in ab.SUITES["meteo"] for t in s.turns if t.question]
-    assert numbers == [32, 33, 34, 35, 36, 37, 38]
+    assert numbers == [32, 33, 34, 35, 36, 37, 38, 39]
     assert all(s in ab.SUITES["tout"] for s in ab.WEATHER_QUESTIONS)
 
 
@@ -542,3 +542,20 @@ def test_tonight_is_not_tomorrow() -> None:
         result.steps = [ab.Step("get_forecast", {"day": day})]
         flags = ab.flags_of(result, turn.tools, "fr", turn.checks, "", turn.argument)
         assert ab.verdict_of(flags) == expected
+
+
+def test_a_follow_up_about_tomorrow_calls_the_tool_again() -> None:
+    """Question 39 : répondre de mémoire, ou redemander aujourd'hui, est rouge (18/12/2026)."""
+    (scenario,) = (s for s in ab.WEATHER_QUESTIONS if s.key == "39")
+    turn = scenario.turns[-1]
+    assert [t.question for t in scenario.turns] == [None, None, 39]
+
+    def verdict(*steps: ab.Step) -> str:
+        result = ab.TurnResult("39", 1, "qwen3", 3, turn.question, turn.text)
+        result.answer = "Demain, 2,0 kWh, pic de 0,37 kWh entre 13:00 et 14:00."
+        result.steps = list(steps)
+        return ab.verdict_of(ab.flags_of(result, turn.tools, "fr", turn.checks, "", turn.argument))
+
+    assert verdict() == "ko"
+    assert verdict(ab.Step("get_forecast", {"day": "today"})) == "ko"
+    assert verdict(ab.Step("get_forecast", {"day": "tomorrow"})) == "ok"
