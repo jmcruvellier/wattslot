@@ -899,7 +899,8 @@ async def get_forecast(state: Any, day: str = "today") -> dict[str, Any]:
     except (ValueError, OverflowError):
         return {
             "error": "invalid_date",
-            "hint": "Use today, tomorrow, a number of days from today or YYYY-MM-DD; "
+            "hint": "Call again with today, tomorrow, aftertomorrow, a number of days from "
+            "today or YYYY-MM-DD; "
             f"today is {today.isoformat()}.",
         }
     if wanted < today:
