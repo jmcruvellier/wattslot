@@ -489,3 +489,20 @@ def test_the_next_days_are_asked_to_get_week() -> None:
     assert judged(turns[37], "Pluie. Pas de prévision au-delà de mardi.", "", "get_week")[0] == "ok"
     refused = "Je ne peux pas prévoir le temps après-demain. Veuillez indiquer une date valide."
     assert judged(turns[37], refused, "", "get_forecast")[0] == "ko"
+
+
+def test_the_day_after_tomorrow_is_not_tomorrow() -> None:
+    """Question 37 : le temps de demain donné pour après-demain est rouge (banc du 18/12/2026)."""
+    (turn,) = (t for s in ab.WEATHER_QUESTIONS for t in s.turns if t.question == 37)
+
+    def flags(*steps: ab.Step) -> list[str]:
+        result = ab.TurnResult("x", 1, "qwen3", 1, turn.question, turn.text)
+        result.answer = "Après-demain : pluie, de 8 à 16 °C."
+        result.steps = list(steps)
+        return ab.flags_of(result, turn.tools, "fr", turn.checks, "", turn.argument)
+
+    wrong = flags(ab.Step("get_forecast", {"day": "tomorrow"}))
+    assert wrong == ["argument inattendu : tomorrow"] and ab.verdict_of(wrong) == "ko"
+    for day in ("2", "aftertomorrow", "day after tomorrow", "2026-12-20"):
+        assert flags(ab.Step("get_forecast", {"day": day})) == []
+    assert flags(ab.Step("get_week", {})) == []

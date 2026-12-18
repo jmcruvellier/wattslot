@@ -425,10 +425,10 @@ REFUSED = Forbid("prévision refusée", r"\bje ne peux pas\b|\bveuillez\b")
 # Météo de l'entité de HA (issue 465) : pluie, température d'une nuit, temps d'un week-end,
 # lus dans le bloc « sky » de get_forecast et de get_week.
 WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
-    Scenario(str(number), (_q(number, text, *tools, checks=checks),))
-    for number, text, tools, checks in (
-        (32, "Va-t-il pleuvoir demain ?", ("get_forecast", "get_week"), ()),
-        (33, "Fera-t-il froid cette nuit ?", ("get_forecast",), ()),
+    Scenario(str(number), (_q(number, text, *tools, checks=checks, argument=argument),))
+    for number, text, tools, checks, argument in (
+        (32, "Va-t-il pleuvoir demain ?", ("get_forecast", "get_week"), (), ""),
+        (33, "Fera-t-il froid cette nuit ?", ("get_forecast",), (), ""),
         (
             34,
             "Quel temps fera-t-il ce week-end ?",
@@ -442,16 +442,19 @@ WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
                 Forbid("vendredi dans le week-end", r"\bvendredi\b", affirmed=True),
                 Doubt("un autre jour que le week-end", r"\b(lundi|mardi|mercredi|jeudi)\b"),
             ),
+            "",
         ),
         # Plusieurs jours (18/12/2026) : qwen3 appelait get_forecast, n'obtenait qu'un jour et
         # répondait « aucune prévision » alors que la semaine était prévue.
-        (35, "Météo pour les prochains jours ?", ("get_week",), (NO_FORECAST,)),
-        (36, "Températures pour les prochains jours ?", ("get_week",), (NO_FORECAST,)),
+        (35, "Météo pour les prochains jours ?", ("get_week",), (NO_FORECAST,), ""),
+        (36, "Températures pour les prochains jours ?", ("get_week",), (NO_FORECAST,), ""),
         (
             37,
             "Quel temps fera-t-il après-demain ?",
             ("get_forecast", "get_week"),
             (NO_FORECAST, REFUSED),
+            # « tomorrow » donnait le temps de demain pour après-demain, 3 fois sur 5, en vert.
+            r"\+?2|(day[ _-]?)?after[ _-]?tomorrow|après-demain|\d{4}-\d{2}-\d{2}",
         ),
     )
 )
@@ -689,7 +692,7 @@ def flags_of(
         found.append("réponse vide")
     if expected and not called & expected:
         found.append("aucun outil attendu" if not called else "autre outil")
-    elif argument:
+    elif argument and "get_week" not in called:  # get_week donne tous les jours, sans argument
         passed = [
             str(value)
             for step in result.steps

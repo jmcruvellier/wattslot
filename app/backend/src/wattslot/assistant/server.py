@@ -95,9 +95,11 @@ def build(state: Callable[[], Any], problems: Callable[[], Awaitable[Sequence[An
         # day="10" (3 sur 3), Q5 et Q18 inchangées (banc du 06/11).
         # « Several days or the weekend: get_week » : pour « ce week-end », qwen3 demandait
         # « tomorrow » 3 fois sur 5 et décrivait jeudi (banc du 16/12/2026).
-        """Weather and solar forecast of one day: today, tomorrow, YYYY-MM-DD, or a number of
-        days from today ("10" for in 10 days). Hour by hour today and tomorrow; says when the
-        forecast ends. Several days or the weekend: get_week."""
+        # « 2 » en exemple : pour « après-demain », qwen3 demandait « tomorrow » 3 fois sur 5 et
+        # donnait le temps de demain (banc du 18/12/2026).
+        """Weather and solar forecast of one day: today, tomorrow, YYYY-MM-DD, or days from
+        today ("2": day after tomorrow, "10": in 10 days). Hour by hour today and tomorrow;
+        says when it ends. Several days or the weekend: get_week."""
         return await tools.get_forecast(state(), day)
 
     @server.tool(annotations=READ_ONLY)
