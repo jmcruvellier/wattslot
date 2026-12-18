@@ -705,8 +705,8 @@
           "help": "Il piano del giorno: apparecchi, batteria, piscina, bilancio e avvisi."
         },
         "device_now": {
-          "title": "«Avvii X ora»",
-          "help": "Quando il ciclo previsto di un apparecchio inizia entro l'ora e non è ancora stato avviato."
+          "title": "«Avvii X alle 14:00»",
+          "help": "Prima dell'avvio previsto di un apparecchio non ancora avviato, poi ricordato fino all'ora se lo desidera."
         },
         "plan_gap": {
           "title": "Scostamento dal piano",
@@ -740,6 +740,16 @@
       "week": {
         "days": "Giorni di invio",
         "at": "Orario di invio"
+      },
+      "ahead": {
+        "lead": "Avvisare",
+        "at_start": "all'ora di avvio",
+        "before": "{duration} prima",
+        "repeat": "Ricordare",
+        "repeat_help": "più spesso dell'anticipo, fino all'ora",
+        "never": "mai",
+        "every": "ogni {duration}",
+        "summary_repeat": "promemoria ogni {duration}"
       }
     },
     "weather": {

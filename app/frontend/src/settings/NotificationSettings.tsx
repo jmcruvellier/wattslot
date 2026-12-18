@@ -11,6 +11,7 @@ import { putJson } from "../api";
 import { useHomeFeatures } from "../home/features";
 import { useI18n } from "../i18n/I18nProvider";
 import { LANGUAGE_NAMES, LANGUAGES, type Language } from "../i18n/translate";
+import { duration } from "../plan/format";
 import Icon from "../ui/Icon";
 import { SettingList } from "../ui/SettingRow";
 import Switch from "../ui/Switch";
@@ -63,6 +64,17 @@ export interface WeekRule extends Rule {
   at: string;
 }
 
+// « Lancez X » (18/12/2026) : l'avance avant le départ prévu, puis le rappel jusqu'à l'heure,
+// plus fréquent que l'avance ; absents d'un serveur d'avant.
+export interface DeviceNowRule extends Rule {
+  lead_min?: number;
+  repeat_min?: number | null;
+}
+
+const LEADS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 90, 120];
+const REPEATS = [5, 10, 15, 20, 30, 45, 60, 90];
+const DEFAULT_LEAD = 15;
+
 // Charge complète de la batterie (issue 462) : la veille, à partir de cette heure.
 export interface FullChargeRule extends Rule {
   at: string;
@@ -73,7 +85,7 @@ export interface NotificationSettings {
   language: Language;
   recommendation: RecommendationRule;
   week: WeekRule;
-  device_now: Rule;
+  device_now: DeviceNowRule;
   plan_gap: Rule;
   battery_full: Rule;
   forecast_drop: Rule;
@@ -139,7 +151,7 @@ export default function NotificationSettingsSection({
   choices: Choice[];
   onChange: (settings: NotificationSettings) => void;
 }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const features = useHomeFeatures();
   const [freeService, setFreeService] = useState("");
   const [tests, setTests] = useState<Partial<Record<NotificationKind, Test>>>({});
@@ -193,6 +205,12 @@ export default function NotificationSettingsSection({
     }
     if (kind === "full_charge" && settings.full_charge) {
       parts.push(`${t("settings.notification.cadence.at")} ${hhmm(settings.full_charge.at)}`);
+    }
+    if (kind === "device_now") {
+      const lead = settings.device_now.lead_min ?? DEFAULT_LEAD;
+      const repeat = settings.device_now.repeat_min;
+      parts.push(lead === 0 ? t("settings.notification.ahead.at_start") : t("settings.notification.ahead.before", { duration: duration(lead, language) }));
+      if (repeat) parts.push(t("settings.notification.ahead.summary_repeat", { duration: duration(repeat, language) }));
     }
     const own = rule.service && choices.find((choice) => choice.id === rule.service);
     parts.push(rule.service ? (own ? label(own) : rule.service) : t("settings.notification.common_service"));
@@ -406,6 +424,57 @@ export default function NotificationSettingsSection({
                         />
                       </label>
                     </div>
+                  )}
+                  {kind === "device_now" && (
+                    <>
+                      <div className="ui-setting-row">
+                        <label className="ui-row-label" htmlFor="notify-lead">
+                          {t("settings.notification.ahead.lead")}
+                        </label>
+                        <select
+                          id="notify-lead"
+                          value={settings.device_now.lead_min ?? DEFAULT_LEAD}
+                          onChange={(event) => {
+                            const lead = Number(event.target.value);
+                            const repeat = settings.device_now.repeat_min;
+                            // Le rappel reste plus fréquent que l'avance, sinon il n'y a rien à rappeler.
+                            setRule("device_now", { lead_min: lead, repeat_min: repeat && repeat < lead ? repeat : null });
+                          }}
+                        >
+                          {LEADS.map((lead) => (
+                            <option key={lead} value={lead}>
+                              {lead === 0
+                                ? t("settings.notification.ahead.at_start")
+                                : t("settings.notification.ahead.before", { duration: duration(lead, language) })}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {(settings.device_now.lead_min ?? DEFAULT_LEAD) > 5 && (
+                        <div className="ui-setting-row">
+                          <span>
+                            <label className="ui-row-label" htmlFor="notify-repeat">
+                              {t("settings.notification.ahead.repeat")}
+                            </label>
+                            <span className="ui-row-help">{t("settings.notification.ahead.repeat_help")}</span>
+                          </span>
+                          <select
+                            id="notify-repeat"
+                            value={settings.device_now.repeat_min ?? ""}
+                            onChange={(event) =>
+                              setRule("device_now", { repeat_min: event.target.value ? Number(event.target.value) : null })
+                            }
+                          >
+                            <option value="">{t("settings.notification.ahead.never")}</option>
+                            {REPEATS.filter((repeat) => repeat < (settings.device_now.lead_min ?? DEFAULT_LEAD)).map((repeat) => (
+                              <option key={repeat} value={repeat}>
+                                {t("settings.notification.ahead.every", { duration: duration(repeat, language) })}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </>
                   )}
                   {kind === "full_charge" && settings.full_charge && (
                     <div className="ui-setting-row">

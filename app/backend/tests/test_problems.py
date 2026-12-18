@@ -21,7 +21,7 @@ from wattslot.home_assistant import ConnectionState
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
 from wattslot.ingestion import EntityStatus, IngestionStatus
 from wattslot.main import create_app
-from wattslot.notifications import NotificationSettings, Rule, WeekRule
+from wattslot.notifications import DeviceNowRule, NotificationSettings, Rule, WeekRule
 from wattslot.objective_settings import ObjectiveSettings, Preset
 from wattslot.planning.runner import ImpossibleData, RunReport
 from wattslot.planning.scheduler import SchedulerStatus
@@ -222,7 +222,7 @@ def test_the_report_reads_the_notification_settings() -> None:
     chosen = NotificationSettings(
         service="notify.mobile_app_maison",
         language="en",
-        device_now=Rule(enabled=True),
+        device_now=DeviceNowRule(enabled=True),
         resources=Rule(enabled=True),
         week=WeekRule(enabled=True, service="notify.mobile_app_autre"),
         plan_gap=Rule(enabled=False),
@@ -235,7 +235,8 @@ def test_the_report_reads_the_notification_settings() -> None:
     assert found["notifications"] == ["device_now", "resources", "week"]
     assert "mobile_app" not in json.dumps(found)
     # Rien d'activé avec un service : coupées.
-    silent = NotificationSettings(device_now=Rule(enabled=True))  # ni service commun ni le sien
+    # Ni service commun ni le sien.
+    silent = NotificationSettings(device_now=DeviceNowRule(enabled=True))
     off = report._notifications(old, silent)
     assert off["notification"] is False and off["notifications"] == []
 

@@ -705,8 +705,8 @@
           "help": "El plan del día: aparatos, batería, piscina, balance y avisos."
         },
         "device_now": {
-          "title": "«Ponga X ahora»",
-          "help": "Cuando el ciclo previsto de un aparato empieza en la próxima hora y aún no se ha puesto en marcha."
+          "title": "«Ponga X a las 14:00»",
+          "help": "Antes del inicio previsto de un aparato que aún no se ha puesto, y recordado hasta la hora si lo desea."
         },
         "plan_gap": {
           "title": "Desviación del plan",
@@ -740,6 +740,16 @@
       "week": {
         "days": "Días de envío",
         "at": "Hora de envío"
+      },
+      "ahead": {
+        "lead": "Avisar",
+        "at_start": "a la hora de inicio",
+        "before": "{duration} antes",
+        "repeat": "Recordar",
+        "repeat_help": "más a menudo que la antelación, hasta la hora",
+        "never": "nunca",
+        "every": "cada {duration}",
+        "summary_repeat": "recordatorio cada {duration}"
       }
     },
     "weather": {

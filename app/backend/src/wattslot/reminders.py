@@ -17,7 +17,7 @@ import logging
 import sqlite3
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -145,6 +145,43 @@ async def send_due(
     return sent
 
 
+async def send_ahead(
+    client: HomeAssistantClient, database: sqlite3.Connection, now: datetime, zone: ZoneInfo
+) -> list[str]:
+    """Notification « appareil à lancer » (18/12/2026) : à la minute, l'avance réglée avant le
+    départ prévu, puis ses rappels ; plus après chaque calcul, qui l'envoyait de 1 à 60 minutes
+    avant selon l'heure du calcul. Le plan de demain sert aux départs peu après minuit, annoncés
+    la veille. Renvoie les messages envoyés."""
+    settings = notifications.load(database)
+    rule = settings.device_now
+    service = settings.service_of("device_now")
+    local = now.astimezone(zone)
+    if not rule.enabled or service is None or notifications.quiet(rule, local):
+        return []
+    marks = events.ahead_marks(rule.lead_min, rule.repeat_min)
+    store = PlanStore(database)
+    sent: list[str] = []
+    for kind, offset in (("today", 0), ("tomorrow", -24 * 60)):
+        plan = store.load(kind)
+        if plan is None or plan.day != local.date() - timedelta(minutes=offset):
+            continue
+        said = declared.load(database, plan.day)
+        found = await asyncio.to_thread(
+            events.device_ahead, plan.content, local, settings.language, marks, said, offset
+        )
+        for candidate in found:
+            if notifications.already_sent(database, "device_now", candidate.key, candidate.day):
+                continue
+            await notifications.send(
+                client, service, "device_now", candidate.message, settings.language
+            )
+            notifications.record(
+                database, "device_now", candidate.key, now, candidate.day, candidate.message
+            )
+            sent.append(candidate.message)
+    return sent
+
+
 class ReminderLoop:
     """Toutes les minutes, les rappels arrivés à leur heure, si HA est connecté.
 
@@ -175,7 +212,9 @@ class ReminderLoop:
         while True:
             if self._client.status.state is ConnectionState.CONNECTED:
                 try:
-                    await send_due(self._client, self._database, datetime.now(UTC), self._zone())
+                    now = datetime.now(UTC)
+                    await send_due(self._client, self._database, now, self._zone())
+                    await send_ahead(self._client, self._database, now, self._zone())
                 except Exception:  # nouvel essai à la minute suivante
                     logger.exception("Rappel impossible")
             await asyncio.sleep(INTERVAL_S)

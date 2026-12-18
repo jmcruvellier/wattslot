@@ -705,8 +705,8 @@
           "help": "Today's plan: appliances, battery, pool, balance and warnings."
         },
         "device_now": {
-          "title": "“Start X now”",
-          "help": "When an appliance's planned cycle starts within the hour and it has not been started yet."
+          "title": "“Start X at 14:00”",
+          "help": "Before the planned start of an appliance not started yet, then reminded until the time if you wish."
         },
         "plan_gap": {
           "title": "Off plan",
@@ -740,6 +740,16 @@
       "week": {
         "days": "Sending days",
         "at": "Sending time"
+      },
+      "ahead": {
+        "lead": "Notify",
+        "at_start": "at the start time",
+        "before": "{duration} before",
+        "repeat": "Remind",
+        "repeat_help": "more often than the lead time, until the start",
+        "never": "never",
+        "every": "every {duration}",
+        "summary_repeat": "reminder every {duration}"
       }
     },
     "weather": {

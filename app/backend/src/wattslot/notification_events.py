@@ -20,7 +20,7 @@ Le planning de la semaine (``week``) n'a pas de condition : c'est un texte, une 
 venir de la vue Semaine, envoyé les jours choisis (``notifications``).
 """
 
-from collections.abc import Mapping, Set
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -45,6 +45,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_now.title": "À lancer maintenant",
         "device_now": "Lancez {device} maintenant : son cycle est prévu à {time} ({kwh} kWh).",
         "device_soon": "Lancez {device} à {time} : son cycle est prévu à cette heure ({kwh} kWh).",
+        "device_ahead": (
+            "Lancez {device} à {time}, dans {minutes} min : "
+            "son cycle est prévu à cette heure ({kwh} kWh)."
+        ),
         "plan_gap.title": "Écart au plan",
         "plan_gap.cycle": "{device} n'a pas démarré : son cycle était prévu à {time}.",
         "plan_gap.production": (
@@ -100,6 +104,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_now.title": "Start now",
         "device_now": "Start the {device} now: its cycle is planned at {time} ({kwh} kWh).",
         "device_soon": "Start the {device} at {time}: its cycle is planned then ({kwh} kWh).",
+        "device_ahead": (
+            "Start the {device} at {time}, in {minutes} min: its cycle is planned then ({kwh} kWh)."
+        ),
         "plan_gap.title": "Off plan",
         "plan_gap.cycle": "The {device} has not started: its cycle was planned at {time}.",
         "plan_gap.production": (
@@ -156,6 +163,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_now.title": "Jetzt starten",
         "device_now": "Starten Sie {device} jetzt: Sein Zyklus ist um {time} geplant ({kwh} kWh).",
         "device_soon": "Starten Sie {device} um {time}: Sein Zyklus ist dann geplant ({kwh} kWh).",
+        "device_ahead": (
+            "Starten Sie {device} um {time}, in {minutes} Min.: "
+            "Sein Zyklus ist dann geplant ({kwh} kWh)."
+        ),
         "plan_gap.title": "Abweichung vom Plan",
         "plan_gap.cycle": "{device} hat nicht begonnen: Sein Zyklus war um {time} geplant.",
         "plan_gap.production": (
@@ -212,6 +223,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_now.title": "Nu starten",
         "device_now": "Start {device} nu: de cyclus is gepland om {time} ({kwh} kWh).",
         "device_soon": "Start {device} om {time}: de cyclus is dan gepland ({kwh} kWh).",
+        "device_ahead": (
+            "Start {device} om {time}, over {minutes} min: de cyclus is dan gepland ({kwh} kWh)."
+        ),
         "plan_gap.title": "Afwijking van het plan",
         "plan_gap.cycle": "{device} is niet gestart: de cyclus was gepland om {time}.",
         "plan_gap.production": (
@@ -267,6 +281,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_now.title": "Póngalo ahora",
         "device_now": "Ponga {device} ahora: su ciclo está previsto a las {time} ({kwh} kWh).",
         "device_soon": "Ponga {device} a las {time}: su ciclo está previsto entonces ({kwh} kWh).",
+        "device_ahead": (
+            "Ponga {device} a las {time}, dentro de {minutes} min: "
+            "su ciclo está previsto entonces ({kwh} kWh)."
+        ),
         "plan_gap.title": "Desviación del plan",
         "plan_gap.cycle": "{device} no ha empezado: su ciclo estaba previsto a las {time}.",
         "plan_gap.production": (
@@ -322,6 +340,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_now.title": "Da avviare ora",
         "device_now": "Avvii {device} ora: il suo ciclo è previsto alle {time} ({kwh} kWh).",
         "device_soon": "Avvii {device} alle {time}: il suo ciclo è previsto allora ({kwh} kWh).",
+        "device_ahead": (
+            "Avvii {device} alle {time}, tra {minutes} min: "
+            "il suo ciclo è previsto allora ({kwh} kWh)."
+        ),
         "plan_gap.title": "Scostamento dal piano",
         "plan_gap.cycle": "{device} non è partito: il suo ciclo era previsto alle {time}.",
         "plan_gap.production": (
@@ -498,6 +520,65 @@ def device_now(
         and status.status == "planned"
         and now_min < status.planned_start_min <= now_min + window
     ]
+
+
+def ahead_marks(lead_min: int, repeat_min: int | None) -> list[int]:
+    """Minutes avant le départ où un cycle est annoncé : l'avance, puis tous les ``repeat_min``
+    jusqu'à l'heure, où part « maintenant » ; sans rappel, l'avance seule (18/12/2026)."""
+    if lead_min <= 0:
+        return [0]
+    if not repeat_min:
+        return [lead_min]
+    return [*range(lead_min, 0, -repeat_min), 0]
+
+
+AHEAD_LATE_MIN = 5  # annonce encore envoyée si la boucle l'a manquée de si peu (HA reconnecté)
+
+
+def device_ahead(
+    state: Mapping[str, Any],
+    local: datetime,
+    lang: str,
+    marks: Sequence[int],
+    declared: Set[str] = frozenset(),
+    day_offset_min: int = 0,
+) -> list[Candidate]:
+    """Annonces dues maintenant des cycles à lancer, à chaque marque d'avance (``ahead_marks``).
+    ``day_offset_min`` : minutes de ce jour avant celui du plan (le plan de demain, dont un
+    départ peu après minuit s'annonce la veille : -1440). Un cycle lancé, ou déclaré lancé,
+    n'est plus annoncé. Seule la dernière marque passée part : après une coupure, pas de rafale.
+    À l'heure même, la clé est celle des rappels « Me le rappeler » : pas de double."""
+    view = _today_view(state, local.tzinfo, lang)
+    cycles = {row.device for row in view.timeline.rows if row.kind == "cycle"}
+    now_min = local.hour * 60 + local.minute + day_offset_min
+    found: list[Candidate] = []
+    for status in view.timeline.statuses:
+        if (
+            (status.appliance or status.device) not in cycles
+            or status.device in declared
+            or status.status != "planned"
+        ):
+            continue
+        start = status.planned_start_min
+        passed = [m for m in marks if 0 <= now_min - (start - m) < AHEAD_LATE_MIN]
+        if not passed:
+            continue
+        mark = min(passed)  # la plus proche du départ
+        found.append(
+            Candidate(
+                key=f"{status.device}@{start}" if mark == 0 else f"{status.device}@{start}-{mark}",
+                day=_day(state),
+                message=text(
+                    lang,
+                    "device_now" if mark == 0 else "device_ahead",
+                    device=status.device,
+                    time=clock(start, lang),
+                    minutes=str(start - now_min),
+                    kwh=number(status.planned_kwh, lang, 1),
+                ),
+            )
+        )
+    return found
 
 
 def plan_gap(state: Mapping[str, Any], local: datetime, lang: str) -> list[Candidate]:

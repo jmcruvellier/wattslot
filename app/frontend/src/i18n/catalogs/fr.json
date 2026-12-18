@@ -705,8 +705,8 @@
           "help": "Le plan du jour : équipements, batterie, piscine, bilan et avertissements."
         },
         "device_now": {
-          "title": "« Lancez X maintenant »",
-          "help": "Quand le cycle prévu d'un équipement démarre dans l'heure et qu'il n'est pas encore lancé."
+          "title": "« Lancez X à 14h00 »",
+          "help": "Avant le départ prévu d'un équipement qui n'est pas encore lancé, puis rappelé jusqu'à l'heure si vous le voulez."
         },
         "plan_gap": {
           "title": "Écart au plan",
@@ -740,6 +740,16 @@
       "week": {
         "days": "Jours d'envoi",
         "at": "Heure d'envoi"
+      },
+      "ahead": {
+        "lead": "Prévenir",
+        "at_start": "à l'heure du départ",
+        "before": "{duration} avant",
+        "repeat": "Rappeler",
+        "repeat_help": "plus souvent que l'avance, jusqu'à l'heure",
+        "never": "jamais",
+        "every": "toutes les {duration}",
+        "summary_repeat": "rappel toutes les {duration}"
       }
     },
     "weather": {

@@ -44,7 +44,7 @@ script:
 |---|---|
 | **Today's recommendation** | Today's plan: appliances, battery, pool, balance and warnings. **Frequency**: only when the plan changes (by default: what there is to do, such as an appliance's start, a running period or a warning, not its figures), after each run (a plan with no appliance to start is not repeated until it changes), or once a day from a given hour. **Tomorrow's plan the evening before** (off by default): the same message for tomorrow, sent once in the evening from a given hour (9 pm by default), so that a night start is not missed. Tomorrow's plan is recalculated every hour until midnight: a start announced in the evening can still move a little |
 | **This week's plan** | The appliances planned for the coming days, one line per day ("Saturday, October 17: Washing machine 11 AM–1 PM"). **Sending days and hour**: one or more days of the week, from a given hour (Sunday from 6 pm by default) |
-| **“Start X now”** | An appliance's planned cycle is about to start and it has not been started yet. Sent with the last automatic run before the start; more than ten minutes ahead, the message gives the time instead of “now” |
+| **“Start X at 14:00”** | An appliance's planned cycle is about to start and it has not been started yet. Sent at the minute, **Notify** ahead of the start (at the start time, or 5 minutes to 2 hours before; 15 minutes by default), then, if you choose it, again every **Remind** minutes until the start time, where “Start X now” is sent. The reminder is shorter than the lead time. Nothing more once the appliance is started or **It's started** is tapped. A start just after midnight is announced the evening before |
 | **Off plan** | A planned cycle has not started 30 minutes after its time, or solar production is more than 25 % away from the forecast |
 | **Battery full before noon** | The plan expects a full battery before noon: a good time to start an appliance, as the next surplus would go to the grid |
 | **Tomorrow's forecast drops** | Tomorrow's planned production drops by more than 30 % against the highest forecast seen so far |
@@ -53,11 +53,11 @@ script:
 
 **Quiet hours**, on each notification: nothing is sent between two hours (the night, for instance).
 
-Notifications sent "from a given hour" leave with the first automatic run after that hour (runs take place every hour, at the minute set in **Settings › Calculation and data**). This week's plan is a forecast: beyond two or three days it follows a still uncertain weather forecast, and the plan is recalculated every hour. "Start X now" and reminders follow the plan of the moment.
+Notifications sent "from a given hour" leave with the first automatic run after that hour (runs take place every hour, at the minute set in **Settings › Calculation and data**). This week's plan is a forecast: beyond two or three days it follows a still uncertain weather forecast, and the plan is recalculated every hour. "Start X at 14:00" and reminders follow the plan of the moment.
 
 ## Reminders
 
-On **Today**, under the next appliance to start, **Remind me** sends a notification when its slot begins. It uses the device of **“Start X now”**, or the common device. If the appliance is not started and a later run moves its slot, the reminder is sent again at the new time; it ends once the appliance is started. A start already announced by “Start X now” is not repeated.
+On **Today**, under the next appliance to start, **Remind me** sends a notification when its slot begins. It uses the device of **“Start X at 14:00”**, or the common device. If the appliance is not started and a later run moves its slot, the reminder is sent again at the new time; it ends once the appliance is started. A start already announced at its time by “Start X at 14:00” is not repeated.
 
 ## Requests from Home Assistant
 

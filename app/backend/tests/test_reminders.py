@@ -260,3 +260,47 @@ def test_the_loop_follows_the_home_time_zone_known_after_its_start(
     asyncio.run(run())
 
     assert seen == [ZoneInfo("UTC"), PARIS]
+
+
+def test_the_launch_notification_goes_ahead_then_reminds(tmp_path: Path) -> None:
+    """« Appareil à lancer » à la minute (18/12/2026) : 10 min avant, rappel toutes les 5 min,
+    puis « maintenant » à l'heure ; une seule fois par marque, et plus rien une fois lancé."""
+    from wattslot.notifications import DeviceNowRule
+
+    database = open_database(tmp_path)
+    PlanStore(database).save("today", DAY, state_of(LINGE), 1.0, False)
+    rule = DeviceNowRule(enabled=True, lead_min=10, repeat_min=5)
+    notifications.save(
+        database, NotificationSettings(service="notify.mobile_app_phone", device_now=rule)
+    )
+    client = RecordingClient()
+
+    def run(moment: datetime) -> list[str]:
+        ha = cast(HomeAssistantClient, client)
+        return asyncio.run(reminders.send_ahead(ha, database, moment, PARIS))
+
+    assert run(at(10, 49)) == []
+    assert run(at(10, 50))[0].startswith("Lancez Lave-linge à 11h00, dans 10 min")
+    assert run(at(10, 51)) == []  # déjà envoyée
+    assert run(at(10, 55))[0].startswith("Lancez Lave-linge à 11h00, dans 5 min")
+    assert run(at(11, 0))[0].startswith("Lancez Lave-linge maintenant")
+    assert len(client.calls) == 3
+    # Désactivée : rien.
+    notifications.save(database, NotificationSettings(service="notify.mobile_app_phone"))
+    assert run(at(12, 0)) == []
+
+
+def test_the_repeat_is_shorter_than_the_lead() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from wattslot.notifications import DeviceNowRule
+
+    assert DeviceNowRule().lead_min == 15 and DeviceNowRule().repeat_min is None
+    for bad in (
+        {"lead_min": 10, "repeat_min": 10},
+        {"lead_min": 0, "repeat_min": 5},
+        {"lead_min": 7},
+    ):
+        with pytest.raises(ValidationError):
+            DeviceNowRule.model_validate(bad)
