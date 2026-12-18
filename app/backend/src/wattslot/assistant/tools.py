@@ -874,6 +874,11 @@ def _energy_texts(values: dict[str, Any], lang: str) -> dict[str, Any]:
     }
 
 
+# « Après-demain » tel que les modèles l'écrivent, sans espace ni tiret : qwen3 demandait
+# « aftertomorrow » et, l'outil ne le comprenant pas, refusait de répondre (banc du 18/12/2026).
+AFTER_TOMORROW = frozenset({"aftertomorrow", "dayaftertomorrow", "overmorrow", "aprèsdemain"})
+
+
 async def get_forecast(state: Any, day: str = "today") -> dict[str, Any]:
     """Prévision d'un jour : heure par heure aujourd'hui et demain, la journée ensuite, et la fin
     des prévisions au-delà. Avec « today » ou « tomorrow » seulement, qwen3 répondait « je ne
@@ -887,12 +892,15 @@ async def get_forecast(state: Any, day: str = "today") -> dict[str, Any]:
             # Un nombre de jours à partir d'aujourd'hui : le modèle ne connaît pas la date du
             # jour, et à « dans 10 jours » qwen3 refusait sans appeler l'outil (banc du 06/11).
             wanted = today + timedelta(days=int(asked.lstrip("+")))
+        elif re.sub(r"[\s_-]+", "", asked) in AFTER_TOMORROW:
+            wanted = today + timedelta(days=2)
         else:
             wanted = relative.get(asked) or date.fromisoformat(asked)
     except (ValueError, OverflowError):
         return {
             "error": "invalid_date",
-            "hint": "Use today, tomorrow, a number of days from today or YYYY-MM-DD; "
+            "hint": "Call again with today, tomorrow, aftertomorrow, a number of days from "
+            "today or YYYY-MM-DD; "
             f"today is {today.isoformat()}.",
         }
     if wanted < today:
@@ -954,6 +962,10 @@ def _sky(sky: SkyDay | None, lang: str, hourly: bool = False) -> dict[str, Any]:
         }
         if any(marks.values()):
             found["hours"] = {hour: text for hour, text in marks.items() if text}
+        if sky.night is not None and sky.night.temperature is not None:
+            found["night"] = texts["assistant.sky_night"].format(
+                temperature=degrees(sky.night.temperature), time=clock(sky.night.hour % 24)
+            )
     return {"sky": found} if found else {}
 
 

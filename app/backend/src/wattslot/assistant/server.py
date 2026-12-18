@@ -57,8 +57,11 @@ def build(state: Callable[[], Any], problems: Callable[[], Awaitable[Sequence[An
 
     @server.tool(annotations=READ_ONLY)
     async def get_week() -> dict[str, Any]:
-        """The next days from tomorrow, about a week (no forecast beyond): production, weather,
-        appliances. Today: get_day_plan."""
+        # « weather and temperatures » : à « Météo pour les prochains jours ? » ou « Températures
+        # pour les prochains jours ? », qwen3 appelait get_forecast, n'obtenait qu'un jour et
+        # disait « aucune prévision » (constaté le 18/12/2026, banc sur le LXC).
+        """The next days from tomorrow, about a week (no forecast beyond): weather and
+        temperatures, production, appliances. Today: get_day_plan."""
         return await tools.get_week(state())
 
     @server.tool(annotations=READ_ONLY)
@@ -90,9 +93,14 @@ def build(state: Callable[[], Any], problems: Callable[[], Awaitable[Sequence[An
         # Un nombre de jours, avec un exemple : sans date du jour connue, qwen3 refusait « dans
         # 10 jours » sans outil (3 sur 3, et en anglais sans l'exemple) ; avec, il appelle
         # day="10" (3 sur 3), Q5 et Q18 inchangées (banc du 06/11).
-        """Weather and solar forecast of a day: today, tomorrow, YYYY-MM-DD, or a number of days
-        from today ("10" for in 10 days). Hour by hour today and tomorrow; says when the
-        forecast ends."""
+        # « Several days or the weekend: get_week » : pour « ce week-end », qwen3 demandait
+        # « tomorrow » 3 fois sur 5 et décrivait jeudi (banc du 16/12/2026).
+        # « aftertomorrow » en toutes lettres : pour « après-demain », qwen3 demandait
+        # « tomorrow » 3 fois sur 5 et donnait le temps de demain ; avec « "2": day after
+        # tomorrow », il inventait « afternoon », aussi 3 fois sur 5 (bancs du 18/12/2026).
+        """Weather and solar forecast of one day: today, tomorrow, aftertomorrow, YYYY-MM-DD,
+        or days from today ("10": in 10 days). Hour by hour today and tomorrow;
+        says when it ends. Several days or the weekend: get_week."""
         return await tools.get_forecast(state(), day)
 
     @server.tool(annotations=READ_ONLY)

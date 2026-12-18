@@ -9,13 +9,14 @@ elle n'est pas montrée. Sans entité météo, aucun temps : les vues gardent en
 ou couverte, tirés de la production.
 """
 
-from datetime import date, datetime, tzinfo
+from datetime import date, datetime, timedelta, tzinfo
 
 from pydantic import BaseModel
 
 from wattslot.planning.weather import WeatherForecast, days_from_hours
 
 MARK_HOURS = (6, 9, 12, 15, 18, 21)  # bande de la tuile « Soleil prévu »
+NIGHT_HOURS = range(21, 32)  # de 21 h au lendemain 7 h : la nuit qui suit le jour
 
 
 class SkyHour(BaseModel):
@@ -33,6 +34,10 @@ class SkyDay(BaseModel):
     precipitation_unit: str = "mm"
     hours: list[SkyHour] = []  # heures repères qui ont un temps ou une température
     now: SkyHour | None = None  # aujourd'hui : l'heure en cours
+    # Heure la plus froide de la nuit qui suit (21 h à 7 h), ``hour`` de 21 à 31 : l'assistant
+    # ne voyait que les heures repères jusqu'à 21 h pour « fera-t-il froid cette nuit ? »
+    # (18/12/2026).
+    night: SkyHour | None = None
 
 
 def _hour(forecast: WeatherForecast, moment: datetime, hour: int) -> SkyHour | None:
@@ -59,6 +64,13 @@ def sky_of(
         found = _hour(forecast, datetime(day.year, day.month, day.day, hour, tzinfo=zone), hour)
         if found is not None:
             marks.append(found)
+    start = datetime(day.year, day.month, day.day, tzinfo=zone)
+    night = [
+        found
+        for hour in NIGHT_HOURS
+        if (found := _hour(forecast, start + timedelta(hours=hour), hour)) is not None
+        and found.temperature is not None
+    ]
     current = None
     if now is not None and now.astimezone(zone).date() == day:
         local = now.astimezone(zone)
@@ -72,4 +84,5 @@ def sky_of(
         precipitation_unit=forecast.precipitation_unit,
         hours=marks,
         now=current,
+        night=min(night, key=lambda h: h.temperature or 0.0) if night else None,
     )

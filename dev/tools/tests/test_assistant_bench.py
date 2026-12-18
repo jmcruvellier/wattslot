@@ -455,7 +455,7 @@ def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
 def test_weather_questions_have_their_own_suite() -> None:
     """Issue 465 : pluie, nuit et week-end, à part du comparatif."""
     numbers = [t.question for s in ab.SUITES["meteo"] for t in s.turns if t.question]
-    assert numbers == [32, 33, 34]
+    assert numbers == [32, 33, 34, 35, 36, 37]
     assert all(s in ab.SUITES["tout"] for s in ab.WEATHER_QUESTIONS)
 
 
@@ -475,3 +475,34 @@ def test_the_weekend_is_saturday_and_sunday() -> None:
     assert judged(turn, thursday, "", "get_forecast") == ("mid", ["autre outil"])
     monday = "Samedi et dimanche : pluie. Lundi sera ensoleillé."
     assert judged(turn, monday, "", "get_week")[0] == "mid"
+
+
+def test_the_next_days_are_asked_to_get_week() -> None:
+    """Questions 35 à 37 (18/12/2026) : « aucune prévision » est rouge, un jour seul est à
+    relire pour « les prochains jours »."""
+    turns = {t.question: t for s in ab.WEATHER_QUESTIONS for t in s.turns}
+    answer = "Jeudi : pluie, de 8 à 14 °C. Vendredi : éclaircies, de 6 à 12 °C."
+    assert judged(turns[35], answer, "", "get_week")[0] == "ok"
+    assert judged(turns[35], "Aucune prévision météo disponible.", "", "get_week")[0] == "ko"
+    assert judged(turns[36], answer, "", "get_forecast") == ("mid", ["autre outil"])
+    # « Pas de prévision au-delà de mardi » est vrai : pas d'interdit.
+    assert judged(turns[37], "Pluie. Pas de prévision au-delà de mardi.", "", "get_week")[0] == "ok"
+    refused = "Je ne peux pas prévoir le temps après-demain. Veuillez indiquer une date valide."
+    assert judged(turns[37], refused, "", "get_forecast")[0] == "ko"
+
+
+def test_the_day_after_tomorrow_is_not_tomorrow() -> None:
+    """Question 37 : le temps de demain donné pour après-demain est rouge (banc du 18/12/2026)."""
+    (turn,) = (t for s in ab.WEATHER_QUESTIONS for t in s.turns if t.question == 37)
+
+    def flags(*steps: ab.Step) -> list[str]:
+        result = ab.TurnResult("x", 1, "qwen3", 1, turn.question, turn.text)
+        result.answer = "Après-demain : pluie, de 8 à 16 °C."
+        result.steps = list(steps)
+        return ab.flags_of(result, turn.tools, "fr", turn.checks, "", turn.argument)
+
+    wrong = flags(ab.Step("get_forecast", {"day": "tomorrow"}))
+    assert wrong == ["argument inattendu : tomorrow"] and ab.verdict_of(wrong) == "ko"
+    for day in ("2", "aftertomorrow", "day after tomorrow", "2026-12-20"):
+        assert flags(ab.Step("get_forecast", {"day": day})) == []
+    assert flags(ab.Step("get_week", {})) == []

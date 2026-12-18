@@ -197,6 +197,26 @@ def test_the_sky_of_a_day_keeps_the_marks_it_can_give() -> None:
     assert sky_of(None, date(2026, 12, 17), PARIS) is None
 
 
+def test_the_coldest_hour_of_the_following_night() -> None:
+    """« Fera-t-il froid cette nuit ? » : l'heure la plus froide de 21 h au lendemain 7 h ; les
+    heures repères s'arrêtaient à 21 h (18/12/2026)."""
+    night: Points = [
+        {"datetime": "2026-12-17T21:00:00+01:00", "condition": "clear-night", "temperature": 7.0},
+        {"datetime": "2026-12-18T00:00:00+01:00", "condition": "clear-night", "temperature": 5.0},
+        {"datetime": "2026-12-18T03:00:00+01:00", "condition": "clear-night", "temperature": 3.0},
+        {"datetime": "2026-12-18T06:00:00+01:00", "condition": "cloudy", "temperature": 4.0},
+    ]
+    forecast = WeatherForecast(entity="weather.x", read_at=NOW, hours=hours_of(night, PARIS))
+
+    sky = sky_of(forecast, date(2026, 12, 17), PARIS)
+
+    assert sky is not None and sky.night is not None
+    assert (sky.night.hour, sky.night.condition, sky.night.temperature) == (27, "clear-night", 3.0)
+    # Pas de température la nuit (18 heures sans point) : rien.
+    sparse = sky_of(_sparse(), date(2026, 12, 17), PARIS)
+    assert sparse is not None and sparse.night is None
+
+
 def test_the_current_hour_is_given_for_today_only() -> None:
     now = datetime(2026, 12, 17, 9, 30, tzinfo=PARIS)
 

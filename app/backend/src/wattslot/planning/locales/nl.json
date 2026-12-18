@@ -230,6 +230,7 @@
   "problem.connection_error.unknown": "De verbinding met Home Assistant is mislukt.",
   "problem.none": "Niets te melden: alles werkt.",
   "problem.configuration_issue.battery_not_used": "{device}: batterij-instellingen op een toestel dat geen batterij is.",
+  "assistant.sky_night": "volgende nacht: laagst {temperature} rond {time}",
   "assistant.sky_range": "{min} tot {max} {unit}",
   "assistant.sky.sunny": "zonnig",
   "assistant.sky.clear-night": "heldere nacht",
