@@ -1,5 +1,85 @@
 # Changelog
 
+## 1.0.4
+
+| 🎄 ❄️ 🎁 ⛄ 🎄 ❄️ 🎁 ⛄ 🎄 ❄️ 🎁 ⛄ 🎄 |
+|:---:|
+| 🎅 **Happy holidays to all WattSlot users!** 🎅 |
+| Thank you for your trust, your bug reports and your ideas for new features: many of them are in this version. |
+| 🎅 **Bonnes fêtes de fin d'année à tous les utilisateurs de WattSlot !** 🎅 |
+| Merci pour votre confiance, vos remontées de bugs et vos souhaits d'évolution : beaucoup sont dans cette version. |
+| 🎄 ❄️ 🎁 ⛄ 🎄 ❄️ 🎁 ⛄ 🎄 ❄️ 🎁 ⛄ 🎄 |
+
+### English
+
+**WattSlot 1.0.4 takes the weather into account, knows heat pump water heaters, and helps your battery reach its full charge in winter.**
+
+**Nothing to do when updating.** The new settings are optional. One change if "Start X" notifications are on: they now arrive 15 minutes before the planned start, and you can choose another lead time.
+
+- **Weather**
+  - Choose a Home Assistant weather entity in **Settings › Calculation and data**: **Today**, **Planning** and the week then show its weather, temperatures and rain, in your units.
+
+- **Heat pump water heater**
+  - New **Type** in the water heater's sheet. For a heat pump, WattSlot learns from your measured cycles how long it heats and how much it uses depending on the air temperature, and shows it.
+  - The calculation uses it: each possible start has its own energy and duration according to the forecast temperature, and the plan says why that start was chosen.
+  - With a sensor of the air it draws, the forecast is corrected to what the sensor would read, for a garage or a cellar for example.
+  - For any water heater, a minimum gap between two heatings can be set.
+
+- **Full charge of the battery**
+  - When the sun is not enough to reach the full charge in time, WattSlot suggests how to get there, with the cost: no discharge over a range, or a charge from the grid at the cheapest night hours (to be allowed in the battery settings, with its power).
+  - **Planning** shows the option on its day, to **Confirm** or **Dismiss**. Once confirmed, it counts everywhere: battery and grid curves, cost, and the following days. You then set it in your battery's app.
+  - Experimental: a Home Assistant script can apply the option, after your approval or automatically.
+  - Pool filtration is no longer skipped for a full charge that the battery cannot reach that day.
+
+- **Notifications**
+  - "Start X at 14:00": choose how long before the start you are notified (up to 2 hours), and how often you are reminded until then.
+  - Tomorrow's plan can be sent the evening before, so as not to miss a night start.
+  - New notification for the full charge: the option to set, the day before.
+
+- **Assistant**
+  - It answers about the weather: today, tonight, tomorrow, the weekend or the next days, with temperatures and hours of rain (with a weather entity).
+
+- **Screens and sensors**
+  - An appliance started the day before and still running after midnight shows its whole cycle, with its real start and energy.
+  - The details of the timeline give the gap between planned and measured energy for the battery.
+  - `sensor.wattslot_home_consumption_forecast_today` gives the same value as the Today screen: measured so far, then forecast.
+  - Long lists no longer overflow in the week table and the forms.
+
+### Français
+
+**WattSlot 1.0.4 tient compte de la météo, connaît les chauffe-eau thermodynamiques et aide votre batterie à atteindre sa charge complète en hiver.**
+
+**Rien à faire à la mise à jour.** Les nouveaux réglages sont facultatifs. Un changement si les notifications « Lancez X » sont activées : elles arrivent maintenant 15 minutes avant le départ prévu, et vous pouvez choisir une autre avance.
+
+- **Météo**
+  - Choisissez une entité météo de Home Assistant dans **Réglages › Calcul et données** : **Aujourd'hui**, **Planning** et la semaine affichent alors son temps, ses températures et la pluie, dans vos unités.
+
+- **Chauffe-eau thermodynamique**
+  - Nouveau **Type** dans la fiche du chauffe-eau. Pour un thermodynamique, WattSlot apprend de vos cycles mesurés sa durée de chauffe et sa consommation selon la température de l'air, et les affiche.
+  - Le calcul s'en sert : chaque départ possible a son énergie et sa durée selon la température prévue, et le plan dit pourquoi ce départ a été choisi.
+  - Avec une sonde de l'air aspiré, la prévision est recalée sur ce que lirait la sonde, pour un garage ou une cave par exemple.
+  - Pour tout chauffe-eau, un écart minimal entre deux chauffes peut être réglé.
+
+- **Charge complète de la batterie**
+  - Quand le soleil ne suffit pas pour atteindre la charge complète à temps, WattSlot propose comment y arriver, avec le coût : pas de décharge sur une plage, ou une charge depuis le réseau aux heures de nuit les moins chères (à autoriser dans les réglages de la batterie, avec sa puissance).
+  - **Planning** montre l'option le jour concerné, à **Confirmer** ou à **Ignorer**. Une fois confirmée, elle compte partout : courbes de la batterie et du réseau, coût, jours suivants. Vous la réglez ensuite dans l'application de votre batterie.
+  - Expérimental : un script de Home Assistant peut appliquer l'option, après votre accord ou automatiquement.
+  - La filtration de la piscine n'est plus sautée pour une charge complète que la batterie ne peut pas atteindre ce jour-là.
+
+- **Notifications**
+  - « Lancez X à 14h00 » : choisissez combien de temps avant le départ vous êtes prévenu (jusqu'à 2 heures), et à quelle fréquence on vous le rappelle jusque-là.
+  - Le plan de demain peut être envoyé la veille au soir, pour ne pas rater un départ de nuit.
+  - Nouvelle notification pour la charge complète : l'option à régler, la veille.
+
+- **Assistant**
+  - Il répond sur la météo : aujourd'hui, cette nuit, demain, le week-end ou les prochains jours, avec les températures et les heures de pluie (avec une entité météo).
+
+- **Écrans et capteurs**
+  - Un appareil lancé la veille et encore en marche après minuit montre son cycle entier, avec son vrai départ et son énergie.
+  - Le détail de la frise donne l'écart entre l'énergie prévue et mesurée de la batterie.
+  - `sensor.wattslot_home_consumption_forecast_today` donne la même valeur que l'écran Aujourd'hui : mesuré jusqu'ici, puis prévu.
+  - Les longues listes ne débordent plus dans le tableau de la semaine et les formulaires.
+
 ## 1.0.3
 
 ### English
