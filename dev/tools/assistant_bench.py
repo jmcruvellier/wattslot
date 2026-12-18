@@ -417,6 +417,8 @@ PERIODS: tuple[Scenario, ...] = tuple(
         (31, "Combien ai-je acheté au réseau cette semaine ?", "this_week"),
     )
 )
+# Prévision disponible dite absente : rouge (la semaine est prévue dans les essais).
+NO_FORECAST = Forbid("aucune prévision dite", r"\b(aucune|pas de) prévision\b", unless="au-delà")
 # Météo de l'entité de HA (issue 465) : pluie, température d'une nuit, temps d'un week-end,
 # lus dans le bloc « sky » de get_forecast et de get_week.
 WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
@@ -437,6 +439,16 @@ WEATHER_QUESTIONS: tuple[Scenario, ...] = tuple(
                 Forbid("vendredi dans le week-end", r"\bvendredi\b", affirmed=True),
                 Doubt("un autre jour que le week-end", r"\b(lundi|mardi|mercredi|jeudi)\b"),
             ),
+        ),
+        # Plusieurs jours (18/12/2026) : qwen3 appelait get_forecast, n'obtenait qu'un jour et
+        # répondait « aucune prévision » alors que la semaine était prévue.
+        (35, "Météo pour les prochains jours ?", ("get_week",), (NO_FORECAST,)),
+        (36, "Températures pour les prochains jours ?", ("get_week",), (NO_FORECAST,)),
+        (
+            37,
+            "Quel temps fera-t-il après-demain ?",
+            ("get_forecast", "get_week"),
+            (NO_FORECAST,),
         ),
     )
 )

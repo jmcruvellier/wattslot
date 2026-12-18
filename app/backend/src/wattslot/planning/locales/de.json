@@ -230,6 +230,7 @@
   "problem.connection_error.unknown": "Die Verbindung zu Home Assistant ist fehlgeschlagen.",
   "problem.none": "Nichts zu melden: Alles funktioniert.",
   "problem.configuration_issue.battery_not_used": "{device}: Batterieeinstellungen an einem Gerät, das keine Batterie ist.",
+  "assistant.sky_night": "folgende Nacht: am tiefsten {temperature} gegen {time}",
   "assistant.sky_range": "{min} bis {max} {unit}",
   "assistant.sky.sunny": "sonnig",
   "assistant.sky.clear-night": "klare Nacht",

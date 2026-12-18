@@ -230,6 +230,7 @@
   "problem.connection_error.unknown": "La conexión a Home Assistant ha fallado.",
   "problem.none": "Nada que señalar: todo funciona.",
   "problem.configuration_issue.battery_not_used": "{device}: ajustes de batería en un equipo que no es una batería.",
+  "assistant.sky_night": "noche siguiente: lo más bajo {temperature} hacia las {time}",
   "assistant.sky_range": "{min} a {max} {unit}",
   "assistant.sky.sunny": "soleado",
   "assistant.sky.clear-night": "noche despejada",

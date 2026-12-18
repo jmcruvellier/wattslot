@@ -1255,6 +1255,12 @@ def test_the_sky_of_the_weather_entity_in_words() -> None:
     assert _sky(sky, "en")["sky"]["condition"] == "rain"
     assert _sky(None, "fr") == {}
     assert "precipitation" not in _sky(sky.model_copy(update={"precipitation": None}), "fr")["sky"]
+    # La nuit qui suit, à l'heure la plus froide (18/12/2026), avec les heures repères seulement.
+    cold = sky.model_copy(update={"night": SkyHour(hour=27, temperature=2.6)})
+    assert _sky(cold, "fr", hourly=True)["sky"]["night"] == (
+        f"nuit suivante : au plus bas 3{nbsp}°C vers 03:00"
+    )
+    assert "night" not in _sky(cold, "fr")["sky"]
 
 
 def test_every_sky_condition_has_words_in_every_language() -> None:

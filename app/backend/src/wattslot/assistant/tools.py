@@ -954,6 +954,10 @@ def _sky(sky: SkyDay | None, lang: str, hourly: bool = False) -> dict[str, Any]:
         }
         if any(marks.values()):
             found["hours"] = {hour: text for hour, text in marks.items() if text}
+        if sky.night is not None and sky.night.temperature is not None:
+            found["night"] = texts["assistant.sky_night"].format(
+                temperature=degrees(sky.night.temperature), time=clock(sky.night.hour % 24)
+            )
     return {"sky": found} if found else {}
 
 
