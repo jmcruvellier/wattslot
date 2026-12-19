@@ -333,10 +333,44 @@ describe("frise des équipements", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("garde en crochet le créneau annoncé d'un cycle lancé plus tôt, sans l'offrir au choix", () => {
+  // Bilan d'un sèche-linge lancé à `start` (minutes).
+  const started = (start: number) => ({
+    ...TODAY.timeline.statuses[0],
+    device: "Sèche-linge",
+    status: "shifted" as const,
+    planned_start_min: 960,
+    planned_end_min: 1020,
+    actual_start_min: start,
+  });
+
+  it("ne montre plus le créneau annoncé d'un cycle fini avant lui", () => {
     vi.setSystemTime(new Date("2026-10-17T12:00:00"));
-    // Annoncé de 16 h à 17 h, lancé à 9 h : le créneau annoncé est encore à venir, rien de
-    // réel ne le recouvre, mais le cycle est fait.
+    // 19/12/2026 : annoncé à 19 h, lancé à 14 h et fini à 16 h 45, toujours « prévu » à 19 h.
+    const row = {
+      ...MISSED,
+      planned: [{ ...MISSED.planned[0], start_hour: 16, end_hour: 17, launched: true }],
+      actual: [{ ...MISSED.planned[0], start_hour: 9, end_hour: 10 }],
+    };
+    renderTimeline({ ...TODAY.timeline, rows: [row], statuses: [started(540)] }, 12);
+
+    expect(screen.queryByRole("button", { name: /^Prévu/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Réel 9h → 10h : Sèche-linge, 1,00 kWh" })).toBeInTheDocument();
+  });
+
+  it("garde en crochet le créneau annoncé qu'un cycle lancé plus tôt recouvre", () => {
+    vi.setSystemTime(new Date("2026-10-17T18:00:00"));
+    const row = {
+      ...MISSED,
+      planned: [{ ...MISSED.planned[0], start_hour: 16, end_hour: 17, launched: true }],
+      actual: [{ ...MISSED.planned[0], start_hour: 15.5, end_hour: 16.5 }],
+    };
+    renderTimeline({ ...TODAY.timeline, rows: [row], statuses: [started(930)] }, 18);
+
+    expect(screen.getByRole("button", { name: "Prévu 16h → 17h : Sèche-linge, 1,00 kWh" })).toBeInTheDocument();
+  });
+
+  it("n'offre pas au choix le créneau annoncé d'un cycle lancé que le bilan ne connaît pas", () => {
+    vi.setSystemTime(new Date("2026-10-17T12:00:00"));
     const row = {
       ...MISSED,
       planned: [{ ...MISSED.planned[0], start_hour: 16, end_hour: 17, launched: true }],
