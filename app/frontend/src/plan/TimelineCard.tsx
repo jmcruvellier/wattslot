@@ -35,7 +35,7 @@ import { Fragment, useCallback, useEffect, useState, type MouseEvent } from "rea
 
 import { useI18n } from "../i18n/I18nProvider";
 import { minuteOfDay } from "../i18n/homeTime";
-import { duration as gapText, hour, kwh, slotEnd, wholeHour } from "./format";
+import { barMinute, duration as gapText, hour, kwh, slotEnd, wholeHour } from "./format";
 import { freeSpan } from "./timelineSpan";
 import { rowLabel } from "./batteryLabel";
 import { cycleNames } from "./cycleNames";
@@ -207,8 +207,8 @@ export default function TimelineCard({
             ? "plan.timeline.tip_carried"
             : "plan.timeline.tip_planned";
     return t(tip, {
-      start: hour(Math.round((since ?? bar.start_hour) * 60) / 60, lang),
-      end: hour(Math.round(bar.end_hour * 60) / 60, lang),
+      start: hour(barMinute(since ?? bar.start_hour) / 60, lang),
+      end: hour(barMinute(bar.end_hour) / 60, lang),
       what,
       kwh: kwh(since !== null ? (bar.whole_kwh ?? bar.energy_kwh) : bar.energy_kwh),
     });
@@ -335,10 +335,10 @@ export default function TimelineCard({
     <span className="tl-span">
       <span>
         {bar.since_hour != null
-          ? t("plan.timeline.detail.since", { time: hour(Math.round(bar.since_hour * 60) / 60, lang) })
-          : hour(Math.round(bar.start_hour * 60) / 60, lang)}
+          ? t("plan.timeline.detail.since", { time: hour(barMinute(bar.since_hour) / 60, lang) })
+          : hour(barMinute(bar.start_hour) / 60, lang)}
       </span>{" "}
-      → <span>{hour(Math.round(bar.end_hour * 60) / 60, lang)}</span>
+      → <span>{hour(barMinute(bar.end_hour) / 60, lang)}</span>
     </span>
   );
 
@@ -390,7 +390,7 @@ export default function TimelineCard({
               // Écart de démarrage d'un cycle, réel moins prévu.
               const gap =
                 line.cycle && planned && actual && !planned.carried
-                  ? Math.round((actual.start_hour - planned.start_hour) * 60)
+                  ? barMinute(actual.start_hour) - barMinute(planned.start_hour)
                   : 0;
               // Écart d'énergie du cycle, d'après le bilan du serveur (nul sous son seuil).
               const status =
@@ -716,8 +716,8 @@ export default function TimelineCard({
            * illisible sur certains thèmes. */}
           <p>
             {t("plan.timeline.choice_slot", {
-              start: hour(Math.round(picked.bar.start_hour * 60) / 60, lang),
-              end: hour(Math.round(picked.bar.end_hour * 60) / 60, lang),
+              start: hour(barMinute(picked.bar.start_hour) / 60, lang),
+              end: hour(barMinute(picked.bar.end_hour) / 60, lang),
               kwh: kwh(picked.bar.energy_kwh),
             })}
           </p>

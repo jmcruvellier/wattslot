@@ -38,6 +38,13 @@ export function clock(minutes: number, language: Language): string {
   return `${h}:${mm}`;
 }
 
+/** Minute du jour d'une borne de bloc de la frise (heure fractionnaire, quatre décimales), comme
+ * une horloge et comme le bilan du serveur : 3 min 36 s après minuit donne « 0h03 ». Arrondie au
+ * plus proche, l'infobulle disait 0h04 d'un lave-vaisselle « lancé à 0h03 » (19/12/2026). */
+export function barMinute(value: number): number {
+  return Math.floor(value * 60 + 0.01); // marge : 10,0833 h est 10h05, pas 10h04
+}
+
 /** Heure fractionnaire : « 14h » pour une heure pile, « 14h35 » sinon. */
 export function hour(value: number, language: Language): string {
   // Fin le lendemain (débordement après minuit) : « 1h », pas « 25h ».

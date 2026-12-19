@@ -357,6 +357,22 @@ describe("frise des équipements", () => {
     expect(screen.getByRole("button", { name: "Réel 9h → 10h : Sèche-linge, 1,00 kWh" })).toBeInTheDocument();
   });
 
+  it("dit la minute entamée, comme « lancé à » sur la même ligne", async () => {
+    // 19/12/2026 : lancé à 0 h 03 min 36 s, « lancé à 0h03 » mais « Réel 0h04 » dans l'infobulle.
+    const row = {
+      ...MISSED,
+      planned: [{ ...MISSED.planned[0], start_hour: 0.0167, end_hour: 2.0667, launched: true }],
+      actual: [{ ...MISSED.planned[0], start_hour: 0.06, end_hour: 2.1261 }],
+    };
+    renderTimeline({ ...TODAY.timeline, rows: [row], statuses: [started(3)] }, 12);
+
+    expect(screen.getByText("lancé à 0h03")).toBeInTheDocument();
+    const actual = screen.getByRole("button", { name: "Réel 0h03 → 2h07 : Sèche-linge, 1,00 kWh" });
+    expect(screen.getByRole("button", { name: "Prévu 0h01 → 2h04 : Sèche-linge, 1,00 kWh" })).toBeInTheDocument();
+    await userEvent.setup().click(actual);
+    expect(screen.getByRole("status")).toHaveTextContent("0h01 → 2h04 1,00 0h03 → 2h07 1,00 +2 min");
+  });
+
   it("garde en crochet le créneau annoncé qu'un cycle lancé plus tôt recouvre", () => {
     vi.setSystemTime(new Date("2026-10-17T18:00:00"));
     const row = {
