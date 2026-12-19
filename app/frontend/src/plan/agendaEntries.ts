@@ -12,6 +12,7 @@ import { hourOfDay } from "../i18n/homeTime";
 import { cycleLabels } from "./cycleLabel";
 import type { OtherStart } from "./OtherStarts";
 import { actions } from "./fullCharge";
+import { measuredCycle } from "./launchedCycle";
 import type { Bar, DayView, FullChargeOption, TimelineRow } from "./types";
 
 export type AgendaEntry =
@@ -131,10 +132,13 @@ export function agenda(view: DayView): AgendaEntry[] {
         const cycle = bar.cycle ?? row.device;
         const why = explanations.get(cycle);
         const status = statuses.get(cycle);
+        // Lancé : à l'heure de son départ réel, pas à celle annoncée avant (19/12/2026 : un
+        // sèche-linge lancé à 14h restait à 19h, parmi les actions à venir).
+        const done = measuredCycle(row, bar, view.timeline.statuses);
         entries.push({
           kind: "cycle",
-          minute,
-          end,
+          minute: status?.actual_start_min ?? minute,
+          end: done ? toMinute(done.end_hour) : end,
           device: cycle,
           label: labels.get(cycle) ?? cycle,
           explanation: why?.text ?? null,

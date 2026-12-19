@@ -9,7 +9,7 @@ import pytest
 
 from tests.test_views_day import PARIS, V1_CONTEXT, state_of
 from tests.v1_oracle import STATES, v1
-from wattslot.views.display import Context
+from wattslot.views.display import Context, planned_devices_hourly
 from wattslot.views.now import next_action
 from wattslot.views.timeline import (
     MIN_BATTERY_BAR_KWH,
@@ -648,3 +648,34 @@ def test_the_planned_bar_of_a_launched_cycle_is_the_announced_slot() -> None:
         "shifted",
         41,
     )
+
+
+def test_a_cycle_launched_early_is_not_counted_again_at_its_announced_hour() -> None:
+    """19/12/2026 : second sèche-linge annoncé à 19 h, lancé à 14 h 01 et fini à 16 h 44. La
+    consommation prévue le compte à son heure réelle, plus rien le soir."""
+    launched = {"explication": {"raisons": [{"code": "launched"}]}, "duree_cycle_min": 155}
+    planning = [
+        {**cycle("Sèche-linge", 11, 14), "debut_min": 683, "fin_min": 838, **launched},
+        {
+            **cycle("Sèche-linge", 14, 17),
+            "rang": 2,
+            "debut_min": 841,
+            "fin_min": 1004,
+            "annonce": {"debut_min": 1140, "fin_min": 1295},
+            **launched,
+        },
+    ]
+    actual = {
+        "heure_maj_iso": iso(18, 59),
+        "equipements_reels_horaire": {
+            "Sèche-linge": [
+                segment(iso(11, 23), iso(13, 58), 1.07),
+                segment(iso(14, 1), iso(16, 44), 1.13),
+            ]
+        },
+    }
+
+    by_hour = planned_devices_hourly(planning, actual, LAUNDRY)
+
+    assert sorted(by_hour) == [11, 12, 13, 14, 15, 16]
+    assert sum(by_hour.values()) == pytest.approx(2.2)

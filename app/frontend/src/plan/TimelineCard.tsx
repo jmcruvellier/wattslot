@@ -23,6 +23,8 @@
 // heures creuses, au-dessus d'elle une bande de soleil — plus dense quand la production est
 // forte, mesurée si elle l'est, prévue sinon — et la phrase du clic dit le tarif et la
 // production de l'heure choisie. Une légende de deux mots l'explique sous l'axe.
+// Un cycle lancé en avance et fini avant son créneau annoncé n'a plus de crochet : rien n'y est
+// plus prévu (launchedCycle.ts).
 // Un équipement qui en suit un autre (le sèche-linge après le lave-linge) vient juste sous lui,
 // et chacun de ses cycles est relié au cycle qu'il suit par un trait fin (timelineLinks.ts) :
 // plein quand il est lancé ou fini, en pointillé tant qu'il est prévu ou pas lancé. Le trait est
@@ -37,6 +39,7 @@ import { duration as gapText, hour, kwh, slotEnd, wholeHour } from "./format";
 import { freeSpan } from "./timelineSpan";
 import { rowLabel } from "./batteryLabel";
 import { cycleNames } from "./cycleNames";
+import { shownPlanned } from "./launchedCycle";
 import { modeColor } from "./modeColor";
 import { laneOffset, linkShapes, stubPx, turnsBack } from "./timelineLinks";
 import { hourSun } from "./dayPoints";
@@ -272,7 +275,7 @@ export default function TimelineCard({
   const details = (at: number): Detail[] => {
     const found = new Map<string, Detail>();
     const lanes: Lane[] = timeline.rows.flatMap((row) => [
-      { key: row.device, label: rowLabel(row, t), row, planned: row.planned, actual: row.actual },
+      { key: row.device, label: rowLabel(row, t), row, planned: shownPlanned(row, timeline.statuses ?? []), actual: row.actual },
       ...(row.batteries ?? []).map((battery) => ({
         key: `${row.device}/${battery.key}`,
         label: battery.name,
@@ -632,7 +635,13 @@ export default function TimelineCard({
                   </span>
                 </span>
                 {track(
-                  { key: row.device, label: rowLabel(row, t), row, planned: row.planned, actual: row.actual },
+                  {
+                    key: row.device,
+                    label: rowLabel(row, t),
+                    row,
+                    planned: shownPlanned(row, timeline.statuses ?? []),
+                    actual: row.actual,
+                  },
                   index === 0,
                   false,
                 )}

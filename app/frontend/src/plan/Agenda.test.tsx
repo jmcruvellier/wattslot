@@ -13,10 +13,10 @@ const TOMORROW: DayView = { ...TODAY, kind: "tomorrow" };
 
 describe("construction de l'agenda", () => {
   it("lit la frise prévue comme des actions datées, triées par heure", () => {
-    const entries = agenda(TOMORROW); // jour à venir : rien de mesuré, tout vient du plan
+    const entries = agenda(TOMORROW); // la batterie vient du plan ; le lave-linge est lancé à 10h05
     expect(entries.map((entry) => [entry.kind, entry.minute])).toEqual([
       ["battery_charge", 540],
-      ["cycle", 600],
+      ["cycle", 605],
       ["runtime", 660],
       ["battery_max", 960],
     ]);
@@ -70,6 +70,44 @@ describe("construction de l'agenda", () => {
     ]);
   });
 
+  it("range un cycle lancé à l'heure de son départ réel, pas à celle annoncée", () => {
+    // 19/12/2026 : deux sèche-linges, le second annoncé à 19 h, lancé à 14 h 01, fini à 16 h 44.
+    const bar = { energy_kwh: 1.1, action: null, mode: null };
+    const status = { ...TODAY.timeline.statuses[0], status: "shifted" as const };
+    const view = {
+      ...TODAY,
+      timeline: {
+        ...TODAY.timeline,
+        rows: [
+          {
+            device: "Sèche-linge",
+            kind: "cycle" as const,
+            planned: [
+              { ...bar, start_hour: 11, end_hour: 13.5, cycle: "Sèche-linge", launched: true },
+              { ...bar, start_hour: 19, end_hour: 21.5, cycle: "Sèche-linge #2", launched: true },
+            ],
+            actual: [
+              { ...bar, start_hour: 11.3833, end_hour: 13.9667 },
+              { ...bar, start_hour: 14.0247, end_hour: 16.7333 },
+            ],
+          },
+        ],
+        statuses: [
+          { ...status, device: "Sèche-linge", actual_start_min: 683 },
+          { ...status, device: "Sèche-linge #2", actual_start_min: 841 },
+        ],
+      },
+    };
+    const entries = agenda(view);
+    const cycles = entries.filter((entry) => entry.kind === "cycle");
+    expect(cycles.map((entry) => [entry.label, entry.minute, entry.end, entry.launched])).toEqual([
+      ["Sèche-linge #1", 683, 838, true],
+      ["Sèche-linge #2", 841, 1004, true],
+    ]);
+    // À 18 h 59, plus aucun appareil n'est à venir.
+    expect(entries.slice(firstUpcoming(entries, 1139)).some((entry) => entry.kind === "cycle")).toBe(false);
+  });
+
   it("joint son explication à chaque appareil", () => {
     const view = { ...TODAY, explanations: [{ device: "Lave-linge", text: "Au plus fort du soleil." }] };
     expect(agenda(view)[1]).toMatchObject({ device: "Lave-linge", explanation: "Au plus fort du soleil." });
@@ -82,6 +120,7 @@ describe("construction de l'agenda", () => {
       summary: { ...TODAY.summary, soc_max_hour: 15, soc_max_percent: 32 },
       timeline: {
         ...TODAY.timeline,
+        statuses: [], // lave-linge pas lancé
         rows: [
           {
             ...battery,
@@ -260,7 +299,7 @@ describe("Agenda", () => {
     const items = within(list).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
       "9hLa batterie se chargejusqu'à 13h",
-      `10hLave-linge ${energy}Placé à 10h pour profiter du soleil.`,
+      `10h05Lave-linge ${energy}Placé à 10h pour profiter du soleil.`,
       "11hPiscine, 4hVitesse eco",
       "16hBatterie au plus haut, 98 %",
     ]);
