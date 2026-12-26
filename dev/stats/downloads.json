@@ -1,9 +1,9 @@
 {
   "repo": "jmcruvellier/wattslot",
-  "total_downloads": 4248,
+  "total_downloads": 4267,
   "image": {
     "package": "ghcr.io/jmcruvellier/wattslot",
-    "total": 4248
+    "total": 4267
   },
   "asset_downloads": 0,
   "releases": [
@@ -11,8 +11,8 @@
       "tag": "v1.0.4",
       "name": "1.0.4",
       "published_at": "2026-12-18T20:35:23Z",
-      "downloads": 318,
-      "image_downloads": 318,
+      "downloads": 337,
+      "image_downloads": 337,
       "asset_downloads": 0,
       "assets": []
     },
@@ -144,14 +144,9 @@
     }
   ],
   "clones_14j": {
-    "count": 4866,
-    "uniques": 658,
+    "count": 4595,
+    "uniques": 605,
     "days": [
-      {
-        "day": "2026-12-11T00:00:00Z",
-        "count": 301,
-        "uniques": 83
-      },
       {
         "day": "2026-12-12T00:00:00Z",
         "count": 56,
@@ -216,6 +211,11 @@
         "day": "2026-12-24T00:00:00Z",
         "count": 28,
         "uniques": 12
+      },
+      {
+        "day": "2026-12-25T00:00:00Z",
+        "count": 30,
+        "uniques": 13
       }
     ]
   }
