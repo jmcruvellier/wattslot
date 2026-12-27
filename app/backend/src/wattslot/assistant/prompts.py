@@ -19,6 +19,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from wattslot.languages import Language, language_of
+from wattslot.planning.explain import catalog
 from wattslot.runtime import RunMode
 
 PROMPTS = Path(__file__).parent / "prompts"
@@ -31,6 +32,13 @@ router = APIRouter()
 def prompt(lang: str) -> str:
     """Prompt conseillé dans une langue des six (le français pour une langue inconnue)."""
     return (PROMPTS / f"{language_of(lang)}.txt").read_text(encoding="utf-8").strip()
+
+
+def read_only_prompt(lang: str) -> str:
+    """Prompt du volet Assistant, qui ne fait que lire : sans la consigne de demande, dont l'outil
+    n'est pas proposé, et avec l'interdiction de dire qu'une action a été faite."""
+    kept = [line for line in prompt(lang).splitlines() if "request_device" not in line]
+    return "\n".join([*kept, f"- {catalog(lang)['assistant.context.read_only']}"])
 
 
 class AssistantPrompt(BaseModel):

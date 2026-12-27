@@ -141,8 +141,9 @@ def build(state: Callable[[], Any], problems: Callable[[], Awaitable[Sequence[An
     return server
 
 
-async def openai_tools(server: MCPServer) -> list[dict[str, Any]]:
-    """Outils du serveur au format des API compatibles OpenAI (Open WebUI en appel direct)."""
+async def openai_tools(server: MCPServer, read_only: bool = False) -> list[dict[str, Any]]:
+    """Outils du serveur au format des API compatibles OpenAI (Open WebUI en appel direct) ;
+    ``read_only`` : seulement ceux qui lisent."""
     return [
         {
             "type": "function",
@@ -153,6 +154,7 @@ async def openai_tools(server: MCPServer) -> list[dict[str, Any]]:
             },
         }
         for tool in await server.list_tools()
+        if not read_only or (tool.annotations is not None and tool.annotations.read_only_hint)
     ]
 
 

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import threading
+import time
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -21,6 +22,7 @@ from wattslot.assistant.open_webui import (
     complete,
     merged,
     models,
+    stream,
 )
 from wattslot.main import create_app
 
@@ -35,6 +37,8 @@ class FakeOpenWebUI:
         self.authorizations: list[str] = []  # en-tête Authorization de chaque requête
         # Outil que le modèle appelle d'abord quand des outils lui sont proposés.
         self.tool_call: dict[str, Any] | None = None
+        self.closed = threading.Event()  # la page a fermé la réponse en cours d'écriture
+        self.long = False  # réponse sans fin, jusqu'à ce que la connexion soit fermée
         self.endless = False  # appelle l'outil à chaque tour où des outils sont proposés
         fake = self
 
@@ -73,7 +77,41 @@ class FakeOpenWebUI:
                     answer = {"message": {"role": "assistant", "content": content}}
                 else:
                     answer = {"message": {"role": "assistant", "content": f"Vu : {body['model']}"}}
+                if body["stream"]:
+                    self._stream(answer["message"])
+                    return
                 self._reply(200, {"choices": [answer]})
+
+            def _stream(self, message: dict[str, Any]) -> None:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.end_headers()
+
+                def send(delta: dict[str, Any]) -> None:
+                    line = json.dumps({"choices": [{"delta": delta}]}, ensure_ascii=False)
+                    self.wfile.write(f"data: {line}\n\n".encode())
+                    self.wfile.flush()
+
+                try:
+                    while fake.long:
+                        send({"content": "encore "})
+                        time.sleep(0.01)
+                except OSError:
+                    fake.closed.set()
+                    return
+                for index, call in enumerate(message.get("tool_calls") or []):
+                    name, arguments = call["function"]["name"], call["function"]["arguments"]
+                    half = len(arguments) // 2
+                    send({"content": "Je regarde."})
+                    for part in (
+                        {"index": index, "id": call["id"], "function": {"name": name}},
+                        {"index": index, "function": {"arguments": arguments[:half]}},
+                        {"index": index, "function": {"arguments": arguments[half:]}},
+                    ):
+                        send({"tool_calls": [part]})
+                for word in message["content"].split(" ") if message["content"] else []:
+                    send({"content": f"{word} "})
+                self.wfile.write(b"data: [DONE]\n\n")
 
             def log_message(self, *args: object) -> None:
                 pass
@@ -293,3 +331,88 @@ def test_the_api_never_returns_the_key(tmp_path: Path, fake: FakeOpenWebUI) -> N
         assert wrong.status_code == 502 and "x" not in wrong.json()["detail"].split()
         invalid = api.put("/api/assistant/open-webui", json={"url": "ftp://192.0.2.10"})
         assert invalid.status_code == 422
+
+
+def test_the_answer_comes_as_it_is_written(fake: FakeOpenWebUI) -> None:
+    """Un appel d'outil arrivé en morceaux est exécuté ; ce que le modèle avait écrit avant de
+    consulter l'outil est signalé à la page, qui l'efface."""
+    fake.tool_call = {"name": "get_day_plan", "arguments": '{"day": "today"}'}
+    seen: list[tuple[str, dict[str, Any]]] = []
+
+    async def call(name: str, arguments: dict[str, Any]) -> str:
+        seen.append((name, arguments))
+        return "le plan"
+
+    async def read() -> list[dict[str, Any]]:
+        setting = OpenWebUISetting(url=fake.url, api_key=KEY)
+        tools = [{"type": "function", "function": {"name": "get_day_plan"}}]
+        return [e async for e in stream(setting, "qwen", "Prompt", [], "?", tools, call)]
+
+    events = asyncio.run(read())
+
+    assert seen == [("get_day_plan", {"day": "today"})]
+    assert events[:2] == [{"type": "delta", "text": "Je regarde."}, {"type": "reading"}]
+    assert "".join(e["text"] for e in events[2:]) == "Outil lu : le plan "
+
+
+def test_stopping_closes_the_connection(fake: FakeOpenWebUI) -> None:
+    fake.long = True
+
+    async def read() -> None:
+        events = stream(OpenWebUISetting(url=fake.url, api_key=KEY), "qwen", "Prompt", [], "?")
+        async for _ in events:
+            break
+        await events.aclose()  # type: ignore[attr-defined]
+
+    asyncio.run(read())
+
+    assert fake.closed.wait(5)
+
+
+def test_a_wrong_key_ends_the_stream(fake: FakeOpenWebUI) -> None:
+    async def read() -> None:
+        async for _ in stream(OpenWebUISetting(url=fake.url, api_key="non"), "q", "P", [], "?"):
+            pass
+
+    with pytest.raises(OpenWebUIError, match="HTTP 401"):
+        asyncio.run(read())
+
+
+def test_the_panel_only_reads(tmp_path: Path, fake: FakeOpenWebUI) -> None:
+    """Le volet Assistant ne propose pas l'outil de demande, et le refuse s'il est appelé."""
+    fake.tool_call = {"name": "request_device", "arguments": '{"device": "Lave-linge"}'}
+    with TestClient(create_app(_settings(tmp_path))) as client:
+        client.put("/api/assistant/open-webui", json={"url": fake.url, "api_key": KEY})
+        reply = client.post(
+            "/api/assistant/chat/stream",
+            json={
+                "text": "Lance le lave-linge",
+                "agent_id": "open_webui:qwen",
+                "context": {"screen": "week"},
+            },
+        )
+    events = [json.loads(line) for line in reply.text.splitlines()]
+
+    assert events[-1] == {"type": "done", "conversation_id": None, "error": False}
+    first, second = fake.received
+    names = {tool["function"]["name"] for tool in first["tools"]}
+    assert "get_day_plan" in names and "request_device" not in names
+    system = first["messages"][0]["content"]
+    assert "request_device" not in system and "seulement lire" in system
+    assert "le plan des jours à venir" in system
+    assert json.loads(second["messages"][-1]["content"]) == {"error": "read_only"}
+
+
+def test_an_error_is_the_last_line(tmp_path: Path) -> None:
+    with TestClient(create_app(_settings(tmp_path))) as client:
+        assert (
+            client.post(
+                "/api/assistant/chat/stream", json={"text": "?", "agent_id": "open_webui:q"}
+            ).status_code
+            == 503
+        )
+        client.put("/api/assistant/open-webui", json={"url": "http://127.0.0.1:9", "api_key": KEY})
+        reply = client.post(
+            "/api/assistant/chat/stream", json={"text": "?", "agent_id": "open_webui:q"}
+        )
+    assert json.loads(reply.text.splitlines()[-1])["type"] == "error"

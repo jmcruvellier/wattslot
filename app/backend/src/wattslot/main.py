@@ -7,6 +7,7 @@ Lancement en développement :
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
 import signal
@@ -21,7 +22,7 @@ from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.types import Scope
@@ -46,6 +47,7 @@ from wattslot import (
 )
 from wattslot.aggregation import PERIODS, Aggregate, AggregationStatus, Aggregator
 from wattslot.assistant import chat as assistant_chat
+from wattslot.assistant import context as assistant_context
 from wattslot.assistant import home_config as assistant_home_config
 from wattslot.assistant import open_webui
 from wattslot.assistant import prompts as assistant_prompts
@@ -862,6 +864,61 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await assistant_chat.send(client, message)
         except (CommandError, NotConnectedError, TimeoutError) as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
+
+    @app.post("/api/assistant/chat/stream")
+    async def post_assistant_stream(
+        request: Request, message: assistant_chat.ChatMessage
+    ) -> StreamingResponse:
+        """Le volet Assistant du nouveau design : même message, avec l'écran regardé, et une
+        réponse en lignes JSON (``delta``, ``reading``, puis ``done`` ou ``error``). Un modèle
+        d'Open WebUI écrit au fil de l'eau et n'a que les outils qui lisent ; un agent de HA rend
+        sa réponse d'un seul tenant. Mêmes refus que ``/chat`` avant le premier morceau."""
+        state = request.app.state
+        agent = message.agent_id or ""
+        context = (
+            await assistant_context.describe(state, message.context, message.language)
+            if message.context is not None
+            else None
+        )
+        events: AsyncIterator[dict[str, Any]]
+        if agent.startswith(open_webui.AGENT_PREFIX):
+            setting = open_webui.load(state.database)
+            if not setting.ready:
+                raise HTTPException(status_code=503, detail="Open WebUI non configuré")
+            mcp = state.mcp
+            tools = await assistant_server.openai_tools(mcp, read_only=True)
+            allowed = {tool["function"]["name"] for tool in tools}
+
+            async def call(name: str, arguments: dict[str, Any]) -> str:
+                if name not in allowed:  # demandé quand même : refusé, le modèle le lit
+                    return json.dumps({"error": "read_only"})
+                return await assistant_server.call_text(mcp, name, arguments)
+
+            system = assistant_prompts.read_only_prompt(message.language)
+            events = open_webui.stream(
+                setting,
+                agent.removeprefix(open_webui.AGENT_PREFIX),
+                f"{system}\n\n{context}" if context else system,
+                message.history,
+                message.text,
+                tools,
+                call,
+            )
+        else:
+            if not settings.home_assistant_chat:
+                raise HTTPException(status_code=403, detail="home_assistant_chat_disabled")
+            client = connected_client(request)
+            try:
+                reply = await assistant_chat.send(client, message, context)
+            except (CommandError, NotConnectedError, TimeoutError) as error:
+                raise HTTPException(status_code=502, detail=str(error)) from error
+            events = assistant_chat.whole(reply)
+        return StreamingResponse(
+            assistant_chat.lines(events),
+            media_type="application/x-ndjson",
+            # « no-transform », et l'en-tête de nginx : un intermédiaire ne retient pas la réponse.
+            headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
+        )
 
     @app.get("/api/home/proposals")
     async def proposals(request: Request, refresh: bool = False) -> HomeProposal:
