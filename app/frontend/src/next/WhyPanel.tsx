@@ -26,7 +26,17 @@ export default function WhyPanel({ day }: { day: string }) {
   const { report, view: read } = useDay(day);
   const view = read.data?.day === day ? read.data : undefined;
   if (!view) return <Message title={t(report.loading || read.loading ? "next.loading" : report.data?.when === "future" ? "next.no_plan_day" : "next.forecast_not_kept")} />;
-  const { indicators, departure, weather, forecast_quality: quality } = view;
+  // Mêmes chiffres que le Bilan : mesurés, puis prévus. Le plan, lui, garde ceux de son calcul.
+  const { balance, hours } = report.data ?? {};
+  const indicators = view.indicators && {
+    ...view.indicators,
+    cost_eur: balance?.cost_eur ?? view.indicators.cost_eur,
+    import_kwh: balance?.import_kwh ?? view.indicators.import_kwh,
+    export_kwh: balance?.export_kwh ?? view.indicators.export_kwh,
+    self_consumption_percent: balance?.self_consumption_percent ?? view.indicators.self_consumption_percent,
+    end_soc_percent: hours?.at(-1)?.soc_percent ?? view.indicators.end_soc_percent,
+  };
+  const { departure, weather, forecast_quality: quality } = view;
   const kind = (name: string) => {
     const key = keyOf(house, name.replace(/ #\d+$/, ""));
     return key ? kindOf(house, key) : view.timeline.rows.find((row) => row.device === name)?.kind === "battery" ? "Battery" : null;

@@ -3021,6 +3021,7 @@
     "why_ask_question": "Why this plan?",
     "forecast_trust": "How reliable it is",
     "forecast_numbers": "The day in figures",
-    "forecast_plan": "What the plan says"
+    "forecast_plan": "What the plan says",
+    "week_today_note": "Today: measured until {time}, then planned, as in the report."
   }
 }

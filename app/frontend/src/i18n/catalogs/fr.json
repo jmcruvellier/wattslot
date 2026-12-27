@@ -3021,6 +3021,7 @@
     "why_ask_question": "Pourquoi ce plan ?",
     "forecast_trust": "Fiabilité",
     "forecast_numbers": "La journée en chiffres",
-    "forecast_plan": "Ce que dit le plan"
+    "forecast_plan": "Ce que dit le plan",
+    "week_today_note": "Aujourd'hui : mesuré jusqu'à {time}, prévu ensuite, comme dans le bilan."
   }
 }

@@ -3021,6 +3021,7 @@
     "why_ask_question": "Waarom dit plan?",
     "forecast_trust": "Betrouwbaarheid",
     "forecast_numbers": "De dag in cijfers",
-    "forecast_plan": "Wat het plan zegt"
+    "forecast_plan": "Wat het plan zegt",
+    "week_today_note": "Vandaag: gemeten tot {time}, daarna gepland, zoals in de balans."
   }
 }

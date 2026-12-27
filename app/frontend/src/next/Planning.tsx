@@ -25,7 +25,7 @@ import { useShell } from "./shell";
 import Timeline from "./Timeline";
 import { Btn, Message, PeriodNav, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
-import { weekDays, WeekCurves, WeekTable } from "./WeekMore";
+import { asReported, weekDays, WeekCurves, WeekTable } from "./WeekMore";
 
 function shortDay(day: string, language: string): string {
   return capitalized(new Date(`${day}T12:00:00`).toLocaleDateString(language, { weekday: "long", day: "numeric", month: "long" }));
@@ -514,7 +514,8 @@ export function WeekScreen() {
     });
   }
   const todayRows = dayRows(today.report.data, today.view.data, house, minute / 60, language, t);
-  for (const day of week.data?.days ?? []) {
+  for (const planned of week.data?.days ?? []) {
+    const day = asReported(planned, today.report.data);
     const current = day.day === shell.today;
     const options = optionsOf(day.day, week.data?.full_charge, week.data?.full_charge_programmed);
     lines.push({
@@ -587,7 +588,7 @@ export function WeekScreen() {
             <WeekCurves week={week.data} today={today.report.data} now={weekDays(week.data).includes(shell.today) ? minute / 60 : null} solar={hasSun} battery={house.battery} />
           )}
           {week.data && shape === "table" && (
-            <WeekTable week={week.data} today={shell.today} solar={hasSun} battery={house.battery} chosen={selected?.day ?? null} onChoose={choose} />
+            <WeekTable week={week.data} today={shell.today} report={today.report.data} solar={hasSun} battery={house.battery} chosen={selected?.day ?? null} onChoose={choose} />
           )}
           {week.data && shape === "days" && (
             <>

@@ -17,7 +17,7 @@ import { GapKeys } from "./coverage";
 import { EnergyList } from "./EnergyList";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
-import { COLORS, coverageOf, floors, floorShares, namePlaces, NAME_LINES, gapsOf, shareText, STACK, sum, trend, type Coverage } from "./model";
+import { COLORS, coverageOf, dayTotals, floors, floorShares, namePlaces, NAME_LINES, gapsOf, shareText, STACK, sum, trend, type Coverage } from "./model";
 import { useHourPick, usePanel } from "./panel";
 import { WeatherStrip } from "./Planning";
 import Plot from "./Plot";
@@ -579,14 +579,18 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
   const amount = (line: CardLine, value: number | null) =>
     (line.key === "soc" || line.key === "soc_max") && value !== null && capacity ? `${percent((value / capacity) * 100)} %` : energyText(value);
   const { balance } = report;
-  // Journée entière : les totaux du Bilan, pour que les deux écrans écrivent la même énergie.
+  // Journée entière : les totaux et les niveaux du Bilan, relus dans les mesures. Ceux gardés avec
+  // le plan s'arrêtent à son dernier relevé.
   const whole = view.cards?.day != null || report.when === "past";
-  const same: Partial<Record<LineKey, number | null>> = whole
-    ? { production: balance.production_kwh, consumption: balance.consumption_kwh, grid_import: balance.import_kwh, grid_export: balance.export_kwh }
-    : {};
+  const totals = dayTotals(report);
+  const same = (key: LineKey) => {
+    const value = whole ? totals[key] : null;
+    if (key !== "soc" && key !== "soc_max") return value;
+    return value !== null && capacity ? (value / 100) * capacity : null;
+  };
   const compared = COMPARED.map((key) => {
     const line = (view.cards?.day ?? view.cards?.at_reading)?.find((item) => item.key === key);
-    return line && { ...line, measured_kwh: same[key] ?? line.measured_kwh };
+    return line && { ...line, measured_kwh: same(key) ?? line.measured_kwh };
   }).filter(
     (line): line is CardLine =>
       line !== undefined && (report.solar || !["production", "grid_export"].includes(line.key)) && (report.battery || !["charge", "discharge", "soc", "soc_max"].includes(line.key)),
@@ -644,7 +648,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
             { label: t("next.line.consumption"), value: energyText(balance.consumption_kwh) },
             report.solar && {
               label: t("next.line.production"),
-              value: energyText(view.weather.production_kwh ?? view.summary.production_kwh),
+              value: energyText(totals.production ?? view.summary.production_kwh),
               help: view.weather.best_kwh && view.weather.share_percent !== null ? t("next.share_of_best", { percent: percent(view.weather.share_percent), days: view.weather.best_days ?? 0 }) : undefined,
             },
             { label: t("next.line.grid_import"), value: energyText(balance.import_kwh) },
@@ -656,7 +660,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
               value: `${percent(report.soc_max_percent ?? view.summary.soc_max_percent)} %`,
               help: t("next.at_time", { time: clock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
             },
-            report.battery && { label: t("next.line.soc"), value: `${percent(view.summary.soc_end_percent)} %` },
+            report.battery && { label: t("next.line.soc"), value: `${percent(totals.soc ?? view.summary.soc_end_percent)} %` },
             co2Fact(balance, report.carbon, t),
           ]}
         />

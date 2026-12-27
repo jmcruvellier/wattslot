@@ -193,6 +193,25 @@ def hourly_points(days: Sequence[Mapping[str, Any]], context: Context) -> list[d
     return points
 
 
+def measured_then_planned(
+    measured: Mapping[Any, Any] | None, planned: Mapping[int, float], reading: datetime | None
+) -> dict[int, float] | None:
+    """Énergie de chaque heure du jour en cours : mesurée jusqu'au relevé, prévue ensuite ;
+    l'heure du relevé réunit sa part mesurée et ce qui en reste à venir. ``None`` sans mesure."""
+    if not measured or reading is None:
+        return None
+    found = {}
+    for h in range(24):
+        actual, plan = _value(measured, h), planned.get(h, 0.0)
+        if h > reading.hour or actual is None:
+            found[h] = plan
+        elif h == reading.hour:
+            found[h] = actual + plan * (1 - reading.minute / 60)
+        else:
+            found[h] = actual
+    return found
+
+
 def realign_today(
     state: Mapping[str, Any],
     summary: dict[str, Any],
@@ -200,8 +219,20 @@ def realign_today(
     context: Context,
 ) -> None:
     """Aujourd'hui comme dans sa vue (``_recaler_aujourdhui``) : SoC recalé sur le réel,
-    consommation recalée sur les cycles réels, production recalée. Modifie en place."""
+    consommation recalée sur les cycles réels, production recalée. Les échanges avec le réseau
+    réunissent le mesuré et le prévu, comme le bilan du jour : la semaine annonçait 6,9 kWh
+    achetés (le plan seul) quand le bilan en disait 9,6 (27/12/2026). Modifie en place."""
     actual = state.get("donnees_reelles_cache")
+    reading = _reading_of(state, context)
+    imports, exports = grid_exchange(state)
+    measured = actual or {}
+    bought = measured_then_planned(measured.get("reseau_reel_soutire_horaire"), imports, reading)
+    sent = measured_then_planned(measured.get("reseau_reel_injecte_horaire"), exports, reading)
+    if bought is not None:
+        summary["soutirage_kwh"] = sum(bought.values())
+        summary["soutirage_hp_kwh"] = sum(v for h, v in bought.items() if not _off_peak(h, context))
+    if sent is not None:
+        summary["injection_kwh"] = sum(sent.values())
     curve = displayed_soc(state, actual, context)
     capacity = state.get("capacite_batterie_kwh") or 0
     for h, (point, percent) in enumerate(zip(points, curve.soc_percent, strict=False)):
@@ -251,8 +282,8 @@ def with_tomorrow_up_to_date(
     return {**horizon, "jours": [tomorrow, *days[1:]]}
 
 
-def reading_index(state: Mapping[str, Any], context: Context) -> float | None:
-    """Position du dernier relevé sur l'axe des points (``_indice_releve``)."""
+def _reading_of(state: Mapping[str, Any], context: Context) -> datetime | None:
+    """Heure locale du dernier relevé, s'il est du jour du plan."""
     iso = (state.get("donnees_reelles_cache") or {}).get("heure_maj_iso")
     if not iso:
         return None
@@ -260,7 +291,13 @@ def reading_index(state: Mapping[str, Any], context: Context) -> float | None:
         moment = datetime.fromisoformat(iso).astimezone(context.zone)
     except (TypeError, ValueError):
         return None
-    if moment.date() != _as_date(state.get("date_cible")):
+    return moment if moment.date() == _as_date(state.get("date_cible")) else None
+
+
+def reading_index(state: Mapping[str, Any], context: Context) -> float | None:
+    """Position du dernier relevé sur l'axe des points (``_indice_releve``)."""
+    moment = _reading_of(state, context)
+    if moment is None:
         return None
     return round(max(0.0, moment.hour + moment.minute / 60 - 1), 3)
 

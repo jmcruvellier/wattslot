@@ -3021,6 +3021,7 @@
     "why_ask_question": "Perché questo piano?",
     "forecast_trust": "Affidabilità",
     "forecast_numbers": "La giornata in cifre",
-    "forecast_plan": "Che cosa dice il piano"
+    "forecast_plan": "Che cosa dice il piano",
+    "week_today_note": "Oggi: misurato fino alle {time}, poi previsto, come nel bilancio."
   }
 }

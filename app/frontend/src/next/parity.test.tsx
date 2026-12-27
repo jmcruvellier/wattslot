@@ -7,12 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setHomeTimeZone } from "../i18n/homeTime";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { TODAY, WEEK } from "../plan/testViews";
-import type { FullChargeOption } from "../plan/types";
+import type { FullChargeOption, LineKey } from "../plan/types";
 import { co2Fact, co2Text } from "./co2";
 import { CompareChart, forecastAt } from "./Compare";
 import NextApp from "./NextApp";
 import { optionsOf } from "./notices";
-import { balance, dayReport } from "./testData";
+import { balance, dayReport, reportHour } from "./testData";
+import { asReported } from "./WeekMore";
 
 const WASHER = { key: "washer", kind: "WashingMachine", name: "Lave-linge", included: true, issues: [], sensors: [], capacity_kwh: null, custom_type: null, phase: null };
 const settings = { key: "washer", behavior: "CycleBehavior", automation: "RecommendAutomation", planned: true, default: false, constraints: [] };
@@ -148,6 +149,42 @@ describe("parité avec la 1.0.4", () => {
     expect(screen.getByText(/commence à 6h/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Réseau" }));
     expect(screen.getByText(/n'étaient pas gardés/)).toBeInTheDocument();
+  });
+
+  it("un jour passé : le niveau final de la batterie est le même dans Consommation et dans Prévu", async () => {
+    // Archive du 26/12/2026 : un seul niveau gardé, celui de 1h, donné pour celui de fin de journée.
+    const line = (key: LineKey, estimated: number, measured: number) => ({ key, estimated_kwh: estimated, measured_kwh: measured, estimated_hour: null, measured_hour: null, measured_percent: null, trend: { direction: "none" as const, percent: null, favorable: null } });
+    const day = "2026-06-09";
+    serve({
+      "api/views/yesterday": { ...TODAY, kind: "yesterday", day, battery_capacity_kwh: 5, cards: { ...TODAY.cards, day: null, at_reading: [line("soc", 0.6, 2.65), line("soc_max", 2.7, 4), line("charge", 1, 1.5)] } },
+      [`api/history/day/${day}`]: dayReport({
+        day,
+        when: "past",
+        view: "yesterday",
+        measured_until: null,
+        soc_max_percent: 100,
+        hours: Array.from({ length: 24 }, (_, hour) => reportHour(hour, { measured: true, soc_percent: hour < 20 ? 53 : 31 })),
+        balance: balance({ charge_kwh: 1.8 }),
+      }),
+    });
+    await open(`#/planning/${day}`);
+    await userEvent.click(await screen.findByRole("tab", { name: "Consommation" }));
+    expect(await screen.findByText("50 % → 31 %")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Prévu" }));
+    const table = await screen.findByRole("table");
+    expect(within(table).getByRole("row", { name: /fin de journée/ })).toHaveTextContent("31 %");
+    expect(table).toHaveTextContent("100 %");
+    expect(table).toHaveTextContent("1,8 kWh");
+    expect(table).not.toHaveTextContent("53 %");
+  });
+
+  it("Semaine : les achats du jour en cours sont ceux de son bilan, mesurés puis prévus", () => {
+    const [first] = WEEK.days;
+    const report = dayReport({ day: first.day, soc_start_percent: 31, soc_max_percent: 40, balance: balance({ import_kwh: 9.6, grid_peak_kwh: 3.8 }) });
+    expect(asReported({ ...first, grid_import_kwh: 6.9 }, report)).toMatchObject({ grid_import_kwh: 9.6, grid_import_peak_kwh: 3.8, soc_start_percent: 31, soc_max_percent: 40, soc_end_percent: 50 });
+    // Un autre jour, ou un bilan pas encore lu : la semaine telle quelle.
+    expect(asReported(first, dayReport({ day: "2020-01-01" }))).toBe(first);
+    expect(asReported(first, undefined)).toBe(first);
   });
 
   it("CO₂ : une intensité inconnue ne donne pas zéro, une estimation se dit", () => {

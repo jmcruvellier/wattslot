@@ -4,9 +4,9 @@
 import { useI18n } from "../i18n/I18nProvider";
 import { kwh, percent, wholeHour } from "../plan/format";
 import { capitalized } from "../plan/sky";
-import type { WeekView } from "../plan/types";
+import type { WeekDay, WeekView } from "../plan/types";
 import type { DayReport } from "./data";
-import { COLORS } from "./model";
+import { COLORS, dayTotals } from "./model";
 import Plot from "./Plot";
 import type { Line, LinePoint } from "./plotMath";
 import { Legend } from "./Timeline";
@@ -89,8 +89,25 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
   );
 }
 
+/** Le jour en cours d'après son bilan, mesuré puis prévu : la semaine et le bilan écrivent les
+ * mêmes chiffres. Tant qu'il n'est pas lu, ceux de la semaine. */
+export function asReported(day: WeekDay, report: DayReport | undefined): WeekDay {
+  if (report?.day !== day.day) return day;
+  const totals = dayTotals(report);
+  return {
+    ...day,
+    production_kwh: totals.production ?? day.production_kwh,
+    grid_import_kwh: totals.grid_import ?? day.grid_import_kwh,
+    grid_import_peak_kwh: (report.balance.grid_unpriced_kwh ? null : report.balance.grid_peak_kwh) ?? day.grid_import_peak_kwh,
+    grid_export_kwh: totals.grid_export ?? day.grid_export_kwh,
+    soc_start_percent: report.soc_start_percent ?? day.soc_start_percent,
+    soc_end_percent: totals.soc ?? day.soc_end_percent,
+    soc_max_percent: totals.soc_max ?? day.soc_max_percent,
+  };
+}
+
 /** Une ligne par jour : acheté, dont heures pleines, envoyé, batterie du début à la fin. */
-export function WeekTable({ week, today, solar, battery, chosen, onChoose }: { week: WeekView; today: string; solar: boolean; battery: boolean; chosen: string | null; onChoose: (day: string) => void }) {
+export function WeekTable({ week, today, report, solar, battery, chosen, onChoose }: { week: WeekView; today: string; report: DayReport | undefined; solar: boolean; battery: boolean; chosen: string | null; onChoose: (day: string) => void }) {
   const { language, t } = useI18n();
   const value = (energy: number) => kwh(energy, 1);
   const peak = week.points.some((point) => point.off_peak);
@@ -109,7 +126,8 @@ export function WeekTable({ week, today, solar, battery, chosen, onChoose }: { w
         </thead>
         <tbody>
           {weekDays(week).map((day) => {
-            const item = week.days.find((one) => one.day === day);
+            const planned = week.days.find((one) => one.day === day);
+            const item = planned && day === today ? asReported(planned, report) : planned;
             return (
               <tr key={day} data-chosen={day === chosen || undefined}>
                 <th scope="row">
@@ -134,7 +152,10 @@ export function WeekTable({ week, today, solar, battery, chosen, onChoose }: { w
           })}
         </tbody>
       </table>
-      <p className="nx-note">{t("next.week_table_note")}</p>
+      <p className="nx-note">
+        {t("next.week_table_note")}
+        {report?.day === today && !!report.measured_until && ` ${t("next.week_today_note", { time: wholeHour(report.measured_until, language) })}`}
+      </p>
     </div>
   );
 }

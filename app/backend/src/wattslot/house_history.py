@@ -1128,9 +1128,10 @@ def day_report(
     if planned_begin and view is not None and view.departure is not None:
         begin = view.departure.soc_percent
     highest = house.highest_level(start, limit) if when != "future" and limit > start else None
-    tops = [(highest[0], _hour_of(highest[1], house.zone) + 0.25)] if highest else []
-    if begin is not None:
-        tops.append((begin, 0.0))
+    # Le départ d'abord : à égalité, le plus haut du jour est celui de minuit.
+    tops = [(begin, 0.0)] if begin is not None else []
+    if highest:
+        tops.append((highest[0], _hour_of(highest[1], house.zone) + 0.25))
     tops += [
         (h.soc_percent, h.hour + 1.0) for h in hours if not h.measured and h.soc_percent is not None
     ]

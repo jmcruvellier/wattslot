@@ -432,6 +432,23 @@ export function shareText(value: number, total: number): string {
   return share > 0 && share < 0.5 ? "< 1 %" : `${percent(share)} %`;
 }
 
+/** Totaux d'une journée d'après son bilan : la seule source des chiffres mesurés, puis prévus, pour
+ * que deux écrans n'écrivent jamais deux valeurs du même jour. Énergie en kWh ; niveaux de la
+ * batterie en pour cent. */
+export function dayTotals(report: DayReport): Record<LineKey, number | null> {
+  const { balance } = report;
+  return {
+    production: balance.production_kwh,
+    consumption: balance.consumption_kwh,
+    grid_import: balance.import_kwh,
+    grid_export: balance.export_kwh,
+    charge: balance.charge_kwh,
+    discharge: balance.discharge_kwh,
+    soc: report.hours.at(-1)?.soc_percent ?? null,
+    soc_max: report.soc_max_percent ?? null,
+  };
+}
+
 /** Écart à la première prévision : le sens de la flèche dit la valeur, le ton si c'est favorable.
  * Une charge ou une décharge ne l'est ni l'une ni l'autre. Presque rien de prévu : écart en kWh,
  * un pourcentage n'aurait pas de sens. Niveaux de batterie : en points. */

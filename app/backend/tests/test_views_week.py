@@ -17,6 +17,7 @@ from wattslot.planning.full_charge import ADVICE_KEY
 from wattslot.planning.store import PlanStore
 from wattslot.storage.database import open_database
 from wattslot.views import week
+from wattslot.views.display import grid_exchange
 
 CONTEXT = replace(V1_CONTEXT, off_peak=((0, 6), (22, 24)))  # heures creuses de la v1
 
@@ -78,6 +79,28 @@ def test_today_is_realigned_on_the_actual_data_as_in_its_view() -> None:
     ]
     assert len(view.points) == 24 * 5 and view.seconds == 12.0
     assert view.now_index == pytest.approx(13 + 20 / 60, abs=1e-3)
+
+
+def test_today_buys_what_is_measured_then_planned_as_in_its_report() -> None:
+    """La semaine annonçait les achats du plan seul, plus bas que ceux du bilan (27/12/2026)."""
+    horizon, _ = horizon_of()
+    today = state_of(STATES[0])
+    planned = week.day_summary(today, CONTEXT)
+    today["donnees_reelles_cache"] = {
+        **actual_of(today, hour=14),
+        "reseau_reel_soutire_horaire": {str(h): 2.0 for h in range(14)} | {"14": 0.5},
+        "reseau_reel_injecte_horaire": {},
+    }
+    minute = week.build_week(horizon, None, today, CONTEXT)
+    imports, _ = grid_exchange(today)
+    rest = imports.get(14, 0.0) * (1 - 20 / 60) + sum(v for h, v in imports.items() if h > 14)
+    off_peak = 2.0 * 6 + sum(v for h, v in imports.items() if h >= 22)
+
+    first = minute.days[0]
+    assert first.grid_import_kwh == pytest.approx(28.5 + rest, abs=1e-3)
+    assert first.grid_import_peak_kwh == pytest.approx(28.5 + rest - off_peak, abs=1e-3)
+    # Aucune mesure d'injection : le plan seul, plutôt qu'un zéro que rien ne dit.
+    assert first.grid_export_kwh == pytest.approx(planned["injection_kwh"], abs=1e-3)
 
 
 def test_tomorrow_replaces_the_first_day_of_the_horizon() -> None:
