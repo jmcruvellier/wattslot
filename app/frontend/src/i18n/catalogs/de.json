@@ -2901,6 +2901,123 @@
     "battery_phases": "Batterie je Phase",
     "battery_each": "Jede Batterie",
     "hour_energy": "in dieser Stunde",
-    "hour_whole_planned": "Zeiten und Energie jedes ganzen Laufs, nicht nur dieser Stunde."
+    "hour_whole_planned": "Zeiten und Energie jedes ganzen Laufs, nicht nur dieser Stunde.",
+    "ask": {
+      "name": "Assistent",
+      "title": "WattSlot-Assistent",
+      "open": "Assistent öffnen",
+      "close": "Schließen",
+      "enlarge": "Vollbild",
+      "reduce": "Zurück zur Seitenleiste",
+      "history": "Gespräche",
+      "history_empty": "Noch kein Gespräch.",
+      "kept_here": "Gespräche bleiben in diesem Browser. Der Server speichert sie nicht, und Ihre anderen Geräte sehen sie nicht.",
+      "new": "Neues Gespräch",
+      "delete": "Löschen",
+      "delete_one": "„{title}“ löschen",
+      "delete_sure": "Dieses Gespräch endgültig löschen?",
+      "delete_all": "Alle löschen",
+      "delete_all_sure": "Alle Gespräche endgültig löschen?",
+      "welcome": "Was möchten Sie wissen?",
+      "read_only": "Der Assistent liest WattSlot und antwortet. Er ändert keine Einstellung und startet nichts.",
+      "placeholder": "Ihre Frage",
+      "context": "Kontext: {what}",
+      "context_remove": "Kontext entfernen",
+      "context_add": "Kontext anhängen: {what}",
+      "on": {
+        "now": "Letzte Messung",
+        "today": "Heute",
+        "day": "Tag {date}",
+        "week": "Kommende Tage",
+        "report": "Bilanz, {period}",
+        "cycle": "{device} · Lauf vom {date}"
+      },
+      "stop": "Antwort anhalten",
+      "stopped": "Antwort angehalten.",
+      "retry": "Erneut fragen",
+      "reading": "WattSlot wird gelesen…",
+      "writing": "Antwort läuft…",
+      "cut": "Die Antwort brach vor dem Ende ab. Fragen Sie erneut.",
+      "copy_failed": "Nicht kopiert",
+      "forgotten": "Home Assistant erinnert sich nicht mehr an dieses Gespräch. Wiederholen Sie das Wichtige in Ihrer nächsten Frage.",
+      "configure": "Einstellungen öffnen",
+      "check": "Erneut prüfen",
+      "state": {
+        "loading": "Verbindung wird geprüft…",
+        "off": "Nicht verfügbar"
+      },
+      "trouble": {
+        "loading": "Verbindung wird geprüft…",
+        "unreachable": "WattSlot antwortet nicht. Prüfen Sie, ob es läuft, und versuchen Sie es erneut.",
+        "trial": "Diese Testversion sendet nichts an Home Assistant, auch keine Frage. Richten Sie Open WebUI in den Einstellungen ein, um den Assistenten hier zu testen.",
+        "disabled": "Fragen an Home Assistant sind in dieser Installation deaktiviert. Richten Sie Open WebUI in den Einstellungen ein oder setzen Sie WATTSLOT_HOME_ASSISTANT_CHAT=true.",
+        "disconnected": "Home Assistant ist nicht verbunden, sein Assistent kann nicht antworten.",
+        "none": "Kein Assistent antwortet. Wählen Sie in den Einstellungen einen Agenten von Home Assistant oder ein Modell von Open WebUI."
+      },
+      "engine": "Wer antwortet",
+      "engine_auto": "Automatisch (bevorzugter Assistent)",
+      "engine_ready": "{name} ({from}) kann antworten.",
+      "engine_ha": "Ihre Frage und der angezeigte Kontext gehen an Home Assistant, dann an das Modell seines Agenten. Dieser behält seine eigenen Rechte: Was er steuern darf, wird in Home Assistant eingestellt.",
+      "engine_webui": "Ihre Frage, der angezeigte Kontext und was das Modell in WattSlot liest, gehen an Open WebUI und dann an das gewählte Modell, in Ihrem Netz oder online. Dieses Modell kann nur lesen.",
+      "questions": {
+        "now": {
+          "one": "Was versorgt das Haus gerade?",
+          "two": "Welches Gerät soll ich als Nächstes starten, und wann?",
+          "three": "Was wird der heutige Tag kosten?"
+        },
+        "day": {
+          "one": "Warum liegen die Geräte zu diesen Zeiten?",
+          "two": "Wie werden Wetter und Sonne heute?",
+          "three": "Was wird der Tag kosten?"
+        },
+        "ahead": {
+          "one": "Welche Geräte sind an diesem Tag geplant?",
+          "two": "Gibt es an diesem Tag genug Sonne?",
+          "three": "Lohnt es sich, mit einer großen Wäsche auf einen anderen Tag zu warten?"
+        },
+        "past": {
+          "one": "Warum habe ich an diesem Tag so viel verbraucht?",
+          "two": "Welche Geräte haben am meisten verbraucht?",
+          "three": "Wie viel haben die Module erzeugt?"
+        },
+        "week": {
+          "one": "Welcher Tag wird am sonnigsten?",
+          "two": "Wann soll ich diese Woche die Waschmaschine starten?",
+          "three": "Wie wird das Wetter in den nächsten Tagen?"
+        },
+        "period": {
+          "one": "Fasse diese Bilanz in wenigen Zeilen zusammen",
+          "two": "Welche Geräte haben am meisten verbraucht?",
+          "three": "Welchen Anteil habe ich aus dem Netz gekauft?"
+        },
+        "device": {
+          "one": "Wann soll ich dieses Gerät starten?",
+          "two": "Verbraucht dieses Gerät mehr als sonst?",
+          "three": "Wie viel hat es diesen Monat verbraucht?"
+        },
+        "cycle": {
+          "one": "Ist dieser Lauf normal?",
+          "two": "Worin unterscheidet er sich von den üblichen Läufen?",
+          "three": "Wann soll ich dieses Gerät wieder starten?"
+        },
+        "battery": {
+          "one": "Funktioniert meine Batterie normal?",
+          "two": "Wird sie heute voll?",
+          "three": "Wie viel bleibt heute Abend übrig?"
+        },
+        "home": {
+          "one": "Welche Geräte haben diesen Monat am meisten verbraucht?",
+          "two": "Welches Gerät soll ich als Nächstes starten, und wann?",
+          "three": "Funktioniert etwas nicht?"
+        },
+        "settings": {
+          "one": "Funktioniert etwas nicht?",
+          "two": "Wie hoch sind heute meine Strompreise?",
+          "three": "Was weiß WattSlot über mein Haus?"
+        }
+      }
+    },
+    "why_ask": "Den Assistenten fragen",
+    "why_ask_question": "Warum dieser Plan?"
   }
 }

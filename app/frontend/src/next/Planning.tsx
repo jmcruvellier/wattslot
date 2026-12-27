@@ -22,7 +22,6 @@ import { dayRows, houseSoc, power, type DayRow } from "./model";
 import { usePanel, type Which } from "./panel";
 import { DaySummary } from "./Report";
 import { useShell } from "./shell";
-import Sync from "./Sync";
 import Timeline from "./Timeline";
 import { Btn, Message, PeriodNav, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
@@ -40,7 +39,6 @@ function Head({ tab, day, title }: { tab: "now" | "day" | "week"; day: string; t
   const open = (next: string) => go({ view: "day", date: next === today ? null : next });
   return (
     <>
-      <Sync phone />
       {title ? (
         <h1 className="nx-week-title">{title}</h1>
       ) : (

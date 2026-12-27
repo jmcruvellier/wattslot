@@ -671,7 +671,7 @@ function Co2Row({ report }: { report: DayReport }) {
   const { t } = useI18n();
   const { first_forecast: first, balance } = report;
   const { grid_import: bought, co2_g_kwh: intensity } = first ?? {};
-  if (!first || !bought || !intensity || first.first_hour > 0 || balance.co2_kg == null || balance.co2_hours !== balance.hours) return null;
+  if (!first || !bought || !intensity || balance.co2_kg == null || balance.co2_hours !== balance.hours) return null;
   const expected = bought.reduce((sum, kwh, hour) => sum + (kwh * intensity[hour]) / 1000, 0);
   const gap = expected >= 0.01 ? Math.round((balance.co2_kg / expected - 1) * 100) : null;
   return (

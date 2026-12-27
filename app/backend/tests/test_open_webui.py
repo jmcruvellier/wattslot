@@ -351,7 +351,10 @@ def test_the_answer_comes_as_it_is_written(fake: FakeOpenWebUI) -> None:
     events = asyncio.run(read())
 
     assert seen == [("get_day_plan", {"day": "today"})]
-    assert events[:2] == [{"type": "delta", "text": "Je regarde."}, {"type": "reading"}]
+    assert events[:2] == [
+        {"type": "delta", "text": "Je regarde."},
+        {"type": "reading", "tools": ["get_day_plan"]},
+    ]
     assert "".join(e["text"] for e in events[2:]) == "Outil lu : le plan "
 
 

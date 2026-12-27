@@ -7,13 +7,14 @@ import { useI18n } from "../i18n/I18nProvider";
 import { longDate, percent, time } from "../plan/format";
 import { QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
+import { useAssistantMaybe } from "./assistant/useAssistant";
 import { co2Text } from "./co2";
 import { useDay } from "./data";
 import { DeviceGlyph, Glyph } from "./icons";
 import { keyOf, kindOf, useHouse } from "./home";
 import { DayNotices } from "./notices";
 import { usePanel } from "./panel";
-import { Facts, Message, Plain } from "./ui";
+import { Btn, Facts, Message, Plain } from "./ui";
 import { energyText } from "./units";
 
 export default function WhyPanel({ day }: { day: string }) {
@@ -21,6 +22,7 @@ export default function WhyPanel({ day }: { day: string }) {
   const { money } = useCurrency();
   const house = useHouse();
   const { open } = usePanel();
+  const assistant = useAssistantMaybe();
   const { report, view: read } = useDay(day);
   const view = read.data?.day === day ? read.data : undefined;
   if (!view) return <Message title={t(report.loading || read.loading ? "next.loading" : report.data?.when === "future" ? "next.no_plan_day" : "next.forecast_not_kept")} />;
@@ -99,6 +101,18 @@ export default function WhyPanel({ day }: { day: string }) {
           <h3>{t("next.why_watch")}</h3>
           <DayNotices notices={view.notices} />
         </section>
+      )}
+      {assistant && (
+        <Btn
+          className="nx-why-ask"
+          onClick={() => {
+            assistant.join(true);
+            assistant.setDraft(t("next.why_ask_question"));
+            assistant.setOpen(true);
+          }}
+        >
+          <Glyph name="sparkles" size={18} /> {t("next.why_ask")}
+        </Btn>
       )}
     </div>
   );

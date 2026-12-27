@@ -2901,6 +2901,123 @@
     "battery_phases": "Batterij per fase",
     "battery_each": "Elke batterij",
     "hour_energy": "tijdens dit uur",
-    "hour_whole_planned": "Tijden en energie van elke volledige werking, niet alleen van dit uur."
+    "hour_whole_planned": "Tijden en energie van elke volledige werking, niet alleen van dit uur.",
+    "ask": {
+      "name": "Assistent",
+      "title": "WattSlot-assistent",
+      "open": "Assistent openen",
+      "close": "Sluiten",
+      "enlarge": "Volledig scherm",
+      "reduce": "Terug naar het zijpaneel",
+      "history": "Gesprekken",
+      "history_empty": "Nog geen gesprek.",
+      "kept_here": "Gesprekken blijven in deze browser. De server bewaart ze niet en uw andere apparaten zien ze niet.",
+      "new": "Nieuw gesprek",
+      "delete": "Verwijderen",
+      "delete_one": "“{title}” verwijderen",
+      "delete_sure": "Dit gesprek definitief verwijderen?",
+      "delete_all": "Alles verwijderen",
+      "delete_all_sure": "Alle gesprekken definitief verwijderen?",
+      "welcome": "Wat wilt u weten?",
+      "read_only": "De assistent leest WattSlot en antwoordt. Hij wijzigt geen instelling en start niets.",
+      "placeholder": "Uw vraag",
+      "context": "Context: {what}",
+      "context_remove": "Context verwijderen",
+      "context_add": "Context toevoegen: {what}",
+      "on": {
+        "now": "Laatste meting",
+        "today": "Vandaag",
+        "day": "Dag {date}",
+        "week": "Komende dagen",
+        "report": "Balans, {period}",
+        "cycle": "{device} · Beurt van {date}"
+      },
+      "stop": "Antwoord stoppen",
+      "stopped": "Antwoord gestopt.",
+      "retry": "Opnieuw vragen",
+      "reading": "WattSlot wordt gelezen…",
+      "writing": "Bezig met antwoorden…",
+      "cut": "Het antwoord werd afgebroken. Stel de vraag opnieuw.",
+      "copy_failed": "Niet gekopieerd",
+      "forgotten": "Home Assistant herinnert zich dit gesprek niet meer. Herhaal het belangrijkste in uw volgende vraag.",
+      "configure": "Instellingen openen",
+      "check": "Opnieuw controleren",
+      "state": {
+        "loading": "Verbinding wordt gecontroleerd…",
+        "off": "Niet beschikbaar"
+      },
+      "trouble": {
+        "loading": "Verbinding wordt gecontroleerd…",
+        "unreachable": "WattSlot antwoordt niet. Controleer of het draait en probeer opnieuw.",
+        "trial": "Deze proefversie stuurt niets naar Home Assistant, zelfs geen vraag. Stel Open WebUI in bij de instellingen om de assistent hier te proberen.",
+        "disabled": "Vragen aan Home Assistant staan uit op deze installatie. Stel Open WebUI in bij de instellingen of zet WATTSLOT_HOME_ASSISTANT_CHAT=true.",
+        "disconnected": "Home Assistant is niet verbonden: de assistent kan niet antwoorden.",
+        "none": "Geen assistent antwoordt. Kies er een in de instellingen: een agent van Home Assistant of een model van Open WebUI."
+      },
+      "engine": "Wie antwoordt",
+      "engine_auto": "Automatisch (voorkeursassistent)",
+      "engine_ready": "{name} ({from}) kan antwoorden.",
+      "engine_ha": "Uw vraag en de getoonde context gaan naar Home Assistant en dan naar het model van de agent. Die agent houdt zijn eigen rechten: wat hij mag bedienen, stelt u in Home Assistant in.",
+      "engine_webui": "Uw vraag, de getoonde context en wat het model in WattSlot leest gaan naar Open WebUI en dan naar het gekozen model, op uw netwerk of online. Dit model kan alleen lezen.",
+      "questions": {
+        "now": {
+          "one": "Wat voedt het huis nu?",
+          "two": "Welk apparaat start ik hierna, en wanneer?",
+          "three": "Hoeveel gaat vandaag kosten?"
+        },
+        "day": {
+          "one": "Waarom staan de apparaten op deze tijden?",
+          "two": "Hoe worden het weer en de zon vandaag?",
+          "three": "Hoeveel gaat de dag kosten?"
+        },
+        "ahead": {
+          "one": "Welke apparaten staan die dag gepland?",
+          "two": "Is er die dag genoeg zon?",
+          "three": "Is het beter een andere dag te kiezen voor een grote was?"
+        },
+        "past": {
+          "one": "Waarom heb ik die dag zoveel verbruikt?",
+          "two": "Welke apparaten verbruikten het meest?",
+          "three": "Hoeveel wekten de panelen op?"
+        },
+        "week": {
+          "one": "Welke dag wordt het zonnigst?",
+          "two": "Wanneer zet ik deze week de wasmachine aan?",
+          "three": "Wat voor weer wordt het de komende dagen?"
+        },
+        "period": {
+          "one": "Vat deze balans in enkele regels samen",
+          "two": "Welke apparaten verbruikten het meest?",
+          "three": "Welk deel kocht ik van het net?"
+        },
+        "device": {
+          "one": "Wanneer start ik dit apparaat?",
+          "two": "Verbruikt dit apparaat meer dan gewoonlijk?",
+          "three": "Hoeveel heeft het deze maand verbruikt?"
+        },
+        "cycle": {
+          "one": "Is deze beurt normaal?",
+          "two": "Waarin verschilt hij van gewone beurten?",
+          "three": "Wanneer start ik dit apparaat opnieuw?"
+        },
+        "battery": {
+          "one": "Werkt mijn batterij normaal?",
+          "two": "Is ze vandaag vol?",
+          "three": "Wat blijft er vanavond over?"
+        },
+        "home": {
+          "one": "Welke apparaten verbruikten deze maand het meest?",
+          "two": "Welk apparaat start ik hierna, en wanneer?",
+          "three": "Werkt er iets niet?"
+        },
+        "settings": {
+          "one": "Werkt er iets niet?",
+          "two": "Wat zijn mijn stroomprijzen vandaag?",
+          "three": "Wat weet WattSlot over mijn huis?"
+        }
+      }
+    },
+    "why_ask": "Aan de assistent vragen",
+    "why_ask_question": "Waarom dit plan?"
   }
 }

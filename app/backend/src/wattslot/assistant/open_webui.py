@@ -238,9 +238,9 @@ async def stream(
     call: ToolCaller | None = None,
 ) -> AsyncIterator[dict[str, Any]]:
     """Comme ``complete``, au fil de l'écriture : ``{"type": "delta", "text": ...}`` pour chaque
-    morceau, ``{"type": "reading"}`` quand le modèle consulte les outils (ce qu'il avait écrit
-    avant n'est pas sa réponse : la page l'efface). Fermer le générateur ferme la connexion : Open
-    WebUI cesse alors de calculer."""
+    morceau, ``{"type": "reading", "tools": [...]}`` quand il consulte des outils (ce qu'il avait
+    écrit avant n'est pas sa réponse : la page l'efface). Fermer le générateur ferme la connexion :
+    Open WebUI cesse alors de calculer."""
     messages = _messages(system, history, text)
     for round_ in range(MAX_TOOL_ROUNDS + 1):
         body = _body(model, messages, tools if call is not None else None, round_)
@@ -258,8 +258,9 @@ async def stream(
             await chunks.aclose()
         if not calls or call is None or "tools" not in body:
             return
-        yield {"type": "reading"}
-        message = {"content": content, "tool_calls": [calls[index] for index in sorted(calls)]}
+        asked = [calls[index] for index in sorted(calls)]
+        yield {"type": "reading", "tools": [one["function"]["name"] for one in asked]}
+        message = {"content": content, "tool_calls": asked}
         await _run_calls(messages, message, call)
 
 

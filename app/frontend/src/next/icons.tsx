@@ -63,6 +63,16 @@ const OWN = {
       <path d="M3 10h18M8 2v5m8-5v5" />
     </>
   ),
+  sparkles: <path d="M11 4c.6 4.4 2.6 6.4 7 7-4.4.6-6.4 2.6-7 7-.6-4.4-2.6-6.4-7-7 4.400-.6 6.400-2.600 7-7zM19 3v4m-2-2h4M19 17v4m-2-2h4" />,
+  send: <path d="M12 20V5m-6 6 6-6 6 6" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
+  close: <path d="M5 5l14 14M19 5 5 19" />,
+  history: <path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500M4 4v4.500h4.500M12 8v4.500l3 1.800" />,
+  compose: <path d="M11 5H5v14h14v-6M10 14l1-3.500L18.500 3 21 5.500 13.500 13z" />,
+  enlarge: <path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7" />,
+  reduce: <path d="M20 4l-7 7m0-6v6h6M4 20l7-7m0 6v-6H5" />,
+  copy: <path d="M9 9h11v11H9zM5 15H4V4h11v1" />,
+  trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5" />,
   run: <path d="m8 4 12 8-12 8z" />,
   report: <path d="M4 20v-6m5 6V10m5 10V6m5 14V3" />,
   devices: <path d="M8 3v5m8-5v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" />,
