@@ -2537,6 +2537,17 @@
     "cycle_lengths_older": "Durée de {count} cycles plus anciens",
     "cycle_hint": "Touchez une barre pour voir ce cycle.",
     "cycle_usual": "Rien d'inhabituel pour ce cycle.",
+    "cycle": "Cycle",
+    "cycle_n": "Cycle {n}",
+    "cycle_start": "Départ",
+    "cycle_power": "Puissance moy.",
+    "day_cycles": "{count} cycles, {energy} au total",
+    "day_outside": "Hors cycle : {energy}",
+    "cycle_flag": {
+      "duration": "Durée inhabituelle",
+      "power_high": "Puissance plus haute que d'habitude",
+      "power_low": "Puissance plus basse que d'habitude"
+    },
     "cycle_lengths": "Durée des {count} derniers cycles",
     "last_days": "Derniers jours",
     "by_month": "Par mois",

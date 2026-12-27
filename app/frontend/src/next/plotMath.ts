@@ -16,6 +16,7 @@ export interface Line {
   points: LinePoint[];
   right?: boolean; // axe de droite, en % (0 à 100)
   area?: boolean;
+  weight?: "strong" | "light"; // courbe choisie parmi plusieurs, ou une des autres
 }
 
 /** Ce que montre la lecture au doigt. */

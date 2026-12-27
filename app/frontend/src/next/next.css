@@ -201,6 +201,60 @@ html[data-design="next"]:is([data-theme="ocean"], [data-theme="meadow"], [data-t
   --nx-on-primary: var(--accent-text);
 }
 
+/* Cycles d'une même journée : la première couleur est celle du thème, les autres s'en distinguent
+   aussi pour un daltonien. */
+html[data-design="next"],
+html[data-design="next"][data-theme="ivory"] {
+  --nx-cycle-1: var(--nx-accent);
+  --nx-cycle-2: #50459e;
+  --nx-cycle-3: #b95a93;
+  --nx-cycle-4: #4081d2;
+  --nx-cycle-5: #882d67;
+}
+
+html[data-design="next"][data-theme="graphite"] {
+  --nx-cycle-1: var(--nx-accent);
+  --nx-cycle-2: #5788c7;
+  --nx-cycle-3: #c26e12;
+  --nx-cycle-4: #d99bf5;
+  --nx-cycle-5: #22b988;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-design="next"]:not([data-theme]),
+  html[data-design="next"][data-theme="auto"] {
+    --nx-cycle-1: var(--nx-accent);
+    --nx-cycle-2: #5788c7;
+    --nx-cycle-3: #c26e12;
+    --nx-cycle-4: #d99bf5;
+    --nx-cycle-5: #22b988;
+  }
+}
+
+html[data-design="next"][data-theme="ocean"] {
+  --nx-cycle-1: var(--nx-accent);
+  --nx-cycle-2: #39621c;
+  --nx-cycle-3: #c1587d;
+  --nx-cycle-4: #7e3179;
+  --nx-cycle-5: #7971d0;
+}
+
+html[data-design="next"][data-theme="meadow"] {
+  --nx-cycle-1: var(--nx-accent);
+  --nx-cycle-2: #0c54a0;
+  --nx-cycle-3: #ae648f;
+  --nx-cycle-4: #6079d3;
+  --nx-cycle-5: #763c72;
+}
+
+html[data-design="next"][data-theme="dusk"] {
+  --nx-cycle-1: var(--nx-accent);
+  --nx-cycle-2: #9cb4fe;
+  --nx-cycle-3: #908930;
+  --nx-cycle-4: #1f93b8;
+  --nx-cycle-5: #0fd4bb;
+}
+
 /* ---- Cadre ---- */
 html[data-design="next"],
 html[data-design="next"] body {
@@ -2030,6 +2084,14 @@ html[data-design="next"] .nx select.nx-period-select {
   stroke-linejoin: round;
 }
 
+[data-weight="strong"] > .nx-line {
+  stroke-width: 3.4;
+}
+
+[data-weight="light"] > .nx-line {
+  stroke-width: 1.6;
+}
+
 .nx-line-planned {
   stroke-dasharray: 2 4.5;
   stroke-linecap: round;
@@ -2085,6 +2147,11 @@ html[data-design="next"] .nx select.nx-period-select {
   fill: none;
   stroke: var(--text);
   stroke-width: 2;
+}
+
+.nx-chosen[data-near] {
+  stroke-dasharray: 3 2.5;
+  stroke-width: 1.2;
 }
 
 .nx-reading {
@@ -3155,6 +3222,115 @@ html[data-design="next"] .nx select.nx-period-select {
   font-size: var(--sm);
 }
 
+/* Cycles d'une même journée : un tableau bas, la hauteur va aux courbes. */
+.nx-day-cycles {
+  flex: none;
+}
+
+.nx .nx-day-cycles .nx-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-day-cycles .nx-table :is(th, td) {
+  padding-block: 2px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* Téléphone : cinq colonnes sans débordement, aussi en allemand et en italien. */
+@media (max-width: 599px) {
+  .nx .nx-day-cycles .nx-table {
+    font-size: var(--xs);
+    letter-spacing: -0.015em;
+  }
+
+  .nx-day-cycles .nx-table :is(th, td) {
+    padding-left: 5px;
+  }
+
+  .nx-day-cycles .nx-table thead th {
+    font-size: inherit;
+    white-space: normal;
+  }
+
+  .nx .nx-day-cycles tbody button {
+    gap: 5px;
+  }
+}
+
+@media (pointer: coarse) {
+  .nx-day-cycles .nx-table tbody :is(th, td) {
+    padding-block: 8px;
+  }
+}
+
+.nx-day-cycles tbody tr[data-chosen] {
+  background: color-mix(in srgb, var(--nx-accent) 11%, transparent);
+}
+
+.nx-day-cycles tbody tr[data-chosen] :is(th, td) {
+  font-weight: 650;
+}
+
+.nx-day-cycles tbody tr:not(.nx-usual-row) {
+  cursor: pointer;
+}
+
+.nx-day-cycles .nx-usual-row {
+  color: var(--text-dim);
+}
+
+.nx-day-cycles :is(th, td):last-child {
+  padding-right: 6px;
+}
+
+.nx .nx-day-cycles tbody button,
+.nx-day-cycles .nx-usual-row th:first-child,
+.nx-day-cycles thead th:first-child {
+  padding-left: 6px;
+}
+
+.nx .nx-day-cycles tbody button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 0;
+  padding-block: 0;
+  padding-right: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.nx-day-cycles tbody i {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.nx-cycle-flag,
+.nx-day-cycles td[data-alert] {
+  color: var(--nx-alert);
+}
+
+.nx-cycle-flag {
+  display: inline-flex;
+}
+
+.nx-day-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin: 4px 0 0;
+  padding-left: 6px;
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
 /* Place gardée : l'histogramme ne bouge pas quand l'explication paraît. */
 .nx-cycle-note {
   min-height: 2lh;
@@ -3175,6 +3351,27 @@ html[data-design="next"] .nx select.nx-period-select {
 /* Deux graphiques l'un sous l'autre se partagent la hauteur. */
 .nx :is(.nx-cycles, .nx-consumption):has(> .nx-plot ~ .nx-plot) {
   --plot-least: clamp(140px, 19vh, 460px);
+}
+
+.nx-cycle-bars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+}
+
+/* L'histogramme garde sa hauteur et sa place ; les courbes prennent le reste du volet. */
+@media (min-width: 900px) {
+  .nx .nx-cycles > .nx-plot {
+    flex: 1 0 clamp(150px, 19vh, 460px);
+    min-height: 0;
+    height: auto;
+  }
+
+  .nx .nx-cycles > .nx-plot ~ .nx-plot {
+    flex: none;
+    height: clamp(120px, 31vh - 100px, 420px);
+  }
 }
 
 /* Ce que dit un cycle : trois colonnes basses, la hauteur va aux courbes. */
@@ -4771,6 +4968,12 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   /* Quatre onglets : chacun prend la largeur de son nom. */
   .nx-summary > .nx-tabs {
     grid-auto-columns: auto;
+  }
+
+  /* Fiche d'un appareil : « Einstellungen » dépassait de trois pixels. */
+  .nx-file > .nx-tabs button {
+    padding: 0 2px;
+    letter-spacing: -0.02em;
   }
 
   .nx .nx-week-row {

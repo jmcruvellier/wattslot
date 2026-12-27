@@ -398,10 +398,12 @@ describe("nouveau design", () => {
     await open("#/home/device/washer/cycles");
     const chart = await screen.findByRole("group", { name: "Durée des 30 derniers cycles" });
     const picker = () => within(document.querySelector(".nx-cycles")! as HTMLElement).getByRole("combobox");
-    const chosen = () => [...chart.querySelectorAll("g")].findIndex((item) => item.querySelector(".nx-chosen"));
+    const chosen = () => [...chart.querySelectorAll("g")].findIndex((item) => item.querySelector(".nx-chosen:not([data-near])"));
     expect(picker()).toHaveValue("2026-06-09T14:45:00+02:00");
-    expect(chart.querySelectorAll(".nx-chosen")).toHaveLength(1);
-    const before = calls.length;
+    expect(chart.querySelectorAll(".nx-chosen:not([data-near])")).toHaveLength(1);
+    // Le total d'une journée à plusieurs cycles est lu une fois ; le reste, jamais relu.
+    const reads = () => calls.filter((url) => !url.includes("api/history/day/")).length;
+    const before = reads();
     const colors = [...chart.querySelectorAll("g rect:not(.nx-chosen)")].map((item) => item.getAttribute("fill"));
     // Cadre de 600 : la 29e barre est le premier des deux cycles du 9 juin.
     const at = (bar: number) => 44 + ((600 - 44 - 8) * (bar - 0.5)) / 30;
@@ -410,7 +412,7 @@ describe("nouveau design", () => {
     };
     tap(29, "mouse");
     expect(picker()).toHaveValue("2026-06-09T12:00:00+02:00");
-    expect(document.querySelector(".nx-cycles")).toHaveTextContent(/Durée2h32/);
+    expect(document.querySelector(".nx-cycles")).toHaveTextContent(/Cycle 112h2h32/);
     tap(28, "touch");
     expect(picker()).toHaveValue("2026-06-01T10:00:00+02:00");
     expect(document.querySelector(".nx-cycle-state")).toHaveTextContent(/5h20 de marche, au lieu de 2h30/);
@@ -423,8 +425,83 @@ describe("nouveau design", () => {
     expect(document.querySelector(".nx-cycles")).toHaveTextContent(/les deux charges sont séparées/);
     await userEvent.selectOptions(picker(), "2026-04-01T10:00:00+02:00");
     expect(chart).toHaveAccessibleName("Durée de 3 cycles plus anciens");
-    expect(chart.querySelectorAll(".nx-chosen")).toHaveLength(1);
-    expect(calls).toHaveLength(before); // rien n'est relu
+    expect(chart.querySelectorAll(".nx-chosen:not([data-near])")).toHaveLength(1);
+    expect(reads()).toBe(before);
+  });
+
+  describe("Cycles d'une même journée", () => {
+    const cycle = (start: string, minutes: number, values = {}) => ({ start, end: new Date(Date.parse(start) + minutes * 60_000).toISOString(), minutes, energy_kwh: 1, mean_w: 400, unusual: null, verdict: null, watts: [400, 300], ...values });
+    const usual = { cycles: 5, minutes: 150, energy_kwh: 1.04, mean_w: 407, low_w: [300, 300], high_w: [500, 500] };
+    const day = [
+      cycle("2026-06-05T18:00:00+02:00", 237, { energy_kwh: 1.52, unusual: "duration" }),
+      cycle("2026-06-05T12:45:00+02:00", 165, { energy_kwh: 1.07 }),
+      cycle("2026-06-05T10:00:00+02:00", 150, { energy_kwh: 0.96 }),
+    ];
+    const show = async (cycles: object[], meter: object = {}) => {
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(private readonly told: () => void) {}
+          observe() {
+            this.told();
+          }
+          disconnect() {}
+        },
+      );
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+      serve([WASHER], {
+        "api/history/devices/": { key: "washer", name: "Lave-linge", kind: "WashingMachine", behavior: "CycleBehavior", usual, alert: null, days: [], months: [], notes: [], cycles },
+        "api/history/day/2026-06-05": { day: "2026-06-05", when: "past", devices: [{ key: "washer", name: "Lave-linge", kind: "WashingMachine", ...meter }] },
+      });
+      await open("#/home/device/washer/cycles");
+      await screen.findByRole("group", { name: "Puissance du cycle" });
+    };
+    const rows = () => screen.getAllByRole("row").slice(1);
+    const picker = () => within(document.querySelector(".nx-cycles")! as HTMLElement).getByRole("combobox");
+    const curves = () => [...document.querySelectorAll(".nx-cycles .nx-plot g[data-weight]")].map((item) => item.getAttribute("data-weight"));
+
+    it("un seul : les trois valeurs, sans tableau", async () => {
+      await show([cycle("2026-06-05T10:00:00+02:00", 150), cycle("2026-06-04T10:00:00+02:00", 150)]);
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(document.querySelectorAll(".nx-cycles > .nx-facts > div")).toHaveLength(3);
+      expect(curves()).toHaveLength(0);
+    });
+
+    it("plusieurs : une ligne chacun dans l'ordre, l'habitude une fois, la consommation hors cycle à part", async () => {
+      await show(day, { energy_kwh: 3.7, cycles: 3, cycles_kwh: 3.55 });
+      expect(rows().map((row) => row.textContent)).toEqual([
+        "Cycle 110h2h300,96 kWh400 W",
+        "Cycle 212h452h451,07 kWh400 W",
+        "Cycle 3Durée inhabituelle18h3h571,52 kWh400 W",
+        "D'habitude—2h301,04 kWh407 W",
+      ]);
+      expect(document.querySelector(".nx-cycles > .nx-facts")).toBeNull();
+      expect(screen.getByText("3 cycles, 3,55 kWh au total")).toBeInTheDocument();
+      expect(await screen.findByText("Hors cycle : 0,15 kWh")).toBeInTheDocument();
+      expect(document.querySelectorAll(".nx-chosen")).toHaveLength(3);
+      expect(document.querySelectorAll(".nx-chosen[data-near]")).toHaveLength(2);
+    });
+
+    it("la ligne touchée choisit sa courbe, les autres restent ; flèches et liste suivent", async () => {
+      await show(day);
+      expect(curves()).toEqual(["light", "light", "strong"]); // la choisie par-dessus
+      await userEvent.click(within(rows()[0]).getByText("0,96 kWh"));
+      expect(picker()).toHaveValue(day[2].start);
+      expect(within(rows()[0]).getByRole("button")).toHaveAttribute("aria-pressed", "true");
+      expect(curves()).toHaveLength(3);
+      within(rows()[1]).getByRole("button").focus();
+      await userEvent.keyboard("{Enter}");
+      expect(picker()).toHaveValue(day[1].start);
+      await userEvent.selectOptions(picker(), day[0].start);
+      expect(rows()[2]).toHaveAttribute("data-chosen");
+    });
+
+    it("un compteur qui ne compte pas les mêmes cycles : rien n'est dit hors cycle", async () => {
+      await show(day, { energy_kwh: 3.7, cycles: 1, cycles_kwh: 3.6 });
+      await waitFor(() => expect(screen.getByText("3 cycles, 3,55 kWh au total")).toBeInTheDocument());
+      expect(screen.queryByText(/Hors cycle/)).toBeNull();
+    });
   });
 
   it("Cycles : un cycle douteux est dit", async () => {

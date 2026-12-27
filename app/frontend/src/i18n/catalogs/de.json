@@ -2537,6 +2537,17 @@
     "cycle_lengths_older": "Dauer von {count} älteren Durchläufen",
     "cycle_hint": "Balken antippen, um den Durchlauf zu sehen.",
     "cycle_usual": "Nichts Ungewöhnliches bei diesem Durchlauf.",
+    "cycle": "Durchlauf",
+    "cycle_n": "Durchlauf {n}",
+    "cycle_start": "Start",
+    "cycle_power": "Ø Leistung",
+    "day_cycles": "{count} Durchläufe, zusammen {energy}",
+    "day_outside": "Außerhalb: {energy}",
+    "cycle_flag": {
+      "duration": "Ungewöhnliche Dauer",
+      "power_high": "Leistung höher als üblich",
+      "power_low": "Leistung niedriger als üblich"
+    },
     "cycle_lengths": "Dauer der letzten {count} Durchläufe",
     "last_days": "Letzte Tage",
     "by_month": "Pro Monat",

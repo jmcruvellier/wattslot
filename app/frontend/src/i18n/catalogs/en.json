@@ -2537,6 +2537,17 @@
     "cycle_lengths_older": "Length of {count} older cycles",
     "cycle_hint": "Tap a bar to see that cycle.",
     "cycle_usual": "Nothing unusual about this cycle.",
+    "cycle": "Cycle",
+    "cycle_n": "Cycle {n}",
+    "cycle_start": "Start",
+    "cycle_power": "Avg power",
+    "day_cycles": "{count} cycles, {energy} in total",
+    "day_outside": "Outside cycles: {energy}",
+    "cycle_flag": {
+      "duration": "Unusual length",
+      "power_high": "Power higher than usual",
+      "power_low": "Power lower than usual"
+    },
     "cycle_lengths": "Length of the last {count} cycles",
     "last_days": "Last days",
     "by_month": "By month",

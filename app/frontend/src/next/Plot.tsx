@@ -12,7 +12,7 @@ export interface Column {
   to: number;
   parts: { key: string; color: string; value: number; outline?: boolean }[]; // négative : sous zéro ; contour seul : hors de la maison
   faded?: boolean; // prévu
-  chosen?: boolean; // contour autour de la colonne, sa couleur inchangée
+  chosen?: boolean | "near"; // contour autour de la colonne, sa couleur inchangée ; « near » : liée à celle choisie
 }
 
 export interface PlotProps {
@@ -226,7 +226,7 @@ export default function Plot({
             return (
               <g key={column.from} opacity={column.faded ? 0.5 : 1}>
                 {column.chosen && (
-                  <rect className="nx-chosen" x={sx(column.from) + gap / 2 - 1} width={sx(column.to) - sx(column.from) - gap + 2} y={crown - 3} height={sy(down[index] * deep) - crown + 5} rx={3} />
+                  <rect className="nx-chosen" data-near={column.chosen === "near" || undefined} x={sx(column.from) + gap / 2 - 1} width={sx(column.to) - sx(column.from) - gap + 2} y={crown - 3} height={sy(down[index] * deep) - crown + 5} rx={3} />
                 )}
                 {column.parts.map((part) => {
                   if (part.value === 0) return null;
@@ -252,7 +252,7 @@ export default function Plot({
           {lines.map((line) => {
             const paths = curve(line.points, sx, line.right ? sp : sy, line.right ? padT + height : zero);
             return (
-              <g key={line.key}>
+              <g key={line.key} data-weight={line.weight}>
                 {line.area && paths.areas.map((area, i) => <path key={i} d={area.d} fill={`url(#${id}-fill)`} opacity={area.measured ? 1 : 0.55} />)}
                 <path className="nx-line" d={paths.solid} stroke={line.color} />
                 <path className="nx-line nx-line-planned" d={paths.dashed} stroke={line.color} />
