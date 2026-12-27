@@ -63,8 +63,9 @@ def _read_prices(grid: GridSource, source: dict[str, Any]) -> None:
         (exports, "export_price", "export_price_entity"),
     ):
         for flow in flows:
-            if getattr(grid, number) is None and flow.get("number_energy_price") is not None:
-                setattr(grid, number, float(flow["number_energy_price"]))
+            price = flow.get("number_energy_price")
+            if getattr(grid, number) is None and price is not None:
+                setattr(grid, number, float(price))
             if getattr(grid, entity) is None and flow.get("entity_energy_price"):
                 setattr(grid, entity, flow["entity_energy_price"])
 

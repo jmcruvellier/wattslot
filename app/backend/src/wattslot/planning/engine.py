@@ -373,7 +373,7 @@ def solve(problem: Problem, objective: Goal = Objective.COST, time_limit_s: floa
         starts: list[Any] = []
         previous: Any = 0
         for hour in hours:
-            on = sum(speeds[mode][hour] for mode in speeds)
+            on: Any = sum(speeds[mode][hour] for mode in speeds)
             h.addConstr(on <= 1)
             started = var(0, 1, True)
             h.addConstr(started >= on - previous)
@@ -385,7 +385,7 @@ def solve(problem: Problem, objective: Goal = Objective.COST, time_limit_s: floa
             violated = problem.soft_violated(runtime.name, hour * 60, hour * 60 + 60)
             if violated:
                 penalties.append(len(violated) * on)
-        on_hours = sum(speeds[mode][hour] for mode in speeds for hour in hours)
+        on_hours: Any = sum(speeds[mode][hour] for mode in speeds for hour in hours)
         # La durée minimale peut ne plus tenir (contraintes horaires, ou trop peu d'heures
         # restantes : premier calcul tard le soir) : l'heure manquante est pénalisée et
         # signalée, sans rendre le problème impossible.
@@ -394,7 +394,8 @@ def solve(problem: Problem, objective: Goal = Objective.COST, time_limit_s: floa
         h.addConstr(on_hours + missing >= runtime.min_hours)
         if runtime.minimum_forced:
             h.addConstr(on_hours <= runtime.min_hours)
-        h.addConstr(sum(starts) <= runtime.max_starts)
+        launches: Any = sum(starts)
+        h.addConstr(launches <= runtime.max_starts)
 
     # --- Besoins d'énergie avant une échéance : continus ou par paliers --------------------
     deliveries: dict[str, dict[int, Any]] = {}

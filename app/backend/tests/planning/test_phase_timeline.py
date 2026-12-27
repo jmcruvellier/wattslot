@@ -31,7 +31,8 @@ def stored(found: Any) -> dict[str, Any]:
 
 
 def battery_item(plan: dict[str, Any]) -> dict[str, Any]:
-    return next(item for item in plan["planning"] if item["equipement"] == BATTERY)
+    found: dict[str, Any] = next(i for i in plan["planning"] if i["equipement"] == BATTERY)
+    return found
 
 
 def two_phases(sun_kwh: float = 1.5) -> Any:
