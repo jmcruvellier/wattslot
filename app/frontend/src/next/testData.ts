@@ -40,6 +40,7 @@ export function reportHour(hour: number, values: Partial<ReportHour> = {}): Repo
     solar_kwh: 0,
     battery_kwh: 0,
     grid_kwh: 0.5,
+    grid_charge_kwh: 0,
     import_kwh: 0.5,
     export_kwh: 0,
     soc_percent: 50,

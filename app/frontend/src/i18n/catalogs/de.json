@@ -2322,8 +2322,6 @@
     "thread": "Der Tag im Verlauf",
     "thread_help": "Messungen und Prognosen",
     "weather_at": "Letzter Stand · {time}",
-    "weather_from_forecast": "Nach der Solarprognose",
-    "no_weather": "Wetter nicht eingerichtet",
     "quality": {
       "sunny": "Sonnig",
       "mixed": "Sonne und Wolken",
@@ -2670,6 +2668,22 @@
       "library": "Bibliothek"
     },
     "unmeasured": "Nicht gemessen",
-    "unmeasured_note": "Nicht gemessen: Verbrauch des Hauses ohne den der erfassten Geräte."
+    "unmeasured_note": "Nicht gemessen: Verbrauch des Hauses ohne den der erfassten Geräte.",
+    "no_weather": "Wetter nicht verfügbar",
+    "energy_chart": "Verbrauch und Netzaustausch",
+    "total_consumption": "Gesamtverbrauch",
+    "total_consumption_estimated": "Geschätzter Verbrauch",
+    "total_consumption_planned": "Erwarteter Verbrauch",
+    "day_autonomy": "Energieautarkie",
+    "day_autonomy_estimated": "Geschätzte Autarkie",
+    "day_autonomy_planned": "Erwartete Autarkie",
+    "bought_home": "Bezug für das Haus",
+    "bought_battery": "Bezug für die Batterie",
+    "sent_below": "Einspeisung, unter null",
+    "bought_grid": "Aus dem Netz bezogen",
+    "self_consumption": "Eigenverbrauch",
+    "battery_start": "Batterie um Mitternacht",
+    "battery_end": "Batterie am Tagesende",
+    "battery_end_planned": "Batterie am Tagesende, erwartet"
   }
 }

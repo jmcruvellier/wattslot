@@ -10,7 +10,7 @@ import { curve, niceStep, useSize, type Line, type Reading } from "./plotMath";
 export interface Column {
   from: number;
   to: number;
-  parts: { key: string; color: string; value: number }[]; // négative : sous zéro
+  parts: { key: string; color: string; value: number; outline?: boolean }[]; // négative : sous zéro ; contour seul : hors de la maison
   faded?: boolean; // prévu
 }
 
@@ -27,15 +27,19 @@ export interface PlotProps {
   now?: number | null;
   ticks: { x: number; label: string }[]; // axe horizontal
   hideTicks?: boolean; // l'axe est écrit par la frise au-dessus
-  insideAxis?: boolean; // graduations dans le cadre, aligné sur la frise
+  gutters?: [number, number]; // place des graduations de chaque côté, donnée par la frise
   read: (x: number) => Reading | null;
   stops: number[]; // positions lues au doigt et au clavier
   min?: number; // plafond minimal de l'axe
+  tight?: boolean; // l'axe s'arrête aux valeurs, sans aller à la graduation ronde suivante
   children?: ReactNode;
 }
 
 const AXIS = 44; // place des graduations hors du cadre, au moins
 const FOOT = 24;
+const HEAD = 26; // au-dessus de la plus haute graduation : unités et heures creuses, jamais une courbe
+const SHADE_CHAR = 7.6; // largeur d'un caractère, au plus grand des petits textes
+const BADGE = 34; // demi-largeur de l'heure courante, écrite là par la frise
 
 export default function Plot({
   label,
@@ -50,17 +54,19 @@ export default function Plot({
   now = null,
   ticks,
   hideTicks = false,
-  insideAxis = false,
+  gutters,
   read,
   stops,
   min = 1,
+  tight = false,
   children,
 }: PlotProps) {
   const id = useId();
   const [size, ref] = useSize();
   const [at, setAt] = useState<number | null>(null);
   const right = lines.some((line) => line.right);
-  const padT = insideAxis ? 22 : marks.length > 0 ? 24 : 14;
+  const named = shadeLabel !== undefined && shades.length > 0;
+  const padT = gutters || named ? HEAD : marks.length > 0 ? 24 : 14;
   const padB = hideTicks ? 1 : FOOT;
   const height = Math.max(0, size.height - padT - padB);
   const left = lines.filter((line) => !line.right).flatMap((line) => line.points.map((point) => point.y ?? 0));
@@ -68,18 +74,26 @@ export default function Plot({
   const down = columns.map((column) => column.parts.reduce((sum, part) => sum + Math.min(0, part.value), 0));
   const high = Math.max(min, ...left, ...up, ...(band ?? []).map((item) => item.high));
   const low = Math.min(0, ...down);
-  const step = niceStep(high - low, Math.max(2, Math.min(5, Math.floor(height / 42))));
-  const top = Math.ceil(high / step - 1e-6) * step;
-  const bottom = Math.floor(low / step + 1e-6) * step;
+  const step = niceStep(high - low, Math.max(2, Math.min(tight ? 7 : 5, Math.floor(height / 42))));
+  const top = tight ? high * 1.04 : Math.ceil(high / step - 1e-6) * step;
+  const bottom = tight ? low * 1.04 : Math.floor(low / step + 1e-6) * step;
   const longest = `${kwh(Math.max(top, -bottom), step % 1 === 0 ? 0 : 1)} ${unit}`.length;
-  const [padL, padR] = insideAxis ? [0, 0] : [Math.max(AXIS, longest * 7.9 + 6), right ? 50 : 8];
+  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 7.9 + 6), right ? 50 : 8];
   const width = Math.max(0, size.width - padL - padR);
   const sx = (x: number) => padL + ((x - domain[0]) / (domain[1] - domain[0] || 1)) * width;
   const sy = (y: number) => padT + (1 - (y - bottom) / (top - bottom || 1)) * height;
   const sp = (y: number) => padT + (1 - y / 100) * height; // axe de droite
   const zero = sy(0);
+  // Nom des heures creuses, dans chaque plage assez large et à côté de l'heure courante.
+  const shadeNames = shades.flatMap(([from, to]) => {
+    const [x0, x1, wide] = [sx(from) + 5, sx(to) - 3, (shadeLabel ?? "").length * SHADE_CHAR];
+    const badge = gutters && now !== null ? sx(now) : null;
+    const free = (left: number) => badge === null || left > badge + BADGE || left + wide < badge - BADGE;
+    const left = x1 - x0 < wide ? undefined : [x0, x1 - wide].find(free);
+    return named && left !== undefined ? [{ key: from, left }] : [];
+  });
   const levels: number[] = [];
-  for (let value = bottom; value <= top + step / 1000; value += step) levels.push(Math.abs(value) < 1e-9 ? 0 : value);
+  for (let value = Math.ceil(bottom / step - 1e-6) * step; value <= top + step / 1000; value += step) levels.push(Math.abs(value) < 1e-9 ? 0 : value);
   const digits = step < 0.1 ? 2 : step % 1 === 0 ? 0 : step * 10 % 1 === 0 ? 1 : 2;
 
   const nearest = (x: number) => stops.reduce((best, stop) => (Math.abs(stop - x) < Math.abs(best - x) ? stop : best), stops[0]);
@@ -103,8 +117,7 @@ export default function Plot({
   return (
     <div
       ref={ref}
-      className={insideAxis ? "nx-plot nx-plot-inside" : "nx-plot"}
-      data-sun={lines.some((line) => line.area)}
+      className="nx-plot"
       role="group"
       aria-label={label}
       tabIndex={0}
@@ -123,7 +136,7 @@ export default function Plot({
             </linearGradient>
           </defs>
           {shades.map(([from, to]) => (
-            <rect key={from} className="nx-shade" x={sx(from)} y={insideAxis ? 0 : padT} width={sx(to) - sx(from)} height={height + (insideAxis ? padT : 0)} />
+            <rect key={from} className="nx-shade" x={sx(from)} y={named ? 0 : padT} width={sx(to) - sx(from)} height={height + (named ? padT : 0)} />
           ))}
           {levels.map((value) => (
             <line key={value} className={value === 0 ? "nx-zero" : "nx-rule"} x1={padL} x2={padL + width} y1={sy(value)} y2={sy(value)} />
@@ -155,7 +168,7 @@ export default function Plot({
                       width={Math.max(1, sx(column.to) - sx(column.from) - 2 * gap)}
                       y={Math.min(y0, y1)}
                       height={Math.max(0.5, Math.abs(y1 - y0))}
-                      fill={part.color}
+                      {...(part.outline ? { fill: "none", stroke: part.color, strokeWidth: 1.4 } : { fill: part.color })}
                     />
                   );
                 })}
@@ -175,7 +188,7 @@ export default function Plot({
           {marks.map((mark) => (
             <line key={mark.x} className="nx-markline" x1={sx(mark.x)} x2={sx(mark.x)} y1={padT - 4} y2={padT + height} />
           ))}
-          {now !== null && !insideAxis && <line className="nx-nowline" x1={sx(now)} x2={sx(now)} y1={padT} y2={padT + height} />}
+          {now !== null && !gutters && <line className="nx-nowline" x1={sx(now)} x2={sx(now)} y1={padT} y2={padT + height} />}
           {at !== null && <line className="nx-readline" x1={sx(at)} x2={sx(at)} y1={padT} y2={padT + height} />}
         </svg>
       )}
@@ -183,26 +196,35 @@ export default function Plot({
         <div aria-hidden="true">
           {levels.map((value, i) => {
             const last = i === levels.length - 1;
-            if (insideAxis && value === 0) return null;
             return (
-              <span key={value} className="nx-axis" style={{ top: sy(value), ...(insideAxis ? { left: 4 } : { right: size.width - padL + 6 }) }}>
+              <span key={value} className="nx-axis" style={{ top: sy(value) - (gutters && value === bottom ? 6 : 0), right: size.width - padL + 6 }}>
                 {kwh(value, digits)}
-                {last && ` ${unit}`}
+                {last && !gutters && ` ${unit}`}
               </span>
             );
           })}
           {right &&
             [25, 50, 75, 100].map((value) => (
-              <span key={value} className="nx-axis nx-axis-right" style={{ top: sp(value), ...(insideAxis ? { right: 4 } : { left: padL + width + 6 }) }}>
+              <span key={value} className="nx-axis nx-axis-right" style={{ top: sp(value), left: padL + width + 6 }}>
                 {value}
-                {value === 100 && " %"}
+                {value === 100 && !gutters && " %"}
               </span>
             ))}
-          {shadeLabel && shades.length > 0 && insideAxis && (
-            <span className="nx-axis nx-shade-label" style={{ top: sy(top * 0.75), left: sx(Math.min(...shades.map((s) => s[1]))) }}>
-              {shadeLabel}
+          {gutters && (
+            <span className="nx-axis" style={{ top: 9, right: size.width - padL + 6 }}>
+              {unit}
             </span>
           )}
+          {gutters && right && (
+            <span className="nx-axis nx-axis-right" style={{ top: 9, left: padL + width + 6 }}>
+              %
+            </span>
+          )}
+          {shadeNames.map((item) => (
+            <span key={item.key} className="nx-axis" style={{ top: 11, left: item.left }}>
+              {shadeLabel}
+            </span>
+          ))}
           {marks.map((mark) => (
             <span key={mark.x} className="nx-axis nx-mark-label" style={{ top: 9, left: Math.min(size.width - 40, Math.max(padL + 34, sx(mark.x))) }}>
               {mark.label}

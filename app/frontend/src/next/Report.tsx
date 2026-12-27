@@ -12,7 +12,7 @@ import { clock, kwh, longDate, percent, wholeHour } from "../plan/format";
 import { QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
-import { shiftDay, useApi, useDay, useNowMinute, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
+import { shiftDay, useApi, useDay, useNowMinute, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type ReportHour, type Unmeasured } from "./data";
 import { kindOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { COLORS, floors, STACK, sum } from "./model";
@@ -293,30 +293,114 @@ function SunFacts({ balance }: { balance: Balance }) {
   );
 }
 
+/** Consommation d'un jour, son origine et les échanges avec le réseau, en un seul graphique : la
+ * maison au-dessus de zéro, l'envoi au réseau au-dessous. La charge achetée pour la batterie se
+ * pose sur la colonne, d'une autre couleur : elle n'est pas dans la consommation. */
 function ConsumptionPane({ report }: { report: DayReport }) {
   const { language, t } = useI18n();
-  const { balance } = report;
+  const { balance, hours, when, solar, battery } = report;
+  // Un jour à venir part du niveau prévu à la fin de la veille.
+  const eve = useApi<DayReport>(battery && when === "future" ? `api/history/day/${shiftDay(report.day, -1)}?lang=${language}` : null, 0);
+  const first = report.soc_start_percent ?? eve.data?.hours.at(-1)?.soc_percent ?? null;
+  const last = hours.at(-1)?.soc_percent ?? null;
+  const energy = (value: number | null | undefined, digits = 1) => (value == null ? "—" : `${kwh(value, digits)} kWh`);
+  const share = (value: number | null) => (value === null ? "—" : `${percent(value)} %`);
+  const charged = hours.some((item) => (item.grid_charge_kwh ?? 0) > 0.005);
+  const sells = solar || (balance.export_kwh ?? 0) > 0.05;
+  const own = solar || battery;
+  const known = hours.some((item) => item.consumption_kwh !== null || item.import_kwh !== null);
+  const parts = [
+    solar && { key: "solar", color: STACK.solar, label: t("next.source.solar"), value: (item: ReportHour) => item.solar_kwh },
+    battery && { key: "battery", color: STACK.battery, label: t("next.battery"), value: (item: ReportHour) => item.battery_kwh },
+    { key: "grid", color: STACK.high, label: t("next.bought_home"), value: (item: ReportHour) => item.grid_kwh },
+    charged && { key: "charge", color: STACK.charge, label: t("next.bought_battery"), value: (item: ReportHour) => item.grid_charge_kwh ?? null },
+    sells && { key: "sold", color: STACK.solar, label: t("next.sent_below"), value: (item: ReportHour) => item.export_kwh, below: true },
+  ].filter((part) => part !== false);
+  // Rien d'envoyé de tout le jour : ni trait ni légende ; la lecture et le total le disent.
+  const drawn = parts.filter((part) => !part.below || hours.some((item) => (item.export_kwh ?? 0) > 0.02));
+  const suffix = when === "past" ? "" : when === "today" ? "_estimated" : "_planned";
+  const note = [
+    when === "past" ? t("next.all_measured") : when === "future" ? t("next.all_planned") : t("next.measured_until", { time: wholeHour(report.measured_until ?? 0, language) }),
+    balance.hours_missing > 0 ? t("next.hours_missing", { count: balance.hours_missing }) : null,
+  ];
   return (
-    <div className="nx-consumption">
-      <Autonomy balance={balance} />
-      <EnergyColumns
-        solar={report.solar}
-        battery={report.battery}
-        domain={[0, 24]}
-        ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
-        slots={report.hours.map((item) => ({
-          from: item.hour,
-          to: item.hour + 1,
-          title: `${wholeHour(item.hour, language)} – ${wholeHour(item.hour + 1, language)} · ${t(item.measured ? "next.measured" : "next.planned")}`,
-          faded: !item.measured,
-          solar: item.solar_kwh,
-          battery: item.battery_kwh,
-          grid: item.grid_kwh,
-          bought: item.import_kwh,
-          sold: item.export_kwh,
-        }))}
+    <div className="nx-consumption nx-day-energy">
+      <div className="nx-day-totals">
+        <p>
+          <span>{t(`next.total_consumption${suffix}`)}</span>
+          <b>{energy(balance.consumption_kwh)}</b>
+        </p>
+        {own && (
+          <p>
+            <span>{t(`next.day_autonomy${suffix}`)}</span>
+            <b>{share(balance.autonomy_percent)}</b>
+            {balance.autonomy_percent !== null && (
+              <i>
+                <u style={{ width: `${balance.autonomy_percent}%` }} />
+              </i>
+            )}
+            <small>{t("next.autonomy_help")}</small>
+          </p>
+        )}
+      </div>
+      <h3>{t("next.energy_chart")}</h3>
+      {known ? (
+        <>
+          <div className="nx-keys">
+            {drawn.map((part) => (
+              <span key={part.key} data-below={part.below}>
+                <i style={part.below ? { borderColor: part.color } : { background: part.color }} />
+                {part.label}
+              </span>
+            ))}
+            {when === "today" && (
+              <span className="nx-key-planned">
+                <i />
+                {t("next.planned")}
+              </span>
+            )}
+          </div>
+          <Plot
+            label={t("next.energy_chart")}
+            unit="kWh"
+            domain={[0, 24]}
+            ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
+            stops={hours.map((item) => item.hour + 0.5)}
+            min={0.5}
+            tight
+            columns={hours.map((item) => ({
+              from: item.hour,
+              to: item.hour + 1,
+              faded: !item.measured,
+              parts: drawn.map((part) => ({ key: part.key, color: part.color, value: (part.value(item) ?? 0) * (part.below ? -1 : 1), outline: part.below })),
+            }))}
+            read={(x) => {
+              const item = hours.find((one) => one.hour === Math.floor(x));
+              if (!item) return null;
+              return {
+                title: `${wholeHour(item.hour, language)} – ${wholeHour(item.hour + 1, language)} · ${t(item.measured ? "next.measured" : "next.planned")}`,
+                rows: [
+                  { label: t("next.house"), value: energy(item.consumption_kwh, 2) },
+                  ...parts.map((part) => ({ label: part.below ? t("next.sent") : part.label, value: energy(part.value(item), 2), color: part.color })),
+                ],
+              };
+            }}
+          />
+        </>
+      ) : (
+        <Message title={t(when === "future" ? "next.no_plan_day" : "next.no_measure_day")} />
+      )}
+      <Facts
+        items={[
+          { label: t("next.bought_grid"), value: energy(balance.import_kwh) },
+          sells && { label: t("next.sent"), value: energy(balance.export_kwh) },
+          solar && { label: t("next.solar_production"), value: energy(balance.production_kwh) },
+          solar && { label: t("next.self_consumption"), value: share(balance.self_consumption_percent) },
+          battery && { label: t("next.battery_start"), value: share(first) },
+          battery && { label: t(when === "past" ? "next.battery_end" : "next.battery_end_planned"), value: share(last) },
+        ]}
       />
-      {report.solar && <SunFacts balance={balance} />}
+      <p className="nx-note">{note.filter(Boolean).join(" ")}</p>
     </div>
   );
 }

@@ -73,6 +73,8 @@ def test_each_kwh_keeps_its_origin_through_the_battery() -> None:
     assert flows[1].solar == pytest.approx(1.0)
     assert (flows[2].battery, flows[2].grid) == pytest.approx((2.0, 0.5))
     assert flows[2].battery_grid == pytest.approx(0.5)
+    # La charge achetée est à part : ni dans la consommation, ni confondue avec le soleil.
+    assert [f.grid_charge for f in flows] == pytest.approx([1.0, 0.0, 0.0])
 
 
 def test_an_hour_without_its_meters_stays_unknown() -> None:

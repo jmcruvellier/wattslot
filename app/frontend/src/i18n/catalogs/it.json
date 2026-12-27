@@ -2322,8 +2322,6 @@
     "thread": "Il filo della giornata",
     "thread_help": "Misure e previsioni",
     "weather_at": "Ultima lettura · {time}",
-    "weather_from_forecast": "Secondo la previsione solare",
-    "no_weather": "Meteo non impostato",
     "quality": {
       "sunny": "Soleggiato",
       "mixed": "Sole e nuvole",
@@ -2670,6 +2668,22 @@
       "library": "Libreria"
     },
     "unmeasured": "Non misurato",
-    "unmeasured_note": "Non misurato: consumo della casa senza quello degli apparecchi monitorati."
+    "unmeasured_note": "Non misurato: consumo della casa senza quello degli apparecchi monitorati.",
+    "no_weather": "Meteo non disponibile",
+    "energy_chart": "Consumo e scambi con la rete",
+    "total_consumption": "Consumo totale",
+    "total_consumption_estimated": "Consumo stimato",
+    "total_consumption_planned": "Consumo previsto",
+    "day_autonomy": "Autonomia energetica",
+    "day_autonomy_estimated": "Autonomia stimata",
+    "day_autonomy_planned": "Autonomia prevista",
+    "bought_home": "Acquisto per la casa",
+    "bought_battery": "Acquisto per la batteria",
+    "sent_below": "Immissione in rete, sotto zero",
+    "bought_grid": "Acquistato dalla rete",
+    "self_consumption": "Autoconsumo",
+    "battery_start": "Batteria a mezzanotte",
+    "battery_end": "Batteria a fine giornata",
+    "battery_end_planned": "Batteria a fine giornata, prevista"
   }
 }

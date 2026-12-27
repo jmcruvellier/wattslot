@@ -74,6 +74,7 @@ html[data-design="next"][data-theme="ivory"] {
   --nx-stack-battery: #70a58f;
   --nx-stack-low: #a5adbf;
   --nx-stack-high: #7079a3;
+  --nx-stack-charge: #a8607a;
   --nx-sync: #dce8d2;
   --nx-sync-ink: #38693b;
   --nx-logo: #e0a127;
@@ -128,6 +129,7 @@ html[data-design="next"]:is([data-theme="graphite"], [data-theme="dusk"]) {
   --nx-stack-battery: #578c79;
   --nx-stack-low: #a5b2c8;
   --nx-stack-high: #7b89b6;
+  --nx-stack-charge: #d08aa6;
   --nx-sync: #224a45;
   --nx-sync-ink: #9be3cb;
   --nx-logo: #f4c968;
@@ -180,6 +182,7 @@ html[data-design="next"]:is([data-theme="graphite"], [data-theme="dusk"]) {
     --nx-stack-battery: #578c79;
     --nx-stack-low: #a5b2c8;
     --nx-stack-high: #7b89b6;
+  --nx-stack-charge: #d08aa6;
     --nx-sync: #224a45;
     --nx-sync-ink: #9be3cb;
     --nx-logo: #f4c968;
@@ -839,6 +842,10 @@ html[data-design="next"] body {
   color: var(--nx-sun);
 }
 
+.nx-weather-now[data-missing] svg {
+  color: var(--text-dim);
+}
+
 .nx-weather-now div {
   display: grid;
   gap: 2px;
@@ -940,6 +947,7 @@ html[data-design="next"] body {
 .nx-launch-actions {
   display: flex;
   grid-column: 1 / -1;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 7px;
 }
@@ -948,14 +956,23 @@ html[data-design="next"] body {
   grid-column: 1 / -1;
 }
 
+/* Rien à lancer : une ligne, sans cadre. */
 .nx-launch-idle {
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  align-content: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.nx-launch-idle h2 {
+  font-size: var(--sz);
 }
 
 .nx-launch-idle p {
   color: var(--text-dim);
+  font-size: var(--sm);
 }
 
 .nx-moment {
@@ -1186,19 +1203,24 @@ html[data-design="next"] body {
 }
 
 .nx-timeline {
-  --names: 0px;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
 }
 
+/* Noms à gauche, puis les graduations de chaque côté : temps, courbes et blocs entre les deux. */
+.nx-timeline {
+  --line: 60px;
+}
+
 .nx-timeline[data-aside="true"] {
-  --names: clamp(148px, calc(var(--sz) * 10.4), 220px);
+  --line: clamp(43px, 5.8vh, 61px);
 }
 
 .nx-timeline-head {
-  padding-left: var(--names);
+  flex: none;
+  padding: 0 var(--after) 0 calc(var(--names) + var(--before));
 }
 
 .nx-weather {
@@ -1207,7 +1229,11 @@ html[data-design="next"] body {
   border-bottom: 1px solid var(--border);
 }
 
-.nx-weather[data-sky="true"] {
+.nx-weather[data-sky="none"] {
+  height: 46px;
+}
+
+.nx-weather[data-sky="full"] {
   height: 68px;
 }
 
@@ -1220,11 +1246,6 @@ html[data-design="next"] body {
   line-height: 1.35;
   transform: translateX(-50%);
   white-space: nowrap;
-}
-
-.nx-weather > span[data-edge="start"] {
-  justify-items: start;
-  transform: none;
 }
 
 .nx-weather > span[data-edge="end"] {
@@ -1251,14 +1272,15 @@ html[data-design="next"] body {
 .nx-timeline-body {
   position: relative;
   display: flex;
-  flex: 1;
+  flex: none; /* finit avec le dernier équipement, les lignes des heures aussi */
   flex-direction: column;
 }
 
 .nx-timeline-overlay {
   position: absolute;
-  inset: 0 0 0 var(--names);
+  inset: 0 var(--after) 0 calc(var(--names) + var(--before));
   z-index: 2;
+  font-size: var(--sm);
   pointer-events: none;
 }
 
@@ -1306,8 +1328,9 @@ html[data-design="next"] body {
 .nx-timeline-curves {
   position: relative;
   display: flex;
-  flex: 1 1 230px;
-  min-height: 170px;
+  flex: none;
+  /* Ce que laissent les lignes des équipements, entre le moins et le plus. */
+  height: clamp(var(--plot-least), 100vh - 320px - var(--count) * var(--line), var(--plot));
   padding-left: var(--names);
 }
 
@@ -1406,10 +1429,15 @@ html[data-design="next"] body {
 
 .nx-row-name b {
   min-width: 0;
+  overflow: hidden;
   font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nx-row-name span {
+  flex: none;
+  max-width: 62%;
   margin-left: auto;
   color: var(--text-dim);
   font-size: var(--sm);
@@ -1427,7 +1455,7 @@ html[data-design="next"] body {
 .nx-track {
   position: relative;
   height: 30px;
-  margin-bottom: 2px;
+  margin: 0 var(--after) 2px var(--before);
 }
 
 .nx-timeline[data-aside="true"] .nx-row {
@@ -1451,16 +1479,23 @@ html[data-design="next"] body {
 
 .nx-timeline[data-aside="true"] .nx-row-name :is(b, span) {
   grid-column: 2;
+  max-width: none;
   margin: 0;
-  overflow: hidden;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+}
+
+/* Un nom long prend deux lignes ; au-delà, il est coupé et se lit au survol. */
+.nx-timeline[data-aside="true"] .nx-row-name b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  hyphens: auto;
+  overflow-wrap: break-word;
 }
 
 .nx-timeline[data-aside="true"] .nx-row-name span {
   font-size: var(--xs);
-  white-space: normal;
 }
 
 .nx .nx-seg {
@@ -1468,8 +1503,22 @@ html[data-design="next"] body {
   top: 1px;
   bottom: 1px;
   display: block;
+  min-width: 2px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--tone) 52%, var(--bg));
+}
+
+/* Quelques minutes : la largeur reste la vraie, la zone touchée est plus large. */
+.nx-seg::before {
+  position: absolute;
+  inset: 0 min(0px, (100% - 24px) / 2);
+  content: "";
+}
+
+.nx-track > .nx-seg-reading {
+  top: auto;
+  bottom: calc(100% + 4px);
+  color: var(--text);
 }
 
 .nx-seg[data-state="planned"] {
@@ -1528,15 +1577,27 @@ html[data-design="next"] body {
   transform: translate(-50%, -50%);
 }
 
+/* À côté du bloc : sur fond uni, l'heure courante passe derrière. */
+.nx-seg > span:is([data-side="right"], [data-side="left"]) {
+  padding-inline: 3px;
+  background: var(--bg);
+}
+
 .nx-seg > span[data-side="right"] {
-  left: calc(100% + 9px);
+  left: calc(100% + 6px);
 }
 
 .nx-seg > span[data-side="left"] {
-  right: calc(100% + 9px);
+  right: calc(100% + 6px);
 }
 
 /* ---- Graphiques ---- */
+/* Planning : une hauteur selon l'écran, jamais tout l'espace qui reste. */
+:is(.nx-timeline, .nx-day-energy, .nx-week-detail) {
+  --plot: clamp(240px, 40vh, 480px);
+  --plot-least: clamp(190px, 25vh, 240px);
+}
+
 .nx-plot {
   position: relative;
   flex: 1 1 180px;
@@ -1604,20 +1665,8 @@ html[data-design="next"] body {
   white-space: nowrap;
 }
 
-.nx-plot-inside .nx-axis {
-  transform: translateY(-118%);
-}
-
-.nx-plot-inside[data-sun="true"] .nx-axis:not(.nx-axis-right, .nx-shade-label) {
-  color: var(--nx-sun);
-}
-
 .nx-axis-right {
   color: var(--nx-battery);
-}
-
-.nx-plot-inside .nx-shade-label {
-  transform: translate(calc(-100% - 4px), -118%);
 }
 
 :is(.nx-tick, .nx-mark-label) {
@@ -1931,6 +1980,77 @@ html[data-design="next"] body {
   grid-area: 2 / 2;
 }
 
+.nx-day-energy {
+  flex: 0 1 auto;
+}
+
+.nx-day-energy > .nx-plot {
+  flex: none;
+  height: clamp(var(--plot-least), 100vh - 505px, var(--plot)); /* totaux et chiffres sans défiler */
+}
+
+.nx-day-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.nx-day-totals p {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+}
+
+.nx-day-totals :is(span, small) {
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx-day-totals b {
+  font-size: var(--xl);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.nx-day-totals i {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--nx-stack-high);
+}
+
+.nx-day-totals u {
+  display: block;
+  height: 100%;
+  background: var(--nx-stack-battery);
+}
+
+.nx-keys span[data-below] i {
+  border: 1.5px solid;
+}
+
+.nx-day-energy .nx-facts dd {
+  white-space: nowrap;
+}
+
+.nx-key-planned i {
+  background: var(--text-dim);
+  opacity: 0.4;
+}
+
+.nx-day-energy .nx-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+  border-top: 1px solid var(--border);
+}
+
+.nx-day-energy .nx-facts > div {
+  border-bottom: 1px solid var(--border);
+}
+
 .nx-forecast-intro {
   display: flex;
   align-items: center;
@@ -2014,8 +2134,14 @@ html[data-design="next"] body {
   display: flex;
   flex: 1 1 0;
   min-height: 56px;
-  max-height: 110px;
+  max-height: 88px;
   border-bottom: 1px solid var(--border);
+}
+
+/* Aucun départ : une ligne basse ; le soleil et la batterie se comparent toujours. */
+.nx-week-rows > li[data-empty="true"] {
+  flex: none;
+  min-height: 48px;
 }
 
 .nx .nx-week-row {
@@ -2088,8 +2214,83 @@ html[data-design="next"] body {
   flex: 1 1 clamp(150px, 24vh, 300px);
 }
 
+.nx-week-detail > .nx-curves {
+  flex: none;
+}
+
+.nx-week-detail > .nx-curves > .nx-plot {
+  flex: none;
+  height: clamp(240px, 34vh, 480px);
+}
+
 .nx-week-detail > .nx-list {
   flex: none;
+}
+
+/* Charge complète : mêmes textes et mêmes boutons, à plat, une option par ligne. */
+.nx-week .notices {
+  margin: 0;
+}
+
+.nx-week .notices > .pill {
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: var(--sm);
+  line-height: 1.35;
+}
+
+.nx-week .full-charge-notice ul {
+  display: grid;
+  gap: 2px;
+  margin-top: 3px;
+  color: var(--text-dim);
+}
+
+.nx-week-detail .plan-full-charge {
+  margin: 0;
+  padding: 6px 0;
+  border: 0;
+  border-block: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.plan-full-charge .ui-panel-title {
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx-week-detail .plan-full-charge-item {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 14px;
+  padding: 5px 0;
+}
+
+.plan-full-charge-item > .requests-name {
+  white-space: normal;
+}
+
+.nx-week-detail .plan-full-charge-item > .badge {
+  grid-area: 1 / 2 / 3 / 3;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--sm);
+  font-weight: 550;
+}
+
+.nx-week-detail .plan-full-charge-item > .requests-state {
+  grid-area: 2 / 1;
+  font-size: var(--sm);
+}
+
+.nx-week-detail .plan-full-charge-item > .requests-actions {
+  grid-area: 1 / 3 / 3 / 4;
+  flex-wrap: nowrap;
 }
 
 /* ---- Appareils ---- */
@@ -2695,9 +2896,16 @@ html[data-design="next"] body {
     min-height: 44px;
   }
 
-  .nx-timeline-curves {
+  :is(.nx-timeline, .nx-day-energy, .nx-week-detail) {
+    --plot: clamp(220px, 60vw, 300px);
+    --plot-least: 220px;
+  }
+
+  .nx-timeline-curves,
+  .nx-day-energy > .nx-plot,
+  .nx-week-detail > .nx-curves > .nx-plot {
     flex: none;
-    height: 220px;
+    height: var(--plot);
   }
 
   .nx-plot {
@@ -2725,6 +2933,36 @@ html[data-design="next"] body {
     flex: none;
     min-height: 72px;
     max-height: none;
+  }
+
+  .nx-week-rows > li[data-empty="true"] {
+    min-height: 54px;
+  }
+
+  .nx-week-detail .plan-full-charge-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .nx-week-detail .plan-full-charge-item > .badge {
+    grid-area: 1 / 2;
+  }
+
+  .nx-week-detail .plan-full-charge-item > .requests-actions {
+    grid-area: 2 / 2;
+  }
+
+  .nx-day-energy .nx-facts {
+    column-gap: 16px;
+    font-size: var(--sm);
+  }
+
+  .nx-day-energy .nx-facts > div {
+    gap: 8px;
+  }
+
+  /* Quatre onglets : chacun prend la largeur de son nom. */
+  .nx-summary > .nx-tabs {
+    grid-auto-columns: auto;
   }
 
   .nx .nx-week-row {

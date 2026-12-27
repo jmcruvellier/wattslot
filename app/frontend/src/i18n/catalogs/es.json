@@ -2322,8 +2322,6 @@
     "thread": "El hilo del día",
     "thread_help": "Mediciones y previsiones",
     "weather_at": "Última lectura · {time}",
-    "weather_from_forecast": "Según la previsión solar",
-    "no_weather": "Tiempo sin configurar",
     "quality": {
       "sunny": "Soleado",
       "mixed": "Sol y nubes",
@@ -2670,6 +2668,22 @@
       "library": "Biblioteca"
     },
     "unmeasured": "Sin medir",
-    "unmeasured_note": "Sin medir: consumo de la casa sin el de los aparatos con seguimiento."
+    "unmeasured_note": "Sin medir: consumo de la casa sin el de los aparatos con seguimiento.",
+    "no_weather": "Tiempo no disponible",
+    "energy_chart": "Consumo e intercambios con la red",
+    "total_consumption": "Consumo total",
+    "total_consumption_estimated": "Consumo estimado",
+    "total_consumption_planned": "Consumo previsto",
+    "day_autonomy": "Autonomía energética",
+    "day_autonomy_estimated": "Autonomía estimada",
+    "day_autonomy_planned": "Autonomía prevista",
+    "bought_home": "Compra para la casa",
+    "bought_battery": "Compra para la batería",
+    "sent_below": "Envío a la red, bajo cero",
+    "bought_grid": "Comprado a la red",
+    "self_consumption": "Autoconsumo",
+    "battery_start": "Batería a medianoche",
+    "battery_end": "Batería al final del día",
+    "battery_end_planned": "Batería al final del día, prevista"
   }
 }

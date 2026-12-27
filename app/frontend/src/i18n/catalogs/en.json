@@ -2322,8 +2322,6 @@
     "thread": "The day as it unfolds",
     "thread_help": "Measured and planned",
     "weather_at": "At the last reading · {time}",
-    "weather_from_forecast": "From the solar forecast",
-    "no_weather": "Weather not set up",
     "quality": {
       "sunny": "Sunny",
       "mixed": "Sun and clouds",
@@ -2670,6 +2668,22 @@
       "library": "Library"
     },
     "unmeasured": "Not measured",
-    "unmeasured_note": "Not measured: the home's consumption minus that of the tracked devices."
+    "unmeasured_note": "Not measured: the home's consumption minus that of the tracked devices.",
+    "no_weather": "Weather not available",
+    "energy_chart": "Consumption and grid exchanges",
+    "total_consumption": "Total consumption",
+    "total_consumption_estimated": "Estimated consumption",
+    "total_consumption_planned": "Forecast consumption",
+    "day_autonomy": "Energy self-sufficiency",
+    "day_autonomy_estimated": "Estimated self-sufficiency",
+    "day_autonomy_planned": "Forecast self-sufficiency",
+    "bought_home": "Bought for the home",
+    "bought_battery": "Bought for the battery",
+    "sent_below": "Sent to the grid, below zero",
+    "bought_grid": "Bought from the grid",
+    "self_consumption": "Self-consumption",
+    "battery_start": "Battery at midnight",
+    "battery_end": "Battery at end of day",
+    "battery_end_planned": "Battery at end of day, forecast"
   }
 }

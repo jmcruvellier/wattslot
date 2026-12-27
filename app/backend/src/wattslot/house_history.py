@@ -94,6 +94,7 @@ class Flow:
     battery: float = 0.0
     battery_grid: float = 0.0  # part de ``battery`` chargée sur le réseau
     grid: float = 0.0
+    grid_charge: float = 0.0  # acheté pour charger la batterie : hors de la consommation
 
     @property
     def grid_share(self) -> float:
@@ -126,6 +127,7 @@ def attribute(flows: Iterable[Flow], capacity_kwh: float, solar: bool, battery: 
         flow.solar = kept - solar_charge
         flow.battery = max(0.0, given - max(0.0, sold - produced))
         flow.grid = max(0.0, bought - grid_charge)
+        flow.grid_charge = min(bought, grid_charge)
         # Arrondis des compteurs : les parts ne dépassent jamais la consommation.
         total = flow.solar + flow.battery + flow.grid
         if total > ZERO_KWH and abs(total - flow.consumption) > ZERO_KWH:
@@ -611,6 +613,7 @@ class ReportHour(BaseModel):
     solar_kwh: float | None = None
     battery_kwh: float | None = None
     grid_kwh: float | None = None
+    grid_charge_kwh: float | None = None  # batterie chargée au réseau, hors consommation
     import_kwh: float | None = None
     export_kwh: float | None = None
     soc_percent: float | None = None
@@ -839,6 +842,7 @@ def day_report(
                 solar_kwh=_round(flow.solar) if known else None,
                 battery_kwh=_round(flow.battery) if known else None,
                 grid_kwh=_round(flow.grid) if known else None,
+                grid_charge_kwh=_round(flow.grid_charge) if known and house.batteries else None,
                 import_kwh=_round(flow.imported) if flow.imported is not None else None,
                 export_kwh=_round(flow.exported) if flow.exported is not None else None,
                 soc_percent=soc,

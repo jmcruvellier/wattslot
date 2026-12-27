@@ -2322,8 +2322,6 @@
     "thread": "Het verloop van de dag",
     "thread_help": "Metingen en voorspellingen",
     "weather_at": "Laatste meting · {time}",
-    "weather_from_forecast": "Volgens de zonneprognose",
-    "no_weather": "Weer niet ingesteld",
     "quality": {
       "sunny": "Zonnig",
       "mixed": "Zon en wolken",
@@ -2670,6 +2668,22 @@
       "library": "Bibliotheek"
     },
     "unmeasured": "Niet gemeten",
-    "unmeasured_note": "Niet gemeten: verbruik van het huis zonder dat van de gevolgde apparaten."
+    "unmeasured_note": "Niet gemeten: verbruik van het huis zonder dat van de gevolgde apparaten.",
+    "no_weather": "Weer niet beschikbaar",
+    "energy_chart": "Verbruik en uitwisseling met het net",
+    "total_consumption": "Totaal verbruik",
+    "total_consumption_estimated": "Geschat verbruik",
+    "total_consumption_planned": "Verwacht verbruik",
+    "day_autonomy": "Energetische zelfvoorziening",
+    "day_autonomy_estimated": "Geschatte zelfvoorziening",
+    "day_autonomy_planned": "Verwachte zelfvoorziening",
+    "bought_home": "Afname voor het huis",
+    "bought_battery": "Afname voor de batterij",
+    "sent_below": "Teruglevering, onder nul",
+    "bought_grid": "Van het net afgenomen",
+    "self_consumption": "Eigen verbruik",
+    "battery_start": "Batterij om middernacht",
+    "battery_end": "Batterij aan het einde van de dag",
+    "battery_end_planned": "Batterij aan het einde van de dag, verwacht"
   }
 }

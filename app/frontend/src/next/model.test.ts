@@ -99,6 +99,9 @@ describe("étiquettes des blocs", () => {
     expect(labelSides([seg(2, 3)], 600, t)).toEqual(["right"]);
     expect(labelSides([seg(22.5, 23.5)], 600, t)).toEqual(["left"]);
     expect(labelSides([seg(0, 1), seg(1.5, 2.5), seg(3, 4)], 600, t)[1]).toBeNull();
+    // Un texte plus grand ne tient plus dans le même bloc.
+    expect(labelSides([seg(2, 4.5)], 600, t, 6)).toEqual(["in"]);
+    expect(labelSides([seg(2, 4.5)], 600, t, 9)).toEqual(["right"]);
   });
 });
 

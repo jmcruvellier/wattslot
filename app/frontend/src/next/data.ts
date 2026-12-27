@@ -108,6 +108,7 @@ export interface ReportHour {
   solar_kwh: number | null;
   battery_kwh: number | null;
   grid_kwh: number | null;
+  grid_charge_kwh?: number | null; // acheté pour charger la batterie, hors de la consommation
   import_kwh: number | null;
   export_kwh: number | null;
   soc_percent: number | null;

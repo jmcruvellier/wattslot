@@ -119,15 +119,14 @@ function InstantWeather({ view }: { view: DayView | undefined }) {
   const sky = view?.weather.sky ?? null;
   const now = sky?.now ?? null;
   const at = view?.computed_at ? time(view.computed_at, language) : null;
-  const quality = view?.solar !== false ? view?.weather.quality : null;
   if (!now) {
-    // Sans entité météo : la qualité du soleil prévue par le calcul, ou rien.
+    // Le temps du moment seulement : une prévision ne le remplace pas.
     return (
-      <div className="nx-weather-now">
-        <Glyph name={quality === "cloudy" ? "cloud" : quality === "mixed" ? "cloud-sun" : "sun"} size={40} />
+      <div className="nx-weather-now" data-missing>
+        <Glyph name="cloud" size={40} />
         <div>
-          <b>{quality ? t(`next.quality.${quality}`) : "—"}</b>
-          <small>{t(quality ? "next.weather_from_forecast" : "next.no_weather")}</small>
+          <b>—</b>
+          <small>{t(view ? "next.no_weather" : "next.loading")}</small>
         </div>
       </div>
     );
@@ -159,8 +158,13 @@ function LaunchCard({ view, rows }: { view: DayView; rows: DayRow[] }) {
     const reason = none ? "no_appliance" : (view.idle_reason ?? "none");
     return (
       <div className="nx-launch nx-launch-idle">
-        <h2>{t(`today.next.${reason}`)}</h2>
-        <p>{t(`today.next.${reason}_help`, { devices: (view.timeline.cancelled ?? []).join(", ") })}</p>
+        <div className="nx-launch-text">
+          <h2>{t(`today.next.${reason}`)}</h2>
+          {/* « Rien » se dit une fois : l'explication seulement quand elle apprend quelque chose. */}
+          {(reason === "no_appliance" || reason === "cancelled") && (
+            <p>{t(`today.next.${reason}_help`, { devices: (view.timeline.cancelled ?? []).join(", ") })}</p>
+          )}
+        </div>
         {none ? (
           <Btn primary onClick={() => go({ view: "settings", page: "add" })}>
             {t("today.next.add_appliance")}
@@ -344,10 +348,11 @@ function Later({ rows, next, cost }: { rows: DayRow[]; next: NextAction | null; 
     .filter((row) => row.state === "running" || ((row.state === "planned" || row.state === "late") && row.device !== card))
     .sort((a, b) => Number(b.state === "running") - Number(a.state === "running") || (a.start ?? 0) - (b.start ?? 0));
   return (
-    <div className="nx-later">
-      <h2>{t("next.later")}</h2>
+    <div className="nx-later" data-empty={waiting.length === 0 && !next}>
+      {/* Sans rien à lancer ni en cours, le haut de l'écran l'a déjà dit. */}
+      {(waiting.length > 0 || next) && <h2>{t("next.later")}</h2>}
       <div className="nx-later-row">
-        {waiting.length === 0 && <p>{t("next.later_none")}</p>}
+        {waiting.length === 0 && next && <p>{t("next.later_none")}</p>}
         {waiting.slice(0, LATER).map((row) => {
           const running = row.state === "running";
           const share = running && row.start !== null && row.end !== null ? (minute / 60 - row.start) / (row.end - row.start) : 0;
@@ -543,7 +548,7 @@ export function WeekScreen() {
               </div>
               <ul className="nx-week-rows">
                 {lines.map((line) => (
-                  <li key={line.day}>
+                  <li key={line.day} data-empty={line.devices.length === 0}>
                     <Plain
                       className="nx-week-row"
                       aria-pressed={selected?.day === line.day}
@@ -564,7 +569,12 @@ export function WeekScreen() {
                         )}
                       </span>
                       <span className="nx-week-devices">
-                        {line.devices.length === 0 && <small>{t("next.no_start")}</small>}
+                        {line.devices.length === 0 && (
+                          <small title={t("next.no_start")}>
+                            <em className="nx-sr">{t("next.no_start")}</em>
+                            <span aria-hidden="true">—</span>
+                          </small>
+                        )}
                         {line.devices.map((item) => (
                           <span key={`${item.name}-${item.start}`} data-done={item.done} title={item.name}>
                             <DeviceGlyph kind={kindByName(house, item.name)} size={24} />
@@ -632,10 +642,10 @@ function BatteryLevel({ value }: { value: number | null }) {
 }
 
 /** Temps d'un jour en une ligne : l'état, les températures, puis les heures repères. */
-export function WeatherStrip({ view }: { view: DayView | undefined }) {
+export function WeatherStrip({ view, missing = false }: { view: DayView | undefined; missing?: boolean }) {
   const { language, t } = useI18n();
   const sky = view?.weather.sky ?? null;
-  if (!sky) return null;
+  if (!sky) return missing && view && view.kind !== "yesterday" ? <p className="nx-strip nx-strip-none">{t("next.no_weather")}</p> : null;
   return (
     <div className="nx-strip">
       <SkyMark sky={sky} />
@@ -646,13 +656,13 @@ export function WeatherStrip({ view }: { view: DayView | undefined }) {
       </span>
       {[6, 9, 12, 15, 18, 21].map((hour) => {
         const item = skyAt(sky, hour);
-        if (!item) return null;
-        const icon = skyIcon(item.condition);
+        if (!item && !missing) return null;
+        const icon = item?.condition ? skyIcon(item.condition) : null;
         return (
-          <span key={hour} className="nx-strip-hour" title={skyLabel(t, item.condition)}>
+          <span key={hour} className="nx-strip-hour" title={item ? skyLabel(t, item.condition) : t("next.no_weather")}>
             <small>{clock(hour * 60, language)}</small>
-            <Glyph name={icon === "today" ? "sun" : icon} size={17} />
-            <b>{item.temperature === null ? "—" : `${kwh(item.temperature, 0)}°`}</b>
+            {icon && <Glyph name={icon === "today" ? "sun" : icon} size={17} />}
+            <b>{item?.temperature == null ? "—" : `${kwh(item.temperature, 0)}°`}</b>
           </span>
         );
       })}
@@ -660,7 +670,7 @@ export function WeatherStrip({ view }: { view: DayView | undefined }) {
   );
 }
 
-export function DayCurves({ report, now, label }: { report: DayReport; now: number | null; label: string }) {
+export function DayCurves({ report, now, label, named = false }: { report: DayReport; now: number | null; label: string; named?: boolean }) {
   const { language, t } = useI18n();
   const lines = dayLines(report, { solar: report.solar, battery: report.battery }, t);
   return (
@@ -672,6 +682,7 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
         domain={[0, 24]}
         lines={lines}
         shades={offPeak(report.hours)}
+        shadeLabel={named ? t("next.off_peak_short") : undefined}
         now={now}
         ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: language === "fr" ? `${hour}h` : `${hour}:00` }))}
         stops={report.hours.map((hour) => hour.hour + 0.5)}
@@ -707,9 +718,9 @@ function WeekDetail({ day }: { day: string }) {
           {t("next.open_day")} <Glyph name="chevron-right" size={16} />
         </Plain>
       </header>
-      <WeatherStrip view={shown} />
+      <WeatherStrip view={shown} missing />
       {report.loading && <Message title={t("next.loading")} />}
-      {report.data && <DayCurves report={report.data} now={now} label={t("next.chart_day")} />}
+      {report.data && <DayCurves report={report.data} now={now} label={t("next.chart_day")} named />}
       {shown && <PlanFullChargePanel view={shown} onChanged={reloadView} />}
       <ul className="nx-list">
         {rows

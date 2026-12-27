@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { TODAY, WEEK } from "../plan/testViews";
 import NextApp from "./NextApp";
-import { dayReport } from "./testData";
+import { balance, dayReport, reportHour } from "./testData";
 
 const sensor = (entity: string, role: string) => ({ entity_id: entity, role, resets_daily: false, phase: null });
 const device = (key: string, kind: string, name: string) => ({
@@ -126,6 +126,38 @@ describe("nouveau design", () => {
     expect(within(rest).queryByRole("button")).toBeNull();
     const names = [...rest.parentElement!.querySelectorAll("b")].map((item) => item.textContent);
     expect(names).toEqual(["Four", "Non mesuré", "Lave-linge"]);
+  });
+
+  it("Bilan de la journée : un seul graphique, la charge achetée à part, sans coût", async () => {
+    const hours = Array.from({ length: 24 }, (_, hour) =>
+      reportHour(hour, { grid_charge_kwh: hour === 2 ? 1.5 : 0, import_kwh: hour === 2 ? 2 : 0.5, export_kwh: hour === 12 ? 1 : 0, soc_percent: hour === 23 ? null : 50 }),
+    );
+    serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ hours, balance: balance({ consumption_kwh: 12, import_kwh: 13.5, export_kwh: 1, cost_eur: 1.2 }) }) });
+    await open("#/planning");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Consommation" }));
+    const chart = await screen.findByRole("group", { name: "Consommation et échanges réseau" });
+    const pane = chart.closest(".nx-day-energy")! as HTMLElement;
+    expect(pane.querySelectorAll(".nx-plot")).toHaveLength(1);
+    expect(within(pane).getByText("Achat pour la batterie")).toBeInTheDocument();
+    expect(within(pane).getByText("Envoi au réseau, sous zéro")).toBeInTheDocument();
+    expect(pane).toHaveTextContent(/Consommation estimée12,0 kWh/);
+    expect(pane).toHaveTextContent(/Autonomie estimée—/);
+    expect(pane).toHaveTextContent(/Batterie en fin de journée, prévue—/);
+    expect(pane).not.toHaveTextContent("€");
+    // La lecture d'une heure : la maison sans la charge de la batterie.
+    chart.focus();
+    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
+    expect(await within(chart).findByRole("status")).toHaveTextContent(/2h – 3h.*Maison 0,50 kWh.*Achat pour la batterie 1,50 kWh/);
+  });
+
+  it("rien à lancer : dit une seule fois, et la météo absente garde son tiret", async () => {
+    const idle = { ...TODAY, next_action: null, idle_reason: "nothing_planned", weather: { ...TODAY.weather, sky: null }, timeline: { ...TODAY.timeline, rows: [], statuses: [] } };
+    serve([WASHER, SOLAR, BATTERY], { "api/views/today": idle });
+    await open();
+    expect(await screen.findByText("Aucun appareil prévu aujourd'hui")).toBeInTheDocument();
+    expect(screen.queryByText("Rien d'autre de prévu aujourd'hui.")).toBeNull();
+    expect(document.querySelector(".nx-weather-now")).toHaveTextContent("—Météo non disponible");
   });
 
   it("Réglages : la recherche trouve, et l'adresse suit", async () => {

@@ -138,16 +138,16 @@ function apart(segs: Seg[]): Seg[] {
 }
 
 /** Place de l'énergie de chaque bloc : dedans, à droite, à gauche, ou nulle part si elle
- * recouvrait un autre bloc ou une autre étiquette. */
-export function labelSides(segs: Seg[], width: number, t: T): ("in" | "right" | "left" | null)[] {
+ * recouvrait un autre bloc ou une autre étiquette. ``char`` : largeur moyenne d'un caractère. */
+export function labelSides(segs: Seg[], width: number, t: T, char = 6.8): ("in" | "right" | "left" | null)[] {
   const x = (hour: number) => (Math.max(0, Math.min(24, hour)) / 24) * width;
   let busy = 0; // bord droit de ce qui est déjà écrit
   const sides: ("in" | "right" | "left" | null)[] = segs.map((item, index) => {
-    const [from, to] = [x(item.start), Math.max(x(item.end), x(item.start) + 6)];
+    const [from, to] = [x(item.start), Math.max(x(item.end), x(item.start) + 2)];
     const previous = Math.max(busy, index > 0 ? x(segs[index - 1].end) : 0);
     busy = Math.max(busy, to);
     if (item.quiet) return null;
-    const size = segLabel(item, t).length * 6.8;
+    const size = segLabel(item, t).length * char;
     if (to - from >= size + 6) return "in";
     const limit = index + 1 < segs.length ? x(segs[index + 1].start) : width;
     if (to + size + 12 <= limit) {
@@ -162,7 +162,7 @@ export function labelSides(segs: Seg[], width: number, t: T): ("in" | "right" | 
     const first = segs.findIndex((other) => other.quiet && other.sign === item.sign && other.kwh === item.kwh && other.state === item.state);
     if (first < 0 || first > index) return;
     const free = first > 0 ? x(segs[first - 1].end) : 0;
-    if (x(segs[first].start) - segLabel(item, t).length * 6.8 - 12 >= free) sides[first] = "left";
+    if (x(segs[first].start) - segLabel(item, t).length * char - 12 >= free) sides[first] = "left";
   });
   return sides;
 }
@@ -394,6 +394,7 @@ export const STACK = {
   battery: "var(--nx-stack-battery)",
   low: "var(--nx-stack-low)",
   high: "var(--nx-stack-high)",
+  charge: "var(--nx-stack-charge)",
 };
 
 interface Floor {

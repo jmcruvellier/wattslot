@@ -2,6 +2,8 @@
 // échelle de 0 h à 24 h. Un bloc prévu ouvre ses autres départs ; un bloc mesuré, la fiche de
 // l'équipement. Dans un volet large, le nom et l'heure sont à gauche ; sinon au-dessus du bloc.
 
+import { useCallback, useState, type CSSProperties } from "react";
+
 import { useI18n } from "../i18n/I18nProvider";
 import { clock, kwh, wholeHour } from "../plan/format";
 import { skyIcon, skyLabel } from "../plan/sky";
@@ -19,27 +21,23 @@ import { Plain } from "./ui";
 const pct = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
-export function Weather({ view, step, edges = true }: { view: DayView | undefined; step: number; edges?: boolean }) {
+/** Temps et heures, à l'échelle du graphique. Une heure sans prévision garde un tiret. */
+function Weather({ view, step, end }: { view: DayView | undefined; step: number; end: boolean }) {
   const { language, t } = useI18n();
   const sky = view?.weather.sky ?? null;
-  const hours = HOURS.filter((h) => h % step === 0).concat(edges ? [24] : []);
+  const rows = sky !== null || (view !== undefined && view.kind !== "yesterday");
   return (
-    <div className="nx-weather" data-sky={sky !== null}>
-      {hours.map((hour) => {
+    <div className="nx-weather" data-sky={sky ? "full" : rows ? "none" : undefined}>
+      {[...HOURS, 24].filter((h) => h % step === 0).map((hour) => {
         const item = skyAt(sky, hour);
+        const icon = item?.condition ? skyIcon(item.condition) : null;
         return (
-          <span key={hour} style={{ left: pct(hour) }} data-edge={hour === 0 ? "start" : hour === 24 ? "end" : undefined}>
-            {sky && (
-              <>
-                {item ? (
-                  <Glyph name={skyIcon(item.condition) === "today" ? "sun" : skyIcon(item.condition)} size={20} />
-                ) : (
-                  <i />
-                )}
-                <b title={skyLabel(t, item?.condition ?? null)}>
-                  {item?.temperature == null ? " " : `${kwh(item.temperature, 0)} ${sky.temperature_unit}`}
-                </b>
-              </>
+          <span key={hour} style={{ left: pct(hour) }} data-edge={hour === 24 && end ? "end" : undefined}>
+            {sky && (icon ? <Glyph name={icon === "today" ? "sun" : icon} size={20} /> : <i />)}
+            {rows && (
+              <b title={item ? skyLabel(t, item.condition) : t("next.no_weather")}>
+                {item?.temperature == null ? "—" : `${kwh(item.temperature, 0)} ${sky?.temperature_unit ?? ""}`}
+              </b>
             )}
             <em>{wholeHour(hour, language)}</em>
           </span>
@@ -92,19 +90,28 @@ export default function Timeline({
 }) {
   const { language, t } = useI18n();
   const house = useHouse();
-  const [size, ref] = useSize();
+  const [size, measure] = useSize();
+  const [font, setFont] = useState(14); // taille des petits textes, en px
+  const text = useCallback((node: HTMLElement | null) => {
+    if (node) setFont(parseFloat(getComputedStyle(node).fontSize) || 14);
+  }, []);
   const aside = column && size.width >= 560;
-  const track = size.width - (aside ? 148 : 0);
-  const step = track >= 540 ? 3 : 6;
   const lines = dayLines(report, { solar: report?.solar ?? house.solar, battery: report?.battery ?? house.battery }, t);
+  const level = lines.some((line) => line.right);
+  // Les graduations ont leur place de chaque côté : temps, courbes et blocs gardent la même échelle.
+  const names = aside ? Math.round(Math.max(148, Math.min(260, font * 13))) : 0;
+  const [before, after] = [Math.round(font * 2.3 + 6), level ? Math.round(font * 1.8 + 8) : 0];
+  const track = size.width - names - before - after;
+  const step = track >= 540 ? 3 : 6;
   const shades = offPeak(report?.hours ?? []);
+  const style = { "--names": `${names}px`, "--before": `${before}px`, "--after": `${after}px`, "--count": rows.length } as CSSProperties;
   return (
-    <div ref={ref} className="nx-timeline" data-aside={aside}>
+    <div ref={measure} className="nx-timeline" data-aside={aside} style={style}>
       <div className="nx-timeline-head">
-        <Weather view={view} step={step} />
+        <Weather view={view} step={step} end={!level} />
       </div>
       <div className="nx-timeline-body">
-        <div className="nx-timeline-overlay" aria-hidden="true">
+        <div key={Math.round(size.width / 40)} ref={text} className="nx-timeline-overlay" aria-hidden="true">
           {[6, 12, 18].map((hour) => (
             <i key={hour} style={{ left: pct(hour) }} />
           ))}
@@ -123,9 +130,10 @@ export default function Timeline({
             lines={lines}
             shades={shades}
             shadeLabel={t("next.off_peak_short")}
+            now={now}
             ticks={[]}
             hideTicks
-            insideAxis
+            gutters={[before, after]}
             stops={HOURS.map((hour) => hour + 0.5)}
             read={(x) => hourReading(report, x, lines, language, t)}
           />
@@ -133,7 +141,7 @@ export default function Timeline({
         {!aside && <Legend lines={lines} />}
         <ul className="nx-rows">
           {rows.map((row) => (
-            <Row key={row.id} row={row} day={report?.day ?? view?.day ?? ""} width={track} now={now} />
+            <Row key={row.id} row={row} day={report?.day ?? view?.day ?? ""} width={track} char={font * 0.56} now={now} />
           ))}
         </ul>
       </div>
@@ -141,7 +149,7 @@ export default function Timeline({
   );
 }
 
-function Row({ row, day, width, now }: { row: DayRow; day: string; width: number; now: number | null }) {
+function Row({ row, day, width, char, now }: { row: DayRow; day: string; width: number; char: number; now: number | null }) {
   const { language, t } = useI18n();
   const { open, go } = usePanel();
   const file = () =>
@@ -149,14 +157,20 @@ function Row({ row, day, width, now }: { row: DayRow; day: string; width: number
   const act = (item: Seg) => {
     if (row.type === "cycle" && item.cycle && (item.state === "planned" || item.state === "missed") && !item.carried) {
       open({ kind: "start", cycle: item.cycle, day });
-    } else file();
+    } else if (row.type === "cycle") file();
+    else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };
-  const sides = labelSides(row.segs, width, t);
+  const sides = labelSides(row.segs, width, t, char);
+  // Un bloc trop court pour son énergie la donne au survol, au clavier et au toucher.
+  const [read, setRead] = useState<number | null>(null);
+  const shown = read === null ? undefined : row.segs[read];
+  const times = (item: Seg) => `${clock(item.start * 60, language)} – ${clock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`;
+  const middle = shown ? (Math.max(0, shown.start) + Math.min(24, shown.end)) / 2 : 0;
   return (
     <li className="nx-row" data-kind={row.kind ?? "OtherLoad"} data-sub={row.sub}>
       <Plain className="nx-row-name" onClick={file}>
         {!row.sub && <DeviceGlyph kind={row.kind} size={24} />}
-        <b>{row.name}</b>
+        <b title={row.name}>{row.name}</b>
         <span data-state={row.state}>{row.when}</span>
       </Plain>
       <div className="nx-track">
@@ -164,7 +178,7 @@ function Row({ row, day, width, now }: { row: DayRow; day: string; width: number
           const label = segLabel(item, t);
           const from = Math.max(0, item.start);
           const to = Math.min(24, item.end);
-          const title = `${row.name}, ${label}, ${clock(item.start * 60, language)} – ${clock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`;
+          const title = `${row.name}, ${label}, ${times(item)}`;
           return (
             <Plain
               key={`${item.start}-${item.state}-${item.sign}`}
@@ -172,9 +186,12 @@ function Row({ row, day, width, now }: { row: DayRow; day: string; width: number
               data-state={item.state}
               data-sign={item.sign}
               data-over={item.end > 24.01 ? "end" : item.carried ? "start" : undefined}
-              style={{ left: pct(from), width: `max(6px, ${((to - from) / 24) * 100}%)` }}
-              title={title}
+              style={{ left: pct(from), width: `${((to - from) / 24) * 100}%` }}
               aria-label={title}
+              onPointerEnter={() => setRead(index)}
+              onPointerLeave={(event) => event.pointerType === "mouse" && setRead(null)}
+              onFocus={() => setRead(index)}
+              onBlur={() => setRead(null)}
               onClick={() => act(item)}
             >
               {item.state === "running" && now !== null && (
@@ -184,6 +201,14 @@ function Row({ row, day, width, now }: { row: DayRow; day: string; width: number
             </Plain>
           );
         })}
+        {shown && (
+          <div className="nx-reading nx-seg-reading" role="status" style={middle > 12 ? { right: `${100 - (middle / 24) * 100}%` } : { left: pct(middle) }}>
+            <strong>{times(shown)}</strong>
+            <span>
+              {t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)} <b>{segLabel(shown, t)}</b>
+            </span>
+          </div>
+        )}
       </div>
     </li>
   );
