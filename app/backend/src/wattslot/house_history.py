@@ -1371,8 +1371,8 @@ def current_power(house: House, device: HomeDevice, now: datetime) -> float | No
 
 
 async def warm_up(state: Any) -> None:
-    """Lit une fois, sans hâte, les mois terminés de chaque compteur : la première année ou la
-    première fiche ouverte n'attend pas."""
+    """Lit une fois, sans hâte, les mois terminés de chaque compteur (cette année et la
+    précédente) : la première année ou la première fiche ouverte n'attend pas."""
     await asyncio.sleep(WARM_UP_DELAY_S)
     try:
         house = await house_of(state)
@@ -1380,7 +1380,7 @@ async def warm_up(state: Any) -> None:
         first = await anyio.to_thread.run_sync(first_month, state)
         if first is None:
             return
-        first = max(first, today.replace(year=today.year - 1, day=1))
+        first = max(first, date(today.year - 1, 1, 1))
         start, end = day_bounds(first, today.replace(day=1) - timedelta(days=1), house.zone)
         for device in house.home.devices:
             for sensor in home_model.counted_sensors(device):

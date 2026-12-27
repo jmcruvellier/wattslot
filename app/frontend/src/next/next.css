@@ -1268,6 +1268,13 @@ html[data-design="next"] body {
   border-left: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
 }
 
+/* Noms au-dessus des blocs : les lignes des heures passent derrière. */
+.nx-timeline:not([data-aside="true"]) :is(.nx-timeline-body > .nx-legend, .nx-row-name) {
+  position: relative;
+  z-index: 3;
+  background: var(--bg);
+}
+
 .nx-timeline-overlay > b {
   position: absolute;
   inset-block: 0;
@@ -2639,7 +2646,7 @@ html[data-design="next"] body {
   }
 
   .nx-moment img {
-    inset: 14% 11%;
+    inset: 4% 11% 24%; /* au-dessus de « Batterie » et « Réseau » */
     width: 78%;
     height: 72%;
   }
