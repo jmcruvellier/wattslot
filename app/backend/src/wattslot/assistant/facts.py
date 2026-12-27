@@ -21,6 +21,7 @@ from pydantic import BaseModel
 from wattslot import currency, house_history
 from wattslot.assistant.context import ScreenContext, balance_facts, flow_facts
 from wattslot.assistant.open_webui import HistoryLine
+from wattslot.assistant.outlook import day_asked, outlook
 from wattslot.assistant.tools import _plain, clock, cycles_text, energy_text, period_of
 from wattslot.assistant.words import WORDS, Words
 from wattslot.detection import DeviceKind
@@ -75,7 +76,7 @@ class About(BaseModel):
 @dataclass(frozen=True)
 class Found:
     text: str
-    about: About
+    about: About | None  # ``None`` : la page garde ses questions habituelles
 
 
 def _has(pattern: str, text: str) -> bool:
@@ -269,7 +270,8 @@ def _device(
         if span.with_today and (now := _today_cycles(view, energy.name, lang)):
             found.append(now)
         mean = span.means.get(energy.key)
-        if mean is not None and topics & {"duration", "cycles"}:
+        # Seulement si elle est demandée : « sur 10 cycles mesurés » passait pour le total.
+        if mean is not None and "duration" in topics:
             found.append(
                 texts["assistant.facts.mean"].format(
                     duration=duration_text(mean.minutes, lang),
@@ -330,6 +332,18 @@ async def facts(
     now = datetime.now(UTC)
     today = now.astimezone(house.zone).date()
     wanted = asked(state, text, history, screen, house.home.devices, today, lang)
+    plain = _plain(text.replace("\u2019", "'"))
+    own = said(state, text, house.home.devices, today, lang)
+    day = day_asked(
+        plain,
+        screen,
+        today,
+        lang,
+        says_today=own.span == (today, today),
+        planned_figure=own.other and bool(own.topics & {"cost", "energy"}) and not own.devices,
+    )
+    if day is not None and (ahead := await outlook(state, day, lang)):
+        return Found(ahead, None)
     if wanted is None:
         return None
     texts = catalog(lang)

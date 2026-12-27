@@ -721,8 +721,10 @@ def cycles_text(tally: Tally, lang: str, sentence: bool = False) -> str:
     count = str(tally.count)
     if tally.at_least:
         count = texts["assistant.cycles.at_least"].format(
-            count=count, days=tally.rebuilt_days, total=tally.days, rebuilt=tally.rebuilt
+            count=count, days=tally.rebuilt_days, total=tally.days
         )
+    elif tally.rebuilt:
+        count = texts["assistant.cycles.rebuilt"].format(count=count, rebuilt=tally.rebuilt)
     if tally.knowledge == "partial" and tally.since is not None:
         count += texts["assistant.cycles.partial"].format(
             known=tally.known, days=tally.days, date=long_date(tally.since, lang)
@@ -799,7 +801,7 @@ async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, An
     for key, tally in span.cycles.items():
         if key not in names or not tally.days:
             continue
-        exact = tally.knowledge == "complete" and not tally.at_least
+        exact = tally.knowledge == "complete" and not tally.rebuilt_days + tally.rebuilt
         cycles[names[key]] = tally.count if exact else cycles_text(tally, lang)
     if cycles:
         # « terminés, jusqu'à hier » : le cycle du jour n'est pas dans le compte de l'écran.

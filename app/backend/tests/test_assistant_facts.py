@@ -59,7 +59,7 @@ class Meters:
         moment = start.astimezone(UTC)
         while moment < min(end, datetime.now(UTC)):
             hour = moment.astimezone(PARIS).hour
-            kwh = {"sensor.grid": 1.0, "sensor.heater": 0.5 if hour in (2, 3) else 0.0}.get(
+            kwh = {"sensor.grid": 1.0, "sensor.heater": 0.5 if hour in (10, 11) else 0.0}.get(
                 entity_id
             )
             if kwh is not None:
@@ -78,7 +78,7 @@ class Meters:
 
 
 def _cycle(day: date, minutes: int = 120, kwh: float = 1.0) -> dict[str, Any]:
-    start = datetime.combine(day, time(2), PARIS)
+    start = datetime.combine(day, time(10), PARIS)
     return {
         "start": start.isoformat(),
         "end": (start + timedelta(minutes=minutes)).isoformat(),
@@ -149,7 +149,9 @@ def test_the_month_asked_after_another_keeps_the_appliance_and_says_what_is_miss
 
     assert "Ballon cellier" in text and "Sèche-linge" not in text
     assert f"cycles terminés : {shown.cycles}, mais {last.day - 16} jours connus" in text
-    assert "cycle moyen : 2 h 10 et 1,00\u00a0kWh" in text
+    assert "cycle moyen" not in text  # son « sur 7 cycles mesurés » passait pour le total
+    mean = _facts(state, "Quelle est la durée moyenne d'un cycle du chauffe-eau le mois dernier ?")
+    assert "cycle moyen : 2 h 10 et 1,00\u00a0kWh" in mean
     # L'outil, pour un assistant vocal qui ne passe pas par le volet : le même compte.
     tool = asyncio.run(get_statistics(state, "last_month"))
     assert tool["cycles"]["Ballon cellier"].startswith(f"{shown.cycles}, mais ")
@@ -390,9 +392,9 @@ def test_rebuilt_cycles_are_never_said_measured(agent: str, ask: Any, state: Any
     days = (last - first).days + 1
     count = len(range(0, days, 3))
     text = ask(agent, f"Combien de cycles du chauffe-eau en {month} ?", [])
-    assert f"au moins {count} : c'est une estimation minimale" in text
-    assert f"{days} jours sur {days}" in text and f"{count} cycles y sont reconstitués" in text
-    assert "cycles mesurés" not in text
+    assert f"cycles terminés : au moins {count} (estimation minimale" in text
+    assert f"{days} jours sur {days} ne sont connus que par l'énergie de chaque heure" in text
+    assert "cycles mesurés" not in text and "cycle moyen" not in text
     # La suite garde l'appareil et le mois ; une durée jamais mesurée n'est pas donnée.
     before = [{"role": "user", "content": f"Combien de cycles du chauffe-eau en {month} ?"}]
     text = ask(agent, "Quelle est la durée moyenne d'un cycle ?", before)
@@ -425,6 +427,19 @@ def test_no_data_is_not_zero_for_any_provider(agent: str, ask: Any) -> None:
     assert "inconnu sur cette période (pas de données, ce n'est pas zéro)" in text
     text = ask(agent, "Et la consommation du sèche-linge ce mois-ci ?", [])
     assert "énergie inconnue sur cette période (pas de mesure, ce n'est pas zéro)" in text
+
+
+@pytest.mark.parametrize("agent", PROVIDERS)
+def test_tomorrow_comes_with_its_plan(
+    agent: str, ask: Any, state: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def planned(_: Any, day: date, lang: str) -> str:
+        return f"Plan du {day}, déjà calculé."
+
+    monkeypatch.setattr("wattslot.assistant.facts.outlook", planned)
+    tomorrow = datetime.now(state.raw.zone).date() + timedelta(days=1)
+    before = [{"role": "user", "content": "Combien va coûter la journée ?"}]
+    assert ask(agent, "et demain?", before).startswith(f"Plan du {tomorrow}, déjà calculé.")
 
 
 @pytest.mark.parametrize("agent", PROVIDERS)

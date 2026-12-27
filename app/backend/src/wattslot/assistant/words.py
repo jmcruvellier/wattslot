@@ -162,7 +162,7 @@ WORDS: dict[Language, Words] = {
         r"|factura",
         # « mañana » seul est demain ; « esta mañana » est une période, lue avant.
         other=r"(?<!esta )manana|proxim\w*|por que|cuando|a que hora|previst\w*|prevision"
-        r"|programad\w*|sera|seran|va a",
+        r"|programad\w*|sera|seran|va a|costara|gastara|consumira|habra|hara",
         follows=r"y|pero|entonces|ok",
         these=r"estos ciclos|esos ciclos|este ciclo|este aparato|sus?",
         which=r"que aparatos?|cada aparato|por aparato",
@@ -198,7 +198,7 @@ WORDS: dict[Language, Words] = {
         house=r"casa|in totale|abitazione|rete|pannelli|solare|batteria|compr\w*|acquist\w*"
         r"|prod\w+|elettricita|bolletta",
         other=r"domani|prossim\w*|perche|quando|a che ora|previst\w*|previsione"
-        r"|programmat\w*|sara|saranno",
+        r"|programmat\w*|sara|saranno|costera|consumera|fara",
         follows=r"e|ma|allora|ok",
         these=r"questi cicli|quei cicli|questo ciclo|questo apparecchio|suoi?|sua|sue",
         which=r"qual[ei] apparecchio?|ogni apparecchio|per apparecchio",
@@ -234,7 +234,7 @@ WORDS: dict[Language, Words] = {
         house=r"huis|woning|in totaal|huishouden|net|panelen|zonne\w*|batterij|gekocht"
         r"|\w*opgewekt?|stroom|rekening",
         other=r"morgen|overmorgen|volgende?|waarom|wanneer|hoe laat|gepland\w*"
-        r"|verwacht\w*|voorspelling|zal|zullen",
+        r"|verwacht\w*|voorspelling|zal|zullen|gaat",
         follows=r"en|maar|ok|dus",
         these=r"deze cycli|die cycli|deze cyclus|dit apparaat|zijn",
         which=r"welke? (?:apparaat|apparaten)|elk apparaat|per apparaat",
