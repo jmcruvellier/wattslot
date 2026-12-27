@@ -109,3 +109,83 @@ def test_a_house_without_solar_nor_battery_is_judged_on_its_consumption() -> Non
     found = judge(initial(), measured(), solar=False, battery=False)
 
     assert [item.key for item in found.items] == ["consumption"]
+
+
+def test_a_missing_measure_is_not_a_zero() -> None:
+    """Capteur solaire muet : ses heures ne comptent pas comme une production nulle."""
+    holed = measured()
+    for h in (8, 9):
+        holed[h] = MeasuredHour(None, 0.5, None, 0.0)
+    found = judge(initial(), holed)
+
+    assert (found.level, found.missing) == ("good", [])
+    assert (found.items[0].forecast, found.items[0].measured) == (11.0, 11.0)
+    # Trop d'heures muettes : ni bonne ni mauvaise, et c'est dit.
+    for h in range(6, 16):
+        holed[h] = MeasuredHour(None, 0.5, None, None)
+    found = judge(initial(), holed)
+    assert [item.key for item in found.items] == ["consumption"]
+    assert found.missing == ["production", "battery"]
+    # Des totaux de journée ne disent pas ce que valaient les heures manquantes.
+    totals = {key: value for key, value in initial().items() if key != HOURLY_KEY}
+    holed = {**measured(), 8: MeasuredHour(None, 0.5, 50.0, 0.0)}
+    assert judge(totals, holed).missing == ["production"]
+
+
+def test_only_the_missing_sun_counts() -> None:
+    """La nuit, un compteur solaire muet ne cache rien : la prévision y est nulle."""
+    first = initial()
+    first[HOURLY_KEY]["production"] = [0.0] * 8 + [1.0] * 8 + [0.0] * 8
+    day = {h: MeasuredHour(1.0 if 8 <= h < 16 else None, 0.5, 50.0, 0.0) for h in range(24)}
+
+    found = judge(first, day)
+    assert (found.level, found.missing, found.items[0].measured) == ("good", [], 8.0)
+
+
+def test_small_energies_and_zero_forecasts() -> None:
+    small = judge(initial(production=0.05), measured(production=0.07)).items[0]
+    # Jugée au regard de la maison : pas de « +40 % » à côté de « bonne ».
+    assert (small.level, small.percent, small.gap) == ("fair", None, 0.48)
+    # Du soleil que rien n'annonçait, une maison vide : pas de division par zéro.
+    assert judge(initial(production=0.0), measured()).items[0].level == "poor"
+    empty = judge(initial(0.0, 0.0), measured(production=0.0, consumption=0.0), battery=False)
+    assert (empty.status, empty.level) == ("incomplete", None)
+    absent = judge(initial(consumption=0.5), measured(consumption=0.0))
+    assert (absent.worst, absent.items[1].percent) == ("consumption", -100.0)
+
+
+def test_a_reset_before_the_forecast_was_known_to_it() -> None:
+    """Recalage à 9 h, prévision à 15 h : elle partait déjà du bon niveau."""
+    hours = {h: MeasuredHour(0.5, 0.5, 50.0 if h < 9 else 75.0, 0.0) for h in range(23)}
+    found = judge(initial(soc=75.0, at="15:10"), hours, today=True)
+
+    assert (found.level, found.recalibrated_points) == ("good", None)
+
+
+def test_a_reset_during_hours_without_level() -> None:
+    hours = {h: MeasuredHour(0.5, 0.5, 50.0 if h < 11 else 75.0, 0.0) for h in range(24)}
+    hours[11] = MeasuredHour(0.5, 0.5, None, 0.0)
+    assert recalibrations(hours, 50.0, CAPACITY) == {12: 25.0}
+    # L'énergie échangée pendant le trou explique le niveau : ce n'est pas un recalage.
+    hours[11] = MeasuredHour(0.5, 0.5, None, 1.25)
+    assert recalibrations(hours, 50.0, CAPACITY) == {}
+    # Énergie inconnue : rien n'est supposé.
+    hours[11] = MeasuredHour(0.5, 0.5, None, None)
+    assert recalibrations(hours, 50.0, CAPACITY) == {}
+
+
+def test_two_resets_in_a_day() -> None:
+    hours = {
+        h: MeasuredHour(0.5, 0.5, 50.0 if h < 9 else 80.0 if h < 18 else 60.0, 0.0)
+        for h in range(24)
+    }
+    found = judge(initial(), hours)
+
+    assert (found.level, found.recalibrated_points, found.recalibrated_hour) == ("good", 30, 9)
+
+
+def test_a_damaged_forecast_is_not_judged_by_the_hour() -> None:
+    first = initial()
+    first[HOURLY_KEY]["production"] = [0.5] * 10
+
+    assert judge(first, measured(10), today=True).status == "no_detail"

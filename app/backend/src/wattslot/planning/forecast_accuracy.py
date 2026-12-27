@@ -30,7 +30,12 @@ de 100 % pour une maison qui en consomme 13.
 **Batterie qui recale son niveau** : presque pleine, une batterie peut passer d'un coup de 74 % à
 100 % sans avoir reçu cette énergie (cinq fois en six mois). Ce saut n'est pas une erreur de
 prévision : quand le niveau varie de plus de 10 points au-delà de l'énergie échangée (moins d'une
-heure sur quatre cents), il est retiré du niveau comparé, et signalé.
+heure sur quatre cents), il est retiré du niveau comparé, et signalé. Un recalage d'avant la
+première prévision n'est pas retiré : elle partait du niveau déjà recalé.
+
+**Mesures partielles** : une heure sans mesure n'est pas une heure à zéro. La production et la
+batterie ne se comparent que sur leurs heures mesurées ; s'il en manque trop, la grandeur n'est
+pas jugée et c'est dit (``missing``).
 """
 
 from collections.abc import Mapping, Sequence
@@ -46,6 +51,7 @@ GOOD_POINTS, FAIR_POINTS = 5.0, 12.0
 SCALE_OF_CONSUMPTION = 0.25
 NOTHING_KWH = 0.1  # ni prévu ni mesuré au-dessus : rien à juger (la nuit pour le soleil)
 RECALIBRATION_POINTS = 10.0
+MEASURED_SHARE = 0.8  # part de la production prévue, ou des heures de batterie, mesurée
 MIN_HOURS_TODAY = 6
 MIN_HOURS_DAY = 20
 
@@ -71,7 +77,8 @@ class AccuracyItem(BaseModel):
     forecast: float
     measured: float
     gap: float  # mesuré moins prévu ; batterie : écart moyen, sans signe
-    percent: float | None = None  # écart en % du prévu ; aucun : rien n'était prévu
+    # Écart en % du prévu ; aucun : rien n'était prévu, ou énergie trop petite pour en parler ainsi.
+    percent: float | None = None
     level: Level | None = None  # aucun : rien à juger
 
 
@@ -84,6 +91,7 @@ class ForecastAccuracy(BaseModel):
     hours: int = 0  # heures comparées
     until: int | None = None  # fin de la dernière
     items: list[AccuracyItem] = []
+    missing: list[Key] = []  # grandeurs trop peu mesurées pour être jugées
     recalibrated_points: float | None = None  # niveau recalé par la batterie elle-même
     recalibrated_hour: int | None = None
 
@@ -106,6 +114,7 @@ def hourly(
 def _energy(key: Key, forecast: float, measured: float, consumption: float) -> AccuracyItem:
     gap = measured - forecast
     level: Level | None = None
+    small = max(forecast, measured) < SCALE_OF_CONSUMPTION * consumption
     if max(forecast, measured) >= NOTHING_KWH:
         error = 100 * abs(gap) / max(forecast, measured, SCALE_OF_CONSUMPTION * consumption)
         level = "good" if error <= GOOD_PERCENT else "fair" if error <= FAIR_PERCENT else "poor"
@@ -114,7 +123,7 @@ def _energy(key: Key, forecast: float, measured: float, consumption: float) -> A
         forecast=round(forecast, 3),
         measured=round(measured, 3),
         gap=round(gap, 3),
-        percent=round(100 * gap / forecast, 1) if forecast >= NOTHING_KWH else None,
+        percent=round(100 * gap / forecast, 1) if forecast >= NOTHING_KWH and not small else None,
         level=level,
     )
 
@@ -133,21 +142,25 @@ def _battery(forecast: float, measured: float, gaps: Sequence[float]) -> Accurac
 def recalibrations(
     measured: Mapping[int, MeasuredHour], start_percent: float | None, capacity_kwh: float
 ) -> dict[int, float]:
-    """Sauts du niveau que l'énergie échangée n'explique pas, par heure (points)."""
+    """Sauts du niveau que l'énergie échangée n'explique pas, par heure (points). Des heures sans
+    niveau n'en cachent pas un, tant que l'énergie échangée y est connue."""
     if capacity_kwh <= 0:
         return {}
     found = {}
     previous = start_percent
+    stored: float | None = 0.0  # depuis ``previous``
     for hour in range(24):
         now = measured.get(hour)
+        stored = (
+            None if stored is None or now is None or now.stored is None else stored + now.stored
+        )
         if now is None or now.soc is None:
-            previous = None
             continue
-        if previous is not None and now.stored is not None:
-            jump = now.soc - previous - 100 * now.stored / capacity_kwh
+        if previous is not None and stored is not None:
+            jump = now.soc - previous - 100 * stored / capacity_kwh
             if abs(jump) > RECALIBRATION_POINTS:
                 found[hour] = jump
-        previous = now.soc
+        previous, stored = now.soc, 0.0
     return found
 
 
@@ -178,35 +191,48 @@ def assess(
     if len(hours) < (MIN_HOURS_TODAY if today else MIN_HOURS_DAY):
         return ForecastAccuracy(status="too_early" if today else "incomplete", hours=len(hours))
     series = initial.get(HOURLY_KEY)
-    detailed = isinstance(series, Mapping)
+    detailed = isinstance(series, Mapping) and all(
+        len(series.get(key) or ()) == 24 for key in ("production", "consommation", "soc_pct")
+    )
     if not detailed and (today or len(hours) < 23):
         # Des totaux de journée ne se comparent qu'à une journée entière.
         return ForecastAccuracy(status="no_detail", hours=len(hours))
 
-    def expected(key: str, total: str) -> float | None:
+    def expected(key: str, total: str, over: Sequence[int]) -> float | None:
         if detailed:
             values: Sequence[float] = series[key]  # type: ignore[index]
-            return sum(float(values[h]) for h in hours)
+            return sum(float(values[h]) for h in over)
         return None if initial.get(total) is None else float(initial[total])
 
     consumed = sum(measured[h].consumption or 0.0 for h in hours)
-    consumption = expected("consommation", "consommation_totale")
+    consumption = expected("consommation", "consommation_totale", hours)
     scale = max(consumed, consumption or 0.0)
     items = []
-    if solar and (production := expected("production", "production_totale")) is not None:
-        produced = sum(measured[h].production or 0.0 for h in hours)
-        items.append(_energy("production", production, produced, scale))
+    missing: list[Key] = []
+    if solar and (whole := expected("production", "production_totale", hours)) is not None:
+        lit = [h for h in hours if measured[h].production is not None]
+        production = expected("production", "production_totale", lit) or 0.0
+        # Sans les heures de la prévision, rien ne dit ce que valaient celles qui manquent.
+        known = production >= MEASURED_SHARE * whole if detailed else len(lit) == len(hours)
+        if lit and known:
+            produced = sum(measured[h].production or 0.0 for h in lit)
+            items.append(_energy("production", production, produced, scale))
+        else:
+            missing.append("production")
     if consumption is not None:
         items.append(_energy("consumption", consumption, consumed, scale))
     jumps: dict[int, float] = {}
     if battery:
-        jumps = recalibrations(measured, start_percent, capacity_kwh)
+        found = recalibrations(measured, start_percent, capacity_kwh)
+        jumps = {h: jump for h, jump in found.items() if first <= h <= hours[-1]}
         levels = {
             h: soc - sum(jump for at, jump in jumps.items() if at <= h)
             for h in hours
             if (soc := measured[h].soc) is not None
         }
-        if levels:
+        if len(levels) < MEASURED_SHARE * len(hours):
+            missing.append("battery")
+        else:
             last = max(levels)
             final = float(series["soc_pct"][last] if detailed else initial["soc_final_pct"])  # type: ignore[index]
             gaps = (
@@ -217,7 +243,9 @@ def assess(
             items.append(_battery(final, measured[last].soc or 0.0, gaps))
     judged = [item for item in items if item.level is not None]
     if not judged:
-        return ForecastAccuracy(status="too_early" if today else "incomplete", hours=len(hours))
+        return ForecastAccuracy(
+            status="too_early" if today else "incomplete", hours=len(hours), missing=missing
+        )
     worst = max(judged, key=lambda item: RANK[item.level or "good"])
     biggest = max(jumps, key=lambda h: abs(jumps[h]), default=None)
     return ForecastAccuracy(
@@ -227,6 +255,7 @@ def assess(
         hours=len(hours),
         until=hours[-1] + 1,
         items=items,
+        missing=missing,
         recalibrated_points=round(jumps[biggest]) if biggest is not None else None,
         recalibrated_hour=biggest,
     )
