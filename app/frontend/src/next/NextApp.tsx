@@ -79,7 +79,7 @@ export default function NextApp() {
   const last = useLastRun();
   const { today, ...view } = useTodayView();
   const stale = view.data !== undefined && view.error !== null; // vue gardée d'une lecture d'avant
-  const devices = useApi<DeviceSummary[]>("api/history/devices?days=30", 10 * 60_000);
+  const devices = useApi<DeviceSummary[]>("api/history/devices?days=30", 5 * 60_000);
 
   // Une adresse changée (lien, retour du navigateur) referme le panneau ouvert sur l'écran d'avant.
   const place = hashOf(route);

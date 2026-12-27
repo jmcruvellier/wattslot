@@ -103,12 +103,15 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], now: number | nul
   return segs.sort((a, b) => a.start - b.start);
 }
 
+const SHOWN_KWH = 0.05;
+
 function flowSegs(row: TimelineRow, now: number | null): Seg[] {
-  const segs = row.actual.filter((bar) => bar.energy_kwh >= 0.02).map((bar) => seg(bar, "done"));
+  // Sous 0,05 kWh, l'étiquette dirait « 0,0 kWh ».
+  const segs = row.actual.filter((bar) => bar.energy_kwh >= SHOWN_KWH).map((bar) => seg(bar, "done"));
   if (now === null || row.actual.length === 0 || now > 0) {
     for (const bar of row.planned) {
       const left = now === null ? bar : remaining(bar, now);
-      if (left && left.energy_kwh >= 0.02) segs.push(seg(left, "planned"));
+      if (left && left.energy_kwh >= SHOWN_KWH) segs.push(seg(left, "planned"));
     }
   }
   return apart(segs).sort((a, b) => a.start - b.start);
@@ -245,7 +248,7 @@ export function dayRows(
     const alone = kept.filter((row) => row.kind === "battery").length === 1;
     return kept.map((row) => {
       const found = base(row.key, row.device, row.device, row.kind, row.key, kindOf(house, row.key) ?? row.type);
-      const bars = row.actual.filter((bar) => bar.energy_kwh >= (row.kind === "cycle" ? 0.05 : 0.02));
+      const bars = row.actual.filter((bar) => bar.energy_kwh >= (SHOWN_KWH));
       const next = describe({ ...found, segs: apart(bars.map((bar) => seg(bar, "done"))).sort((a, b) => a.start - b.start) }, language, t, null);
       return row.kind === "battery" ? { ...next, when: alone ? batteryText(levels, language, t) : "" } : next;
     });
@@ -281,7 +284,7 @@ export function dayRows(
       ...describe(
         {
           ...base(track.key, track.name, track.name, "battery" as const, track.key, "Battery"),
-          segs: track.actual.filter((bar) => bar.energy_kwh >= 0.02).map((bar) => seg(bar, "done" as const)),
+          segs: track.actual.filter((bar) => bar.energy_kwh >= SHOWN_KWH).map((bar) => seg(bar, "done" as const)),
         },
         language,
         t,

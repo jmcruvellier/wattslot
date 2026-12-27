@@ -201,6 +201,7 @@ export interface DeviceSummary {
   cycles: number | null;
   last_start: string | null;
   alert: Alert | null;
+  power_w: number | null; // panneaux : dernier quart d'heure mesuré
 }
 
 export interface DeviceHistory {

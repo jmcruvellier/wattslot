@@ -16,6 +16,8 @@ batterie garde la part de chaque origine : l'autonomie ne compte que le soleil, 
 la batterie, jamais une charge achetée en heures creuses.
 """
 
+import asyncio
+import logging
 import sqlite3
 import time as time_module
 from collections import defaultdict
@@ -23,7 +25,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from statistics import median
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 from zoneinfo import ZoneInfo
 
 import anyio.to_thread
@@ -35,7 +37,7 @@ from wattslot.aggregation import HOUR, QUARTER
 from wattslot.assistant.tools import live_tariff_context
 from wattslot.configuration import Behavior, Configuration
 from wattslot.day_prices import recorded_prices
-from wattslot.detection import DeviceKind, Role
+from wattslot.detection import ENERGY_ROLES, DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel
 from wattslot.ontology import BASE
 from wattslot.planning.appliances import Cycle, significant
@@ -45,7 +47,11 @@ from wattslot.tariff import Tariff, TariffContext
 from wattslot.views.day import LATER_KINDS, DayView, Kind
 from wattslot.views.timeline import Bar
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
+
+WARM_UP_DELAY_S = 90.0  # après le démarrage, le temps que la maison soit connectée
+RECENT_POWER = timedelta(hours=1)
 
 ZERO_KWH = 0.0005
 RUN_KWH_PER_HOUR = 0.05  # au-dessus : un équipement sans cycle est dit en marche
@@ -159,8 +165,16 @@ def _hours_between(start: datetime, end: datetime, zone: ZoneInfo) -> list[datet
     return found
 
 
+class HouseReader(AggregateReader, Protocol):
+    """Agrégats, et l'énergie horaire seule (``Aggregator``)."""
+
+    def hour_energy(
+        self, entity_id: str, start: datetime, end: datetime
+    ) -> dict[datetime, float]: ...
+
+
 def read_hours(
-    reader: AggregateReader,
+    reader: HouseReader,
     entities: Iterable[str],
     start: datetime,
     end: datetime,
@@ -170,11 +184,9 @@ def read_hours(
     écartée comme une mesure absente."""
     found: dict[datetime, float] = {}
     for entity_id in entities:
-        for aggregate in reader.read(entity_id, HOUR, start, end):
-            value = aggregate.energy_kwh
-            if value is None or value < -ZERO_KWH or value > limit_kwh:
+        for moment, value in reader.hour_energy(entity_id, start, end).items():
+            if value < -ZERO_KWH or value > limit_kwh:
                 continue
-            moment = aggregate.start.astimezone(UTC)
             found[moment] = found.get(moment, 0.0) + max(0.0, value)
     return found
 
@@ -188,7 +200,7 @@ class House:
 
     home: HomeModel
     saved: Configuration
-    reader: AggregateReader
+    reader: HouseReader
     zone: ZoneInfo
     tariff: Tariff
     context: TariffContext
@@ -497,12 +509,33 @@ def device_energies(
     return sorted(found, key=lambda d: -(d.energy_kwh or 0.0))
 
 
-def _counts(state: Any, house: House, first: date, last: date) -> dict[str, int]:
+def _journal(state: Any, house: House) -> CycleJournal:
+    """Journal des cycles, ses 30 derniers jours inscrits au besoin : sinon ceux d'hier
+    n'apparaissaient qu'après un calcul du plan."""
     journal = CycleJournal(state.database, state.raw, house.reader)
-    return {
-        a.key: len(significant(journal.cycles(a, first, last)))
-        for a in cycle_appliances(house.home, house.saved)
-    }
+    today = datetime.now(UTC).astimezone(house.zone).date()
+    for appliance in cycle_appliances(house.home, house.saved):
+        journal.measured(appliance, today)
+    return journal
+
+
+def _journal_start(state: Any, key: str) -> date | None:
+    """Premier jour du journal d'un équipement : avant, ses cycles sont inconnus, pas nuls."""
+    row = state.database.execute(
+        "SELECT MIN(day) FROM appliance_days WHERE device_key = ?", (key,)
+    ).fetchone()
+    return date.fromisoformat(row[0]) if row and row[0] else None
+
+
+def _counts(state: Any, house: House, first: date, last: date) -> dict[str, int]:
+    """Cycles de chaque équipement ; absent si le journal ne couvre pas toute la période."""
+    journal = _journal(state, house)
+    found = {}
+    for appliance in cycle_appliances(house.home, house.saved):
+        since = _journal_start(state, appliance.key)
+        if since is not None and since <= first:
+            found[appliance.key] = len(significant(journal.cycles(appliance, first, last)))
+    return found
 
 
 # --- Bilan d'un jour --------------------------------------------------------------------------
@@ -579,7 +612,7 @@ def _merge_bars(
 
 def past_rows(state: Any, house: House, day: date) -> list[PastRow]:
     start, end = day_bounds(day, day, house.zone)
-    journal = CycleJournal(state.database, state.raw, house.reader)
+    journal = _journal(state, house)
     cycles = {a.key: a for a in cycle_appliances(house.home, house.saved)}
     planned = {s.key for s in house.saved.devices if s.behavior is Behavior.RUNTIME}
     rows = []
@@ -969,6 +1002,7 @@ class DeviceSummary(DeviceEnergy):
     behavior: str | None = None
     last_start: datetime | None = None
     alert: Alert | None = None
+    power_w: float | None = None  # production du dernier quart d'heure mesuré (panneaux)
 
 
 class DeviceHistory(BaseModel):
@@ -1166,11 +1200,11 @@ def _day_sums(
 
 
 def _cycles_of(state: Any, house: House, key: str, first: date, last: date) -> list[Cycle] | None:
-    """Cycles du journal ; ``None`` : équipement sans cycle. Le journal est lu, jamais écrit."""
+    """Cycles du journal ; ``None`` : équipement sans cycle."""
     appliance = next((a for a in cycle_appliances(house.home, house.saved) if a.key == key), None)
     if appliance is None or _behavior(house, key) is Behavior.RUNTIME:
         return None
-    return CycleJournal(state.database, state.raw, house.reader).cycles(appliance, first, last)
+    return _journal(state, house).cycles(appliance, first, last)
 
 
 def _behavior(house: House, key: str) -> Behavior | None:
@@ -1197,14 +1231,16 @@ def device_history(state: Any, house: House, device: HomeDevice, now: datetime) 
     cycles = _cycles_of(state, house, device.key, first, today)
     notes = notes_of(state.database, device.key)
     kept = significant(cycles or [])
+    known_from = _journal_start(state, device.key)
     for monthly, sums in ((False, days), (True, months)):
         counts: dict[date, int] = defaultdict(int)
         for cycle in kept:
             day = cycle.start.astimezone(house.zone).date()
             counts[day.replace(day=1) if monthly else day] += 1
-        if cycles is not None:
+        if cycles is not None and known_from is not None:
             for day, found in sums.items():
-                found.cycles = counts.get(day, 0)
+                if day >= known_from:
+                    found.cycles = counts.get(day, 0)
     recent = today - timedelta(days=30)
     behavior = _behavior(house, device.key)
     return DeviceHistory(
@@ -1251,6 +1287,44 @@ def device_summaries(state: Any, house: House, days: int, now: datetime) -> list
     return found
 
 
+def current_power(house: House, device: HomeDevice, now: datetime) -> float | None:
+    """Puissance de cette installation solaire au dernier quart d'heure mesuré."""
+    if device.kind is not DeviceKind.SOLAR:
+        return None
+    for sensor in device.sensors:
+        if sensor.role is not Role.POWER_PRODUCED:
+            continue
+        for aggregate in reversed(
+            house.reader.read(sensor.entity_id, QUARTER, now - RECENT_POWER, now)
+        ):
+            if aggregate.mean is not None:
+                return round(aggregate.mean, 1)
+    return None
+
+
+async def warm_up(state: Any) -> None:
+    """Lit une fois, sans hâte, les mois terminés de chaque compteur : la première année ou la
+    première fiche ouverte n'attend pas."""
+    await asyncio.sleep(WARM_UP_DELAY_S)
+    try:
+        house = await house_of(state)
+        today = datetime.now(UTC).astimezone(house.zone).date()
+        first = await anyio.to_thread.run_sync(first_month, state)
+        if first is None:
+            return
+        first = max(first, today.replace(year=today.year - 1, day=1))
+        start, end = day_bounds(first, today.replace(day=1) - timedelta(days=1), house.zone)
+        for device in house.home.devices:
+            for sensor in home_model.counted_sensors(device):
+                if sensor.role in ENERGY_ROLES:
+                    await anyio.to_thread.run_sync(
+                        house.reader.hour_energy, sensor.entity_id, start, end
+                    )
+                    await asyncio.sleep(0.2)
+    except Exception:
+        logger.exception("Lecture anticipée des bilans impossible")
+
+
 @router.get("/api/history/devices")
 async def devices_route(
     request: Request, days: int = Query(default=30, ge=1, le=366)
@@ -1267,7 +1341,9 @@ async def devices_route(
         found: list[DeviceSummary] = _cached(
             state, (*key, names), lambda: device_summaries(state, house, days, datetime.now(UTC))
         )
-        return found
+        now = datetime.now(UTC)
+        powers = {d.key: current_power(house, d, now) for d in house.home.devices}
+        return [d.model_copy(update={"power_w": powers.get(d.key)}) for d in found]
 
     return await anyio.to_thread.run_sync(build)
 

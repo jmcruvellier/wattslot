@@ -48,6 +48,7 @@ from pydantic import BaseModel
 from wattslot import history
 from wattslot.corrections import CorrectionStore, apply
 from wattslot.detection import ENERGY_ROLES, Role, slug
+from wattslot.energy_hours import EnergyHours
 from wattslot.home_assistant import ConnectionState, HomeAssistantClient, is_entity_id
 from wattslot.ingestion import Ingestor, Target
 from wattslot.ontology import BASE, HOME, VOCAB
@@ -376,6 +377,7 @@ class Aggregator:
         self._graph = graph
         self._database = database
         self._corrections = CorrectionStore(database)
+        self._energy_hours = EnergyHours(self._read_energy)
         self._task: asyncio.Task[None] | None = None
         self._status = AggregationStatus(running=False)
         # Reprise de l'historique : agrégats en attente du chargement en masse (N-Quads, un par
@@ -1037,6 +1039,43 @@ class Aggregator:
         return values.energy_kwh if values else None
 
     # --- Lecture -----------------------------------------------------------------------------
+
+    def hour_energy(self, entity_id: str, start: datetime, end: datetime) -> dict[datetime, float]:
+        """Énergie de chaque heure (kWh, début en UTC), corrections comprises : comme ``read``,
+        sans les autres valeurs, et sans relire les mois terminés (``energy_hours.py``)."""
+        if entity_id not in self._ingestor.targets:
+            return {}
+        row = self._database.execute(
+            "SELECT (SELECT imported_at FROM history_import WHERE entity_id = ?), "
+            "(SELECT value FROM app_settings WHERE key = ?)",
+            (entity_id, HOURS_FROM_KEY),
+        ).fetchone()
+        found = self._energy_hours.of(entity_id, start, end, self._raw.zone, tuple(row))
+        for moment, correction in self._corrections.active(entity_id, HOUR, start, end).items():
+            instant = moment.astimezone(UTC)
+            if instant not in found:
+                continue
+            if correction.corrected_kwh is None:
+                del found[instant]
+            else:
+                found[instant] = correction.corrected_kwh
+        return found
+
+    def _read_energy(self, entity_id: str, start: datetime, end: datetime) -> dict[datetime, float]:
+        target = self._ingestor.targets[entity_id]
+        graphs = " UNION ".join(
+            f"{{ GRAPH <{BASE}/graph/aggregates/{HOUR}/{month:%Y-%m}> {{ "
+            f"?a <{SOSA}madeBySensor> <{target.sensor_iri}> ; <{VOCAB}start> ?t ; "
+            f"<{VOCAB}energyKwh> ?e }} }}"
+            for month in months(start, end, self._raw.zone)
+        )
+        low, high = start.astimezone(UTC), end.astimezone(UTC)
+        found = {}
+        for row in self._graph.select(f"SELECT ?t ?e WHERE {{ {graphs} }}"):
+            moment = datetime.fromisoformat(row["t"]).astimezone(UTC)
+            if low <= moment < high:
+                found[moment] = float(row["e"])
+        return found
 
     def read(
         self,

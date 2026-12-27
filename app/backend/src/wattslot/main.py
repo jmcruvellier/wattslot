@@ -638,6 +638,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cleanup = asyncio.create_task(
             asyncio.to_thread(ontology_migration.drop_legacy_aggregates, graph, cleanup_stop)
         )
+        # Mois terminés lus d'avance pour les bilans du nouveau design.
+        history_warm_up = (
+            asyncio.create_task(house_history.warm_up(app.state)) if aggregator else None
+        )
         # Rappels « Me le rappeler » (lot 6b.3), envoyés à l'heure par une boucle d'une minute.
         reminder_loop = (
             ReminderLoop(acting, database, lambda: raw.zone) if acting is not None else None
@@ -659,6 +663,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             began = time.monotonic()
             cleanup_stop.set()
+            if history_warm_up:
+                await _cancelled(history_warm_up)
             with contextlib.suppress(Exception):
                 await cleanup
             # Chaque étape à part : une erreur dans l'une (connexion à HA à demi ouverte…) ne

@@ -169,14 +169,17 @@ function Card({ device, row, summary, current, onOpen }: { device: HomeDevice; r
 
 function InstallationCard({ device, current, onOpen }: { device: HomeDevice; current: boolean; onOpen: (key: string) => void }) {
   const { t } = useI18n();
-  const { view } = useShell();
+  const { view, devices } = useShell();
   const house = useHouse();
   const now = view?.now ?? null;
   const same = house.devices.filter((item) => item.kind === device.kind).length;
   let big = "—";
   let state = t("next.no_reading");
-  if (device.kind === "SolarInstallation" && same === 1 && now?.production_w != null) {
-    big = power(now.production_w);
+  // Plusieurs installations : chacune dit sa propre puissance, pas celle de l'ensemble.
+  const own_w = devices.data?.find((item) => item.key === device.key)?.power_w ?? null;
+  const produced = same === 1 ? (now?.production_w ?? own_w) : own_w;
+  if (device.kind === "SolarInstallation" && produced !== null) {
+    big = power(produced);
     state = t("next.right_now_lower");
   } else if (device.kind === "Battery") {
     const own = now?.batteries?.find((item) => item.key === device.key);
