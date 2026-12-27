@@ -2,16 +2,17 @@
 // mesuré, pointillé prévu), colonnes empilées au-dessus et au-dessous de zéro, plage habituelle.
 // Toujours un axe vertical avec son unité, et la valeur se lit au doigt, à la souris et au clavier.
 
-import { useId, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 import { kwh } from "../plan/format";
-import { curve, niceStep, useSize, type Line, type Reading } from "./plotMath";
+import { curve, envelope, niceStep, placeTip, useSize, type Line, type Reading } from "./plotMath";
 
 export interface Column {
   from: number;
   to: number;
   parts: { key: string; color: string; value: number; outline?: boolean }[]; // négative : sous zéro ; contour seul : hors de la maison
   faded?: boolean; // prévu
+  chosen?: boolean | "near"; // contour autour de la colonne, sa couleur inchangée ; « near » : liée à celle choisie
 }
 
 export interface PlotProps {
@@ -29,6 +30,9 @@ export interface PlotProps {
   ticks: { x: number; label: string }[]; // axe horizontal
   hideTicks?: boolean; // l'axe est écrit par la frise au-dessus
   gutters?: [number, number]; // place des graduations de chaque côté, donnée par la frise
+  overlay?: boolean; // l'heure courante est dessinée par la frise
+  onPick?: (x: number) => void; // clic ou toucher bref : le détail de la tranche
+  picked?: number | null; // tranche dont le détail est ouvert
   read: (x: number) => Reading | null;
   stops: number[]; // positions lues au doigt et au clavier
   min?: number; // plafond minimal de l'axe
@@ -41,6 +45,29 @@ const FOOT = 24;
 const HEAD = 26; // au-dessus de la plus haute graduation : unités et heures creuses, jamais une courbe
 const SHADE_CHAR = 7.6; // largeur d'un caractère, au plus grand des petits textes
 const BADGE = 34; // demi-largeur de l'heure courante, écrite là par la frise
+
+/** Infobulle de tous les graphiques : à côté du point lu, à la hauteur du pointeur, dans le cadre. */
+function Tip({ reading, ...place }: { reading: Reading; x: number; y: number; lift: number; width: number; height: number; avoid: number[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [own, setOwn] = useState<{ width: number; height: number } | null>(null);
+  const text = reading.title + reading.rows.map((row) => row.label + row.value).join();
+  useLayoutEffect(() => {
+    if (box.current) setOwn({ width: box.current.offsetWidth, height: box.current.offsetHeight });
+  }, [text]);
+  const colored = reading.rows.some((row) => row.color);
+  const { left, top } = placeTip(place, own ?? { width: 0, height: 0 });
+  return (
+    <div ref={box} className="nx-reading" role="status" style={{ left, top, visibility: own ? undefined : "hidden" }}>
+      <strong>{reading.title}</strong>
+      {reading.rows.map((row) => (
+        <span key={row.label}>
+          {colored && <i style={{ background: row.color ?? "none" }} />}
+          {row.label} <b>{row.value}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
 
 export default function Plot({
   label,
@@ -57,6 +84,9 @@ export default function Plot({
   ticks,
   hideTicks = false,
   gutters,
+  overlay = false,
+  onPick,
+  picked = null,
   read,
   stops,
   min = 1,
@@ -66,6 +96,8 @@ export default function Plot({
   const id = useId();
   const [size, ref] = useSize();
   const [at, setAt] = useState<number | null>(null);
+  const [pointer, setPointer] = useState<{ y: number; touch: boolean } | null>(null);
+  const pressed = useRef<{ x: number; y: number } | null>(null);
   const right = lines.some((line) => line.right);
   const named = shadeLabel !== undefined && shades.length > 0;
   const { zoom } = size;
@@ -90,7 +122,7 @@ export default function Plot({
   // Nom des heures creuses, dans chaque plage assez large et à côté de l'heure courante.
   const shadeNames = shades.flatMap(([from, to]) => {
     const [x0, x1, wide] = [sx(from) + 5, sx(to) - 3, (shadeLabel ?? "").length * SHADE_CHAR * zoom];
-    const badge = gutters && now !== null ? sx(now) : null;
+    const badge = overlay && now !== null ? sx(now) : null;
     const free = (left: number) => badge === null || left > badge + BADGE * zoom || left + wide < badge - BADGE * zoom;
     const left = x1 - x0 < wide ? undefined : [x0, x1 - wide].find(free);
     return named && left !== undefined ? [{ key: from, left }] : [];
@@ -105,17 +137,43 @@ export default function Plot({
     const box = event.currentTarget.getBoundingClientRect();
     const x = domain[0] + ((event.clientX - box.left - padL) / width) * (domain[1] - domain[0]);
     setAt(nearest(x));
+    setPointer({ y: event.clientY - box.top, touch: event.pointerType !== "mouse" });
+  };
+  const leave = () => {
+    setAt(null);
+    setPointer(null);
+  };
+  const press = (event: PointerEvent<HTMLDivElement>) => {
+    pressed.current = { x: event.clientX, y: event.clientY };
+    point(event);
+  };
+  // Glisser le doigt lit les valeurs ; un toucher bref, comme un clic, ouvre le détail.
+  const lift = (event: PointerEvent<HTMLDivElement>) => {
+    const start = pressed.current;
+    pressed.current = null;
+    if (!onPick || at === null || !start || event.button > 0 || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return;
+    onPick(at);
+    if (event.pointerType !== "mouse") leave();
   };
   const onKey = (event: KeyboardEvent) => {
     if (stops.length === 0) return;
-    const index = at === null ? -1 : stops.indexOf(at);
+    // La lecture part de ce qui est déjà choisi, sinon du début.
+    const chosen = picked === null ? -1 : stops.indexOf(nearest(Math.floor(picked) + 0.5));
+    const index = at === null ? chosen : stops.indexOf(at);
+    setPointer(null);
     if (event.key === "ArrowRight") setAt(stops[Math.min(stops.length - 1, index + 1)]);
     else if (event.key === "ArrowLeft") setAt(stops[Math.max(0, index - 1)]);
-    else if (event.key === "Escape") setAt(null);
+    else if (event.key === "Escape" && at !== null) setAt(null);
+    else if ((event.key === "Enter" || event.key === " ") && onPick && at !== null) onPick(at);
     else return;
     event.preventDefault();
   };
   const reading = at === null ? null : read(at);
+  // Hauteur des valeurs lues : l'infobulle ne se pose pas dessus.
+  const heights = at === null ? [] : lines.flatMap((line) => {
+    const near = line.points.reduce<Line["points"][number] | null>((best, item) => (item.y !== null && (!best || Math.abs(item.x - at) < Math.abs(best.x - at)) ? item : best), null);
+    return near?.y == null ? [] : [line.right ? sp(near.y) : sy(near.y)];
+  });
 
   return (
     <div
@@ -124,11 +182,14 @@ export default function Plot({
       role="group"
       aria-label={label}
       tabIndex={0}
-      onPointerDown={point}
+      data-pick={onPick ? "" : undefined}
+      onPointerDown={press}
+      onPointerUp={lift}
       onPointerMove={(event) => (event.pointerType === "mouse" || event.buttons > 0) && point(event)}
-      onPointerLeave={(event) => event.pointerType === "mouse" && setAt(null)}
+      onPointerLeave={(event) => event.pointerType === "mouse" && leave()}
+      onPointerCancel={leave}
       onKeyDown={onKey}
-      onBlur={() => setAt(null)}
+      onBlur={leave}
     >
       {width > 0 && height > 0 && (
         <svg width={size.width} height={size.height} aria-hidden="true">
@@ -144,29 +205,29 @@ export default function Plot({
           {shades.map(([from, to]) => (
             <rect key={from} className="nx-shade" x={sx(from)} y={named ? 0 : padT} width={sx(to) - sx(from)} height={height + (named ? padT : 0)} />
           ))}
+          {onPick &&
+            [picked, at].map((value, i) =>
+              value === null ? null : <rect key={i} className="nx-slice" data-picked={i === 0} x={sx(Math.floor(value))} y={padT} width={sx(1) - sx(0)} height={height} />,
+            )}
           {gaps.map((gap) => (
             <rect key={gap.from} x={sx(gap.from)} y={padT} width={sx(gap.to) - sx(gap.from)} height={height} fill={`url(#${id}-gap)`} opacity={gap.partial ? 0.45 : 1} />
           ))}
           {levels.map((value) => (
             <line key={value} className={value === 0 ? "nx-zero" : "nx-rule"} x1={padL} x2={padL + width} y1={sy(value)} y2={sy(value)} />
           ))}
-          {band && band.length > 1 && (
-            <path
-              className="nx-band"
-              d={`M${band.map((item) => `${sx(item.x)} ${sy(item.high)}`).join("L")}L${[...band]
-                .reverse()
-                .map((item) => `${sx(item.x)} ${sy(item.low)}`)
-                .join("L")}Z`}
-            />
-          )}
+          {band && band.length > 1 && <path className="nx-band" d={envelope(band, sx, sy)} />}
           {columns.map((column, index) => {
             let [above, below] = [0, 0];
             // Presque rien n'est pas rien : une colonne non nulle fait au moins 2,5 px.
             const least = (total: number) => (Math.abs(total) < 0.0001 ? 1 : Math.max(1, 2.5 / Math.abs(sy(0) - sy(total))));
             const [tall, deep] = [least(up[index]), least(down[index])];
             const gap = Math.min(3, (sx(column.to) - sx(column.from)) * 0.16);
+            const crown = sy(up[index] * tall);
             return (
               <g key={column.from} opacity={column.faded ? 0.5 : 1}>
+                {column.chosen && (
+                  <rect className="nx-chosen" data-near={column.chosen === "near" || undefined} x={sx(column.from) + gap / 2 - 1} width={sx(column.to) - sx(column.from) - gap + 2} y={crown - 3} height={sy(down[index] * deep) - crown + 5} rx={3} />
+                )}
                 {column.parts.map((part) => {
                   if (part.value === 0) return null;
                   const value = part.value * (part.value > 0 ? tall : deep);
@@ -191,7 +252,7 @@ export default function Plot({
           {lines.map((line) => {
             const paths = curve(line.points, sx, line.right ? sp : sy, line.right ? padT + height : zero);
             return (
-              <g key={line.key}>
+              <g key={line.key} data-weight={line.weight}>
                 {line.area && paths.areas.map((area, i) => <path key={i} d={area.d} fill={`url(#${id}-fill)`} opacity={area.measured ? 1 : 0.55} />)}
                 <path className="nx-line" d={paths.solid} stroke={line.color} />
                 <path className="nx-line nx-line-planned" d={paths.dashed} stroke={line.color} />
@@ -201,7 +262,7 @@ export default function Plot({
           {marks.map((mark) => (
             <line key={mark.x} className="nx-markline" x1={sx(mark.x)} x2={sx(mark.x)} y1={padT - 4} y2={padT + height} />
           ))}
-          {now !== null && !gutters && <line className="nx-nowline" x1={sx(now)} x2={sx(now)} y1={padT} y2={padT + height} />}
+          {now !== null && !overlay && <line className="nx-nowline" x1={sx(now)} x2={sx(now)} y1={padT} y2={padT + height} />}
           {at !== null && <line className="nx-readline" x1={sx(at)} x2={sx(at)} y1={padT} y2={padT + height} />}
         </svg>
       )}
@@ -252,19 +313,7 @@ export default function Plot({
         </div>
       )}
       {reading && at !== null && (
-        <div
-          className="nx-reading"
-          role="status"
-          style={sx(at) > size.width / 2 ? { right: size.width - sx(at) + 10 } : { left: sx(at) + 10 }}
-        >
-          <strong>{reading.title}</strong>
-          {reading.rows.map((row) => (
-            <span key={row.label}>
-              {row.color && <i style={{ background: row.color }} />}
-              {row.label} <b>{row.value}</b>
-            </span>
-          ))}
-        </div>
+        <Tip x={sx(at)} y={pointer?.y ?? (heights.length > 0 ? Math.min(...heights) : height / 2)} lift={pointer?.touch ? 34 : 12} width={size.width} height={size.height} avoid={heights} reading={reading} />
       )}
       {children}
     </div>

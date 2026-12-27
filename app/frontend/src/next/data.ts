@@ -1,13 +1,13 @@
 // Lectures de l'API pour le nouveau design : la dernière réponse de chaque adresse reste à
 // l'écran pendant une relecture ; une valeur jamais lue reste absente (« — »), jamais remplacée.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ApiError, getJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, minuteOfDay } from "../i18n/homeTime";
 import { RUN_EVENT } from "../plan/planView";
-import type { DayKind, DayView, SkyDay, WeekView } from "../plan/types";
+import type { DayKind, DayView, WeekView } from "../plan/types";
 
 const cache = new Map<string, unknown>();
 
@@ -92,6 +92,7 @@ export interface DeviceEnergy {
   cost_eur: number | null;
   solar_percent: number | null;
   cycles: number | null;
+  cycles_kwh?: number | null; // énergie de ces cycles ; le reste du total : hors des cycles
   // Pendant les heures où la maison est mesurée ; puis la part dont le prix est connu, et son coût.
   covered_kwh?: number | null;
   priced_kwh?: number | null;
@@ -119,6 +120,46 @@ export interface ReportHour {
   soc_percent: number | null;
   price_eur_kwh: number | null;
   off_peak: boolean;
+  cost_eur?: number | null; // tout l'achat de l'heure, sans l'abonnement
+  income_eur?: number | null;
+  span?: number; // heures réelles réunies : 2 pour celle du passage à l'heure d'hiver
+}
+
+export interface CostBand {
+  kind: "single" | "off_peak" | "peak" | "level" | "dynamic";
+  price_eur_kwh: number | null;
+  energy_kwh: number;
+  cost_eur: number;
+}
+
+export interface DayCosts {
+  bands: CostBand[];
+  battery_kwh: number | null; // dont acheté pour la batterie
+  battery_eur: number | null;
+}
+
+export type Level = "good" | "fair" | "poor";
+
+export interface Accuracy {
+  status: "ok" | "too_early" | "incomplete" | "no_forecast" | "no_detail";
+  level: Level | null;
+  worst: "production" | "consumption" | "battery" | null;
+  hours: number;
+  until: number | null;
+  items: { key: "production" | "consumption" | "battery"; forecast: number; measured: number; gap: number; percent: number | null; level: Level | null }[];
+  missing?: ("production" | "consumption" | "battery")[]; // trop peu mesurées pour être jugées
+  recalibrated_points: number | null;
+  recalibrated_hour: number | null;
+}
+
+/** Temps d'un jour : chaque heure relevée, ou la dernière prévision reçue pour elle. */
+export interface DayWeather {
+  condition: string | null;
+  temperature_min: number | null;
+  temperature_max: number | null;
+  temperature_unit: string;
+  hours: { hour: number; condition: string | null; temperature: number | null; source: "observed" | "forecast"; past: boolean }[];
+  now: { condition: string | null; temperature: number | null; at: string } | null;
 }
 
 export interface PastRow {
@@ -138,7 +179,13 @@ export interface DayReport {
   hours: ReportHour[];
   measured_until: number | null;
   soc_start_percent: number | null;
+  soc_start_measured?: boolean; // faux : niveau que le plan suppose à minuit
+  soc_max_percent?: number | null; // le plus haut du jour, relevé puis prévu
+  soc_max_hour?: number | null;
   balance: Balance;
+  costs?: DayCosts | null;
+  accuracy?: Accuracy | null;
+  weather?: DayWeather | null;
   devices: DeviceEnergy[];
   unmeasured: Unmeasured | null;
   planned_costs: Record<string, number>;
@@ -170,6 +217,10 @@ export interface CycleRecord {
   unusual: "duration" | "power_high" | "power_low" | null;
   verdict: string | null;
   watts: number[];
+  before_w?: number | null; // au repos, juste avant et juste après : pour le dessin seulement
+  after_w?: number | null;
+  split?: boolean; // une des charges d'une activité qui en enchaînait plusieurs
+  uncertain?: boolean; // peut-être plusieurs charges : hors des cycles habituels
 }
 
 export interface Usual {
@@ -263,13 +314,34 @@ export function useWeekView(): Read<WeekView> {
   return useApi<WeekView>(`api/views/week?lang=${language}`);
 }
 
+/** Une ligne par heure d'horloge : le jour du passage à l'heure d'hiver en a deux de 2 h à 3 h,
+ * réunies ici ; celui de l'heure d'été n'en a pas, et l'heure manque. */
+export function clockHours(hours: ReportHour[]): ReportHour[] {
+  const found: ReportHour[] = [];
+  for (const item of hours) {
+    const last = found[found.length - 1];
+    if (last?.hour !== item.hour) {
+      found.push(item);
+      continue;
+    }
+    const both: ReportHour = { ...item, span: (last.span ?? 1) + 1, measured: last.measured && item.measured };
+    for (const key of Object.keys(item) as (keyof ReportHour)[]) {
+      const [a, b] = [last[key], item[key]];
+      if (/_(kwh|eur)$/.test(key) && key !== "price_eur_kwh" && typeof a === "number") Object.assign(both, { [key]: typeof b === "number" ? a + b : null });
+    }
+    found[found.length - 1] = both;
+  }
+  return found;
+}
+
 /** Un jour : son bilan heure par heure, et sa vue du plan tant qu'elle existe. */
 export function useDay(day: string | null): { report: Read<DayReport>; view: Read<DayView> } {
   const { language } = useI18n();
   const report = useApi<DayReport>(day ? `api/history/day/${day}?lang=${language}` : null);
   const kind = report.data?.view ?? null;
   const view = useApi<DayView>(kind ? `api/views/${kind}?lang=${language}` : null);
-  return { report, view };
+  const data = useMemo(() => report.data && { ...report.data, hours: clockHours(report.data.hours) }, [report.data]);
+  return { report: { ...report, data }, view };
 }
 
 /** Minute courante, à l'heure de la maison, avancée toutes les 30 s. */
@@ -287,7 +359,7 @@ export function shiftDay(day: string, count: number): string {
   return new Date(Date.UTC(year, month - 1, date + count)).toISOString().slice(0, 10);
 }
 
-/** Température d'une heure, si l'entité météo la donne ; rien n'est interpolé. */
-export function skyAt(sky: SkyDay | null | undefined, hour: number) {
-  return sky?.hours.find((item) => item.hour === hour) ?? null;
+/** Temps d'une heure, si l'entité météo l'a donné ; rien n'est interpolé. */
+export function weatherAt(weather: DayWeather | null | undefined, hour: number) {
+  return weather?.hours.find((item) => item.hour === hour) ?? null;
 }

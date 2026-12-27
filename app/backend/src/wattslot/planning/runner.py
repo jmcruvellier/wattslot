@@ -32,7 +32,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from wattslot import user_requests
+from wattslot import day_weather, user_requests
 from wattslot.aggregation import HOUR, QUARTER
 from wattslot.configuration import Configuration
 from wattslot.day_prices import record_prices
@@ -45,6 +45,7 @@ from wattslot.planning import (
     capture,
     choices,
     declared,
+    forecast_accuracy,
     forecast_quality,
     full_charge,
     heater_gap,
@@ -96,6 +97,7 @@ from wattslot.planning.weather import WEATHER_KEY, read_weather
 from wattslot.storage.raw import RawStores
 from wattslot.views.cards import CONSUMPTION_TOTAL
 from wattslot.views.day import stored_initial_forecast
+from wattslot.views.display import initial_soc_percent
 
 logger = logging.getLogger(__name__)
 
@@ -557,8 +559,9 @@ def _actual(ctx: Context, day: date, until: datetime, manual: bool = False) -> A
     """Données réelles du jour ; un échec n'empêche pas le calcul (le dashboard s'en passe)."""
     try:
         said = declared.moments(ctx.database, day)
+        journal = CycleJournal(ctx.database, ctx.raw, ctx.reader)
         return actual_day(
-            ctx.model, ctx.raw, day, until, manual, ctx.configuration, ctx.reader, said
+            ctx.model, ctx.raw, day, until, manual, ctx.configuration, ctx.reader, said, journal
         )
     except Exception:
         logger.exception("Données réelles du %s illisibles", day)
@@ -608,6 +611,7 @@ def refresh_actual(
         configuration=configuration,
         reader=reader,
         declared=declared.moments(database, today),
+        journal=CycleJournal(database, raw, reader) if reader is not None else None,
     )
     content = {**current.content, "donnees_reelles_cache": actual}
     store.save("today", today, content, current.seconds, current.manual)
@@ -741,6 +745,9 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     # Météo de HA (issue 454), lue une fois : gardée avec le plan, et température prévue pour
     # l'énergie d'un chauffe-eau thermodynamique selon l'heure de départ (issue 455, lot 3).
     weather_forecast = await read_weather(ctx.client, ctx.settings.weather_entity, zone, now)
+    await day_weather.follow(
+        ctx.database, ctx.client, ctx.settings.weather_entity, weather_forecast, now, zone
+    )
     scales, durations = await heater_scales(
         ctx.client,
         ctx.model,
@@ -853,14 +860,23 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     if departure:
         merged["depart_prevu"] = departure
     if old is None:
+        # Consommation de la maison prévue par ce premier calcul : la consommation de base
+        # et ce que le calcul a placé ou tient pour fixé (bloc « Consommation » des Courbes).
+        consumption = {
+            int(hour): float(kwh)
+            for hour, kwh in (merged.get("consommation_baseline_horaire") or {}).items()
+        }
+        for hour, kwh in load_kwh(problem, result.plan).items():
+            if hour < 24:
+                consumption[hour] = consumption.get(hour, 0.0) + kwh
         merged["prevision_initiale"] = {
             **stored_initial_forecast(merged),
-            # Consommation de la maison prévue par ce premier calcul : la consommation de base
-            # et ce que le calcul a placé ou tient pour fixé (bloc « Consommation » des Courbes).
-            CONSUMPTION_TOTAL: round(
-                sum(float(v) for v in (merged.get("consommation_baseline_horaire") or {}).values())
-                + sum(kwh for hour, kwh in load_kwh(problem, result.plan).items() if hour < 24),
-                3,
+            CONSUMPTION_TOTAL: round(sum(consumption.values()), 3),
+            # Ses heures, pour la précision constatée en cours de journée.
+            forecast_accuracy.HOURLY_KEY: forecast_accuracy.hourly(
+                merged.get("production_solaire_horaire") or {},
+                consumption,
+                initial_soc_percent(merged),
             ),
             "heure_iso": now.astimezone(zone).isoformat(),
         }

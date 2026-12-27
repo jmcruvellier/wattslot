@@ -246,7 +246,7 @@ async def build_input(
     real: dict[str, Any] = {}
     if day == today:
         said = declared.moments(database, today) if database is not None else None
-        by_device = real_cycles(model, raw, now, configuration, declared=said)
+        by_device = real_cycles(model, raw, now, configuration, declared=said, journal=journal)
         # Activités de chaque équipement, sous son nom : aussi celles d'un équipement qui n'a
         # plus de tâche. Sans elles, une demande marquée « Fait » après son cycle ne laissait
         # plus rien dire que l'équipement avait tourné : la fusion retirait ses blocs du plan

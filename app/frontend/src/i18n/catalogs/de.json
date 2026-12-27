@@ -672,6 +672,7 @@
       "sent": "Test gesendet: „{message}“",
       "failure": {
         "no_notify_service": "Wählen Sie zuerst ein Gerät.",
+        "read_only": "Testversion im Lesemodus: Es wurde nichts gesendet.",
         "no_plan": "Noch kein Tagesplan: Der Test sendet dessen Empfehlung. Berechnen Sie den Plan auf der Startseite.",
         "not_connected": "Home Assistant ist nicht verbunden.",
         "failed": "Das Senden ist fehlgeschlagen: Prüfen Sie den Dienst in Home Assistant.",
@@ -2297,6 +2298,7 @@
     "not_started": "für {time} geplant, nicht gestartet",
     "late_since": "seit {time} zu starten",
     "full_at": "voll um {time}",
+    "before_midnight": "{cost} vor Mitternacht",
     "highest_at": "höchstens {percent} % um {time}",
     "solar_production": "Solarproduktion",
     "consumption": "Verbrauch",
@@ -2411,7 +2413,6 @@
       "reference_help": "derselbe Verbrauch, zu denselben Stunden aus dem Netz bezogen",
       "unpriced": "{count} Std. ohne bekannten Preis, nicht in den Kosten enthalten."
     },
-    "floors_help": "Die Stockwerke sind in kWh. Tippen Sie eines an.",
     "hours_missing": "{count} Std. ohne Messung, nicht in diesen Summen enthalten.",
     "autonomy_help": "Anteil des Verbrauchs, den Sonne und Batterie decken",
     "sent": "Ins Netz eingespeist",
@@ -2530,6 +2531,23 @@
       "why": "Warum war es normal?",
       "what_fault": "Was war der Defekt?",
       "save": "Speichern"
+    },
+    "cycle_split": "Direkt vor oder nach einem anderen gestartet: Die beiden Ladungen werden anhand des Leistungseinbruchs und Ihrer üblichen Durchläufe getrennt.",
+    "cycle_uncertain": "Enthält vielleicht mehrere Ladungen, das lässt sich aber nicht belegen. Der Durchlauf bleibt unverändert und zählt nicht zu Ihren üblichen Durchläufen.",
+    "cycle_doubt": "Zu prüfen",
+    "cycle_lengths_older": "Dauer von {count} älteren Durchläufen",
+    "cycle_hint": "Balken antippen, um den Durchlauf zu sehen.",
+    "cycle_usual": "Nichts Ungewöhnliches bei diesem Durchlauf.",
+    "cycle": "Durchlauf",
+    "cycle_n": "Durchlauf {n}",
+    "cycle_start": "Start",
+    "cycle_power": "Ø Leistung",
+    "day_cycles": "{count} Durchläufe, zusammen {energy}",
+    "day_outside": "Außerhalb: {energy}",
+    "cycle_flag": {
+      "duration": "Ungewöhnliche Dauer",
+      "power_high": "Leistung höher als üblich",
+      "power_low": "Leistung niedriger als üblich"
     },
     "cycle_lengths": "Dauer der letzten {count} Durchläufe",
     "last_days": "Letzte Tage",
@@ -2768,6 +2786,66 @@
     "battery_span": "von {start} bis {end}",
     "battery_span_planned": "von {start} bis {end}, geplant",
     "soc_midnight": "Am Tagesbeginn",
-    "soc_end": "Am Tagesende, geplant"
+    "soc_end": "Am Tagesende, geplant",
+    "weather_forecast": "Vorhersage, keine Messung",
+    "hour_hint": "Stunde antippen für Details.",
+    "hour_detail": "Stunde im Detail",
+    "no_hour": "Diese Stunde gibt es nicht: Umstellung auf Sommerzeit.",
+    "hour_whole": "Zeiten und Energie des ganzen Laufs, nicht nur dieser Stunde.",
+    "from_battery": "Aus der Batterie",
+    "battery_at": "Batterie um {time}",
+    "eve": "gestern",
+    "cycles_energy_one": "{count} Zyklus: {energy}",
+    "cycles_energy_other": "{count} Zyklen: {energy}",
+    "outside_cycles": "außerhalb: {energy}",
+    "cost_by_hour": "Kosten je Stunde",
+    "day_cost_none": "Kosten je Stunde nicht verfügbar: Netzmessung oder Preis unbekannt.",
+    "sold_below": "Verkauf, unter null",
+    "bought_at": "Gekauft zu {price}/kWh",
+    "price": "Preis",
+    "of_which_battery": "davon Laden der Batterie",
+    "gap_column": "Abweichung",
+    "point_one": "{count} Pkt.",
+    "point_other": "{count} Pkt.",
+    "confidence": "Vertrauen in die Prognose",
+    "confidence_help": "Vor dem Tag: Qualität der verwendeten Daten.",
+    "precision": "Tatsächliche Genauigkeit",
+    "precision_day": "Erste Prognose gegenüber {hours} h Messung.",
+    "precision_so_far": "Um {time}, über die {hours} h bisher gemessen.",
+    "precision_how": "Die schlechteste Größe bestimmt das Ergebnis. Energie: gut bis 10 % Abweichung, mittel bis 20 %. Batterie: mittlere Abweichung des Ladestands, gut bis 5 Punkte, mittel bis 12. Kauf, Einspeisung, Laden und Entladen folgen daraus und zählen nicht doppelt.",
+    "precision_close": "Berechnung ausblenden",
+    "precision_missing": "Nicht bewertet, zu viele Messwerte fehlen: {items}.",
+    "recalibrated": "Die Batterie hat ihren Ladestand gegen {time} selbst um {points} Punkte korrigiert: Dieser Sprung zählt nicht.",
+    "confidence_level": {
+      "good": "Hoch",
+      "fair": "Mittel",
+      "poor": "Gering"
+    },
+    "precision_level": {
+      "good": "Gut",
+      "fair": "Mittel",
+      "poor": "Schwach"
+    },
+    "precision_worst": {
+      "production": "Größte Abweichung, Sonne: {gap}.",
+      "consumption": "Größte Abweichung, Verbrauch: {gap}.",
+      "battery": "Größte Abweichung, Batterie: {gap} im Mittel."
+    },
+    "precision_item": {
+      "production": "Solarproduktion",
+      "consumption": "Verbrauch",
+      "battery": "Batterie, mittlere Abweichung"
+    },
+    "precision_none": {
+      "too_early": "Zu früh: mindestens 6 h Messung nötig.",
+      "incomplete": "Messungen zu lückenhaft für ein Ergebnis.",
+      "no_forecast": "Die erste Prognose dieses Tages wurde nicht gespeichert.",
+      "no_detail": "Ab morgen verfügbar: Die erste Prognose von heute wurde nicht stundenweise gespeichert."
+    },
+    "trend": {
+      "good": "günstig",
+      "bad": "ungünstig",
+      "same": "neutral"
+    }
   }
 }

@@ -261,6 +261,13 @@ def test_test_send_errors(tmp_path: Path) -> None:
     with pytest.raises(LookupError, match="no_plan"):
         asyncio.run(notifications.send_test(FakeHA(), database, "recommendation"))  # type: ignore[arg-type]
 
+    # Version d'essai : rien ne part, et l'écran ne dit pas le contraire.
+    trial = FakeHA()
+    trial.read_only = True
+    with pytest.raises(LookupError, match="read_only"):
+        asyncio.run(notifications.send_test(trial, database, "week"))  # type: ignore[arg-type]
+    assert trial.sent == []
+
 
 def test_settings_routes(tmp_path: Path) -> None:
     with TestClient(create_app(_settings(tmp_path))) as api:

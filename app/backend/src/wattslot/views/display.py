@@ -397,12 +397,17 @@ def day_summary(state: Mapping[str, Any], soc_percent: Sequence[float]) -> dict[
     }
 
 
-def initial_forecast_summary(state: Mapping[str, Any]) -> dict[str, Any]:
-    """Fin de journée de la simulation brute du plan (``resume_prevision_initiale``)."""
+def initial_soc_percent(state: Mapping[str, Any]) -> list[float]:
+    """Niveau de la batterie (%) à la fin de chaque heure, dans la simulation brute du plan."""
     capacity = state.get("capacite_batterie_kwh", 1.0) or 1.0
     battery = find_item(state.get("planning", []), BATTERY)
     by_hour = battery.get("soc_horaire_kwh", {}) if battery else {}
-    return day_summary(state, [round(_hour(by_hour, h) / capacity * 100, 1) for h in range(24)])
+    return [round(_hour(by_hour, h) / capacity * 100, 1) for h in range(24)]
+
+
+def initial_forecast_summary(state: Mapping[str, Any]) -> dict[str, Any]:
+    """Fin de journée de la simulation brute du plan (``resume_prevision_initiale``)."""
+    return day_summary(state, initial_soc_percent(state))
 
 
 def recalculated_production(

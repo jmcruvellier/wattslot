@@ -30,6 +30,7 @@ import { useShell } from "./shell";
 import { Btn, Facts, FileFrame, Inline, Message, PeriodNav, Plain } from "./ui";
 import { energyText } from "./units";
 
+const HourPanel = lazy(() => import("./HourPanel"));
 const RequestSheet = lazy(() => import("../start/RequestSheet"));
 
 export default function PanelView({ panel }: { panel: Panel }) {
@@ -43,6 +44,12 @@ export default function PanelView({ panel }: { panel: Panel }) {
       return <AlertsPanel />;
     case "start":
       return <StartPanel key={`${panel.cycle}-${panel.day}`} cycle={panel.cycle} day={panel.day} />;
+    case "hour":
+      return (
+        <Suspense fallback={<Message title={t("next.loading")} />}>
+          <HourPanel day={panel.day} hour={panel.hour} />
+        </Suspense>
+      );
     case "summary":
       return <DaySummary day={panel.day} heading={t("next.day_summary")} />;
   }

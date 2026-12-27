@@ -672,6 +672,7 @@
       "sent": "Test verstuurd: „{message}”",
       "failure": {
         "no_notify_service": "Kies eerst een apparaat.",
+        "read_only": "Testversie in alleen-lezen: er is niets verzonden.",
         "no_plan": "Nog geen dagplan: de test verstuurt het advies daarvan. Bereken het plan vanaf de startpagina.",
         "not_connected": "Home Assistant is niet verbonden.",
         "failed": "Versturen mislukt: controleer de dienst in Home Assistant.",
@@ -2297,6 +2298,7 @@
     "not_started": "gepland om {time}, niet gestart",
     "late_since": "te starten sinds {time}",
     "full_at": "vol om {time}",
+    "before_midnight": "{cost} vóór middernacht",
     "highest_at": "hoogstens {percent}% om {time}",
     "solar_production": "Zonneproductie",
     "consumption": "Verbruik",
@@ -2411,7 +2413,6 @@
       "reference_help": "hetzelfde verbruik, op dezelfde uren van het net afgenomen",
       "unpriced": "{count} u zonder bekende prijs, niet in de kosten opgenomen."
     },
-    "floors_help": "De verdiepingen zijn in kWh. Raak er een aan.",
     "hours_missing": "{count} u zonder meting, niet in deze totalen opgenomen.",
     "autonomy_help": "Deel van het verbruik gedekt door zon en batterij",
     "sent": "Aan het net geleverd",
@@ -2530,6 +2531,23 @@
       "why": "Waarom was het normaal?",
       "what_fault": "Wat was het defect?",
       "save": "Opslaan"
+    },
+    "cycle_split": "Vlak voor of na een andere gestart: de twee ladingen zijn gescheiden op basis van de vermogensdaling en uw gebruikelijke cycli.",
+    "cycle_uncertain": "Bevat misschien meerdere ladingen, maar dat is niet vast te stellen. De cyclus blijft zoals gemeten en telt niet mee in uw gebruikelijke cycli.",
+    "cycle_doubt": "Te controleren",
+    "cycle_lengths_older": "Duur van {count} oudere cycli",
+    "cycle_hint": "Tik op een balk om die cyclus te zien.",
+    "cycle_usual": "Niets ongewoons aan deze cyclus.",
+    "cycle": "Beurt",
+    "cycle_n": "Beurt {n}",
+    "cycle_start": "Start",
+    "cycle_power": "Gem. vermogen",
+    "day_cycles": "{count} beurten, samen {energy}",
+    "day_outside": "Buiten beurten: {energy}",
+    "cycle_flag": {
+      "duration": "Ongewone duur",
+      "power_high": "Vermogen hoger dan gewoonlijk",
+      "power_low": "Vermogen lager dan gewoonlijk"
     },
     "cycle_lengths": "Duur van de laatste {count} beurten",
     "last_days": "Laatste dagen",
@@ -2768,6 +2786,66 @@
     "battery_span": "van {start} tot {end}",
     "battery_span_planned": "van {start} tot {end}, gepland",
     "soc_midnight": "Aan het begin van de dag",
-    "soc_end": "Aan het eind van de dag, gepland"
+    "soc_end": "Aan het eind van de dag, gepland",
+    "weather_forecast": "verwachting, geen meting",
+    "hour_hint": "Tik op een uur voor details.",
+    "hour_detail": "Uur in detail",
+    "no_hour": "Dit uur bestaat niet: overgang naar zomertijd.",
+    "hour_whole": "Tijden en energie van de hele beurt, niet alleen van dit uur.",
+    "from_battery": "Uit de batterij",
+    "battery_at": "Batterij om {time}",
+    "eve": "gisteren",
+    "cycles_energy_one": "{count} cyclus: {energy}",
+    "cycles_energy_other": "{count} cycli: {energy}",
+    "outside_cycles": "buiten cyclus: {energy}",
+    "cost_by_hour": "Kosten per uur",
+    "day_cost_none": "Kosten per uur niet beschikbaar: netmeting of prijs onbekend.",
+    "sold_below": "Verkoop, onder nul",
+    "bought_at": "Gekocht tegen {price}/kWh",
+    "price": "Prijs",
+    "of_which_battery": "waarvan laden van de batterij",
+    "gap_column": "Verschil",
+    "point_one": "{count} pt",
+    "point_other": "{count} pt",
+    "confidence": "Vertrouwen in de prognose",
+    "confidence_help": "Vooraf: kwaliteit van de gebruikte gegevens.",
+    "precision": "Waargenomen nauwkeurigheid",
+    "precision_day": "Eerste prognose tegenover {hours} u gemeten.",
+    "precision_so_far": "Om {time}, over de {hours} u al gemeten.",
+    "precision_how": "De slechtste grootheid bepaalt het resultaat. Energie: goed tot 10% verschil, matig tot 20%. Batterij: gemiddeld verschil van het niveau, goed tot 5 punten, matig tot 12. Inkoop, teruglevering, laden en ontladen volgen hieruit en tellen niet dubbel.",
+    "precision_close": "Berekening verbergen",
+    "precision_missing": "Niet beoordeeld, te veel metingen ontbreken: {items}.",
+    "recalibrated": "De batterij corrigeerde rond {time} zelf haar niveau met {points} punten: die sprong telt niet mee.",
+    "confidence_level": {
+      "good": "Hoog",
+      "fair": "Gemiddeld",
+      "poor": "Laag"
+    },
+    "precision_level": {
+      "good": "Goed",
+      "fair": "Matig",
+      "poor": "Zwak"
+    },
+    "precision_worst": {
+      "production": "Grootste verschil, zon: {gap}.",
+      "consumption": "Grootste verschil, verbruik: {gap}.",
+      "battery": "Grootste verschil, batterij: gemiddeld {gap}."
+    },
+    "precision_item": {
+      "production": "Zonneproductie",
+      "consumption": "Verbruik",
+      "battery": "Batterij, gemiddeld verschil"
+    },
+    "precision_none": {
+      "too_early": "Te vroeg: minstens 6 u metingen nodig.",
+      "incomplete": "Metingen te onvolledig voor een oordeel.",
+      "no_forecast": "De eerste prognose van deze dag is niet bewaard.",
+      "no_detail": "Morgen beschikbaar: de eerste prognose van vandaag is niet per uur bewaard."
+    },
+    "trend": {
+      "good": "gunstig",
+      "bad": "ongunstig",
+      "same": "neutraal"
+    }
   }
 }

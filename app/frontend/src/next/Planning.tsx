@@ -7,23 +7,22 @@ import { postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { declareLaunched } from "../plan/declared";
-import { clock, kwh, longDate, percent, time } from "../plan/format";
+import { clock, longDate, percent, time } from "../plan/format";
 import { FullChargeNotice, PlanFullChargePanel } from "../plan/fullCharge";
 import { shortReason } from "../plan/shortReason";
-import { capitalized, skyHourTemperature, skyIcon, skyLabel, temperatureRange } from "../plan/sky";
-import type { DayView, NextAction, SkyDay, WeekDay } from "../plan/types";
+import { capitalized, skyIcon, skyLabel, temperature, temperatureRange } from "../plan/sky";
+import type { DayView, NextAction, WeekDay } from "../plan/types";
 import plain from "./assets/house-plain.webp";
 import solar from "./assets/house-solar.webp";
-import { shiftDay, skyAt, useDay, useNowMinute, useWeekView, type DayReport } from "./data";
+import { shiftDay, useDay, useNowMinute, useWeekView, type DayReport } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
-import { batteryText, dayLines, dayRows, hourReading, houseSoc, offPeak, power, type DayRow } from "./model";
+import { dayRows, houseSoc, power, type DayRow } from "./model";
 import { usePanel, type Which } from "./panel";
-import Plot from "./Plot";
 import { DaySummary } from "./Report";
 import { useShell } from "./shell";
 import Sync from "./Sync";
-import Timeline, { Legend } from "./Timeline";
+import Timeline from "./Timeline";
 import { Btn, Message, PeriodNav, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
 
@@ -83,7 +82,7 @@ export function NowScreen() {
         <div className="nx-now">
           <Head tab="now" day={today} />
           <div className="nx-now-band">
-            <InstantWeather view={view} />
+            <InstantWeather report={report.data} />
             {view ? (
               <LaunchCard view={view} rows={rows} />
             ) : (
@@ -115,30 +114,17 @@ export function NowScreen() {
   );
 }
 
-function InstantWeather({ view }: { view: DayView | undefined }) {
+function InstantWeather({ report }: { report: DayReport | undefined }) {
   const { language, t } = useI18n();
-  const sky = view?.weather.sky ?? null;
-  const now = sky?.now ?? null;
-  const at = view?.computed_at ? time(view.computed_at, language) : null;
-  if (!now) {
-    // Le temps du moment seulement : une prévision ne le remplace pas.
-    return (
-      <div className="nx-weather-now" data-missing>
-        <Glyph name="cloud" size={40} />
-        <div>
-          <b>—</b>
-          <small>{t(view ? "next.no_weather" : "next.loading")}</small>
-        </div>
-      </div>
-    );
-  }
-  const icon = skyIcon(now.condition);
+  const now = report?.weather?.now ?? null;
+  // Le dernier relevé seulement, avec son heure : une prévision ne le remplace pas.
+  const icon = now ? skyIcon(now.condition) : "cloud";
   return (
-    <div className="nx-weather-now">
+    <div className="nx-weather-now" data-missing={now ? undefined : ""}>
       <Glyph name={icon === "today" ? "sun" : icon} size={40} />
       <div>
-        <b>{[capitalized(skyLabel(t, now.condition)), skyHourTemperature(now, sky?.temperature_unit ?? "°C")].filter(Boolean).join(" · ")}</b>
-        {at && <small>{t("next.weather_at", { time: at })}</small>}
+        <b>{now ? [capitalized(skyLabel(t, now.condition)), temperature(now.temperature, report?.weather?.temperature_unit ?? "°C")].filter(Boolean).join(" · ") : "—"}</b>
+        <small>{now ? t("next.weather_at", { time: time(now.at, language) }) : t(report ? "next.no_weather" : "next.loading")}</small>
       </div>
     </div>
   );
@@ -455,7 +441,7 @@ interface WeekLine {
   day: string;
   name: string;
   production: number | null;
-  sky: SkyDay | null;
+  sky: { condition: string | null } | null;
   quality: WeekDay["weather"];
   soc: number | null;
   devices: { name: string; start: number; done: boolean }[] | null; // null : pas encore lus
@@ -485,14 +471,13 @@ export function WeekScreen() {
   const waiting = past.report.loading || past.view.loading;
   if (past.report.data || past.report.loading) {
     const rows = dayRows(past.report.data, past.view.data, house, null, language, t);
-    const known = (past.report.data?.hours ?? []).map((h) => h.soc_percent).filter((v): v is number => v !== null);
     lines.push({
       day: yesterday,
       name: name(yesterday),
       production: past.report.data?.balance.production_kwh ?? null,
-      sky: past.view.data?.weather.sky ?? null,
+      sky: past.report.data?.weather ?? null,
       quality: past.view.data?.weather.quality ?? null,
-      soc: known.length > 0 ? Math.max(...known) : null,
+      soc: past.report.data?.soc_max_percent ?? null,
       devices: waiting
         ? null
         : rows
@@ -509,7 +494,8 @@ export function WeekScreen() {
       production: day.production_kwh,
       sky: day.sky ?? null,
       quality: day.weather,
-      soc: day.soc_max_percent,
+      // Le niveau de minuit compte : une batterie pleine la veille au soir l'est encore à 0 h.
+      soc: day.soc_max_percent === null ? null : Math.max(day.soc_max_percent, day.soc_start_percent ?? 0),
       devices: day.devices.map((item) => ({
         name: item.device,
         start: item.start_min,
@@ -619,7 +605,7 @@ function kindByName(house: ReturnType<typeof useHouse>, name: string): string | 
   return device.kind === "OtherLoad" && settings?.behavior === "EnergyByDeadlineBehavior" ? "Vehicle" : device.kind;
 }
 
-export function SkyMark({ sky, quality }: { sky: SkyDay | null | undefined; quality?: WeekDay["weather"] }) {
+export function SkyMark({ sky, quality }: { sky: { condition: string | null } | null | undefined; quality?: WeekDay["weather"] }) {
   const { t } = useI18n();
   if (sky?.condition) {
     const icon = skyIcon(sky.condition);
@@ -648,54 +634,18 @@ function BatteryLevel({ value }: { value: number | null }) {
   );
 }
 
-/** Temps d'un jour en une ligne : l'état, les températures, puis les heures repères. */
-export function WeatherStrip({ view, missing = false }: { view: DayView | undefined; missing?: boolean }) {
-  const { language, t } = useI18n();
-  const sky = view?.weather.sky ?? null;
-  if (!sky) return missing && view && view.kind !== "yesterday" ? <p className="nx-strip nx-strip-none">{t("next.no_weather")}</p> : null;
+/** Temps d'un jour en une ligne : l'état et les températures ; les heures sont sur les courbes. */
+export function WeatherStrip({ report }: { report: DayReport | undefined }) {
+  const { t } = useI18n();
+  const weather = report?.weather ?? null;
+  if (!weather?.condition) return null;
   return (
-    <div className="nx-strip">
-      <SkyMark sky={sky} />
-      <span className="nx-strip-text">
-        <b>
-          {capitalized(skyLabel(t, sky.condition))} {temperatureRange(t, sky)}
-        </b>
-      </span>
-      {[6, 9, 12, 15, 18, 21].map((hour) => {
-        const item = skyAt(sky, hour);
-        if (!item && !missing) return null;
-        const icon = item?.condition ? skyIcon(item.condition) : null;
-        return (
-          <span key={hour} className="nx-strip-hour" title={item ? skyLabel(t, item.condition) : t("next.no_weather")}>
-            <small>{clock(hour * 60, language)}</small>
-            {icon && <Glyph name={icon === "today" ? "sun" : icon} size={17} />}
-            <b>{item?.temperature == null ? "—" : `${kwh(item.temperature, 0)}°`}</b>
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
-export function DayCurves({ report, now, label, named = false }: { report: DayReport; now: number | null; label: string; named?: boolean }) {
-  const { language, t } = useI18n();
-  const lines = dayLines(report, { solar: report.solar, battery: report.battery }, t);
-  return (
-    <div className="nx-curves">
-      <Legend lines={lines} />
-      <Plot
-        label={label}
-        unit="kW"
-        domain={[0, 24]}
-        lines={lines}
-        shades={offPeak(report.hours)}
-        shadeLabel={named ? t("next.off_peak_short") : undefined}
-        now={now}
-        ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: language === "fr" ? `${hour}h` : `${hour}:00` }))}
-        stops={report.hours.map((hour) => hour.hour + 0.5)}
-        read={(x) => hourReading(report, x, lines, language, t)}
-      />
-    </div>
+    <p className="nx-strip">
+      <SkyMark sky={weather} />
+      <b>
+        {capitalized(skyLabel(t, weather.condition))} {temperatureRange(t, weather)}
+      </b>
+    </p>
   );
 }
 
@@ -713,10 +663,13 @@ function WeekDetail({ day }: { day: string }) {
   const costs = report.data?.planned_costs ?? {};
   const spent = new Map(report.data?.devices.map((item) => [item.key, item.cost_eur]));
   const cost = (row: DayRow) => {
+    if (row.type === "battery") return null;
     const known = report.data?.when === "past" ? (row.key ? spent.get(row.key) : undefined) : (costs[row.device] ?? (row.key ? spent.get(row.key) : undefined));
-    return known == null ? "—" : money(known, { digits: 2 });
+    if (known == null) return null;
+    // Un cycle qui passe minuit : ses heures d'après sont comptées au lendemain.
+    const over = report.data?.when !== "past" && row.segs.some((item) => item.end > 24);
+    return over ? t("next.before_midnight", { cost: money(known, { digits: 2 }) }) : money(known, { digits: 2 });
   };
-  const levels = (report.data?.hours ?? []).map((h) => h.soc_percent).filter((v): v is number => v !== null);
   return (
     <div className="nx-week-detail">
       <header className="nx-pane-head">
@@ -725,31 +678,11 @@ function WeekDetail({ day }: { day: string }) {
           {t("next.open_day")} <Glyph name="chevron-right" size={16} />
         </Plain>
       </header>
-      <WeatherStrip view={shown} missing />
+      <WeatherStrip report={report.data} />
       {report.loading && <Message title={t("next.loading")} />}
-      {report.data && <DayCurves report={report.data} now={now} label={t("next.chart_day")} named />}
+      {report.data && <Timeline report={report.data} view={shown} rows={rows} now={now} column cost={cost} />}
+      {report.data && !view.loading && rows.length === 0 && <p className="nx-empty">{t("next.no_start")}</p>}
       {shown && <PlanFullChargePanel view={shown} onChanged={reloadView} />}
-      <ul className="nx-list">
-        {rows
-          .filter((row) => !row.sub)
-          .map((row) => (
-            <li key={row.id}>
-              <Plain onClick={() => (row.key ? go({ view: "devices", device: row.key, tab: null }) : go({ view: "day", date: day }))}>
-                <DeviceGlyph kind={row.kind} size={28} />
-                <span>
-                  <b>{row.name}</b>
-                  <small>
-                    {row.type === "battery" && report.data
-                      ? batteryText(report.data.hours.map((item) => item.soc_percent), language, t)
-                      : [row.when, row.state === "none" || row.state === "running" ? null : t(`next.row.${row.state}`)].filter(Boolean).join(", ")}
-                  </small>
-                </span>
-                <strong>{row.type === "battery" ? (levels.length > 0 ? `${percent(Math.max(...levels))} %` : "—") : cost(row)}</strong>
-              </Plain>
-            </li>
-          ))}
-        {report.data && rows.length === 0 && <li className="nx-empty">{t("next.no_start")}</li>}
-      </ul>
     </div>
   );
 }

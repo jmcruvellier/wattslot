@@ -672,6 +672,7 @@
       "sent": "Essai envoyé : « {message} »",
       "failure": {
         "no_notify_service": "Choisissez d'abord un appareil.",
+        "read_only": "Version d'essai en lecture seule : rien n'a été envoyé.",
         "no_plan": "Pas encore de plan du jour : l'essai envoie sa recommandation. Calculez le plan depuis l'accueil.",
         "not_connected": "Home Assistant n'est pas connecté.",
         "failed": "L'envoi a échoué : vérifiez le service dans Home Assistant.",
@@ -2297,6 +2298,7 @@
     "not_started": "prévu à {time}, non lancé",
     "late_since": "à lancer depuis {time}",
     "full_at": "pleine à {time}",
+    "before_midnight": "{cost} avant minuit",
     "highest_at": "au plus haut {percent} % à {time}",
     "solar_production": "Production solaire",
     "consumption": "Consommation",
@@ -2411,7 +2413,6 @@
       "reference_help": "la même consommation, achetée au réseau aux mêmes heures",
       "unpriced": "{count} h sans prix connu, absentes du coût."
     },
-    "floors_help": "Les étages sont en kWh. Touchez-en un.",
     "hours_missing": "{count} h sans mesure, absentes de ces totaux.",
     "autonomy_help": "Part de la consommation couverte par le soleil et la batterie",
     "sent": "Envoyé au réseau",
@@ -2530,6 +2531,23 @@
       "why": "Pourquoi était-ce normal ?",
       "what_fault": "Quel était le défaut ?",
       "save": "Enregistrer"
+    },
+    "cycle_split": "Lancé juste avant ou après un autre : les deux charges sont séparées d'après le creux de puissance et vos cycles habituels.",
+    "cycle_uncertain": "Contient peut-être plusieurs charges, sans pouvoir l'établir. Ce cycle est laissé tel quel et ne compte pas dans vos cycles habituels.",
+    "cycle_doubt": "À vérifier",
+    "cycle_lengths_older": "Durée de {count} cycles plus anciens",
+    "cycle_hint": "Touchez une barre pour voir ce cycle.",
+    "cycle_usual": "Rien d'inhabituel pour ce cycle.",
+    "cycle": "Cycle",
+    "cycle_n": "Cycle {n}",
+    "cycle_start": "Départ",
+    "cycle_power": "Puissance moy.",
+    "day_cycles": "{count} cycles, {energy} au total",
+    "day_outside": "Hors cycle : {energy}",
+    "cycle_flag": {
+      "duration": "Durée inhabituelle",
+      "power_high": "Puissance plus haute que d'habitude",
+      "power_low": "Puissance plus basse que d'habitude"
     },
     "cycle_lengths": "Durée des {count} derniers cycles",
     "last_days": "Derniers jours",
@@ -2768,6 +2786,66 @@
     "battery_span": "de {start} à {end}",
     "battery_span_planned": "de {start} à {end}, prévu",
     "soc_midnight": "Au début du jour",
-    "soc_end": "En fin de journée, prévu"
+    "soc_end": "En fin de journée, prévu",
+    "weather_forecast": "prévision, sans relevé",
+    "hour_hint": "Touchez une heure pour son détail.",
+    "hour_detail": "Détail de l'heure",
+    "no_hour": "Cette heure n'existe pas : passage à l'heure d'été.",
+    "hour_whole": "Horaires et énergie de chaque marche entière, pas de cette heure seule.",
+    "from_battery": "Fourni par la batterie",
+    "battery_at": "Batterie à {time}",
+    "eve": "hier",
+    "cycles_energy_one": "{count} cycle : {energy}",
+    "cycles_energy_other": "{count} cycles : {energy}",
+    "outside_cycles": "hors cycle : {energy}",
+    "cost_by_hour": "Coût de chaque heure",
+    "day_cost_none": "Coût de chaque heure indisponible : mesure du réseau ou prix inconnu.",
+    "sold_below": "Revente, sous zéro",
+    "bought_at": "Acheté à {price}/kWh",
+    "price": "Prix",
+    "of_which_battery": "dont charge de la batterie",
+    "gap_column": "Écart",
+    "point_one": "{count} pt",
+    "point_other": "{count} pts",
+    "confidence": "Confiance dans la prévision",
+    "confidence_help": "Avant la journée : qualité des données du calcul.",
+    "precision": "Précision constatée",
+    "precision_day": "Première prévision face à {hours} h mesurées.",
+    "precision_so_far": "À {time}, sur les {hours} h déjà mesurées.",
+    "precision_how": "La plus mauvaise des grandeurs donne le résultat. Énergies : bonne jusqu'à 10 % d'écart, moyenne jusqu'à 20 %. Batterie : écart moyen du niveau, bonne jusqu'à 5 points, moyenne jusqu'à 12. Achats, envois, charge et décharge en découlent : ils ne sont pas comptés une seconde fois.",
+    "precision_close": "Masquer le calcul",
+    "precision_missing": "Pas jugé, trop de mesures manquent : {items}.",
+    "recalibrated": "La batterie a corrigé elle-même son niveau de {points} points vers {time} : ce saut n'est pas compté.",
+    "confidence_level": {
+      "good": "Élevée",
+      "fair": "Moyenne",
+      "poor": "Faible"
+    },
+    "precision_level": {
+      "good": "Bonne",
+      "fair": "Moyenne",
+      "poor": "Faible"
+    },
+    "precision_worst": {
+      "production": "Écart principal, soleil : {gap}.",
+      "consumption": "Écart principal, consommation : {gap}.",
+      "battery": "Écart principal, batterie : {gap} en moyenne."
+    },
+    "precision_item": {
+      "production": "Production solaire",
+      "consumption": "Consommation",
+      "battery": "Batterie, écart moyen"
+    },
+    "precision_none": {
+      "too_early": "Trop tôt : il faut au moins 6 h mesurées.",
+      "incomplete": "Mesures trop incomplètes pour conclure.",
+      "no_forecast": "La première prévision de ce jour n'est pas gardée.",
+      "no_detail": "Disponible demain : la première prévision d'aujourd'hui n'a pas été gardée heure par heure."
+    },
+    "trend": {
+      "good": "favorable",
+      "bad": "défavorable",
+      "same": "neutre"
+    }
   }
 }

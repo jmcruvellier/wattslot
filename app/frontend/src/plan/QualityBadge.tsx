@@ -57,22 +57,25 @@ function factorText(factor: QualityFactor, t: (key: string, params?: Record<stri
   }
 }
 
-export function QualityBadge({ quality }: { quality: ForecastQuality }) {
+/** ``confidence`` : nommée « Confiance dans la prévision » (nouveau design), à côté de la précision
+ * constatée, qui juge le résultat et non les données. */
+export function QualityBadge({ quality, confidence = false }: { quality: ForecastQuality; confidence?: boolean }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const badge = t(`plan.quality.badge.${quality.level}`);
+  const badge = t(`${confidence ? "next.confidence_level" : "plan.quality.badge"}.${quality.level}`);
+  const title = t(confidence ? "next.confidence" : "plan.quality.title");
   return (
     <>
       <button
         type="button"
         className={`quality-pill ${TONE[quality.level]}`}
         aria-haspopup="dialog"
-        aria-label={t("plan.quality.open", { badge })}
+        aria-label={confidence ? `${title} : ${badge}` : t("plan.quality.open", { badge })}
         onClick={() => setOpen(true)}
       >
         {MARK[quality.level]} {badge}
       </button>
-      <Sheet open={open} title={t("plan.quality.title")} onClose={() => setOpen(false)}>
+      <Sheet open={open} title={title} onClose={() => setOpen(false)}>
         <p>
           <span className={`trend trend-pill ${TONE[quality.level]}`}>
             {MARK[quality.level]} {badge}
