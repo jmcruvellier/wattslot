@@ -6,7 +6,8 @@ chauffe-eau, alertes), qui ne lit que les cycles mesurés au quart d'heure ou pl
 (``CycleJournal.cycles``). L'historique, lui, remonte aussi loin que les heures gardées : une
 journée sans quart d'heure est reconstruite sur les heures du compteur (``CycleJournal.complete``).
 Un tel cycle est connu à l'heure près et deux charges enchaînées y comptent pour une : le compte
-est alors un minimum (``at_least``).
+est alors un minimum (``at_least``). Un cycle qui passe minuit, écarté de la mesure de ses deux
+journées, y est relu de la même façon.
 
 Une journée absente du journal n'est pas une journée sans cycle : elle est inconnue.
 """
@@ -99,6 +100,18 @@ def shown(cycles: Sequence[Cycle]) -> tuple[Cycle, ...]:
     return tuple(sorted(kept, key=lambda c: c.start))
 
 
+def as_big_as(cycles: Sequence[Cycle], measured: Sequence[Cycle]) -> list[Cycle]:
+    """Ceux qui passeraient la règle des cycles mesurés de la même saison : une résistance tenue
+    à 88 W toute une nuit (0,8 kWh) n'est pas une chauffe de 3 kWh."""
+    return [
+        cycle
+        for cycle in cycles
+        if cycle.energy_kwh
+        >= CYCLE_FRACTION
+        * max((m.energy_kwh for m in measured if abs(m.start - cycle.start) <= AROUND), default=0.0)
+    ]
+
+
 def first_hour_day(graph: Any) -> date | None:
     """Premier mois dont l'application garde des heures."""
     names = graph.named_graphs(f"{BASE}/graph/aggregates/{HOUR}/")
@@ -126,6 +139,7 @@ def cycle_log(state: Any, journal: CycleJournal, appliance: Appliance) -> CycleL
     begin = date(2000, 1, 1)
     measured = journal.cycles(appliance, begin, today)
     rebuilt = journal.hourly_cycles(appliance, begin, today)
+    rebuilt += as_big_as(journal.night_cycles(appliance, begin, today, measured), measured)
     return CycleLog(
         cycles=shown([*measured, *rebuilt]),
         measured=tuple(measured),

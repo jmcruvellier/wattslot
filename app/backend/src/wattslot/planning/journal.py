@@ -12,7 +12,7 @@ méthode de la v1). Source :
 Le brut n'étant gardé que 3 jours, le journal garde les cycles au-delà : le profil sur 30 jours
 devient entièrement précis un mois après la mise en service. Un cycle coupé par minuit (déjà
 en marche au début de la journée, ou encore en marche à la fin) est écarté, comme les cycles
-coupés par la fenêtre en v1.
+coupés par la fenêtre en v1 ; l'historique le relit sur les heures (``night_cycles``).
 
 Une journée plus ancienne que les quarts d'heure gardés, et jamais inscrite, est reconstruite sur
 les **heures** du compteur (``hours``), pour l'historique seulement : ``cycles`` ne les rend pas,
@@ -426,6 +426,34 @@ class CycleJournal:
             (appliance.key, HOURS, first.isoformat(), last.isoformat()),
         )
         return [replace(cycle, hourly=True) for (text,) in rows for cycle in _decode(text)]
+
+    def night_cycles(
+        self, appliance: Appliance, first: date, last: date, detailed: Sequence[Cycle]
+    ) -> list[Cycle]:
+        """Cycles coupés par minuit, que la mesure d'une journée écarte (``_measure``) : relus
+        sur les heures du compteur, pour l'historique seulement, comptés le jour de leur départ.
+        Aucun n'est ajouté là où ``detailed`` (cycles mesurés) connaît déjà une marche, ni tant
+        que l'heure qui le suit n'est pas mesurée : il tourne peut-être encore."""
+        sources = self._recorded(appliance.key, first, last)
+        days = [day for day, source in sources.items() if source != HOURS]
+        if not days or not appliance.counter:
+            return []
+        zone = self._raw.zone
+        low, high = _bounds(min(days), zone)[0], _bounds(max(days), zone)[1]
+        hours = hour_energies(self._reader, appliance, low, high + timedelta(days=1))
+        measured = sorted(detailed, key=lambda c: c.start)
+        ends = [c.end for c in measured]  # dans le même ordre : deux cycles ne se croisent pas
+        wanted, found = set(days), []
+        for cycle in cycles_of_hours(hours):
+            start, end = cycle.start.astimezone(zone), cycle.end.astimezone(zone)
+            if start.date() not in wanted or cycle.end.astimezone(UTC) not in hours:
+                continue
+            if start.date() == end.date() and start.time() != time():
+                continue  # ne touche pas minuit : la mesure de la journée fait foi
+            after = bisect_right(ends, cycle.start)
+            if after == len(measured) or measured[after].start >= cycle.end:
+                found.append(replace(cycle, hourly=True))
+        return found
 
     def profile(self, appliance: Appliance, today: date) -> Profile:
         """Profil de cycle sur les 30 derniers jours complets (journal complété au besoin)."""
