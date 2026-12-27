@@ -1,0 +1,318 @@
+"""Chiffres joints aux questions : les mêmes que les écrans, quel que soit le modèle."""
+
+import asyncio
+import json
+from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.test_health import _settings
+from wattslot import configuration, home_model, house_history
+from wattslot.aggregation import HOUR, Aggregate
+from wattslot.assistant.chat import ChatMessage, ChatReply
+from wattslot.assistant.context import ScreenContext
+from wattslot.assistant.facts import Asked, asked, facts, said
+from wattslot.assistant.open_webui import HistoryLine, OpenWebUISetting
+from wattslot.assistant.tools import get_energy, get_statistics
+from wattslot.assistant.words import WORDS
+from wattslot.configuration import Configuration
+from wattslot.detection import DeviceKind, Role
+from wattslot.home_assistant import ConnectionState
+from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
+from wattslot.languages import LANGUAGES
+from wattslot.main import create_app
+from wattslot.planning.warning_texts import catalog as date_catalog
+from wattslot.tariff import Tariff, TariffKind
+
+PARIS = ZoneInfo("Europe/Paris")
+ROLES = {
+    "grid": (Role.ENERGY_IMPORTED, DeviceKind.GRID, "Réseau"),
+    "heater": (Role.ENERGY_CONSUMED, DeviceKind.WATER_HEATER, "Ballon cellier"),
+    "dryer": (Role.ENERGY_CONSUMED, DeviceKind.DRYER, "Sèche-linge"),
+}
+DEVICES = [
+    HomeDevice(
+        key=key,
+        kind=kind,
+        name=name,
+        sensors=[HomeSensor(entity_id=f"sensor.{key}", role=role)],
+    )
+    for key, (role, kind, name) in ROLES.items()
+]
+TODAY = date(2026, 12, 27)
+CLOCK = SimpleNamespace(raw=SimpleNamespace(zone=PARIS))
+
+
+class Meters:
+    """Compteurs à l'heure : 1 kWh acheté chaque heure, 0,5 kWh au ballon de 2 h à 4 h."""
+
+    def read(self, entity_id: str, period: str, start: datetime, end: datetime) -> list[Aggregate]:
+        if period != HOUR:
+            return []
+        found = []
+        moment = start.astimezone(UTC)
+        while moment < min(end, datetime.now(UTC)):
+            hour = moment.astimezone(PARIS).hour
+            kwh = {"sensor.grid": 1.0, "sensor.heater": 0.5 if hour in (2, 3) else 0.0}.get(
+                entity_id
+            )
+            if kwh is not None:
+                found.append(
+                    Aggregate(entity_id=entity_id, period=HOUR, start=moment, energy_kwh=kwh)
+                )
+            moment += timedelta(hours=1)
+        return found
+
+    def hour_energy(self, entity_id: str, start: datetime, end: datetime) -> dict[datetime, float]:
+        return {a.start: a.energy_kwh or 0.0 for a in self.read(entity_id, HOUR, start, end)}
+
+    def status(self) -> Any:
+        now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+        return SimpleNamespace(complete_until={HOUR: now})
+
+
+def _cycle(day: date, minutes: int = 120, kwh: float = 1.0) -> dict[str, Any]:
+    start = datetime.combine(day, time(2), PARIS)
+    return {
+        "start": start.isoformat(),
+        "end": (start + timedelta(minutes=minutes)).isoformat(),
+        "energy_kwh": kwh,
+        "from_counter": True,
+        "shape": [],
+    }
+
+
+def _month(back: int) -> tuple[date, date]:
+    first = datetime.now(PARIS).date().replace(day=1)
+    for _ in range(back):
+        first = house_history.previous_month(first)
+    return first, house_history.month_end(first)
+
+
+@pytest.fixture
+def state(api: TestClient) -> Any:
+    return api.app.state  # type: ignore[attr-defined]
+
+
+@pytest.fixture
+def api(tmp_path: Path) -> Iterator[TestClient]:
+    """Mois dernier connu à partir du 17 (un cycle un jour sur deux), le précédent en entier."""
+    app = create_app(_settings(tmp_path))
+    with TestClient(app) as client:
+        home_model.save(app.state.graph, HomeModel(devices=DEVICES))
+        configuration.save(
+            app.state.graph,
+            Configuration(tariff=Tariff(kind=TariffKind.SINGLE, base_eur_kwh=0.2)),
+        )
+        app.state.aggregator = Meters()
+        rows = []
+        first, last = _month(2)
+        for k in range((last - first).days + 1):
+            day = first + timedelta(days=k)
+            rows.append(("heater", day.isoformat(), [_cycle(day)] if k % 3 == 0 else []))
+        first, last = _month(1)
+        for k in range(16, (last - first).days + 1):
+            day = first + timedelta(days=k)
+            rows.append(("heater", day.isoformat(), [_cycle(day, 130)] if k % 2 == 0 else []))
+        with app.state.database:
+            app.state.database.executemany(
+                "INSERT INTO appliance_days VALUES (?, ?, 'raw', ?)",
+                [(key, day, json.dumps(cycles)) for key, day, cycles in rows],
+            )
+        yield client
+        app.state.aggregator = None
+
+
+def _facts(state: Any, text: str, *before: str, screen: ScreenContext | None = None) -> str:
+    lines = [HistoryLine(role="user", content=line) for line in before]
+    return asyncio.run(facts(state, text, lines, screen, "fr")) or ""
+
+
+def test_the_month_asked_after_another_keeps_the_appliance_and_says_what_is_missing(
+    state: Any,
+) -> None:
+    """27/12/2026 : « Et le mois dernier ? » a reçu 14 pour un mois connu du 17 au 30."""
+    first, last = _month(1)
+    house = asyncio.run(house_history.house_of(state))
+    screen = house_history.period_report(state, house, "month", first, datetime.now(UTC))
+    shown = next(d for d in screen.devices if d.key == "heater")
+    assert shown.cycles is not None and shown.cycles_since == first + timedelta(days=16)
+
+    text = _facts(state, "Et le mois dernier ?", "Combien de cycles du chauffe-eau ce mois-ci ?")
+
+    assert "Ballon cellier" in text and "Sèche-linge" not in text
+    assert f"cycles terminés : {shown.cycles}, mais {last.day - 16} jours connus" in text
+    assert "cycle moyen : 2 h 10 et 1,00\u00a0kWh" in text
+    # L'outil, pour un assistant vocal qui ne passe pas par le volet : le même compte.
+    tool = asyncio.run(get_statistics(state, "last_month"))
+    assert tool["cycles"]["Ballon cellier"].startswith(f"{shown.cycles}, mais ")
+    assert tool["cycles"].get("Sèche-linge", "inconnu").startswith("inconnu")
+
+
+def test_a_whole_month_gives_the_figures_of_its_report(state: Any) -> None:
+    first, _ = _month(2)
+    house = asyncio.run(house_history.house_of(state))
+    screen = house_history.period_report(state, house, "month", first, datetime.now(UTC))
+    shown = next(d for d in screen.devices if d.key == "heater")
+    tool = asyncio.run(get_statistics(state, f"{first:%Y-%m}"))
+    assert tool["cycles"]["Ballon cellier"] == shown.cycles
+    assert "incomplete" not in tool and "cycles_until" not in tool
+    bought = f"{screen.balance.import_kwh:.2f}".replace(".", ",")
+    assert tool["measured"]["bought_from_grid_kwh"] == f"{bought}\u00a0kWh"
+
+    text = _facts(state, f"Combien a coûté le chauffe-eau en {first:%Y-%m} ?")
+    assert shown.energy_kwh is not None and shown.cost_eur is not None
+    assert f"énergie mesurée {shown.energy_kwh:.2f}".replace(".", ",") in text
+    assert f"{shown.cost_eur:.2f}".replace(".", ",") in text
+
+
+def test_a_day_gives_the_figures_of_its_report(state: Any) -> None:
+    day = datetime.now(PARIS).date() - timedelta(days=1)
+    house = asyncio.run(house_history.house_of(state))
+    report = house_history.day_report(state, house, day, None, datetime.now(UTC))
+    tool = asyncio.run(get_energy(state, day.isoformat()))
+    assert report.balance.import_kwh is not None
+    assert tool["measured"]["bought_from_grid_kwh"] == (
+        f"{report.balance.import_kwh:.2f}\u00a0kWh".replace(".", ",")
+    )
+
+
+def test_an_unknown_month_is_not_zero(state: Any) -> None:
+    text = _facts(state, "Combien de cycles du sèche-linge le mois dernier ?")
+    # Sans mesure du tout, l'énergie l'est aussi.
+    assert "inconnu sur cette période" in text and "énergie inconnue" in text
+
+
+def test_what_the_tools_answer_better_is_left_to_them(state: Any) -> None:
+    for text in (
+        "Pourquoi le chauffe-eau tourne la nuit ?",
+        "Quand lancer le sèche-linge ?",
+        "Combien va consommer la maison demain ?",
+        "Quel temps fait-il ?",
+        "Bonjour",
+    ):
+        assert _facts(state, text) == "", text
+
+
+HEATER_MONTH = Asked(("heater",), (date(2026, 12, 1), TODAY), frozenset({"cycles"}))
+
+
+@pytest.mark.parametrize(
+    ("lang", "first", "then"),
+    [
+        ("fr", "Combien de cycles du chauffe-eau ce mois-ci ?", "Et le mois dernier ?"),
+        ("en", "How many cycles of the water heater this month?", "And last month?"),
+        ("de", "Wie viele Zyklen vom Boiler diesen Monat?", "Und letzten Monat?"),
+        ("es", "¿Cuántos ciclos del termo este mes?", "¿Y el mes pasado?"),
+        ("it", "Quanti cicli dello scaldabagno questo mese?", "E il mese scorso?"),
+        ("nl", "Hoeveel cycli van de boiler deze maand?", "En vorige maand?"),
+    ],
+)
+def test_a_follow_up_in_every_language(
+    lang: Any, first: str, then: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> "Clock":
+            return cls(2026, 12, 27, 23, 21, tzinfo=tz)
+
+    monkeypatch.setattr("wattslot.assistant.tools.datetime", Clock)
+    assert asked(CLOCK, first, [], None, DEVICES, TODAY, lang) == HEATER_MONTH
+    line = HistoryLine(role="user", content=first)
+    november = (date(2026, 11, 1), date(2026, 11, 30))
+    assert asked(CLOCK, then, [line], None, DEVICES, TODAY, lang) == Asked(
+        ("heater",), november, frozenset({"cycles"})
+    )
+
+
+def test_the_screen_gives_what_the_question_leaves_out() -> None:
+    def ask(text: str, *before: str, screen: ScreenContext | None = None) -> Asked | None:
+        lines = [HistoryLine(role="user", content=line) for line in before]
+        return asked(CLOCK, text, lines, screen, DEVICES, TODAY, "fr")
+
+    dryer = ScreenContext(screen="device", device="dryer")
+    october = ScreenContext(screen="period", period="month", day=date(2026, 10, 1))
+    whole_october = (date(2026, 10, 1), date(2026, 10, 31))
+    # La fiche ouverte l'emporte, sauf sur un renvoi à ce qui vient d'être dit.
+    found = ask("Combien de cycles ?", screen=dryer)
+    assert found and found.devices == ("dryer",)
+    found = ask(
+        "Combien ces cycles m'ont-ils coûté ?", "Cycles du chauffe-eau hier ?", screen=dryer
+    )
+    assert found and found.devices == ("heater",) and found.span == (date(2026, 12, 26),) * 2
+    found = ask("Combien a consommé le chauffe-eau ?", screen=october)
+    assert found and found.span == whole_october
+    # « La maison » n'est pas l'appareil d'avant.
+    found = ask("Et la maison, combien a-t-elle consommé ?", "Cycles du chauffe-eau hier ?")
+    assert found and found.devices == ()
+    assert ask("Combien j'achète au réseau en ce moment ?") == Asked(now=True)
+
+
+def test_dates_written_in_a_question() -> None:
+    def span(text: str, lang: Any = "fr") -> Any:
+        return said(CLOCK, text, DEVICES, TODAY, lang).span
+
+    assert span("le sèche-linge du 3 octobre") == (date(2026, 10, 3),) * 2
+    assert span("le 1er janvier 2026") == (date(2026, 1, 1),) * 2
+    assert span("le 30 décembre") == (date(2025, 12, 30),) * 2  # pas encore passé cette année
+    assert span("en octobre") == (date(2026, 10, 1), date(2026, 10, 31))
+    assert span("2026-10-03") == (date(2026, 10, 3),) * 2
+    assert span("October 3", "en") == (date(2026, 10, 3),) * 2
+    assert span("may I ask how much", "en") is None
+    assert span("avant-hier") == (date(2026, 12, 25),) * 2
+    assert span("Verbrauch vom Trockner hier", "de") is None
+
+
+def test_every_language_has_its_words() -> None:
+    assert set(WORDS) == set(LANGUAGES)
+    for lang in LANGUAGES:
+        assert set(WORDS[lang].periods) == set(WORDS["fr"].periods)
+        assert set(WORDS[lang].topics) == set(WORDS["fr"].topics)
+        assert date_catalog(lang)["date"]["mois_12"]
+
+
+def test_the_question_leaves_with_its_figures_for_any_provider(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Un agent de Home Assistant ne reçoit qu'un texte : les chiffres y précèdent la question,
+    même quand l'écran lui a déjà été dit."""
+    sent: list[tuple[str, str | None]] = []
+
+    async def send(_: Any, message: ChatMessage, context: str | None = None) -> ChatReply:
+        sent.append((message.text, context))
+        return ChatReply(text="Oui")
+
+    async def stream(
+        setting: Any, model: str, system: str, history: Any, text: str, *_: Any
+    ) -> AsyncIterator[dict[str, Any]]:
+        sent.append((text, system))
+        yield {"type": "delta", "text": "Oui"}
+
+    monkeypatch.setattr("wattslot.main.assistant_chat.send", send)
+    monkeypatch.setattr("wattslot.main.open_webui.stream", stream)
+    connected = SimpleNamespace(status=SimpleNamespace(state=ConnectionState.CONNECTED))
+    monkeypatch.setattr(api.app.state, "home_assistant", connected)  # type: ignore[attr-defined]
+    monkeypatch.setattr(
+        "wattslot.main.open_webui.load",
+        lambda _: OpenWebUISetting(url="http://192.0.2.1", api_key="x"),
+    )
+    body = {
+        "text": "Et le mois dernier ?",
+        "history": [{"role": "user", "content": "Combien de cycles du chauffe-eau ce mois-ci ?"}],
+        "context": {"screen": "settings"},
+        "context_known": True,
+    }
+    for agent in ("conversation.x", "open_webui:x"):
+        answer = api.post("/api/assistant/chat/stream", json={**body, "agent_id": agent})
+        assert answer.status_code == 200
+    (home, context), (webui, system) = sent
+    assert home == webui and context is None and system is not None
+    assert home.startswith("Chiffres de WattSlot") and home.endswith("\n\nEt le mois dernier ?")
+    api.post("/api/assistant/chat/stream", json={**body, "text": "Bonjour", "history": []})
+    assert sent[-1][0] == "Bonjour"

@@ -10,28 +10,33 @@ les notifications : le LLM n'a rien à recalculer. Tous lisent seulement, sauf
 import re
 import unicodedata
 from collections.abc import Awaitable, Callable, Sequence
-from datetime import UTC, date, datetime, time, timedelta
-from typing import Any, Literal
+from datetime import UTC, date, datetime, timedelta
+from typing import TYPE_CHECKING, Any, Literal
+
+import anyio
 
 from wattslot import configuration, currency, home_model, notifications, user_requests
-from wattslot.aggregation import HOUR
 from wattslot.configuration import Behavior
+from wattslot.cycle_history import Tally
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import ConnectionState
 from wattslot.home_model import LINES, Phase, Supply
 from wattslot.languages import LANGUAGES, number
-from wattslot.planning.appliances import significant
 from wattslot.planning.explain import catalog
-from wattslot.planning.journal import CycleJournal, cycle_appliances
+from wattslot.planning.journal import cycle_appliances
 from wattslot.planning.tariff_sources import needs_states, tariff_context
 from wattslot.planning.warning_texts import catalog as date_catalog
 from wattslot.planning.warning_texts import hour as hour_text
 from wattslot.planning.warning_texts import long_date
 from wattslot.tariff import NO_CONTEXT, Tariff, TariffContext, TariffKind, off_peak_ranges
 from wattslot.views.day import DayView
+from wattslot.views.now import Now
 from wattslot.views.routes import day_view_of, objective_of, week_view_of
 from wattslot.views.sky import SkyDay, SkyHour
 from wattslot.views.timeline import Bar
+
+if TYPE_CHECKING:
+    from wattslot.house_history import SpanReport
 
 Day = Literal["yesterday", "today", "tomorrow"]
 
@@ -518,6 +523,36 @@ async def get_week(state: Any) -> dict[str, Any]:
     }
 
 
+def now_flows(now: Now, lang: str) -> list[str]:
+    """Puissances moyennes du moment, comme sur Aujourd'hui, le sens en toutes lettres."""
+    texts = catalog(lang)
+    battery, grid = now.battery_w, now.grid_w
+    values = {
+        "house": now.consumption_w,
+        "solar": now.production_w,
+        "bought": max(grid, 0) if grid is not None else None,
+        "sent": max(-grid, 0) if grid is not None else None,
+        "charging": max(battery, 0) if battery is not None else None,
+        "discharging": max(-battery, 0) if battery is not None else None,
+    }
+    return [
+        texts[f"assistant.flow.{name}"].format(value=f"{number(value, lang, 0)}\u00a0W")
+        for name, value in values.items()
+        if value is not None
+    ]
+
+
+def now_text(now: Now | None, zone: Any, lang: str) -> str | None:
+    """« En moyenne de 23:00 à 23:15 : … » ; ``None`` sans quart d'heure récent."""
+    if now is None or now.since is None or now.until is None:
+        return None
+    return str(catalog(lang)["assistant.flow.average"]).format(
+        start=now.since.astimezone(zone).strftime("%H:%M"),
+        end=now.until.astimezone(zone).strftime("%H:%M"),
+        flows=" ; ".join(now_flows(now, lang)),
+    )
+
+
 async def get_current_status(state: Any) -> dict[str, Any]:
     ingestor = state.ingestor
     if ingestor is None:
@@ -542,6 +577,11 @@ async def get_current_status(state: Any) -> dict[str, Any]:
     if view is not None and view.now is not None and view.now.sentence:
         found["now"] = view.now.sentence
         found["off_peak"] = view.now.off_peak
+    # Les flux que montre l'écran, avec leur quart d'heure. Sans eux, à « combien j'achète au
+    # réseau ? » un modèle a donné la puissance d'autre chose, « mesurée à 23h21 » (27/12/2026).
+    flows = now_text(view.now, state.raw.zone, language(state)) if view is not None else None
+    if flows:
+        found["average_power"] = flows
     # La suite de la journée, en phrase au conditionnel : à « la batterie sera-t-elle à 18 % à
     # 14 h ? », qwen3 lit l'état du moment trois fois sur quatre et n'y trouvait que le niveau
     # actuel, d'où « elle ne sera pas à 18 % » (banc du 30/11). Changer la description du plan du
@@ -578,7 +618,7 @@ async def get_current_status(state: Any) -> dict[str, Any]:
     elif levels:
         found["battery_percent"] = round(sum(levels.values()) / len(levels))
     solar = [e.last_value for e in fresh if e.role is Role.POWER_PRODUCED]
-    if solar:
+    if solar and not flows:  # une seule production : celle de l'écran quand elle est connue
         found["solar_power_w"] = round(sum(solar))
     running = sorted(
         (
@@ -593,17 +633,6 @@ async def get_current_status(state: Any) -> dict[str, Any]:
         latest = max(e.last_time for e in fresh if e.last_time is not None)
         found["measured_at"] = latest.astimezone(state.raw.zone).strftime("%H:%M")
     return found
-
-
-# Totaux mesurés tirés des compteurs d'énergie de la maison, par rôle. « acheté », « revendu » :
-# un modèle a lu « grid_import » comme de l'énergie injectée.
-TOTALS = {
-    Role.ENERGY_PRODUCED: "production_kwh",
-    Role.ENERGY_IMPORTED: "bought_from_grid_kwh",
-    Role.ENERGY_EXPORTED: "sold_to_grid_kwh",
-    Role.ENERGY_CHARGED: "battery_charge_kwh",
-    Role.ENERGY_DISCHARGED: "battery_discharge_kwh",
-}
 
 
 def day_of(state: Any, day: str) -> date | None:
@@ -674,89 +703,68 @@ def period_of(state: Any, text: str) -> tuple[date, date] | None:
     return first, following - timedelta(days=1)
 
 
-def measured_energy(state: Any, day: date) -> dict[str, Any] | None:
-    """Énergie mesurée d'un jour : voir ``measured_between``."""
-    return measured_between(state, day, day)[0]
+def energy_text(kwh: float, lang: str) -> str:
+    """« 0,89 kWh », au format de la langue."""
+    return f"{number(kwh, lang, 2)}\u00a0kWh"
 
 
-def measured_between(
-    state: Any, first: date, last: date
-) -> tuple[dict[str, Any] | None, set[date]]:
-    """Énergie mesurée du premier au dernier jour compris, tirée des agrégats horaires des
-    compteurs (lot 1.3) : totaux par rôle, consommation de la maison par bilan, et par équipement
-    mesuré, du plus gros au plus petit. ``None`` sans agrégats (HA non connecté). Avec les jours
-    qui ont au moins une mesure, pour dire une période incomplète."""
-    aggregator = state.aggregator
-    if aggregator is None:
-        return None, set()
-    zone = state.raw.zone
-    start = datetime.combine(first, time(), zone)
-    end = datetime.combine(last + timedelta(days=1), time(), zone)
-    days: set[date] = set()
-    totals: dict[str, float] = {}
-    devices: dict[str, float] = {}
-    for device in home_model.load(state.graph).devices:
-        for sensor in home_model.counted_sensors(device):
-            if sensor.role not in TOTALS and sensor.role is not Role.ENERGY_CONSUMED:
-                continue
-            found_hours = [
-                a
-                for a in aggregator.read(sensor.entity_id, HOUR, start, end)
-                if a.energy_kwh is not None
-            ]
-            if not found_hours:
-                continue
-            days.update(a.start.astimezone(zone).date() for a in found_hours)
-            kwh = sum(a.energy_kwh for a in found_hours)
-            if sensor.role is Role.ENERGY_CONSUMED:
-                devices[device.name] = devices.get(device.name, 0.0) + kwh
-            else:
-                key = TOTALS[sensor.role]
-                totals[key] = totals.get(key, 0.0) + kwh
-    if not totals and not devices:
-        return {}, days
-    found: dict[str, Any] = {key: round(value, 2) for key, value in totals.items()}
-    if "production_kwh" in totals and "bought_from_grid_kwh" in totals:
-        # Bilan de la maison : produit + acheté - injecté + rendu par la batterie - stocké.
-        found["consumption_kwh"] = round(
-            totals["production_kwh"]
-            + totals["bought_from_grid_kwh"]
-            - totals.get("sold_to_grid_kwh", 0.0)
-            + totals.get("battery_discharge_kwh", 0.0)
-            - totals.get("battery_charge_kwh", 0.0),
-            2,
+def cycles_text(tally: Tally, lang: str, sentence: bool = False) -> str:
+    """Nombre de cycles terminés avec ce qu'il vaut : exact, minimum, connu en partie, inconnu.
+    ``sentence`` : précédé de « cycles terminés »."""
+    texts = catalog(lang)
+    if tally.knowledge == "unknown":
+        return str(texts["assistant.cycles.unknown"])
+    count = str(tally.count)
+    if tally.at_least:
+        count = texts["assistant.cycles.at_least"].format(count=count)
+    if tally.knowledge == "partial" and tally.since is not None:
+        count += texts["assistant.cycles.partial"].format(
+            known=tally.known, days=tally.days, date=long_date(tally.since, lang)
         )
-    if devices:
-        # Du plus gros au plus petit : « quel appareil a consommé le plus ? » se lit en tête.
-        ranked = sorted(devices.items(), key=lambda item: -item[1])
-        found["devices"] = {name: round(kwh, 2) for name, kwh in ranked}
-    return found, days
+    return str(texts["assistant.cycles.done"].format(count=count)) if sentence else count
 
 
-def cycle_counts(state: Any, first: date, last: date) -> dict[str, int]:
-    """Nombre de cycles de chaque équipement à cycles du premier au dernier jour compris,
-    d'après le journal des cycles (lu, jamais complété ici) ; sans les équipements à zéro."""
+async def measured_span(state: Any, first: date, last: date) -> "SpanReport | None":
+    """Mesures de la période, par les mêmes calculs que les bilans et les fiches ; ``None`` sans
+    agrégats (HA non connecté)."""
+    from wattslot import house_history  # il lit lui-même le tarif d'ici
+
     if state.aggregator is None:
-        return {}
-    journal = CycleJournal(state.database, state.raw, state.aggregator)
-    home = home_model.load(state.graph)
-    found: dict[str, int] = {}
-    for appliance in cycle_appliances(home, configuration.load(state.graph)):
-        count = len(significant(journal.cycles(appliance, first, last)))
-        if count:
-            found[appliance.name] = count
+        return None
+    house = await house_history.house_of(state)
+    return await anyio.to_thread.run_sync(
+        house_history.span_report, state, house, first, last, datetime.now(UTC)
+    )
+
+
+def measured_values(span: "SpanReport") -> dict[str, Any]:
+    """Énergies mesurées, de la maison puis de chaque équipement, du plus gros au plus petit."""
+    balance = span.balance
+    totals = {
+        "consumption_kwh": balance.consumption_kwh,
+        "production_kwh": balance.production_kwh,
+        "bought_from_grid_kwh": balance.import_kwh,
+        "sold_to_grid_kwh": balance.export_kwh,
+        "battery_charge_kwh": balance.charge_kwh,
+        "battery_discharge_kwh": balance.discharge_kwh,
+    }
+    found: dict[str, Any] = {key: value for key, value in totals.items() if value is not None}
+    devices = {d.name: d.energy_kwh for d in span.devices if d.energy_kwh is not None}
+    if devices:
+        found["devices"] = devices
     return found
 
 
-def _energy_of_period(state: Any, first: date, last: date) -> dict[str, Any]:
+async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, Any]:
     """Énergie mesurée et cycles d'une période : le serveur additionne, le modèle ne calcule
     rien. Une période en cours s'arrête à aujourd'hui."""
     today = today_of(state)
     if first > today:
         return {"error": "invalid_date", "hint": "The period is in the future: see get_forecast."}
     last = min(last, today)
-    measured, days = measured_between(state, first, last)
-    if not measured:
+    span = await measured_span(state, first, last)
+    measured = measured_values(span) if span is not None else {}
+    if span is None or not measured:
         return {
             "error": "no_data",
             "hint": f"No measurement kept for this period; today is {today.isoformat()}.",
@@ -769,18 +777,33 @@ def _energy_of_period(state: Any, first: date, last: date) -> dict[str, Any]:
         ),
         "measured": _energy_texts(measured, lang),
     }
-    total = (last - first).days + 1
-    if len(days) < total:
-        result["incomplete"] = texts["assistant.period_incomplete"].format(
-            days=len(days), total=total
+    if span.balance.cost_eur is not None:
+        result["cost"] = currency.amount(span.balance.cost_eur, lang)
+    if span.balance.hours_missing:
+        result["missing"] = texts["assistant.context.fact.missing"].format(
+            value=span.balance.hours_missing
         )
-    cycles = cycle_counts(state, first, last)
+    total = (last - first).days + 1
+    if span.measured_days < total:
+        result["incomplete"] = texts["assistant.period_incomplete"].format(
+            days=span.measured_days, total=total
+        )
+    names = {d.key: d.name for d in span.devices}
+    cycles: dict[str, Any] = {}
+    for key, tally in span.cycles.items():
+        if key not in names or not tally.days:
+            continue
+        exact = tally.knowledge == "complete" and not tally.at_least
+        cycles[names[key]] = tally.count if exact else cycles_text(tally, lang)
     if cycles:
+        # « terminés, jusqu'à hier » : le cycle du jour n'est pas dans le compte de l'écran.
         result["cycles"] = cycles
+        if span.with_today:
+            result["cycles_until"] = long_date(today - timedelta(days=1), lang)
     return result
 
 
-def get_statistics(state: Any, period: str = "this_month") -> dict[str, Any]:
+async def get_statistics(state: Any, period: str = "this_month") -> dict[str, Any]:
     """Énergie mesurée et cycles d'une semaine ou d'un mois (``period_of``) ; un jour seul est
     accepté aussi, comme une période d'un jour."""
     span = period_of(state, period)
@@ -793,7 +816,7 @@ def get_statistics(state: Any, period: str = "this_month") -> dict[str, Any]:
             "hint": "Use this_week, last_week, this_month, last_month, last_7_days, "
             f"last_30_days, a month name or YYYY-MM; today is {today_of(state).isoformat()}.",
         }
-    return _energy_of_period(state, *span)
+    return await _energy_of_period(state, *span)
 
 
 async def get_energy(state: Any, day: str = "today") -> dict[str, Any]:
@@ -802,7 +825,7 @@ async def get_energy(state: Any, day: str = "today") -> dict[str, Any]:
     nombre de cycles des équipements."""
     span = period_of(state, day)
     if span is not None:
-        return _energy_of_period(state, *span)
+        return await _energy_of_period(state, *span)
     wanted = day_of(state, day)
     if wanted is None:
         return {
@@ -811,7 +834,8 @@ async def get_energy(state: Any, day: str = "today") -> dict[str, Any]:
         }
     if wanted > datetime.now(state.raw.zone).date():
         return {"error": "invalid_date", "hint": "The day is in the future: see get_forecast."}
-    measured = measured_energy(state, wanted)
+    span_of_day = await measured_span(state, wanted, wanted)
+    measured = measured_values(span_of_day) if span_of_day is not None else {}
     view = None
     for kind in ("today", "yesterday"):
         found = await day_view_of(state, kind, language(state))

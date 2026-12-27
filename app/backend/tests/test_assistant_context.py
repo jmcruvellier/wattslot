@@ -20,7 +20,7 @@ from wattslot.main import create_app
 def test_a_balance_gives_only_what_is_known() -> None:
     balance = Balance(hours=20, hours_missing=4, consumption_kwh=12.3, import_kwh=0.0)
 
-    found = context._balance(balance, "fr")
+    found = context.balance_facts(balance, "fr")
 
     # Zéro mesuré est dit ; une énergie inconnue ne l'est pas, ni remplacée par zéro.
     assert found == [
@@ -28,7 +28,7 @@ def test_a_balance_gives_only_what_is_known() -> None:
         "acheté au réseau 0,00\u00a0kWh",
         "4 h sans mesure, absentes de ces totaux",
     ]
-    assert context._balance(Balance(hours=0), "fr") == []
+    assert context.balance_facts(Balance(hours=0), "fr") == []
 
 
 def test_a_cycle_comes_with_what_is_usual() -> None:

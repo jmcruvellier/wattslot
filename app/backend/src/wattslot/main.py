@@ -48,6 +48,7 @@ from wattslot import (
 from wattslot.aggregation import PERIODS, Aggregate, AggregationStatus, Aggregator
 from wattslot.assistant import chat as assistant_chat
 from wattslot.assistant import context as assistant_context
+from wattslot.assistant import facts as assistant_facts
 from wattslot.assistant import home_config as assistant_home_config
 from wattslot.assistant import open_webui
 from wattslot.assistant import prompts as assistant_prompts
@@ -826,6 +827,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except open_webui.OpenWebUIError:
             return []
 
+    async def with_facts(
+        state: Any, message: assistant_chat.ChatMessage
+    ) -> assistant_chat.ChatMessage:
+        """La question, précédée des chiffres de WattSlot qu'elle demande (``facts``)."""
+        found = await assistant_facts.facts(
+            state, message.text, message.history, message.context, message.language
+        )
+        if found is None:
+            return message
+        return message.model_copy(update={"text": f"{found}\n\n{message.text}"})
+
     @app.post("/api/assistant/chat")
     async def post_assistant_chat(
         request: Request, message: assistant_chat.ChatMessage
@@ -834,6 +846,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         modèle d'Open WebUI (agent « open_webui:<modèle> ») ; 503 sans HA connecté (ou sans
         Open WebUI configuré), 502 si l'un ou l'autre refuse ou ne répond pas à temps."""
         agent = message.agent_id or ""
+        message = await with_facts(request.app.state, message)
         if agent.startswith(open_webui.AGENT_PREFIX):
             setting = open_webui.load(request.app.state.database)
             if not setting.ready:
@@ -877,9 +890,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         agent = message.agent_id or ""
         context = (
             await assistant_context.describe(state, message.context, message.language)
-            if message.context is not None
+            if message.context is not None and not message.context_known
             else None
         )
+        question = await with_facts(state, message)
         events: AsyncIterator[dict[str, Any]]
         if agent.startswith(open_webui.AGENT_PREFIX):
             setting = open_webui.load(state.database)
@@ -900,7 +914,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 agent.removeprefix(open_webui.AGENT_PREFIX),
                 f"{system}\n\n{context}" if context else system,
                 message.history,
-                message.text,
+                question.text,
                 tools,
                 call,
             )
@@ -909,7 +923,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(status_code=403, detail="home_assistant_chat_disabled")
             client = connected_client(request)
             try:
-                reply = await assistant_chat.send(client, message, context)
+                reply = await assistant_chat.send(client, question, context)
             except (CommandError, NotConnectedError, TimeoutError) as error:
                 raise HTTPException(status_code=502, detail=str(error)) from error
             events = assistant_chat.whole(reply)

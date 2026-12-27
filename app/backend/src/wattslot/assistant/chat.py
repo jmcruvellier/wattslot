@@ -22,9 +22,11 @@ class ChatMessage(BaseModel):
     agent_id: str | None = None  # aucun : l'agent de l'assistant préféré de HA
     conversation_id: str | None = None
     language: Language = "fr"
-    # Messages précédents, pour Open WebUI qui ne garde pas le fil (HA s'en passe).
+    # Messages précédents : pour Open WebUI, qui ne garde pas le fil, et pour savoir de quoi parle
+    # « Et le mois dernier ? » (``facts``), quel que soit l'agent.
     history: list[HistoryLine] = Field(default=[], max_length=60)
     context: ScreenContext | None = None  # écran regardé, si l'utilisateur ne l'a pas retiré
+    context_known: bool = False  # l'agent a déjà reçu cet écran : ne pas le lui redire
 
 
 class ChatReply(BaseModel):

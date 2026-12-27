@@ -1,0 +1,338 @@
+"""Chiffres joints à une question du volet Assistant : ceux de WattSlot, calculés ici.
+
+Constaté le 27/12/2026 : à « Combien de cycles du chauffe-eau ce mois-ci ? », puis « Et le mois
+dernier ? », un modèle a répondu 12 et 14 alors que l'outil et l'écran donnaient 16 et un mois
+incomplet. Le choix d'un outil, son argument et la lecture de sa réponse dépendent du modèle ; ce
+module n'en dépend pas : il reconnaît l'appareil et la période de la question (à défaut, ceux de
+la conversation, puis de l'écran regardé), lit les mêmes rapports que les écrans
+(``house_history``) et écrit le résultat en toutes lettres devant la question, pour n'importe quel
+fournisseur. Rien de reconnu : rien n'est joint, les outils restent là.
+"""
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+import anyio
+
+from wattslot import currency, house_history
+from wattslot.assistant.context import ScreenContext, balance_facts, flow_facts
+from wattslot.assistant.open_webui import HistoryLine
+from wattslot.assistant.tools import _plain, clock, cycles_text, energy_text, period_of
+from wattslot.assistant.words import WORDS, Words
+from wattslot.home_model import HomeDevice
+from wattslot.languages import Language
+from wattslot.planning.explain import catalog, duration_text
+from wattslot.planning.warning_texts import catalog as date_catalog
+from wattslot.planning.warning_texts import long_date
+
+MOST_DEVICES = 3  # une comparaison ; au-delà, l'outil du bilan
+Span = tuple[date, date]
+
+
+@dataclass(frozen=True)
+class Said:
+    """Ce qu'une phrase dit explicitement."""
+
+    devices: tuple[str, ...] = ()  # clés
+    span: Span | None = None
+    topics: frozenset[str] = frozenset()  # cycles, energy, cost, duration
+    now: bool = False
+    house: bool = False  # « la maison », « au total » : aucun appareil
+    other: bool = False  # à venir, pourquoi, à quelle heure : l'affaire des outils
+    follows: bool = False  # « Et … », « ces cycles » : suite de ce qui précède
+
+
+@dataclass(frozen=True)
+class Asked:
+    devices: tuple[str, ...] = ()
+    span: Span | None = None
+    topics: frozenset[str] = field(default_factory=frozenset)
+    now: bool = False
+
+
+def _has(pattern: str, text: str) -> bool:
+    return re.search(rf"\b(?:{pattern})\b", text) is not None
+
+
+def _named(text: str, devices: Sequence[HomeDevice], words: Words) -> tuple[str, ...]:
+    """Appareils nommés : par leur nom d'abord, le plus long gagne (« Sèche-linge salle de bain »
+    avant « Sèche-linge ») ; sinon par leur type, s'il n'y en a qu'un."""
+    rest = text
+    found: list[tuple[int, str]] = []
+    for device in sorted(devices, key=lambda d: -len(d.name)):
+        name = _plain(device.name)
+        match = re.search(rf"\b{re.escape(name)}s?\b", rest) if name else None
+        if match:
+            found.append((match.start(), device.key))
+            blank = " " * (match.end() - match.start())
+            rest = f"{rest[: match.start()]}{blank}{rest[match.end() :]}"
+    for kind, pattern in words.kinds.items():
+        same = [d.key for d in devices if d.kind == kind]
+        match = re.search(rf"\b(?:{pattern})\b", rest)
+        if match and len(same) == 1 and same[0] not in {key for _, key in found}:
+            found.append((match.start(), same[0]))
+    return tuple(key for _, key in sorted(found))
+
+
+def _date(text: str, today: date, lang: Language) -> Span | None:
+    """Jour ou mois écrit dans la phrase (« 3 octobre », « octobre 2026 », 2026-10-03) ; sans
+    année, le dernier passé ou en cours."""
+    if match := re.search(r"\b(\d{4})-(\d{2})(?:-(\d{2}))?\b", text):
+        try:
+            day = date(int(match[1]), int(match[2]), int(match[3] or 1))
+        except ValueError:
+            return None
+        return (day, day) if match[3] else (day, house_history.month_end(day))
+    names: dict[str, str] = date_catalog(lang)["date"]
+    for month in range(1, 13):
+        name = re.escape(_plain(names[f"mois_{month}"]))
+        # « may » et « march » sont aussi des mots anglais.
+        before = r"(?:in|last|of|during|since) " if lang == "en" and month in (3, 5) else ""
+        number = r"(\d{1,2})(?:er|st|nd|rd|th|º|°|\.)?(?: (?:de|of))? "
+        year = r"(?:,?(?: de[l]?)? (\d{4}))?"
+        match = re.search(rf"\b{number}{name}\b{year}", text)
+        if match is None and lang == "en":
+            match = re.search(rf"\b{name} (\d{{1,2}})(?:st|nd|rd|th)?\b(?!\d){year}", text)
+        if match:
+            years = [int(match[2])] if match[2] else [today.year, today.year - 1]
+            for one in years:
+                try:
+                    day = date(one, month, int(match[1]))
+                except ValueError:
+                    continue
+                if day <= today or match[2]:
+                    return day, day
+            return None
+        match = re.search(rf"\b{before}{name}\b{year}", text)
+        if match:
+            one = int(match[1]) if match[1] else today.year - (month > today.month)
+            first = date(one, month, 1)
+            return first, house_history.month_end(first)
+    return None
+
+
+def _span(state: Any, text: str, today: date, lang: Language) -> Span | None:
+    for period, pattern in WORDS[lang].periods.items():
+        if not _has(pattern, text):
+            continue
+        if period == "today":
+            return today, today
+        if period == "yesterday":
+            return today - timedelta(days=1), today - timedelta(days=1)
+        if period == "before_yesterday":
+            return today - timedelta(days=2), today - timedelta(days=2)
+        if period == "this_year":
+            return today.replace(month=1, day=1), today
+        if period == "last_year":
+            return date(today.year - 1, 1, 1), date(today.year - 1, 12, 31)
+        return period_of(state, period)
+    return _date(text, today, lang)
+
+
+def said(state: Any, text: str, devices: Sequence[HomeDevice], today: date, lang: Language) -> Said:
+    # « 2026-10-03 » perdrait ses tirets avec le reste : les dates se lisent à part.
+    plain = _plain(text.replace("\u2019", "'"))
+    words = WORDS[lang]
+    iso = re.search(r"\b\d{4}-\d{2}(?:-\d{2})?\b", text)
+    return Said(
+        devices=_named(plain, devices, words),
+        span=_date(iso[0], today, lang) if iso else _span(state, plain, today, lang),
+        topics=frozenset(name for name, pattern in words.topics.items() if _has(pattern, plain)),
+        now=_has(words.now, plain),
+        house=_has(words.house, plain),
+        other=_has(words.other, plain),
+        follows=re.match(rf"(?:{words.follows})\b", plain) is not None or _has(words.these, plain),
+    )
+
+
+def asked(
+    state: Any,
+    text: str,
+    history: Sequence[HistoryLine],
+    screen: ScreenContext | None,
+    devices: Sequence[HomeDevice],
+    today: date,
+    lang: Language,
+) -> Asked | None:
+    """Ce sur quoi porte la question ; ``None`` : rien que ce module sache chiffrer."""
+    own = said(state, text, devices, today, lang)
+    if own.other:
+        return None
+    if own.now and own.span is None and not own.topics - {"energy"}:
+        return Asked(now=True)
+    before = [
+        said(state, line.content, devices, today, lang)
+        for line in reversed(history)
+        if line.role == "user"
+    ][:6]
+    topics = own.topics
+    if not topics and (own.follows or own.span or own.devices):
+        # « Et le mois dernier ? », « Et le sèche-linge ? » : même question qu'avant, pas celle
+        # d'il y a trois sujets.
+        topics = before[0].topics if before and not before[0].other else frozenset()
+        if not topics and before and before[0].follows:
+            topics = next((b.topics for b in before if b.topics), frozenset())
+    if not topics:
+        return None
+    keys = {device.key for device in devices}
+    seen = (screen.device,) if screen is not None and screen.device in keys else ()
+    talked = next((b.devices for b in before if b.devices or b.house), ())
+    found = own.devices
+    spoken = False
+    if not found and not own.house:
+        spoken = bool(talked) and (own.follows or not own.topics or not seen)
+        found = talked if spoken else tuple(k for k in seen if k is not None)
+    shown = _shown(screen, today)
+    earlier = next((b.span for b in before if b.span), None)
+    span = own.span
+    if span is None:
+        first, second = (earlier, shown) if spoken or own.follows else (shown, earlier)
+        span = first or second or (today.replace(day=1), today)
+    return Asked(devices=found[:MOST_DEVICES], span=span, topics=topics)
+
+
+def _shown(screen: ScreenContext | None, today: date) -> Span | None:
+    if screen is None or screen.day is None:
+        return None
+    if screen.screen == "period":
+        if screen.period == "year":
+            first = screen.day.replace(month=1, day=1)
+            return first, first.replace(month=12, day=31)
+        first = screen.day.replace(day=1)
+        return first, house_history.month_end(first)
+    return (screen.day, screen.day) if screen.day <= today else None
+
+
+def _today_cycles(view: Any, name: str, lang: Language) -> str | None:
+    """Aujourd'hui à part : la journée n'est pas finie, le compte de la période s'arrête à
+    hier."""
+    if view is None:
+        return None
+    statuses = [s for s in view.timeline.statuses if (s.appliance or s.device) == name]
+    bars = sum(
+        len([b for b in row.actual if b.energy_kwh >= house_history.SHOWN_KWH])
+        for row in view.timeline.rows
+        if row.device == name and row.kind == "cycle"
+    )
+    running = sum(s.running for s in statuses)
+    planned = sum(s.status == "planned" for s in statuses)
+    return str(catalog(lang)["assistant.facts.today_cycles"]).format(
+        done=max(0, bars - running), running=running, planned=planned
+    )
+
+
+def _device(
+    span: house_history.SpanReport,
+    energy: house_history.DeviceEnergy,
+    topics: frozenset[str],
+    lang: Language,
+    view: Any,
+) -> list[str]:
+    texts = catalog(lang)
+    found: list[str] = []
+    cyclic = energy.key in span.cycles
+    if cyclic:
+        tally = span.cycles[energy.key]
+        if tally.days:
+            found.append(cycles_text(tally, lang, sentence=True))
+        if span.with_today and (now := _today_cycles(view, energy.name, lang)):
+            found.append(now)
+        mean = span.means.get(energy.key)
+        if mean is not None and topics & {"duration", "cycles"}:
+            found.append(
+                texts["assistant.facts.mean"].format(
+                    duration=duration_text(mean.minutes, lang),
+                    energy=energy_text(mean.kwh, lang),
+                    count=mean.count,
+                )
+            )
+        elif "duration" in topics:
+            found.append(texts["assistant.facts.mean_unknown"])
+    if energy.energy_kwh is None:
+        found.append(texts["assistant.facts.energy_unknown"])
+        return found
+    found.append(texts["assistant.facts.energy"].format(value=energy_text(energy.energy_kwh, lang)))
+    if energy.cost_eur is not None:
+        cost = currency.amount(energy.cost_eur, lang)
+        found.append(texts["assistant.facts.cost"].format(value=cost))
+    elif energy.priced_cost_eur is not None and energy.priced_kwh is not None:
+        found.append(
+            texts["assistant.facts.cost_partial"].format(
+                value=currency.amount(energy.priced_cost_eur, lang),
+                energy=energy_text(energy.priced_kwh, lang),
+            )
+        )
+    else:
+        found.append(texts["assistant.facts.cost_unknown"])
+    return found
+
+
+def period_text(span: house_history.SpanReport, zone: Any, lang: Language) -> str:
+    texts = catalog(lang)
+    if span.first == span.last:
+        text = long_date(span.first, lang)
+    else:
+        text = texts["assistant.period"].format(
+            first=long_date(span.first, lang), last=long_date(span.last, lang)
+        )
+    if span.with_today and span.until is not None:
+        local = span.until.astimezone(zone)
+        text += texts["assistant.facts.until"].format(time=clock(local.hour + local.minute / 60))
+    return str(text)
+
+
+async def facts(
+    state: Any,
+    text: str,
+    history: Sequence[HistoryLine],
+    screen: ScreenContext | None,
+    lang: Language,
+) -> str | None:
+    """Texte joint à la question ; ``None`` si elle n'appelle aucun de ces chiffres."""
+    from wattslot.views.routes import day_view_of
+
+    if state.aggregator is None:
+        return None
+    house = await house_history.house_of(state)
+    now = datetime.now(UTC)
+    today = now.astimezone(house.zone).date()
+    wanted = asked(state, text, history, screen, house.home.devices, today, lang)
+    if wanted is None:
+        return None
+    texts = catalog(lang)
+    if wanted.now:
+        flows = await flow_facts(state, lang)
+        return f"{flows} {texts['assistant.facts.rule']}" if flows else None
+    assert wanted.span is not None
+    first, last = wanted.span
+    if first > today:
+        return None
+    span = await anyio.to_thread.run_sync(
+        house_history.span_report, state, house, first, min(last, today), now
+    )
+    period = period_text(span, house.zone, lang)
+    view = await day_view_of(state, "today", lang) if span.with_today else None
+    parts: list[tuple[str, list[str]]] = []
+    known = {energy.key: energy for energy in span.devices}
+    if wanted.devices:
+        for key in wanted.devices:
+            if key in known:
+                energy = known[key]
+                parts.append((energy.name, _device(span, energy, wanted.topics, lang, view)))
+    elif wanted.topics & {"cycles", "duration"}:
+        parts = [
+            (energy.name, _device(span, energy, wanted.topics, lang, view))
+            for energy in span.devices
+            if energy.key in span.cycles
+        ]
+    if not wanted.devices and wanted.topics & {"energy", "cost"}:
+        found = balance_facts(span.balance, lang)
+        parts.insert(0, (texts["assistant.facts.house"], found or [texts["assistant.facts.none"]]))
+    if not parts:
+        return None
+    lines = [texts["assistant.facts.head"].format(period=period)]
+    lines += [f"{name} : {' ; '.join(values)}." for name, values in parts]
+    return " ".join([*lines, texts["assistant.facts.rule"]])

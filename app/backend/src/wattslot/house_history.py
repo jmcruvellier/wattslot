@@ -1342,6 +1342,81 @@ def _cached(state: Any, key: tuple[Any, ...], build: Any) -> Any:
     return cache[key][1]
 
 
+@dataclass(frozen=True)
+class MeanCycle:
+    """Cycle moyen d'une période, sur ceux mesurés au quart d'heure ou mieux."""
+
+    count: int
+    minutes: int
+    kwh: float
+
+
+@dataclass(frozen=True)
+class SpanReport:
+    """Mesures du premier au dernier jour compris, pour l'assistant : les mêmes totaux que le
+    bilan du jour, du mois ou de l'année quand la période est la leur."""
+
+    first: date
+    last: date
+    with_today: bool
+    until: datetime | None  # fin des heures comptées, si aujourd'hui est dans la période
+    measured_days: int
+    balance: Balance
+    devices: list[DeviceEnergy]
+    cycles: dict[str, cycle_history.Tally]  # équipements à cycles, inconnus compris
+    means: dict[str, MeanCycle]
+
+
+def span_report(state: Any, house: House, first: date, last: date, now: datetime) -> SpanReport:
+    """``last`` : au plus aujourd'hui. Gardé quelques minutes, comme les bilans."""
+    today = now.astimezone(house.zone).date()
+    done = state.aggregator.status().complete_until.get(HOUR)
+
+    def build() -> SpanReport:
+        since = first_month(state)
+        begin = max(first, since) if since is not None else first
+        start, end = day_bounds(begin, max(last, begin), house.zone)
+        # Un jour seul se lit comme son bilan : la batterie part de ce qu'elle a reçu avant.
+        early = start - WARM_UP if first == last else start
+        flows = house.flows(early, end) if begin <= last else []
+        until = None
+        if last == today:
+            until = max(start, measured_end(state, flows, now) or start)
+        flows = [f for f in flows if f.start >= start and (until is None or f.start < until)]
+        if begin == since:
+            known = next((i for i, f in enumerate(flows) if f.consumption is not None), 0)
+            flows = flows[known:]
+        measured = device_hours(house, start, until or end) if begin <= last else {}
+        days = {f.start.date() for f in flows if f.consumption is not None}
+        days |= {m.astimezone(house.zone).date() for hours in measured.values() for m in hours}
+        logs = {k: g for k in cycle_logs(state, house) if (g := _log_of(state, house, k))}
+        means = {}
+        for key, log in logs.items():
+            exact = [c for c in log.between(first, last, house.zone) if not c.hourly]
+            if exact:
+                means[key] = MeanCycle(
+                    len(exact),
+                    round(sum(c.minutes for c in exact) / len(exact)),
+                    _round(sum(c.energy_kwh for c in exact) / len(exact)),
+                )
+        return SpanReport(
+            first=first,
+            last=last,
+            with_today=last == today,
+            until=until,
+            measured_days=len(days),
+            balance=balance(flows, house),
+            devices=device_energies(house, flows, measured, _counts(state, house, first, last)),
+            cycles={k: g.tally(first, last, today, house.zone) for k, g in logs.items()},
+            means=means,
+        )
+
+    setup = house.saved.model_dump_json()
+    key = ("span", first, last, today, done, setup, len(house.home.devices))
+    found: SpanReport = _cached(state, key, build)
+    return found
+
+
 @router.get("/api/history/period/{period}")
 async def period_route(
     request: Request, period: Literal["month", "year"], start: date
