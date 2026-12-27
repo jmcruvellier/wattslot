@@ -69,7 +69,7 @@ html[data-design="next"][data-theme="ivory"] {
   --nx-house-icon: #486353;
   --nx-big-sun: #96600a; /* 4,5:1 au moins : ces valeurs sont petites sur un téléphone */
   --nx-big-battery: #2f7a59;
-  --nx-big-grid: #4b6fc4;
+  --nx-big-grid: #4668bd;
   --nx-stack-solar: #c89844;
   --nx-stack-battery: #70a58f;
   --nx-stack-low: #a5adbf;
@@ -2494,6 +2494,10 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-day-energy .nx-facts dd {
   white-space: nowrap;
+}
+
+.nx-day-energy .nx-facts dd small {
+  white-space: normal;
 }
 
 .nx-key-planned i {
