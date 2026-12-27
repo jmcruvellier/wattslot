@@ -16,19 +16,23 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import anyio
+from pydantic import BaseModel
 
 from wattslot import currency, house_history
 from wattslot.assistant.context import ScreenContext, balance_facts, flow_facts
 from wattslot.assistant.open_webui import HistoryLine
 from wattslot.assistant.tools import _plain, clock, cycles_text, energy_text, period_of
 from wattslot.assistant.words import WORDS, Words
+from wattslot.detection import DeviceKind
 from wattslot.home_model import HomeDevice
 from wattslot.languages import Language
 from wattslot.planning.explain import catalog, duration_text
 from wattslot.planning.warning_texts import catalog as date_catalog
 from wattslot.planning.warning_texts import long_date
 
-MOST_DEVICES = 3  # une comparaison ; au-delà, l'outil du bilan
+MOST_DEVICES = 3  # nommés dans une question
+INSTALLATION = (DeviceKind.GRID, DeviceKind.SOLAR, DeviceKind.BATTERY)
+MOST_COMPARED = 6  # « quel appareil a le plus consommé ? » : les plus gros
 Span = tuple[date, date]
 
 
@@ -42,6 +46,7 @@ class Said:
     now: bool = False
     house: bool = False  # « la maison », « au total » : aucun appareil
     other: bool = False  # à venir, pourquoi, à quelle heure : l'affaire des outils
+    which: bool = False  # tous les appareils, à comparer
     follows: bool = False  # « Et … », « ces cycles » : suite de ce qui précède
 
 
@@ -51,6 +56,26 @@ class Asked:
     span: Span | None = None
     topics: frozenset[str] = field(default_factory=frozenset)
     now: bool = False
+    which: bool = False
+
+
+class About(BaseModel):
+    """Ce sur quoi portait la question, pour les suites que la page propose : rien que des
+    questions auxquelles WattSlot a de quoi répondre."""
+
+    devices: list[str] = []
+    topics: list[str] = []
+    now: bool = False
+    current: bool = False  # la période comprend aujourd'hui
+    earlier: bool = False  # des mesures existent avant cette période
+    cycles: bool = False  # au moins un cycle connu
+    priced: bool = False  # un coût est connu
+
+
+@dataclass(frozen=True)
+class Found:
+    text: str
+    about: About
 
 
 def _has(pattern: str, text: str) -> bool:
@@ -144,6 +169,7 @@ def said(state: Any, text: str, devices: Sequence[HomeDevice], today: date, lang
         now=_has(words.now, plain),
         house=_has(words.house, plain),
         other=_has(words.other, plain),
+        which=_has(words.which, plain),
         follows=re.match(rf"(?:{words.follows})\b", plain) is not None or _has(words.these, plain),
     )
 
@@ -158,6 +184,8 @@ def asked(
     lang: Language,
 ) -> Asked | None:
     """Ce sur quoi porte la question ; ``None`` : rien que ce module sache chiffrer."""
+    # Le réseau, les panneaux et la batterie se lisent dans le bilan de la maison.
+    devices = [device for device in devices if device.kind not in INSTALLATION]
     own = said(state, text, devices, today, lang)
     if own.other:
         return None
@@ -182,7 +210,7 @@ def asked(
     talked = next((b.devices for b in before if b.devices or b.house), ())
     found = own.devices
     spoken = False
-    if not found and not own.house:
+    if not found and not own.house and not own.which:
         spoken = bool(talked) and (own.follows or not own.topics or not seen)
         found = talked if spoken else tuple(k for k in seen if k is not None)
     shown = _shown(screen, today)
@@ -191,7 +219,7 @@ def asked(
     if span is None:
         first, second = (earlier, shown) if spoken or own.follows else (shown, earlier)
         span = first or second or (today.replace(day=1), today)
-    return Asked(devices=found[:MOST_DEVICES], span=span, topics=topics)
+    return Asked(devices=found[:MOST_DEVICES], span=span, topics=topics, which=own.which)
 
 
 def _shown(screen: ScreenContext | None, today: date) -> Span | None:
@@ -290,7 +318,7 @@ async def facts(
     history: Sequence[HistoryLine],
     screen: ScreenContext | None,
     lang: Language,
-) -> str | None:
+) -> Found | None:
     """Texte joint à la question ; ``None`` si elle n'appelle aucun de ces chiffres."""
     from wattslot.views.routes import day_view_of
 
@@ -305,7 +333,9 @@ async def facts(
     texts = catalog(lang)
     if wanted.now:
         flows = await flow_facts(state, lang)
-        return f"{flows} {texts['assistant.facts.rule']}" if flows else None
+        if not flows:
+            return None
+        return Found(f"{flows} {texts['assistant.facts.rule']}", About(now=True, current=True))
     assert wanted.span is not None
     first, last = wanted.span
     if first > today:
@@ -322,6 +352,11 @@ async def facts(
             if key in known:
                 energy = known[key]
                 parts.append((energy.name, _device(span, energy, wanted.topics, lang, view)))
+    elif wanted.which and wanted.topics & {"energy", "cost"}:
+        parts = [
+            (energy.name, _device(span, energy, wanted.topics - {"duration"}, lang, view))
+            for energy in span.devices[:MOST_COMPARED]
+        ]
     elif wanted.topics & {"cycles", "duration"}:
         parts = [
             (energy.name, _device(span, energy, wanted.topics, lang, view))
@@ -335,4 +370,18 @@ async def facts(
         return None
     lines = [texts["assistant.facts.head"].format(period=period)]
     lines += [f"{name} : {' ; '.join(values)}." for name, values in parts]
-    return " ".join([*lines, texts["assistant.facts.rule"]])
+    since = house_history.first_month(state)
+    shown = [known[key] for key in wanted.devices if key in known]
+    about = About(
+        devices=[energy.key for energy in shown],
+        topics=sorted(wanted.topics),
+        current=span.with_today,
+        earlier=since is not None and since < first.replace(day=1),
+        cycles=any(span.cycles[e.key].count for e in shown if e.key in span.cycles),
+        priced=(
+            any(e.priced_cost_eur is not None for e in shown)
+            if shown
+            else span.balance.cost_eur is not None
+        ),
+    )
+    return Found(" ".join([*lines, texts["assistant.facts.rule"]]), about)

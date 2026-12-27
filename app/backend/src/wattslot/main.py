@@ -829,14 +829,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     async def with_facts(
         state: Any, message: assistant_chat.ChatMessage
-    ) -> assistant_chat.ChatMessage:
-        """La question, précédée des chiffres de WattSlot qu'elle demande (``facts``)."""
+    ) -> tuple[assistant_chat.ChatMessage, assistant_facts.About | None]:
+        """La question, précédée des chiffres de WattSlot qu'elle demande (``facts``), et ce sur
+        quoi elle porte."""
         found = await assistant_facts.facts(
             state, message.text, message.history, message.context, message.language
         )
         if found is None:
-            return message
-        return message.model_copy(update={"text": f"{found}\n\n{message.text}"})
+            return message, None
+        text = f"{found.text}\n\n{message.text}"
+        return message.model_copy(update={"text": text}), found.about
 
     @app.post("/api/assistant/chat")
     async def post_assistant_chat(
@@ -846,7 +848,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         modèle d'Open WebUI (agent « open_webui:<modèle> ») ; 503 sans HA connecté (ou sans
         Open WebUI configuré), 502 si l'un ou l'autre refuse ou ne répond pas à temps."""
         agent = message.agent_id or ""
-        message = await with_facts(request.app.state, message)
+        message, _ = await with_facts(request.app.state, message)
         if agent.startswith(open_webui.AGENT_PREFIX):
             setting = open_webui.load(request.app.state.database)
             if not setting.ready:
@@ -893,7 +895,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if message.context is not None and not message.context_known
             else None
         )
-        question = await with_facts(state, message)
+        question, about = await with_facts(state, message)
         events: AsyncIterator[dict[str, Any]]
         if agent.startswith(open_webui.AGENT_PREFIX):
             setting = open_webui.load(state.database)
@@ -928,7 +930,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(status_code=502, detail=str(error)) from error
             events = assistant_chat.whole(reply)
         return StreamingResponse(
-            assistant_chat.lines(events),
+            assistant_chat.lines(events, about),
             media_type="application/x-ndjson",
             # « no-transform », et l'en-tête de nginx : un intermédiaire ne retient pas la réponse.
             headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},

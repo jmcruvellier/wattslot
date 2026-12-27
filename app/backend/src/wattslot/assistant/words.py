@@ -15,10 +15,11 @@ class Words:
     topics: dict[str, str]
     kinds: dict[Kind, str]
     now: str
-    house: str
+    house: str  # la maison et son installation : pas un appareil
     other: str  # futur, cause, heure, ordre : pas un chiffre du passé
     follows: str  # début d'une suite
     these: str  # renvoi à ce qui vient d'être dit
+    which: str  # « quel appareil », « le plus » : tous les appareils, à comparer
 
 
 WORDS: dict[Language, Words] = {
@@ -50,11 +51,13 @@ WORDS: dict[Language, Words] = {
             Kind.POOL_PUMP: r"piscine|filtration|pompe de piscine",
         },
         now=r"en ce moment|maintenant|actuel\w*|a l'instant|la tout de suite",
-        house=r"maison|au total|en tout|foyer",
+        house=r"maison|au total|en tout|foyer|reseau|panneaux|solaire|batterie|achet\w*|produ\w+"
+        r"|electricite|facture",
         other=r"demain|prochain\w*|pourquoi|quand|a quelle heure|prevu\w*|prevision\w*"
         r"|programm\w*|vais|va|vont|sera|seront",
         follows=r"et|mais|alors|ok|d'accord",
-        these=r"ces cycles|ce cycle|cet appareil|celui ci|lui",
+        these=r"ces cycles|ce cycle|cet appareil|celui ci|lui|sa|son|ses",
+        which=r"quels? appareils?|chaque appareil|par appareil",
     ),
     "en": Words(
         periods={
@@ -84,10 +87,12 @@ WORDS: dict[Language, Words] = {
             Kind.POOL_PUMP: r"pool(?: pump)?",
         },
         now=r"now|right now|currently|at the moment",
-        house=r"house|home|overall|in total|household",
+        house=r"house|home|overall|in total|household|grid|panels?|solar|battery|bought|buy"
+        r"|produc\w*|electricity|bill",
         other=r"tomorrow|next|why|when|what time|planned|plan|forecast|will|schedul\w*",
         follows=r"and|but|what about|how about|ok|so",
-        these=r"these cycles|those cycles|this cycle|this appliance|it",
+        these=r"these cycles|those cycles|this cycle|this appliance|it|its",
+        which=r"which appliances?|each appliance|per appliance",
     ),
     "de": Words(
         periods={
@@ -110,18 +115,20 @@ WORDS: dict[Language, Words] = {
             "duration": r"wie lange|dauer\w*|gedauert",
         },
         kinds={
-            Kind.WATER_HEATER: r"warmwasserbereiter|warmwasserspeicher|boiler",
+            Kind.WATER_HEATER: r"(?:warmwasserbereiter|warmwasserspeicher|boiler)s?",
             Kind.WASHING_MACHINE: r"waschmaschine",
-            Kind.DRYER: r"trockner|waschetrockner",
-            Kind.DISHWASHER: r"geschirrspuler|spulmaschine",
+            Kind.DRYER: r"(?:trockner|waschetrockner)s?",
+            Kind.DISHWASHER: r"geschirrspulers?|spulmaschine",
             Kind.POOL_PUMP: r"pool(?:pumpe)?",
         },
         now=r"jetzt|gerade|aktuell\w*|im moment|momentan",
-        house=r"haus|haushalt|insgesamt",
+        house=r"haus|haushalt|insgesamt|netz|module|solar\w*|batterie|gekauft|\w*erzeug\w*|strom"
+        r"|rechnung",
         other=r"morgen|ubermorgen|nachste\w*|warum|wieso|wann|um wie viel uhr|geplant\w*"
         r"|prognose|wird|werden",
         follows=r"und|aber|ok|also",
-        these=r"diese zyklen|dieser zyklus|dieses gerat",
+        these=r"diese zyklen|dieser zyklus|dieses gerat|sein\w*|ihr\w*",
+        which=r"welche[sr]? gerate?|jedes gerat|pro gerat",
     ),
     "es": Words(
         periods={
@@ -151,12 +158,14 @@ WORDS: dict[Language, Words] = {
             Kind.POOL_PUMP: r"piscina|bomba de piscina",
         },
         now=r"ahora(?: mismo)?|en este momento|actual\w*",
-        house=r"casa|en total|hogar",
+        house=r"casa|en total|hogar|red|paneles|solar|bateria|compr\w*|produ\w+|electricidad"
+        r"|factura",
         # « mañana » seul est demain ; « esta mañana » est une période, lue avant.
         other=r"(?<!esta )manana|proxim\w*|por que|cuando|a que hora|previst\w*|prevision"
         r"|programad\w*|sera|seran|va a",
         follows=r"y|pero|entonces|ok",
-        these=r"estos ciclos|esos ciclos|este ciclo|este aparato",
+        these=r"estos ciclos|esos ciclos|este ciclo|este aparato|sus?",
+        which=r"que aparatos?|cada aparato|por aparato",
     ),
     "it": Words(
         periods={
@@ -186,11 +195,13 @@ WORDS: dict[Language, Words] = {
             Kind.POOL_PUMP: r"piscina|pompa della piscina",
         },
         now=r"adesso|ora|in questo momento|attual\w*",
-        house=r"casa|in totale|abitazione",
+        house=r"casa|in totale|abitazione|rete|pannelli|solare|batteria|compr\w*|acquist\w*"
+        r"|prod\w+|elettricita|bolletta",
         other=r"domani|prossim\w*|perche|quando|a che ora|previst\w*|previsione"
         r"|programmat\w*|sara|saranno",
         follows=r"e|ma|allora|ok",
-        these=r"questi cicli|quei cicli|questo ciclo|questo apparecchio",
+        these=r"questi cicli|quei cicli|questo ciclo|questo apparecchio|suoi?|sua|sue",
+        which=r"qual[ei] apparecchio?|ogni apparecchio|per apparecchio",
     ),
     "nl": Words(
         periods={
@@ -220,10 +231,12 @@ WORDS: dict[Language, Words] = {
             Kind.POOL_PUMP: r"zwembad(?:pomp)?",
         },
         now=r"nu|op dit moment|momenteel|huidige?",
-        house=r"huis|woning|in totaal|huishouden",
+        house=r"huis|woning|in totaal|huishouden|net|panelen|zonne\w*|batterij|gekocht"
+        r"|\w*opgewekt?|stroom|rekening",
         other=r"morgen|overmorgen|volgende?|waarom|wanneer|hoe laat|gepland\w*"
         r"|verwacht\w*|voorspelling|zal|zullen",
         follows=r"en|maar|ok|dus",
-        these=r"deze cycli|die cycli|deze cyclus|dit apparaat",
+        these=r"deze cycli|die cycli|deze cyclus|dit apparaat|zijn",
+        which=r"welke? (?:apparaat|apparaten)|elk apparaat|per apparaat",
     ),
 }

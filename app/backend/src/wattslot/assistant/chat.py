@@ -66,9 +66,14 @@ async def whole(reply: ChatReply) -> AsyncIterator[dict[str, Any]]:
     yield {"type": "done", "conversation_id": reply.conversation_id, "error": reply.error}
 
 
-async def lines(events: AsyncIterator[dict[str, Any]]) -> AsyncIterator[str]:
-    """Une ligne JSON par événement ; la dernière dit la fin, ou l'erreur d'Open WebUI."""
+async def lines(
+    events: AsyncIterator[dict[str, Any]], about: BaseModel | None = None
+) -> AsyncIterator[str]:
+    """Une ligne JSON par événement ; la dernière dit la fin, ou l'erreur d'Open WebUI.
+    ``about`` : ce sur quoi porte la question, dit en premier quand il est connu."""
     ended = False
+    if about is not None:
+        yield json.dumps({"type": "about", **about.model_dump()}) + "\n"
     try:
         async for event in events:
             ended = event["type"] == "done"

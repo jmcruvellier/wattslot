@@ -131,7 +131,8 @@ def api(tmp_path: Path) -> Iterator[TestClient]:
 
 def _facts(state: Any, text: str, *before: str, screen: ScreenContext | None = None) -> str:
     lines = [HistoryLine(role="user", content=line) for line in before]
-    return asyncio.run(facts(state, text, lines, screen, "fr")) or ""
+    found = asyncio.run(facts(state, text, lines, screen, "fr"))
+    return found.text if found else ""
 
 
 def test_the_month_asked_after_another_keeps_the_appliance_and_says_what_is_missing(
@@ -181,6 +182,11 @@ def test_a_day_gives_the_figures_of_its_report(state: Any) -> None:
     assert tool["measured"]["bought_from_grid_kwh"] == (
         f"{report.balance.import_kwh:.2f}\u00a0kWh".replace(".", ",")
     )
+
+
+def test_which_appliance_used_the_most(state: Any) -> None:
+    text = _facts(state, "Quel appareil a consommé le plus le mois dernier ?")
+    assert "Ballon cellier : " in text and "la maison : " in text
 
 
 def test_an_unknown_month_is_not_zero(state: Any) -> None:
@@ -248,6 +254,14 @@ def test_the_screen_gives_what_the_question_leaves_out() -> None:
     assert found and found.devices == ("heater",) and found.span == (date(2026, 12, 26),) * 2
     found = ask("Combien a consommé le chauffe-eau ?", screen=october)
     assert found and found.span == whole_october
+    # Les suites que la page propose se comprennent aussi.
+    for text in (
+        "Quelle est la durée moyenne d'un cycle ?",
+        "Combien ces cycles m'ont-ils coûté ?",
+        "Quelle est sa consommation ?",
+    ):
+        found = ask(text, "Combien de cycles du chauffe-eau en octobre ?")
+        assert found and (found.devices, found.span) == (("heater",), whole_october), text
     # « La maison » n'est pas l'appareil d'avant.
     found = ask("Et la maison, combien a-t-elle consommé ?", "Cycles du chauffe-eau hier ?")
     assert found and found.devices == ()
@@ -311,8 +325,57 @@ def test_the_question_leaves_with_its_figures_for_any_provider(
     for agent in ("conversation.x", "open_webui:x"):
         answer = api.post("/api/assistant/chat/stream", json={**body, "agent_id": agent})
         assert answer.status_code == 200
+        first = json.loads(answer.text.splitlines()[0])
+        assert first["type"] == "about" and first["devices"] == ["heater"] and first["cycles"]
     (home, context), (webui, system) = sent
     assert home == webui and context is None and system is not None
     assert home.startswith("Chiffres de WattSlot") and home.endswith("\n\nEt le mois dernier ?")
     api.post("/api/assistant/chat/stream", json={**body, "text": "Bonjour", "history": []})
     assert sent[-1][0] == "Bonjour"
+
+
+CATALOGS = Path(__file__).parents[2] / "frontend" / "src" / "i18n" / "catalogs"
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_the_questions_the_page_offers_are_understood(lang: Any) -> None:
+    """Une question proposée ou complétée par la page reçoit ses chiffres dans sa langue."""
+    texts = json.loads((CATALOGS / f"{lang}.json").read_text(encoding="utf-8"))["next"]["ask"]
+    real = datetime.now(PARIS).date()  # ``period_of`` lit l'horloge
+    spans = {
+        "this_month": (real.replace(day=1), real),
+        "last_month": _month(1),
+        "this_week": (real - timedelta(days=real.weekday()), real),
+        "yesterday": (real - timedelta(days=1),) * 2,
+    }
+
+    def ask(text: str, *before: str) -> Asked | None:
+        lines = [HistoryLine(role="user", content=line) for line in before]
+        return asked(CLOCK, text, lines, None, DEVICES, real, lang)
+
+    topics = {"cycles": "cycles", "duration": "duration", "energy": "energy", "cost": "cost"}
+    for when, period in texts["when"].items():
+        for name, topic in topics.items():
+            text = texts["complete"][name].format(of=texts["of"]["Dryer"], period=period)
+            found = ask(text)
+            assert found and found.devices == ("dryer",) and found.span == spans[when], text
+            assert topic in found.topics, text
+        for name in ("house_energy", "house_cost", "bought", "solar", "which"):
+            text = texts["complete"][name].format(period=period)
+            found = ask(text)
+            assert found and not found.devices and found.span == spans[when], text
+            assert found.which is (name == "which"), text
+    assert ask(texts["complete"]["now"]) == Asked(now=True)
+    for name in ("tomorrow", "weather", "battery"):
+        assert ask(texts["complete"][name]) is None, name
+
+    yesterday = texts["when"]["yesterday"]
+    first = texts["complete"]["cycles"].format(of=texts["of"]["Dryer"], period=yesterday)
+    for name in ("duration", "cycles", "cycles_cost", "device_cost", "device_energy", "last_month"):
+        found = ask(texts["next"][name], first)
+        assert found and found.devices == ("dryer",), texts["next"][name]
+        assert found.span == spans["last_month" if name == "last_month" else "yesterday"], name
+    for name in ("house_cost", "house_energy", "which"):
+        house = texts["complete"]["house_energy"].format(period=yesterday)
+        found = ask(texts["next"][name], house)
+        assert found and not found.devices, texts["next"][name]
