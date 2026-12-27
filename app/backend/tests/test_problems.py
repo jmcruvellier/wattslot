@@ -63,7 +63,7 @@ async def _with_client(
 
 
 def test_a_missing_meter_names_its_device(tmp_path: Path) -> None:
-    responses = default_responses() | {"energy/solar_forecast": {}}
+    responses: dict[str, Any] = default_responses() | {"energy/solar_forecast": {}}
     found = asyncio.run(_with_client(tmp_path, responses))
 
     missing = next(p for p in found if p.code == "sensor_missing")
@@ -72,7 +72,7 @@ def test_a_missing_meter_names_its_device(tmp_path: Path) -> None:
 
 
 def test_a_cut_forecast_blocks_the_plan_and_says_where_to_act(tmp_path: Path) -> None:
-    responses = default_responses() | {"energy/solar_forecast": {}}
+    responses: dict[str, Any] = default_responses() | {"energy/solar_forecast": {}}
     found = asyncio.run(_with_client(tmp_path, responses))
 
     assert found[0].code == "no_forecast" and found[0].severity is Severity.BLOCKING

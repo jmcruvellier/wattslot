@@ -1238,7 +1238,7 @@ def _resolve_dependencies(
                     }
                 )
                 continue
-            task = Task(**{**task.__dict__, "depends_on": None})
+            task = replace(task, depends_on=None)
         if task.depends_on is None and task.after_end_min is None:
             task = replace(task, within_min=None)  # plus de cycle à suivre : pas de délai
         resolved.append(task)
