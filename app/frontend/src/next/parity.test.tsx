@@ -11,7 +11,7 @@ import type { FullChargeOption, LineKey } from "../plan/types";
 import { co2Fact, co2Text } from "./co2";
 import { CompareChart, forecastAt } from "./Compare";
 import NextApp from "./NextApp";
-import { optionsOf } from "./notices";
+import { ChargeForecast, optionsOf } from "./notices";
 import { balance, dayReport, reportHour } from "./testData";
 import { asReported } from "./WeekMore";
 
@@ -133,6 +133,22 @@ describe("parité avec la 1.0.4", () => {
     expect(optionsOf("2026-06-10", advice, null)).toEqual([{ option: option("hold"), programmed: false }]);
     expect(optionsOf("2026-06-11", advice, option("grid", "2026-06-11"))).toEqual([{ option: option("grid", "2026-06-11"), programmed: true }]);
     expect(optionsOf("2026-06-10", advice, option("grid", "2026-06-11"))).toEqual([]);
+  });
+
+  it("une charge proposée : la batterie prévue sans elle et avec elle, plus rien une fois confirmée", () => {
+    const option: FullChargeOption = { kind: "grid", day: TODAY.day, from_hour: 2, to_hour: 6, cost_eur: 0.08, max_percent: 100, end_percent: 29 };
+    const full_charge = { due: TODAY.day, status: "variant" as const, day: null, late: false, options: [option] };
+    const report = dayReport({ soc_max_percent: 70, hours: Array.from({ length: 24 }, (_, hour) => reportHour(hour, { soc_percent: 12 })) });
+    const shown = (programmed: FullChargeOption | null) => (
+      <I18nProvider>
+        <ChargeForecast view={{ ...TODAY, full_charge, full_charge_programmed: programmed }} report={report} />
+      </I18nProvider>
+    );
+    const { rerender } = render(shown(null));
+    expect(screen.getByRole("row", { name: /Sans la charge/ })).toHaveTextContent(/70 %12 %/);
+    expect(screen.getByRole("row", { name: /Avec la charge proposée/ })).toHaveTextContent(/100 %29 %/);
+    rerender(shown(option));
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("première prévision : rien avant l'heure du premier calcul, le réseau seulement s'il était gardé", async () => {

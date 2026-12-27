@@ -4,7 +4,7 @@
 import { useI18n } from "../../i18n/I18nProvider";
 import { Glyph } from "../icons";
 import { Btn } from "../ui";
-import { useAssistant } from "./useAssistant";
+import { FROM, useAssistant } from "./useAssistant";
 
 export default function EngineSettings() {
   const { t } = useI18n();
@@ -22,7 +22,7 @@ export default function EngineSettings() {
             const own = engines.filter((item) => item.from === from);
             return (
               own.length > 0 && (
-                <optgroup key={from} label={from}>
+                <optgroup key={from} label={FROM[from]}>
                   {own.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
@@ -36,7 +36,7 @@ export default function EngineSettings() {
       </label>
       <p className="nx-ask-engine-state" data-state={trouble === null ? "ready" : trouble === "loading" ? "loading" : "off"} role="status">
         <Glyph name={trouble === null ? "check" : trouble === "loading" ? "refresh" : "alert"} size={18} />
-        <span>{trouble === null && engine ? t("next.ask.engine_ready", { name: engine.name, from: engine.from }) : trouble === "loading" ? t("next.ask.state.loading") : t(`next.ask.trouble.${trouble ?? "none"}`)}</span>
+        <span>{trouble === null && engine ? t("next.ask.engine_ready", { name: engine.name, from: FROM[engine.from] }) : trouble === "loading" ? t("next.ask.state.loading") : t(`next.ask.trouble.${trouble ?? "none"}`)}</span>
       </p>
       <p className="nx-note">{t(engine?.from === "Open WebUI" ? "next.ask.engine_webui" : "next.ask.engine_ha")}</p>
       <div className="nx-ask-engine-actions">

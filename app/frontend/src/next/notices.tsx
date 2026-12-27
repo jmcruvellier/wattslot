@@ -6,8 +6,9 @@ import { percent, wholeHour } from "../plan/format";
 import { sunWindow } from "../plan/agendaEntries";
 import { actions, useOptionTexts } from "../plan/fullCharge";
 import type { DayView, FullChargeOption, Notice } from "../plan/types";
+import type { DayReport } from "./data";
 import { Glyph } from "./icons";
-import type { DayRow } from "./model";
+import { dayTotals, type DayRow } from "./model";
 
 /** Avertissements d'un jour : le premier en entier, les autres au clic. */
 export function DayNotices({ notices }: { notices: Notice[] }) {
@@ -65,6 +66,48 @@ export function optionsOf(day: string, advice: DayView["full_charge"], programme
   return actions(advice)
     .filter((option) => option.day === day)
     .map((option) => ({ option, programmed: false }));
+}
+
+/** La batterie du jour sans la charge proposée, comme le plan et les courbes la montrent, puis avec
+ * elle : deux prévisions distinctes, tant que la charge n'est pas confirmée. */
+export function ChargeForecast({ view, report }: { view: DayView; report: DayReport }) {
+  const { t } = useI18n();
+  const texts = useOptionTexts();
+  const proposed = optionsOf(view.day, view.full_charge, view.full_charge_programmed).filter((item) => !item.programmed);
+  if (proposed.length === 0) return null;
+  const level = (value: number | null | undefined) => (value == null ? "—" : `${percent(value)} %`);
+  const { soc, soc_max } = dayTotals(report);
+  return (
+    <div className="nx-charge-forecast">
+      <table className="nx-table">
+        <thead>
+          <tr>
+            <th scope="col">{t("next.charge.forecast")}</th>
+            <th scope="col">{t("next.charge.at_most")}</th>
+            <th scope="col">{t("next.charge.at_end")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">{t("next.charge.without")}</th>
+            <td>{level(soc_max)}</td>
+            <td>{level(soc)}</td>
+          </tr>
+          {proposed.map(({ option }) => (
+            <tr key={option.kind} data-proposed>
+              <th scope="row">
+                {t("next.charge.with")}
+                {proposed.length > 1 && <small> {texts(option).range}</small>}
+              </th>
+              <td>{level(option.max_percent)}</td>
+              <td>{level(option.end_percent)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <small>{t("next.charge.once_confirmed")}</small>
+    </div>
+  );
 }
 
 /** Lignes de la frise pour la charge complète : à part de la batterie du plan, qui ne la compte

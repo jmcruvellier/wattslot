@@ -613,7 +613,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
           <Plot
             label={t("next.energy")}
             unit="kWh"
-            domain={[0, cells.length]}
+            domain={[0, Math.max(6, cells.length)]} // peu de mois : des colonnes, pas des panneaux
             min={0.5}
             gaps={gapsOf(slots)}
             ticks={cells.map((cell, i) => ({ x: i + 0.5, label: name(cell.start) })).filter((_, i) => i % every === 0)}

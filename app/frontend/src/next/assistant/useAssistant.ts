@@ -29,6 +29,9 @@ export interface Engine {
   from: "Home Assistant" | "Open WebUI";
 }
 
+/** Nom du service qui répond, tel que son éditeur l'écrit. */
+export const FROM = { "Home Assistant": "Home Assistant Assist", "Open WebUI": "Open WebUI" } as const;
+
 /** Pourquoi l'Assistant ne peut pas répondre ; ``null`` : il le peut. */
 export type Trouble = "loading" | "unreachable" | "trial" | "disabled" | "disconnected" | "none";
 
@@ -155,7 +158,7 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
     const finish = (line: Omit<Line, "from" | "at">, conversation?: string | null) => {
       running.current = null;
       setWriting(null);
-      const said: Line = { from: "assistant", at: now(), ...(tools.size > 0 && { tools: [...tools] }), ...line };
+      const said: Line = { from: "assistant", at: now(), by: `${FROM[engine.from]} · ${engine.name}`, ...(tools.size > 0 && { tools: [...tools] }), ...line };
       // Supprimée pendant la réponse : elle ne revient pas.
       setSaved((current) => (current.chats.some((item) => item.id === id) ? append(current, id, engine.id, [said], conversation === undefined ? {} : { conversation }) : current));
     };

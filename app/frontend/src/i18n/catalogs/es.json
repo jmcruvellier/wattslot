@@ -2886,7 +2886,16 @@
       "proposed": "propuesta, {range}",
       "programmed": "programada, {range}",
       "by_hand": "ajustada a mano, {range}",
-      "nothing": "No se propone ninguna carga completa para este día."
+      "nothing": "No se propone ninguna carga completa para este día.",
+      "mark_proposed": "Carga completa propuesta: {percent} %",
+      "mark_programmed": "Carga completa programada",
+      "curves_without": "Curvas sin la carga propuesta",
+      "forecast": "Previsión de la batería",
+      "without": "Sin la carga (plan actual)",
+      "with": "Con la carga propuesta",
+      "at_most": "Máximo",
+      "at_end": "Fin del día",
+      "once_confirmed": "El plan y los días siguientes solo la cuentan una vez confirmada."
     },
     "requests_of": "Solicitudes para",
     "requests_all": "Todos los días",
@@ -3015,7 +3024,9 @@
           "two": "¿Cuáles son mis precios de la electricidad hoy?",
           "three": "¿Qué sabe WattSlot de mi casa?"
         }
-      }
+      },
+      "by": "Respuestas de {from} · {name}",
+      "welcome_help": "WattSlot adjunta lo que está viendo: {what}. Elija una pregunta o escriba la suya."
     },
     "why_ask": "Preguntar al asistente",
     "why_ask_question": "¿Por qué este plan?",

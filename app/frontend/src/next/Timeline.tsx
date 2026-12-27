@@ -90,7 +90,7 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
   );
 }
 
-export function Legend({ lines, hint = false }: { lines: Line[]; hint?: boolean }) {
+export function Legend({ lines, hint = false, note }: { lines: Line[]; hint?: boolean; note?: string | false }) {
   const { t } = useI18n();
   const planned = lines.some((line) => line.points.some((point) => !point.measured && point.y !== null));
   const measured = lines.some((line) => line.points.some((point) => point.measured && point.y !== null));
@@ -114,6 +114,7 @@ export function Legend({ lines, hint = false }: { lines: Line[]; hint?: boolean 
           <em>{t("next.planned")}</em>
         </span>
       )}
+      {note && <small className="nx-legend-note">{note}</small>}
       {hint && <small>{t("next.hour_hint")}</small>}
     </div>
   );
@@ -142,9 +143,11 @@ export default function Timeline({
   const pick = useHourPick(report);
   const shades = offPeak(report?.hours ?? []);
   const style = { "--before": `${before}px`, "--after": `${after}px`, "--count": rows.length } as CSSProperties;
+  // Proposée, la charge complète n'est pas dans les courbes : cela se dit à côté d'elles.
+  const without = level && rows.some((row) => row.charge && row.segs.some((item) => item.state === "proposed"));
   return (
     <div ref={measure} className="nx-timeline" style={style}>
-      <Legend lines={lines} hint={pick.onPick !== undefined} />
+      <Legend lines={lines} hint={pick.onPick !== undefined} note={without && t("next.charge.curves_without")} />
       <div className="nx-timeline-head">
         <Weather weather={report?.weather} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} />
       </div>

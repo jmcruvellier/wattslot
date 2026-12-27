@@ -1,7 +1,7 @@
 // Planning : Maintenant (la maison en ce moment, l'appareil à lancer, la suite), Journée (un jour
 // au choix, son fil et son bilan) et Semaine (sept jours, et le détail du jour choisi).
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
@@ -17,7 +17,7 @@ import solar from "./assets/house-solar.webp";
 import { shiftDay, useDay, useNowMinute, useWeekView, type DayReport } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
-import { DayNotices, optionsOf, SunText, useChargeRows } from "./notices";
+import { ChargeForecast, DayNotices, optionsOf, SunText, useChargeRows } from "./notices";
 import { dayRows, houseSoc, power, type DayRow } from "./model";
 import { usePanel, type Which } from "./panel";
 import { DaySummary } from "./Report";
@@ -472,6 +472,7 @@ interface WeekLine {
   noPlan?: boolean; // le calcul n'a pas atteint ce jour : ni plan, ni départ à y chercher
   notices?: Notice[];
   charge?: "proposed" | "programmed" | null; // charge complète ce jour-là
+  chargeTo?: number | null; // niveau atteint avec la charge proposée, que ``soc`` ne compte pas
 }
 
 export function WeekScreen() {
@@ -533,6 +534,7 @@ export function WeekScreen() {
       })),
       notices: day.notices,
       charge: options.length === 0 ? null : options[0].programmed ? "programmed" : "proposed",
+      chargeTo: options[0]?.option.max_percent ?? null,
     });
   }
   for (const day of week.data?.missing_days ?? []) {
@@ -597,7 +599,7 @@ export function WeekScreen() {
                 <span>{t("next.starts")}</span>
                 {house.battery && <span>{t("next.battery_max")}</span>}
               </div>
-              <ul className="nx-week-rows">
+              <ul className="nx-week-rows" style={{ "--count": lines.length } as CSSProperties}>
                 {lines.map((line) => (
                   <li key={line.day} data-empty={!line.devices?.length} data-no-plan={line.noPlan}>
                     <Plain
@@ -666,7 +668,11 @@ function WeekMarks({ line }: { line: WeekLine }) {
       {line.charge && (
         <span className="nx-week-mark" data-charge={line.charge}>
           <Glyph name="battery" size={16} />
-          {t("next.charge.row")} · {t(`next.row.${line.charge}`)}
+          {line.charge === "programmed"
+            ? t("next.charge.mark_programmed")
+            : line.chargeTo == null
+              ? `${t("next.charge.row")} · ${t("plan.full_charge.panel.proposed")}`
+              : t("next.charge.mark_proposed", { percent: percent(line.chargeTo) })}
         </span>
       )}
       {notices.length > 0 && (
@@ -771,8 +777,13 @@ function WeekDetail({ day }: { day: string }) {
       {empty && <Message title={t("next.no_plan")} />}
       {report.loading && <Message title={t("next.loading")} />}
       {report.data && !empty && <Timeline report={report.data} view={shown} rows={[...rows, ...charge]} now={now} cost={cost} />}
+      {shown && report.data && (
+        <div className="nx-charge">
+          <PlanFullChargePanel view={shown} onChanged={reloadView} />
+          <ChargeForecast view={shown} report={report.data} />
+        </div>
+      )}
       {report.data && !empty && !view.loading && rows.length === 0 && <p className="nx-empty">{t("next.no_start")}</p>}
-      {shown && <PlanFullChargePanel view={shown} onChanged={reloadView} />}
     </div>
   );
 }

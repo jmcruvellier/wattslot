@@ -224,6 +224,23 @@ describe("volet dans l'application", () => {
     expect(within(panel).getByText("Demain sera")).toBeInTheDocument();
   });
 
+  it("en plein écran, changer d'écran ramène au volet sans perdre la conversation, qui dit son moteur", async () => {
+    const panel = await start();
+    expect(await within(panel).findByText("Réponses de Open WebUI · Modèle")).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: "Plein écran" }));
+    expect(panel).toHaveAttribute("data-empty");
+    await userEvent.click(await within(panel).findByRole("button", { name: /Combien va coûter la journée/ }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    flows[0].say({ type: "delta", text: "Environ 1 €." });
+    flows[0].say({ type: "done", conversation_id: null, error: false });
+    flows[0].end();
+    expect(await within(panel).findByText("Open WebUI · Modèle")).toBeInTheDocument(); // sous la réponse
+    expect(panel).not.toHaveAttribute("data-empty");
+    await userEvent.click(screen.getByRole("link", { name: /Bilan/ }));
+    await waitFor(() => expect(panel).not.toHaveAttribute("data-large"));
+    expect(within(panel).getByText("Environ 1 €.")).toBeInTheDocument();
+  });
+
   it("reprend une conversation gardée, et ne la supprime qu'après confirmation", async () => {
     store(append(EMPTY, "c", "open_webui:m", [line("me", "Ancienne question"), line("assistant", "Ancienne réponse")]));
     const panel = await start();

@@ -11,7 +11,7 @@ import { Btn, Plain } from "../ui";
 import { forgotten, type Chat, type Line } from "./chats";
 import { questionsOf } from "./context";
 import Markdown from "./Markdown";
-import { useAssistant } from "./useAssistant";
+import { FROM, useAssistant } from "./useAssistant";
 
 // Écran où se lit ce que le modèle a consulté.
 const SCREENS: Record<string, { hash: string; label: string }> = {
@@ -88,6 +88,7 @@ function Said({ line, onLink, last, onRetry }: { line: Line; onLink: (hash: stri
           <Markdown text={line.text} onLink={onLink} />
         </div>
       )}
+      {line.by && <small>{line.by}</small>}
       {line.stopped && <small>{t("next.ask.stopped")}</small>}
       <div className="nx-ask-tools">
         {!line.error && line.text && <Copy text={line.text} />}
@@ -260,13 +261,14 @@ export default function AssistantPanel() {
   const lost = chat !== null && forgotten(chat, now) && lines.length > 0 && !mine;
   const last = lines.at(-1);
   const again = last !== undefined && !writing && !trouble && (last.from === "me" || last.error || last.stopped || engine?.from === "Open WebUI");
-  const state = trouble === null && engine ? `${engine.from} · ${engine.name}` : t(`next.ask.trouble.${trouble ?? "none"}`);
+  const state = trouble === null && engine ? t("next.ask.by", { from: FROM[engine.from], name: engine.name }) : t(`next.ask.trouble.${trouble ?? "none"}`);
 
   return (
     <aside
       ref={root}
       className="nx-ask"
       data-large={large || undefined}
+      data-empty={(!history && lines.length === 0) || undefined}
       aria-label={t("next.ask.title")}
       style={visible}
       onKeyDown={(event) => {
@@ -335,6 +337,7 @@ export default function AssistantPanel() {
             {lines.length === 0 && trouble === null && (
               <div className="nx-ask-welcome">
                 <h3>{t("next.ask.welcome")}</h3>
+                {joined && <p className="nx-note">{t("next.ask.welcome_help", { what: shown.label })}</p>}
                 <ul>
                   {questionsOf(shown, t).map((question) => (
                     <li key={question}>

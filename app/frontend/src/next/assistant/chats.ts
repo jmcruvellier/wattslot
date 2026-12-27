@@ -12,6 +12,7 @@ export interface Line {
   error?: boolean;
   stopped?: boolean; // arrêtée par l'utilisateur, peut-être en cours de phrase
   tools?: string[]; // ce que le modèle a consulté
+  by?: string; // moteur qui a répondu
 }
 
 export interface Chat {

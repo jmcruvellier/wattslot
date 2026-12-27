@@ -144,6 +144,14 @@ export default function NextApp() {
   };
   const [focus, setFocus] = useState<Focus | null>(null); // cycle affiché dans une fiche
   const assistant = useAssistantState(screenOf(route, panel, focus, today, house, language, t), shell.readOnly);
+  // Changer d'écran depuis le plein écran ramène l'Assistant au volet : l'écran demandé se voit, et
+  // la conversation reste ouverte à côté.
+  const { large, setLarge } = assistant;
+  const [largePlace, setLargePlace] = useState(place);
+  if (largePlace !== place) {
+    setLargePlace(place);
+    if (large) setLarge(false);
+  }
   const section = SECTION[route.view];
   const starting = setup.data?.ready === false && section !== "settings" && section !== "devices";
   useEffect(() => {
@@ -194,7 +202,7 @@ export default function NextApp() {
                     <span>{t("next.nav.run")}</span>
                   </Plain>
                   <Plain className="nx-ask-button" aria-expanded={assistant.open} onClick={() => assistant.setOpen(!assistant.open)}>
-                    <Glyph name="sparkles" size={20} />
+                    <Glyph name="sparkles" size={22} />
                     <span>{t("next.ask.name")}</span>
                   </Plain>
                 </nav>

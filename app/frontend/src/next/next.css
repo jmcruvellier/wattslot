@@ -262,8 +262,8 @@ html[data-design="next"] body {
 }
 
 /* Une seule échelle pour tous les écrans : textes, espacements et icônes en découlent.
- * La hauteur d'un volet se partage entre graphique, lignes et chiffres (flex), chacun entre un
- * minimum lisible et un plafond proportionnel à l'écran : aucun ne remplit seul un volet. */
+ * La hauteur d'un volet va d'abord à son graphique, qui la remplit ; les lignes d'équipements et
+ * de jours grandissent un peu, entre deux bornes ; tableaux, listes et formulaires, jamais. */
 .nx {
   --sz: clamp(15px, min(0.83vw, 1.48vh), 32px); /* 15 px jusqu'à 1800 de large, puis avec l'écran */
   --xs: calc(var(--sz) * 0.8); /* 12 : axes, repères */
@@ -279,7 +279,7 @@ html[data-design="next"] body {
   --s5: calc(var(--sz) * 1.6);
   --s6: calc(var(--sz) * 2.133);
   --plot-least: clamp(180px, 21vh, 560px);
-  --plot-most: min(24vw, 44vh); /* un graphique garde des proportions, l'espace qui reste reste vide */
+  --plot-most: 100vh; /* sur ordinateur, un graphique prend toute la hauteur qui reste */
   --row-least: calc(var(--sz) * 3);
   --row-most: calc(var(--sz) * 4.2);
   --fact-most: 7vh;
@@ -742,7 +742,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   gap: var(--s5);
 }
 
-.nx-top nav :is(a, .nx-run-button) {
+.nx-top nav :is(a, .nx-run-button, .nx-ask-button) {
   position: relative;
   display: flex;
   align-items: center;
@@ -753,7 +753,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   text-decoration: none;
 }
 
-.nx-top nav :is(a, .nx-run-button):hover {
+.nx-top nav :is(a, .nx-run-button, .nx-ask-button):hover {
   color: var(--text);
 }
 
@@ -778,7 +778,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 }
 
 .nx-top nav .nx-run-button {
-  order: 2;
+  order: 2; /* seul au milieu, entre les écrans et le groupe de droite */
   margin-inline: auto;
   color: var(--text);
   font-weight: 650;
@@ -1424,19 +1424,38 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-moment {
   position: relative;
-  flex: 1 1 260px;
-  min-height: 230px;
-  max-height: 29vw; /* les mesures restent près de la maison, quelle que soit la hauteur */
-  margin-block: auto;
+  flex: 1 1 220px;
+  min-height: 215px;
+  container-type: size;
 }
 
 .nx-moment img {
   position: absolute;
-  inset: 3% 13.5%;
-  width: 73%;
+  inset: 3% 16%;
+  width: 68%;
   height: 94%;
   object-fit: contain;
   pointer-events: none;
+}
+
+/* Cadre haut : la maison prend la largeur, les mesures passent au-dessus et au-dessous d'elle. */
+@media (min-width: 900px) {
+  @container (max-aspect-ratio: 1.7) {
+    .nx-moment img {
+      --measure: calc(var(--sz) * 6.2); /* place d'une mesure ; le toit commence sous celles du haut */
+      inset: 0 2% var(--measure);
+      width: 96%;
+      height: calc(100% - var(--measure));
+    }
+
+    .nx .nx-moment > .nx-metric:is([data-which="sun"], [data-which="home"]) {
+      top: var(--s2);
+    }
+
+    .nx .nx-moment > .nx-metric:is([data-which="battery"], [data-which="grid"]) {
+      bottom: var(--s2);
+    }
+  }
 }
 
 .nx .nx-metric {
@@ -1729,8 +1748,6 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  /* Finit avec le dernier équipement, les lignes des heures aussi. */
-  max-height: calc(var(--plot-most) + var(--count) * var(--row-most));
 }
 
 .nx-timeline-overlay {
@@ -1830,7 +1847,7 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-rows {
   display: flex;
-  flex: var(--count) 0 auto;
+  flex: none;
   flex-direction: column;
   border-bottom: 1px solid var(--border);
 }
@@ -1846,7 +1863,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-rows > .nx-row {
-  min-height: var(--row-least);
+  min-height: clamp(var(--row-least), 6.2vh, var(--row-most));
   padding-block: 2px var(--s1);
 }
 
@@ -2009,7 +2026,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 /* ---- Graphiques ---- */
-/* Une hauteur selon l'écran, jamais tout l'espace qui reste : la même borne sur chaque écran. */
+/* Au moins la même hauteur sur chaque écran, puis celle qui reste dans le volet. */
 .nx-plot {
   position: relative;
   flex: 1 1 180px;
@@ -2283,7 +2300,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 /* La maison, et à droite chaque étage en face du sien : son nom, son énergie, sa part. L'ensemble
- * est au milieu du volet, à une taille qui garde ses proportions. */
+ * est au milieu du volet, à une taille qui le remplit sans le déborder. */
 .nx-stack {
   --wide: min(46%, calc(var(--sz) * 15));
   display: grid;
@@ -2294,14 +2311,13 @@ html[data-design="next"] .nx select.nx-period-select {
   margin-block: var(--s3);
 }
 
-/* Seule dans son volet (Bilan), elle suit la hauteur qu'il lui laisse, entre deux bornes. */
+/* Seule dans son volet (Bilan), elle prend toute la hauteur qu'il lui laisse. */
 @media (min-width: 900px) {
   .nx-report .nx-cost > .nx-stack {
-    --wide: min(48%, calc(var(--sz) * 22));
+    --wide: min(52%, calc(var(--sz) * 30));
     flex: 1 1 auto;
     grid-template-rows: minmax(34px, 1fr) minmax(calc(var(--floors) * 3 * var(--sz)), 5.6fr);
     min-height: calc(var(--floors) * 3 * var(--sz) + 40px);
-    max-height: calc(var(--sz) * 32);
   }
 
   .nx-report .nx-foot {
@@ -2689,10 +2705,17 @@ html[data-design="next"] .nx select.nx-period-select {
   flex-direction: column;
 }
 
+/* Toutes les journées ont la même hauteur, avec ou sans avertissement. */
+@media (min-width: 900px) {
+  .nx-week-rows {
+    display: grid;
+    grid-auto-rows: minmax(calc(var(--sz) * 3.4), 1fr);
+    max-height: calc(var(--count) * var(--sz) * 5.6);
+  }
+}
+
 .nx-week-rows > li {
   display: flex;
-  flex: 1 0 calc(var(--sz) * 3.8);
-  max-height: calc(var(--sz) * 5);
   border-bottom: 1px solid var(--border);
 }
 
@@ -2743,7 +2766,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-week-devices > span[data-done="true"] {
-  opacity: 0.5;
+  color: color-mix(in srgb, var(--text) 55%, var(--bg));
 }
 
 .nx-level {
@@ -2791,7 +2814,9 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx .nx-week-detail .plan-full-charge button {
   min-height: calc(var(--field) - 4px);
+  padding-inline: var(--s3);
   border-radius: 6px;
+  font-size: var(--sm);
 }
 
 .nx-week-detail .plan-full-charge {
@@ -2837,6 +2862,52 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-week-detail .plan-full-charge-item > .requests-actions {
   grid-area: 1 / 3 / 3 / 4;
   flex-wrap: nowrap;
+}
+
+/* Charge complète proposée : ses boutons juste sous sa ligne de la frise, puis la batterie sans et
+ * avec elle. */
+.nx-charge {
+  display: grid;
+  flex: none;
+  gap: var(--s2);
+}
+
+.nx-charge:empty {
+  display: none;
+}
+
+.nx-charge .plan-full-charge .ui-panel-head {
+  display: none;
+}
+
+.nx .nx-charge .plan-full-charge {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.nx-charge-forecast {
+  display: grid;
+  gap: var(--s1);
+  color: var(--text-dim);
+}
+
+.nx-charge-forecast .nx-table :is(th, td) {
+  padding-block: 2px;
+  font-size: var(--sm);
+}
+
+.nx-charge-forecast .nx-table :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-charge-forecast [data-proposed] {
+  color: var(--nx-big-battery);
+}
+
+.nx-legend .nx-legend-note {
+  color: var(--nx-big-battery);
+  font-weight: 550;
 }
 
 /* ---- Appareils ---- */
@@ -3415,12 +3486,6 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-table-scroll {
   flex: none;
   border-top: 1px solid var(--border);
-}
-
-/* Deux ou trois colonnes : à la largeur de leurs chiffres, pas du volet. */
-.nx .nx-months .nx-table {
-  width: auto;
-  min-width: min(100%, 34em);
 }
 
 .nx-table-scroll :is(th, td) {
@@ -4661,9 +4726,18 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
 
   .nx-months > .nx-table-scroll {
     flex: 0 1 auto;
-    max-height: 30vh;
+    min-height: calc(var(--sz) * 8);
     overflow-y: auto;
     scrollbar-width: thin;
+  }
+
+  /* Un mois ou un an tient entier ; trente jours défilent sous leur graphique, qui garde le reste. */
+  .nx-months > .nx-table-scroll:has(tbody > :nth-child(14)) {
+    max-height: 34vh;
+  }
+
+  .nx-months > .nx-plot {
+    flex: 1 0 clamp(150px, 22vh, 560px);
   }
 
   .nx-months > .nx-table-scroll thead th {
@@ -5005,9 +5079,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   }
 
   .nx-week-rows > li {
-    flex: none;
     min-height: 72px;
-    max-height: none;
   }
 
   .nx-week-detail .plan-full-charge-item {
@@ -5230,8 +5302,9 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
 
 .nx-week-devices > .nx-week-marks {
   display: flex;
-  flex-basis: 100%;
+  flex: 1 1 14em;
   flex-wrap: wrap;
+  align-self: center;
   justify-content: flex-start;
   gap: 2px var(--s4);
   min-width: 0;
@@ -5267,10 +5340,6 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   -webkit-line-clamp: 2;
 }
 
-.nx-week-rows > li:has(.nx-week-marks) {
-  max-height: none;
-}
-
 .nx-week > .nx-switch {
   align-self: flex-start;
   margin-top: var(--s2);
@@ -5291,7 +5360,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
 }
 
 .nx-week-curves > .nx-plot {
-  flex: 1 1 auto;
+  flex: 1 1 var(--plot-least);
   height: auto;
   min-height: 260px;
   max-height: var(--plot-most);
@@ -5368,23 +5437,13 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
 }
 
 /* ---- Assistant ---- */
-.nx-top nav .nx-run-button {
-  margin-inline: auto 0;
-}
-
+/* Dans le groupe de droite, avant « Mis à jour », au style des autres écrans. */
 .nx-top nav .nx-ask-button {
-  position: relative;
-  display: flex;
-  order: 2;
-  align-items: center;
-  gap: var(--s2);
-  margin-right: auto;
-  padding: 0 var(--s2);
-  color: var(--text);
-  font-weight: 650;
+  order: 3;
 }
 
 .nx-top nav .nx-ask-button[aria-expanded="true"] {
+  color: var(--text);
   box-shadow: inset 0 -3px var(--nx-accent);
 }
 
@@ -5416,6 +5475,21 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   margin-inline: auto;
 }
 
+/* Conversation vide en plein écran : l'accueil et la question ensemble, au milieu. */
+.nx-ask[data-large][data-empty] > .nx-ask-log {
+  flex: 0 1 auto;
+  margin-top: auto;
+}
+
+.nx-ask[data-large][data-empty] > .nx-ask-form {
+  margin-bottom: auto;
+  border-top: 0;
+}
+
+.nx .nx-ask[data-large][data-empty] .nx-ask-welcome h3 {
+  font-size: var(--xl);
+}
+
 .nx-ask-head {
   display: flex;
   flex: none;
@@ -5440,10 +5514,8 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
 
 .nx-ask-head small {
   display: block;
-  overflow: hidden;
   color: var(--text-dim);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .nx-ask-head small::before {
@@ -5733,7 +5805,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   display: grid;
   flex: none;
   gap: var(--s1);
-  padding: 8px 20px max(16px, env(safe-area-inset-bottom));
+  padding: var(--s2) var(--s4) max(var(--s4), env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
 }
 
