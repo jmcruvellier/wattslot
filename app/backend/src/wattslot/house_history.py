@@ -32,7 +32,7 @@ import anyio.to_thread
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from wattslot import configuration, day_weather, home_model, quality
+from wattslot import configuration, cycle_history, day_weather, home_model, quality
 from wattslot.aggregation import HOUR, QUARTER
 from wattslot.assistant.tools import live_tariff_context
 from wattslot.configuration import Behavior, Configuration
@@ -41,7 +41,6 @@ from wattslot.day_prices import recorded_prices
 from wattslot.day_weather import DayWeather
 from wattslot.detection import ENERGY_ROLES, DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel
-from wattslot.ontology import BASE
 from wattslot.planning import forecast_accuracy, weather
 from wattslot.planning.appliances import Cycle, significant
 from wattslot.planning.forecast_accuracy import FirstForecast, ForecastAccuracy, MeasuredHour
@@ -70,7 +69,7 @@ USUAL_CYCLES = 5  # moins de cycles : pas de comparaison
 ALERT_DAYS = 7  # un cycle inhabituel plus ancien n'est plus signalé
 LONG_RATIO, LONG_MIN = 1.5, 45  # durée : au moins moitié plus longue, et de 45 minutes
 POWER_RATIO = 0.25  # puissance moyenne : écart d'au moins un quart
-MAX_CYCLES = 120
+MAX_CYCLES = 600  # quinze mois d'un appareil lancé chaque jour
 NOTE_MARGIN = timedelta(minutes=30)  # départ d'un cycle déplacé depuis sa note
 
 FLOW_KEYS = {
@@ -530,6 +529,10 @@ class DeviceEnergy(BaseModel):
     cost_eur: float | None = None  # part achetée de son énergie, au prix de l'heure
     solar_percent: float | None = None  # part venue du soleil, direct ou par la batterie
     cycles: int | None = None  # équipement à cycles seulement
+    # Ce compte est un minimum (reconstruit sur les heures) ; il ne couvre pas toute la période
+    # (premier jour connu).
+    cycles_at_least: bool = False
+    cycles_since: date | None = None
     # Énergie de ces cycles, celle de la frise et de la fiche. Le total du compteur compte aussi
     # ce que l'appareil prend en dehors (veille, affichage) : les deux valeurs sont justes.
     cycles_kwh: float | None = None
@@ -650,6 +653,8 @@ class CycleSum:
 
     count: int
     kwh: float | None
+    at_least: bool = False
+    since: date | None = None  # période connue en partie seulement : depuis ce jour
 
 
 def device_energies(
@@ -679,6 +684,8 @@ def device_energies(
                 solar_percent=solar if house.solar else None,
                 cycles=counts[device.key].count if device.key in counts else None,
                 cycles_kwh=counts[device.key].kwh if device.key in counts else None,
+                cycles_at_least=device.key in counts and counts[device.key].at_least,
+                cycles_since=counts[device.key].since if device.key in counts else None,
                 covered_kwh=covered,
                 priced_kwh=priced,
                 priced_cost_eur=partial if priced else None,
@@ -687,34 +694,38 @@ def device_energies(
     return sorted(found, key=lambda d: -(d.energy_kwh or 0.0))
 
 
-def _journal(state: Any, house: House) -> CycleJournal:
-    """Journal des cycles, ses 30 derniers jours inscrits au besoin : sinon ceux d'hier
-    n'apparaissaient qu'après un calcul du plan."""
-    journal = CycleJournal(state.database, state.raw, house.reader)
+def cycle_logs(state: Any, house: House) -> dict[str, cycle_history.CycleLog]:
+    """Historique des cycles de chaque équipement à cycles : la source de tous les écrans et de
+    l'assistant."""
+    aggregator = state.aggregator
+    until = aggregator.status().complete_until.get(HOUR) if aggregator is not None else None
     today = datetime.now(UTC).astimezone(house.zone).date()
-    for appliance in cycle_appliances(house.home, house.saved):
-        journal.measured(appliance, today)
-    return journal
 
+    def build() -> dict[str, cycle_history.CycleLog]:
+        journal = CycleJournal(state.database, state.raw, house.reader)
+        return {
+            appliance.key: cycle_history.cycle_log(state, journal, appliance)
+            for appliance in cycle_appliances(house.home, house.saved)
+        }
 
-def _journal_start(state: Any, key: str) -> date | None:
-    """Premier jour du journal d'un équipement : avant, ses cycles sont inconnus, pas nuls."""
-    row = state.database.execute(
-        "SELECT MIN(day) FROM appliance_days WHERE device_key = ?", (key,)
-    ).fetchone()
-    return date.fromisoformat(row[0]) if row and row[0] else None
+    names = tuple(d.key for d in house.home.devices)
+    key = ("cycles", today, until, house.saved.model_dump_json(), names)
+    found: dict[str, cycle_history.CycleLog] = _cached(state, key, build)
+    return found
 
 
 def _counts(state: Any, house: House, first: date, last: date) -> dict[str, CycleSum]:
-    """Cycles de chaque équipement ; absent si le journal ne couvre pas toute la période."""
-    journal = _journal(state, house)
+    """Cycles de chaque équipement ; absent si le journal ne sait rien de la période."""
+    today = datetime.now(UTC).astimezone(house.zone).date()
     found = {}
-    for appliance in cycle_appliances(house.home, house.saved):
-        since = _journal_start(state, appliance.key)
-        if since is not None and since <= first:
-            cycles = significant(journal.cycles(appliance, first, last))
-            found[appliance.key] = CycleSum(
-                len(cycles), _round(sum(cycle.energy_kwh for cycle in cycles))
+    for key, log in cycle_logs(state, house).items():
+        tally = log.tally(first, last, today, house.zone)
+        if tally.known:
+            found[key] = CycleSum(
+                tally.count,
+                _round(tally.kwh),
+                tally.at_least,
+                tally.since if tally.knowledge == "partial" else None,
             )
     return found
 
@@ -825,6 +836,8 @@ class DayReport(BaseModel):
     # Coût prévu de chaque ligne de la frise (vues d'aujourd'hui et à venir).
     planned_costs: dict[str, float] = {}
     rows: list[PastRow] = []  # jour passé sans vue gardée
+    # Équipements dont les cycles de ce jour passé ne sont pas connus : ni vus, ni absents.
+    cycles_unknown: list[str] = []
 
 
 def _merge_bars(
@@ -855,8 +868,7 @@ def _merge_bars(
 
 def past_rows(state: Any, house: House, day: date) -> list[PastRow]:
     start, end = day_bounds(day, day, house.zone)
-    journal = _journal(state, house)
-    cycles = {a.key: a for a in cycle_appliances(house.home, house.saved)}
+    cycles = cycle_logs(state, house)
     planned = {s.key for s in house.saved.devices if s.behavior is Behavior.RUNTIME}
     rows = []
     for device in house.home.devices:
@@ -868,8 +880,9 @@ def past_rows(state: Any, house: House, day: date) -> list[PastRow]:
                     start_hour=_hour_of(c.start, house.zone),
                     end_hour=_hour_of(c.start, house.zone) + c.minutes / 60,
                     energy_kwh=_round(c.energy_kwh),
+                    hourly=c.hourly,
                 )
-                for c in journal.cycles(cycles[device.key], day, day)
+                for c in cycles[device.key].between(day, day, house.zone)
             ]
         elif device.key in planned:
             kind = "runtime"
@@ -1166,6 +1179,14 @@ def day_report(
         if view is not None and when != "past"
         else {},
         rows=past_rows(state, house, day) if when == "past" and view is None else [],
+        cycles_unknown=[
+            device.name
+            for device in house.home.devices
+            if (log := cycle_logs(state, house).get(device.key)) is not None
+            and day not in log.sources
+        ]
+        if when == "past" and view is None
+        else [],
     )
     if when != "future":
         report.accuracy = day_accuracy(initial, report, house.capacity_kwh)
@@ -1255,9 +1276,7 @@ def previous_month(first: date) -> date:
 
 def first_month(state: Any) -> date | None:
     """Premier mois dont l'application garde des heures."""
-    names = state.graph.named_graphs(f"{BASE}/graph/aggregates/{HOUR}/")
-    months = [name.rsplit("/", 1)[-1] for name in names]
-    return min((date.fromisoformat(f"{m}-01") for m in months), default=None)
+    return cycle_history.first_hour_day(state.graph)
 
 
 def period_report(
@@ -1358,6 +1377,7 @@ class CycleRecord(BaseModel):
     verdict: str | None = None  # jugement gardé au carnet
     split: bool = False  # une des charges d'une activité qui en enchaînait plusieurs
     uncertain: bool = False  # peut-être plusieurs charges : hors des cycles habituels
+    hourly: bool = False  # reconstruit sur les heures : bornes à l'heure près, pas de courbe
     watts: list[int] = []  # puissance moyenne de chaque quart d'heure
     # Puissance relevée au repos, juste avant et juste après : seulement pour dessiner le départ
     # et l'arrêt. ``None`` : pas de relevé gardé, le dessin rejoint alors zéro sans le mesurer.
@@ -1407,7 +1427,9 @@ class DaySum(BaseModel):
     energy_kwh: float | None = None
     returned_kwh: float | None = None  # batterie : énergie rendue
     cost_eur: float | None = None
-    cycles: int | None = None
+    cycles: int | None = None  # ``None`` : inconnus, pas nuls
+    cycles_at_least: bool = False  # minimum : en partie reconstruits sur les heures
+    cycles_since: date | None = None  # période connue en partie : premier jour connu
     hours: int = 0  # heures mesurées
     # Part de l'énergie dont le prix est connu, et son coût (``device_coverage``).
     priced_kwh: float | None = None
@@ -1553,10 +1575,39 @@ def cycle_of(note: Note, cycles: Sequence[Cycle]) -> datetime | None:
     return min(near, key=lambda c: abs(c.start - noted)).start if near else None
 
 
-def cycle_records(
+def hourly_records(
     cycles: Sequence[Cycle], notes: Sequence[Note], zone: ZoneInfo
 ) -> list[CycleRecord]:
-    """Cycles du plus récent au plus ancien, chacun comparé à ceux qui le précèdent."""
+    """Cycles reconstruits sur les heures, du plus récent au plus ancien : ni courbe ni jugement,
+    leur durée n'est connue qu'à l'heure près."""
+    ordered = sorted(cycles, key=lambda c: c.start)
+    verdicts = {
+        start: n.kind
+        for n in sorted(notes, key=lambda n: n.id)
+        if n.kind != "note" and (start := cycle_of(n, ordered)) is not None
+    }
+    return [
+        CycleRecord(
+            start=c.start.astimezone(zone),
+            end=c.end.astimezone(zone),
+            minutes=round(c.minutes),
+            energy_kwh=_round(c.energy_kwh),
+            mean_w=round(_mean_w(c)),
+            verdict=verdicts.get(c.start),
+            hourly=True,
+        )
+        for c in reversed(ordered)
+    ]
+
+
+def cycle_records(
+    cycles: Sequence[Cycle],
+    notes: Sequence[Note],
+    zone: ZoneInfo,
+    log: cycle_history.CycleLog | None = None,
+) -> list[CycleRecord]:
+    """Cycles du plus récent au plus ancien, chacun comparé à ceux qui le précèdent. ``log`` :
+    ceux que montre l'historique, les mêmes que comptent les bilans."""
     ordered = sorted(cycles, key=lambda c: c.start)
     # Du plus ancien au plus récent : le dernier jugement compte.
     verdicts = {
@@ -1564,7 +1615,7 @@ def cycle_records(
         for n in sorted(notes, key=lambda n: n.id)
         if n.kind != "note" and (start := cycle_of(n, ordered)) is not None
     }
-    kept = set(significant(ordered))
+    kept = set(log.cycles if log is not None else significant(ordered))
     records = [
         CycleRecord(
             start=c.start.astimezone(zone),
@@ -1720,12 +1771,10 @@ def _day_sums(
     return found[0], found[1]
 
 
-def _cycles_of(state: Any, house: House, key: str, first: date, last: date) -> list[Cycle] | None:
-    """Cycles du journal ; ``None`` : équipement sans cycle."""
-    appliance = next((a for a in cycle_appliances(house.home, house.saved) if a.key == key), None)
-    if appliance is None or _behavior(house, key) is Behavior.RUNTIME:
-        return None
-    return _journal(state, house).cycles(appliance, first, last)
+def _log_of(state: Any, house: House, key: str) -> cycle_history.CycleLog | None:
+    """Historique des cycles ; ``None`` : équipement sans cycle."""
+    log = cycle_logs(state, house).get(key)
+    return None if log is None or _behavior(house, key) is Behavior.RUNTIME else log
 
 
 def _behavior(house: House, key: str) -> Behavior | None:
@@ -1749,22 +1798,22 @@ def device_history(state: Any, house: House, device: HomeDevice, now: datetime) 
         else []
     )
     days, months = _day_sums(house, device, flows, start, end)
-    cycles = _cycles_of(state, house, device.key, first, today)
+    log = _log_of(state, house, device.key)
+    # Mesurés au quart d'heure ou mieux : les seuls dont viennent l'habitude et les alertes.
+    cycles = [c for c in log.measured if c.start >= start] if log is not None else []
+    rebuilt = [c for c in log.cycles if c.hourly and c.start >= start] if log is not None else []
     notes = notes_of(state.database, device.key)
-    kept = significant(cycles or [])
-    known_from = _journal_start(state, device.key)
-    for monthly, sums in ((False, days), (True, months)):
-        counts: dict[date, int] = defaultdict(int)
-        for cycle in kept:
-            day = cycle.start.astimezone(house.zone).date()
-            counts[day.replace(day=1) if monthly else day] += 1
-        if cycles is not None and known_from is not None:
+    if log is not None:
+        for monthly, sums in ((False, days), (True, months)):
             for day, found in sums.items():
-                if day >= known_from:
-                    found.cycles = counts.get(day, 0)
+                tally = log.tally(day, month_end(day) if monthly else day, today, house.zone)
+                if tally.known:
+                    found.cycles = tally.count
+                    found.cycles_at_least = tally.at_least
+                    found.cycles_since = tally.since if tally.knowledge == "partial" else None
     recent = today - timedelta(days=30)
     behavior = _behavior(house, device.key)
-    alert = alert_of(cycles or [], notes, house.zone, now)
+    alert = alert_of(cycles, notes, house.zone, now)
     if alert is not None:
         alert.cycle = with_rest(house, device, [alert.cycle])[0]
     return DeviceHistory(
@@ -1772,8 +1821,11 @@ def device_history(state: Any, house: House, device: HomeDevice, now: datetime) 
         name=device.name,
         kind=device.kind,
         behavior=behavior.value if behavior is not None else None,
-        cycles=with_rest(house, device, cycle_records(cycles or [], notes, house.zone)),
-        usual=usual_of([c for c in kept if c.start >= now - timedelta(days=USUAL_DAYS)]),
+        cycles=[
+            *with_rest(house, device, cycle_records(cycles, notes, house.zone, log)),
+            *hourly_records(rebuilt, notes, house.zone),
+        ][:MAX_CYCLES],
+        usual=usual_of([c for c in cycles if c.start >= now - timedelta(days=USUAL_DAYS)]),
         alert=alert,
         today=device_today(house, device, today),
         days=[d for day, d in days.items() if day >= recent],
@@ -1795,12 +1847,14 @@ def device_summaries(state: Any, house: House, days: int, now: datetime) -> list
     }
     found = []
     for device in house.home.devices:
-        cycles = _cycles_of(state, house, device.key, today - timedelta(days=USUAL_DAYS), today)
+        log = _log_of(state, house, device.key)
+        since = now - timedelta(days=USUAL_DAYS)
+        cycles = [c for c in log.measured if c.start >= since] if log is not None else []
         energy = energies.get(device.key) or DeviceEnergy(
             key=device.key, name=device.name, kind=device.kind
         )
         behavior = _behavior(house, device.key)
-        kept = significant(cycles or [])
+        kept = significant(cycles)
         found.append(
             DeviceSummary(
                 **energy.model_dump(),
@@ -1859,6 +1913,7 @@ async def warm_up(state: Any) -> None:
                         house.reader.hour_energy, sensor.entity_id, start, end
                     )
                     await asyncio.sleep(0.2)
+        await anyio.to_thread.run_sync(cycle_logs, state, house)  # journées à reconstruire
     except Exception:
         logger.exception("Lecture anticipée des bilans impossible")
 

@@ -73,6 +73,9 @@ class Cycle:
     split: bool = False
     uncertain: bool = False
     pauses: tuple[tuple[datetime, datetime], ...] = ()  # arrêts relevés à la minute (brut)
+    # Reconstruit sur les heures du compteur : connu à l'heure près, peut-être plusieurs charges.
+    # Pour l'historique seulement, jamais pour apprendre une habitude.
+    hourly: bool = False
 
     @property
     def minutes(self) -> float:

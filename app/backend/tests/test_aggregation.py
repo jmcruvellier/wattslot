@@ -175,7 +175,7 @@ def test_periods_follow_the_local_time() -> None:
 
 # --- Agrégation sur le brut ------------------------------------------------------------------
 
-POWER = Target("sensor.p", "urn:sensor:p", Role.POWER_CONSUMED)
+POWER = Target("sensor.p", "urn:sensor:p", Role.POWER_CONSUMED, "lave-linge")
 ENERGY = Target("sensor.e", "urn:sensor:e", Role.ENERGY_CONSUMED)
 
 
@@ -281,7 +281,11 @@ def test_imports_home_assistant_statistics_before_the_raw_readings(tmp_path: Pat
     with database:  # journal des cycles calculé avant la reprise : sur les agrégats et le brut
         database.executemany(
             "INSERT INTO appliance_days VALUES (?, ?, ?, '[]')",
-            [("lave-linge", "2026-09-01", "quarters"), ("lave-linge", "2026-09-02", "raw")],
+            [
+                ("lave-linge", "2026-09-01", "quarters"),
+                ("lave-linge", "2026-09-02", "raw"),
+                ("sèche-linge", "2026-09-01", "quarters"),
+            ],
         )
 
     def statistics(message: dict[str, object]) -> dict[str, object]:
@@ -307,9 +311,14 @@ def test_imports_home_assistant_statistics_before_the_raw_readings(tmp_path: Pat
     before, first, imported, again, aggregator = asyncio.run(scenario())
 
     assert (before, first, imported, again) == (0, 1, 3, 0)
-    # Journées calculées sur les agrégats d'avant la reprise : oubliées, recalculées à la demande.
-    days = database.execute("SELECT day, source FROM appliance_days").fetchall()
-    assert days == [("2026-09-02", "raw")]
+    # Journées calculées sur les agrégats d'avant la reprise : à refaire si leurs quarts d'heure
+    # sont encore là, jamais effacées ; celles des autres appareils ne bougent pas (27/12/2026).
+    days = database.execute("SELECT * FROM appliance_days ORDER BY day, device_key").fetchall()
+    assert days == [
+        ("lave-linge", "2026-09-01", "recheck", "[]"),
+        ("sèche-linge", "2026-09-01", "quarters", "[]"),
+        ("lave-linge", "2026-09-02", "raw", "[]"),
+    ]
     quarters = aggregator.read(POWER.entity_id, QUARTER, at(-60), at(30))
     assert [(a.start, a.mean, a.max) for a in quarters] == [
         (at(-30), 200.0, 350.0),  # trois statistiques à 5 minutes
