@@ -132,12 +132,12 @@ The conversation card of the **Assistant** screen suggests questions, by theme, 
 
 ## The assistant panel (new design)
 
-With the new design (**Settings › Language and display › Design**), **Assistant** opens a panel over any screen. It knows which screen, day or device you are looking at; this context, sent with the main figures of that screen, is written above the question and can be removed.
+With the new design (**Settings › Language and display › Design**), **Assistant** opens a panel over any screen; the button is at the top, next to “Updated”. It knows which screen, day or device you are looking at; this context, sent with the main figures of that screen, is written above the question and can be removed.
 
 - **It only reads.** From this panel, it files no request and changes no setting; use **Run a device** for a request. A Home Assistant agent also keeps the rights you gave it in Home Assistant.
 - **With Open WebUI**, the answer appears as it is written and can be stopped. **With a Home Assistant agent**, it arrives in one piece, and closing the wait does not stop the agent.
-- **Conversations stay in your browser**: the server does not keep them, they are in no backup, and your other devices do not see them. You can delete them one by one or all at once.
-- The agent, the connection and its check are in **Settings › Assistant**. If the chosen one does not answer, the panel says so and never switches to another by itself.
+- **Conversations stay in your browser**: the server does not keep them, they are in no backup, and your other devices do not see them. Closing the panel, changing screen or going full screen loses nothing. You can delete them one by one or all at once.
+- The agent, the connection and its check are in **Settings › Assistant**; the panel writes at the top, then under each answer, who answers: Home Assistant Assist or Open WebUI. If the chosen one does not answer, the panel says so and never switches to another by itself.
 
 ## Tips
 

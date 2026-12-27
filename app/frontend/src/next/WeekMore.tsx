@@ -3,6 +3,7 @@
 
 import { useI18n } from "../i18n/I18nProvider";
 import { kwh, percent, wholeHour } from "../plan/format";
+import { actions } from "../plan/fullCharge";
 import { capitalized } from "../plan/sky";
 import type { WeekDay, WeekView } from "../plan/types";
 import type { DayReport } from "./data";
@@ -58,7 +59,7 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
   const label = t("next.week_chart");
   return (
     <div className="nx-week-curves">
-      <Legend lines={lines} />
+      <Legend lines={lines} note={battery && !week.full_charge_programmed && actions(week.full_charge).length > 0 && t("next.charge.curves_without")} />
       <Plot
         label={label}
         unit="kW"
