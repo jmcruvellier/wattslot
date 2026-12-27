@@ -5723,6 +5723,60 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   color: var(--link);
 }
 
+.nx-ask-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
+.nx .nx-ask-next > button {
+  min-height: 32px;
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-dim);
+  font-size: var(--sm);
+  text-align: start;
+}
+
+.nx .nx-ask-next > button:hover {
+  border-color: var(--nx-line-strong);
+  color: var(--text);
+}
+
+.nx-ask-accept {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.nx .nx-ask-accept > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 28px;
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx-ask-accept kbd {
+  padding: 0 var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}
+
+@media (pointer: coarse) {
+  .nx .nx-ask-next > button,
+  .nx .nx-ask-accept > button {
+    min-height: 44px;
+  }
+
+  .nx-ask-accept kbd {
+    display: none;
+  }
+}
+
 .nx-ask-wait {
   display: flex;
   align-items: center;
@@ -5852,8 +5906,36 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   outline-offset: 1px;
 }
 
-.nx .nx-ask .nx-ask-field textarea {
+.nx-ask-input {
+  display: grid;
   flex: 1;
+  min-width: 0;
+}
+
+/* La fin proposée, sous la saisie et à la même place : le texte déjà écrit y est invisible. */
+.nx-ask-ghost {
+  grid-area: 1 / 1;
+  align-self: start;
+  max-height: 160px;
+  padding: var(--s2) 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: max(16px, var(--sz));
+  line-height: 1.45;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+
+.nx-ask-ghost > span {
+  visibility: hidden;
+}
+
+.nx .nx-ask .nx-ask-field textarea {
+  display: block;
+  grid-area: 1 / 1;
+  position: relative;
+  width: 100%;
   min-width: 0;
   min-height: 40px;
   padding: var(--s2) 0;

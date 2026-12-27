@@ -1896,10 +1896,14 @@ def device_history(state: Any, house: House, device: HomeDevice, now: datetime) 
         name=device.name,
         kind=device.kind,
         behavior=behavior.value if behavior is not None else None,
-        cycles=[
-            *with_rest(house, device, cycle_records(cycles, notes, house.zone, log)),
-            *hourly_records(rebuilt, notes, house.zone),
-        ][:MAX_CYCLES],
+        cycles=sorted(
+            [
+                *with_rest(house, device, cycle_records(cycles, notes, house.zone, log)),
+                *hourly_records(rebuilt, notes, house.zone),
+            ],
+            key=lambda c: c.start,
+            reverse=True,
+        )[:MAX_CYCLES],
         usual=usual_of([c for c in cycles if c.start >= now - timedelta(days=USUAL_DAYS)]),
         alert=alert,
         today=device_today(house, device, today),

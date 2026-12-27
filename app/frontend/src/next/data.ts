@@ -109,6 +109,8 @@ export interface DeviceEnergy {
   cost_eur: number | null;
   solar_percent: number | null;
   cycles: number | null;
+  cycles_at_least?: boolean; // minimum : en partie reconstruits sur les heures
+  cycles_since?: string | null; // période connue en partie seulement : premier jour connu
   cycles_kwh?: number | null; // énergie de ces cycles ; le reste du total : hors des cycles
   // Pendant les heures où la maison est mesurée ; puis la part dont le prix est connu, et son coût.
   covered_kwh?: number | null;
@@ -211,6 +213,7 @@ export interface DayReport {
   unmeasured: Unmeasured | null;
   planned_costs: Record<string, number>;
   rows: PastRow[];
+  cycles_unknown?: string[]; // équipements dont les cycles de ce jour ne sont pas connus
 }
 
 export interface PeriodReport {
@@ -243,6 +246,7 @@ export interface CycleRecord {
   after_w?: number | null;
   split?: boolean; // une des charges d'une activité qui en enchaînait plusieurs
   uncertain?: boolean; // peut-être plusieurs charges : hors des cycles habituels
+  hourly?: boolean; // reconstruit sur les heures : bornes à l'heure près, pas de courbe
 }
 
 export interface Usual {
@@ -277,7 +281,9 @@ export interface DaySum {
   energy_kwh: number | null;
   returned_kwh: number | null;
   cost_eur: number | null;
-  cycles: number | null;
+  cycles: number | null; // null : inconnus, pas zéro
+  cycles_at_least?: boolean;
+  cycles_since?: string | null;
   hours?: number; // heures mesurées
   priced_kwh?: number | null; // part dont le prix est connu, et son coût
   priced_cost_eur?: number | null;

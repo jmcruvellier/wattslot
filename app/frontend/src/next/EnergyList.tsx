@@ -5,11 +5,11 @@ import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { percent } from "../plan/format";
 import type { DeviceEnergy } from "./data";
-import { kindOf, useHouse } from "./home";
+import { kindOf, settingsOf, useHouse } from "./home";
 import { DeviceGlyph } from "./icons";
 import { costOf } from "./model";
 import { Plain } from "./ui";
-import { energyText } from "./units";
+import { energyText, shortDay } from "./units";
 
 export function EnergyList({
   devices,
@@ -24,7 +24,7 @@ export function EnergyList({
   onOpen: (key: string) => void;
   marked?: (key: string) => string | null; // à regarder : ce qui ne va pas
 }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const { money } = useCurrency();
   const house = useHouse();
   const most = Math.max(0.05, ...devices.map((item) => item.energy_kwh ?? 0));
@@ -38,13 +38,18 @@ export function EnergyList({
           const { cost, share } = costs[index];
           const alert = marked?.(item.key);
           // Le compteur du jour compte aussi la veille de l'appareil ; la frise, ses seuls cycles.
-          const outside = item.cycles && item.cycles_kwh != null ? (item.energy_kwh ?? 0) - item.cycles_kwh : 0;
+          // Cycles connus en partie : le reste de l'énergie en contient peut-être d'autres.
+          const outside = item.cycles && item.cycles_kwh != null && !item.cycles_since ? (item.energy_kwh ?? 0) - item.cycles_kwh : 0;
           // Deux décimales quand la ligne détaille son total : les arrondis s'y additionnent.
           const digits = item.cycles && outside >= 0.05 ? 2 : 1;
+          const count = item.cycles_at_least ? `≥\u00a0${item.cycles}` : (item.cycles ?? 0);
           const more = [
-            item.cycles && outside >= 0.05 && t(item.cycles === 1 ? "next.cycles_energy_one" : "next.cycles_energy_other", { count: item.cycles, energy: energyText(item.cycles_kwh ?? null, 2) }),
+            item.cycles && outside >= 0.05 && t(item.cycles === 1 ? "next.cycles_energy_one" : "next.cycles_energy_other", { count, energy: energyText(item.cycles_kwh ?? null, 2) }),
             outside >= 0.05 && t("next.outside_cycles", { energy: energyText(outside, 2) }),
-            item.cycles && outside < 0.05 ? t(item.cycles === 1 ? "next.cycles_one" : "next.cycles_other", { count: item.cycles }) : null,
+            item.cycles && outside < 0.05 ? t(item.cycles === 1 ? "next.cycles_one" : "next.cycles_other", { count }) : null,
+            item.cycles === 0 && t("next.cycles_none"),
+            item.cycles_since && t("next.cycles_since", { date: shortDay(item.cycles_since, language) }),
+            item.cycles === null && item.energy_kwh !== null && settingsOf(house, item.key)?.behavior === "CycleBehavior" && t("next.cycles_unknown"),
             item.solar_percent !== null && house.solar ? t("next.solar_share", { percent: percent(item.solar_percent) }) : null,
           ].filter(Boolean);
           return (

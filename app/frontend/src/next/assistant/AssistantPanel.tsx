@@ -5,12 +5,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 
 import { useI18n } from "../../i18n/I18nProvider";
 import { zoned } from "../../i18n/homeTime";
+import { useHouse } from "../home";
 import { Glyph } from "../icons";
 import { usePanel } from "../panel";
 import { Btn, Plain } from "../ui";
 import { forgotten, type Chat, type Line } from "./chats";
 import { questionsOf } from "./context";
+import { Composer } from "./Composer";
 import Markdown from "./Markdown";
+import { followUps } from "./suggest";
 import { FROM, useAssistant } from "./useAssistant";
 
 // Écran où se lit ce que le modèle a consulté.
@@ -240,13 +243,6 @@ export default function AssistantPanel() {
     if (box && follow.current && !history) box.scrollTop = lines.length === 0 ? 0 : box.scrollHeight;
   }, [lines.length, writing?.text, chat?.id, history]);
 
-  useLayoutEffect(() => {
-    const area = input.current;
-    if (!area) return;
-    area.style.height = "auto";
-    area.style.height = `${Math.min(area.scrollHeight + 2, 160)}px`;
-  }, [draft, history]);
-
   const link = (hash: string) => {
     if (isPhone()) {
       window.history.replaceState(null, ""); // l'étape du volet devient celle de l'écran visé
@@ -258,6 +254,15 @@ export default function AssistantPanel() {
     follow.current = true;
     assistant.send(text);
   };
+  // Une suite proposée se relit et se modifie : elle remplit la saisie, sans partir.
+  const fill = (question: string) => {
+    setDraft(question);
+    const area = input.current;
+    area?.focus();
+    requestAnimationFrame(() => area?.setSelectionRange(question.length, question.length));
+  };
+  const house = useHouse();
+  const next = writing || trouble ? [] : followUps(lines, shown, house, t);
   const lost = chat !== null && forgotten(chat, now) && lines.length > 0 && !mine;
   const last = lines.at(-1);
   const again = last !== undefined && !writing && !trouble && (last.from === "me" || last.error || last.stopped || engine?.from === "Open WebUI");
@@ -369,6 +374,15 @@ export default function AssistantPanel() {
                 </p>
               </div>
             )}
+            {next.length > 0 && (
+              <div className="nx-ask-next" role="group" aria-label={t("next.ask.next_label")}>
+                {next.map((question) => (
+                  <Plain key={question} onClick={() => fill(question)}>
+                    {question}
+                  </Plain>
+                ))}
+              </div>
+            )}
             {lost && <p className="nx-note">{t("next.ask.forgotten")}</p>}
           </div>
 
@@ -393,34 +407,7 @@ export default function AssistantPanel() {
                 </Plain>
               )}
             </div>
-            <div className="nx-ask-field">
-              <textarea
-                ref={input}
-                rows={1}
-                maxLength={4000}
-                value={draft}
-                aria-label={t("assistant.chat.input")}
-                placeholder={t("next.ask.placeholder")}
-               
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  // Entrée envoie, Maj+Entrée passe à la ligne ; au doigt, Entrée passe à la ligne.
-                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !window.matchMedia?.("(pointer: coarse)").matches) {
-                    event.preventDefault();
-                    submit(draft);
-                  }
-                }}
-              />
-              {writing ? (
-                <Plain className="nx-ask-send" aria-label={t("next.ask.stop")} title={t("next.ask.stop")} onClick={assistant.stop}>
-                  <Glyph name="stop" size={20} />
-                </Plain>
-              ) : (
-                <Plain type="submit" className="nx-ask-send" aria-label={t("assistant.chat.send")} title={t("assistant.chat.send")} disabled={!draft.trim() || trouble !== null}>
-                  <Glyph name="send" size={20} />
-                </Plain>
-              )}
-            </div>
+            <Composer inputRef={input} onSend={submit} />
           </form>
         </>
       )}

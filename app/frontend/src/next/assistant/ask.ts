@@ -10,11 +10,24 @@ export interface Question {
   language: string;
   history: { role: "user" | "assistant"; content: string }[];
   context: ScreenContext | null;
+  context_known?: boolean; // l'agent a déjà reçu cet écran : le serveur ne le lui redit pas
+}
+
+/** Ce sur quoi portait la question, tel que le serveur l'a reconnu. */
+export interface About {
+  devices: string[];
+  topics: string[];
+  now: boolean;
+  current: boolean; // la période comprend aujourd'hui
+  earlier: boolean; // des mesures existent avant
+  cycles: boolean;
+  priced: boolean;
 }
 
 export type Event =
   | { type: "delta"; text: string }
   | { type: "reading"; tools?: string[] } // le modèle consulte WattSlot : ce qui précède n'est pas sa réponse
+  | ({ type: "about" } & About)
   | { type: "done"; conversation_id: string | null; error: boolean }
   | { type: "error"; detail: string };
 

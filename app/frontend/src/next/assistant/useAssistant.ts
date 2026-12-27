@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ApiError } from "../../api";
 import { useI18n } from "../../i18n/I18nProvider";
 import { useApi } from "../data";
-import { ask, type Question } from "./ask";
+import { ask, type About, type Question } from "./ask";
 import { append, EMPTY, load, newId, OPEN_WEBUI, remove, savedAgent, store, storeAgent, withoutLast, type Chat, type Line, type Saved } from "./chats";
 import type { Shown } from "./context";
 
@@ -154,11 +154,12 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
     const controller = new AbortController();
     running.current = controller;
     let answer = "";
+    let about: About | undefined;
     const tools = new Set<string>();
     const finish = (line: Omit<Line, "from" | "at">, conversation?: string | null) => {
       running.current = null;
       setWriting(null);
-      const said: Line = { from: "assistant", at: now(), by: `${FROM[engine.from]} · ${engine.name}`, ...(tools.size > 0 && { tools: [...tools] }), ...line };
+      const said: Line = { from: "assistant", at: now(), by: `${FROM[engine.from]} · ${engine.name}`, ...(tools.size > 0 && { tools: [...tools] }), ...(about && { about }), ...line };
       // Supprimée pendant la réponse : elle ne revient pas.
       setSaved((current) => (current.chats.some((item) => item.id === id) ? append(current, id, engine.id, [said], conversation === undefined ? {} : { conversation }) : current));
     };
@@ -167,13 +168,14 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
       agent_id: engine.id,
       conversation_id: same ? before.conversation : null,
       language,
-      history: webui
-        ? (before?.lines ?? [])
-            .filter((line) => !line.error && line.text)
-            .map((line) => ({ role: line.from === "me" ? ("user" as const) : ("assistant" as const), content: line.text.slice(0, 8000) }))
-            .slice(-HISTORY)
-        : [],
-      context: context && !repeated ? context.context : null,
+      // Home Assistant garde le fil lui-même ; le serveur, lui, y lit de quoi parle « Et le mois
+      // dernier ? » (``facts.py``), quel que soit l'agent.
+      history: (before?.lines ?? [])
+        .filter((line) => !line.error && line.text)
+        .map((line) => ({ role: line.from === "me" ? ("user" as const) : ("assistant" as const), content: line.text.slice(0, 8000) }))
+        .slice(-HISTORY),
+      context: context?.context ?? null,
+      context_known: repeated,
     };
     let refused: string | null = null;
     let end: { conversation_id: string | null; error: boolean } | null = null;
@@ -181,6 +183,10 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
       body,
       (event) => {
         if (controller.signal.aborted) return;
+        if (event.type === "about") {
+          about = { devices: event.devices, topics: event.topics, now: event.now, current: event.current, earlier: event.earlier, cycles: event.cycles, priced: event.priced };
+          return;
+        }
         if (event.type === "delta") answer += event.text;
         else if (event.type === "reading") {
           answer = "";
