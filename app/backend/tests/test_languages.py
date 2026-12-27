@@ -25,7 +25,7 @@ from wattslot.planning.recommendation import recommendation, title
 from wattslot.planning.runner import ImpossibleData
 from wattslot.planning.store import PlanStore
 from wattslot.planning.warning_texts import LOCALES as WARNING_LOCALES
-from wattslot.planning.warning_texts import warning_text
+from wattslot.planning.warning_texts import catalog, warning_text
 from wattslot.storage.database import open_database
 from wattslot.views.banners import as_stored
 
@@ -286,3 +286,8 @@ def test_the_hours_of_a_warning_are_written_as_on_the_screen() -> None:
     assert "(22h-7h, ≥15h)" in warning_text(warning, "fr")
     assert "(22:00-7:00, ≥15:00)" in warning_text(warning, "en")
     assert "(22:00-7:00, ≥15:00)" in warning_text(warning, "de")
+
+
+def test_a_warning_catalog_never_opens_a_file_outside_the_list() -> None:
+    assert catalog("../plan/en") == catalog("fr")
+    assert catalog("en") != catalog("fr")
