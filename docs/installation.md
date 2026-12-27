@@ -117,3 +117,4 @@ The Home Assistant app keeps running as root, under its AppArmor profile.
 | `TZ` | Time zone of the logs; the plan follows Home Assistant's |
 | `WATTSLOT_ALLOWED_HOSTS` | Host names allowed besides local addresses, separated by commas (a reverse proxy, a local domain name such as `wattslot.example.net`); see *Security* above |
 | `WATTSLOT_HOME_ASSISTANT_CHAT` | `true` to chat with Home Assistant's agents from the **Assistant** screen; off by default in standalone mode |
+| `WATTSLOT_READ_ONLY` | `true` for a trial copy next to your usual WattSlot: it reads Home Assistant but sends it nothing (no notification, no sensor, no battery command); off by default |

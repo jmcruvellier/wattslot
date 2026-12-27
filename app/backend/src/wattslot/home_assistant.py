@@ -62,6 +62,35 @@ class ProtocolError(Exception):
     """Réponse inattendue de Home Assistant."""
 
 
+# Lecture seule : les seules commandes envoyées à HA. Une liste de ce qui est permis, pour qu'une
+# commande ajoutée plus tard soit refusée tant qu'elle n'y est pas.
+READ_COMMANDS = frozenset(
+    {
+        "assist_pipeline/pipeline/list",
+        "config/device_registry/list",
+        "config/entity_registry/list",
+        "config_entries/get",
+        "conversation/agent/list",
+        "energy/get_prefs",
+        "energy/solar_forecast",
+        "get_config",
+        "get_services",
+        "get_states",
+        "history/history_during_period",
+        "recorder/statistics_during_period",
+        "subscribe_entities",
+        "unsubscribe_events",
+    }
+)
+READ_SERVICES = frozenset({("todo", "get_items"), ("weather", "get_forecasts")})
+
+
+def _reads(command: str, params: dict[str, Any]) -> bool:
+    if command == "call_service":
+        return (params.get("domain"), params.get("service")) in READ_SERVICES
+    return command in READ_COMMANDS
+
+
 class CommandError(ProtocolError):
     """Commande refusée par Home Assistant (code d'erreur de HA dans ``code``)."""
 
@@ -146,8 +175,10 @@ class HomeAssistantClient:
         *,
         connect: Connect = _default_connect,
         retry_delays: Sequence[float] = RETRY_DELAYS_S,
+        read_only: bool = False,
     ) -> None:
         self._target = target
+        self.read_only = read_only
         self._connect = connect
         self._retry_delays = retry_delays
         self._next_id = 1
@@ -240,6 +271,8 @@ class HomeAssistantClient:
 
     async def command(self, command: str, **params: Any) -> Any:
         """Envoie une commande et attend sa réponse (``result``)."""
+        if self.read_only and not _reads(command, params):
+            raise CommandError(command, "read_only", "version d'essai en lecture seule")
         websocket = self._websocket
         if websocket is None:
             raise NotConnectedError(command)

@@ -31,6 +31,7 @@ def test_health_without_home_assistant(tmp_path: Path) -> None:
     assert response.json() == {
         "version": __version__,
         "mode": "standalone",
+        "read_only": False,
         "connections": {
             "home_assistant": {
                 "state": "not_configured",

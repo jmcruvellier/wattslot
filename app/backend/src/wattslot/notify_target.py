@@ -16,9 +16,12 @@ notification, pour que le script choisisse le destinataire). ``turn_on`` n'atten
 script : un délai ou une attente dans le script ne retient pas WattSlot.
 """
 
+import logging
 from typing import Any
 
 from wattslot.home_assistant import HomeAssistantClient
+
+logger = logging.getLogger(__name__)
 
 
 async def is_entity(client: HomeAssistantClient, target: str) -> bool:
@@ -36,6 +39,10 @@ async def notify(
 ) -> None:
     """Notification par le service ``target``, par ``notify.send_message`` vers l'entité, ou
     par le script ``target`` (``kind`` : type de notification, passé au script)."""
+    if client.read_only:
+        # Version d'essai : la vraie envoie déjà les siennes.
+        logger.info("Lecture seule : notification « %s » non envoyée", title)
+        return
     domain, name = target.split(".", 1)
     if domain == "script":
         variables = {"title": title, "message": message}

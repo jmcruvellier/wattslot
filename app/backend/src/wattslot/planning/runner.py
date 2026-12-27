@@ -35,6 +35,7 @@ from pydantic import BaseModel
 from wattslot import user_requests
 from wattslot.aggregation import HOUR, QUARTER
 from wattslot.configuration import Configuration
+from wattslot.day_prices import record_prices
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import HomeAssistantClient
 from wattslot.home_model import HomeModel
@@ -735,6 +736,8 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         ctx.configuration,
         ctx.database,
     )
+    # Couleur du jour et prix publiés, notés pour les bilans : illisibles une fois le jour passé.
+    record_prices(ctx.database, today, data.tariff, data.tariff_context)
     # Météo de HA (issue 454), lue une fois : gardée avec le plan, et température prévue pour
     # l'énergie d'un chauffe-eau thermodynamique selon l'heure de départ (issue 455, lot 3).
     weather_forecast = await read_weather(ctx.client, ctx.settings.weather_entity, zone, now)

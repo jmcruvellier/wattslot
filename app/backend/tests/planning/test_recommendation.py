@@ -140,6 +140,8 @@ def test_titles() -> None:
 
 
 class Client:
+    read_only = False
+
     def __init__(self) -> None:
         self.sent: list[dict[str, Any]] = []
 

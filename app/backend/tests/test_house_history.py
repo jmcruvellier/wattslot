@@ -1,0 +1,225 @@
+"""Bilan de la maison par heure (house_history) : origine de l'énergie, coûts, cycles inhabituels
+et carnet des équipements."""
+
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from typing import Any, cast
+from zoneinfo import ZoneInfo
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.test_health import _settings
+from wattslot import house_history
+from wattslot.configuration import Configuration
+from wattslot.detection import DeviceKind, Role
+from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
+from wattslot.house_history import Flow, House, Note, attribute, balance
+from wattslot.main import create_app
+from wattslot.planning.appliances import Cycle
+from wattslot.tariff import NO_CONTEXT, PriceBand, Tariff, TariffKind
+
+PARIS = ZoneInfo("Europe/Paris")
+DAY = date(2026, 6, 10)
+OFF_PEAK = Tariff(
+    kind=TariffKind.TIME_OF_USE,
+    base_eur_kwh=0.30,
+    bands=[PriceBand(start_hour=0, end_hour=6, eur_kwh=0.20)],
+    export_eur_kwh=0.10,
+)
+COLOR = Tariff(kind=TariffKind.DAY_COLOR, base_eur_kwh=0.30, color_entity="sensor.color")
+
+
+def at(hour: int) -> datetime:
+    return datetime(DAY.year, DAY.month, DAY.day, hour, tzinfo=PARIS)
+
+
+def device(key: str, kind: DeviceKind, role: Role) -> HomeDevice:
+    sensor = HomeSensor(entity_id=f"sensor.{key}", role=role)
+    return HomeDevice(key=key, kind=kind, name=key, sensors=[sensor])
+
+
+SOLAR = device("solar", DeviceKind.SOLAR, Role.ENERGY_PRODUCED)
+GRID = device("grid", DeviceKind.GRID, Role.ENERGY_IMPORTED)
+BATTERY = device("battery", DeviceKind.BATTERY, Role.ENERGY_CHARGED)
+WASHER = device("washer", DeviceKind.WASHING_MACHINE, Role.ENERGY_CONSUMED)
+
+
+def house(*devices: HomeDevice, tariff: Tariff = OFF_PEAK) -> House:
+    return House(
+        home=HomeModel(devices=list(devices)),
+        saved=Configuration(),
+        reader=cast(Any, None),
+        zone=PARIS,
+        tariff=tariff,
+        context=NO_CONTEXT,
+        limit_kwh=50.0,
+    )
+
+
+def test_each_kwh_keeps_its_origin_through_the_battery() -> None:
+    flows = [
+        # La nuit, la batterie se charge de 1 kWh sur le réseau.
+        Flow(at(2), imported=1.5, exported=0.0, charged=1.0, discharged=0.0),
+        # Le jour, de 3 kWh de soleil.
+        Flow(at(12), production=5.0, imported=0.0, exported=1.0, charged=3.0, discharged=0.0),
+        # Le soir, elle rend 2 kWh : un quart vient du réseau.
+        Flow(at(20), imported=0.5, exported=0.0, charged=0.0, discharged=2.0),
+    ]
+    attribute(flows, 10.0, solar=True, battery=True)
+
+    assert [f.consumption for f in flows] == pytest.approx([0.5, 1.0, 2.5])
+    assert flows[0].grid == pytest.approx(0.5)
+    assert flows[1].solar == pytest.approx(1.0)
+    assert (flows[2].battery, flows[2].grid) == pytest.approx((2.0, 0.5))
+    assert flows[2].battery_grid == pytest.approx(0.5)
+
+
+def test_an_hour_without_its_meters_stays_unknown() -> None:
+    flows = [
+        Flow(at(1), production=1.0),
+        Flow(at(2), imported=1.0),  # la batterie n'a rien dit
+        Flow(at(3), imported=1.0, charged=0.0, discharged=0.0),
+    ]
+    attribute(flows, 5.0, solar=True, battery=True)
+
+    assert [f.consumption for f in flows] == [None, None, 1.0]
+    found = balance(flows, house(SOLAR, GRID, BATTERY))
+    assert (found.hours, found.hours_missing) == (1, 2)
+
+
+def test_a_period_without_any_measure_has_no_value() -> None:
+    found = balance([Flow(at(1)), Flow(at(2))], house(GRID))
+
+    assert found.hours_missing == 2
+    assert found.consumption_kwh is None
+    assert found.cost_eur is None
+
+
+def test_balance_splits_prices_and_compares_without_solar() -> None:
+    flows = [
+        Flow(at(3), imported=1.0, exported=0.0),
+        Flow(at(12), production=3.0, imported=0.0, exported=1.0),
+        Flow(at(20), imported=2.0, exported=0.0),
+    ]
+    attribute(flows, 0.0, solar=True, battery=False)
+    found = balance(flows, house(SOLAR, GRID))
+
+    assert (found.grid_off_peak_kwh, found.grid_peak_kwh) == (1.0, 2.0)
+    assert found.consumption_kwh == 5.0
+    assert found.cost_eur == pytest.approx(1 * 0.20 + 2 * 0.30 - 1 * 0.10)
+    assert found.reference_cost_eur == pytest.approx(1 * 0.20 + 4 * 0.30)
+    # Deux notions distinctes : couvert par le soleil, et soleil gardé sur place.
+    assert found.autonomy_percent == 40.0
+    assert found.self_consumption_percent == pytest.approx(66.7)
+
+
+def test_a_house_without_solar_nor_battery_has_no_solar_figure() -> None:
+    flows = [Flow(at(12), imported=1.0)]
+    attribute(flows, 0.0, solar=False, battery=False)
+    found = balance(flows, house(GRID))
+
+    assert found.consumption_kwh == 1.0
+    assert found.production_kwh is None
+    assert found.autonomy_percent is None
+    assert found.self_consumption_percent is None
+    assert found.charge_kwh is None
+    assert found.reference_cost_eur is None
+
+
+def test_an_unknown_day_price_is_never_replaced() -> None:
+    flows = [Flow(at(12), imported=2.0)]
+    attribute(flows, 0.0, solar=False, battery=False)
+    unknown = house(GRID, tariff=COLOR)
+    found = balance(flows, unknown)
+
+    assert found.grid_unpriced_kwh == 2.0
+    assert found.cost_eur is None
+    cost, _ = house_history.device_cost(
+        {at(12).astimezone(UTC): 1.0}, {at(12).astimezone(UTC): flows[0]}, unknown
+    )
+    assert cost is None
+
+    # Prix noté le jour même : le bilan se chiffre.
+    prices = dict.fromkeys(range(24), 0.5)
+    unknown = house(GRID, tariff=COLOR)
+    unknown.recorded = {DAY: (prices, dict.fromkeys(range(24), 0.0))}
+    assert balance(flows, unknown).cost_eur == 1.0
+
+
+def cycle(days_ago: int, minutes: float, kwh: float) -> Cycle:
+    start = datetime(2026, 6, 10, 10, tzinfo=UTC) - timedelta(days=days_ago)
+    return Cycle(start=start, end=start + timedelta(minutes=minutes), energy_kwh=kwh)
+
+
+@pytest.mark.parametrize(
+    ("minutes", "kwh", "expected"),
+    [
+        (120, 2.0, None),
+        (150, 2.5, None),  # un peu plus long : l'usage varie
+        (300, 5.0, "duration"),
+        (120, 3.4, "power_high"),
+        (120, 1.2, "power_low"),
+    ],
+)
+def test_unusual_cycle(minutes: float, kwh: float, expected: str | None) -> None:
+    before = [cycle(n, 120, 2.0) for n in range(10, 2, -1)]
+
+    assert house_history.unusual(cycle(1, minutes, kwh), before) == expected
+
+
+def test_too_few_cycles_compare_nothing() -> None:
+    before = [cycle(n, 120, 2.0) for n in range(4, 1, -1)]
+
+    assert house_history.unusual(cycle(1, 400, 9.0), before) is None
+    assert house_history.usual_of(before) is None
+
+
+def test_alert_waits_for_a_judgement_and_recalls_the_last_reason() -> None:
+    now = datetime(2026, 6, 10, 18, tzinfo=UTC)
+    long = cycle(1, 300, 5.0)
+    cycles = [*(cycle(n, 120, 2.0) for n in range(12, 2, -1)), long]
+    past = Note(id=1, created_at=now, day=DAY, kind="normal", code="duration", text="des invités")
+
+    found = house_history.alert_of(cycles, [past], PARIS, now)
+    assert found is not None
+    assert found.cycle.unusual == "duration"
+    assert found.usual.minutes == 120
+    assert found.seen is not None
+    assert found.seen.text == "des invités"
+
+    judged = past.model_copy(update={"id": 2, "cycle_start": long.start})
+    assert house_history.alert_of(cycles, [judged], PARIS, now) is None
+    # Ancien : il n'est plus signalé.
+    assert house_history.alert_of(cycles, [], PARIS, now + timedelta(days=10)) is None
+
+
+def test_notes_of_a_device(tmp_path: Path) -> None:
+    url = "/api/history/devices/washer/notes"
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        assert api.put("/api/home", json={"devices": [WASHER.model_dump()]}).status_code == 200
+        assert api.post(url.replace("washer", "autre"), json={"text": "x"}).status_code == 404
+        assert api.post(url, json={"kind": "maintenance", "text": " "}).status_code == 422
+
+        judged = {"kind": "unknown", "code": "duration", "cycle_start": "2026-06-09T10:00:00Z"}
+        first = api.post(url, json=judged)
+        assert first.status_code == 201
+        assert first.json()["day"] == "2026-06-09"
+        # Un nouveau jugement du même cycle remplace le précédent.
+        second = api.post(url, json=judged | {"kind": "normal", "text": "des invités"}).json()
+        database = cast(Any, api.app).state.database
+        assert [n.kind for n in house_history.notes_of(database, "washer")] == ["normal"]
+
+        assert api.delete(f"{url}/{second['id']}").status_code == 204
+        assert api.delete(f"{url}/{second['id']}").status_code == 404
+
+
+def test_history_needs_home_assistant(tmp_path: Path) -> None:
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        for path in (
+            "day/2026-06-10",
+            "period/month?start=2026-06-01",
+            "devices",
+            "devices/washer",
+        ):
+            assert api.get(f"/api/history/{path}").status_code in (404, 503)

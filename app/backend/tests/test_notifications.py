@@ -36,6 +36,8 @@ PHONE = "notify.mobile_app_phone"
 
 
 class FakeHA:
+    read_only = False
+
     """Faux HA : garde les services appelés."""
 
     def __init__(self) -> None:

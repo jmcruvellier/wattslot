@@ -15,7 +15,7 @@ from tests.fake_home_assistant import (
     fake_home_assistant,
     running_client,
 )
-from wattslot import home_assistant
+from wattslot import home_assistant, notify_target
 from wattslot.home_assistant import (
     CommandError,
     ConnectionState,
@@ -317,3 +317,39 @@ def test_a_refused_subscription_keeps_its_error_until_it_is_accepted() -> None:
 )
 def test_is_entity_id(identifier: str, expected: bool) -> None:
     assert home_assistant.is_entity_id(identifier) is expected
+
+
+@pytest.mark.parametrize(
+    ("command", "params"),
+    [
+        ("call_service", {"domain": "script", "service": "turn_on"}),
+        ("call_service", {"domain": "notify", "service": "send_message"}),
+        ("conversation/process", {"text": "allume le salon"}),
+        ("assist_pipeline/pipeline/update", {"pipeline_id": "p1"}),
+        ("commande/inconnue", {}),
+    ],
+)
+def test_read_only_client_never_acts(command: str, params: dict[str, Any]) -> None:
+    client = HomeAssistantClient(
+        HomeAssistantTarget("ws://192.0.2.1/api/websocket", TOKEN), read_only=True
+    )
+
+    with pytest.raises(CommandError) as refused:
+        asyncio.run(client.command(command, **params))
+    assert refused.value.code == "read_only"
+
+
+def test_read_only_client_still_reads() -> None:
+    client = HomeAssistantClient(
+        HomeAssistantTarget("ws://192.0.2.1/api/websocket", TOKEN), read_only=True
+    )
+
+    # Permises : elles n'échouent que faute de connexion.
+    for command, params in (
+        ("get_states", {}),
+        ("call_service", {"domain": "weather", "service": "get_forecasts"}),
+    ):
+        with pytest.raises(home_assistant.NotConnectedError):
+            asyncio.run(client.command(command, **params))
+    # Une notification est passée sans erreur : la vraie application envoie la sienne.
+    asyncio.run(notify_target.notify(client, "notify.telephone", "Titre", "Message"))
