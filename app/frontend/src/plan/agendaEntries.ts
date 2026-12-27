@@ -11,6 +11,7 @@
 import { hourOfDay } from "../i18n/homeTime";
 import { cycleLabels } from "./cycleLabel";
 import type { OtherStart } from "./OtherStarts";
+import { barMinute } from "./format";
 import { actions } from "./fullCharge";
 import { measuredCycle } from "./launchedCycle";
 import type { Bar, DayView, FullChargeOption, TimelineRow } from "./types";
@@ -138,7 +139,7 @@ export function agenda(view: DayView): AgendaEntry[] {
         entries.push({
           kind: "cycle",
           minute: status?.actual_start_min ?? minute,
-          end: done ? toMinute(done.end_hour) : end,
+          end: done ? barMinute(done.end_hour) : end,
           device: cycle,
           label: labels.get(cycle) ?? cycle,
           explanation: why?.text ?? null,
