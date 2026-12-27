@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from tests.test_health import _settings
 from wattslot import house_history
+from wattslot.aggregation import HOUR, QUARTER, Aggregate
 from wattslot.configuration import Configuration
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
@@ -207,6 +208,105 @@ def test_a_device_measured_longer_than_the_house_reconciles() -> None:
     assert rest is not None
     assert rest.energy_kwh is not None
     assert washer.covered_kwh + rest.energy_kwh == pytest.approx(flows[1].consumption)
+
+
+class Readings:
+    """Agrégats écrits à la main, par entité et par période."""
+
+    def __init__(self, *found: Aggregate) -> None:
+        self.found = found
+
+    def read(self, entity: str, period: str, start: datetime, end: datetime) -> list[Aggregate]:
+        return [
+            a
+            for a in self.found
+            if (a.entity_id, a.period) == (entity, period) and start <= a.start < end
+        ]
+
+    def hour_energy(self, entity: str, start: datetime, end: datetime) -> dict[datetime, float]:
+        found = self.read(entity, HOUR, start, end)
+        return {a.start.astimezone(UTC): a.energy_kwh for a in found if a.energy_kwh is not None}
+
+
+def _measured(home: House, *found: Aggregate) -> House:
+    home.reader = Readings(*found)
+    return home
+
+
+def test_each_solar_installation_has_its_own_power_and_hours() -> None:
+    garage = device("garage", DeviceKind.SOLAR, Role.ENERGY_PRODUCED)
+    shed = HomeDevice(
+        key="shed",
+        kind=DeviceKind.SOLAR,
+        name="shed",
+        sensors=[
+            HomeSensor(entity_id="sensor.shed", role=Role.ENERGY_PRODUCED),
+            HomeSensor(entity_id="sensor.shed_power", role=Role.POWER_PRODUCED),
+        ],
+    )
+    quarter = at(14).astimezone(UTC)
+    before = quarter - timedelta(minutes=15)
+    home = _measured(
+        house(SOLAR, garage, shed),
+        Aggregate(entity_id="sensor.solar", period=QUARTER, start=before, energy_kwh=0.1),
+        Aggregate(entity_id="sensor.garage", period=QUARTER, start=before, energy_kwh=0.02),
+        Aggregate(entity_id="sensor.shed_power", period=QUARTER, start=before, mean=55.0),
+        Aggregate(entity_id="sensor.solar", period=HOUR, start=at(12), energy_kwh=0.5),
+        Aggregate(entity_id="sensor.garage", period=HOUR, start=at(13), energy_kwh=0.0),
+    )
+
+    def power(one: HomeDevice, now: datetime = quarter) -> float | None:
+        return house_history.current_power(home, one, quarter, now)
+
+    assert (power(SOLAR), power(garage), power(shed)) == (400.0, 80.0, 55.0)
+    # Un relevé trop vieux ne dit plus rien du moment.
+    assert power(SOLAR, quarter + timedelta(hours=1)) is None
+    assert power(GRID) is None
+
+    today = house_history.device_today
+    assert [(h.hour, h.energy_kwh) for h in today(home, SOLAR, DAY)] == [(12, 0.5)]
+    # Zéro mesuré n'est pas une heure sans mesure.
+    assert [(h.hour, h.energy_kwh) for h in today(home, garage, DAY)] == [(13, 0.0)]
+    assert today(home, shed, DAY) == []
+
+
+def test_batteries_have_a_common_level_only_with_their_capacities() -> None:
+    def battery(key: str, capacity: float | None) -> HomeDevice:
+        sensor = HomeSensor(entity_id=f"sensor.{key}", role=Role.STATE_OF_CHARGE)
+        return HomeDevice(
+            key=key, kind=DeviceKind.BATTERY, name=key, sensors=[sensor], capacity_kwh=capacity
+        )
+
+    levels = [
+        Aggregate(entity_id="sensor.big", period=HOUR, start=at(12), last=80.0),
+        Aggregate(entity_id="sensor.small", period=HOUR, start=at(12), last=20.0),
+    ]
+    known = _measured(house(battery("big", 9.0), battery("small", 3.0)), *levels)
+    assert list(known.levels(at(0), at(23)).values()) == [pytest.approx(65.0)]
+
+    unknown = _measured(house(battery("big", 9.0), battery("small", None)), *levels)
+    assert unknown.levels(at(0), at(23)) == {}
+    # Chacune garde le sien.
+    own = house_history.device_today(unknown, unknown.home.devices[1], DAY)
+    assert [(h.hour, h.soc_percent) for h in own] == [(12, 20.0)]
+
+
+def test_days_of_a_device_tell_their_hours_and_priced_share() -> None:
+    home = _measured(
+        house(GRID, WASHER),
+        *(
+            Aggregate(entity_id="sensor.washer", period=HOUR, start=at(h), energy_kwh=1.5)
+            for h in (1, 3)
+        ),
+    )
+    flows = [Flow(at(3), imported=2.0, exported=0.0)]  # maison mesurée à 3h seulement
+    attribute(flows, 0.0, solar=False, battery=False)
+    days, _ = house_history._day_sums(home, WASHER, flows, at(0), at(23))
+
+    assert days[DAY].hours == 2
+    assert (days[DAY].energy_kwh, days[DAY].cost_eur) == (3.0, None)
+    assert days[DAY].priced_kwh == 1.5
+    assert days[DAY].priced_cost_eur == pytest.approx(1.5 * 0.20)
 
 
 def cycle(days_ago: int, minutes: float, kwh: float) -> Cycle:

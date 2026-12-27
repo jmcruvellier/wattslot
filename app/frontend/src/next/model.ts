@@ -5,8 +5,8 @@
 import { clock, kwh, percent, wholeHour } from "../plan/format";
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
-import type { BatteryCurve, Bar, DayView, DeviceStatus, TimelineRow } from "../plan/types";
-import type { Balance, DayReport, ReportHour } from "./data";
+import type { BatteryCurve, Bar, DayView, DeviceStatus, Now, TimelineRow } from "../plan/types";
+import { shiftDay, type Balance, type DayReport, type DaySum, type ReportHour } from "./data";
 import { keyOf, kindOf, type House } from "./home";
 import type { Line, LinePoint, Reading } from "./plotMath";
 
@@ -449,4 +449,51 @@ export function coverageOf(start: string, balance: Balance | undefined, today: s
   const all = balance.hours + balance.hours_missing;
   if (balance.hours_missing > all / 100) return "partial";
   return from && from.slice(0, 7) === start.slice(0, 7) && from.slice(0, 10) > start ? "partial" : "full";
+}
+
+/** Un tronçon d'axe sans mesure, ou mesuré en partie. */
+export const gapsOf = (slots: { from: number; to: number; state: Coverage }[]) =>
+  slots.filter((slot) => slot.state === "missing" || slot.state === "partial").map((slot) => ({ from: slot.from, to: slot.to, partial: slot.state === "partial" }));
+
+/** Coût d'une énergie et la part qu'il couvre : le prix manque pour quelques heures, ou la maison
+ * n'y était pas mesurée. Un manque infime ne se dit pas. */
+export function costOf(item: { energy_kwh: number | null; cost_eur: number | null; priced_kwh?: number | null; priced_cost_eur?: number | null }): { cost: number | null; share: number } {
+  if (item.cost_eur !== null) return { cost: item.cost_eur, share: 1 };
+  const share = (item.priced_kwh ?? 0) / (item.energy_kwh || 1);
+  return { cost: share > 0 ? (item.priced_cost_eur ?? null) : null, share: share >= 0.995 ? 1 : share };
+}
+
+/** État de charge de la maison. Plusieurs batteries : leur moyenne ne vaut que pondérée, donc
+ * avec la capacité et le relevé de chacune. */
+export function houseSoc(now: Now | null | undefined): number | null {
+  const batteries = now?.batteries ?? [];
+  if (batteries.length > 1 && batteries.some((item) => !item.capacity_kwh || item.soc_percent == null)) return null;
+  return now?.soc_percent ?? null;
+}
+
+/** Jours ou mois d'un équipement, sans trou : une période absente est « sans mesure », pas zéro.
+ * Des panneaux ne disent rien la nuit : leurs heures manquantes ne comptent pas. */
+export function periodCells(sums: DaySum[], span: "days" | "months", today: string, nightly: boolean): { start: string; sum: DaySum | null; state: Coverage }[] {
+  const known = new Map(sums.map((item) => [item.start, item]));
+  const starts: string[] = [];
+  if (span === "days") {
+    for (let i = 30; i >= 0; i--) starts.push(shiftDay(today, -i));
+  } else {
+    const last = `${today.slice(0, 7)}-01`;
+    for (let month = sums[0]?.start ?? last; month <= last; month = nextMonth(month)) starts.push(month);
+  }
+  return starts.map((start) => {
+    const sum = known.get(start) ?? null;
+    if (!sum || (sum.energy_kwh === null && sum.returned_kwh === null)) return { start, sum, state: "missing" as const };
+    const end = span === "days" ? shiftDay(start, 1) : nextMonth(start);
+    // Le jour en cours n'est pas fini : il ne se juge pas.
+    const days = (Date.parse(end < today ? end : today) - Date.parse(start)) / 86_400_000;
+    const partial = !nightly && sum.hours !== undefined && sum.energy_kwh !== null && sum.hours < days * 24 * 0.95;
+    return { start, sum, state: partial ? ("partial" as const) : ("full" as const) };
+  });
+}
+
+function nextMonth(month: string): string {
+  const [year, number] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 10);
 }

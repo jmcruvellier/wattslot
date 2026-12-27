@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, TimelineRow } from "../plan/types";
-import { coverageOf, dayLines, dayRows, floors, floorShares, hourReading, labelSides, offPeak, power, sum } from "./model";
+import { costOf, coverageOf, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, offPeak, periodCells, power, sum } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -163,5 +163,42 @@ describe("bilan d'une période", () => {
     expect(of("2026-02-01", { hours: 742, hours_missing: 2, consumption_kwh: 5 })).toBe("full");
     // Premier mois, commencé en route.
     expect(of("2026-02-01", { hours: 200, consumption_kwh: 5 }, "2026-02-10T08:00:00+01:00")).toBe("partial");
+  });
+});
+
+describe("équipement mesuré en partie", () => {
+  const day = (start: string, values = {}) => ({ start, energy_kwh: 1, returned_kwh: null, cost_eur: null, cycles: null, hours: 24, ...values });
+
+  it("un jour absent est sans mesure, zéro reste zéro, le jour en cours ne se juge pas", () => {
+    const sums = [day("2026-06-07", { hours: 10 }), day("2026-06-08", { energy_kwh: 0 }), day("2026-06-10", { hours: 14 })];
+    const cells = periodCells(sums, "days", "2026-06-10", false);
+    expect(cells).toHaveLength(31);
+    expect(cells.slice(-4).map((cell) => cell.state)).toEqual(["partial", "full", "missing", "full"]);
+    // Des panneaux ne mesurent rien la nuit.
+    expect(periodCells(sums, "days", "2026-06-10", true).at(-4)?.state).toBe("full");
+  });
+
+  it("les mois se suivent sans trou, d'une année à l'autre", () => {
+    const cells = periodCells([day("2025-11-01", { hours: 720 }), day("2026-01-01", { hours: 300 })], "months", "2026-02-03", false);
+    expect(cells.map((cell) => [cell.start, cell.state])).toEqual([
+      ["2025-11-01", "full"],
+      ["2025-12-01", "missing"],
+      ["2026-01-01", "partial"],
+      ["2026-02-01", "missing"],
+    ]);
+  });
+
+  it("un coût partiel dit la part qu'il couvre", () => {
+    expect(costOf({ energy_kwh: 4, cost_eur: 0.8 })).toEqual({ cost: 0.8, share: 1 });
+    expect(costOf({ energy_kwh: 4, cost_eur: null, priced_kwh: 1, priced_cost_eur: 0.2 })).toEqual({ cost: 0.2, share: 0.25 });
+    expect(costOf({ energy_kwh: 4, cost_eur: null, priced_kwh: 0 }).cost).toBeNull();
+  });
+
+  it("plusieurs batteries : un seul niveau s'il est pondéré", () => {
+    const battery = (key: string, capacity: number | null) => ({ key, name: key, capacity_kwh: capacity, phase: null, soc_percent: 50, stored_kwh: null, power_w: null });
+    const now = { ...TODAY.now!, soc_percent: 50 };
+    expect(houseSoc({ ...now, batteries: [battery("a", 5), battery("b", 2)] })).toBe(50);
+    expect(houseSoc({ ...now, batteries: [battery("a", 5), battery("b", null)] })).toBeNull();
+    expect(houseSoc({ ...now, batteries: [battery("a", null)] })).toBe(50);
   });
 });

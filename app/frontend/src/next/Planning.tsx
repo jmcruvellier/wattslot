@@ -17,7 +17,7 @@ import solar from "./assets/house-solar.webp";
 import { shiftDay, skyAt, useDay, useNowMinute, useWeekView, type DayReport } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
-import { batteryText, dayLines, dayRows, hourReading, offPeak, power, type DayRow } from "./model";
+import { batteryText, dayLines, dayRows, hourReading, houseSoc, offPeak, power, type DayRow } from "./model";
 import { usePanel, type Which } from "./panel";
 import Plot from "./Plot";
 import { DaySummary } from "./Report";
@@ -289,17 +289,18 @@ function Moment({ view, loading }: { view: DayView | undefined; loading: boolean
   });
   const count = now?.batteries?.length ?? 1;
   const flow = now?.battery_w ?? null;
-  const full = (now?.soc_percent ?? 0) >= 99.5;
+  const level = houseSoc(now);
+  const full = (level ?? 0) >= 99.5;
   items.push(
     hasBattery
       ? {
           which: "battery",
           name: t(count > 1 ? "next.batteries" : "next.battery"),
-          value: now?.soc_percent != null ? `${percent(now.soc_percent)} %` : flow !== null ? power(flow) : "—",
+          value: level !== null ? `${percent(level)} %` : flow !== null ? power(flow) : "—",
           state:
             flow !== null && Math.abs(flow) > 30
               ? t(flow > 0 ? "next.state.charging" : "next.state.discharging", { power: power(flow) })
-              : now?.soc_percent == null && flow === null
+              : level === null && flow === null
                 ? none
                 : t(full ? "next.state.full" : "next.state.idle"),
         }

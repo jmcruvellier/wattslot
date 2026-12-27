@@ -32,11 +32,13 @@ export function Tabs<K extends string>({
   tabs,
   value,
   onChange,
+  compact = false,
 }: {
   label: string;
-  tabs: { key: K; label: string }[];
+  tabs: { key: K; label: string; mark?: string | null }[]; // `mark` : quelque chose à y regarder
   value: K;
   onChange: (key: K) => void;
+  compact?: boolean; // choix secondaire, à la largeur de ses noms
 }) {
   const list = useRef<HTMLDivElement>(null);
   const onKey = (event: KeyboardEvent) => {
@@ -49,7 +51,7 @@ export function Tabs<K extends string>({
     list.current?.querySelectorAll("button")[next]?.focus();
   };
   return (
-    <div ref={list} className="nx-tabs" role="tablist" aria-label={label} onKeyDown={onKey}>
+    <div ref={list} className={compact ? "nx-switch" : "nx-tabs"} role="tablist" aria-label={label} onKeyDown={onKey}>
       {tabs.map((tab) => (
         <button
           key={tab.key}
@@ -61,6 +63,11 @@ export function Tabs<K extends string>({
           onClick={() => onChange(tab.key)}
         >
           {tab.label}
+          {tab.mark && (
+            <i className="nx-tab-mark" title={tab.mark}>
+              <span className="nx-sr">{tab.mark}</span>
+            </i>
+          )}
         </button>
       ))}
     </div>
@@ -179,6 +186,47 @@ export function Inline({ children }: { children: ReactNode }) {
         </SheetSlotContext.Provider>
       )}
     </>
+  );
+}
+
+/** Une fiche : dessin, nom et état, puis ses onglets sur toute la largeur. La même pour un
+ * appareil, une installation ou une mesure de la maison, où qu'elle s'ouvre. */
+export function FileFrame<K extends string>({
+  icon,
+  title,
+  state,
+  up,
+  tabs,
+  value,
+  onChange,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  state?: ReactNode;
+  up?: { label: string; onClick: () => void }; // l'ensemble dont la fiche fait partie
+  tabs: { key: K; label: string }[];
+  value: K;
+  onChange: (key: K) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="nx-file">
+      <header className="nx-file-head">
+        {icon}
+        <div>
+          <h2>{title}</h2>
+          {state && <small>{state}</small>}
+        </div>
+        {up && (
+          <Plain className="nx-link" onClick={up.onClick}>
+            {up.label} <Glyph name="chevron-right" size={16} />
+          </Plain>
+        )}
+      </header>
+      <Tabs label={title} value={value} tabs={tabs} onChange={onChange} />
+      <div className="nx-tab-body">{children}</div>
+    </div>
   );
 }
 

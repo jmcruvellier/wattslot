@@ -3,11 +3,12 @@
 
 import { lazy, Suspense, useState } from "react";
 
+import type { HomeDevice } from "../home/types";
 import { useI18n } from "../i18n/I18nProvider";
 import { BatteryList } from "../plan/BatteryList";
 import { cancelTask, restoreTask } from "../plan/cancelled";
 import { cycleLabels } from "../plan/cycleLabel";
-import { clock, kwh, longDate, percent, wholeHour } from "../plan/format";
+import { clock, kwh, longDate, percent, time, wholeHour } from "../plan/format";
 import { FullChargeCard } from "../plan/fullCharge";
 import OtherStarts from "../plan/OtherStarts";
 import PhasesCard from "../plan/PhasesCard";
@@ -16,15 +17,17 @@ import { startChoices } from "../plan/startChoices";
 import type { CardLine } from "../plan/types";
 import RequestsSection from "../start/RequestsSection";
 import type { AlertItem } from "./alerts";
-import { shiftDay, useApi, useDay, useNowMinute, type PeriodReport, type ReportHour } from "./data";
-import { groups, useHouse } from "./home";
-import { Glyph, type Glyph as GlyphName } from "./icons";
-import { COLORS, dayLines, hourReading, offPeak, power, STACK } from "./model";
+import { shiftDay, useApi, useDay, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
+import { useHouse } from "./home";
+import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
+import { ownNow, partsOf, wholeNow } from "./installation";
+import { COLORS, dayLines, hourReading, houseSoc, offPeak, power, STACK } from "./model";
 import { usePanel, type Panel, type Which } from "./panel";
 import Plot, { type Column } from "./Plot";
 import { DaySummary } from "./Report";
+import type { DeviceTab } from "./routes";
 import { useShell } from "./shell";
-import { Btn, Facts, Inline, Message, PeriodNav, Plain, Tabs } from "./ui";
+import { Btn, Facts, FileFrame, Inline, Message, PeriodNav, Plain } from "./ui";
 
 const RequestSheet = lazy(() => import("../start/RequestSheet"));
 
@@ -224,45 +227,77 @@ function StartPanel({ cycle, day }: { cycle: string; day: string }) {
 
 const GLYPHS: Record<Which, GlyphName> = { sun: "sun", home: "house", battery: "battery", grid: "grid" };
 
-/** Soleil, maison, batterie ou réseau : aujourd'hui (mesuré, prévu, écart), puis jour par jour. */
-export function EnergyFile({ which, bare = false }: { which: Which; bare?: boolean }) {
+/** Soleil, maison, batterie ou réseau, dans leur ensemble : aujourd'hui (mesuré, prévu, écart),
+ * jour par jour, et chacune des installations s'il y en a plusieurs. */
+export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: DeviceTab | null; onTab?: (tab: DeviceTab) => void }) {
   const { t } = useI18n();
-  const [tab, setTab] = useState<"today" | "month">("today");
+  const [own, setOwn] = useState<DeviceTab>("today");
   const { go } = usePanel();
+  const { view } = useShell();
   const house = useHouse();
-  const kind = { sun: "SolarInstallation", battery: "Battery", grid: "GridConnection" };
-  const devices = which === "home" ? [] : groups(house).installation.filter((device) => device.kind === kind[which]);
+  const parts = which === "home" ? [] : partsOf(house, which);
+  const many = parts.length > 1;
+  const name = t(which === "home" ? "next.house" : which === "battery" && many ? "next.batteries" : `next.${which}`);
+  const tabs: { key: DeviceTab; label: string }[] = [
+    { key: "today", label: t("plan.tabs.today") },
+    ...(many ? [{ key: "parts" as const, label: t(which === "battery" ? "next.each_battery" : "next.each_part", { count: parts.length }) }] : []),
+    { key: "months", label: t("next.period.month") },
+  ];
+  const tab = tabs.find((item) => item.key === (given === undefined ? own : given))?.key ?? "today";
+  const now = which === "home" ? null : wholeNow(which, view, t);
   return (
-    <div className="nx-energy">
-      {!bare && (
-        <>
-          <header className="nx-pane-head">
-            <h2>
-              <Glyph name={GLYPHS[which]} size={28} /> {t(which === "home" ? "next.house" : `next.${which}`)}
-            </h2>
-          </header>
-          <Tabs
-            label={t(which === "home" ? "next.house" : `next.${which}`)}
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { key: "today", label: t("plan.tabs.today") },
-              { key: "month", label: t("next.period.month") },
-            ]}
-          />
-        </>
-      )}
-      <div className="nx-tab-body">{tab === "today" ? <EnergyToday which={which} /> : <EnergyMonth which={which} />}</div>
-      {!bare && devices.length > 0 && (
-        <p className="nx-links">
-          {devices.map((device) => (
-            <Plain key={device.key} className="nx-link" onClick={() => go({ view: "devices", device: device.key, tab: null })}>
-              {devices.length > 1 ? device.name : t("next.open_file")} <Glyph name="chevron-right" size={16} />
-            </Plain>
+    <FileFrame
+      icon={<Glyph name={GLYPHS[which]} size={36} />}
+      title={name}
+      state={now ? [now.value, now.state].filter(Boolean).join(", ") : view?.now?.consumption_w != null ? power(view.now.consumption_w) : t("next.no_reading")}
+      tabs={tabs}
+      value={tab}
+      onChange={onTab ?? setOwn}
+    >
+      {tab === "parts" && which !== "home" ? (
+        <ul className="nx-list nx-parts">
+          {parts.map((device) => (
+            <Part key={device.key} device={device} />
           ))}
+        </ul>
+      ) : tab === "months" ? (
+        <EnergyMonth which={which} />
+      ) : (
+        <EnergyToday which={which} />
+      )}
+      {given === undefined && parts.length === 1 && (
+        <p className="nx-links">
+          <Plain className="nx-link" onClick={() => go({ view: "devices", device: parts[0].key, tab: null })}>
+            {t("next.open_file")} <Glyph name="chevron-right" size={16} />
+          </Plain>
         </p>
       )}
-    </div>
+    </FileFrame>
+  );
+}
+
+/** Une installation parmi plusieurs : sa valeur du moment et son énergie du jour, à elle seule. */
+function Part({ device }: { device: HomeDevice }) {
+  const { t } = useI18n();
+  const { go } = usePanel();
+  const { view, devices } = useShell();
+  const house = useHouse();
+  const { data } = useApi<DeviceHistory>(`api/history/devices/${encodeURIComponent(device.key)}`, 5 * 60_000);
+  const { value, state } = ownNow(device, house, view, devices, t);
+  const known = (data?.today ?? []).map((item) => item.energy_kwh).filter((item): item is number => item !== null);
+  const today = known.length > 0 ? t("next.measured_today", { kwh: kwh(known.reduce((sum, item) => sum + item, 0)) }) : null;
+  return (
+    <li>
+      <Plain onClick={() => go({ view: "devices", device: device.key, tab: null })}>
+        <DeviceGlyph kind={device.kind} size={24} />
+        <span>
+          <b>{device.name}</b>
+          <small>{device.kind === "SolarInstallation" && today ? today : state}</small>
+        </span>
+        {value !== null && <strong>{value}</strong>}
+        <Glyph name="chevron-right" size={18} />
+      </Plain>
+    </li>
   );
 }
 
@@ -288,10 +323,12 @@ export function EnergyToday({ which }: { which: Which }) {
   const { balance } = data;
   const now = view?.now ?? null;
   const watts = (value: number | null | undefined) => (value == null ? "—" : power(value));
+  const span = now?.since && now.until ? t("next.mean_of", { start: time(now.since, language), end: time(now.until, language) }) : undefined;
+  const level = houseSoc(now);
   const ticks = [0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }));
   const facts = {
     sun: [
-      { label: t("next.right_now"), value: watts(now?.production_w) },
+      { label: t("next.right_now"), value: watts(now?.production_w), help: span },
       { label: t("next.produced_so_far"), value: energy(measured((hour) => hour.production_kwh)) },
       { label: t("next.expected_today"), value: energy(balance.production_kwh), help: gap(card("production")) },
       { label: t("next.first_forecast"), value: energy(card("production")?.estimated_kwh) },
@@ -299,14 +336,14 @@ export function EnergyToday({ which }: { which: Which }) {
       { label: t("next.sent"), value: energy(balance.export_kwh) },
     ],
     home: [
-      { label: t("next.right_now"), value: watts(now?.consumption_w) },
+      { label: t("next.right_now"), value: watts(now?.consumption_w), help: span },
       { label: t("next.consumed_so_far"), value: energy(measured((hour) => hour.consumption_kwh)) },
       { label: t("next.expected_today"), value: energy(balance.consumption_kwh), help: gap(card("consumption")) },
       { label: t("next.first_forecast"), value: energy(card("consumption")?.estimated_kwh) },
       { label: t("next.autonomy"), value: balance.autonomy_percent === null ? "—" : `${percent(balance.autonomy_percent)} %` },
     ],
     battery: [
-      { label: t("next.right_now"), value: `${percent(now?.soc_percent ?? null)} %`, help: now?.battery_w ? t(now.battery_w > 0 ? "next.state.charging" : "next.state.discharging", { power: power(now.battery_w) }) : undefined },
+      { label: t("next.right_now"), value: level === null ? "—" : `${percent(level)} %`, help: now?.battery_w ? t(now.battery_w > 0 ? "next.state.charging" : "next.state.discharging", { power: power(now.battery_w) }) : undefined },
       { label: t("next.soc_end"), value: `${percent(view?.summary.soc_end_percent ?? null)} %` },
       { label: t("next.line.charge"), value: energy(balance.charge_kwh) },
       { label: t("next.line.discharge"), value: energy(balance.discharge_kwh) },

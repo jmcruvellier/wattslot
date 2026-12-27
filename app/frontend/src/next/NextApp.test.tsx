@@ -108,9 +108,74 @@ describe("nouveau design", () => {
   it("Appareils : une carte par équipement déclaré, et sa fiche", async () => {
     serve([WASHER, SOLAR, BATTERY]);
     await open("#/home");
-    for (const name of ["Lave-linge", "Panneaux", "Batterie maison"]) {
+    for (const name of ["Lave-linge", "Soleil", "Batterie"]) {
       expect(await screen.findByRole("button", { name: new RegExp(name) })).toBeInTheDocument();
     }
+  });
+
+  const energy = (key: string, name: string, kwh: number | null, values = {}) => ({ key, name, kind: "OtherLoad", energy_kwh: kwh, cost_eur: null, solar_percent: null, cycles: null, ...values });
+  const names = () => [...document.querySelectorAll(".nx-energy-list b")].map((item) => item.textContent);
+
+  it("Appareils suivis : comptés, cherchés, triés ; sans mesure n'est pas zéro", async () => {
+    const plugs = [device("tv", "OtherLoad", "Télévision"), device("oven", "OtherLoad", "Four"), device("pump", "OtherLoad", "Pompe"), device("lamp", "OtherLoad", "Lampe")];
+    serve([WASHER, ...plugs], {
+      "api/history/day": dayReport({ devices: [energy("tv", "Télévision", 0), energy("oven", "Four", 2, { cost_eur: 0.1 }), energy("pump", "Pompe", 1, { cost_eur: 0.3 })] }),
+      "api/history/devices": plugs.map((item) => energy(item.key, item.name, item.key === "lamp" ? 90 : 3)),
+    });
+    await open("#/home");
+    const user = userEvent.setup();
+    expect(await screen.findByRole("tab", { name: "Pilotables (1)" })).toHaveAttribute("aria-selected", "true");
+    // Rien de prévu se dit en toutes lettres, sans tiret.
+    const card = document.querySelector(".nx-card")!;
+    expect(card.querySelector("strong")?.textContent).not.toBe("—");
+    await user.click(screen.getByRole("tab", { name: "Suivis uniquement (4)" }));
+    expect(document.querySelector(".nx-card")).toBeNull();
+    await waitFor(() => expect(names()).toEqual(["Four", "Pompe", "Télévision", "Lampe"]));
+    const line = (name: string) => screen.getByText(name).closest("li")!;
+    expect(line("Télévision")).toHaveTextContent("0,0 kWh");
+    expect(line("Lampe")).toHaveTextContent("pas de mesure");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Trier" }), "cost");
+    expect(names().slice(0, 2)).toEqual(["Pompe", "Four"]);
+    await user.type(screen.getByRole("searchbox"), "tele");
+    expect(names()).toEqual(["Télévision"]);
+    await user.clear(screen.getByRole("searchbox"));
+    // Sur 30 jours, sans aucun coût : le tri par coût disparaît.
+    await user.click(screen.getByRole("tab", { name: "30 jours" }));
+    await waitFor(() => expect(names()[0]).toBe("Lampe"));
+    expect(screen.queryByRole("option", { name: "Par coût" })).toBeNull();
+    await user.click(screen.getByText("Lampe"));
+    expect(await screen.findByRole("heading", { name: "Lampe" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Suivis uniquement (4)" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("Plusieurs installations solaires : le total d'un côté, chacune avec ses propres valeurs", async () => {
+    const shed = device("shed", "SolarInstallation", "Cabane");
+    const own = (key: string, name: string, kwh: number) => ({
+      key, name, kind: "SolarInstallation", behavior: "ProductionBehavior", cycles: [], usual: null, alert: null, days: [], months: [], notes: [],
+      today: [{ hour: 12, energy_kwh: kwh, returned_kwh: null, soc_percent: null }],
+    });
+    serve([WASHER, SOLAR, shed], {
+      "api/views/today": { ...TODAY, now: { ...TODAY.now, production_w: 516 } },
+      "api/history/devices": [energy("solar", "Panneaux", 9, { power_w: 423 }), energy("shed", "Cabane", 2, { power_w: 93 })],
+      "api/history/devices/solar": own("solar", "Panneaux", 0.41),
+      "api/history/devices/shed": own("shed", "Cabane", 0.09),
+    });
+    await open("#/home");
+    const user = userEvent.setup();
+    const sun = await screen.findByRole("button", { name: /Soleil/ });
+    await waitFor(() => expect(sun).toHaveTextContent(/516 W2 installations/));
+    await user.click(sun);
+    await user.click(await screen.findByRole("tab", { name: "Installations (2)" }));
+    const part = await screen.findByRole("button", { name: /Cabane/ });
+    await waitFor(() => expect(part).toHaveTextContent(/0,09 kWh aujourd'hui93 W/));
+    await user.click(part);
+    const file = (await screen.findByRole("heading", { name: "Cabane" })).closest<HTMLElement>(".nx-file")!;
+    await waitFor(() => expect(file).toHaveTextContent("La prévision n'existe que pour l'ensemble des panneaux."));
+    expect(file).toHaveTextContent("93 W");
+    expect(file).toHaveTextContent("0,09 kWh");
+    expect(file).not.toHaveTextContent("516");
+    await user.click(within(file).getByRole("button", { name: /Tout le soleil/ }));
+    expect(await screen.findByRole("heading", { name: "Soleil" })).toBeInTheDocument();
   });
 
   it("Bilan : ce qu'aucun appareil n'explique est dit au-dessus du classement", async () => {

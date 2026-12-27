@@ -205,6 +205,17 @@ export interface DaySum {
   returned_kwh: number | null;
   cost_eur: number | null;
   cycles: number | null;
+  hours?: number; // heures mesurées
+  priced_kwh?: number | null; // part dont le prix est connu, et son coût
+  priced_cost_eur?: number | null;
+}
+
+/** Une heure close d'aujourd'hui, d'après les seuls capteurs de l'équipement. */
+export interface DeviceHour {
+  hour: number;
+  energy_kwh: number | null; // consommée, produite, chargée ou achetée
+  returned_kwh: number | null; // rendue par la batterie, ou envoyée au réseau
+  soc_percent: number | null;
 }
 
 export interface DeviceSummary {
@@ -218,7 +229,12 @@ export interface DeviceSummary {
   cycles: number | null;
   last_start: string | null;
   alert: Alert | null;
-  power_w: number | null; // panneaux : dernier quart d'heure mesuré
+  power_w: number | null; // panneaux : moyenne du dernier quart d'heure clos
+  power_from?: string | null;
+  power_until?: string | null;
+  covered_kwh?: number | null;
+  priced_kwh?: number | null;
+  priced_cost_eur?: number | null;
 }
 
 export interface DeviceHistory {
@@ -229,6 +245,7 @@ export interface DeviceHistory {
   cycles: CycleRecord[];
   usual: Usual | null;
   alert: Alert | null;
+  today?: DeviceHour[];
   days: DaySum[];
   months: DaySum[];
   notes: Note[];

@@ -13,9 +13,11 @@ import { QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
 import { shiftDay, useApi, useDay, useNowMinute, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
-import { kindOf, useHouse } from "./home";
-import { DeviceGlyph, Glyph } from "./icons";
-import { COLORS, coverageOf, floors, floorShares, STACK, sum, type Coverage } from "./model";
+import { GapKeys } from "./coverage";
+import { EnergyList } from "./EnergyList";
+import { useHouse } from "./home";
+import { Glyph } from "./icons";
+import { COLORS, coverageOf, floors, floorShares, gapsOf, STACK, sum, type Coverage } from "./model";
 import { usePanel } from "./panel";
 import { DayCurves, WeatherStrip } from "./Planning";
 import Plot from "./Plot";
@@ -221,31 +223,8 @@ function EnergyChart({ slots, domain, ticks, solar, battery }: { slots: Slot[]; 
   );
 }
 
-const gapsOf = (slots: Pick<Slot, "from" | "to" | "state">[]) =>
-  slots.filter((slot) => slot.state === "missing" || slot.state === "partial").map((slot) => ({ from: slot.from, to: slot.to, partial: slot.state === "partial" }));
-
 const hoursRow = (slot: Pick<Slot, "hours">, t: (key: string, values?: Record<string, string | number>) => string) =>
   slot.hours ? [{ label: t("next.hours_measured"), value: t("next.hours_of", slot.hours) }] : [];
-
-function GapKeys({ states }: { states: Set<Coverage> }) {
-  const { t } = useI18n();
-  return (
-    <>
-      {states.has("missing") && (
-        <span className="nx-key-gap">
-          <i />
-          {t("next.gap_missing")}
-        </span>
-      )}
-      {states.has("partial") && (
-        <span className="nx-key-gap" data-partial>
-          <i />
-          {t("next.gap_partial")}
-        </span>
-      )}
-    </>
-  );
-}
 
 /** Consommation de la période et part couverte par le soleil et la batterie : même mesure et même
  * dessin partout. Une charge achetée au réseau puis rendue par la batterie n'y compte pas. */
@@ -386,54 +365,13 @@ function DevicesShare({ devices, unmeasured, total }: { devices: DeviceEnergy[];
  * n'explique est dit au-dessus, hors du classement. */
 export function DevicesPane({ devices, unmeasured, total, note }: { devices: DeviceEnergy[]; unmeasured: Unmeasured | null; total: number | null; note?: string }) {
   const { t } = useI18n();
-  const { money } = useCurrency();
-  const house = useHouse();
   const { go } = usePanel();
   const shown = devices.filter((item) => (item.energy_kwh ?? 0) >= 0.05).sort((a, b) => (b.energy_kwh ?? 0) - (a.energy_kwh ?? 0));
   if (shown.length === 0 && !unmeasured) return <Message title={t("next.no_device_energy")} />;
-  const most = Math.max(...shown.map((item) => item.energy_kwh ?? 0));
-  // Part chiffrée : quelques heures manquantes dans un mois ne se disent pas à chaque ligne.
-  const costs = shown.map((item) => {
-    if (item.cost_eur !== null) return { cost: item.cost_eur, share: 1 };
-    const share = (item.priced_kwh ?? 0) / (item.energy_kwh || 1);
-    return { cost: share > 0 ? (item.priced_cost_eur ?? null) : null, share: share >= 0.995 ? 1 : share };
-  });
-  const priced = costs.some((item) => item.cost !== null);
-  const partial = costs.some((item) => item.cost !== null && item.share < 1);
   return (
     <div className="nx-devices-pane">
       <DevicesShare devices={devices} unmeasured={unmeasured} total={total} />
-      <ul className="nx-list nx-energy-list" data-priced={priced}>
-        {shown.map((item, index) => {
-          const { cost, share } = costs[index];
-          const more = [
-            item.cycles ? t(item.cycles === 1 ? "next.cycles_one" : "next.cycles_other", { count: item.cycles }) : null,
-            item.solar_percent !== null && house.solar ? t("next.solar_share", { percent: percent(item.solar_percent) }) : null,
-          ].filter(Boolean);
-          return (
-            <li key={item.key}>
-              <Plain onClick={() => go({ view: "devices", device: item.key, tab: null })}>
-                <DeviceGlyph kind={kindOf(house, item.key) ?? item.kind} size={24} />
-                <span>
-                  <b title={item.name}>{item.name}</b>
-                  <i style={{ width: `${((item.energy_kwh ?? 0) / most) * 100}%` }} />
-                </span>
-                <span className="nx-energy-kwh">
-                  <strong>{kwh(item.energy_kwh, 1)} kWh</strong>
-                  {more.length > 0 && <small>{more.join(" · ")}</small>}
-                </span>
-                {priced && (
-                  <span className="nx-energy-cost">
-                    {cost === null ? <small>{t("next.cost_unknown")}</small> : <strong>{money(cost, { digits: 2 })}</strong>}
-                    {cost !== null && share < 1 && <small>{t("next.cost_share", { percent: percent(Math.floor(share * 100)) })}</small>}
-                  </span>
-                )}
-              </Plain>
-            </li>
-          );
-        })}
-      </ul>
-      {shown.length > 0 && <p className="nx-note">{priced ? [note, partial && t("next.cost_partial")].filter(Boolean).join(" ") : t("next.cost_none")}</p>}
+      <EnergyList devices={shown} note={note} onOpen={(key) => go({ view: "devices", device: key, tab: null })} />
     </div>
   );
 }
