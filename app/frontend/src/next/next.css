@@ -4652,6 +4652,15 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 @media (max-width: 1180px) and (min-width: 900px) {
+  /* Le détail passe à la ligne plutôt que de couper le nom de l'équipement. */
+  .nx-list.nx-energy-list > li > .nx-b {
+    grid-template-columns: auto minmax(8em, 1fr) fit-content(13em);
+  }
+
+  .nx-list.nx-energy-list[data-priced="true"] > li > .nx-b {
+    grid-template-columns: auto minmax(8em, 1fr) fit-content(13em) 4.6em;
+  }
+
   .nx-brand {
     margin-right: 0;
     font-size: calc(var(--sz) * 1.2);
