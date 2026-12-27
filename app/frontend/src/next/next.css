@@ -2314,7 +2314,7 @@ html[data-design="next"] .nx select.nx-period-select {
 /* Seule dans son volet (Bilan), elle prend toute la hauteur qu'il lui laisse. */
 @media (min-width: 900px) {
   .nx-report .nx-cost > .nx-stack {
-    --wide: min(52%, calc(var(--sz) * 30));
+    --wide: min(48%, calc(var(--sz) * 22)); /* étroite : seule sa hauteur s'adapte */
     flex: 1 1 auto;
     grid-template-rows: minmax(34px, 1fr) minmax(calc(var(--floors) * 3 * var(--sz)), 5.6fr);
     min-height: calc(var(--floors) * 3 * var(--sz) + 40px);
