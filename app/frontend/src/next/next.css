@@ -312,7 +312,6 @@ html[data-design="next"] .nx :is(select, .search-select) {
   max-width: min(100%, 26em);
   padding-right: 34px;
   overflow: hidden;
-  appearance: none;
   background-image: var(--chevron);
   background-position: right 10px center;
   background-repeat: no-repeat;
@@ -321,6 +320,18 @@ html[data-design="next"] .nx :is(select, .search-select) {
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* À part : dans « :is() » avec une classe, la règle l'emportait sur « base-select » plus bas, et
+   le menu ouvert gardait les couleurs du navigateur. */
+html[data-design="next"] .nx select,
+html[data-design="next"] .nx .search-select {
+  appearance: none;
+}
+
+/* Titre pour lecteurs d'écran : posé au bout d'un contenu large, il élargissait la page. */
+.nx .visually-hidden {
+  left: 0;
 }
 
 .nx .search-select {
@@ -358,14 +369,14 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
    téléphone est plus commode : il reste le sien. */
 @media (hover: hover) and (pointer: fine) {
   @supports (appearance: base-select) {
-    .nx select,
-    .nx select::picker(select) {
+    html[data-design="next"] .nx select,
+    html[data-design="next"] .nx select::picker(select) {
       appearance: base-select;
     }
 
-    .nx select {
-      display: inline-flex;
-      align-items: center;
+    html[data-design="next"] .nx select {
+      display: inline-block; /* une valeur trop longue finit par « … », pas sous le chevron */
+      align-content: center;
     }
 
     .nx select::picker-icon {
@@ -3254,9 +3265,8 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 
 .nx :is(.nx-file, .nx-set-page) .nx-former .expert-form label:not(:has(> input:is([type="checkbox"], [type="radio"])), .nx-price > label, .nx-band-hours > label, :is(p, li) > label ~ label, :is(p, li) > label:has(~ label)) {
   display: grid;
-  grid-template-columns: minmax(0, 17em) 6.5em minmax(1.4em, 1fr);
+  grid-template-columns: minmax(0, 17em) auto minmax(0, 1fr);
   gap: 2px 12px;
-  width: 100%;
 }
 
 .nx :is(.nx-file, .nx-set-page) .nx-former .expert-form label > small {
@@ -3623,8 +3633,9 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
 .nx .nx-former .expert-form p.power-fields > label {
   display: grid;
-  grid-template-columns: minmax(0, 17em) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 17em) 6.5em minmax(1.4em, 1fr);
   gap: 2px 12px;
+  width: 100%;
   margin-right: 0;
 }
 

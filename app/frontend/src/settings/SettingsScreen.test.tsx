@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setHomeTimeZone } from "../i18n/homeTime";
 import { I18nProvider } from "../i18n/I18nProvider";
+import { canSave, hasUnsaved } from "../ui/unsaved";
 import type { NotificationSettings } from "./NotificationSettings";
 import SettingsScreen, { type PlanningSettings, type SettingsChoices, type SettingsPage } from "./SettingsScreen";
 
@@ -213,6 +214,21 @@ describe("SettingsScreen", () => {
 
     expect(await screen.findByText("Réglages enregistrés.")).toBeTruthy();
     expect(calls.some((call) => call.method === "PUT" && call.url === "api/settings/retention")).toBe(false);
+  });
+
+  it("notifications : un nom tapé sans « Utiliser » compte comme une saisie à garder", async () => {
+    const user = userEvent.setup();
+    mockApi();
+    renderScreen("notifications");
+
+    await screen.findByLabelText("Appareil commun");
+    const field = screen.getByPlaceholderText("notify.mobile_app_…");
+    expect(hasUnsaved()).toBe(false);
+    await user.type(field, "notify.salon");
+    expect(hasUnsaved()).toBe(true);
+    expect(canSave()).toBe(false); // rester ou quitter : rien à enregistrer tel quel
+    await user.clear(field);
+    expect(hasUnsaved()).toBe(false);
   });
 
   it("notifications : n'enregistre que leurs réglages", async () => {

@@ -16,6 +16,7 @@ import Icon from "../ui/Icon";
 import { SettingList } from "../ui/SettingRow";
 import Switch from "../ui/Switch";
 import Select from "../ui/Select";
+import Unsaved from "../ui/UnsavedForm";
 
 export type NotificationKind =
   | "recommendation"
@@ -271,6 +272,8 @@ export default function NotificationSettingsSection({
             >
               {t("settings.notification.use")}
             </button>
+            {/* Un nom tapé sans « Utiliser » : à garder ou à quitter, pas à enregistrer tel quel. */}
+            <Unsaved quiet dirty={freeService !== ""} save={null} />
           </span>
         </div>
         <div className="ui-setting-row">

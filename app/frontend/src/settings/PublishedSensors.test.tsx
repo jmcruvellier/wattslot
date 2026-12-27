@@ -105,6 +105,23 @@ describe("PublishedSensors", () => {
     );
   });
 
+  it("version d'essai : dit que rien n'est écrit, pas que Home Assistant est déconnecté", async () => {
+    mockApi({ ...OFF, consumption_forecast: true, read_only: true });
+    renderSection();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Version d'essai en lecture seule : ces capteurs ne sont pas écrits dans Home Assistant.",
+    );
+    expect(screen.queryByText(/n'est pas connecté/)).not.toBeInTheDocument();
+  });
+
+  it("sans connexion : le dit, sans parler de lecture seule", async () => {
+    mockApi({ ...OFF, consumption_forecast: true, available: false });
+    renderSection();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /n'est pas connecté/,
+    );
+  });
+
   it("garde le réglage et le dit quand l'enregistrement échoue", async () => {
     mockApi(OFF, null);
     renderSection();
