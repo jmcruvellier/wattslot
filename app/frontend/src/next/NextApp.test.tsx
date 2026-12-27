@@ -57,7 +57,9 @@ function serve(devices: unknown[], extra: Record<string, unknown> = {}) {
       const key = Object.keys(answers)
         .filter((item) => url.startsWith(item))
         .sort((a, b) => b.length - a.length)[0];
-      return key ? Response.json(answers[key]) : new Response("{}", { status: 404 });
+      const answer = key ? answers[key] : null;
+      if (answer instanceof Promise) await answer; // réponse qui se fait attendre
+      return key ? Response.json(answer) : new Response("{}", { status: 404 });
     }),
   );
   return calls;
@@ -158,6 +160,14 @@ describe("nouveau design", () => {
     expect(await screen.findByText("Aucun appareil prévu aujourd'hui")).toBeInTheDocument();
     expect(screen.queryByText("Rien d'autre de prévu aujourd'hui.")).toBeNull();
     expect(document.querySelector(".nx-weather-now")).toHaveTextContent("—Météo non disponible");
+  });
+
+  it("Semaine : hier n'est pas dit sans départ tant que ses appareils ne sont pas lus", async () => {
+    serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ when: "past", view: "yesterday" }), "api/views/yesterday": new Promise(() => {}) });
+    await open("#/week");
+    const row = (await screen.findByText("Hier")).closest("button")!;
+    expect(row).toHaveTextContent("Lecture en cours…");
+    expect(row).not.toHaveTextContent("Aucun départ");
   });
 
   it("Réglages : la recherche trouve, et l'adresse suit", async () => {

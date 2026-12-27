@@ -92,7 +92,7 @@ export function NowScreen() {
               </div>
             )}
           </div>
-          <Moment view={view} />
+          <Moment view={view} loading={shell.viewLoading} />
           <Later rows={rows} next={view?.next_action ?? null} cost={report.data?.balance.cost_eur ?? null} />
           <AlertLine />
         </div>
@@ -256,7 +256,7 @@ function Dependency({ row, waiting }: { row: DayRow; waiting: boolean }) {
 const ICONS: Record<Which, Glyph> = { sun: "sun", home: "house", battery: "battery", grid: "grid" };
 
 /** La maison et ses quatre mesures du moment ; chacune ouvre son détail. */
-function Moment({ view }: { view: DayView | undefined }) {
+function Moment({ view, loading }: { view: DayView | undefined; loading: boolean }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { open } = usePanel();
@@ -265,7 +265,8 @@ function Moment({ view }: { view: DayView | undefined }) {
   const hasBattery = view ? view.battery_capacity_kwh !== null : house.battery;
   const items: { which: Which; name: string; value: string; state: string; off?: boolean }[] = [];
   const watts = (value: number | null | undefined) => (value == null ? "—" : power(value));
-  const none = t("next.no_reading");
+  // Tant que la vue du jour n'est pas lue, rien ne dit qu'un relevé manque.
+  const none = t(loading ? "next.loading" : "next.no_reading");
   items.push(
     hasSun
       ? {
@@ -455,7 +456,7 @@ interface WeekLine {
   sky: SkyDay | null;
   quality: WeekDay["weather"];
   soc: number | null;
-  devices: { name: string; start: number; done: boolean }[];
+  devices: { name: string; start: number; done: boolean }[] | null; // null : pas encore lus
 }
 
 export function WeekScreen() {
@@ -479,19 +480,22 @@ export function WeekScreen() {
           ? t("plan.tabs.tomorrow")
           : capitalized(new Date(`${day}T12:00:00`).toLocaleDateString(language, { weekday: "short", day: "numeric" }));
   const lines: WeekLine[] = [];
-  if (past.report.data) {
+  const waiting = past.report.loading || past.view.loading;
+  if (past.report.data || past.report.loading) {
     const rows = dayRows(past.report.data, past.view.data, house, null, language, t);
-    const known = past.report.data.hours.map((h) => h.soc_percent).filter((v): v is number => v !== null);
+    const known = (past.report.data?.hours ?? []).map((h) => h.soc_percent).filter((v): v is number => v !== null);
     lines.push({
       day: yesterday,
       name: name(yesterday),
-      production: past.report.data.balance.production_kwh,
+      production: past.report.data?.balance.production_kwh ?? null,
       sky: past.view.data?.weather.sky ?? null,
       quality: past.view.data?.weather.quality ?? null,
       soc: known.length > 0 ? Math.max(...known) : null,
-      devices: rows
-        .filter((row) => row.type !== "battery" && row.state === "done" && row.start !== null)
-        .map((row) => ({ name: row.device, start: (row.start ?? 0) * 60, done: true })),
+      devices: waiting
+        ? null
+        : rows
+            .filter((row) => row.type !== "battery" && row.state === "done" && row.start !== null)
+            .map((row) => ({ name: row.device, start: (row.start ?? 0) * 60, done: true })),
     });
   }
   const todayRows = dayRows(today.report.data, today.view.data, house, minute / 60, language, t);
@@ -548,7 +552,7 @@ export function WeekScreen() {
               </div>
               <ul className="nx-week-rows">
                 {lines.map((line) => (
-                  <li key={line.day} data-empty={line.devices.length === 0}>
+                  <li key={line.day} data-empty={!line.devices?.length}>
                     <Plain
                       className="nx-week-row"
                       aria-pressed={selected?.day === line.day}
@@ -569,13 +573,14 @@ export function WeekScreen() {
                         )}
                       </span>
                       <span className="nx-week-devices">
-                        {line.devices.length === 0 && (
+                        {line.devices === null && <small>{t("next.loading")}</small>}
+                        {line.devices?.length === 0 && (
                           <small title={t("next.no_start")}>
                             <em className="nx-sr">{t("next.no_start")}</em>
                             <span aria-hidden="true">—</span>
                           </small>
                         )}
-                        {line.devices.map((item) => (
+                        {line.devices?.map((item) => (
                           <span key={`${item.name}-${item.start}`} data-done={item.done} title={item.name}>
                             <DeviceGlyph kind={kindByName(house, item.name)} size={24} />
                             <small>
