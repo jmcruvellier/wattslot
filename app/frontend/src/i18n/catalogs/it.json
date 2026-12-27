@@ -3018,6 +3018,9 @@
       }
     },
     "why_ask": "Chiedi all'assistente",
-    "why_ask_question": "Perché questo piano?"
+    "why_ask_question": "Perché questo piano?",
+    "forecast_trust": "Affidabilità",
+    "forecast_numbers": "La giornata in cifre",
+    "forecast_plan": "Che cosa dice il piano"
   }
 }

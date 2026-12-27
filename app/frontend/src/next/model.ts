@@ -547,3 +547,18 @@ export function cycleShape(cycle: CycleRecord, usual: Usual | null): { points: L
   const band = usual.high_w.map((high, i) => ({ x: (i + 0.5) / 4, low: Math.max(0, Math.min(high, usual.low_w[i] ?? 0)), high }));
   return { points, band: [edge(0, band[0].low), ...band, edge(last / 4, band[last - 1].low)] };
 }
+
+export const NAME_LINES = 2.8; // hauteur d'un nom d'étage et de ses valeurs, en tailles de texte
+
+/** Centres des noms, au plus près de ``wanted`` (en %), à ``least`` les uns des autres. */
+export function namePlaces(wanted: number[], least: number): number[] {
+  const room = Math.min(least, 100 / wanted.length);
+  const places = wanted.map((value) => Math.max(room / 2, Math.min(100 - room / 2, value)));
+  for (let i = 1; i < places.length; i++) places[i] = Math.max(places[i], places[i - 1] + room);
+  let last = 100 - room / 2;
+  for (let i = places.length - 1; i >= 0; i--) {
+    places[i] = Math.min(places[i], last);
+    last = places[i] - room;
+  }
+  return places;
+}

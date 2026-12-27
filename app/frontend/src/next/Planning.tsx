@@ -425,7 +425,7 @@ export function DayScreen({ date }: { date: string | null }) {
           )}
           {empty && <Message title={t(report.data?.when === "future" ? "next.no_plan_day" : "next.no_measure_day")} />}
           {report.data && !empty && <DayIntro day={day} report={report.data} view={shown} />}
-          {report.data && !empty && <Timeline report={report.data} view={shown} rows={[...rows, ...charge]} now={now} column />}
+          {report.data && !empty && <Timeline report={report.data} view={shown} rows={[...rows, ...charge]} now={now} />}
           {report.data && !empty && (
             <Plain className="nx-phone-link" onClick={() => open({ kind: "summary", day })}>
               {t("next.day_summary")} <Glyph name="chevron-right" size={18} />
@@ -769,7 +769,7 @@ function WeekDetail({ day }: { day: string }) {
       {shown && <DayNotices notices={shown.notices} />}
       {empty && <Message title={t("next.no_plan")} />}
       {report.loading && <Message title={t("next.loading")} />}
-      {report.data && !empty && <Timeline report={report.data} view={shown} rows={[...rows, ...charge]} now={now} column cost={cost} />}
+      {report.data && !empty && <Timeline report={report.data} view={shown} rows={[...rows, ...charge]} now={now} cost={cost} />}
       {report.data && !empty && !view.loading && rows.length === 0 && <p className="nx-empty">{t("next.no_start")}</p>}
       {shown && <PlanFullChargePanel view={shown} onChanged={reloadView} />}
     </div>

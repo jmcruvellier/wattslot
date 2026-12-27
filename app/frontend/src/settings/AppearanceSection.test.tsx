@@ -7,6 +7,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import type { CurrencyState } from "../i18n/money";
 import { LEGENDS_STORAGE_KEY } from "../plan/legends";
 import { THEME_STORAGE_KEY } from "../theme/theme";
+import { CardsContext } from "../ui/cards";
 import AppearanceSection from "./AppearanceSection";
 
 function renderSection() {
@@ -96,5 +97,16 @@ describe("AppearanceSection", () => {
     await userEvent.selectOptions(select, "CHF");
     expect(sent).toEqual([{ code: "CHF" }]);
     expect(await screen.findByRole("combobox", { name: "Devise" })).toHaveValue("CHF");
+  });
+
+  it("ne propose pas de cacher les légendes dans le nouveau design : elles y sont toujours", () => {
+    render(
+      <I18nProvider>
+        <CardsContext.Provider value={true}>
+          <AppearanceSection />
+        </CardsContext.Provider>
+      </I18nProvider>,
+    );
+    expect(screen.queryByRole("switch", { name: /légende/i })).toBeNull();
   });
 });

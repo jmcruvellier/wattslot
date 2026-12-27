@@ -17,13 +17,15 @@ import { GapKeys } from "./coverage";
 import { EnergyList } from "./EnergyList";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
-import { COLORS, coverageOf, floors, floorShares, gapsOf, shareText, STACK, sum, trend, type Coverage } from "./model";
+import { COLORS, coverageOf, floors, floorShares, namePlaces, NAME_LINES, gapsOf, shareText, STACK, sum, trend, type Coverage } from "./model";
 import { useHourPick, usePanel } from "./panel";
 import { WeatherStrip } from "./Planning";
 import Plot from "./Plot";
+import { useSize } from "./plotMath";
 import type { Period } from "./routes";
 import { useShell } from "./shell";
 import { DayCurves } from "./Timeline";
+import Markdown from "./assistant/Markdown";
 import { co2Fact, co2Text } from "./co2";
 import { BatteryPhases, CompareChart } from "./Compare";
 import { Btn, Facts, Message, PeriodNav, Plain, Split, Tabs } from "./ui";
@@ -32,13 +34,16 @@ import { energyText } from "./units";
 /** La consommation par source, en maison à étages : chaque étage donne son énergie et sa part. */
 export function StackedHouse({ balance }: { balance: Balance }) {
   const { t } = useI18n();
+  const [size, names] = useSize();
   const items = floors(balance, t);
   const total = balance.consumption_kwh;
   if (total === null || items.length === 0) return <Message title={t("next.no_measure_period")} />;
   const all = items.reduce((sum, item) => sum + item.value, 0);
-  // Milieu de chaque étage et de chaque nom, en % depuis le haut : le fil relie les deux.
+  // Milieu de chaque étage et de chaque nom, en % depuis le haut : le fil relie les deux. Le nom
+  // est en face de son étage, écarté seulement de ce qu'il faut pour ne pas toucher son voisin.
   const { shares } = floorShares(items.map((item) => item.value));
   const middle = (index: number) => (shares.slice(0, index).reduce((sum, share) => sum + share, 0) + shares[index] / 2) * 100;
+  const places = namePlaces(items.map((_, index) => middle(index)), size.height > 0 ? (NAME_LINES * 15 * size.zoom * 100) / size.height : 100 / items.length);
   return (
     <div className="nx-stack" style={{ "--floors": items.length } as CSSProperties}>
       <svg className="nx-roof" viewBox="0 0 320 44" preserveAspectRatio="none" aria-hidden="true">
@@ -53,12 +58,12 @@ export function StackedHouse({ balance }: { balance: Balance }) {
       </div>
       <svg className="nx-leaders" viewBox="0 0 30 100" preserveAspectRatio="none" aria-hidden="true">
         {items.map((item, index) => (
-          <path key={item.key} d={`M0 ${middle(index)}H8L22 ${((index + 0.5) / items.length) * 100}H30`} />
+          <path key={item.key} d={`M0 ${middle(index)}H6L24 ${places[index]}H30`} />
         ))}
       </svg>
-      <ul className="nx-floor-names">
-        {items.map((item) => (
-          <li key={item.key}>
+      <ul ref={names} className="nx-floor-names">
+        {items.map((item, index) => (
+          <li key={item.key} style={{ top: `${places[index]}%` }}>
             <span>
               <i style={{ background: item.color }} />
               {item.label}
@@ -128,10 +133,12 @@ function CostPane({ balance, solar, battery, footnote, coverage, day }: { balanc
           {day && <DayCosts report={day} />}
         </>
       )}
-      <footer className="nx-foot">
-        {footnote && <small>{footnote}</small>}
-        {!coverage && balance.hours_missing > 0 && <small className="nx-missing">{t("next.hours_missing", { count: balance.hours_missing })}</small>}
-      </footer>
+      {(footnote || (!coverage && balance.hours_missing > 0)) && (
+        <footer className="nx-foot">
+          {footnote && <small>{footnote}</small>}
+          {!coverage && balance.hours_missing > 0 && <small className="nx-missing">{t("next.hours_missing", { count: balance.hours_missing })}</small>}
+        </footer>
+      )}
     </div>
   );
 }
@@ -586,21 +593,24 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
   );
   return (
     <div className="nx-forecast">
-      <div className="nx-forecast-intro">
-        <p>{t(report.when === "future" ? "next.forecast_future" : "next.forecast_compare")}</p>
-      </div>
-      <dl className="nx-trust">
-        {view.forecast_quality && (
-          <div>
-            <dt>{t("next.confidence")}</dt>
-            <dd>
-              <QualityBadge quality={view.forecast_quality} confidence />
-              <small>{t("next.confidence_help")}</small>
-            </dd>
-          </div>
-        )}
-        {report.accuracy && <Precision accuracy={report.accuracy} today={report.when === "today"} />}
-      </dl>
+      <section>
+        <h3>{t("next.forecast_trust")}</h3>
+        <dl className="nx-trust">
+          {view.forecast_quality && (
+            <div>
+              <dt>{t("next.confidence")}</dt>
+              <dd>
+                <QualityBadge quality={view.forecast_quality} confidence />
+                <small>{t("next.confidence_help")}</small>
+              </dd>
+            </div>
+          )}
+          {report.accuracy && <Precision accuracy={report.accuracy} today={report.when === "today"} />}
+        </dl>
+      </section>
+      <section>
+      <h3>{t("next.forecast_numbers")}</h3>
+      <p className="nx-note">{t(report.when === "future" ? "next.forecast_future" : "next.forecast_compare")}</p>
       {report.when !== "future" && compared.length > 0 ? (
         <table className="nx-table">
           <thead>
@@ -651,14 +661,20 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
           ]}
         />
       )}
+      </section>
       {report.when !== "future" && <CompareChart report={report} />}
-      {view.departure && report.battery && (
-        <p className="nx-note">
-          {t("next.departure", { percent: percent(view.departure.soc_percent) })}
-          {view.departure.expected_percent !== null && ` ${t("next.departure_expected", { percent: percent(view.departure.expected_percent) })}`}
-        </p>
+      {(view.recommendation || (view.departure && report.battery)) && (
+        <section className="nx-plan-text">
+          <h3>{t("next.forecast_plan")}</h3>
+          {view.recommendation && <Markdown text={view.recommendation} />}
+          {view.departure && report.battery && (
+            <p>
+              {t("next.departure", { percent: percent(view.departure.soc_percent) })}
+              {view.departure.expected_percent !== null && ` ${t("next.departure_expected", { percent: percent(view.departure.expected_percent) })}`}
+            </p>
+          )}
+        </section>
       )}
-      {view.recommendation && <p className="nx-note nx-lines">{view.recommendation}</p>}
       <PhasesCard view={view} />
       <BatteryPhases view={view} />
     </div>

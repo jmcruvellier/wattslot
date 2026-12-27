@@ -25,13 +25,13 @@ export interface Reading {
   rows: { label: string; value: string; color?: string }[];
 }
 
-/** Taille d'un cadre, et l'agrandissement du texte qui s'y écrit (1 jusqu'à 18 px). */
+/** Taille d'un cadre, et l'agrandissement du texte qui s'y écrit (1 jusqu'à 15 px). */
 export function useSize(): [{ width: number; height: number; zoom: number }, (node: HTMLElement | null) => void] {
   const [node, setNode] = useState<HTMLElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0, zoom: 1 });
   useEffect(() => {
     if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setSize({ width: node.clientWidth, height: node.clientHeight, zoom: Math.max(1, (parseFloat(getComputedStyle(node).fontSize) || 18) / 18) }));
+    const observer = new ResizeObserver(() => setSize({ width: node.clientWidth, height: node.clientHeight, zoom: Math.max(1, (parseFloat(getComputedStyle(node).fontSize) || 15) / 15) }));
     observer.observe(node);
     return () => observer.disconnect();
   }, [node]);

@@ -79,6 +79,29 @@ describe("parité avec la 1.0.4", () => {
     expect(within(details).getByText("Prix de la veille repris")).toBeInTheDocument();
   });
 
+  it("Journée : la légende vient avant les heures et les courbes, et le nom de chaque appareil au-dessus de sa frise", async () => {
+    window.localStorage.setItem("wattslot.legends", "hide");
+    serve({ "api/views/today": TODAY });
+    await open("#/planning");
+    const legend = (await screen.findAllByText("Production solaire")).map((item) => item.closest(".nx-legend")).find(Boolean) as HTMLElement;
+    const timeline = legend.closest(".nx-timeline") as HTMLElement;
+    expect(timeline.firstElementChild).toBe(legend);
+    expect(within(legend).getByText("Mesuré")).toBeInTheDocument();
+    for (const row of timeline.querySelectorAll(".nx-rows > .nx-row")) {
+      expect(row.firstElementChild).toHaveClass("nx-row-name");
+      expect(row.lastElementChild).toHaveClass("nx-track");
+    }
+  });
+
+  it("Appareils : tant que la journée n'est pas lue, rien ne dit « aucun départ prévu »", async () => {
+    serve({});
+    const read = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => (/api\/(views|history)\//.test(String(input)) ? new Promise(() => {}) : read(input, init)));
+    await open("#/home");
+    expect((await screen.findAllByText(/Lecture en cours/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Aucun départ prévu")).toBeNull();
+  });
+
   it("Semaine : un jour sans plan se distingue d'un jour sans départ, et ses avertissements sont sur sa ligne", async () => {
     const [first, ...rest] = WEEK.days;
     const missing = "2099-01-01";

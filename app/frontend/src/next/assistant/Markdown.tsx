@@ -5,7 +5,7 @@ import { Fragment, type ReactNode } from "react";
 
 const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*|__[^_]+__)|(\*[^*\s][^*]*\*)|\[([^\]]+)\]\(([^)\s]+)\)/g;
 
-function inline(text: string, onLink: (hash: string) => void): ReactNode[] {
+function inline(text: string, onLink?: (hash: string) => void): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
   for (const found of text.matchAll(INLINE)) {
@@ -22,6 +22,7 @@ function inline(text: string, onLink: (hash: string) => void): ReactNode[] {
           key={key}
           href={target}
           onClick={(event) => {
+            if (!onLink) return;
             event.preventDefault();
             onLink(target);
           }}
@@ -114,7 +115,7 @@ export function blocksOf(text: string): Block[] {
 
 const numeric = (cell: string) => /^[−–+-]?\s*[\d\s.,]+\s*(kWh|kW|W|Wh|%|€|h|min|°C|g|kg)?$/.test(cell.replace(/\*/g, "").replace(/[\u00a0\u202f]/g, " "));
 
-export default function Markdown({ text, onLink }: { text: string; onLink: (hash: string) => void }) {
+export default function Markdown({ text, onLink }: { text: string; onLink?: (hash: string) => void }) {
   const lines = (all: string[]) =>
     all.map((line, index) => (
       <Fragment key={index}>

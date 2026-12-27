@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, offPeak, periodCells, power, shareText, sum, trend } from "./model";
+import { costOf, coverageOf, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, power, shareText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -239,5 +239,22 @@ describe("niveau de la batterie", () => {
     expect(soc(today)[0]).toMatchObject({ x: 0, y: 31 });
     expect(soc(next)[0]).toMatchObject({ x: 0, y: 54, measured: false });
     expect(soc(today).at(-1)).toMatchObject({ x: 24, y: soc(next)[0].y });
+  });
+});
+
+describe("noms des étages", () => {
+  it("restent en face de leur étage quand la place suffit", () => {
+    expect(namePlaces([25, 75], 10)).toEqual([25, 75]);
+  });
+
+  it("s'écartent sans sortir ni se croiser quand les étages sont minces", () => {
+    const places = namePlaces([50, 96, 98, 99.5], 12);
+    places.slice(1).forEach((place, i) => expect(place - places[i]).toBeGreaterThanOrEqual(12 - 1e-9));
+    expect(places.at(-1)).toBeLessThanOrEqual(94);
+    expect(places[0]).toBe(50);
+  });
+
+  it("se partagent la hauteur quand elle ne suffit pas à tous", () => {
+    expect(namePlaces([99, 99, 99, 99], 40)).toEqual([12.5, 37.5, 62.5, 87.5]);
   });
 });

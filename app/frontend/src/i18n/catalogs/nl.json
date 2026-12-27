@@ -3018,6 +3018,9 @@
       }
     },
     "why_ask": "Aan de assistent vragen",
-    "why_ask_question": "Waarom dit plan?"
+    "why_ask_question": "Waarom dit plan?",
+    "forecast_trust": "Betrouwbaarheid",
+    "forecast_numbers": "De dag in cijfers",
+    "forecast_plan": "Wat het plan zegt"
   }
 }

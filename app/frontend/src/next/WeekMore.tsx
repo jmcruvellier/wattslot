@@ -13,6 +13,7 @@ import { Legend } from "./Timeline";
 import { Plain } from "./ui";
 import { energyText } from "./units";
 
+const shortDay = (day: string, language: string) => capitalized(new Date(`${day}T12:00:00`).toLocaleDateString(language, { weekday: "short" }));
 const dayName = (day: string, language: string, weekday: "short" | "long" = "short") =>
   capitalized(new Date(`${day}T12:00:00`).toLocaleDateString(language, { weekday, day: "numeric" }));
 
@@ -66,7 +67,7 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
         shades={shades.length < days.length * 4 ? shades : []}
         bounds={days.slice(1).map((_, i) => (i + 1) * 24)}
         now={now !== null && index >= 0 ? index * 24 + now : null}
-        ticks={days.map((day, i) => ({ x: i * 24 + 12, label: dayName(day, language) }))}
+        ticks={days.map((day, i) => ({ x: i * 24 + 12, label: dayName(day, language), short: shortDay(day, language) }))}
         gaps={days.flatMap((day, i) => (week.missing_days.includes(day) ? [{ from: i * 24, to: (i + 1) * 24, partial: false }] : []))}
         stops={hours.map((hour) => hour + 0.5)}
         read={(x) => {

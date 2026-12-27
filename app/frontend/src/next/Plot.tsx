@@ -28,7 +28,7 @@ export interface PlotProps {
   marks?: { x: number; label: string }[]; // repères verticaux nommés
   bounds?: number[]; // limites de jours
   now?: number | null;
-  ticks: { x: number; label: string }[]; // axe horizontal
+  ticks: { x: number; label: string; short?: string }[]; // axe horizontal ; le nom court quand la place manque
   hideTicks?: boolean; // l'axe est écrit par la frise au-dessus
   gutters?: [number, number]; // place des graduations de chaque côté, donnée par la frise
   overlay?: boolean; // l'heure courante est dessinée par la frise
@@ -41,10 +41,10 @@ export interface PlotProps {
   children?: ReactNode;
 }
 
-const AXIS = 44; // place des graduations hors du cadre, au moins
+const AXIS = 38; // place des graduations hors du cadre, au moins
 const FOOT = 24;
 const HEAD = 26; // au-dessus de la plus haute graduation : unités et heures creuses, jamais une courbe
-const SHADE_CHAR = 7.6; // largeur d'un caractère, au plus grand des petits textes
+const SHADE_CHAR = 6.6; // largeur d'un caractère, au plus grand des petits textes
 const BADGE = 34; // demi-largeur de l'heure courante, écrite là par la frise
 
 /** Infobulle de tous les graphiques : à côté du point lu, à la hauteur du pointeur, dans le cadre. */
@@ -115,12 +115,13 @@ export default function Plot({
   const top = tight ? high * 1.04 : Math.ceil(high / step - 1e-6) * step;
   const bottom = tight ? low * 1.04 : Math.floor(low / step + 1e-6) * step;
   const longest = `${kwh(Math.max(top, -bottom), step % 1 === 0 ? 0 : 1)} ${unit}`.length;
-  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 7.9 + 6) * zoom, right ? 50 * zoom : 8];
+  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 6.8 + 8) * zoom, right ? 50 * zoom : 8];
   const width = Math.max(0, size.width - padL - padR);
   const sx = (x: number) => padL + ((x - domain[0]) / (domain[1] - domain[0] || 1)) * width;
   const sy = (y: number) => padT + (1 - (y - bottom) / (top - bottom || 1)) * height;
   const sp = (y: number) => padT + (1 - y / 100) * height; // axe de droite
   const zero = sy(0);
+  const crowded = width / (ticks.length || 1) < (Math.max(0, ...ticks.map((tick) => tick.label.length)) * 6.6 + 6) * zoom;
   // Nom des heures creuses, dans chaque plage assez large et à côté de l'heure courante.
   const shadeNames = shades.flatMap(([from, to]) => {
     const [x0, x1, wide] = [sx(from) + 5, sx(to) - 3, (shadeLabel ?? "").length * SHADE_CHAR * zoom];
@@ -131,7 +132,7 @@ export default function Plot({
   });
   const levels: number[] = [];
   for (let value = Math.ceil(bottom / step - 1e-6) * step; value <= top + step / 1000; value += step) levels.push(Math.abs(value) < 1e-9 ? 0 : value);
-  const digits = step < 0.1 ? 2 : step % 1 === 0 ? 0 : step * 10 % 1 === 0 ? 1 : 2;
+  const digits = step < 0.1 ? (Math.abs(step * 100 - Math.round(step * 100)) < 1e-6 ? 2 : 3) : step % 1 === 0 ? 0 : step * 10 % 1 === 0 ? 1 : 2;
 
   const nearest = (x: number) => stops.reduce((best, stop) => (Math.abs(stop - x) < Math.abs(best - x) ? stop : best), stops[0]);
   const point = (event: PointerEvent<HTMLDivElement>) => {
@@ -312,7 +313,7 @@ export default function Plot({
           {!hideTicks &&
             ticks.map((tick) => (
               <span key={tick.x} className="nx-axis nx-tick" style={{ top: padT + height + 13 * zoom, left: sx(tick.x) }}>
-                {tick.label}
+                {crowded ? (tick.short ?? tick.label) : tick.label}
               </span>
             ))}
         </div>
