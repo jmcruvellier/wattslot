@@ -672,6 +672,7 @@
       "sent": "Prueba enviada: «{message}»",
       "failure": {
         "no_notify_service": "Elija primero un dispositivo.",
+        "read_only": "Versión de prueba en solo lectura: no se envió nada.",
         "no_plan": "Aún no hay plan del día: la prueba envía su recomendación. Calcule el plan desde la página de inicio.",
         "not_connected": "Home Assistant no está conectado.",
         "failed": "El envío ha fallado: compruebe el servicio en Home Assistant.",
@@ -2813,6 +2814,7 @@
     "precision_so_far": "A las {time}, sobre las {hours} h ya medidas.",
     "precision_how": "La peor magnitud da el resultado. Energía: buena hasta un 10 % de diferencia, media hasta un 20 %. Batería: diferencia media del nivel, buena hasta 5 puntos, media hasta 12. Compras, envíos, carga y descarga derivan de ellas: no se cuentan dos veces.",
     "precision_close": "Ocultar el cálculo",
+    "precision_missing": "Sin evaluar, faltan demasiadas mediciones: {items}.",
     "recalibrated": "La batería corrigió su propio nivel en {points} puntos hacia las {time}: este salto no se cuenta.",
     "confidence_level": {
       "good": "Alta",

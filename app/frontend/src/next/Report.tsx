@@ -509,6 +509,7 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
   const [how, setHow] = useState(false);
   const ok = accuracy.status === "ok" && accuracy.level !== null;
   const worst = accuracy.items.find((item) => item.key === accuracy.worst);
+  const missing = accuracy.missing ?? [];
   const points = (value: number) => t("next.point_other", { count: percent(value) });
   const gap = (item: Accuracy["items"][number]) =>
     item.key === "battery" ? points(item.gap) : item.percent === null ? energyText(Math.abs(item.gap), 2) : `${item.gap < 0 ? "−" : "+"}${percent(Math.abs(item.percent))} %`;
@@ -524,7 +525,8 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
             <small>
               {t(today ? "next.precision_so_far" : "next.precision_day", { hours: accuracy.hours, time: wholeHour(accuracy.until ?? 24, language) })}{" "}
               {worst && accuracy.level !== "good" && t(`next.precision_worst.${worst.key}`, { gap: gap(worst) })}{" "}
-              {accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percent(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) })}
+              {accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percent(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) })}{" "}
+              {missing.length > 0 && t("next.precision_missing", { items: missing.map((key) => t(key === "battery" ? "next.battery" : `next.line.${key}`)).join(", ") })}
             </small>
             <Plain className="nx-link" aria-expanded={how} onClick={() => setHow(!how)}>
               {t(how ? "next.precision_close" : "next.how")}

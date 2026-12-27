@@ -175,7 +175,7 @@ export default function NotificationSettingsSection({
       if (response.ok) {
         result = { status: "sent", message: body.message ?? "" };
       } else {
-        const known = ["no_notify_service", "no_plan", "no_week"];
+        const known = ["no_notify_service", "no_plan", "no_week", "read_only"];
         const reason =
           response.status === 503
             ? "not_connected"

@@ -672,6 +672,7 @@
       "sent": "Test verstuurd: „{message}”",
       "failure": {
         "no_notify_service": "Kies eerst een apparaat.",
+        "read_only": "Testversie in alleen-lezen: er is niets verzonden.",
         "no_plan": "Nog geen dagplan: de test verstuurt het advies daarvan. Bereken het plan vanaf de startpagina.",
         "not_connected": "Home Assistant is niet verbonden.",
         "failed": "Versturen mislukt: controleer de dienst in Home Assistant.",
@@ -2813,6 +2814,7 @@
     "precision_so_far": "Om {time}, over de {hours} u al gemeten.",
     "precision_how": "De slechtste grootheid bepaalt het resultaat. Energie: goed tot 10% verschil, matig tot 20%. Batterij: gemiddeld verschil van het niveau, goed tot 5 punten, matig tot 12. Inkoop, teruglevering, laden en ontladen volgen hieruit en tellen niet dubbel.",
     "precision_close": "Berekening verbergen",
+    "precision_missing": "Niet beoordeeld, te veel metingen ontbreken: {items}.",
     "recalibrated": "De batterij corrigeerde rond {time} zelf haar niveau met {points} punten: die sprong telt niet mee.",
     "confidence_level": {
       "good": "Hoog",

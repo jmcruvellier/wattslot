@@ -147,6 +147,7 @@ export interface Accuracy {
   hours: number;
   until: number | null;
   items: { key: "production" | "consumption" | "battery"; forecast: number; measured: number; gap: number; percent: number | null; level: Level | null }[];
+  missing?: ("production" | "consumption" | "battery")[]; // trop peu mesurées pour être jugées
   recalibrated_points: number | null;
   recalibrated_hour: number | null;
 }

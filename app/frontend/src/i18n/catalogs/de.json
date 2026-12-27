@@ -672,6 +672,7 @@
       "sent": "Test gesendet: „{message}“",
       "failure": {
         "no_notify_service": "Wählen Sie zuerst ein Gerät.",
+        "read_only": "Testversion im Lesemodus: Es wurde nichts gesendet.",
         "no_plan": "Noch kein Tagesplan: Der Test sendet dessen Empfehlung. Berechnen Sie den Plan auf der Startseite.",
         "not_connected": "Home Assistant ist nicht verbunden.",
         "failed": "Das Senden ist fehlgeschlagen: Prüfen Sie den Dienst in Home Assistant.",
@@ -2813,6 +2814,7 @@
     "precision_so_far": "Um {time}, über die {hours} h bisher gemessen.",
     "precision_how": "Die schlechteste Größe bestimmt das Ergebnis. Energie: gut bis 10 % Abweichung, mittel bis 20 %. Batterie: mittlere Abweichung des Ladestands, gut bis 5 Punkte, mittel bis 12. Kauf, Einspeisung, Laden und Entladen folgen daraus und zählen nicht doppelt.",
     "precision_close": "Berechnung ausblenden",
+    "precision_missing": "Nicht bewertet, zu viele Messwerte fehlen: {items}.",
     "recalibrated": "Die Batterie hat ihren Ladestand gegen {time} selbst um {points} Punkte korrigiert: Dieser Sprung zählt nicht.",
     "confidence_level": {
       "good": "Hoch",

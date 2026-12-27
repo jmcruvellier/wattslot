@@ -569,12 +569,15 @@ async def send_test(
     recommandation est celle du plan du jour, le planning de la semaine celui de la vue Semaine ;
     les autres, marquées « [Essai] », une candidate du moment s'il y en a, sinon un exemple.
     Les alertes de ressources : celles du moment, sinon un exemple, marquées « [Essai] ».
-    ``LookupError`` : « no_notify_service », « no_plan » ou « no_week »."""
+    ``LookupError`` : « no_notify_service », « no_plan » ou « no_week » ; « read_only » sur une
+    version d'essai, qui n'envoie rien : l'écran disait « envoyé » pour un message jamais parti."""
     settings = load(database)
     lang = settings.language
     service = settings.service_of(kind)
     if service is None:
         raise LookupError("no_notify_service")
+    if client.read_only:
+        raise LookupError("read_only")
     plan = PlanStore(database).load("today")
     if kind == "week":
         local = (now or datetime.now(zone)).astimezone(zone)
