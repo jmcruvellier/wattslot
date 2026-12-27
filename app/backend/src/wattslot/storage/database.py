@@ -300,6 +300,17 @@ MIGRATIONS: tuple[str, ...] = (
         export_prices TEXT NOT NULL
     )
     """,
+    # 35 : temps de chaque heure (``day_weather.py``), relevé ou dernière prévision reçue : la
+    # prévision de Home Assistant ne porte que sur l'avenir. ``latest`` : dernier relevé
+    # (27/12/2026).
+    """
+    CREATE TABLE day_weather (
+        day TEXT PRIMARY KEY,
+        unit TEXT NOT NULL,
+        hours TEXT NOT NULL,
+        latest TEXT
+    )
+    """,
 )
 
 

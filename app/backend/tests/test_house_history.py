@@ -395,7 +395,7 @@ def test_cycles_are_unknown_before_the_journal_started(tmp_path: Path) -> None:
         today = datetime.now(UTC).date()
         counts = house_history._counts(state, home, today - timedelta(days=5), today)
         # Le journal s'inscrit tout seul (30 jours), sans attendre un calcul du plan.
-        assert counts == {key: 0}
+        assert counts == {key: house_history.CycleSum(0, 0.0)}
         # Une période commencée avant lui : inconnu, pas zéro.
         assert house_history._counts(state, home, today - timedelta(days=200), today) == {}
 
@@ -409,3 +409,158 @@ def test_history_needs_home_assistant(tmp_path: Path) -> None:
             "devices/washer",
         ):
             assert api.get(f"/api/history/{path}").status_code in (404, 503)
+
+
+def test_the_highest_level_is_the_one_reached_not_the_one_kept_at_the_hour() -> None:
+    battery = HomeDevice(
+        key="battery",
+        kind=DeviceKind.BATTERY,
+        name="battery",
+        sensors=[HomeSensor(entity_id="sensor.level", role=Role.STATE_OF_CHARGE)],
+        capacity_kwh=5.0,
+    )
+    home = _measured(
+        house(battery),
+        Aggregate(entity_id="sensor.level", period=HOUR, start=at(11), max=100.0, last=87.5),
+        Aggregate(
+            entity_id="sensor.level",
+            period=QUARTER,
+            start=at(11) + timedelta(minutes=15),
+            max=100.0,
+            last=99.0,
+        ),
+    )
+    assert home.highest_level(at(0), at(23)) == (100.0, at(11) + timedelta(minutes=15))
+    # Quarts d'heure plus gardés : l'heure suffit.
+    home.reader = Readings(*[a for a in home.reader.found if a.period == HOUR])  # type: ignore[attr-defined]
+    assert home.highest_level(at(0), at(23)) == (100.0, at(11))
+    assert house(GRID).highest_level(at(0), at(23)) is None
+
+
+def test_costs_of_a_day_add_up_without_counting_the_battery_twice() -> None:
+    flows = [
+        Flow(at(2), imported=1.5, exported=0.0, charged=1.0, discharged=0.0),
+        Flow(at(12), production=3.0, imported=0.0, exported=1.0, charged=0.0, discharged=0.0),
+        Flow(at(20), imported=2.0, exported=0.0, charged=0.0, discharged=0.0),
+    ]
+    attribute(flows, 5.0, solar=True, battery=True)
+    home = house(SOLAR, GRID, BATTERY)
+    costs = house_history.day_costs(flows, home)
+    total = balance(flows, home)
+
+    assert costs is not None
+    assert [(b.kind, b.energy_kwh, b.cost_eur) for b in costs.bands] == [
+        ("off_peak", 1.5, 0.3),
+        ("peak", 2.0, 0.6),
+    ]
+    assert (costs.battery_kwh, costs.battery_eur) == (1.0, 0.2)
+    spent = sum(b.cost_eur for b in costs.bands)
+    assert total.cost_eur is not None
+    assert total.cost_eur == pytest.approx(
+        spent - (total.export_income_eur or 0) + (total.subscription_eur or 0)
+    )
+
+
+def test_costs_follow_the_real_contract() -> None:
+    flows = [Flow(at(h), imported=1.0) for h in range(24)]
+    attribute(flows, 0.0, solar=False, battery=False)
+
+    single = house_history.day_costs(flows, house(GRID, tariff=Tariff(base_eur_kwh=0.25)))
+    assert single is not None
+    assert [(b.kind, b.cost_eur) for b in single.bands] == [("single", 6.0)]
+    assert (single.battery_kwh, single.battery_eur) == (None, None)
+
+    dynamic = house(GRID, tariff=COLOR)
+    dynamic.recorded = {DAY: ({h: 0.1 + h / 100 for h in range(24)}, dict.fromkeys(range(24), 0.0))}
+    found = house_history.day_costs(flows, dynamic)
+    assert found is not None
+    assert [(b.kind, b.price_eur_kwh, b.energy_kwh) for b in found.bands] == [
+        ("dynamic", None, 24.0)
+    ]
+    # Prix inconnu : pas de coût, plutôt qu'un coût à zéro.
+    assert house_history.day_costs(flows, house(GRID, tariff=COLOR)) is None
+
+
+def _timeline_view(state: dict[str, Any]) -> Any:
+    from tests.test_views_day import V1_CONTEXT
+    from wattslot.views.day import build_day
+
+    return build_day(state, "tomorrow", V1_CONTEXT)
+
+
+def test_a_coming_day_starts_at_midnight_with_the_level_of_its_plan(tmp_path: Path) -> None:
+    """Niveaux de fin d'heure : sans le départ du plan, la courbe d'un jour à venir commençait à
+    1 h (27/12/2026)."""
+    from tests.test_views_day import state_of
+    from tests.v1_oracle import STATES
+
+    state_ = next(s for s in map(state_of, STATES) if (s.get("capacite_batterie_kwh") or 0) > 0)
+    view = _timeline_view(state_)
+    home = house(SOLAR, GRID, BATTERY)
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        state = cast(Any, api.app).state
+        now = datetime.combine(view.day - timedelta(days=1), datetime.min.time(), PARIS)
+        report = house_history.day_report(state, home, view.day, view, now)
+
+    assert report.when == "future"
+    assert report.soc_start_percent == view.departure.soc_percent
+    assert not report.soc_start_measured
+    assert [h.soc_percent for h in report.hours] == [p.soc_percent for p in view.hours]
+    levels = [report.soc_start_percent, *(h.soc_percent for h in report.hours)]
+    assert report.soc_max_percent == max(level for level in levels if level is not None)
+    assert report.accuracy is None
+
+
+def test_the_report_and_the_timeline_agree_on_the_cycles() -> None:
+    from wattslot.views.timeline import Bar
+
+    def view(*bars: Bar, running: bool = False) -> Any:
+        from types import SimpleNamespace as Fake
+
+        row = Fake(device="washer", kind="cycle", actual=list(bars))
+        status = Fake(device="washer", appliance="washer", running=running)
+        return Fake(timeline=Fake(rows=[row], statuses=[status]))
+
+    home = house(GRID, WASHER)
+    first = Bar(start_hour=13.0, end_hour=15.25, energy_kwh=0.94)
+    wake = Bar(start_hour=18.0, end_hour=18.1, energy_kwh=0.01)
+    drawn = house_history._drawn_cycles
+
+    # Un réveil de veille n'est pas un cycle.
+    counts = drawn(view(first, wake), home, 24.0)
+    assert counts == {"washer": house_history.CycleSum(1, 0.94)}
+    hours = {
+        at(h).astimezone(UTC): kwh for h, kwh in ((9, 0.06), (13, 0.5), (14, 0.44), (20, 0.07))
+    }
+    flows = [Flow(at(h), imported=2.0) for h in (9, 13, 14, 20)]
+    attribute(flows, 0.0, solar=False, battery=False)
+    (washer,) = house_history.device_energies(home, flows, {"washer": hours}, counts)
+    assert (washer.energy_kwh, washer.cycles_kwh, washer.cycles) == (1.07, 0.94, 1)
+    # En marche, ou fini dans l'heure pas encore comptée : aucune comparaison.
+    assert drawn(view(first, running=True), home, 24.0)["washer"].kwh is None
+    assert drawn(view(first), home, 15.0)["washer"].kwh is None
+
+
+def test_the_rest_around_a_cycle_is_read_and_changes_nothing_else() -> None:
+    plug = HomeDevice(
+        key="washer",
+        kind=DeviceKind.WASHING_MACHINE,
+        name="washer",
+        sensors=[HomeSensor(entity_id="sensor.power", role=Role.POWER_CONSUMED)],
+    )
+
+    def quarter(hour: int, minute: int, watts: float) -> Aggregate:
+        start = at(hour) + timedelta(minutes=minute)
+        return Aggregate(entity_id="sensor.power", period=QUARTER, start=start, mean=watts)
+
+    cycle = Cycle(at(13) + timedelta(minutes=5), at(14) + timedelta(minutes=5), 0.9, shape=(1.0,))
+    (record,) = house_history.cycle_records([cycle], [], PARIS)
+    home = _measured(house(plug), quarter(12, 45, 5.2), quarter(13, 0, 700), quarter(14, 0, 90))
+
+    (found,) = house_history.with_rest(home, plug, [record])
+    # Après : aucun relevé. Le quart d'heure à cheval sur l'arrêt n'est pas du repos.
+    assert (found.before_w, found.after_w) == (5, None)
+    assert found.model_copy(update={"before_w": None}) == record
+    # Un autre cycle juste avant n'est pas du repos non plus.
+    busy = _measured(house(plug), quarter(12, 45, 1200))
+    assert house_history.with_rest(busy, plug, [record]) == [record]
