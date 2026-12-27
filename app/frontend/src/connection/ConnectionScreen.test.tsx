@@ -154,7 +154,7 @@ describe("ConnectionScreen", () => {
     await user.click(ask);
     const dialog = screen.getByRole("dialog", { name: "Déconnecter Home Assistant ?" });
     expect(dialog).toHaveTextContent("ne reçoit plus les mesures");
-    expect(dialog).toHaveTextContent("Vos réglages et l'historique sont gardés".replace("'", "’"));
+    expect(dialog).toHaveTextContent("Vos réglages et l’historique sont gardés");
     await user.click(screen.getByRole("button", { name: "Annuler" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(disconnected(calls)).toHaveLength(0);
