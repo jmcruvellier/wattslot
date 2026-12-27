@@ -4819,6 +4819,25 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   }
 }
 
+/* Sous 1120 px, la barre ne tient pas sur une rangée avec les icônes des écrans : leurs noms
+ * suffisent, et les nombres se posent sur le coin du nom. */
+@media (max-width: 1120px) and (min-width: 900px) {
+  .nx-top {
+    gap: var(--s3);
+  }
+
+  .nx-top nav > a > svg,
+  .nx-top nav > button > svg {
+    display: none;
+  }
+
+  .nx-top nav a > b {
+    position: absolute;
+    top: 8px;
+    right: -6px;
+  }
+}
+
 @media (max-width: 899px) {
   .nx {
     --sz: clamp(15px, calc(13.6px + 0.36vw), 16px);
