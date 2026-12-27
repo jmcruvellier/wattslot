@@ -2531,6 +2531,9 @@
       "what_fault": "What was the fault?",
       "save": "Save"
     },
+    "cycle_split": "Started right before or after another one: the two loads are separated using the drop in power and your usual cycles.",
+    "cycle_uncertain": "May contain several loads, but this cannot be confirmed. The cycle is left as measured and does not count in your usual cycles.",
+    "cycle_doubt": "To check",
     "cycle_lengths": "Length of the last {count} cycles",
     "last_days": "Last days",
     "by_month": "By month",

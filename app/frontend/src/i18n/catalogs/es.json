@@ -2531,6 +2531,9 @@
       "what_fault": "¿Cuál era la avería?",
       "save": "Guardar"
     },
+    "cycle_split": "Iniciado justo antes o después de otro: las dos cargas se separan según la caída de potencia y sus ciclos habituales.",
+    "cycle_uncertain": "Puede contener varias cargas, sin poder confirmarlo. El ciclo se deja tal cual y no cuenta en sus ciclos habituales.",
+    "cycle_doubt": "Por comprobar",
     "cycle_lengths": "Duración de los últimos {count} ciclos",
     "last_days": "Últimos días",
     "by_month": "Por mes",

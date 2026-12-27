@@ -2531,6 +2531,9 @@
       "what_fault": "Was war der Defekt?",
       "save": "Speichern"
     },
+    "cycle_split": "Direkt vor oder nach einem anderen gestartet: Die beiden Ladungen werden anhand des Leistungseinbruchs und Ihrer üblichen Durchläufe getrennt.",
+    "cycle_uncertain": "Enthält vielleicht mehrere Ladungen, das lässt sich aber nicht belegen. Der Durchlauf bleibt unverändert und zählt nicht zu Ihren üblichen Durchläufen.",
+    "cycle_doubt": "Zu prüfen",
     "cycle_lengths": "Dauer der letzten {count} Durchläufe",
     "last_days": "Letzte Tage",
     "by_month": "Pro Monat",

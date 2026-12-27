@@ -2531,6 +2531,9 @@
       "what_fault": "Quel était le défaut ?",
       "save": "Enregistrer"
     },
+    "cycle_split": "Lancé juste avant ou après un autre : les deux charges sont séparées d'après le creux de puissance et vos cycles habituels.",
+    "cycle_uncertain": "Contient peut-être plusieurs charges, sans pouvoir l'établir. Ce cycle est laissé tel quel et ne compte pas dans vos cycles habituels.",
+    "cycle_doubt": "À vérifier",
     "cycle_lengths": "Durée des {count} derniers cycles",
     "last_days": "Derniers jours",
     "by_month": "Par mois",

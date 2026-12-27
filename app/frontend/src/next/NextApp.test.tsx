@@ -375,6 +375,16 @@ describe("nouveau design", () => {
     expect(label.parentElement).not.toHaveTextContent(/Bonne|Moyenne|Faible|Mauvaise/);
   });
 
+  it("Cycles : une charge séparée et un cycle douteux sont dits", async () => {
+    const cycle = (start: string, values = {}) => ({ start, end: start, minutes: 150, energy_kwh: 1, mean_w: 400, unusual: null, verdict: null, watts: [400, 400], ...values });
+    const history = { key: "washer", name: "Lave-linge", kind: "WashingMachine", behavior: "CycleBehavior", usual: null, alert: null, days: [], months: [], notes: [] };
+    serve([WASHER], { "api/history/devices/": { ...history, cycles: [cycle("2026-06-09T14:00:00+02:00", { split: true }), cycle("2026-06-01T10:00:00+02:00", { uncertain: true })] } });
+    await open("#/home/device/washer/cycles");
+    expect(await screen.findByText(/les deux charges sont séparées/)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getAllByRole("combobox")[0], "1");
+    expect(await screen.findByText(/ne compte pas dans vos cycles habituels/)).toBeInTheDocument();
+  });
+
   it("Semaine : la frise de Journée, avec énergies, coûts et cycle qui passe minuit", async () => {
     const planned = (start: number, end: number, kwh: number, values = {}) => ({ start_hour: start, end_hour: end, energy_kwh: kwh, action: null, mode: null, carried: false, ...values });
     const line = (device: string, kind: string, bars: unknown[]) => ({ device, kind, planned: bars, actual: [], phase: null, batteries: [], type: null, follows: null });

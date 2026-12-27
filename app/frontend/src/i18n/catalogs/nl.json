@@ -2531,6 +2531,9 @@
       "what_fault": "Wat was het defect?",
       "save": "Opslaan"
     },
+    "cycle_split": "Vlak voor of na een andere gestart: de twee ladingen zijn gescheiden op basis van de vermogensdaling en uw gebruikelijke cycli.",
+    "cycle_uncertain": "Bevat misschien meerdere ladingen, maar dat is niet vast te stellen. De cyclus blijft zoals gemeten en telt niet mee in uw gebruikelijke cycli.",
+    "cycle_doubt": "Te controleren",
     "cycle_lengths": "Duur van de laatste {count} beurten",
     "last_days": "Laatste dagen",
     "by_month": "Per maand",

@@ -218,6 +218,8 @@ export interface CycleRecord {
   watts: number[];
   before_w?: number | null; // au repos, juste avant et juste après : pour le dessin seulement
   after_w?: number | null;
+  split?: boolean; // une des charges d'une activité qui en enchaînait plusieurs
+  uncertain?: boolean; // peut-être plusieurs charges : hors des cycles habituels
 }
 
 export interface Usual {

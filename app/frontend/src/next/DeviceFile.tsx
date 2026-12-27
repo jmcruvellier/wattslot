@@ -365,6 +365,7 @@ function CheckTab({ history, onChanged }: { history: DeviceHistory; onChanged: (
       )}
       <CycleChart cycle={cycle} usual={usual} />
       <CycleFacts cycle={cycle} usual={usual} />
+      {(cycle.split || cycle.uncertain) && <p className="nx-note">{t(cycle.split ? "next.cycle_split" : "next.cycle_uncertain")}</p>}
     </div>
   );
 }
@@ -388,6 +389,7 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
       />
       <CycleChart cycle={cycle} usual={usual} />
       <CycleFacts cycle={cycle} usual={usual} />
+      {(cycle.split || cycle.uncertain) && <p className="nx-note">{t(cycle.split ? "next.cycle_split" : "next.cycle_uncertain")}</p>}
       {shown.length > 1 && (
         <>
           <h3>{t("next.cycle_lengths", { count: shown.length })}</h3>
@@ -403,7 +405,7 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
             columns={shown.map((item, i) => ({
               from: i,
               to: i + 1,
-              parts: [{ key: "length", color: item.unusual ? "var(--nx-alert)" : "var(--nx-stack-battery)", value: item.minutes / 60 }],
+              parts: [{ key: "length", color: item.unusual ? "var(--nx-alert)" : "var(--nx-stack-battery)", value: item.minutes / 60, outline: item.uncertain }],
             }))}
             stops={shown.map((_, i) => i + 0.5)}
             read={(x) => {
@@ -414,6 +416,7 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
                 rows: [
                   { label: t("next.duration"), value: duration(item.minutes, language) },
                   { label: t("next.energy"), value: `${kwh(item.energy_kwh, 2)} kWh` },
+                  ...(item.uncertain ? [{ label: t("next.cycle_doubt"), value: "" }] : []),
                 ],
               };
             }}
