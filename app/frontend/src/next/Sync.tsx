@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
-import { refreshStatus } from "../nav/status";
+import { problemsText, refreshStatus } from "../nav/status";
 import { clock, since, time } from "../plan/format";
 import { minuteOfDay } from "../i18n/homeTime";
 import { RUN_EVENT } from "../plan/planView";
@@ -101,7 +101,7 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
               go({ view: "settings", page: "status" });
             }}
           >
-            {status ? t(`nav.status_${status}`) : t("nav.status")} <Glyph name="chevron-right" size={16} />
+            {status ? (status.level === "ok" ? problemsText(status.problems, t) : t(`nav.status_${status.level}`)) : t("nav.status")} <Glyph name="chevron-right" size={16} />
           </Plain>
         </div>
       )}
