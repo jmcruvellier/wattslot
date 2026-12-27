@@ -197,11 +197,11 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
   const { language, t } = useI18n();
   const { open, go } = usePanel();
   const file = () =>
-    row.key ? go({ view: "devices", device: row.key, tab: null }) : open({ kind: "energy", which: "battery" });
+    row.charge ? open({ kind: "charge", day }) : row.key ? go({ view: "devices", device: row.key, tab: null }) : open({ kind: "energy", which: "battery" });
   const act = (item: Seg) => {
     if (row.type === "cycle" && item.cycle && (item.state === "planned" || item.state === "missed") && !item.carried) {
       open({ kind: "start", cycle: item.cycle, day });
-    } else if (row.type === "cycle") file();
+    } else if (row.type === "cycle" || row.charge) file();
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };
   const sides = labelSides(row.segs, width, t, char);
@@ -211,9 +211,9 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
   const times = (item: Seg) => `${clock(item.start * 60, language)} – ${clock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`;
   const middle = shown ? (Math.max(0, shown.start) + Math.min(24, shown.end)) / 2 : 0;
   return (
-    <li className="nx-row" data-kind={row.kind ?? "OtherLoad"} data-sub={row.sub}>
+    <li className="nx-row" data-kind={row.kind ?? "OtherLoad"} data-sub={row.sub} data-charge={row.charge}>
       <Plain className="nx-row-name" onClick={file}>
-        {!row.sub && <DeviceGlyph kind={row.kind} size={24} />}
+        {(!row.sub || row.charge) && <DeviceGlyph kind={row.kind} size={24} />}
         <b title={row.name}>{row.name}</b>
         <span data-state={row.state}>{[row.when, cost].filter(Boolean).join(" · ")}</span>
       </Plain>
@@ -249,7 +249,7 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
           <div className="nx-reading nx-seg-reading" role="status" style={middle > 12 ? { right: `${100 - (middle / 24) * 100}%` } : { left: pct(middle) }}>
             <strong>{times(shown)}</strong>
             <span>
-              {t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)} <b>{segLabel(shown, t)}</b>
+              {t(row.charge ? `next.row.${shown.state}` : shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)} <b>{segLabel(shown, t)}</b>
             </span>
           </div>
         )}

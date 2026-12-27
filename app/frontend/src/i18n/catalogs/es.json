@@ -2492,7 +2492,9 @@
       "running": "en marcha",
       "done": "terminado",
       "late": "por iniciar",
-      "missed": "sin iniciar"
+      "missed": "sin iniciar",
+      "proposed": "propuesto",
+      "programmed": "programado"
     },
     "today_when": "Hoy, {when}",
     "file": {
@@ -2791,7 +2793,7 @@
     "hour_hint": "Toque una hora para ver su detalle.",
     "hour_detail": "Detalle de la hora",
     "no_hour": "Esta hora no existe: cambio al horario de verano.",
-    "hour_whole": "Horarios y energía de cada marcha completa, no solo de esta hora.",
+    "hour_whole": "A la derecha, la energía medida solo en esta hora. Las líneas dan el horario y la energía de cada marcha completa.",
     "from_battery": "De la batería",
     "battery_at": "Batería a las {time}",
     "eve": "ayer",
@@ -2846,6 +2848,59 @@
       "good": "favorable",
       "bad": "desfavorable",
       "same": "neutro"
-    }
+    },
+    "notice_more": "y {count} más",
+    "notices": "Avisos de este día",
+    "no_plan": "Sin plan para este día",
+    "week_views": "Vista de la semana",
+    "week_days": "Días",
+    "week_curves": "Curvas",
+    "week_table": "Tabla",
+    "week_chart": "Sol, consumo y batería durante la semana",
+    "week_peak": "Punta",
+    "week_bought": "Comprado",
+    "week_sent": "Excedente",
+    "week_battery": "Batería",
+    "week_table_note": "En kWh, previstos por el plan. Batería: nivel al principio y luego al final del día.",
+    "full_sun": "Mejor sol de {start} a {end}",
+    "sun_more": "{percent} % más de sol que hoy",
+    "sun_less": "{percent} % menos de sol que hoy",
+    "sun_same": "Tanto sol como hoy",
+    "compare": {
+      "title": "Primera previsión y medidas, hora por hora",
+      "choose": "Magnitud mostrada",
+      "none": "La primera previsión de este día no se guardó hora por hora.",
+      "no_grid": "Los intercambios con la red no se guardaban en esta previsión. Se guardarán a partir de la próxima primera previsión.",
+      "from": "La primera previsión empieza a las {time}: las horas anteriores ya habían pasado.",
+      "grid_help": "Por encima de cero: comprado. Por debajo: enviado a la red."
+    },
+    "co2": {
+      "label": "CO₂ de las compras",
+      "measured": "intensidad de la red medida",
+      "estimated": "estimado para {count} h",
+      "partial": "{count} h conocidas de {total}",
+      "unavailable": "intensidad de la red desconocida en estas horas"
+    },
+    "charge": {
+      "row": "Carga completa",
+      "proposed": "propuesta, {range}",
+      "programmed": "programada, {range}",
+      "by_hand": "ajustada a mano, {range}",
+      "nothing": "No se propone ninguna carga completa para este día."
+    },
+    "requests_of": "Solicitudes para",
+    "requests_all": "Todos los días",
+    "why_plan": "¿Por qué este plan?",
+    "why_goal": "Lo que busca el cálculo",
+    "why_result": "Lo que espera",
+    "why_devices": "Por qué estos horarios",
+    "why_data": "En qué se basa",
+    "why_watch": "Puntos de atención",
+    "why_none": "Ningún aparato que colocar ese día: nada que explicar.",
+    "why_computed": "Calculado a las {time}",
+    "battery_phases": "Batería por fase",
+    "battery_each": "Cada batería",
+    "hour_energy": "durante esta hora",
+    "hour_whole_planned": "Horario y energía de cada marcha completa, no solo de esta hora."
   }
 }

@@ -12,7 +12,7 @@ import type { Line, LinePoint, Reading } from "./plotMath";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
-export type SegState = "done" | "running" | "planned" | "missed";
+export type SegState = "done" | "running" | "planned" | "missed" | "proposed" | "programmed"; // les deux derniers : charge complète
 
 export interface Seg {
   start: number;
@@ -23,6 +23,7 @@ export interface Seg {
   sign: 1 | -1 | 0; // batterie : charge, décharge
   cycle: string | null; // identité du cycle, pour ses actions
   carried: boolean; // suite d'un cycle commencé la veille
+  text?: string; // à la place de l'énergie
   quiet?: boolean; // morceau d'un bloc coupé par un autre : l'énergie est écrite sur le plus long
 }
 
@@ -36,6 +37,7 @@ export interface DayRow {
   kind: string | null;
   type: TimelineRow["kind"];
   sub: boolean; // une batterie parmi plusieurs
+  charge?: boolean; // option de charge complète, à part du plan de la batterie
   segs: Seg[];
   state: RowState;
   when: string; // « 10h à 13h », « en cours, jusqu'à 14h45 »
@@ -362,6 +364,7 @@ export function sum(...values: (number | null)[]): number | null {
 }
 
 export function segLabel(item: Seg, t: T): string {
+  if (item.text) return item.text;
   const sign = item.sign > 0 ? "+" : item.sign < 0 ? "−" : "";
   if (item.state === "running" && item.total !== null) {
     return t("next.kwh_of", { done: kwh(item.kwh, 1), total: kwh(item.total, 1) });

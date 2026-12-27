@@ -2492,7 +2492,9 @@
       "running": "running",
       "done": "done",
       "late": "to start",
-      "missed": "not started"
+      "missed": "not started",
+      "proposed": "proposed",
+      "programmed": "programmed"
     },
     "today_when": "Today, {when}",
     "file": {
@@ -2791,7 +2793,7 @@
     "hour_hint": "Select an hour for its details.",
     "hour_detail": "Hour in detail",
     "no_hour": "This hour does not exist: clocks went forward.",
-    "hour_whole": "Times and energy of each whole run, not of this hour alone.",
+    "hour_whole": "On the right, the energy measured during this hour alone. The lines give the times and energy of each whole run.",
     "from_battery": "From the battery",
     "battery_at": "Battery at {time}",
     "eve": "yesterday",
@@ -2846,6 +2848,59 @@
       "good": "favourable",
       "bad": "unfavourable",
       "same": "neutral"
-    }
+    },
+    "notice_more": "and {count} more",
+    "notices": "Warnings for this day",
+    "no_plan": "No plan for this day",
+    "week_views": "Week display",
+    "week_days": "Days",
+    "week_curves": "Curves",
+    "week_table": "Table",
+    "week_chart": "Solar, consumption and battery over the week",
+    "week_peak": "Peak",
+    "week_bought": "Bought",
+    "week_sent": "Surplus",
+    "week_battery": "Battery",
+    "week_table_note": "In kWh, forecast by the plan. Battery: level at the start, then at the end of the day.",
+    "full_sun": "Best sun from {start} to {end}",
+    "sun_more": "{percent} % more sun than today",
+    "sun_less": "{percent} % less sun than today",
+    "sun_same": "As much sun as today",
+    "compare": {
+      "title": "First forecast and measurements, hour by hour",
+      "choose": "Quantity shown",
+      "none": "The first forecast of this day was not kept hour by hour.",
+      "no_grid": "Grid exchanges were not kept in this forecast. They are from the next first forecast onwards.",
+      "from": "The first forecast starts at {time}: earlier hours had already passed.",
+      "grid_help": "Above zero: bought. Below: sent to the grid."
+    },
+    "co2": {
+      "label": "CO₂ from purchases",
+      "measured": "measured grid intensity",
+      "estimated": "estimated for {count} h",
+      "partial": "{count} h known out of {total}",
+      "unavailable": "grid intensity not known for these hours"
+    },
+    "charge": {
+      "row": "Full charge",
+      "proposed": "proposed, {range}",
+      "programmed": "programmed, {range}",
+      "by_hand": "set by hand, {range}",
+      "nothing": "No full charge is proposed for this day."
+    },
+    "requests_of": "Requests for",
+    "requests_all": "All days",
+    "why_plan": "Why this plan?",
+    "why_goal": "What the calculation aims for",
+    "why_result": "What it expects",
+    "why_devices": "Why these times",
+    "why_data": "What it relies on",
+    "why_watch": "Points to watch",
+    "why_none": "No appliance to place this day: nothing to explain.",
+    "why_computed": "Calculated at {time}",
+    "battery_phases": "Battery by phase",
+    "battery_each": "Each battery",
+    "hour_energy": "during this hour",
+    "hour_whole_planned": "Times and energy of each whole run, not of this hour alone."
   }
 }

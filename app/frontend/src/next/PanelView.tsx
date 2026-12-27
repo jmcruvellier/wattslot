@@ -9,7 +9,7 @@ import { BatteryList } from "../plan/BatteryList";
 import { cancelTask, restoreTask } from "../plan/cancelled";
 import { cycleLabels } from "../plan/cycleLabel";
 import { clock, kwh, longDate, percent, time, wholeHour } from "../plan/format";
-import { FullChargeCard } from "../plan/fullCharge";
+import { FullChargeCard, PlanFullChargePanel } from "../plan/fullCharge";
 import OtherStarts from "../plan/OtherStarts";
 import PhasesCard from "../plan/PhasesCard";
 import { capitalized } from "../plan/sky";
@@ -21,6 +21,7 @@ import { shiftDay, useApi, useDay, useNowMinute, type DeviceHistory, type Period
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
 import { ownNow, partsOf, wholeNow } from "./installation";
+import { BatteryPhases } from "./Compare";
 import { COLORS, dayLines, hourReading, houseSoc, offPeak, power, STACK } from "./model";
 import { usePanel, type Panel, type Which } from "./panel";
 import Plot, { type Column } from "./Plot";
@@ -31,6 +32,7 @@ import { Btn, Facts, FileFrame, Inline, Message, PeriodNav, Plain } from "./ui";
 import { energyText } from "./units";
 
 const HourPanel = lazy(() => import("./HourPanel"));
+const WhyPanel = lazy(() => import("./WhyPanel"));
 const RequestSheet = lazy(() => import("../start/RequestSheet"));
 
 export default function PanelView({ panel }: { panel: Panel }) {
@@ -50,6 +52,14 @@ export default function PanelView({ panel }: { panel: Panel }) {
           <HourPanel day={panel.day} hour={panel.hour} />
         </Suspense>
       );
+    case "why":
+      return (
+        <Suspense fallback={<Message title={t("next.loading")} />}>
+          <WhyPanel day={panel.day} />
+        </Suspense>
+      );
+    case "charge":
+      return <ChargePanel day={panel.day} />;
     case "summary":
       return <DaySummary day={panel.day} heading={t("next.day_summary")} />;
   }
@@ -71,9 +81,70 @@ function RunPanel() {
           />
         </Inline>
       </Suspense>
+      <DayRequests />
+    </div>
+  );
+}
+
+/** Mes demandes : celles d'un jour au choix, ou toutes. Un départ déjà vu dans les mesures compte
+ * comme lancé, même si le calcul ne l'a pas encore noté sur la demande. */
+function DayRequests() {
+  const { language, t } = useI18n();
+  const { today, view } = useShell();
+  const [day, setDay] = useState<string | null>(today);
+  const started = (view?.timeline.statuses ?? []).filter((status) => status.actual_start_min !== null).map((status) => status.device);
+  const name = (value: string, index: number) =>
+    index === 0 ? t("plan.tabs.today") : index === 1 ? t("plan.tabs.tomorrow") : capitalized(new Date(`${value}T12:00:00`).toLocaleDateString(language, { weekday: "long", day: "numeric" }));
+  return (
+    <>
+      <label className="nx-requests-day">
+        {t("next.requests_of")}
+        <select value={day ?? ""} onChange={(event) => setDay(event.target.value || null)}>
+          {Array.from({ length: 7 }, (_, index) => shiftDay(today, index)).map((value, index) => (
+            <option key={value} value={value}>
+              {name(value, index)}
+            </option>
+          ))}
+          <option value="">{t("next.requests_all")}</option>
+        </select>
+      </label>
       <div className="nx-former">
-        <RequestsSection />
+        <RequestsSection
+          key={day ?? "all"}
+          day={day ?? undefined}
+          today={day === today}
+          future={day === null || day > today}
+          computedAt={view?.computed_at ?? null}
+          started={started}
+        />
       </div>
+    </>
+  );
+}
+
+function ChargePanel({ day }: { day: string }) {
+  const { language, t } = useI18n();
+  const { reloadView } = useShell();
+  const { view, report } = useDay(day);
+  const shown = view.data?.day === day ? view.data : undefined;
+  const known = shown && (shown.full_charge_programmed?.day === day || (shown.full_charge?.options ?? []).some((option) => option.day === day && option.kind !== "wait"));
+  return (
+    <div className="nx-charge-panel">
+      <header className="nx-pane-head nx-pane-head-stacked">
+        <h2>{t("next.charge.row")}</h2>
+        <small>{capitalized(longDate(day, language))}</small>
+      </header>
+      {known ? (
+        <PlanFullChargePanel
+          view={shown}
+          onChanged={() => {
+            reloadView();
+            view.reload();
+          }}
+        />
+      ) : (
+        <Message title={t(report.loading || view.loading ? "next.loading" : "next.charge.nothing")} />
+      )}
     </div>
   );
 }
@@ -426,6 +497,7 @@ export function EnergyToday({ which }: { which: Which }) {
       )}
       <Facts items={facts} />
       {which === "battery" && (now?.batteries?.length ?? 0) > 1 && <BatteryList batteries={now?.batteries ?? []} />}
+      {which === "battery" && view && <BatteryPhases view={view} />}
       {which === "grid" && view && <PhasesCard view={view} />}
     </div>
   );

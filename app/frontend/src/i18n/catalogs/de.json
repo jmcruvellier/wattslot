@@ -2492,7 +2492,9 @@
       "running": "läuft",
       "done": "fertig",
       "late": "zu starten",
-      "missed": "nicht gestartet"
+      "missed": "nicht gestartet",
+      "proposed": "vorgeschlagen",
+      "programmed": "programmiert"
     },
     "today_when": "Heute, {when}",
     "file": {
@@ -2791,7 +2793,7 @@
     "hour_hint": "Stunde antippen für Details.",
     "hour_detail": "Stunde im Detail",
     "no_hour": "Diese Stunde gibt es nicht: Umstellung auf Sommerzeit.",
-    "hour_whole": "Zeiten und Energie des ganzen Laufs, nicht nur dieser Stunde.",
+    "hour_whole": "Rechts die in dieser Stunde allein gemessene Energie. Die Zeilen nennen Zeiten und Energie jedes ganzen Laufs.",
     "from_battery": "Aus der Batterie",
     "battery_at": "Batterie um {time}",
     "eve": "gestern",
@@ -2846,6 +2848,59 @@
       "good": "günstig",
       "bad": "ungünstig",
       "same": "neutral"
-    }
+    },
+    "notice_more": "und {count} weitere",
+    "notices": "Hinweise für diesen Tag",
+    "no_plan": "Kein Plan für diesen Tag",
+    "week_views": "Wochenansicht",
+    "week_days": "Tage",
+    "week_curves": "Kurven",
+    "week_table": "Tabelle",
+    "week_chart": "Sonne, Verbrauch und Batterie über die Woche",
+    "week_peak": "Hochtarif",
+    "week_bought": "Gekauft",
+    "week_sent": "Überschuss",
+    "week_battery": "Batterie",
+    "week_table_note": "In kWh, vom Plan vorhergesagt. Batterie: Stand am Anfang, dann am Ende des Tages.",
+    "full_sun": "Beste Sonne von {start} bis {end}",
+    "sun_more": "{percent} % mehr Sonne als heute",
+    "sun_less": "{percent} % weniger Sonne als heute",
+    "sun_same": "So viel Sonne wie heute",
+    "compare": {
+      "title": "Erste Prognose und Messwerte, Stunde für Stunde",
+      "choose": "Angezeigte Größe",
+      "none": "Die erste Prognose dieses Tages wurde nicht stundenweise aufbewahrt.",
+      "no_grid": "Der Netzaustausch wurde in dieser Prognose nicht aufbewahrt. Ab der nächsten ersten Prognose ist er dabei.",
+      "from": "Die erste Prognose beginnt um {time}: Die Stunden davor waren schon vorbei.",
+      "grid_help": "Über null: gekauft. Darunter: ins Netz eingespeist."
+    },
+    "co2": {
+      "label": "CO₂ der Einkäufe",
+      "measured": "gemessene Netzintensität",
+      "estimated": "für {count} h geschätzt",
+      "partial": "{count} von {total} h bekannt",
+      "unavailable": "Netzintensität für diese Stunden unbekannt"
+    },
+    "charge": {
+      "row": "Vollladung",
+      "proposed": "vorgeschlagen, {range}",
+      "programmed": "programmiert, {range}",
+      "by_hand": "von Hand eingestellt, {range}",
+      "nothing": "Für diesen Tag wird keine Vollladung vorgeschlagen."
+    },
+    "requests_of": "Anfragen für",
+    "requests_all": "Alle Tage",
+    "why_plan": "Warum dieser Plan?",
+    "why_goal": "Was die Berechnung anstrebt",
+    "why_result": "Was sie erwartet",
+    "why_devices": "Warum diese Zeiten",
+    "why_data": "Worauf sie sich stützt",
+    "why_watch": "Zu beachten",
+    "why_none": "An diesem Tag ist kein Gerät einzuplanen: nichts zu erklären.",
+    "why_computed": "Berechnet um {time}",
+    "battery_phases": "Batterie je Phase",
+    "battery_each": "Jede Batterie",
+    "hour_energy": "in dieser Stunde",
+    "hour_whole_planned": "Zeiten und Energie jedes ganzen Laufs, nicht nur dieser Stunde."
   }
 }

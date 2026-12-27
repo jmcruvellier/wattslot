@@ -14,6 +14,8 @@ export type Panel =
   | { kind: "alerts" }
   | { kind: "start"; cycle: string; day: string } // autres départs d'un cycle
   | { kind: "hour"; day: string; hour: number } // ce qui s'est passé dans une heure
+  | { kind: "why"; day: string } // les raisons du plan d'un jour
+  | { kind: "charge"; day: string } // charge complète proposée ou programmée ce jour-là
   | { kind: "summary"; day: string }; // téléphone : bilan de la journée
 
 export interface PanelState {

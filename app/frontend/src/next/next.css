@@ -5100,3 +5100,225 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
     animation: none;
   }
 }
+
+/* ---- Parité 1.0.4 : avertissements, charge complète, semaine, première prévision ---- */
+.nx-day-intro {
+  display: grid;
+  gap: 4px;
+}
+
+.nx-day-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: var(--sm);
+}
+
+.nx-day-facts:empty {
+  display: none;
+}
+
+.nx-day-facts > .nx-link {
+  margin-left: auto;
+}
+
+.nx-sun-text {
+  color: var(--text-dim);
+}
+
+.nx-day-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 0;
+  font-size: var(--sm);
+  line-height: 1.4;
+}
+
+.nx-day-notice > svg {
+  flex: none;
+  color: var(--text-dim);
+}
+
+.nx-day-notice[data-tone="warning"] > svg:first-child {
+  color: var(--warning);
+}
+
+.nx-day-notice > b {
+  margin-left: auto;
+  color: var(--link);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nx-day-notices > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.nx-day-notices > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nx-day-notices[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.nx-day-notices > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Charge complète : proposée en pointillé, sans fond ; programmée cernée d'un trait plein. Ni l'une
+   ni l'autre n'a la teinte pleine de ce qui est mesuré. */
+.nx-seg[data-state="proposed"] {
+  border: 1.5px dotted var(--tone);
+  background: none;
+}
+
+.nx-seg[data-state="programmed"] {
+  border: 1.5px solid var(--tone);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone) 22%, transparent) 0 4px, transparent 4px 9px);
+}
+
+.nx-week-devices > .nx-week-marks {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 2px 16px;
+  min-width: 0;
+}
+
+.nx-week-mark {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: var(--sm);
+  line-height: 1.3;
+}
+
+.nx-week-mark > svg {
+  flex: none;
+}
+
+.nx-week-mark[data-tone="warning"] > svg {
+  color: var(--warning);
+}
+
+.nx-week-mark[data-charge] > svg {
+  color: var(--nx-battery);
+}
+
+.nx-week-mark > em {
+  display: -webkit-box;
+  overflow: hidden;
+  font-style: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.nx-week-rows > li:has(.nx-week-marks) {
+  flex: none;
+  max-height: none;
+}
+
+.nx-week > .nx-switch {
+  align-self: flex-start;
+}
+
+.nx-week-curves,
+.nx-week-table,
+.nx-why,
+.nx-why > section,
+.nx-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nx-week-curves {
+  flex: 1 1 auto;
+}
+
+.nx-week-curves > .nx-plot {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 260px;
+  max-height: 480px;
+}
+
+.nx-week-table .nx-table :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-week-table .nx-table .nx-no-plan {
+  color: var(--text-dim);
+  text-align: left;
+}
+
+.nx-week-table tr[data-chosen] {
+  background: var(--surface-alt);
+}
+
+.nx .nx-week-table tbody th button {
+  width: 100%;
+  min-height: 44px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.nx-bound {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.nx-compare {
+  padding-top: 8px;
+}
+
+.nx-compare > .nx-plot {
+  flex: none;
+  height: clamp(180px, 24vh, 260px);
+}
+
+.nx-compare > .nx-switch {
+  align-self: flex-start;
+}
+
+.nx-why {
+  gap: 20px;
+}
+
+.nx-why p {
+  margin: 0;
+}
+
+.nx-why-devices {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nx-why-devices > li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.nx-requests-day {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: var(--sm);
+}

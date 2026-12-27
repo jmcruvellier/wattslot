@@ -26,6 +26,7 @@ export interface PlotProps {
   shadeLabel?: string;
   gaps?: { from: number; to: number; partial: boolean }[]; // sans mesure, ou mesuré en partie
   marks?: { x: number; label: string }[]; // repères verticaux nommés
+  bounds?: number[]; // limites de jours
   now?: number | null;
   ticks: { x: number; label: string }[]; // axe horizontal
   hideTicks?: boolean; // l'axe est écrit par la frise au-dessus
@@ -80,6 +81,7 @@ export default function Plot({
   shadeLabel,
   gaps = [],
   marks = [],
+  bounds = [],
   now = null,
   ticks,
   hideTicks = false,
@@ -108,7 +110,7 @@ export default function Plot({
   const up = columns.map((column) => column.parts.reduce((sum, part) => sum + Math.max(0, part.value), 0));
   const down = columns.map((column) => column.parts.reduce((sum, part) => sum + Math.min(0, part.value), 0));
   const high = Math.max(min, ...left, ...up, ...(band ?? []).map((item) => item.high));
-  const low = Math.min(0, ...down);
+  const low = Math.min(0, ...down, ...left);
   const step = niceStep(high - low, Math.max(2, Math.min(tight ? 7 : 5, Math.floor(height / 42 / zoom))));
   const top = tight ? high * 1.04 : Math.ceil(high / step - 1e-6) * step;
   const bottom = tight ? low * 1.04 : Math.floor(low / step + 1e-6) * step;
@@ -214,6 +216,9 @@ export default function Plot({
           ))}
           {levels.map((value) => (
             <line key={value} className={value === 0 ? "nx-zero" : "nx-rule"} x1={padL} x2={padL + width} y1={sy(value)} y2={sy(value)} />
+          ))}
+          {bounds.map((x) => (
+            <line key={x} className="nx-bound" x1={sx(x)} x2={sx(x)} y1={padT} y2={padT + height} />
           ))}
           {band && band.length > 1 && <path className="nx-band" d={envelope(band, sx, sy)} />}
           {columns.map((column, index) => {

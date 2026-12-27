@@ -82,6 +82,23 @@ export interface Balance {
   subscription_eur: number | null;
   export_income_eur: number | null;
   reference_cost_eur: number | null;
+  // CO₂ des achats, sur les seules heures dont l'intensité du réseau est connue.
+  co2_kg?: number | null;
+  co2_import_kwh?: number | null;
+  co2_hours?: number;
+  co2_hours_estimated?: number;
+  co2_reference_kg?: number | null;
+}
+
+/** Première prévision du jour telle qu'elle a été gardée ; une série absente ne l'était pas. */
+export interface FirstForecast {
+  first_hour: number; // avant, rien n'était plus à prévoir
+  production: number[];
+  consumption: number[];
+  soc_percent: number[];
+  grid_import: number[] | null;
+  grid_export: number[] | null;
+  co2_g_kwh: number[] | null;
 }
 
 export interface DeviceEnergy {
@@ -159,6 +176,7 @@ export interface DayWeather {
   temperature_max: number | null;
   temperature_unit: string;
   hours: { hour: number; condition: string | null; temperature: number | null; source: "observed" | "forecast"; past: boolean }[];
+  midnight?: DayWeather["hours"][number] | null; // fin du jour : 0 h du lendemain
   now: { condition: string | null; temperature: number | null; at: string } | null;
 }
 
@@ -185,6 +203,9 @@ export interface DayReport {
   balance: Balance;
   costs?: DayCosts | null;
   accuracy?: Accuracy | null;
+  first_forecast?: FirstForecast | null;
+  carbon?: boolean; // une entité donne l'intensité carbone du réseau
+  device_hours?: Record<string, Record<string, number>>; // énergie mesurée de chaque heure
   weather?: DayWeather | null;
   devices: DeviceEnergy[];
   unmeasured: Unmeasured | null;
@@ -201,6 +222,7 @@ export interface PeriodReport {
   measured_to?: string | null; // début de la dernière
   solar: boolean;
   battery: boolean;
+  carbon?: boolean;
   balance: Balance;
   previous_cost_eur: number | null;
   buckets: { start: string; balance: Balance }[];
@@ -361,5 +383,6 @@ export function shiftDay(day: string, count: number): string {
 
 /** Temps d'une heure, si l'entité météo l'a donné ; rien n'est interpolé. */
 export function weatherAt(weather: DayWeather | null | undefined, hour: number) {
+  if (hour === 24) return weather?.midnight ?? null;
   return weather?.hours.find((item) => item.hour === hour) ?? null;
 }

@@ -67,19 +67,20 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
             ]}
           />
           <h3>{t("next.nav.devices")}</h3>
-          <Devices lines={hourDetails(timeline, hour, data.when === "today" ? minute / 60 : null, t)} timeline={timeline} />
+          <Devices lines={hourDetails(timeline, hour, data.when === "today" ? minute / 60 : null, t)} timeline={timeline} own={(key) => (item.measured ? data.device_hours?.[key]?.[hour] : undefined)} />
         </>
       )}
     </div>
   );
 }
 
-function Devices({ lines, timeline }: { lines: Detail[]; timeline: Partial<Timeline> }) {
+function Devices({ lines, timeline, own }: { lines: Detail[]; timeline: Partial<Timeline>; own: (key: string) => number | undefined }) {
   const { language, t } = useI18n();
   const { go } = usePanel();
   const house = useHouse();
   const text = (bar: Bar) =>
     `${clock((bar.since_hour ?? bar.start_hour) * 60, language)}${bar.since_hour != null ? ` (${t("next.eve")})` : ""} – ${clock(bar.end_hour * 60, language)}, ${kwh(bar.whole_kwh ?? bar.energy_kwh)} kWh`;
+  const known = lines.some((line) => own(keyOf(house, line.device) ?? "") !== undefined);
   if (lines.length === 0) return <p className="nx-note">{t("plan.timeline.detail.none")}</p>;
   return (
     <>
@@ -88,6 +89,7 @@ function Devices({ lines, timeline }: { lines: Detail[]; timeline: Partial<Timel
           const battery = timeline.rows?.find((row) => row.device === line.device)?.kind === "battery";
           const key = battery ? null : keyOf(house, line.device);
           const { planned, actual } = line;
+          const energy = key ? own(key) : undefined; // celle du compteur pendant cette heure
           const shift = line.cycle && planned && actual && !planned.carried ? Math.round((actual.start_hour - planned.start_hour) * 60) : 0;
           const status = planned && actual && timeline.statuses?.find((one) => one.device === (planned.cycle ?? line.device));
           const gap = (line.cycle && status ? status.energy_gap_percent : line.gapPercent) ?? null;
@@ -103,6 +105,8 @@ function Devices({ lines, timeline }: { lines: Detail[]; timeline: Partial<Timel
                   {actual && (
                     <small>
                       {t("next.measured")} {text(actual)}
+                      {(shift !== 0 || gap !== null) &&
+                        ` (${[shift !== 0 && `${shift > 0 ? "+" : "−"}${Math.abs(shift)} min`, gap !== null && `${gap > 0 ? "+" : "−"}${Math.abs(gap)} %`].filter(Boolean).join(", ")})`}
                     </small>
                   )}
                   {planned && (
@@ -111,18 +115,18 @@ function Devices({ lines, timeline }: { lines: Detail[]; timeline: Partial<Timel
                     </small>
                   )}
                 </span>
-                {(shift !== 0 || gap !== null) && (
+                {energy !== undefined ? (
                   <strong>
-                    {shift !== 0 && `${shift > 0 ? "+" : "−"}${Math.abs(shift)} min`}
-                    {gap !== null && <small>{`${gap > 0 ? "+" : "−"}${Math.abs(gap)} %`}</small>}
+                    {energyText(energy, 2)}
+                    <small>{t("next.hour_energy")}</small>
                   </strong>
-                )}
+                ) : null}
               </Plain>
             </li>
           );
         })}
       </ul>
-      <p className="nx-note">{t("next.hour_whole")}</p>
+      <p className="nx-note">{t(known ? "next.hour_whole" : "next.hour_whole_planned")}</p>
     </>
   );
 }

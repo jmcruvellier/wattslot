@@ -24,6 +24,8 @@ import Plot from "./Plot";
 import type { Period } from "./routes";
 import { useShell } from "./shell";
 import { DayCurves } from "./Timeline";
+import { co2Fact, co2Text } from "./co2";
+import { BatteryPhases, CompareChart } from "./Compare";
 import { Btn, Facts, Message, PeriodNav, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
 
@@ -363,7 +365,7 @@ function EnergyTotals({ balance, own, total, autonomy }: { balance: Balance; own
 }
 
 /** Achat, envoi, production : les mêmes chiffres sous le graphique, quelle que soit la période. */
-function EnergyFacts({ balance, solar, extra = [] }: { balance: Balance; solar: boolean; extra?: { label: string; value: string; help?: string }[] }) {
+function EnergyFacts({ balance, solar, carbon, extra = [] }: { balance: Balance; solar: boolean; carbon?: boolean; extra?: { label: string; value: string; help?: string }[] }) {
   const { t } = useI18n();
   return (
     <Facts
@@ -373,6 +375,7 @@ function EnergyFacts({ balance, solar, extra = [] }: { balance: Balance; solar: 
         solar && { label: t("next.solar_production"), value: energyText(balance.production_kwh) },
         solar && { label: t("next.self_consumption"), value: balance.self_consumption_percent === null ? "—" : `${percent(balance.self_consumption_percent)} %` },
         ...extra,
+        co2Fact(balance, carbon, t),
       ]}
     />
   );
@@ -425,6 +428,7 @@ function ConsumptionPane({ report }: { report: DayReport }) {
       <EnergyFacts
         balance={balance}
         solar={solar}
+        carbon={report.carbon}
         extra={
           battery
             ? [
@@ -620,6 +624,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
                 </td>
               </tr>
             ))}
+            <Co2Row report={report} />
           </tbody>
         </table>
       ) : (
@@ -642,9 +647,11 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
               help: t("next.at_time", { time: clock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
             },
             report.battery && { label: t("next.line.soc"), value: `${percent(view.summary.soc_end_percent)} %` },
+            co2Fact(balance, report.carbon, t),
           ]}
         />
       )}
+      {report.when !== "future" && <CompareChart report={report} />}
       {view.departure && report.battery && (
         <p className="nx-note">
           {t("next.departure", { percent: percent(view.departure.soc_percent) })}
@@ -653,7 +660,35 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
       )}
       {view.recommendation && <p className="nx-note nx-lines">{view.recommendation}</p>}
       <PhasesCard view={view} />
+      <BatteryPhases view={view} />
     </div>
+  );
+}
+
+/** CO₂ des achats : ce que la première prévision en attendait, avec l'intensité connue alors, face
+ * au bilan. Rien si l'un des deux manque, ou ne couvre qu'une partie du jour. */
+function Co2Row({ report }: { report: DayReport }) {
+  const { t } = useI18n();
+  const { first_forecast: first, balance } = report;
+  const { grid_import: bought, co2_g_kwh: intensity } = first ?? {};
+  if (!first || !bought || !intensity || first.first_hour > 0 || balance.co2_kg == null || balance.co2_hours !== balance.hours) return null;
+  const expected = bought.reduce((sum, kwh, hour) => sum + (kwh * intensity[hour]) / 1000, 0);
+  const gap = expected >= 0.01 ? Math.round((balance.co2_kg / expected - 1) * 100) : null;
+  return (
+    <tr>
+      <th scope="row">{t("next.co2.label")}</th>
+      <td>{co2Text(expected)}</td>
+      <td>
+        <b>{co2Text(balance.co2_kg)}</b>
+      </td>
+      <td>
+        {gap === null ? "—" : (
+          <span className="nx-trend" data-tone={gap > 0 ? "bad" : gap < 0 ? "good" : "same"}>
+            {gap === 0 ? "–" : `${gap > 0 ? "↑ +" : "↓ −"}${percent(Math.abs(gap))} %`}
+          </span>
+        )}
+      </td>
+    </tr>
   );
 }
 
@@ -947,7 +982,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
                       sold: balance?.export_kwh ?? null,
                     }))}
                   />
-                  <EnergyFacts balance={report.balance} solar={report.solar} />
+                  <EnergyFacts balance={report.balance} solar={report.solar} carbon={report.carbon} />
                 </div>
               )}
               {tab === "cost" && (
