@@ -72,6 +72,10 @@ def _cycle(cycle: house_history.CycleRecord, history: Any, lang: str) -> list[st
             "power": f"{of.mean_w} W",
         }
 
+    if cycle.hourly:  # ni durée ni puissance : ses bornes ne sont connues qu'à l'heure près
+        kwh = _energy(cycle.energy_kwh, lang)
+        energy = texts["assistant.context.fact.energy"].format(value=kwh)
+        return [energy, texts["assistant.context.fact.rebuilt"]]
     found = [
         texts[f"assistant.context.fact.{name}"].format(value=value)
         for name, value in measures(cycle).items()
@@ -131,7 +135,7 @@ async def _device(state: Any, context: ScreenContext, lang: str) -> tuple[str, l
                 days=len(measured), energy=_energy(sum(measured), lang)
             )
         )
-    if history.cycles:
+    if history.cycles and not history.cycles[0].hourly:
         last = history.cycles[0]
         facts.append(
             texts["assistant.context.fact.last_cycle"].format(

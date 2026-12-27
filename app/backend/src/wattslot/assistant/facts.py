@@ -276,9 +276,11 @@ def _device(
                     energy=energy_text(mean.kwh, lang),
                     count=mean.count,
                 )
+                + (texts["assistant.facts.mean_without"] if tally.rebuilt else "")
             )
         elif "duration" in topics:
-            found.append(texts["assistant.facts.mean_unknown"])
+            why = "mean_rebuilt" if tally.rebuilt else "mean_unknown"
+            found.append(texts[f"assistant.facts.{why}"])
     if energy.energy_kwh is None:
         found.append(texts["assistant.facts.energy_unknown"])
         return found

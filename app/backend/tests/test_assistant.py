@@ -1017,8 +1017,12 @@ def test_power_now_says_whether_the_appliance_runs(monkeypatch: pytest.MonkeyPat
 
     entities = [entity("heater", 1800.4), entity("idle", 3), entity("old", 2000, age_h=5)]
     ingestor = SimpleNamespace(status=lambda: SimpleNamespace(entities=entities))
-    state = SimpleNamespace(graph=None, ingestor=ingestor)
-    assert _power_now(state, "chauffe eau") == "En ce moment : en marche (1800 W)."
+    zone = ZoneInfo("Europe/Paris")
+    state = SimpleNamespace(graph=None, ingestor=ingestor, raw=SimpleNamespace(zone=zone))
+    read = (moment - timedelta(hours=0.1)).astimezone(zone).strftime("%H:%M")
+    assert (
+        _power_now(state, "chauffe eau") == f"En ce moment : en marche (1800 W, relevé de {read})."
+    )
     assert _power_now(state, "Ballon") == "En ce moment : à l'arrêt."  # veille
     assert _power_now(state, "Cumulus") == "En ce moment : à l'arrêt."  # relevé figé
     assert _power_now(state, "Piscine") is None  # sans capteur de puissance

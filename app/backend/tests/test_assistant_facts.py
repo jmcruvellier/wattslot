@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -332,6 +332,112 @@ def test_the_question_leaves_with_its_figures_for_any_provider(
     assert home.startswith("Chiffres de WattSlot") and home.endswith("\n\nEt le mois dernier ?")
     api.post("/api/assistant/chat/stream", json={**body, "text": "Bonjour", "history": []})
     assert sent[-1][0] == "Bonjour"
+
+
+PROVIDERS = ("conversation.x", "open_webui:x")  # Home Assistant Assist, Open WebUI
+
+
+@pytest.fixture
+def ask(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[str, str, list[dict[str, str]]], str]:
+    """Pose une question par la route du volet ; rend le texte que reçoit le modèle."""
+    sent: list[str] = []
+
+    async def send(_: Any, message: ChatMessage, context: str | None = None) -> ChatReply:
+        sent.append(message.text)
+        return ChatReply(text="Oui")
+
+    async def stream(
+        setting: Any, model: str, system: str, history: Any, text: str, *_: Any
+    ) -> AsyncIterator[dict[str, Any]]:
+        sent.append(text)
+        yield {"type": "delta", "text": "Oui"}
+
+    monkeypatch.setattr("wattslot.main.assistant_chat.send", send)
+    monkeypatch.setattr("wattslot.main.open_webui.stream", stream)
+    connected = SimpleNamespace(status=SimpleNamespace(state=ConnectionState.CONNECTED))
+    monkeypatch.setattr(api.app.state, "home_assistant", connected)  # type: ignore[attr-defined]
+    monkeypatch.setattr(
+        "wattslot.main.open_webui.load",
+        lambda _: OpenWebUISetting(url="http://192.0.2.1", api_key="x"),
+    )
+
+    def ask(agent: str, text: str, history: list[dict[str, str]]) -> str:
+        body = {
+            "agent_id": agent,
+            "text": text,
+            "history": history,
+            "language": "fr",
+            "context": {"screen": "settings"},
+        }
+        assert api.post("/api/assistant/chat/stream", json=body).status_code == 200
+        return sent[-1]
+
+    return ask
+
+
+@pytest.mark.parametrize("agent", PROVIDERS)
+def test_rebuilt_cycles_are_never_said_measured(agent: str, ask: Any, state: Any) -> None:
+    """Un mois reconstitué sur les heures : un minimum, expliqué, jamais « mesuré »."""
+    first, last = _month(2)
+    with state.database:
+        state.database.execute(
+            "UPDATE appliance_days SET source = 'hours' WHERE day BETWEEN ? AND ?",
+            (first.isoformat(), last.isoformat()),
+        )
+    month = date_catalog("fr")["date"][f"mois_{first.month}"]
+    days = (last - first).days + 1
+    count = len(range(0, days, 3))
+    text = ask(agent, f"Combien de cycles du chauffe-eau en {month} ?", [])
+    assert f"au moins {count} : c'est une estimation minimale" in text
+    assert f"{days} jours sur {days}" in text and f"{count} cycles y sont reconstitués" in text
+    assert "cycles mesurés" not in text
+    # La suite garde l'appareil et le mois ; une durée jamais mesurée n'est pas donnée.
+    before = [{"role": "user", "content": f"Combien de cycles du chauffe-eau en {month} ?"}]
+    text = ask(agent, "Quelle est la durée moyenne d'un cycle ?", before)
+    assert "leur durée n'a pas été mesurée" in text and "cycle moyen" not in text
+
+
+@pytest.mark.parametrize("agent", PROVIDERS)
+def test_a_conversation_keeps_its_appliance_month_after_month(agent: str, ask: Any) -> None:
+    history: list[dict[str, str]] = []
+    for question, expected in (
+        ("Combien de cycles du chauffe-eau ce mois-ci ?", "Ballon cellier : "),
+        ("Et le mois dernier ?", "Ballon cellier : cycles terminés : "),
+        ("Combien ces cycles m'ont-ils coûté ?", "coût de son électricité achetée"),
+    ):
+        text = ask(agent, question, history)
+        assert expected in text and text.endswith(question), question
+        assert "Ne les recalcule pas" in text and "ce n'est pas" not in text.split(question)[-1]
+        history.append({"role": "user", "content": question})
+        history.append({"role": "assistant", "content": "Oui"})
+    first, _ = _month(1)
+    month = date_catalog("fr")["date"][f"mois_{first.month}"]
+    assert month in text  # le coût est celui du mois dernier, pas de celui en cours
+
+
+@pytest.mark.parametrize("agent", PROVIDERS)
+def test_no_data_is_not_zero_for_any_provider(agent: str, ask: Any) -> None:
+    first, _ = _month(4)
+    month = date_catalog("fr")["date"][f"mois_{first.month}"]
+    text = ask(agent, f"Combien de cycles du chauffe-eau en {month} {first.year} ?", [])
+    assert "inconnu sur cette période (pas de données, ce n'est pas zéro)" in text
+    text = ask(agent, "Et la consommation du sèche-linge ce mois-ci ?", [])
+    assert "énergie inconnue sur cette période (pas de mesure, ce n'est pas zéro)" in text
+
+
+@pytest.mark.parametrize("agent", PROVIDERS)
+def test_a_power_comes_with_its_period(
+    agent: str, ask: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def flows(_: Any, lang: str) -> str:
+        return "En moyenne de 23:00 à 23:15 : acheté au réseau 360 W."
+
+    monkeypatch.setattr("wattslot.assistant.facts.flow_facts", flows)
+    text = ask(agent, "Combien j'achète au réseau en ce moment ?", [])
+    assert text.startswith("En moyenne de 23:00 à 23:15 : acheté au réseau 360 W.")
+    assert "W une puissance" in text
 
 
 CATALOGS = Path(__file__).parents[2] / "frontend" / "src" / "i18n" / "catalogs"

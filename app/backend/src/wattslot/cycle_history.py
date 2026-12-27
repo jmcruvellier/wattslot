@@ -39,7 +39,13 @@ class Tally:
     days: int  # journées passées de la période
     since: date | None  # première journée connue
     until: date | None  # dernière journée connue
-    at_least: bool  # une partie est reconstruite sur les heures
+    rebuilt_days: int  # journées connues par leurs heures seulement
+    rebuilt: int  # cycles reconstitués sur ces heures : comptés, jamais mesurés un par un
+
+    @property
+    def at_least(self) -> bool:
+        """Compte minimum : deux charges enchaînées n'y font qu'un cycle."""
+        return self.rebuilt_days > 0
 
     @property
     def knowledge(self) -> Knowledge:
@@ -69,7 +75,8 @@ class CycleLog:
             days=max(0, (last - first).days + 1),
             since=known[0] if known else None,
             until=known[-1] if known else None,
-            at_least=any(self.sources[day] == HOURS for day in known),
+            rebuilt_days=sum(self.sources[day] == HOURS for day in known),
+            rebuilt=sum(c.hourly for c in cycles),
         )
 
 

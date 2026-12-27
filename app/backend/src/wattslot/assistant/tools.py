@@ -394,7 +394,11 @@ def _power_now(state: Any, name: str) -> str | None:
     watts = sum(e.last_value for e in readings if now - e.last_time <= FRESH)
     texts = catalog(language(state))
     if watts >= RUNNING_W:
-        return texts["assistant.running_now"].format(power=f"{round(watts)} W")
+        read = max(e.last_time for e in readings if now - e.last_time <= FRESH)
+        local = read.astimezone(state.raw.zone)
+        return texts["assistant.running_now"].format(
+            power=f"{round(watts)} W", time=clock(local.hour + local.minute / 60)
+        )
     return texts["assistant.off_now"]
 
 
@@ -716,7 +720,9 @@ def cycles_text(tally: Tally, lang: str, sentence: bool = False) -> str:
         return str(texts["assistant.cycles.unknown"])
     count = str(tally.count)
     if tally.at_least:
-        count = texts["assistant.cycles.at_least"].format(count=count)
+        count = texts["assistant.cycles.at_least"].format(
+            count=count, days=tally.rebuilt_days, total=tally.days, rebuilt=tally.rebuilt
+        )
     if tally.knowledge == "partial" and tally.since is not None:
         count += texts["assistant.cycles.partial"].format(
             known=tally.known, days=tally.days, date=long_date(tally.since, lang)
