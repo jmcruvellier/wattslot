@@ -2335,6 +2335,19 @@ html[data-design="next"] .nx select.nx-period-select {
   max-width: calc(40 * var(--sz));
 }
 
+/* Elle prend la place que son volet lui laisse, sans descendre sous une hauteur lisible ni
+ * s'étirer au-delà de sa largeur. */
+@media (min-width: 900px) {
+  .nx-report .nx-cost > .nx-stack {
+    flex: 1 1 auto;
+    grid-template-columns: minmax(96px, 42%) clamp(16px, 5%, 48px) minmax(0, 1fr);
+    grid-template-rows: minmax(34px, 1fr) minmax(calc(var(--floors) * 2.65 * var(--sz)), 5.6fr);
+    min-height: calc(var(--floors) * 2.65 * var(--sz) + 52px);
+    max-height: min(68vh, calc(42 * var(--sz)));
+    max-width: calc(44 * var(--sz));
+  }
+}
+
 .nx-roof {
   grid-area: 1 / 1;
   justify-self: center;
