@@ -5790,7 +5790,9 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   .nx .nx-ask-accept > button {
     min-height: 44px;
   }
+}
 
+@media (pointer: coarse) and (max-width: 899px), (pointer: coarse) and (max-height: 499px) {
   .nx-ask-accept kbd {
     display: none;
   }

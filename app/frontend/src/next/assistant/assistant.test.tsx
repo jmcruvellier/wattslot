@@ -354,8 +354,50 @@ describe("volet dans l'application", () => {
     expect(sent[0].text).toBe("Quel temps");
   });
 
-  it("au doigt, un bouton complète et Entrée passe à la ligne", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("coarse"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  /** Écran tactile de cette taille : chaque condition de la requête est évaluée. */
+  function touchScreen(width: number, height: number) {
+    const holds = (part: string) => {
+      const [, name, value] = /\(([\w-]+): ([^)]+)\)/.exec(part) ?? [];
+      if (name === "pointer") return value === "coarse";
+      if (name === "max-width") return width <= parseInt(value);
+      if (name === "max-height") return height <= parseInt(value);
+      return false;
+    };
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.split(",").some((one) => one.split(" and ").every(holds)),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  }
+
+  it("sur un ordinateur à écran tactile, Entrée envoie et Maj+Entrée passe à la ligne", async () => {
+    touchScreen(1590, 900);
+    const panel = await start();
+    await within(panel).findByText("Réponses de Open WebUI · Modèle");
+    const box = within(panel).getByRole("textbox");
+    expect(box).toHaveAttribute("enterkeyhint", "send");
+    await userEvent.type(box, "Quel temps{Tab}");
+    expect(box).toHaveValue("Quel temps fera-t-il demain ?");
+    await userEvent.type(box, "{Shift>}{Enter}{/Shift}Et après ?");
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    expect(sent).toHaveLength(0);
+    await userEvent.type(box, "{Enter}");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].text).toBe("Quel temps fera-t-il demain ?\nEt après ?");
+  });
+
+  it("sur un téléphone couché, Entrée passe à la ligne", async () => {
+    touchScreen(932, 430);
+    const panel = await start();
+    const box = within(panel).getByRole("textbox");
+    await userEvent.type(box, "Bonjour{Enter}");
+    expect(box).toHaveValue("Bonjour\n");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("sur un téléphone, un bouton complète et Entrée passe à la ligne", async () => {
+    touchScreen(390, 844);
     const panel = await start();
     const box = within(panel).getByRole("textbox");
     await userEvent.type(box, "Quel temps");

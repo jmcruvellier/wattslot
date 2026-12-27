@@ -11,8 +11,11 @@ import { completion, phrases } from "./suggest";
 import { useAssistant } from "./useAssistant";
 
 const TALLEST = 160;
-/** Au doigt, le clavier de l'écran n'a ni Tab ni Maj+Entrée : Entrée y passe à la ligne. */
-const byTouch = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
+/** Sur un téléphone, le clavier de l'écran n'a ni Tab ni Maj+Entrée : Entrée y passe à la ligne.
+ * Un écran tactile seul ne suffit pas : un ordinateur tactile a un vrai clavier. Il faut aussi une
+ * page de téléphone, tenu droit ou couché (mêmes bornes dans next.css, « .nx-ask-accept kbd »). */
+const PHONE = "(pointer: coarse) and (max-width: 899px), (pointer: coarse) and (max-height: 499px)";
+const onPhone = () => window.matchMedia?.(PHONE).matches ?? false;
 
 export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAreaElement | null>; onSend: (text: string) => void }) {
   const { t } = useI18n();
@@ -53,7 +56,7 @@ export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAre
             rows={1}
             maxLength={4000}
             value={draft}
-            enterKeyHint={byTouch() ? "enter" : "send"}
+            enterKeyHint={onPhone() ? "enter" : "send"}
             aria-label={t("assistant.chat.input")}
             aria-describedby={rest ? "nx-ask-rest" : undefined}
             placeholder={t("next.ask.placeholder")}
@@ -78,7 +81,7 @@ export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAre
                 event.preventDefault();
                 event.stopPropagation(); // le volet reste ouvert
                 setHidden(true);
-              } else if (event.key === "Enter" && bare && !byTouch()) {
+              } else if (event.key === "Enter" && bare && !onPhone()) {
                 event.preventDefault();
                 if (event.repeat || writing || trouble || !draft.trim()) return;
                 setHidden(false);
