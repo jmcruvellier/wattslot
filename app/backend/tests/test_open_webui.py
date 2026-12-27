@@ -2,8 +2,12 @@
 
 import asyncio
 import json
+import socket
+import ssl
 import threading
 import time
+import urllib.error
+import urllib.request
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -151,6 +155,30 @@ def test_a_wrong_key_gives_the_status_without_the_key(fake: FakeOpenWebUI) -> No
 def test_an_unreachable_address_is_an_error() -> None:
     with pytest.raises(OpenWebUIError):
         models(OpenWebUISetting(url="http://127.0.0.1:9", api_key=KEY))
+
+
+@pytest.mark.parametrize(
+    ("reason", "said"),
+    [
+        (TimeoutError("timed out"), "timed out"),
+        (ConnectionRefusedError(111, "Connection refused"), "connection refused"),
+        (socket.gaierror(-2, "Name or service not known"), "unknown host"),
+        (ssl.SSLCertVerificationError(1, "failed (_ssl.c:1010)"), "certificate verify failed"),
+        (ssl.SSLError(1, "wrong version number (_ssl.c:1010)"), "TLS error"),
+        (OSError("/chemin/interne"), "unreachable"),
+    ],
+)
+def test_a_network_failure_is_said_in_fixed_words(
+    reason: OSError, said: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: Any, **__: Any) -> None:
+        raise urllib.error.URLError(reason)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fail)
+    with pytest.raises(OpenWebUIError) as error:
+        models(OpenWebUISetting(url="http://192.0.2.10", api_key=KEY))
+
+    assert error.value.detail == said  # jamais le texte interne de l'erreur
 
 
 def test_the_message_follows_the_instructions_and_the_history(fake: FakeOpenWebUI) -> None:

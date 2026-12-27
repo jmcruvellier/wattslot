@@ -15,7 +15,9 @@ requête, Open WebUI transmet les définitions au modèle et rend ses appels san
 import asyncio
 import http.client
 import json
+import socket
 import sqlite3
+import ssl
 import threading
 import urllib.error
 import urllib.request
@@ -72,7 +74,12 @@ class HistoryLine(BaseModel):
 
 
 class OpenWebUIError(Exception):
-    """Open WebUI injoignable ou réponse refusée (le message ne contient jamais la clé)."""
+    """Open WebUI injoignable ou réponse refusée. ``detail`` est le texte rendu à l'écran : écrit
+    ici ou donné par Open WebUI, jamais la clé ni le texte d'une erreur interne."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
 
 
 def load(database: sqlite3.Connection) -> OpenWebUISetting:
@@ -155,10 +162,25 @@ def _response(
             f"HTTP {error.code} : {said}" if said else f"HTTP {error.code}"
         ) from None
     except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as error:
-        reason = getattr(error, "reason", error)
-        raise OpenWebUIError(str(reason)) from None
+        raise OpenWebUIError(_unreachable(getattr(error, "reason", error))) from None
     except ValueError:
         raise OpenWebUIError("réponse illisible") from None
+
+
+def _unreachable(reason: object) -> str:
+    """Raison d'un échec du réseau, en termes fixes : le texte de l'erreur elle-même peut nommer
+    des fichiers internes (« _ssl.c:1010 »)."""
+    if isinstance(reason, TimeoutError):
+        return "timed out"
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return "certificate verify failed"
+    if isinstance(reason, ssl.SSLError):
+        return "TLS error"
+    if isinstance(reason, ConnectionRefusedError):
+        return "connection refused"
+    if isinstance(reason, socket.gaierror):
+        return "unknown host"
+    return "unreachable"
 
 
 def _request(setting: OpenWebUISetting, path: str, body: object | None, timeout: float) -> Any:

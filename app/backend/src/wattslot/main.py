@@ -813,7 +813,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             return await asyncio.to_thread(open_webui.models, setting)
         except open_webui.OpenWebUIError as error:
-            raise HTTPException(status_code=502, detail=str(error)) from error
+            raise HTTPException(status_code=502, detail=error.detail) from error
 
     @app.get("/api/assistant/open-webui/models")
     async def open_webui_models(request: Request) -> list[open_webui.Model]:
@@ -855,7 +855,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     call,
                 )
             except open_webui.OpenWebUIError as error:
-                raise HTTPException(status_code=502, detail=str(error)) from error
+                raise HTTPException(status_code=502, detail=error.detail) from error
             return assistant_chat.ChatReply(text=text)
         if not settings.home_assistant_chat:
             raise HTTPException(status_code=403, detail="home_assistant_chat_disabled")

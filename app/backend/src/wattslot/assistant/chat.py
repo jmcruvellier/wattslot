@@ -73,7 +73,7 @@ async def lines(events: AsyncIterator[dict[str, Any]]) -> AsyncIterator[str]:
             yield json.dumps(event, ensure_ascii=False) + "\n"
     except OpenWebUIError as error:
         ended = True
-        yield json.dumps({"type": "error", "detail": str(error)}, ensure_ascii=False) + "\n"
+        yield json.dumps({"type": "error", "detail": error.detail}, ensure_ascii=False) + "\n"
     if not ended:
         done = {"type": "done", "conversation_id": None, "error": False}
         yield json.dumps(done) + "\n"
