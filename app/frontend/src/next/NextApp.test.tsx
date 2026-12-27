@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TARIFF_TEMPLATES } from "../home/configuration";
+import { setHomeTimeZone } from "../i18n/homeTime";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { TODAY, WEEK } from "../plan/testViews";
 import NextApp from "./NextApp";
@@ -82,9 +83,11 @@ async function open(hash = "") {
 describe("nouveau design", () => {
   beforeEach(() => {
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR"]);
+    setHomeTimeZone("Europe/Paris"); // la CI est en UTC, un poste où il veut
   });
 
   afterEach(() => {
+    setHomeTimeZone(undefined);
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     window.localStorage.clear();
@@ -460,6 +463,12 @@ describe("nouveau design", () => {
     const rows = () => screen.getAllByRole("row").slice(1);
     const picker = () => within(document.querySelector(".nx-cycles")! as HTMLElement).getByRole("combobox");
     const curves = () => [...document.querySelectorAll(".nx-cycles .nx-plot g[data-weight]")].map((item) => item.getAttribute("data-weight"));
+
+    it("date et heure de la maison, où que soit le navigateur", async () => {
+      setHomeTimeZone("Pacific/Auckland");
+      await show([cycle("2026-06-05T00:30:00+12:00", 150), cycle("2026-06-03T23:30:00+12:00", 150)]);
+      expect([...picker().querySelectorAll("option")].map((item) => item.textContent)).toEqual(["Ven. 5 juin, 0h30", "Mer. 3 juin, 23h30"]);
+    });
 
     it("un seul : les trois valeurs, sans tableau", async () => {
       await show([cycle("2026-06-05T10:00:00+02:00", 150), cycle("2026-06-04T10:00:00+02:00", 150)]);

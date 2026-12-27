@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { deleteRequest, postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { homeDay } from "../i18n/homeTime";
+import { homeDay, zoned } from "../i18n/homeTime";
 import { duration, kwh, longDate, percent, time, wholeHour } from "../plan/format";
 import { capitalized } from "../plan/sky";
 import { GapKeys } from "./coverage";
@@ -232,7 +232,7 @@ function CycleChart({ cycles, chosen, usual }: { cycles: CycleRecord[]; chosen: 
         {lines.map((line) => (
           <span key={line.key}>
             <i style={{ background: line.color }} />
-            {several ? line.label : new Date(chosen.start).toLocaleDateString(language, { day: "numeric", month: "long" })}
+            {several ? line.label : new Date(chosen.start).toLocaleDateString(language, zoned({ day: "numeric", month: "long" }))}
           </span>
         ))}
         {usual && (
@@ -472,7 +472,7 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
   const choose = (item: CycleRecord | undefined) => item && setStart(item.start);
   const day = homeDay(new Date(cycle.start));
   const together = cycles.filter((item) => homeDay(new Date(item.start)) === day).reverse();
-  const name = (item: CycleRecord) => `${capitalized(new Date(item.start).toLocaleDateString(language, { weekday: "short", day: "numeric", month: "short" }))}, ${time(item.start, language)}`;
+  const name = (item: CycleRecord) => `${capitalized(new Date(item.start).toLocaleDateString(language, zoned({ weekday: "short", day: "numeric", month: "short" })))}, ${time(item.start, language)}`;
   // Trente cycles à la fois, dont celui choisi, du plus ancien au plus récent.
   const page = Math.floor(index / CYCLES_SHOWN);
   const shown = cycles.slice(page * CYCLES_SHOWN, (page + 1) * CYCLES_SHOWN).reverse();
@@ -519,8 +519,8 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
             domain={[0, shown.length]}
             min={0.5}
             ticks={[
-              { x: 0.5, label: new Date(shown[0].start).toLocaleDateString(language, { day: "numeric", month: "short" }) },
-              { x: shown.length - 0.5, label: new Date(shown[shown.length - 1].start).toLocaleDateString(language, { day: "numeric", month: "short" }) },
+              { x: 0.5, label: new Date(shown[0].start).toLocaleDateString(language, zoned({ day: "numeric", month: "short" })) },
+              { x: shown.length - 0.5, label: new Date(shown[shown.length - 1].start).toLocaleDateString(language, zoned({ day: "numeric", month: "short" })) },
             ]}
             columns={shown.map((item, i) => ({
               from: i,
