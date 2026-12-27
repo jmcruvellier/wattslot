@@ -56,7 +56,7 @@ export default function RuntimeEditor({ runtime, name, onChange }: {
         ))}
         <Hint text={t("runtime.minimum_hours_hint")} />
       </p>
-      <Advanced modified={modified}>
+      <Advanced name="runtime" modified={modified}>
       {settings.speeds.length === 0 && <p>{t("runtime.measured")}</p>}
       <ul>
         {settings.speeds.map((speed, index) => (

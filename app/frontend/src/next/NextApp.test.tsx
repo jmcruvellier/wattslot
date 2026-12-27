@@ -8,11 +8,13 @@ import { TODAY, WEEK } from "../plan/testViews";
 import NextApp from "./NextApp";
 import { balance, dayReport, reportHour } from "./testData";
 
-const sensor = (entity: string, role: string) => ({ entity_id: entity, role, resets_daily: false, phase: null });
+const sensor = (entity: string, role: string) => ({ entity_id: entity, role, resets_daily: false, phase: null, issues: [] });
 const device = (key: string, kind: string, name: string) => ({
   key,
   kind,
   name,
+  included: true,
+  issues: [],
   sensors: [sensor(`sensor.${key}`, "EnergyConsumed")],
   capacity_kwh: kind === "Battery" ? 5 : null,
   custom_type: null,
@@ -28,6 +30,7 @@ function serve(devices: unknown[], extra: Record<string, unknown> = {}) {
   const calls: string[] = [];
   const answers: Record<string, unknown> = {
     "api/home": { devices, types: [], supply: null },
+    "api/home/entities": [],
     "api/configuration": { version: 1, devices: [{ key: "washer", ...settings }], tariff: null, battery: null, objective: null },
     "api/health": { version: "1.0.4", mode: "standalone", read_only: true, connections: { home_assistant: { state: "connected" } } },
     "api/setup": { ready: true, steps: [] },
@@ -259,7 +262,8 @@ describe("nouveau design", () => {
     expect(within(pane).getByText("Envoi au réseau, sous zéro")).toBeInTheDocument();
     expect(pane).toHaveTextContent(/Consommation estimée12,0 kWh/);
     expect(pane).toHaveTextContent(/Autonomie estimée—/);
-    expect(pane).toHaveTextContent(/Batterie en fin de journée, prévue—/);
+    // Le niveau de la batterie, dit une seule fois.
+    expect(pane).toHaveTextContent(/Batterie50 % → —de 0h à 24h, prévu/);
     expect(pane).not.toHaveTextContent("€");
     // La lecture d'une heure : la maison sans la charge de la batterie.
     chart.focus();
@@ -326,11 +330,128 @@ describe("nouveau design", () => {
     await user.type(subscription, "15");
     expect(screen.getByText("Modifications non enregistrées")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Enregistrer les réglages" }));
-    const puts = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PUT");
     await waitFor(() => expect(puts()).toHaveLength(1));
     const sent = JSON.parse(String(puts()[0]![1]!.body)) as { tariff: typeof TARIFF & { subscription_eur_month: number } };
     expect(sent.tariff.bands[0]).toMatchObject({ start_hour: 23, start_minute: 30, end_hour: 6, end_minute: 30, eur_kwh: 0.18 });
     expect(sent.tariff.subscription_eur_month).toBe(15);
+  });
+
+  const leaving = () => screen.queryByRole("dialog", { name: "Des modifications ne sont pas enregistrées" });
+  const puts = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PUT");
+  const changePrice = async (user: ReturnType<typeof userEvent.setup>, value: string) => {
+    const price = await screen.findByRole("textbox", { name: /22h30/ });
+    await user.clear(price);
+    await user.type(price, value);
+  };
+
+  it("Contrat modifié : quitter demande, rester garde la saisie, quitter l'abandonne", async () => {
+    serve([WASHER, SOLAR, BATTERY], withTariff(TARIFF));
+    await open("#/settings/tariff");
+    const user = userEvent.setup();
+    await changePrice(user, "0,18");
+    // D'un onglet à l'autre du même formulaire : ni question ni perte.
+    await user.click(screen.getByRole("tab", { name: "Autres" }));
+    expect(leaving()).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Tarif" }));
+    expect(screen.getByRole("textbox", { name: /22h30/ })).toHaveValue("0,18");
+
+    await user.click(screen.getByRole("link", { name: /Bilan/ }));
+    expect(leaving()).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/settings/tariff");
+    await user.click(screen.getByRole("button", { name: "Rester" }));
+    expect(leaving()).toBeNull();
+    expect(screen.getByRole("textbox", { name: /22h30/ })).toHaveValue("0,18");
+
+    await user.click(screen.getByRole("button", { name: /^Notifications/ }));
+    await user.click(await screen.findByRole("button", { name: "Quitter sans enregistrer" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/settings/notifications"));
+    expect(puts()).toHaveLength(0);
+    // Plus rien à perdre : la suite ne demande rien.
+    await user.click(screen.getByRole("link", { name: /Bilan/ }));
+    expect(leaving()).toBeNull();
+  });
+
+  it("Contrat modifié : enregistrer puis quitter, en un geste", async () => {
+    serve([WASHER, SOLAR, BATTERY], withTariff(TARIFF));
+    await open("#/settings/tariff");
+    const user = userEvent.setup();
+    await changePrice(user, "0,18");
+    await user.click(screen.getByRole("link", { name: /Bilan/ }));
+    await user.click(within(leaving()!).getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/report/));
+    expect(puts()).toHaveLength(1);
+    expect(leaving()).toBeNull();
+  });
+
+  it("Contrat : enregistrement refusé, on reste avec sa saisie", async () => {
+    serve([WASHER, SOLAR, BATTERY], withTariff(TARIFF));
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => (init?.method === "PUT" ? Response.json({ detail: "refusé" }, { status: 422 }) : answer(input, init)));
+    await open("#/settings/tariff");
+    const user = userEvent.setup();
+    await changePrice(user, "0,18");
+    await user.click(screen.getByRole("link", { name: /Bilan/ }));
+    await user.click(within(leaving()!).getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(leaving()).toBeNull());
+    expect(window.location.hash).toBe("#/settings/tariff");
+    expect(screen.getByRole("textbox", { name: /22h30/ })).toHaveValue("0,18");
+  });
+
+  it("Contrat : une valeur remise comme avant n'est pas une modification", async () => {
+    serve([WASHER, SOLAR, BATTERY], withTariff(TARIFF));
+    await open("#/settings/tariff");
+    const user = userEvent.setup();
+    const reload = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(reload()).toBe(true);
+    await changePrice(user, "0,18");
+    expect(reload()).toBe(false); // l'avertissement du navigateur
+    await changePrice(user, "0,2");
+    expect(reload()).toBe(true);
+    expect(screen.queryByText("Modifications non enregistrées")).toBeNull();
+    await user.click(screen.getByRole("link", { name: /Bilan/ }));
+    expect(leaving()).toBeNull();
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/report/));
+  });
+
+  it("Contrat modifié : le retour du navigateur demande aussi, et l'adresse reste", async () => {
+    serve([WASHER, SOLAR, BATTERY], withTariff(TARIFF));
+    await open("#/settings/tariff");
+    const user = userEvent.setup();
+    await changePrice(user, "0,18");
+    window.location.hash = "#/week";
+    await waitFor(() => expect(leaving()).toBeInTheDocument());
+    expect(window.location.hash).toBe("#/settings/tariff");
+    await user.click(screen.getByRole("button", { name: "Quitter sans enregistrer" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/week"));
+  });
+
+  it("Règles d'un appareil : trois onglets, et les réglages de l'appareil d'un geste", async () => {
+    serve([WASHER, device("tv", "OtherLoad", "Télévision"), SOLAR, BATTERY]);
+    await open("#/settings/rules");
+    const user = userEvent.setup();
+    expect(await screen.findByRole("tab", { name: "Pilotables (1)" })).toHaveAttribute("aria-selected", "true");
+    const page = document.querySelector<HTMLElement>(".nx-set-page")!;
+    expect(page).not.toHaveTextContent("Télévision");
+    await user.click(screen.getByRole("tab", { name: "Suivis uniquement (1)" }));
+    expect(page).toHaveTextContent("Télévision");
+    expect(page).not.toHaveTextContent("Lave-linge");
+    await user.click(screen.getByRole("tab", { name: "Production et stockage (2)" }));
+    expect(page).toHaveTextContent("Batterie maison");
+    await user.click(screen.getByRole("tab", { name: "Pilotables (1)" }));
+    await user.click(within(page).getByRole("button", { name: /Lave-linge/ }));
+    expect(await screen.findByRole("tab", { name: "Réglages" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("Appareils : la fiche suit l'onglet", async () => {
+    serve([WASHER, device("tv", "OtherLoad", "Télévision")], { "api/history/devices/": { key: "tv", name: "Télévision", kind: "OtherLoad", behavior: null, cycles: [], usual: null, alert: null, days: [], months: [], notes: [] } });
+    await open("#/home");
+    const user = userEvent.setup();
+    const title = () => document.querySelector(".nx-right h2")?.textContent;
+    await waitFor(() => expect(title()).toBe("Lave-linge"));
+    await user.click(await screen.findByRole("tab", { name: "Suivis uniquement (1)" }));
+    await waitFor(() => expect(title()).toBe("Télévision"));
+    await user.click(screen.getByRole("tab", { name: "Pilotables (1)" }));
+    await waitFor(() => expect(title()).toBe("Lave-linge"));
   });
 
   it("Contrat : pas de plages pour un prix unique, et le choix fait est marqué", async () => {

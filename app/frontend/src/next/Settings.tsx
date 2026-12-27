@@ -18,7 +18,6 @@ import type { NotificationSettings } from "../settings/NotificationSettings";
 import type { PlanningSettings } from "../settings/SettingsScreen";
 import StartScreen from "../start/StartScreen";
 import { readTheme } from "../theme/theme";
-import { CardsContext } from "../ui/cards";
 import { useApi } from "./data";
 import { AddEditor, DataEditor, EssentialEditor, ImportRules, SupplyEditor, TariffPage } from "./editors";
 import { groups, kindOf, useHouse } from "./home";
@@ -182,7 +181,6 @@ export function SettingsScreenNext({ page, health, returned }: { page: SettingsP
         </div>
       }
       right={
-        <CardsContext.Provider value={true}>
           <div className="nx-set-page" data-page={current} key={current}>
             <header className="nx-set-head">
               <Glyph name={ICONS[current]} size={28} />
@@ -195,7 +193,6 @@ export function SettingsScreenNext({ page, health, returned }: { page: SettingsP
               <Page page={shown} health={health} returned={returned} />
             </Suspense>
           </div>
-        </CardsContext.Provider>
       }
     />
   );
@@ -325,23 +322,35 @@ function HomePage({ part }: { part: "solar" | "battery" | null }) {
   );
 }
 
+type RulesTab = "placed" | "followed" | "installation";
+
+/** Un appareil, puis ses règles dans sa fiche ; trois familles, une seule à l'écran. */
 function RulesPage() {
   const { t } = useI18n();
   const house = useHouse();
   const { go } = usePanel();
+  const [tab, setTab] = useState<RulesTab>("placed");
+  if (!house.ready) return <Message title={t("next.loading")} />;
   const found = groups(house);
-  const parts = [
-    { key: "placed", title: t("next.placed_count", { count: found.placed.length }), devices: found.placed },
-    { key: "followed", title: t("next.followed_count", { count: found.followed.length }), devices: found.followed },
-    { key: "installation", title: t("next.installation"), devices: found.installation },
-  ].filter((part) => part.devices.length > 0);
+  const devices = found[tab];
   return (
     <>
-      {parts.map((part) => (
-        <section key={part.key}>
-          <h3>{part.title}</h3>
+      <Tabs
+        label={t("next.set.pages.rules")}
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { key: "placed", label: t("next.placed_count", { count: found.placed.length }) },
+          { key: "followed", label: t("next.followed_count", { count: found.followed.length }) },
+          { key: "installation", label: `${t("next.installation")} (${found.installation.length})` },
+        ]}
+      />
+      <div className="nx-tab-body">
+        {devices.length === 0 ? (
+          <Message title={t(tab === "placed" ? "next.no_placed" : tab === "followed" ? "next.no_followed" : "next.set.with_none")} />
+        ) : (
           <ul className="nx-list nx-list-wide">
-            {part.devices.map((device) => (
+            {devices.map((device) => (
               <LinkRow
                 key={device.key}
                 kind={kindOf(house, device.key)}
@@ -351,9 +360,9 @@ function RulesPage() {
               />
             ))}
           </ul>
-        </section>
-      ))}
-      <ImportRules />
+        )}
+        {tab === "placed" && devices.length > 0 && <ImportRules />}
+      </div>
     </>
   );
 }
@@ -372,7 +381,15 @@ function AssistantPage() {
           { key: "chat", label: t("next.set.ask") },
         ]}
       />
-      <div className="nx-tab-body nx-former">{tab === "voice" ? <SettingsScreen page="voice" /> : <AssistantScreen />}</div>
+      {/* Les réglages restent ouverts derrière la conversation, avec ce qui n'est pas enregistré. */}
+      <div className="nx-tab-body nx-former" hidden={tab !== "voice"}>
+        <SettingsScreen page="voice" />
+      </div>
+      {tab === "chat" && (
+        <div className="nx-tab-body nx-former">
+          <AssistantScreen />
+        </div>
+      )}
     </>
   );
 }
@@ -421,6 +438,7 @@ function BackupPage() {
 function ToolsPage() {
   const { t } = useI18n();
   const house = useHouse();
+  const { leave } = usePanel();
   const [tab, setTab] = useState<"templates" | "graph" | "library">("templates");
   const [version, setVersion] = useState(0);
   return (
@@ -428,7 +446,7 @@ function ToolsPage() {
       <Tabs
         label={t("next.set.pages.tools")}
         value={tab}
-        onChange={setTab}
+        onChange={(next) => leave(() => setTab(next))}
         tabs={[
           { key: "templates", label: t("next.set.templates") },
           { key: "graph", label: t("next.set.graph") },

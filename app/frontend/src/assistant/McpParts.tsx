@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ApiError, putJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { mcpAddress, type Connection } from "./mcp";
+import Unsaved from "../ui/UnsavedForm";
 
 /** Adresse interne du serveur MCP, à copier ou à corriger (et à oublier pour revenir à celle
  * trouvée par l'application), en ligne de réglage : `label` à gauche, l'adresse dessous, les
@@ -29,8 +30,10 @@ export function McpAddress({
     try {
       onChange(await putJson<Connection>("api/assistant/connection", { mcp_url: url }));
       setEditing(null);
+      return true;
     } catch (failure) {
       setError(failure instanceof ApiError && failure.status === 422 ? "invalid" : "failed");
+      return false;
     }
   };
 
@@ -57,6 +60,7 @@ export function McpAddress({
           {t("assistant.address.cancel")}
         </button>
         {error && <p role="alert">{t(`assistant.address.${error}`)}</p>}
+        <Unsaved dirty={editing.trim() !== (address ?? "http://")} save={() => save(editing.trim())} />
       </form>
     );
   }

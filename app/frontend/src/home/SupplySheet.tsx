@@ -10,6 +10,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import Button from "../ui/Button";
 import Choices from "../ui/Choices";
 import Sheet from "../ui/Sheet";
+import Unsaved from "../ui/UnsavedForm";
 import type { HomeData } from "./HomeSummary";
 import type { HomeModel, Supply } from "./types";
 
@@ -37,8 +38,10 @@ export default function SupplySheet({
     try {
       await putJson("api/home", model);
       onSaved();
+      return true;
     } catch {
       setStatus("failed");
+      return false;
     }
   };
 
@@ -78,6 +81,10 @@ export default function SupplySheet({
       </div>
       <div className="home-sheet-actions">
         {status === "failed" && <p role="alert">{t("home.save_failed")}</p>}
+        <Unsaved
+          dirty={supply !== (data.supply ?? "SinglePhaseSupply") || sums !== (data.meterSumsPhases ?? true)}
+          save={onSave}
+        />
         <Button variant="primary" onClick={() => void onSave()} disabled={status === "saving"}>
           {t("configuration.save")}
         </Button>

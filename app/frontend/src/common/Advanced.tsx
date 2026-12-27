@@ -6,13 +6,26 @@
 import { useState, type ReactNode } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
+import { useCards } from "../ui/cards";
 
-export default function Advanced({ modified, children }: { modified: boolean; children: ReactNode }) {
+export default function Advanced({
+  modified,
+  name,
+  folded = false,
+  children,
+}: {
+  modified: boolean;
+  name?: string; // ce qu'il contient, dit par le nouveau design (next.advanced)
+  folded?: boolean; // reste replié : « modifié » suffit, là où plusieurs blocs se suivent
+  children: ReactNode;
+}) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(modified);
+  const cards = useCards();
+  const [open, setOpen] = useState(modified && !folded);
+  const title = cards && name ? t(`next.advanced.${name}`) + (modified ? ` · ${t("next.advanced.changed")}` : "") : t(modified ? "advanced.modified" : "advanced.title");
   return (
     <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>{t(modified ? "advanced.modified" : "advanced.title")}</summary>
+      <summary>{title}</summary>
       {children}
     </details>
   );

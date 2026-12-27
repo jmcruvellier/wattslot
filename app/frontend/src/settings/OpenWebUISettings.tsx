@@ -11,6 +11,7 @@ import { ApiError, getJson, postJson, putJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import Icon from "../ui/Icon";
 import { SettingList } from "../ui/SettingRow";
+import Unsaved from "../ui/UnsavedForm";
 
 interface OpenWebUIState {
   url: string | null;
@@ -73,8 +74,10 @@ export default function OpenWebUISettings() {
     try {
       show(await putJson<OpenWebUIState>("api/assistant/open-webui", body));
       setSave("saved");
+      return true;
     } catch (error) {
       setSave(error instanceof ApiError && error.status === 422 ? "invalid" : "failed");
+      return false;
     }
   };
 
@@ -174,6 +177,7 @@ export default function OpenWebUISettings() {
               </span>
             )}
             {(save === "invalid" || save === "failed") && <span role="alert">{t(`settings.open_webui.${save}`)}</span>}
+            <Unsaved dirty={url.trim() !== (saved.url ?? "") || key !== ""} save={() => put(form())} />
           </span>
           <span className="settings-actions">
             <button type="button" disabled={test.status === "testing" || !url.trim()} onClick={() => void onTest()}>

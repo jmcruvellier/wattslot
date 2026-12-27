@@ -19,6 +19,7 @@ import SettingRow, { SettingList } from "../ui/SettingRow";
 import { useShowMore } from "../ui/ShowMore";
 import StateMessage from "../ui/StateMessage";
 import type { HomeData } from "./HomeSummary";
+import Select from "../ui/Select";
 
 type Kind = "spike" | "negative" | "gap";
 type Method = "discard" | "estimate" | "raw";
@@ -479,14 +480,14 @@ function ScanSheet({
       <div className="expert-form">
         <label>
           {t("quality.scan.sensor")}{" "}
-          <select value={entity} onChange={(event) => setEntity(event.target.value)}>
+          <Select value={entity} onChange={(event) => setEntity(event.target.value)}>
             <option value="">{t("quality.scan.all")}</option>
             {counters.map((id) => (
               <option key={id} value={id}>
                 {name(id)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           {t("quality.scan.from")} <input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} />

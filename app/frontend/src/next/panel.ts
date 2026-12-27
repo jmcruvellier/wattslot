@@ -19,6 +19,7 @@ export interface PanelState {
   open: (panel: Panel | null) => void;
   go: (route: NextRoute) => void;
   navigate: (target: string) => void; // liens écrits pour l'ancien design
+  leave: (run: () => void) => void; // après accord, si un formulaire est modifié
 }
 
 export const PanelContext = createContext<PanelState>({
@@ -26,6 +27,7 @@ export const PanelContext = createContext<PanelState>({
   open: () => undefined,
   go: () => undefined,
   navigate: () => undefined,
+  leave: (run) => run(),
 });
 
 export const usePanel = (): PanelState => useContext(PanelContext);

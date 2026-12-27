@@ -22,6 +22,7 @@ import { EnergyMonth, EnergyToday } from "./PanelView";
 import Plot from "./Plot";
 import type { DeviceTab } from "./routes";
 import { useShell } from "./shell";
+import Unsaved from "../ui/UnsavedForm";
 import { Btn, Facts, FileFrame, Message, PeriodNav, Plain, Tabs } from "./ui";
 
 const SOURCE_KINDS: Record<string, Source | undefined> = { SolarInstallation: "sun", Battery: "battery", GridConnection: "grid" };
@@ -563,21 +564,26 @@ function NotesTab({ history, language, onChanged }: { history: DeviceHistory; la
   const days = [...new Set(history.notes.map((note) => note.day))]; // du plus récent au plus ancien
   const act = (run: () => Promise<unknown>, done?: () => void) => {
     setState("busy");
-    run().then(
+    return run().then(
       () => {
         setState("idle");
         done?.();
         onChanged();
+        return true;
       },
-      () => setState("failed"),
+      () => {
+        setState("failed");
+        return false;
+      },
     );
   };
+  const add = () => act(() => postJson(url, { kind, text: text.trim(), day }), () => setText(""));
   return (
     <div className="nx-notes">
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (text.trim()) act(() => postJson(url, { kind, text: text.trim(), day }), () => setText(""));
+          if (text.trim()) void add();
         }}
       >
         <label>
@@ -601,6 +607,7 @@ function NotesTab({ history, language, onChanged }: { history: DeviceHistory; la
         <Btn type="submit" primary disabled={state === "busy" || !text.trim()}>
           {t("next.notes.add")}
         </Btn>
+        <Unsaved quiet dirty={text.trim() !== ""} save={add} />
       </form>
       {state === "failed" && <p role="alert">{t("next.failed")}</p>}
       {history.notes.length === 0 && <p className="nx-note">{t("next.notes.none")}</p>}
@@ -617,7 +624,7 @@ function NotesTab({ history, language, onChanged }: { history: DeviceHistory; la
                       <b>{t(`next.notes.kinds.${note.kind}`)}</b>
                       {note.text && <span>{note.text}</span>}
                     </span>
-                    <Plain className="nx-link" aria-label={t("next.notes.remove_label", { date: longDate(note.day, language) })} disabled={state === "busy"} onClick={() => act(() => deleteRequest(`${url}/${note.id}`))}>
+                    <Plain className="nx-link" aria-label={t("next.notes.remove_label", { date: longDate(note.day, language) })} disabled={state === "busy"} onClick={() => void act(() => deleteRequest(`${url}/${note.id}`))}>
                       {t("next.notes.remove")}
                     </Plain>
                   </li>

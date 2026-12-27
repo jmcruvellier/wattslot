@@ -25,6 +25,7 @@ import {
   type TariffKind,
 } from "./configuration";
 import { readsFixedPrices, withKind, withPreset } from "./tariffDraft";
+import Select from "../ui/Select";
 
 // Aperçu des prix chargé à part : utile seulement une fois la fiche du tarif ouverte, il garde
 // l'écran « Maison » dans son budget de taille.
@@ -169,7 +170,7 @@ export function HolidaysSetting({ tariff, onChange }: { tariff: Tariff; onChange
           <br />
           <label>
             {t("tariff.holiday_country")}{" "}
-            <select value={rule.country} onChange={(event) => setRule({ country: event.target.value, subdivision: null })}>
+            <Select value={rule.country} onChange={(event) => setRule({ country: event.target.value, subdivision: null })}>
               {rule.country === "" && <option value="">{t("tariff.choose_country")}</option>}
               {rule.country !== "" && !countries.includes(rule.country) && (
                 <option value={rule.country}>{countryName(rule.country)}</option>
@@ -179,14 +180,14 @@ export function HolidaysSetting({ tariff, onChange }: { tariff: Tariff; onChange
                   {countryName(code)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {choices !== null && choices.country === rule.country && choices.subdivisions.length > 0 && (
             <>
               {" "}
               <label>
                 {t("tariff.holiday_region")}{" "}
-                <select
+                <Select
                   value={rule.subdivision ?? ""}
                   onChange={(event) => setRule({ ...rule, subdivision: event.target.value === "" ? null : event.target.value })}
                 >
@@ -196,7 +197,7 @@ export function HolidaysSetting({ tariff, onChange }: { tariff: Tariff; onChange
                       {name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             </>
           )}

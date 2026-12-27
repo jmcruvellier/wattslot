@@ -16,6 +16,9 @@ import Icon from "../ui/Icon";
 import { SettingList } from "../ui/SettingRow";
 import StateMessage from "../ui/StateMessage";
 import OpenWebUISettings, { OpenWebUITools } from "./OpenWebUISettings";
+import type { SaveForm } from "../ui/unsaved";
+import Unsaved from "../ui/UnsavedForm";
+import Select from "../ui/Select";
 
 interface Named {
   id: string;
@@ -72,8 +75,10 @@ export default function VoiceSettings() {
     try {
       show(await putJson<AssistantHome>("api/assistant/home", { pipeline_id: pipeline, conversation_engine: agent }));
       setSave("saved");
+      return true;
     } catch (error) {
       setSave(error instanceof ApiError && error.status === 422 ? "invalid" : "failed");
+      return false;
     }
   };
 
@@ -147,7 +152,7 @@ export default function VoiceSettings() {
             setSave("idle");
             setAgent(id);
           }}
-          onSave={() => void onSave()}
+          onSave={onSave}
         />
       )}
 
@@ -270,7 +275,7 @@ function HomeAssistantPart({
   save: Save;
   onPipeline: (id: string) => void;
   onAgent: (id: string) => void;
-  onSave: () => void;
+  onSave: SaveForm;
 }) {
   const { t } = useI18n();
   const heading = <h3 className="home-summary-heading">{t("settings.voice.home")}</h3>;
@@ -284,6 +289,8 @@ function HomeAssistantPart({
       </>
     );
   }
+  const preferred = home.pipelines.find((p) => p.id === home.preferred_pipeline) ?? home.pipelines[0];
+  const edited = pipeline !== preferred.id || agent !== (preferred.conversation_engine ?? "");
   // Agent actuel que HA ne liste plus (intégration supprimée) : gardé dans la liste.
   const agents =
     agent && !home.agents.some((a) => a.id === agent) ? [...home.agents, { id: agent, name: agent }] : home.agents;
@@ -298,13 +305,13 @@ function HomeAssistantPart({
             </label>
             <span className="ui-row-help">{t("settings.voice.pipeline_help")}</span>
           </span>
-          <select id="voice-pipeline" value={pipeline} onChange={(event) => onPipeline(event.target.value)}>
+          <Select id="voice-pipeline" value={pipeline} onChange={(event) => onPipeline(event.target.value)}>
             {home.pipelines.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="ui-setting-row">
           <span>
@@ -313,13 +320,13 @@ function HomeAssistantPart({
             </label>
             <span className="ui-row-help">{t("settings.voice.agent_help")}</span>
           </span>
-          <select id="voice-agent" value={agent} onChange={(event) => onAgent(event.target.value)}>
+          <Select id="voice-agent" value={agent} onChange={(event) => onAgent(event.target.value)}>
             {agents.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="settings-foot">
           <span>
@@ -329,12 +336,13 @@ function HomeAssistantPart({
               </span>
             )}
             {(save === "invalid" || save === "failed") && <span role="alert">{t(`settings.voice.${save}`)}</span>}
+            <Unsaved dirty={edited} save={agent ? onSave : null} />
           </span>
           <button
             type="button"
             className="ui-button ui-button-primary"
             disabled={save === "saving" || !agent}
-            onClick={onSave}
+            onClick={() => void onSave()}
           >
             {t("settings.save")}
           </button>

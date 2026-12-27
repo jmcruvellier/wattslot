@@ -15,6 +15,7 @@ import { duration } from "../plan/format";
 import Icon from "../ui/Icon";
 import { SettingList } from "../ui/SettingRow";
 import Switch from "../ui/Switch";
+import Select from "../ui/Select";
 
 export type NotificationKind =
   | "recommendation"
@@ -130,7 +131,7 @@ function ServiceSelect({
   const { t } = useI18n();
   const known = value === null || choices.some((choice) => choice.id === value);
   return (
-    <select id={id} value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
+    <Select id={id} value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
       <option value="">{empty}</option>
       {!known && <option value={value}>{t("settings.unknown", { id: value })}</option>}
       {choices.map((choice) => (
@@ -138,7 +139,7 @@ function ServiceSelect({
           {label(choice)}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -146,10 +147,12 @@ export default function NotificationSettingsSection({
   settings,
   choices,
   onChange,
+  onSaved,
 }: {
   settings: NotificationSettings;
   choices: Choice[];
   onChange: (settings: NotificationSettings) => void;
+  onSaved?: () => void; // réglages enregistrés par un essai
 }) {
   const { language, t } = useI18n();
   const features = useHomeFeatures();
@@ -165,6 +168,7 @@ export default function NotificationSettingsSection({
     let result: Test;
     try {
       await putJson<NotificationSettings>("api/settings/notifications", settings);
+      onSaved?.();
       const response = await fetch(`api/notifications/${kind}/test`, { method: "POST" });
       const body = (await response.json().catch(() => ({}))) as { message?: string; detail?: unknown };
       if (response.ok) {

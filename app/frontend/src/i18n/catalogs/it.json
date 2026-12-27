@@ -2472,8 +2472,6 @@
     "produced_so_far": "Prodotto finora",
     "consumed_so_far": "Consumato finora",
     "expected_today": "Atteso nella giornata",
-    "soc_end": "A fine giornata",
-    "soc_midnight": "A mezzanotte",
     "expected_percent": "{percent}% previsti",
     "last_full": "Ultima carica completa",
     "days_ago": "{count} g fa",
@@ -2649,7 +2647,7 @@
         "system": "Sistema",
         "other": "Altro"
       },
-      "rules_count": "Programmabili: {placed} · monitorati: {followed}",
+      "rules_count": "{placed} programmabili, {followed} monitorati",
       "tariff": {
         "price": "Tariffa",
         "hours": "Fasce orarie",
@@ -2659,7 +2657,8 @@
         "edit_price": "{price}: modificare questo prezzo in Tariffa",
         "subscription": "Abbonamento e potenza",
         "resale": "Vendita dell'eccedenza"
-      }
+      },
+      "panels_help": "Questi pannelli servono a calcolare una previsione con Open-Meteo, solo se la dashboard Energia di Home Assistant non ne fornisce una. Descriva un campo per orientamento (una falda del tetto, una pergola…): la potenza di picco è sulla fattura o sul contratto dell’installatore."
     },
     "unmeasured": "Non misurato",
     "no_weather": "Meteo non disponibile",
@@ -2674,9 +2673,6 @@
     "sent_below": "Immissione in rete, sotto zero",
     "bought_grid": "Acquistato dalla rete",
     "self_consumption": "Autoconsumo",
-    "battery_start": "Batteria a mezzanotte",
-    "battery_end": "Batteria a fine giornata",
-    "battery_end_planned": "Batteria a fine giornata, prevista",
     "day_autonomy": "Autonomia misurata",
     "total_measured": "Consumo misurato",
     "gap_missing": "Senza misura",
@@ -2733,6 +2729,44 @@
     "until": "fino alle {time}",
     "partial_lower": "in parte",
     "no_measure_lower": "nessuna misura",
-    "mean_of": "media dalle {start} alle {end}"
+    "mean_of": "media dalle {start} alle {end}",
+    "leave": {
+      "title": "Alcune modifiche non sono salvate",
+      "text": "Se lascia questa pagina senza salvare, andranno perse.",
+      "text_typed": "Quanto ha scritto non è completo. Se lascia questa pagina, andrà perso.",
+      "stay": "Restare",
+      "discard": "Uscire senza salvare",
+      "save": "Salvare"
+    },
+    "disconnect": {
+      "title": "Disconnettere Home Assistant?",
+      "text": "WattSlot si riavvia e non riceve più misure né previsioni. Non invia più notifiche. Per ricollegarlo, dovrà autorizzare di nuovo l’accesso in Home Assistant.",
+      "kept": "Le impostazioni e lo storico restano.",
+      "cancel": "Annulla",
+      "confirm": "Disconnetti"
+    },
+    "select": {
+      "search": "Cerca nell’elenco",
+      "none": "Nessun risultato",
+      "more": "{count} risultati: affini la ricerca."
+    },
+    "advanced": {
+      "changed": "modificato",
+      "battery": "Minimi per fascia, ore di attività e carica completa",
+      "cycle": "Ripetizione e ritardo massimo",
+      "constraints": "Vincoli di orario",
+      "need": "Ora di inizio e ripartizione della carica",
+      "sensors": "Sensori di questo apparecchio",
+      "objective": "CO₂ e peso dei criteri",
+      "panels": "Inverter, rendimento e orientamento esatto",
+      "runtime": "Velocità, giorni di fermo e avviamenti",
+      "colors": "Colore del giorno dopo",
+      "export": "Prezzo di vendita variabile"
+    },
+    "battery_level": "Batteria",
+    "battery_span": "dalle {start} alle {end}",
+    "battery_span_planned": "dalle {start} alle {end}, previsto",
+    "soc_midnight": "A inizio giornata",
+    "soc_end": "A fine giornata, previsto"
   }
 }

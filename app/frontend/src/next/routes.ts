@@ -1,7 +1,7 @@
 // Adresses du nouveau design, après le « # » comme celles de l'ancien. Les anciennes adresses
 // (liens du serveur, des éditeurs repris et des favoris) mènent à leur nouvelle place.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { parseHash as parseClassic, resolveTarget } from "../nav/routes";
 
@@ -135,16 +135,49 @@ export function resolveNext(target: string): { route: NextRoute; anchor: string 
 
 const HOME: NextRoute = { view: "now" };
 
-export function useNextRoute(fallback: NextRoute = HOME): [NextRoute, (route: NextRoute) => void] {
+/** `leave` : exécute le changement d'adresse, ou le retient tant qu'un formulaire est modifié.
+ * L'adresse suivie par le navigateur (lien, retour) revient alors à celle de la page affichée. */
+export function useNextRoute(
+  fallback: NextRoute = HOME,
+  leave: (run: () => void) => void = (run) => run(),
+  same: (a: NextRoute, b: NextRoute) => boolean = () => false,
+): [NextRoute, (route: NextRoute) => void] {
   const [route, setRoute] = useState<NextRoute>(() => parseNext(window.location.hash) ?? fallback);
-  useEffect(() => {
-    const onHash = () => setRoute(parseNext(window.location.hash) ?? HOME);
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
-  const go = useCallback((next: NextRoute) => {
-    window.location.hash = hashOf(next);
+  const shown = useRef(route);
+  const show = useCallback((next: NextRoute) => {
+    shown.current = next;
+    if (hashOf(next) !== window.location.hash) window.location.hash = hashOf(next);
     setRoute(next);
   }, []);
+  useEffect(() => {
+    const onHash = () => {
+      const next = parseNext(window.location.hash) ?? HOME;
+      const apply = () => {
+        shown.current = next;
+        setRoute(next);
+      };
+      if (same(shown.current, next)) {
+        apply();
+        return;
+      }
+      let free = false;
+      leave(() => {
+        if (free) show(next);
+        else apply();
+        free = true;
+      });
+      if (!free) window.history.pushState(null, "", hashOf(shown.current));
+      free = true;
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [leave, same, show]);
+  const go = useCallback(
+    (next: NextRoute) => {
+      if (same(shown.current, next)) show(next);
+      else leave(() => show(next));
+    },
+    [leave, same, show],
+  );
   return [route, go];
 }

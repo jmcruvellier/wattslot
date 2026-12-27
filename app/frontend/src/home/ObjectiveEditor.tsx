@@ -50,7 +50,7 @@ export default function ObjectiveEditor({ objective, onChange }: {
       >
         <p>{t(`objective.hints.${preset}`)}</p>
       </Choices>
-      <Advanced modified={preset === "custom" || co2Entity !== null}>
+      <Advanced name="objective" modified={preset === "custom" || co2Entity !== null}>
       <p>
         <label>
           {t("objective.co2_entity")}{" "}

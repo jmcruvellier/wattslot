@@ -136,7 +136,7 @@ function Prices({ tariff, onChange }: { tariff: Tariff; onChange: Change }) {
           <h3>{t("next.set.tariff.source")}</h3>
           <Entity label={t("tariff.color_entity")} value={tariff.color_entity} onChange={(color_entity) => onChange({ ...tariff, color_entity })} />
           <Hint text={t("tariff.color_entity_hint")} />
-          <Advanced modified={tariff.color_tomorrow_entity !== null}>
+          <Advanced name="colors" modified={tariff.color_tomorrow_entity !== null}>
             <Entity
               label={t("tariff.color_tomorrow_entity")}
               value={tariff.color_tomorrow_entity}
@@ -327,7 +327,7 @@ function Others({ tariff, onChange }: { tariff: Tariff; onChange: Change }) {
           />
         </div>
         <Hint text={t("tariff.export_hint")} />
-        <Advanced modified={tariff.export_entity !== null}>
+        <Advanced name="export" modified={tariff.export_entity !== null}>
           <Entity label={t("tariff.export_entity")} value={tariff.export_entity} onChange={(export_entity) => onChange({ ...tariff, export_entity })} />
           {alone && <PriceUnit tariff={tariff} onChange={onChange} />}
         </Advanced>

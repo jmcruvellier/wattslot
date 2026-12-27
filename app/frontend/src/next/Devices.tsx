@@ -20,6 +20,7 @@ import { EnergyFile } from "./PanelView";
 import type { DeviceTab } from "./routes";
 import { useShell } from "./shell";
 import { Btn, Message, Plain, Split, Tabs } from "./ui";
+import { energyText } from "./units";
 
 type Side = "placed" | "followed";
 type Span = "today" | "month";
@@ -48,7 +49,6 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
   // reste, tant qu'on n'ouvre pas un appareil de l'autre.
   const home: Side | null = found.followed.some((item) => item.key === device) ? "followed" : found.placed.some((item) => item.key === device) ? "placed" : null;
   const side = picked && (picked.device === device || home === null) ? picked.side : (home ?? "placed");
-  const chosen = device ?? placed[0]?.key ?? found.followed[0]?.key ?? found.installation[0]?.key ?? null;
   const open = (key: string) => go({ view: "devices", device: key, tab: alertOf(key) ? "check" : null });
   const source = span === "today" ? report.data?.devices : summaries;
   // Pas encore lu ou illisible : ce n'est pas « pas de mesure ».
@@ -56,12 +56,17 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
   const waiting = source ? null : (
     <Message title={t(read.loading ? "next.loading" : "next.unavailable")}>{!read.loading && <Btn onClick={read.reload}>{t("next.retry")}</Btn>}</Message>
   );
-  const energies = (list: HomeDevice[]): DeviceEnergy[] =>
+  const energies = (list: HomeDevice[], from: DeviceEnergy[] | undefined = source): DeviceEnergy[] =>
     list.map((item) => {
-      const known = source?.find((one) => one.key === item.key);
+      const known = from?.find((one) => one.key === item.key);
       const kind = kindOf(house, item.key) ?? item.kind;
       return known ? { ...known, name: item.name, kind } : { key: item.key, name: item.name, kind, energy_kwh: null, cost_eur: null, solar_percent: null, cycles: null };
     });
+  // La fiche suit l'onglet : un appareil de l'autre onglet laisse la place au premier de celui-ci.
+  // La production, le stockage et le réseau se voient sous les deux. Le premier des suivis est
+  // celui du jour : changer la période de la liste ne change pas la fiche.
+  const kept = device !== null && (home === null || home === side) ? device : null;
+  const chosen = kept ?? (side === "placed" ? placed[0] : sorted(energies(found.followed, report.data?.devices), "energy", language)[0])?.key ?? found.installation[0]?.key ?? null;
   const group = groupOf(chosen);
   const energy = energies(house.devices).find((item) => item.key === chosen)?.energy_kwh ?? null;
   return (
@@ -144,7 +149,7 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
           <DeviceFile
             key={chosen}
             device={chosen}
-            tab={device ? tab : null}
+            tab={device === chosen ? tab : null}
             row={rowOf(chosen)}
             state={
               found.placed.some((item) => item.key === chosen)
@@ -184,7 +189,8 @@ function Card({ device, row, alert, energy, current, onOpen }: { device: HomeDev
         )}
         {alert ? <small className="nx-to-check">{alert}</small> : <small>{measured ?? "\u00a0"}</small>}
       </span>
-      <Day segs={row?.segs ?? []} />
+      {/* Rien de prévu ni de fait : pas de frise vide. */}
+      {row && row.segs.length > 0 && <Day segs={row.segs} />}
     </Plain>
   );
 }
@@ -254,7 +260,7 @@ function Total({ devices }: { devices: DeviceEnergy[] }) {
   return (
     <p className="nx-total">
       <span>{t("next.list_total", { count: known.length })}</span>
-      <strong>{kwh(all, 1)} kWh</strong>
+      <strong>{energyText(all)}</strong>
       {costs.length > 0 && (
         <strong>
           {money(costs.reduce((sum, item) => sum + (item.cost ?? 0), 0), { digits: 2 })}

@@ -5,6 +5,7 @@
 import Advanced, { Hint } from "../common/Advanced";
 import NumberInput from "../common/NumberInput";
 import { useI18n } from "../i18n/I18nProvider";
+import { useCards } from "../ui/cards";
 import type { PanelArray, SolarPanels } from "./configuration";
 
 // Orientations proposées, en degrés de boussole (180 : plein sud).
@@ -22,8 +23,9 @@ const ORIENTATIONS = [
 const NEW_ARRAY: PanelArray = { kwp: 3, tilt: 30, azimuth: 180 };
 const DEFAULT_EFFICIENCY = 0.9; // backend : solar_panels.SolarPanels
 
-function NumberField({ label, value, min, max, step, onChange }: {
+function NumberField({ label, unit, value, min, max, step, onChange }: {
   label: string;
+  unit?: string; // dans le nouveau design, l'unité tient avec son champ
   value: number;
   min: number;
   max?: number;
@@ -34,6 +36,7 @@ function NumberField({ label, value, min, max, step, onChange }: {
     <label>
       {label}{" "}
       <NumberInput min={min} max={max} step={step} integer={step === 1} value={value} onChange={onChange} />
+      {useCards() && unit && <span> {unit}</span>}
     </label>
   );
 }
@@ -44,12 +47,14 @@ export default function PanelsEditor({ panels, name, onChange }: {
   onChange: (panels: SolarPanels | null) => void;
 }) {
   const { t } = useI18n();
+  const cards = useCards(); // une carte par installation ; l'aide, commune, est au-dessus
+  const legend = <legend>{cards ? name : t("panels.title", { device: name })}</legend>;
 
   if (panels === null) {
     return (
       <fieldset aria-label={t("panels.title", { device: name })}>
-        <legend>{t("panels.title", { device: name })}</legend>
-        <p>{t("panels.unset")}</p>
+        {legend}
+        <p>{t(cards ? "home_summary.panels.undescribed" : "panels.unset")}</p>
         <button type="button" onClick={() => onChange({ arrays: [NEW_ARRAY], inverter_kw: null, efficiency: DEFAULT_EFFICIENCY })}>
           {t("panels.describe")}
         </button>
@@ -65,30 +70,33 @@ export default function PanelsEditor({ panels, name, onChange }: {
 
   return (
     <fieldset aria-label={t("panels.title", { device: name })}>
-      <legend>{t("panels.title", { device: name })}</legend>
-      <p>{t("panels.help")}</p>
+      {legend}
+      {!cards && <p>{t("panels.help")}</p>}
       <ul>
         {panels.arrays.map((array, index) => {
           const known = ORIENTATIONS.some(([, degrees]) => degrees === array.azimuth);
           return (
             <li key={index} aria-label={t("panels.array", { number: index + 1 })}>
+              {cards && panels.arrays.length > 1 && <b>{t("panels.array", { number: index + 1 })}</b>}
               <NumberField
                 label={t("panels.kwp")}
+                unit="kWc"
                 value={array.kwp}
                 min={0.1}
                 step={0.01}
                 onChange={(kwp) => setArray(index, { kwp })}
               />{" "}
-              kWc{" "}
+              {!cards && "kWc "}
               <NumberField
                 label={t("panels.tilt")}
+                unit="°"
                 value={array.tilt}
                 min={0}
                 max={90}
                 step={1}
                 onChange={(tilt) => setArray(index, { tilt })}
               />
-              °{" "}
+              {!cards && "° "}
               <label>
                 {t("panels.orientation")}{" "}
                 <select
@@ -120,8 +128,10 @@ export default function PanelsEditor({ panels, name, onChange }: {
       <button type="button" onClick={() => onChange({ ...panels, arrays: [...panels.arrays, NEW_ARRAY] })}>
         {t("panels.add")}
       </button>
-      <Hint text={t("panels.arrays_hint")} />
+      {!cards && <Hint text={t("panels.arrays_hint")} />}
       <Advanced
+        name="panels"
+        folded={cards}
         modified={
           panels.inverter_kw !== null ||
           panels.efficiency !== DEFAULT_EFFICIENCY ||
@@ -133,13 +143,14 @@ export default function PanelsEditor({ panels, name, onChange }: {
           <li key={index}>
             <NumberField
               label={t("panels.azimuth", { number: index + 1 })}
+              unit="°"
               value={array.azimuth}
               min={0}
               max={359}
               step={1}
               onChange={(azimuth) => setArray(index, { azimuth })}
             />
-            °
+            {!cards && "°"}
           </li>
         ))}
       </ul>
@@ -154,17 +165,19 @@ export default function PanelsEditor({ panels, name, onChange }: {
             placeholder={t("panels.no_inverter")}
             onChange={(inverter_kw) => onChange({ ...panels, inverter_kw })}
           />
+          {cards && <span> kW</span>}
         </label>{" "}
-        kW{" "}
+        {!cards && "kW "}
         <NumberField
           label={t("panels.efficiency")}
+          unit="%"
           value={Math.round(panels.efficiency * 100)}
           min={1}
           max={100}
           step={1}
           onChange={(percent) => onChange({ ...panels, efficiency: percent / 100 })}
         />{" "}
-        %
+        {!cards && "%"}
       </p>
       </Advanced>
       <button type="button" onClick={() => onChange(null)}>

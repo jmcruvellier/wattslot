@@ -21,7 +21,8 @@ import { Plain } from "./ui";
 const pct = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
-/** Temps et heures, à l'échelle du graphique. Une heure sans prévision garde un tiret. */
+/** Temps et heures, à l'échelle du graphique. Une heure sans prévision garde un tiret ; 24 h ne
+ * fait que finir l'axe. */
 function Weather({ view, step, end }: { view: DayView | undefined; step: number; end: boolean }) {
   const { language, t } = useI18n();
   const sky = view?.weather.sky ?? null;
@@ -32,7 +33,7 @@ function Weather({ view, step, end }: { view: DayView | undefined; step: number;
         const item = skyAt(sky, hour);
         const icon = item?.condition ? skyIcon(item.condition) : null;
         return (
-          <span key={hour} style={{ left: pct(hour) }} data-edge={hour === 24 && end ? "end" : undefined}>
+          <span key={hour} style={{ left: pct(hour) }} data-edge={hour === 24 && end ? "end" : undefined} data-empty={hour === 24 && !item}>
             {sky && (icon ? <Glyph name={icon === "today" ? "sun" : icon} size={20} /> : <i />)}
             {rows && (
               <b title={item ? skyLabel(t, item.condition) : t("next.no_weather")}>

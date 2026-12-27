@@ -28,6 +28,7 @@ import { DaySummary } from "./Report";
 import type { DeviceTab } from "./routes";
 import { useShell } from "./shell";
 import { Btn, Facts, FileFrame, Inline, Message, PeriodNav, Plain } from "./ui";
+import { energyText } from "./units";
 
 const RequestSheet = lazy(() => import("../start/RequestSheet"));
 
@@ -180,7 +181,7 @@ function StartPanel({ cycle, day }: { cycle: string; day: string }) {
           items={[
             { label: t("next.start_planned"), value: clock(bar.start_hour * 60, language) },
             { label: t("next.end_planned"), value: clock(bar.end_hour * 60, language), help: bar.end_hour > 24.01 ? t("next.tomorrow_lower") : undefined },
-            { label: t("next.energy_planned"), value: `${kwh(bar.energy_kwh, 1)} kWh` },
+            { label: t("next.energy_planned"), value: energyText(bar.energy_kwh) },
           ]}
         />
       )}
@@ -310,7 +311,7 @@ export function EnergyToday({ which }: { which: Which }) {
   if (!data) return <Message title={t(report.loading ? "next.loading" : "next.unavailable")} />;
   const lines = dayLines(data, { solar: data.solar, battery: data.battery }, t);
   const line = lines.find((item) => item.key === which);
-  const energy = (value: number | null | undefined) => (value == null ? "—" : `${kwh(value, 1)} kWh`);
+  const energy = energyText;
   const card = (key: CardLine["key"], when: "day" | "at_reading" = "day") => view?.cards?.[when]?.find((item) => item.key === key);
   const measured = (pick: (hour: ReportHour) => number | null) => {
     const known = data.hours.filter((hour) => hour.measured).map(pick).filter((value): value is number => value !== null);
@@ -491,7 +492,7 @@ export function EnergyMonth({ which }: { which: Which }) {
                 title: capitalized(longDate(bucket.start, language)),
                 rows: sides.map((side) => {
                   const value = bucket.balance[side.key];
-                  return { label: t(side.label), value: value === null ? "—" : `${kwh(value, 1)} kWh`, color: side.color };
+                  return { label: t(side.label), value: energyText(value), color: side.color };
                 }),
               };
             }}
@@ -499,7 +500,7 @@ export function EnergyMonth({ which }: { which: Which }) {
           <Facts
             items={sides.map((side) => {
               const value = data.balance[side.key];
-              return { label: t(side.label), value: value === null ? "—" : `${kwh(value, 1)} kWh` };
+              return { label: t(side.label), value: energyText(value) };
             })}
           />
         </>

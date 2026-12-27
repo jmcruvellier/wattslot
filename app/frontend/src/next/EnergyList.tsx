@@ -3,12 +3,13 @@
 
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { kwh, percent } from "../plan/format";
+import { percent } from "../plan/format";
 import type { DeviceEnergy } from "./data";
 import { kindOf, useHouse } from "./home";
 import { DeviceGlyph } from "./icons";
 import { costOf } from "./model";
 import { Plain } from "./ui";
+import { energyText } from "./units";
 
 export function EnergyList({
   devices,
@@ -50,7 +51,7 @@ export function EnergyList({
                   {alert && <small className="nx-to-check">{alert}</small>}
                 </span>
                 <span className="nx-energy-kwh">
-                  {item.energy_kwh === null ? <small>{t("next.no_measure_lower")}</small> : <strong>{kwh(item.energy_kwh, 1)} kWh</strong>}
+                  {item.energy_kwh === null ? <small>{t("next.no_measure_lower")}</small> : <strong>{energyText(item.energy_kwh)}</strong>}
                   {more.length > 0 && <small>{more.join(" · ")}</small>}
                 </span>
                 {priced && (

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { ApiError, getJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import type { DeviceKind, DeviceType, DeviceTypes } from "../home/types";
+import Unsaved from "../ui/UnsavedForm";
 
 type Load = { status: "loading" } | { status: "ready"; types: DeviceTypes } | { status: "error" };
 type Message = "created" | "renamed" | "deleted" | "in_use" | "invalid" | "failed" | null;
@@ -47,15 +48,31 @@ export default function LibraryScreen() {
       await action();
       setMessage(done);
       setVersion((count) => count + 1);
+      return true;
     } catch (error) {
       const status = error instanceof ApiError ? error.status : 0;
       setMessage(status === 409 ? "in_use" : status === 422 ? "invalid" : "failed");
+      return false;
     }
   };
+  const create = () =>
+    act("created", async () => {
+      await send("POST", "api/home/types", { name, parent });
+      setName("");
+      setParent("");
+    });
+  const rename = (key: string) => act("renamed", () => send("PATCH", `api/home/types/${key}`, { name: names[key] }));
 
   if (load.status === "loading") return <p>{t("library.loading")}</p>;
   if (load.status === "error") return <p role="alert">{t("library.error")}</p>;
   const { library, parents, types } = load.types;
+  const renamed = types.filter((own) => (names[own.key] ?? own.name) !== own.name);
+  const typed = name.trim() !== "" || parent !== "";
+  const complete = (!typed || (name.trim() !== "" && parent !== "")) && renamed.every((own) => names[own.key].trim());
+  const saveAll = async () => {
+    for (const own of renamed) if (!(await rename(own.key))) return false;
+    return !typed || create();
+  };
 
   return (
     <section aria-labelledby="library-title">
@@ -99,11 +116,7 @@ export default function LibraryScreen() {
             <button
               type="button"
               disabled={!(names[own.key] ?? "").trim() || names[own.key] === own.name}
-              onClick={() =>
-                void act("renamed", () =>
-                  send("PATCH", `api/home/types/${own.key}`, { name: names[own.key] }),
-                )
-              }
+              onClick={() => void rename(own.key)}
             >
               {t("library.rename")}
             </button>{" "}
@@ -121,11 +134,7 @@ export default function LibraryScreen() {
         aria-label={t("library.create")}
         onSubmit={(event) => {
           event.preventDefault();
-          void act("created", async () => {
-            await send("POST", "api/home/types", { name, parent });
-            setName("");
-            setParent("");
-          });
+          void create();
         }}
       >
         <label>
@@ -147,6 +156,7 @@ export default function LibraryScreen() {
           {t("library.create")}
         </button>
       </form>
+      <Unsaved dirty={typed || renamed.length > 0} save={complete ? saveAll : null} />
       {message && (
         <p role={["in_use", "invalid", "failed"].includes(message) ? "alert" : "status"}>
           {t(`library.messages.${message}`)}

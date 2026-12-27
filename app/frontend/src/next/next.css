@@ -64,11 +64,11 @@ html[data-design="next"][data-theme="ivory"] {
   --nx-on-roof: #ffffff;
   --nx-sun: #b87913;
   --nx-home: #5b4b98;
-  --nx-battery: #2f7f62;
+  --nx-battery: #2a7558;
   --nx-grid: #655ba0;
   --nx-house-icon: #486353;
-  --nx-big-sun: #c47a10;
-  --nx-big-battery: #3f8f6b;
+  --nx-big-sun: #96600a; /* 4,5:1 au moins : ces valeurs sont petites sur un téléphone */
+  --nx-big-battery: #2f7a59;
   --nx-big-grid: #4b6fc4;
   --nx-stack-solar: #c89844;
   --nx-stack-battery: #70a58f;
@@ -77,8 +77,7 @@ html[data-design="next"][data-theme="ivory"] {
   --nx-stack-charge: #a8607a;
   --nx-sync: #dce8d2;
   --nx-sync-ink: #38693b;
-  --nx-logo: #e0a127;
-  --nx-alert: #b4532a;
+  --nx-alert: #a64a22;
   --nx-alert-soft: #f9e4d6;
   --nx-alert-ink: #7a3218;
   --nx-alert-primary: #73341c;
@@ -132,7 +131,6 @@ html[data-design="next"]:is([data-theme="graphite"], [data-theme="dusk"]) {
   --nx-stack-charge: #d08aa6;
   --nx-sync: #224a45;
   --nx-sync-ink: #9be3cb;
-  --nx-logo: #f4c968;
   --nx-alert: #f0a17e;
   --nx-alert-soft: #3d2a25;
   --nx-alert-ink: #ffd9c7;
@@ -182,10 +180,9 @@ html[data-design="next"]:is([data-theme="graphite"], [data-theme="dusk"]) {
     --nx-stack-battery: #578c79;
     --nx-stack-low: #a5b2c8;
     --nx-stack-high: #7b89b6;
-  --nx-stack-charge: #d08aa6;
+    --nx-stack-charge: #d08aa6;
     --nx-sync: #224a45;
     --nx-sync-ink: #9be3cb;
-    --nx-logo: #f4c968;
     --nx-alert: #f0a17e;
     --nx-alert-soft: #3d2a25;
     --nx-alert-ink: #ffd9c7;
@@ -290,12 +287,272 @@ html[data-design="next"] body {
   outline-offset: 2px;
 }
 
+/* ---- Champs, listes déroulantes et cases : les mêmes partout ---- */
+.nx {
+  --field: clamp(36px, 3.8vh, 46px);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237d857b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6'/%3E%3C/svg%3E");
+}
+
+html[data-design="next"] .nx :is(input:where(:not([type="checkbox"], [type="radio"], [type="range"])), select, textarea, .search-select) {
+  min-height: var(--field);
+  padding: 0 10px;
+  border: 1px solid var(--nx-line-strong);
+  border-radius: 6px;
+  background-color: var(--bg);
+  color: var(--text);
+  font: inherit;
+  letter-spacing: normal;
+}
+
+.nx textarea {
+  padding-block: 8px;
+}
+
+html[data-design="next"] .nx :is(select, .search-select) {
+  max-width: min(100%, 26em);
+  padding-right: 34px;
+  overflow: hidden;
+  appearance: none;
+  background-image: var(--chevron);
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nx .search-select {
+  display: inline-block;
+  font-weight: inherit;
+}
+
+.nx .search-select > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-design="next"] .nx :is(input:where(:not([type="checkbox"], [type="radio"], [type="range"])), select, textarea, .search-select):hover:not(:disabled) {
+  border-color: var(--text-dim);
+}
+
+html[data-design="next"] .nx :is(select, .search-select, input, textarea):disabled {
+  border-color: var(--border);
+  background-color: var(--surface-alt);
+  color: var(--text-dim);
+  opacity: 1;
+  cursor: default;
+}
+
+html[data-design="next"] .nx .search-select[aria-expanded="true"] {
+  border-color: var(--nx-accent);
+}
+
+.nx :is(input[type="checkbox"], input[type="radio"], input[type="range"]) {
+  accent-color: var(--nx-accent);
+}
+
+/* Le menu ouvert prend les couleurs du thème là où le navigateur le permet. Au doigt, celui du
+   téléphone est plus commode : il reste le sien. */
+@media (hover: hover) and (pointer: fine) {
+  @supports (appearance: base-select) {
+    .nx select,
+    .nx select::picker(select) {
+      appearance: base-select;
+    }
+
+    .nx select {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .nx select::picker-icon {
+      display: none;
+    }
+
+    .nx select::picker(select) {
+      max-height: 60vh;
+      margin-block: 4px;
+      padding: 4px;
+      border: 1px solid var(--nx-line-strong);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+    }
+
+    .nx option {
+      min-height: 34px;
+      padding: 4px 12px 4px 8px;
+      border-radius: 5px;
+    }
+
+    .nx option:is(:hover, :focus-visible) {
+      outline: 0;
+      background: var(--surface-alt);
+    }
+
+    .nx option:checked {
+      color: var(--nx-accent);
+      font-weight: 650;
+    }
+  }
+}
+
+.select-picker {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--nx-line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+  overflow: hidden;
+}
+
+.select-search {
+  display: flex;
+  flex: none;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.nx .select-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.nx .select-search button {
+  display: none;
+}
+
+.select-picker > ul {
+  min-height: 0;
+  padding: 4px !important;
+  overflow-y: auto;
+}
+
+.select-picker li {
+  display: grid;
+  align-content: center;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.select-picker li small {
+  color: var(--text-dim);
+}
+
+.select-picker li[data-active="true"] {
+  background: var(--surface-alt);
+}
+
+.select-picker li[aria-selected="true"] > span {
+  color: var(--nx-accent);
+  font-weight: 650;
+}
+
+.select-picker > p {
+  flex: none;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+@media (max-width: 599px) {
+  .select-picker {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .nx .select-search button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    border: 0;
+    background: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .nx {
+    --field: 44px;
+  }
+
+  .select-picker li {
+    min-height: 44px;
+  }
+}
+
+/* ---- Question avant de perdre quelque chose ---- */
+.confirm-dialog {
+  width: min(32em, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(18px, 1.6vw, 30px);
+  border: 1px solid var(--nx-line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(10 16 24 / 0.5);
+}
+
+.nx .confirm-dialog h2 {
+  margin-bottom: 8px;
+  font-size: var(--lg);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.confirm-dialog p + p {
+  margin-top: 8px;
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.nx .confirm-dialog-actions button {
+  min-height: var(--field);
+  padding: 0 16px;
+  border: 1px solid var(--nx-line-strong);
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.nx .confirm-dialog-actions button[data-tone="danger"] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.nx .confirm-dialog-actions button[data-tone="primary"] {
+  border-color: transparent;
+  background: var(--nx-primary);
+  color: var(--nx-on-primary);
+}
+
 .nx .nx-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: clamp(36px, 3.8vh, 46px);
+  min-height: var(--field);
   padding: 0 clamp(10px, 0.85vw, 20px);
   border: 1px solid var(--nx-line-strong);
   border-radius: 6px;
@@ -382,8 +639,32 @@ html[data-design="next"] body {
   letter-spacing: -0.04em;
 }
 
+/* Logo officiel : carré, jamais déformé ni recoloré. */
 .nx-mark {
-  width: clamp(38px, 3vw, 58px);
+  flex: none;
+  width: clamp(30px, 2.2vw, 46px);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.nx-opening {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  height: 100%;
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx-opening .nx-mark {
+  width: clamp(64px, 6vw, 112px);
+}
+
+.nx-opening strong {
+  color: var(--text);
+  font-size: var(--xl);
+  letter-spacing: -0.04em;
 }
 
 .nx-top nav {
@@ -708,23 +989,26 @@ html[data-design="next"] body {
   font-weight: 600;
 }
 
-.nx-period-name input {
+html[data-design="next"] .nx .nx-period-name input {
   position: absolute;
   bottom: 0;
   left: 50%;
   width: 1px;
   height: 1px;
   padding: 0;
+  min-height: 0;
   border: 0;
   opacity: 0;
+  pointer-events: none;
 }
 
-.nx .nx-period-select {
+html[data-design="next"] .nx select.nx-period-select {
   width: auto;
   min-height: 40px;
-  padding: 0 6px;
-  border: 0;
-  background-color: var(--bg);
+  padding: 0 30px 0 8px;
+  border-color: transparent;
+  background-color: transparent;
+  background-position: right 6px center;
   font-weight: 600;
 }
 
@@ -1341,6 +1625,10 @@ html[data-design="next"] body {
   transform: translateX(-100%);
 }
 
+.nx-weather > [data-empty="true"] > :is(i, b) {
+  visibility: hidden;
+}
+
 .nx-weather svg {
   color: var(--nx-sun);
 }
@@ -1929,7 +2217,7 @@ html[data-design="next"] body {
 .nx-stack {
   display: grid;
   flex: 1 0 auto;
-  grid-template-columns: clamp(28px, 2.6vw, 90px) minmax(0, 56%) clamp(20px, 2vw, 60px) minmax(120px, 1fr);
+  grid-template-columns: clamp(28px, 2.6vw, 90px) minmax(0, 64%) clamp(20px, 2vw, 60px) minmax(118px, 1fr);
   grid-template-rows: clamp(34px, 5.4vh, 110px) minmax(clamp(200px, 30vh, 600px), 1fr);
   max-height: 36vw; /* un peu moins haute que large, toit compris */
   margin-block: clamp(6px, 1.4vh, 32px);
@@ -2055,21 +2343,6 @@ html[data-design="next"] body {
 
 .nx-coverage[data-gaps="true"] {
   color: var(--nx-alert);
-}
-
-.nx-autonomy {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 2px 20px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-.nx-autonomy span,
-.nx-autonomy small {
-  color: var(--text-dim);
-  font-size: var(--sm);
 }
 
 .nx-autonomy b {
@@ -2628,7 +2901,7 @@ html[data-design="next"] body {
   display: grid;
   flex: none;
   gap: 6px;
-  margin-top: auto;
+  margin-top: clamp(4px, 0.8vh, 12px);
   padding-top: clamp(8px, 1.2vh, 16px);
   border-top: 1px solid var(--nx-line-strong);
 }
@@ -2685,12 +2958,6 @@ html[data-design="next"] body {
   gap: 8px;
 }
 
-.nx .nx-find :is(input, select) {
-  min-height: clamp(38px, 4vh, 48px);
-  border-color: var(--nx-line-strong);
-  border-radius: 6px;
-}
-
 .nx-total {
   display: flex;
   flex: none;
@@ -2714,6 +2981,11 @@ html[data-design="next"] body {
 
 .nx-energy-list li small.nx-to-check {
   font-size: var(--xs);
+}
+
+/* Rien à placer : la suite vient juste dessous. */
+.nx-devices > .nx-message {
+  flex: none;
 }
 
 /* ---- Fiche ---- */
@@ -2839,6 +3111,12 @@ html[data-design="next"] body {
   border-top: 1px solid var(--border);
 }
 
+/* Deux ou trois colonnes : à la largeur de leurs chiffres, pas du volet. */
+.nx .nx-months .nx-table {
+  width: auto;
+  min-width: min(100%, 34em);
+}
+
 .nx-table-scroll :is(th, td) {
   padding-block: 4px;
 }
@@ -2856,11 +3134,11 @@ html[data-design="next"] body {
   margin-bottom: clamp(10px, 1.6vh, 22px);
 }
 
-.nx .nx-notes form :is(input, select) {
+html[data-design="next"] .nx .nx-notes form :is(input, select) {
   width: 100%;
+  max-width: none;
   margin: 0;
-  height: clamp(36px, 3.8vh, 46px);
-  border-radius: 6px;
+  height: var(--field);
 }
 
 /* Carnet : la date à gauche, ce qui s'est passé ce jour-là à droite. */
@@ -2959,7 +3237,7 @@ html[data-design="next"] body {
   clip-path: inset(50%);
 }
 
-.nx-former :is(button:not(.nx-b, .link), .ui-button, input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+.nx-former :is(button:not(.nx-b, .link, .ui-switch), .ui-button) {
   border-radius: 6px;
 }
 
@@ -2976,8 +3254,9 @@ html[data-design="next"] body {
 
 .nx :is(.nx-file, .nx-set-page) .nx-former .expert-form label:not(:has(> input:is([type="checkbox"], [type="radio"])), .nx-price > label, .nx-band-hours > label, :is(p, li) > label ~ label, :is(p, li) > label:has(~ label)) {
   display: grid;
-  grid-template-columns: minmax(0, 17em) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 17em) 6.5em minmax(1.4em, 1fr);
   gap: 2px 12px;
+  width: 100%;
 }
 
 .nx :is(.nx-file, .nx-set-page) .nx-former .expert-form label > small {
@@ -2985,8 +3264,8 @@ html[data-design="next"] body {
   margin: 0;
 }
 
-.nx :is(.nx-file, .nx-set-page) .nx-former :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, button:not(.nx-b, .link)) {
-  min-height: clamp(36px, 3.8vh, 46px);
+.nx :is(.nx-file, .nx-set-page) .nx-former button:not(.nx-b, .link, .ui-switch) {
+  min-height: var(--field);
 }
 
 .nx :is(.nx-file, .nx-set-page) .nx-former fieldset {
@@ -3034,8 +3313,6 @@ html[data-design="next"] body {
   width: 100%;
   min-height: 44px;
   padding-inline: 14px;
-  border-color: var(--nx-line-strong);
-  border-radius: 6px;
 }
 
 /* Deux colonnes de huit entrées : Électricité, Préférences et Autres ; Installation et Système. */
@@ -3163,6 +3440,10 @@ html[data-design="next"] body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(19em, 100%), 1fr));
   column-gap: clamp(16px, 2vw, 48px);
+}
+
+.nx-list-wide + p {
+  margin-top: clamp(12px, 2vh, 28px);
 }
 
 .nx-home-parts {
@@ -3296,6 +3577,55 @@ html[data-design="next"] body {
   color: var(--warning);
   font-size: var(--sm);
   font-weight: 600;
+}
+
+/* Panneaux : une carte par installation, deux de front quand la place le permet. */
+.nx-set-page .panels-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25em), 1fr));
+  align-items: start;
+  gap: var(--gap-2) clamp(10px, 1vw, 24px);
+}
+
+.nx-set-page .panels-list > p {
+  grid-column: 1 / -1;
+}
+
+.nx .nx-set-page .nx-former .panels-list > fieldset {
+  margin: 0;
+  padding: clamp(10px, 1.4vh, 20px) 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.nx .nx-set-page .nx-former .panels-list li + li {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.nx .nx-set-page .nx-former .expert-form.panels-list fieldset :is(li, p) > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9.5em 2em;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 4px 0 !important;
+}
+
+html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label > :is(input, select) {
+  width: 100%;
+}
+
+/* Deux puissances l'une sous l'autre, champs et unités alignés. */
+.nx .nx-former .expert-form p.power-fields > label input {
+  width: 100%;
+}
+
+.nx .nx-former .expert-form p.power-fields > label {
+  display: grid;
+  grid-template-columns: minmax(0, 17em) auto minmax(0, 1fr);
+  gap: 2px 12px;
+  margin-right: 0;
 }
 
 /* Listes de réglages : sans cadre, un filet entre les lignes. */
@@ -3669,22 +3999,6 @@ html[data-design="next"] body {
   padding: 0;
 }
 
-.nx-set-page[data-page="home"] fieldset li > label {
-  display: inline-flex !important;
-}
-
-.nx .nx-set-page[data-page="home"] .nx-former .expert-form:has(> fieldset + fieldset) li input.number-input {
-  width: 4.2em;
-}
-
-/* Plusieurs installations : côte à côte quand le volet le permet. */
-.nx-set-page[data-page="home"] .expert-form:has(> fieldset + fieldset) {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(28em, 100%), 1fr));
-  align-items: start;
-  column-gap: clamp(20px, 2.6vw, 64px);
-}
-
 .nx .nx-set-page .nx-former .expert-form li > label + label {
   margin-left: 14px;
 }
@@ -3849,7 +4163,7 @@ html[data-design="next"] body {
 .nx-set-page .exchange-file > span {
   display: inline-flex;
   align-items: center;
-  min-height: clamp(36px, 3.8vh, 46px);
+  min-height: var(--field);
   padding: 0 14px;
   border: 1px solid var(--nx-line-strong);
   border-radius: 6px;
@@ -3960,9 +4274,13 @@ html[data-design="next"] body {
     flex: 1 1 var(--plot-least);
   }
 
-  .nx-devices,
-  .nx-devices > .nx-devices-pane {
+  .nx-devices {
     flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .nx-devices > .nx-devices-pane {
+    flex: 0 1 auto;
     min-height: 0;
   }
 
@@ -4098,6 +4416,9 @@ html[data-design="next"] body {
     font-size: var(--sm);
     text-align: center;
     line-height: 1.1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
 
   .nx-top nav a[data-section="devices"] {
@@ -4370,6 +4691,16 @@ html[data-design="next"] body {
 
   .nx :is(.nx-file, .nx-set-page) .nx-former .expert-form label:not(:has(> input:is([type="checkbox"], [type="radio"])), .nx-price > label, .nx-band-hours > label, :is(p, li) > label ~ label, :is(p, li) > label:has(~ label)) {
     grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .nx .nx-set-page .nx-former .expert-form p.power-fields > label {
+    grid-template-columns: minmax(0, 1fr) 6.5em 1.6em !important;
+  }
+
+  /* Bibliothèque : longs noms de capteurs, coupés entre deux mots ou au besoin dans un mot. */
+  .nx .nx-former table :is(th, td) {
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
 
   .nx .nx-source {

@@ -90,7 +90,7 @@ export default function CycleEditor({ after, maxDelayDays, afterMaxHours, recurr
           <Hint text={t("cycle.after_max_hint")} />
         </p>
       )}
-      <Advanced modified={recurrence !== null || maxDelayDays !== null}>
+      <Advanced name="cycle" modified={recurrence !== null || maxDelayDays !== null}>
       <p>
         <label>
           {t("cycle.recurrence")}{" "}

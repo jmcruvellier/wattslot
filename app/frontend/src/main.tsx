@@ -35,7 +35,10 @@ createRoot(root).render(
     <I18nProvider>
       <CurrencyProvider>
         {design === "next" ? (
-          <Suspense fallback={null}>
+          // Ses styles arrivent avec lui : le logo se centre ici sans eux.
+          <Suspense
+            fallback={<img src="favicon.svg" alt="WattSlot" width={72} height={72} style={{ position: "fixed", inset: 0, margin: "auto" }} />}
+          >
             <NextApp />
           </Suspense>
         ) : (

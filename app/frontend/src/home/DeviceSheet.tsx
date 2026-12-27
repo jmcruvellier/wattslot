@@ -12,11 +12,13 @@ import NumberInput from "../common/NumberInput";
 import { useI18n } from "../i18n/I18nProvider";
 import Button from "../ui/Button";
 import Sheet from "../ui/Sheet";
+import Unsaved from "../ui/UnsavedForm";
 import { automationFor, BEHAVIORS, type Configuration, type ConfigurationIssue, type DeviceSettings as Settings } from "./configuration";
 import DeviceSettings from "./DeviceSettings";
 import { kindChoice, toModel, type DraftDevice, type DraftSensor } from "./draft";
 import { ConfigurationIssues } from "./SettingsSheet";
 import { DEVICE_KINDS, PHASES, type DeviceKind, type DeviceType, type EntityChoice, type Issue, type Phase } from "./types";
+import Select from "../ui/Select";
 
 // Phases que mesure un capteur du réseau (pas « les trois phases » : c'est le total).
 const LINES = PHASES.filter((phase) => phase !== "ThreePhases");
@@ -95,14 +97,19 @@ export default function DeviceSheet({
         });
       }
       onSaved();
+      return true;
     } catch (error) {
       if (error instanceof ApiError && error.status === 422 && Array.isArray(error.detail)) {
         setSave({ status: "invalid", issues: error.detail as ConfigurationIssue[] });
       } else {
         setSave({ status: "failed" });
       }
+      return false;
     }
   };
+  const dirty =
+    JSON.stringify(draft) !== JSON.stringify(device) ||
+    JSON.stringify(settings) !== JSON.stringify(configuration.devices.find((s) => s.key === device.key));
 
   const issues: Issue[] = [...draft.issues, ...draft.sensors.flatMap((sensor) => sensor.issues)];
   // Réseau en triphasé : chaque capteur mesure le total ou une seule phase.
@@ -235,7 +242,7 @@ export default function DeviceSheet({
                 {t(`role.${sensor.role}`)} :{" "}
                 <span className="home-fiche-sensor">
                   {choices ? (
-                    <select
+                    <Select
                       value={sensor.entity_id}
                       title={sensor.entity_id}
                       aria-label={t("home.change_sensor", { role: t(`role.${sensor.role}`) })}
@@ -267,7 +274,7 @@ export default function DeviceSheet({
                           {entity.name ? `${entity.name} (${entity.entity_id})` : entity.entity_id}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   ) : (
                     <code>{sensor.entity_id}</code>
                   )}
@@ -325,6 +332,7 @@ export default function DeviceSheet({
       <div className="home-sheet-actions">
         {save.status === "failed" && <p role="alert">{t("home.save_failed")}</p>}
         {save.status === "invalid" && <ConfigurationIssues issues={save.issues} names={names} />}
+        <Unsaved dirty={dirty} save={() => write({ ...draft, included: true })} />
         <Button
           variant="primary"
           onClick={() => void write({ ...draft, included: true })}

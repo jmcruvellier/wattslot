@@ -25,6 +25,7 @@ import { useShell } from "./shell";
 import Sync from "./Sync";
 import Timeline, { Legend } from "./Timeline";
 import { Btn, Message, PeriodNav, Plain, Split, Tabs } from "./ui";
+import { energyText } from "./units";
 
 function shortDay(day: string, language: string): string {
   return capitalized(new Date(`${day}T12:00:00`).toLocaleDateString(language, { weekday: "long", day: "numeric", month: "long" }));
@@ -568,7 +569,7 @@ export function WeekScreen() {
                         </b>
                         {hasSun && (
                           <>
-                            <small>{line.production === null ? "—" : `${kwh(line.production, 1)} kWh`}</small>
+                            <small>{energyText(line.production)}</small>
                             <i style={{ width: `${((line.production ?? 0) / most) * 100}%` }} />
                           </>
                         )}

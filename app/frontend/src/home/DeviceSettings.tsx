@@ -116,7 +116,7 @@ export default function DeviceSettings({
         />
       )}
       {CONSTRAINED.includes(settings.behavior) && settings.planned && (
-        <Advanced modified={(settings.constraints ?? []).length > 0}>
+        <Advanced name="constraints" modified={(settings.constraints ?? []).length > 0}>
           <ConstraintEditor
             constraints={settings.constraints ?? []}
             name={name}

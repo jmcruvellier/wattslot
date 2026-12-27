@@ -159,17 +159,21 @@ export default function Plot({
                 .join("L")}Z`}
             />
           )}
-          {columns.map((column) => {
+          {columns.map((column, index) => {
             let [above, below] = [0, 0];
+            // Presque rien n'est pas rien : une colonne non nulle fait au moins 2,5 px.
+            const least = (total: number) => (Math.abs(total) < 0.0001 ? 1 : Math.max(1, 2.5 / Math.abs(sy(0) - sy(total))));
+            const [tall, deep] = [least(up[index]), least(down[index])];
             const gap = Math.min(3, (sx(column.to) - sx(column.from)) * 0.16);
             return (
               <g key={column.from} opacity={column.faded ? 0.5 : 1}>
                 {column.parts.map((part) => {
                   if (part.value === 0) return null;
-                  const start = part.value > 0 ? above : below;
-                  if (part.value > 0) above += part.value;
-                  else below += part.value;
-                  const [y0, y1] = [sy(start), sy(start + part.value)];
+                  const value = part.value * (part.value > 0 ? tall : deep);
+                  const start = value > 0 ? above : below;
+                  if (value > 0) above += value;
+                  else below += value;
+                  const [y0, y1] = [sy(start), sy(start + value)];
                   return (
                     <rect
                       key={part.key}

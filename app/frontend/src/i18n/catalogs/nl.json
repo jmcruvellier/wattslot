@@ -2472,8 +2472,6 @@
     "produced_so_far": "Tot nu toe opgewekt",
     "consumed_so_far": "Tot nu toe verbruikt",
     "expected_today": "Verwacht over de dag",
-    "soc_end": "Aan het einde van de dag",
-    "soc_midnight": "Om middernacht",
     "expected_percent": "{percent}% verwacht",
     "last_full": "Laatste volledige lading",
     "days_ago": "{count} d geleden",
@@ -2649,7 +2647,7 @@
         "system": "Systeem",
         "other": "Overig"
       },
-      "rules_count": "Planbaar: {placed} · gevolgd: {followed}",
+      "rules_count": "{placed} planbaar, {followed} gevolgd",
       "tariff": {
         "price": "Tarief",
         "hours": "Tijdvakken",
@@ -2659,7 +2657,8 @@
         "edit_price": "{price}: deze prijs wijzigen in Tarief",
         "subscription": "Abonnement en vermogen",
         "resale": "Verkoop van het overschot"
-      }
+      },
+      "panels_help": "Deze panelen dienen om een voorspelling met Open-Meteo te berekenen, alleen als het Energie-dashboard van Home Assistant er geen geeft. Beschrijf één veld per oriëntatie (een dakvlak, een pergola…): het piekvermogen staat op de factuur of het contract van de installateur."
     },
     "unmeasured": "Niet gemeten",
     "no_weather": "Weer niet beschikbaar",
@@ -2674,9 +2673,6 @@
     "sent_below": "Teruglevering, onder nul",
     "bought_grid": "Van het net afgenomen",
     "self_consumption": "Eigen verbruik",
-    "battery_start": "Batterij om middernacht",
-    "battery_end": "Batterij aan het einde van de dag",
-    "battery_end_planned": "Batterij aan het einde van de dag, verwacht",
     "day_autonomy": "Gemeten zelfvoorziening",
     "total_measured": "Gemeten verbruik",
     "gap_missing": "Zonder meting",
@@ -2733,6 +2729,44 @@
     "until": "tot {time}",
     "partial_lower": "deels",
     "no_measure_lower": "geen meting",
-    "mean_of": "gemiddelde van {start} tot {end}"
+    "mean_of": "gemiddelde van {start} tot {end}",
+    "leave": {
+      "title": "Sommige wijzigingen zijn niet opgeslagen",
+      "text": "Als u deze pagina verlaat zonder op te slaan, gaan ze verloren.",
+      "text_typed": "Uw invoer is niet voltooid. Als u deze pagina verlaat, gaat die verloren.",
+      "stay": "Blijven",
+      "discard": "Verlaten zonder opslaan",
+      "save": "Opslaan"
+    },
+    "disconnect": {
+      "title": "Home Assistant loskoppelen?",
+      "text": "WattSlot start opnieuw en ontvangt geen metingen en voorspellingen meer. Het stuurt geen meldingen meer. Om opnieuw te verbinden, moet u de toegang in Home Assistant weer toestaan.",
+      "kept": "Uw instellingen en geschiedenis blijven bewaard.",
+      "cancel": "Annuleren",
+      "confirm": "Loskoppelen"
+    },
+    "select": {
+      "search": "In de lijst zoeken",
+      "none": "Geen resultaten",
+      "more": "{count} resultaten: verfijn de zoekopdracht."
+    },
+    "advanced": {
+      "changed": "gewijzigd",
+      "battery": "Ondergrenzen per tijdvak, actieve uren en volledige lading",
+      "cycle": "Herhaling en maximaal uitstel",
+      "constraints": "Tijdsbeperkingen",
+      "need": "Begintijd en verdeling van het laden",
+      "sensors": "Sensoren van dit apparaat",
+      "objective": "CO₂ en gewicht van de criteria",
+      "panels": "Omvormer, rendement en exacte oriëntatie",
+      "runtime": "Snelheden, rustdagen en starts",
+      "colors": "Kleur van morgen",
+      "export": "Variabele verkoopprijs"
+    },
+    "battery_level": "Batterij",
+    "battery_span": "van {start} tot {end}",
+    "battery_span_planned": "van {start} tot {end}, gepland",
+    "soc_midnight": "Aan het begin van de dag",
+    "soc_end": "Aan het eind van de dag, gepland"
   }
 }

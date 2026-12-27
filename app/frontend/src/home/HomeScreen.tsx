@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { ApiError, getJson, putJson } from "../api";
 import Glossary from "../common/Glossary";
 import { useI18n } from "../i18n/I18nProvider";
+import { useCards } from "../ui/cards";
 import Sheet from "../ui/Sheet";
 import StateMessage from "../ui/StateMessage";
 import Button from "../ui/Button";
@@ -362,8 +363,10 @@ export function AddSheet({
             try {
               await putJson("api/home", toModel([...draft, device]));
               onSaved();
+              return true;
             } catch {
               setFailed(true);
+              return false;
             }
           }}
         />
@@ -388,6 +391,7 @@ export function HomeSheet({
   onSaved: (configuration: Configuration) => void;
 }) {
   const { t } = useI18n();
+  const cards = useCards();
   const { devices, configuration } = data;
   const sheet = (title: string, edit: (draft: Configuration, change: (next: Configuration) => void) => ReactNode) => (
     <SettingsSheet title={title} configuration={configuration} names={names} onClose={onClose} onSaved={onSaved}>
@@ -430,7 +434,12 @@ export function HomeSheet({
     case "solar":
       // Une installation ou plusieurs : les panneaux de chacune.
       return sheet(t("home_summary.panels.title"), (draft, change) => (
-        <div className="expert-form">
+        <div className="expert-form panels-list">
+          {cards && (
+            <p>
+              {t("next.set.panels_help")}
+            </p>
+          )}
           {draft.devices
             .filter((settings) => settings.behavior === "ProductionBehavior")
             .map((settings) => (

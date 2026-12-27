@@ -14,12 +14,14 @@ import type { HomeModel } from "../home/types";
 import { useStatus } from "../nav/status";
 import { UpdateContext, useUpdate } from "../nav/updates";
 import { useLastRun } from "../plan/PlanActions";
+import { CardsContext } from "../ui/cards";
 import StartScreen, { type Setup } from "../start/StartScreen";
 import { alertsOf } from "./alerts";
 import { useApi, useTodayView, type DeviceSummary } from "./data";
 import { DevicesScreen } from "./Devices";
 import { HouseContext, type House } from "./home";
-import { BrandMark, Glyph, type Glyph as GlyphName } from "./icons";
+import { BrandMark, Glyph, Opening, type Glyph as GlyphName } from "./icons";
+import { samePage, useLeave } from "./leave";
 import { PanelContext, type Panel, type PanelState } from "./panel";
 import { DayScreen, NowScreen, WeekScreen } from "./Planning";
 import { ReportScreen } from "./Report";
@@ -27,7 +29,7 @@ import { hashOf, resolveNext, useNextRoute, type NextRoute } from "./routes";
 import { SettingsScreenNext } from "./Settings";
 import { ShellContext, type Shell } from "./shell";
 import Sync from "./Sync";
-import { Message, Plain } from "./ui";
+import { Plain } from "./ui";
 
 type Section = "planning" | "report" | "devices" | "settings";
 
@@ -68,7 +70,8 @@ export default function NextApp() {
   const { language, t } = useI18n();
   // Retour de Home Assistant après « Se connecter avec Home Assistant » : la page de connexion.
   const [returned] = useState(() => returnedFromHomeAssistant());
-  const [route, setRoute] = useNextRoute(returned ? { view: "settings", page: "connection" } : { view: "now" });
+  const { leave, dialog } = useLeave();
+  const [route, setRoute] = useNextRoute(returned ? { view: "settings", page: "connection" } : { view: "now" }, leave, samePage);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [anchor, setAnchor] = useState<string | null>(null);
   const house = useHouseReads();
@@ -91,11 +94,13 @@ export default function NextApp() {
 
   const go = useCallback(
     (next: NextRoute) => {
-      setPanel(null);
+      if (hashOf(next) === window.location.hash) setPanel(null);
       setRoute(next);
     },
     [setRoute],
   );
+  // Un panneau prend la place du volet de droite, et de son formulaire. Le refermer ne perd rien.
+  const open = useCallback((next: Panel | null) => (next ? leave(() => setPanel(next)) : setPanel(null)), [leave]);
   const navigate = useCallback(
     (target: string) => {
       const found = resolveNext(target);
@@ -119,7 +124,7 @@ export default function NextApp() {
     return () => window.clearInterval(timer);
   }, [anchor]);
 
-  const panelState = useMemo<PanelState>(() => ({ panel, open: setPanel, go, navigate }), [panel, go, navigate]);
+  const panelState = useMemo<PanelState>(() => ({ panel, open, go, navigate, leave }), [panel, open, go, navigate, leave]);
   const steps = setup.data?.ready ? setup.data.steps.filter((step) => !["done", "not_applicable"].includes(step.state)).length : 0;
   const shell: Shell = {
     today,
@@ -153,6 +158,7 @@ export default function NextApp() {
       <HouseContext.Provider value={house}>
         <ShellContext.Provider value={shell}>
           <PanelContext.Provider value={panelState}>
+            <CardsContext.Provider value={true}>
             <div className="nx">
               <header className="nx-top">
                 <span className="nx-brand">
@@ -175,7 +181,7 @@ export default function NextApp() {
                       )}
                     </a>
                   ))}
-                  <Plain className="nx-run-button" aria-pressed={running} onClick={() => setPanel(running ? null : { kind: "run" })}>
+                  <Plain className="nx-run-button" aria-pressed={running} onClick={() => open(running ? null : { kind: "run" })}>
                     <Glyph name="run" size={20} />
                     <span>{t("next.nav.run")}</span>
                   </Plain>
@@ -193,12 +199,14 @@ export default function NextApp() {
                     <StartScreen onNavigate={navigate} />
                   </div>
                 ) : setup.data === undefined && setup.loading ? (
-                  <Message title={t("next.loading")} />
+                  <Opening>{t("next.loading")}</Opening>
                 ) : (
                   <Screen route={route} health={health} returned={returned} />
                 )}
               </main>
+              {dialog}
             </div>
+            </CardsContext.Provider>
           </PanelContext.Provider>
         </ShellContext.Provider>
       </HouseContext.Provider>

@@ -138,15 +138,18 @@ export function DeviceGlyph({ kind, size, className }: { kind: string | null | u
   return <Glyph name={(kind && BY_KIND[kind]) || "devices"} size={size} className={className} />;
 }
 
+/** Le logo de WattSlot : le fichier du favicon, à une adresse relative (ingress de HA). */
 export function BrandMark() {
+  return <img className="nx-mark" src="favicon.svg" alt="" width={64} height={64} />;
+}
+
+/** Ouverture de l'application : le logo et le nom, le temps des premières lectures. */
+export function Opening({ children }: { children?: ReactNode }) {
   return (
-    <svg className="nx-mark" viewBox="0 0 56 40" fill="none" aria-hidden="true">
-      <g stroke="var(--nx-logo)" strokeWidth="2.8" strokeLinecap="round">
-        <path d="M16 3v4M3 16h4M7 7l3 3M25 7l-3 3M5 26l4-3" />
-        <path d="M9 22a9 9 0 0 1 15-12" fill="var(--nx-logo)" />
-      </g>
-      <path d="M5 33 26 15h20l-20 18z" stroke="currentColor" strokeWidth="2" fill="var(--surface)" />
-      <path d="m15 33 21-18M15 24h21M26 33l20-18 8 12" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-    </svg>
+    <div className="nx-opening" role="status">
+      <BrandMark />
+      <strong>WattSlot</strong>
+      {children}
+    </div>
   );
 }

@@ -176,7 +176,7 @@ export function SupplyEditor() {
 export function AddEditor() {
   const { t } = useI18n();
   const house = useHouse();
-  const { go } = usePanel();
+  const { go, leave } = usePanel();
   const [found, refresh] = useFound();
   const [chosen, setChosen] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -202,7 +202,7 @@ export function AddEditor() {
   if (device) {
     return (
       <>
-        <Plain className="nx-back" onClick={() => setChosen(null)}>
+        <Plain className="nx-back" onClick={() => leave(() => setChosen(null))}>
           <Glyph name="chevron-left" size={18} /> {t("next.add_device")}
         </Plain>
         <Inline key={device.key}>
@@ -244,7 +244,7 @@ export function AddEditor() {
         <ul className="nx-list">
           {proposed.map((item) => (
             <li key={item.key}>
-              <Plain onClick={() => setChosen(item.key)}>
+              <Plain onClick={() => leave(() => setChosen(item.key))}>
                 <DeviceGlyph kind={item.kind} size={24} />
                 <span>
                   <b>{item.name}</b>
