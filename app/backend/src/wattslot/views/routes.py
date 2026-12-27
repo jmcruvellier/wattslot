@@ -27,7 +27,7 @@ from wattslot.objective_settings import Preset
 from wattslot.planning import cancelled, declared, weather
 from wattslot.planning.engine import Objective
 from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice
-from wattslot.planning.journal import cycle_appliances
+from wattslot.planning.journal import CycleJournal, cycle_appliances, separated_actual
 from wattslot.planning.runner import programmed_by_hand, programmed_option
 from wattslot.planning.sources import has_production, load_settings
 from wattslot.planning.store import PlanStore
@@ -274,6 +274,15 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
         return None
     context = house_context(state, plan.day)
     content, discarded = _plausible(state, plan.content)
+    if plan.day < datetime.now(UTC).astimezone(state.raw.zone).date():
+        # Journée finie : ses cycles tels que le journal les sépare, comme le bilan et la fiche.
+        content = separated_actual(
+            content,
+            CycleJournal(state.database, state.raw, state.aggregator),
+            home_model.load(state.graph),
+            configuration.load(state.graph),
+            plan.day,
+        )
     today_estimate = None
     if kind == "tomorrow":
         today = PlanStore(state.database).load("today")

@@ -356,6 +356,30 @@ def test_alert_waits_for_a_judgement_and_recalls_the_last_reason() -> None:
     assert house_history.alert_of(cycles, [], PARIS, now + timedelta(days=10)) is None
 
 
+def test_notes_follow_their_cycle() -> None:
+    """Charge séparée ou réunie autrement depuis la note : elle reste à son cycle, sans jamais
+    passer à un autre."""
+    now = datetime(2026, 6, 10, 18, tzinfo=UTC)
+    one, two = cycle(2, 120, 2.0), cycle(1, 120, 2.0)
+    note = Note(id=1, created_at=now, day=DAY, kind="fault", cycle_start=one.start)
+
+    def verdicts(*notes: Note) -> list[str | None]:
+        return [r.verdict for r in house_history.cycle_records([one, two], notes, PARIS)]
+
+    assert verdicts(note) == [None, "fault"]
+    # Notée sur la seconde charge, réunie depuis à la première ; ou sur un départ un peu déplacé.
+    for minutes in (70, -20):
+        moved = note.model_copy(update={"cycle_start": one.start + timedelta(minutes=minutes)})
+        assert verdicts(moved) == [None, "fault"]
+    # Le dernier jugement l'emporte ; loin de tout cycle, la note reste au carnet seulement.
+    later = note.model_copy(
+        update={"id": 2, "kind": "normal", "cycle_start": one.start + timedelta(minutes=5)}
+    )
+    assert verdicts(later, note) == [None, "normal"]
+    lost = note.model_copy(update={"cycle_start": one.start - timedelta(hours=3)})
+    assert verdicts(lost) == [None, None]
+
+
 def test_notes_of_a_device(tmp_path: Path) -> None:
     url = "/api/history/devices/washer/notes"
     with TestClient(create_app(_settings(tmp_path))) as api:

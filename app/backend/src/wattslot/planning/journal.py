@@ -17,8 +17,9 @@ coupés par la fenêtre en v1.
 
 import json
 import sqlite3
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -41,6 +42,7 @@ from wattslot.planning.appliances import (
     measure_cycles,
     pauses_of,
     profile_from_cycles,
+    significant,
     split_at,
 )
 from wattslot.planning.cycles import Segment
@@ -50,6 +52,9 @@ from wattslot.planning.segmentation import Habit, habit_of, separate
 from wattslot.storage.raw import RawStores
 
 PROFILE_DAYS = 30
+DRAWN = "equipements_reels_horaire"  # marche réelle des équipements, dans un plan gardé
+HABIT_BEFORE, HABIT_AFTER = 2, 1  # mois autour d'un cycle, d'où vient l'habitude qui le juge
+HABIT_CYCLES = 12  # au moins : sinon les cycles suivants, puis les précédents
 CYCLE_KINDS = frozenset(
     {DeviceKind.WATER_HEATER, DeviceKind.WASHING_MACHINE, DeviceKind.DRYER, DeviceKind.DISHWASHER}
 )
@@ -185,6 +190,10 @@ class CycleJournal:
         self._raw = raw
         self._reader = reader
 
+    @property
+    def zone(self) -> ZoneInfo:
+        return self._raw.zone
+
     def _recorded(self, key: str, first: date, last: date) -> dict[date, str]:
         rows = self._database.execute(
             "SELECT day, source FROM appliance_days WHERE device_key = ? AND day BETWEEN ? AND ?",
@@ -259,22 +268,40 @@ class CycleJournal:
         day_counter = [(t, v) for t, v in counter if t < high + timedelta(hours=1)]
         return measure_cycles(appliance.kind, day_power, day_counter, high, window_start=low)
 
-    def habit(self, appliance: Appliance) -> Habit | None:
-        """Charge ordinaire de l'équipement, d'après tout son journal : la même pour tous les
-        écrans, quelle que soit la période lue."""
+    def habits(self, appliance: Appliance) -> Callable[[datetime], Habit | None]:
+        """Charge ordinaire de l'équipement au moment d'un cycle : d'après les cycles des mois
+        voisins (``HABIT_BEFORE``, ``HABIT_AFTER``), la même pour tous les écrans. Passé le mois
+        suivant, elle ne change plus : un cycle ancien ne se coupe pas autrement parce que
+        l'équipement a vieilli, été remplacé ou changé de programme."""
         rows = self._database.execute(
             "SELECT cycles FROM appliance_days WHERE device_key = ? ORDER BY day", (appliance.key,)
         )
-        return habit_of([cycle for (text,) in rows for cycle in _decode(text)])
+        known = list(significant([cycle for (text,) in rows for cycle in _decode(text)]))
+        zone = self._raw.zone
+        months = [_month(c.start.astimezone(zone)) for c in known]
+        found: dict[int, Habit | None] = {}
+
+        def at(moment: datetime) -> Habit | None:
+            month = _month(moment.astimezone(zone))
+            if month not in found:
+                first = bisect_left(months, month - HABIT_BEFORE)
+                last = bisect_right(months, month + HABIT_AFTER)
+                last = max(last, min(len(known), first + HABIT_CYCLES))
+                first = max(0, min(first, last - HABIT_CYCLES))
+                found[month] = habit_of(known[first:last])
+            return found[month]
+
+        return at
 
     def cycles(self, appliance: Appliance, first: date, last: date) -> list[Cycle]:
         """Cycles du journal, les charges enchaînées séparées (``segmentation``). Le journal
         lui-même garde ce qui a été mesuré : la séparation est refaite à chaque lecture."""
-        habit = self.habit(appliance)
+        recorded = self.recorded_cycles(appliance, first, last)
+        habit = self.habits(appliance) if recorded else None
         return [
             load
-            for cycle in self.recorded_cycles(appliance, first, last)
-            for load in separate(cycle, habit).cycles
+            for cycle in recorded
+            for load in (separate(cycle, habit(cycle.start)).cycles if habit else (cycle,))
         ]
 
     def recorded_cycles(self, appliance: Appliance, first: date, last: date) -> list[Cycle]:
@@ -312,6 +339,51 @@ class CycleJournal:
         for source in self._recorded(appliance.key, first, today - timedelta(days=1)).values():
             counts[source] += 1
         return dict(counts)
+
+
+def _month(moment: datetime) -> int:
+    return moment.year * 12 + moment.month
+
+
+def separated_actual(
+    content: Mapping[str, Any],
+    journal: CycleJournal,
+    model: HomeModel,
+    configuration: Configuration | None,
+    day: date,
+) -> dict[str, Any]:
+    """Plan archivé d'un jour passé, ses cycles réels tels que le journal les sépare aujourd'hui.
+    L'archive n'est pas réécrite : elle garde ce qui était mesuré ce jour-là, la correction se
+    fait à la lecture, comme pour le journal. Un cycle que le journal ne connaît pas (coupé par
+    minuit) reste celui de l'archive."""
+    actual = content.get("donnees_reelles_cache")
+    if not isinstance(actual, Mapping) or not isinstance(actual.get(DRAWN), Mapping):
+        return dict(content)
+    zone, near = journal.zone, timedelta(minutes=2)
+    drawn = dict(actual[DRAWN])
+    for appliance in cycle_appliances(model, configuration):
+        segments = drawn.get(appliance.name)
+        loads = journal.cycles(appliance, day, day) if segments else []
+        if not segments or not loads:
+            continue
+        shown: list[Any] = []
+        for segment in segments:
+            start = datetime.fromisoformat(segment["debut_iso"])
+            end = datetime.fromisoformat(segment["fin_iso"])
+            inside = [c for c in loads if start - near <= c.start and c.end <= end + near]
+            if len(inside) < 2 and not (inside and end - inside[0].end > near):
+                shown.append(segment)
+                continue
+            shown += [
+                {
+                    "debut_iso": c.start.astimezone(zone).isoformat(),
+                    "fin_iso": c.end.astimezone(zone).isoformat(),
+                    "energie_kwh": round(c.energy_kwh, 3),
+                }
+                for c in inside
+            ]
+        drawn[appliance.name] = shown
+    return {**content, "donnees_reelles_cache": {**actual, DRAWN: drawn}}
 
 
 def _paused_as_running(cycles: list[Cycle], now: datetime, merge_min: float) -> list[Cycle]:
@@ -372,7 +444,7 @@ def real_cycles(
         cycles = split_at(
             cycles, _later_launches(declared, appliance.name), power, rules.threshold_w
         )
-        habit = journal.habit(appliance) if journal is not None and cycles else None
+        habit = journal.habits(appliance)(now) if journal is not None and cycles else None
         if habit is not None:
             points = sorted(power)
             cycles = [

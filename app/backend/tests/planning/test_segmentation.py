@@ -21,7 +21,7 @@ from wattslot.planning.appliances import (
     pauses_of,
     profile_from_cycles,
 )
-from wattslot.planning.journal import CycleJournal, appliances
+from wattslot.planning.journal import CycleJournal, appliances, separated_actual
 from wattslot.planning.segmentation import Habit, habit_of, separate
 
 from .test_journal import MODEL, TODAY, setup  # noqa: F401
@@ -245,3 +245,134 @@ def test_journal_is_never_rewritten(setup: tuple[CycleJournal, object, object]) 
             (json.dumps(old), key, day),
         )
     assert len(journal.cycles(appliance, first, last)) == 10
+
+
+QUICK = [900.0] * 15 + [80.0] * 25 + [220.0] * 10  # lavage rapide : la moitié d'un ordinaire
+
+
+def quick_alone() -> list[Cycle]:
+    return [
+        c
+        for k in range(3)
+        for c in measured(
+            DeviceKind.WASHING_MACHINE, QUICK, START - timedelta(days=3 * k + 2, hours=3)
+        )
+    ]
+
+
+def test_two_short_loads() -> None:
+    """Deux lavages rapides durent comme un lavage ordinaire : reconnus parce que l'équipement
+    en a déjà fait seuls, et qu'une vraie pause les sépare."""
+    usual = usual_loads(DeviceKind.WASHING_MACHINE, WASHER)
+    known = habit_of([*usual, *quick_alone()])
+    assert known is not None
+    pair = [*QUICK, *[0.0] * 10, *QUICK]
+    assert len(pair) < 1.6 * known.minutes
+    first, second = loads(DeviceKind.WASHING_MACHINE, pair, known)
+    assert first.split and second.split
+    assert first.minutes == pytest.approx(50, abs=2)
+    assert second.minutes == pytest.approx(50, abs=2)
+    assert first.energy_kwh == pytest.approx(second.energy_kwh, rel=0.12)
+    # Sans vraie pause entre les deux, ou sans programme court connu : rien n'est coupé.
+    assert len(loads(DeviceKind.WASHING_MACHINE, [*QUICK, *QUICK], known)) == 1
+    unknown = habit_of(usual)
+    assert unknown is not None
+    assert len(loads(DeviceKind.WASHING_MACHINE, pair, unknown)) == 1
+
+
+def test_idle_start_is_not_a_load() -> None:
+    """Une première demi-heure presque à l'arrêt : rien à comparer, et pas d'erreur."""
+    late = [*[12.0] * 35, *[900.0] * 5, *[0.0] * 10, *DRYER[:60]]
+    assert len(loads(DeviceKind.DRYER, late, habit())) == 1
+
+
+def test_twin_halves_are_doubtful() -> None:
+    """Deux périodes identiques, une vraie pause, et rien de tel dans l'habitude : peut-être deux
+    charges courtes. C'est dit, pas corrigé."""
+    half = [900.0] * 10 + [350.0] * 35
+    (found,) = loads(DeviceKind.DRYER, [*half, *[0.0] * 15, *half], habit())
+    assert found.uncertain and not found.split
+
+
+def test_paused_programme_done_before_stays_whole() -> None:
+    """Un programme qui marque toujours sa pause : ses deux moitiés ne sont pas deux charges."""
+    paused = [*QUICK, *[0.0] * 10, *QUICK]
+    usual = usual_loads(DeviceKind.WASHING_MACHINE, paused)
+    known = habit_of([*usual, *quick_alone()])
+    assert known is not None
+    (found,) = loads(DeviceKind.WASHING_MACHINE, paused, known)
+    assert not found.split and not found.uncertain
+
+
+def _write(journal: CycleJournal, key: str, cycles: list[Cycle]) -> None:
+    from wattslot.planning.journal import _encode
+
+    with journal._database as database:
+        database.executemany(
+            "INSERT INTO appliance_days VALUES (?, ?, 'raw', ?)",
+            [(key, c.start.date().isoformat(), _encode([c])) for c in cycles],
+        )
+
+
+def test_old_cycles_keep_their_cut(setup: tuple[CycleJournal, object, object]) -> None:  # noqa: F811
+    """Un an plus tard, l'équipement fait des cycles deux fois plus longs : ceux d'avant restent
+    séparés comme ils l'étaient, avec les mêmes départs (les notes du carnet y tiennent)."""
+    journal, _, _ = setup
+    appliance = next(a for a in appliances(MODEL) if a.kind is DeviceKind.WASHING_MACHINE)
+    double = measured(DeviceKind.DRYER, [*DRYER, *[20.0] * 10, *DRYER])
+    _write(journal, appliance.key, [*usual_loads(DeviceKind.DRYER, DRYER), *double])
+    after = [
+        c
+        for k in range(6)
+        for c in measured(DeviceKind.DRYER, DRYER, START + timedelta(days=5 * k + 3))
+    ]
+    _write(journal, appliance.key, after)
+    first, last = date(2026, 1, 1), date(2026, 10, 31)
+    before = journal.cycles(appliance, first, last)
+    assert sum(c.split for c in before) == 2
+
+    long = [w for w in DRYER for _ in range(2)]
+    later = [
+        c
+        for k in range(80)
+        for c in measured(DeviceKind.DRYER, long, START + timedelta(days=4 * k + 90))
+    ]
+    _write(journal, appliance.key, later)
+    assert journal.cycles(appliance, first, last) == before
+    # Les nouveaux ne sont pas pris pour deux charges d'autrefois.
+    recent = journal.cycles(appliance, date(2027, 3, 1), date(2027, 12, 31))
+    assert recent and not any(c.split or c.uncertain for c in recent)
+
+
+def test_archived_day_is_drawn_from_the_journal(
+    setup: tuple[CycleJournal, object, object],  # noqa: F811
+) -> None:
+    """Vue Hier d'avant la correction : la barre unique devient deux charges à la lecture, et le
+    plan archivé n'est pas modifié."""
+    journal, _, _ = setup
+    appliance = next(a for a in appliances(MODEL) if a.kind is DeviceKind.WASHING_MACHINE)
+    (double,) = measured(DeviceKind.DRYER, [*DRYER, *[20.0] * 10, *DRYER])
+    _write(journal, appliance.key, [*usual_loads(DeviceKind.DRYER, DRYER), double])
+    midnight = {  # coupé par minuit : le journal ne l'a pas, l'archive le garde
+        "debut_iso": "2026-09-01T00:00:00+02:00",
+        "fin_iso": "2026-09-01T01:00:00+02:00",
+        "energie_kwh": 0.4,
+    }
+    bar = {
+        "debut_iso": double.start.isoformat(),
+        "fin_iso": double.end.isoformat(),
+        "energie_kwh": round(double.energy_kwh, 3),
+    }
+    drawn = {appliance.name: [midnight, bar], "Autre": [bar]}
+    content = {"donnees_reelles_cache": {"equipements_reels_horaire": drawn}, "x": 1}
+    kept = json.dumps(content)
+
+    found = separated_actual(content, journal, MODEL, None, START.date())
+    bars = found["donnees_reelles_cache"]["equipements_reels_horaire"]
+    assert bars[appliance.name][0] == midnight and len(bars[appliance.name]) == 3
+    assert sum(b["energie_kwh"] for b in bars[appliance.name][1:]) == pytest.approx(
+        double.energy_kwh, abs=0.05
+    )
+    assert bars["Autre"] == [bar] and found["x"] == 1
+    assert json.dumps(content) == kept
+    assert separated_actual({"x": 1}, journal, MODEL, None, START.date()) == {"x": 1}

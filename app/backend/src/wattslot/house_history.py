@@ -70,6 +70,7 @@ ALERT_DAYS = 7  # un cycle inhabituel plus ancien n'est plus signalé
 LONG_RATIO, LONG_MIN = 1.5, 45  # durée : au moins moitié plus longue, et de 45 minutes
 POWER_RATIO = 0.25  # puissance moyenne : écart d'au moins un quart
 MAX_CYCLES = 120
+NOTE_MARGIN = timedelta(minutes=30)  # départ d'un cycle déplacé depuis sa note
 
 FLOW_KEYS = {
     Role.ENERGY_PRODUCED: "production",
@@ -1482,12 +1483,29 @@ def notes_of(database: sqlite3.Connection, key: str) -> list[Note]:
     ]
 
 
+def cycle_of(note: Note, cycles: Sequence[Cycle]) -> datetime | None:
+    """Départ du cycle dont parle une note. Celui qu'elle a noté, sinon le cycle qui contient cet
+    instant ou commence juste après : une charge séparée ou réunie autrement garde ses notes."""
+    noted = note.cycle_start
+    if noted is None:
+        return None
+    if any(c.start == noted for c in cycles):
+        return noted
+    near = [c for c in cycles if c.start - NOTE_MARGIN <= noted < c.end]
+    return min(near, key=lambda c: abs(c.start - noted)).start if near else None
+
+
 def cycle_records(
     cycles: Sequence[Cycle], notes: Sequence[Note], zone: ZoneInfo
 ) -> list[CycleRecord]:
     """Cycles du plus récent au plus ancien, chacun comparé à ceux qui le précèdent."""
-    verdicts = {n.cycle_start: n.kind for n in notes if n.cycle_start and n.kind != "note"}
     ordered = sorted(cycles, key=lambda c: c.start)
+    # Du plus ancien au plus récent : le dernier jugement compte.
+    verdicts = {
+        start: n.kind
+        for n in sorted(notes, key=lambda n: n.id)
+        if n.kind != "note" and (start := cycle_of(n, ordered)) is not None
+    }
     kept = set(significant(ordered))
     records = [
         CycleRecord(
@@ -1551,7 +1569,7 @@ def alert_of(
         if cycle.start < now - timedelta(days=ALERT_DAYS):
             return None
         found = unusual(cycle, _before(ordered, index))
-        if found is None or any(n.cycle_start == cycle.start for n in notes):
+        if found is None or any(cycle_of(n, ordered) == cycle.start for n in notes):
             continue
         usual = usual_of(_before(ordered, index))
         if usual is None:

@@ -13,6 +13,11 @@ gourmand qu'une charge est coupé seulement si :
 - la puissance chute nettement à l'endroit de la coupure ;
 - **chaque** partie a, à elle seule, l'énergie, la durée et la forme d'une charge ordinaire.
 
+Deux programmes **courts** enchaînés n'atteignent pas forcément cette taille (deux lavages rapides
+durent comme un lavage ordinaire). Ils sont coupés à une vraie pause si chaque partie ressemble de
+près à un cycle que l'équipement a déjà fait **seul** au moins trois fois. Deux moitiés jumelles,
+de part et d'autre d'une vraie pause, dans un cycle qui ne ressemble à aucun autre : incertain.
+
 S'il y a un creux mais que les parties ne ressemblent pas à des charges, il reste entier et il est
 dit incertain : ni corrigé, ni compté dans l'habitude. Sans creux, c'est un long cycle. Un
 équipement dont les cycles varient trop d'une fois à l'autre (chauffe-eau : selon
@@ -42,6 +47,9 @@ IDLE = 0.08  # appareil fini mais pas éteint, en part de la puissance moyenne d
 TAIL = 1.3  # fin au ralenti retirée seulement d'un cycle plus long que d'habitude
 CLOSE, FAR = 0.2, 0.35  # écart de forme admis, entre ces bornes selon l'équipement
 MAX_LOADS = 4
+ALONE = 3  # cycles semblables déjà faits seuls, pour reconnaître un programme court
+NEAR = 0.2  # écart de durée et d'énergie admis entre deux cycles semblables
+TWIN = 0.25  # la moitié d'un cycle jumeau vaut au moins cette part d'une charge
 
 
 @dataclass(frozen=True)
@@ -52,6 +60,7 @@ class Habit:
     energy_kwh: float
     watts: tuple[float, ...]  # puissance médiane de chaque quart d'heure
     tolerance: float  # écart de forme admis entre une charge et ``watts``
+    loads: tuple[Cycle, ...] = ()  # les cycles dont elle est tirée, chacun fait seul
 
     @property
     def idle_w(self) -> float:
@@ -122,6 +131,7 @@ def habit_of(cycles: Sequence[Cycle]) -> Habit | None:
         energy_kwh=median(c.energy_kwh for c in single),
         watts=typical,
         tolerance=min(FAR, max(CLOSE, 1.3 * usual_gap)),
+        loads=tuple(single),
     )
 
 
@@ -168,6 +178,78 @@ def _loads(
         if rest is not None and (best is None or gap + rest[0] < best[0]):
             best = gap + rest[0], [(a, b), *rest[1]]
     return best
+
+
+def _paused(cycle: Cycle, watts: Sequence[float], cut: int, idle: float) -> bool:
+    """Vraie pause à la coupure : relevée à la minute, ou un quart d'heure entier au repos."""
+    if min(watts[cut - 1], watts[cut]) <= idle:
+        return True
+    step = timedelta(minutes=SLOT_MIN)
+    moment = cycle.start + step * cut
+    return any(a < moment + step and b > moment - step for a, b in cycle.pauses)
+
+
+def _seen_alone(
+    kwh: Sequence[float], cycle: Cycle, loads: Sequence[tuple[Cycle, list[float]]]
+) -> float | None:
+    """Écart de forme aux cycles semblables déjà faits seuls ; ``None`` : moins de ``ALONE``."""
+    minutes, energy = len(kwh) * SLOT_MIN, sum(kwh)
+    curve = [k * 60_000 / SLOT_MIN for k in kwh]
+    gaps = sorted(
+        gap
+        for load, watts in loads
+        if not cycle.start <= load.start < cycle.end
+        and abs(load.minutes - minutes) <= max(SLOT_MIN, NEAR * load.minutes)
+        and abs(load.energy_kwh - energy) <= NEAR * load.energy_kwh
+        and (gap := distance(curve, watts)) <= CLOSE
+    )
+    return gaps[ALONE - 1] if len(gaps) >= ALONE else None
+
+
+def _short_loads(
+    cycle: Cycle, kwh: list[float], watts: list[float], habit: Habit
+) -> tuple[list[tuple[int, int]] | None, bool]:
+    """(programmes courts enchaînés, incertain) : voir l'en-tête du module."""
+    loads = [(load, _watts(load)) for load in habit.loads]
+
+    def split(low: int, most: int) -> tuple[float, list[tuple[int, int]]] | None:
+        first, last = _awake(watts, low, len(kwh), habit.idle_w)
+        best = None
+        alone = _seen_alone(kwh[first:last], cycle, loads) if low > 0 else None
+        if alone is not None:
+            return alone, [(first, last)]
+        for cut in range(low + 1, len(kwh)) if most > 1 else ():
+            a, b = _awake(watts, low, cut, habit.idle_w)
+            if a == b or not _paused(cycle, watts, cut, habit.idle_w):
+                continue
+            if min(watts[cut - 1], watts[cut]) > BREAK * min(max(watts[a:b]), max(watts[cut:])):
+                continue
+            gap = _seen_alone(kwh[a:b], cycle, loads)
+            rest = split(cut, most - 1) if gap is not None else None
+            if gap is not None and rest is not None and (best is None or gap + rest[0] < best[0]):
+                best = gap + rest[0], [(a, b), *rest[1]]
+        return best
+
+    if _seen_alone(kwh, cycle, loads) is not None or not kwh:
+        return None, False  # un programme connu, pauses comprises
+    found = split(0, MAX_LOADS)
+    if found is not None:
+        return found[1], False
+    if distance(watts, habit.watts) <= habit.tolerance:
+        return None, False
+    for cut in range(1, len(kwh)):
+        a, b = _awake(watts, 0, cut, habit.idle_w)
+        c, d = _awake(watts, cut, len(kwh), habit.idle_w)
+        one, two = kwh[a:b], kwh[c:d]
+        if not _paused(cycle, watts, cut, habit.idle_w) or abs((b - a) - (d - c)) > 1:
+            continue
+        if min(sum(one), sum(two)) < TWIN * habit.energy_kwh or b - a < 2:
+            continue
+        if abs(sum(one) - sum(two)) <= NEAR * max(sum(one), sum(two)) and (
+            distance(watts[a:b], watts[c:d]) <= CLOSE
+        ):
+            return None, True
+    return None, False
 
 
 def _may_be_two(watts: Sequence[float], habit: Habit) -> bool:
@@ -268,7 +350,11 @@ def separate(cycle: Cycle, habit: Habit | None) -> Split:
         if found is not None and len(found[1]) > 1:
             loads = [(0, found[1][0][1]), *found[1][1:]]  # le départ mesuré reste le départ
             return _result(cycle, [_part(cycle, kwh, low, high) for low, high in loads], True)
-    uncertain = long and _may_be_two(watts, habit)
+    short, twins = _short_loads(cycle, kwh, watts, habit)
+    if short is not None:
+        loads = [(0, short[0][1]), *short[1:]]
+        return _result(cycle, [_part(cycle, kwh, low, high) for low, high in loads], True)
+    uncertain = twins or (long and _may_be_two(watts, habit))
     _, high = _awake(watts, 0, len(watts), habit.idle_w)
     if cycle.minutes >= TAIL * habit.minutes and high > 0 and len(watts) - high >= 2:
         cycle_end = _part(cycle, kwh, 0, high)
