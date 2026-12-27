@@ -370,31 +370,53 @@ function CheckTab({ history, onChanged }: { history: DeviceHistory; onChanged: (
   );
 }
 
+const CYCLES_SHOWN = 30;
+
 function CyclesTab({ history }: { history: DeviceHistory }) {
   const { language, t } = useI18n();
-  const [index, setIndex] = useState(0);
+  // Un cycle est reconnu à son instant de départ : deux cycles du même jour restent distincts, et
+  // le choix tient quand un nouveau cycle arrive en tête.
+  const [start, setStart] = useState<string | null>(null);
   const { cycles, usual } = history;
   if (cycles.length === 0) return <Message title={t("next.no_cycle_yet")} />;
-  const cycle = cycles[Math.min(index, cycles.length - 1)];
+  const index = Math.max(0, cycles.findIndex((item) => item.start === start));
+  const cycle = cycles[index];
+  const choose = (item: CycleRecord | undefined) => item && setStart(item.start);
   const name = (item: CycleRecord) => `${capitalized(new Date(item.start).toLocaleDateString(language, { weekday: "short", day: "numeric", month: "short" }))}, ${time(item.start, language)}`;
-  // Du plus ancien au plus récent, de gauche à droite.
-  const shown = cycles.slice(0, 30).reverse();
+  // Trente cycles à la fois, dont celui choisi, du plus ancien au plus récent.
+  const page = Math.floor(index / CYCLES_SHOWN);
+  const shown = cycles.slice(page * CYCLES_SHOWN, (page + 1) * CYCLES_SHOWN).reverse();
+  const lengths = t(page === 0 ? "next.cycle_lengths" : "next.cycle_lengths_older", { count: shown.length });
   return (
     <div className="nx-cycles">
       <PeriodNav
         label={name(cycle)}
-        previous={index < cycles.length - 1 ? () => setIndex(index + 1) : null}
-        next={index > 0 ? () => setIndex(index - 1) : null}
-        options={{ value: String(index), items: cycles.map((item, i) => ({ value: String(i), label: name(item) })), onChange: (value) => setIndex(Number(value)) }}
+        previous={index < cycles.length - 1 ? () => choose(cycles[index + 1]) : null}
+        next={index > 0 ? () => choose(cycles[index - 1]) : null}
+        options={{ value: cycle.start, items: cycles.map((item) => ({ value: item.start, label: name(item) })), onChange: setStart }}
       />
+      {/* Toujours une ligne : passer d'un cycle à l'autre ne déplace pas l'histogramme. */}
+      <p className="nx-fine nx-cycle-state" data-alert={cycle.unusual !== null || undefined}>
+        <Glyph name={cycle.unusual || cycle.uncertain ? "alert" : "check"} size={18} />
+        <span>
+          {cycle.unusual
+            ? t(`next.unusual.${cycle.unusual}`, {
+                value: cycle.unusual === "duration" ? duration(cycle.minutes, language) : `${kwh(cycle.mean_w, 0)} W`,
+                usual: !usual ? "—" : cycle.unusual === "duration" ? duration(usual.minutes, language) : `${kwh(usual.mean_w, 0)} W`,
+              })
+            : cycle.uncertain
+              ? t("next.cycle_doubt")
+              : t(usual ? "next.cycle_usual" : "next.not_enough_cycles")}
+        </span>
+      </p>
       <CycleChart cycle={cycle} usual={usual} />
       <CycleFacts cycle={cycle} usual={usual} />
-      {(cycle.split || cycle.uncertain) && <p className="nx-note">{t(cycle.split ? "next.cycle_split" : "next.cycle_uncertain")}</p>}
       {shown.length > 1 && (
         <>
-          <h3>{t("next.cycle_lengths", { count: shown.length })}</h3>
+          <h3>{lengths}</h3>
+          <p className="nx-note">{t("next.cycle_hint")}</p>
           <Plot
-            label={t("next.cycle_lengths", { count: shown.length })}
+            label={lengths}
             unit="h"
             domain={[0, shown.length]}
             min={0.5}
@@ -405,9 +427,12 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
             columns={shown.map((item, i) => ({
               from: i,
               to: i + 1,
+              chosen: item.start === cycle.start,
               parts: [{ key: "length", color: item.unusual ? "var(--nx-alert)" : "var(--nx-stack-battery)", value: item.minutes / 60, outline: item.uncertain }],
             }))}
             stops={shown.map((_, i) => i + 0.5)}
+            picked={shown.indexOf(cycle) + 0.5}
+            onPick={(x) => choose(shown[Math.floor(x)])}
             read={(x) => {
               const item = shown[Math.floor(x)];
               if (!item) return null;
@@ -422,6 +447,9 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
             }}
           />
         </>
+      )}
+      {cycles.some((item) => item.split || item.uncertain) && (
+        <p className="nx-note nx-cycle-note">{cycle.split ? t("next.cycle_split") : cycle.uncertain ? t("next.cycle_uncertain") : ""}</p>
       )}
     </div>
   );

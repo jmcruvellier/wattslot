@@ -2081,6 +2081,12 @@ html[data-design="next"] .nx select.nx-period-select {
   opacity: 0.14;
 }
 
+.nx-chosen {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
 .nx-reading {
   position: absolute;
   z-index: 8;
@@ -3137,6 +3143,29 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-fine svg {
   color: var(--ok);
+}
+
+.nx-cycle-state {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+/* Place gardée : l'histogramme ne bouge pas quand l'explication paraît. */
+.nx-cycle-note {
+  min-height: 2lh;
+}
+
+.nx-cycle-state svg {
+  flex: none;
+}
+
+.nx-cycle-state[data-alert] {
+  color: var(--text);
+}
+
+.nx-cycle-state[data-alert] svg {
+  color: var(--nx-alert);
 }
 
 /* Deux graphiques l'un sous l'autre se partagent la hauteur. */

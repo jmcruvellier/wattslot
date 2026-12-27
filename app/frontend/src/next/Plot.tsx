@@ -12,6 +12,7 @@ export interface Column {
   to: number;
   parts: { key: string; color: string; value: number; outline?: boolean }[]; // négative : sous zéro ; contour seul : hors de la maison
   faded?: boolean; // prévu
+  chosen?: boolean; // contour autour de la colonne, sa couleur inchangée
 }
 
 export interface PlotProps {
@@ -156,7 +157,9 @@ export default function Plot({
   };
   const onKey = (event: KeyboardEvent) => {
     if (stops.length === 0) return;
-    const index = at === null ? -1 : stops.indexOf(at);
+    // La lecture part de ce qui est déjà choisi, sinon du début.
+    const chosen = picked === null ? -1 : stops.indexOf(nearest(Math.floor(picked) + 0.5));
+    const index = at === null ? chosen : stops.indexOf(at);
     setPointer(null);
     if (event.key === "ArrowRight") setAt(stops[Math.min(stops.length - 1, index + 1)]);
     else if (event.key === "ArrowLeft") setAt(stops[Math.max(0, index - 1)]);
@@ -219,8 +222,12 @@ export default function Plot({
             const least = (total: number) => (Math.abs(total) < 0.0001 ? 1 : Math.max(1, 2.5 / Math.abs(sy(0) - sy(total))));
             const [tall, deep] = [least(up[index]), least(down[index])];
             const gap = Math.min(3, (sx(column.to) - sx(column.from)) * 0.16);
+            const crown = sy(up[index] * tall);
             return (
               <g key={column.from} opacity={column.faded ? 0.5 : 1}>
+                {column.chosen && (
+                  <rect className="nx-chosen" x={sx(column.from) + gap / 2 - 1} width={sx(column.to) - sx(column.from) - gap + 2} y={crown - 3} height={sy(down[index] * deep) - crown + 5} rx={3} />
+                )}
                 {column.parts.map((part) => {
                   if (part.value === 0) return null;
                   const value = part.value * (part.value > 0 ? tall : deep);
