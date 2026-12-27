@@ -71,7 +71,7 @@ function Said({ line, onLink, last, onRetry }: { line: Line; onLink: (hash: stri
     return (
       <li className="nx-ask-line" data-from="me">
         <span className="nx-sr">{t("assistant.chat.you")} : </span>
-        <p>{line.text}</p>
+        <p>{line.text.replace(/ ([?!:;»])/g, "\u00a0$1")}</p>
         {line.context && <small>{line.context}</small>}
       </li>
     );

@@ -16,6 +16,7 @@ Everything: your home's description, your settings, your measurements and your p
 | WattSlot (the server) | `api.open-meteo.com` | Only if you described your panels and Home Assistant gives no forecast | Your location rounded to about 1 km (0.01°), at most once per hour and per panel array |
 | Your browser | `api.github.com` | When the app is open, at most once per hour | Nothing about you: it reads the latest WattSlot version to tell you about updates |
 | Home Assistant | your language model | Only if you set up the [voice assistant](assistant.md) | Your questions and the answers WattSlot gives Assist; with a local model (Ollama) this stays at home |
+| WattSlot (the server) | your Open WebUI | Only if you connected it in the assistant settings | Your questions, the conversation in progress and, with the new design, the screen, day or device you are looking at with its main figures, and the answers of WattSlot's tools |
 
 ## What leaves only if you choose to
 

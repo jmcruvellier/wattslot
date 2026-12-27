@@ -130,6 +130,15 @@ La carte de discussion de l'écran **Assistant** propose des questions, par thè
 - **Il fait une seule chose de lui-même** : déposer une demande (*« Lance le lave-vaisselle au meilleur moment avant demain soir »*), après vous l'avoir confirmée. WattSlot l'impose : le premier appel rend seulement la question à vous poser, et la demande n'est déposée que si l'assistant rappelle pour confirmer, dans les dix minutes qui suivent cette question. Si l'appareil a déjà une demande en attente, la question le dit et la nouvelle demande lui ajoute un cycle.
 - **Il ne fait jamais** de calcul, ne change aucun réglage et ne pilote aucun appareil. Quand il dit qu'un appareil a démarré, c'est un démarrage que WattSlot a constaté, pas un ordre qu'il a donné : si vous lui demandez si WattSlot a lancé l'appareil, il répond que WattSlot recommande seulement.
 
+## Le volet Assistant (nouveau design)
+
+Avec le nouveau design (**Réglages › Langue et affichage › Design**), **Assistant** ouvre un volet par-dessus n'importe quel écran. Il sait quel écran, quel jour ou quel appareil vous regardez ; ce contexte, envoyé avec les principaux chiffres de l'écran, est écrit au-dessus de la question et peut être retiré.
+
+- **Il lit seulement.** Depuis ce volet, il ne dépose aucune demande et ne change aucun réglage ; pour une demande, utilisez **Faire tourner**. Un agent de Home Assistant garde par ailleurs les droits que vous lui avez donnés dans Home Assistant.
+- **Avec Open WebUI**, la réponse s'affiche au fil de son écriture et peut être arrêtée. **Avec un agent de Home Assistant**, elle arrive d'un seul coup, et cesser d'attendre n'arrête pas l'agent.
+- **Les conversations restent dans votre navigateur** : le serveur ne les garde pas, elles ne sont dans aucune sauvegarde, et vos autres appareils ne les voient pas. Vous pouvez les supprimer une à une ou toutes à la fois.
+- L'agent, le branchement et sa vérification sont dans **Réglages › Assistant**. Si celui que vous avez choisi ne répond pas, le volet le dit et n'en prend jamais un autre de lui-même.
+
 ## Conseils
 
 - Les petits modèles locaux répondent bien avec le prompt conseillé ; si les réponses dérapent, vérifiez que le prompt est collé et que la taille de contexte est suffisante.
