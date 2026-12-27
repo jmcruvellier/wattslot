@@ -93,6 +93,13 @@ export interface DeviceEnergy {
   cycles: number | null;
 }
 
+/** Consommation de la maison qu'aucun équipement suivi n'explique. */
+export interface Unmeasured {
+  energy_kwh: number;
+  cost_eur: number | null;
+  solar_percent: number | null;
+}
+
 export interface ReportHour {
   hour: number;
   measured: boolean;
@@ -127,6 +134,7 @@ export interface DayReport {
   soc_start_percent: number | null;
   balance: Balance;
   devices: DeviceEnergy[];
+  unmeasured: Unmeasured | null;
   planned_costs: Record<string, number>;
   rows: PastRow[];
 }
@@ -142,6 +150,7 @@ export interface PeriodReport {
   previous_cost_eur: number | null;
   buckets: { start: string; balance: Balance }[];
   devices: DeviceEnergy[];
+  unmeasured: Unmeasured | null;
 }
 
 export interface CycleRecord {

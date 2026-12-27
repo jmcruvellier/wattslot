@@ -147,6 +147,43 @@ def test_an_unknown_day_price_is_never_replaced() -> None:
     assert balance(flows, unknown).cost_eur == 1.0
 
 
+def test_what_no_device_explains_is_told_apart() -> None:
+    flows = [
+        Flow(at(3), imported=2.0, exported=0.0),  # rien ne tourne : tout est non mesuré
+        Flow(at(12), production=3.0, imported=0.0, exported=1.0),  # 2 kWh, dont 1,5 suivi
+        Flow(at(20), imported=1.0, exported=0.0),  # compteurs décalés : 1,1 suivi
+        Flow(at(21)),  # maison inconnue : l'équipement n'est pas retiré du reste
+    ]
+    attribute(flows, 0.0, solar=True, battery=False)
+    washer = {at(h).astimezone(UTC): kwh for h, kwh in ((12, 1.5), (20, 1.1), (21, 0.7))}
+    home = house(SOLAR, GRID, WASHER)
+
+    found = house_history.unmeasured(flows, [washer], home)
+
+    assert found is not None
+    assert found.energy_kwh == pytest.approx(2.0 + 0.5 - 0.1)
+    assert found.cost_eur == pytest.approx(2.0 * 0.20 - 0.1 * 0.30)
+    assert found.solar_percent == pytest.approx(100 * 0.5 / 2.4, abs=0.1)
+    # Sans équipement mesuré, ou quand tout est suivi, il n'y a rien à dire.
+    assert house_history.unmeasured(flows, [{}], home) is None
+    everything = {at(h).astimezone(UTC): 2.0 for h in (3, 12, 20)}
+    assert house_history.unmeasured(flows, [everything], home) is None
+
+
+def test_unmeasured_energy_ignores_planned_hours_and_unknown_prices() -> None:
+    flows = [
+        Flow(at(3), imported=2.0, exported=0.0),
+        Flow(at(20), measured=False, imported=5.0, exported=0.0),
+    ]
+    attribute(flows, 0.0, solar=False, battery=False)
+    tracked = [{at(3).astimezone(UTC): 0.5}]
+
+    found = house_history.unmeasured(flows, tracked, house(GRID, WASHER, tariff=COLOR))
+
+    assert found is not None
+    assert (found.energy_kwh, found.cost_eur, found.solar_percent) == (1.5, None, None)
+
+
 def cycle(days_ago: int, minutes: float, kwh: float) -> Cycle:
     start = datetime(2026, 6, 10, 10, tzinfo=UTC) - timedelta(days=days_ago)
     return Cycle(start=start, end=start + timedelta(minutes=minutes), energy_kwh=kwh)

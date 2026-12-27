@@ -12,7 +12,7 @@ import { clock, kwh, longDate, percent, wholeHour } from "../plan/format";
 import { QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
-import { shiftDay, useApi, useDay, useNowMinute, type Balance, type DayReport, type DeviceEnergy, type PeriodReport } from "./data";
+import { shiftDay, useApi, useDay, useNowMinute, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
 import { kindOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { COLORS, floors, STACK, sum } from "./model";
@@ -321,21 +321,25 @@ function ConsumptionPane({ report }: { report: DayReport }) {
   );
 }
 
-export function DevicesPane({ devices, note }: { devices: DeviceEnergy[]; note?: string }) {
+/** Équipements de la période, du plus gros au plus petit ; le reste de la maison prend son rang. */
+export function DevicesPane({ devices, unmeasured, note }: { devices: DeviceEnergy[]; unmeasured: Unmeasured | null; note?: string }) {
   const { t } = useI18n();
   const { money } = useCurrency();
   const house = useHouse();
   const { go } = usePanel();
-  const shown = devices.filter((item) => (item.energy_kwh ?? 0) >= 0.05).sort((a, b) => (b.energy_kwh ?? 0) - (a.energy_kwh ?? 0));
+  const rest = unmeasured && { ...unmeasured, key: null, name: t("next.unmeasured"), kind: "", cycles: null };
+  const shown = [...devices, ...(rest ? [rest] : [])]
+    .filter((item) => (item.energy_kwh ?? 0) >= 0.05)
+    .sort((a, b) => (b.energy_kwh ?? 0) - (a.energy_kwh ?? 0));
   if (shown.length === 0) return <Message title={t("next.no_device_energy")} />;
   const most = Math.max(...shown.map((item) => item.energy_kwh ?? 0));
   return (
     <>
       <ul className="nx-list nx-energy-list">
-        {shown.map((item) => (
-          <li key={item.key}>
-            <Plain onClick={() => go({ view: "devices", device: item.key, tab: null })}>
-              <DeviceGlyph kind={kindOf(house, item.key) ?? item.kind} size={28} />
+        {shown.map(({ key, ...item }) => {
+          const line = (
+            <>
+              <DeviceGlyph kind={(key && kindOf(house, key)) ?? item.kind} size={28} />
               <span>
                 <b>{item.name}</b>
                 <i style={{ width: `${((item.energy_kwh ?? 0) / most) * 100}%` }} />
@@ -350,11 +354,21 @@ export function DevicesPane({ devices, note }: { devices: DeviceEnergy[]; note?:
                 </small>
               </span>
               <strong>{item.cost_eur === null ? "—" : money(item.cost_eur, { digits: 2 })}</strong>
-            </Plain>
-          </li>
-        ))}
+            </>
+          );
+          return key === null ? (
+            <li key="unmeasured" className="nx-note-row is-rest">
+              {line}
+            </li>
+          ) : (
+            <li key={key}>
+              <Plain onClick={() => go({ view: "devices", device: key, tab: null })}>{line}</Plain>
+            </li>
+          );
+        })}
       </ul>
       {note && <p className="nx-note">{note}</p>}
+      {rest && shown.includes(rest) && <p className="nx-note">{t("next.unmeasured_note")}</p>}
     </>
   );
 }
@@ -463,7 +477,7 @@ function DayTabContent({ tab, report, view, footnote }: { tab: DayTab; report: D
   if (tab === "cost") return <CostPane balance={report.balance} solar={report.solar} battery={report.battery} footnote={footnote} />;
   if (tab === "consumption") return <ConsumptionPane report={report} />;
   if (tab === "devices") {
-    return <DevicesPane devices={report.devices} note={t(report.when === "today" ? "next.devices_so_far" : report.when === "future" ? "next.devices_planned" : "next.devices_cost")} />;
+    return <DevicesPane devices={report.devices} unmeasured={report.unmeasured} note={t(report.when === "today" ? "next.devices_so_far" : report.when === "future" ? "next.devices_planned" : "next.devices_cost")} />;
   }
   return <ForecastPane report={report} view={view} />;
 }
@@ -760,7 +774,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
                   </ul>
                 </div>
               )}
-              {tab === "devices" && <DevicesPane devices={report.devices} note={t("next.devices_cost")} />}
+              {tab === "devices" && <DevicesPane devices={report.devices} unmeasured={report.unmeasured} note={t("next.devices_cost")} />}
             </div>
           )}
           {!report && !read.loading && (

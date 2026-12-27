@@ -484,16 +484,76 @@ def device_cost(
     )
 
 
+class Unmeasured(BaseModel):
+    """Consommation de la maison qu'aucun équipement suivi n'explique."""
+
+    energy_kwh: float
+    cost_eur: float | None = None  # ``None`` : le prix d'une de ces heures n'est pas connu
+    solar_percent: float | None = None
+
+
+def unmeasured(
+    flows: Sequence[Flow], devices: Iterable[Mapping[datetime, float]], house: House
+) -> Unmeasured | None:
+    """Reste des heures mesurées : maison moins équipements. Rien sans équipement mesuré (ce
+    serait toute la maison), ni quand les équipements comptent autant que la maison.
+
+    L'écart d'une heure peut être négatif (compteurs relevés à quelques minutes d'intervalle) :
+    il est gardé, pour que les heures voisines se compensent."""
+    tracked: dict[datetime, float] = defaultdict(float)
+    for hours in devices:
+        for moment, kwh in hours.items():
+            tracked[moment] += kwh
+    if not tracked:
+        return None
+    energy = cost = solar = 0.0
+    priced = True
+    for flow in flows:
+        if not flow.measured or flow.consumption is None:
+            continue
+        rest = flow.consumption - tracked.get(flow.start.astimezone(UTC), 0.0)
+        energy += rest
+        if not flow.consumption:
+            continue
+        solar += rest * (flow.solar + flow.battery - flow.battery_grid) / flow.consumption
+        prices = house.prices_of(flow.start.date())
+        if prices is None:
+            priced = False
+            continue
+        cost += rest * flow.grid_share * prices[0][flow.start.hour]
+    if energy <= ZERO_KWH:
+        return None
+    return Unmeasured(
+        energy_kwh=_round(energy),
+        cost_eur=_round(max(0.0, cost)) if priced else None,
+        solar_percent=(
+            round(min(100.0, max(0.0, 100 * solar / energy)), 1) if house.solar else None
+        ),
+    )
+
+
+def device_hours(house: House, start: datetime, end: datetime) -> dict[str, dict[datetime, float]]:
+    """Énergie horaire de chaque équipement qui a un compteur de consommation."""
+    return {
+        device.key: house.consumption_of(device, start, end)
+        for device in house.home.devices
+        if any(s.role is Role.ENERGY_CONSUMED for s in device.sensors)
+    }
+
+
 def device_energies(
-    house: House, flows: Sequence[Flow], start: datetime, end: datetime, counts: Mapping[str, int]
+    house: House,
+    flows: Sequence[Flow],
+    measured: Mapping[str, Mapping[datetime, float]],
+    counts: Mapping[str, int],
 ) -> list[DeviceEnergy]:
-    """Équipements mesurés, du plus gros au plus petit."""
+    """Équipements mesurés (``device_hours``), du plus gros au plus petit."""
     by_hour = {flow.start.astimezone(UTC): flow for flow in flows}
     found = []
     for device in house.home.devices:
-        if not any(s.role is Role.ENERGY_CONSUMED for s in device.sensors):
+        if device.key not in measured:
             continue
-        hours = house.consumption_of(device, start, end)
+        hours = measured[device.key]
         cost, solar = device_cost(hours, by_hour, house) if hours else (None, None)
         found.append(
             DeviceEnergy(
@@ -579,6 +639,7 @@ class DayReport(BaseModel):
     soc_start_percent: float | None = None  # batterie à minuit
     balance: Balance
     devices: list[DeviceEnergy]
+    unmeasured: Unmeasured | None = None
     # Coût prévu de chaque ligne de la frise (vues d'aujourd'hui et à venir).
     planned_costs: dict[str, float] = {}
     rows: list[PastRow] = []  # jour passé sans vue gardée
@@ -785,6 +846,7 @@ def day_report(
                 off_peak=price is not None and top is not None and price < top,
             )
         )
+    measured = device_hours(house, start, limit) if when != "future" else {}
     return DayReport(
         day=day,
         when=when,
@@ -798,10 +860,11 @@ def day_report(
         soc_start_percent=levels.get((start - timedelta(hours=1)).astimezone(UTC)),
         balance=balance(flows, house, limit),
         devices=(
-            device_energies(house, flows, start, limit, _counts(state, house, day, day))
+            device_energies(house, flows, measured, _counts(state, house, day, day))
             if when != "future"
             else []
         ),
+        unmeasured=unmeasured(flows, measured.values(), house),
         planned_costs=_planned_costs(view, flows, house)
         if view is not None and when != "past"
         else {},
@@ -843,6 +906,7 @@ class PeriodReport(BaseModel):
     previous_cost_eur: float | None = None  # mois ou année d'avant, entièrement mesuré
     buckets: list[Bucket]
     devices: list[DeviceEnergy]
+    unmeasured: Unmeasured | None = None
 
 
 def month_end(first: date) -> date:
@@ -887,6 +951,7 @@ def period_report(
         found = balance(house.flows(*day_bounds(before, month_end(before), house.zone)), house)
         if not found.hours_missing and found.hours_priced == found.hours:
             previous = found.cost_eur
+    measured = device_hours(house, start, end) if flows else {}
     return PeriodReport(
         period=period,
         start=first,
@@ -897,9 +962,10 @@ def period_report(
         balance=balance(flows, house),
         previous_cost_eur=previous,
         buckets=[Bucket(start=day, balance=balance(groups[day], house)) for day in sorted(groups)],
-        devices=device_energies(house, flows, start, end, _counts(state, house, begin, shown))
+        devices=device_energies(house, flows, measured, _counts(state, house, begin, shown))
         if flows
         else [],
+        unmeasured=unmeasured(flows, measured.values(), house),
     )
 
 
@@ -1264,7 +1330,9 @@ def device_summaries(state: Any, house: House, days: int, now: datetime) -> list
     flows = house.flows(start, end)
     energies = {
         d.key: d
-        for d in device_energies(house, flows, start, end, _counts(state, house, first, today))
+        for d in device_energies(
+            house, flows, device_hours(house, start, end), _counts(state, house, first, today)
+        )
     }
     found = []
     for device in house.home.devices:

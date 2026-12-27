@@ -111,6 +111,23 @@ describe("nouveau design", () => {
     }
   });
 
+  it("Bilan : ce qu'aucun appareil n'explique prend son rang, sans fiche à ouvrir", async () => {
+    const energy = (key: string, name: string, kwh: number) => ({ key, name, kind: "WashingMachine", energy_kwh: kwh, cost_eur: 0.2, solar_percent: null, cycles: null });
+    const report = dayReport({
+      devices: [energy("washer", "Lave-linge", 1), energy("oven", "Four", 5)],
+      unmeasured: { energy_kwh: 3.2, cost_eur: null, solar_percent: null },
+    });
+    serve([WASHER], { "api/history/day": report });
+    await open("#/report/day");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Appareils" }));
+    const rest = (await screen.findByText("Non mesuré")).closest("li")!;
+    expect(rest).toHaveTextContent(/3,2 kWh.*—/);
+    expect(within(rest).queryByRole("button")).toBeNull();
+    const names = [...rest.parentElement!.querySelectorAll("b")].map((item) => item.textContent);
+    expect(names).toEqual(["Four", "Non mesuré", "Lave-linge"]);
+  });
+
   it("Réglages : la recherche trouve, et l'adresse suit", async () => {
     serve([WASHER, SOLAR, BATTERY]);
     await open("#/settings");

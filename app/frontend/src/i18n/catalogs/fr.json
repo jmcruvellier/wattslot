@@ -2668,6 +2668,8 @@
       "templates": "Modèles",
       "graph": "Graphe",
       "library": "Bibliothèque"
-    }
+    },
+    "unmeasured": "Non mesuré",
+    "unmeasured_note": "Non mesuré : consommation de la maison sans celle des appareils suivis."
   }
 }

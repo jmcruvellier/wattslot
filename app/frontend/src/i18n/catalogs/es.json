@@ -2668,6 +2668,8 @@
       "templates": "Modelos",
       "graph": "Grafo",
       "library": "Biblioteca"
-    }
+    },
+    "unmeasured": "Sin medir",
+    "unmeasured_note": "Sin medir: consumo de la casa sin el de los aparatos con seguimiento."
   }
 }

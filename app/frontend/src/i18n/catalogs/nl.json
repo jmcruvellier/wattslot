@@ -2668,6 +2668,8 @@
       "templates": "Sjablonen",
       "graph": "Graaf",
       "library": "Bibliotheek"
-    }
+    },
+    "unmeasured": "Niet gemeten",
+    "unmeasured_note": "Niet gemeten: verbruik van het huis zonder dat van de gevolgde apparaten."
   }
 }

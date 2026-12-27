@@ -784,6 +784,10 @@ html[data-design="next"] body {
   background: var(--nx-stack-battery);
 }
 
+.nx-energy-list li.is-rest i {
+  background: var(--text-dim);
+}
+
 .nx .nx-table {
   display: table;
   width: 100%;

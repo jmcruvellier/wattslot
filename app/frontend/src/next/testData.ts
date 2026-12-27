@@ -61,6 +61,7 @@ export function dayReport(values: Partial<DayReport> = {}): DayReport {
     soc_start_percent: 50,
     balance: balance({ hours_planned: 10, consumption_kwh: 12, cost_eur: 1.2 }),
     devices: [],
+    unmeasured: null,
     planned_costs: {},
     rows: [],
     ...values,

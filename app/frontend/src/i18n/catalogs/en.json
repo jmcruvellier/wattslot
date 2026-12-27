@@ -2668,6 +2668,8 @@
       "templates": "Templates",
       "graph": "Graph",
       "library": "Library"
-    }
+    },
+    "unmeasured": "Not measured",
+    "unmeasured_note": "Not measured: the home's consumption minus that of the tracked devices."
   }
 }
