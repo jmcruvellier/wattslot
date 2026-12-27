@@ -14,18 +14,17 @@ import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { wholeHour } from "../plan/format";
 import {
-  ANNOUNCED_PRESETS,
   DEFAULT_PRICE_EUR_KWH,
   PRICE_UNITS,
   TARIFF_KINDS,
   TARIFF_TEMPLATES,
-  type AnnouncedPreset,
   type ColorPrices,
   type Holidays,
   type PriceBand,
   type Tariff,
   type TariffKind,
 } from "./configuration";
+import { readsFixedPrices, withKind, withPreset } from "./tariffDraft";
 
 // Aperçu des prix chargé à part : utile seulement une fois la fiche du tarif ouverte, il garde
 // l'écran « Maison » dans son budget de taille.
@@ -44,7 +43,7 @@ function toggled(chosen: number[], all: number[], value: number, on: boolean): n
 }
 
 // Jours de la semaine et mois d'une plage (vides : tous).
-function BandDays({ band, onChange }: { band: PriceBand; onChange: (change: Partial<PriceBand>) => void }) {
+export function BandDays({ band, onChange }: { band: PriceBand; onChange: (change: Partial<PriceBand>) => void }) {
   const { t, language } = useI18n();
   const days = band.weekdays.length === 0 ? ALL_DAYS : band.weekdays;
   const months = band.months.length === 0 ? ALL_MONTHS : band.months;
@@ -98,7 +97,7 @@ const holidayUrl = (country: string | null) =>
   `api/configuration/holidays${country ? `?country=${encodeURIComponent(country)}` : ""}`;
 
 // Jours fériés comptés comme un dimanche : pays (celui de HA par défaut) et région.
-function HolidaysSetting({ tariff, onChange }: { tariff: Tariff; onChange: (tariff: Tariff) => void }) {
+export function HolidaysSetting({ tariff, onChange }: { tariff: Tariff; onChange: (tariff: Tariff) => void }) {
   const { t, language } = useI18n();
   const rule = tariff.holidays ?? null;
   const [choices, setChoices] = useState<HolidayChoices | null>(null);
@@ -209,7 +208,7 @@ function HolidaysSetting({ tariff, onChange }: { tariff: Tariff; onChange: (tari
 }
 
 // Contrat (lot 7.3) : abonnement mensuel et puissance souscrite, quel que soit le tarif.
-function Contract({ tariff, onChange }: { tariff: Tariff; onChange: (tariff: Tariff) => void }) {
+export function Contract({ tariff, onChange }: { tariff: Tariff; onChange: (tariff: Tariff) => void }) {
   const { t } = useI18n();
   const { symbol } = useCurrency();
   return (
@@ -246,7 +245,7 @@ function Contract({ tariff, onChange }: { tariff: Tariff; onChange: (tariff: Tar
 }
 
 // Prix saisi ; avec ``onEntity``, il peut suivre l'état d'une entité de HA (repli : le prix saisi).
-function Price({ label, value, onChange, entity, onEntity }: {
+export function Price({ label, value, onChange, entity, onEntity }: {
   label: string;
   value: number;
   onChange: (value: number) => void;
@@ -300,13 +299,7 @@ function Price({ label, value, onChange, entity, onEntity }: {
   );
 }
 
-// Le tarif lit-il des prix fixes dans HA ? (l'unité des entités s'affiche alors)
-function readsFixedPrices(tariff: Tariff): boolean {
-  const owners = [tariff, ...tariff.colors];
-  return owners.some((owner) => Boolean(owner.base_eur_kwh_entity) || owner.bands.some((band) => Boolean(band.eur_kwh_entity)));
-}
-
-function Hour({ label, value, from, to, onChange }: {
+export function Hour({ label, value, from, to, onChange }: {
   label: string;
   value: number;
   from: number;
@@ -328,7 +321,7 @@ function Hour({ label, value, from, to, onChange }: {
   );
 }
 
-function Minute({ label, value, disabled = false, onChange }: {
+export function Minute({ label, value, disabled = false, onChange }: {
   label: string; // libellé accessible, invisible : la minute suit l'heure, « 10 h 30 »
   value: number;
   disabled?: boolean;
@@ -343,7 +336,7 @@ function Minute({ label, value, disabled = false, onChange }: {
   );
 }
 
-function Entity({ label, value, onChange }: {
+export function Entity({ label, value, onChange }: {
   label: string;
   value: string | null;
   onChange: (value: string | null) => void;
@@ -403,7 +396,7 @@ function BandsEditor({ bands, fallback, label, onChange }: {
 }
 
 // Autres états reconnus d'une couleur, séparés par des virgules ; le texte tapé est gardé tel quel.
-function StatesInput({ states, onChange }: { states: string[]; onChange: (states: string[]) => void }) {
+export function StatesInput({ states, onChange }: { states: string[]; onChange: (states: string[]) => void }) {
   const { t } = useI18n();
   const [text, setText] = useState(states.join(", "));
   const [seen, setSeen] = useState(states);
@@ -427,10 +420,21 @@ function StatesInput({ states, onChange }: { states: string[]; onChange: (states
   );
 }
 
-// Remplace les sortes de jours par celles d'un jour annoncé connu (prix indicatifs).
-function withPreset(tariff: Tariff, preset: AnnouncedPreset): Tariff {
-  const { colors, color_day_start_hour } = ANNOUNCED_PRESETS[preset];
-  return { ...tariff, kind: "DayColorTariff", colors, color_day_start_hour, base_eur_kwh: colors[0].base_eur_kwh };
+export function PriceUnit({ tariff, onChange }: { tariff: Tariff; onChange: (tariff: Tariff) => void }) {
+  const { t } = useI18n();
+  const { symbol } = useCurrency();
+  return (
+    <label>
+      {t("tariff.unit")}{" "}
+      <select value={tariff.price_factor} onChange={(event) => onChange({ ...tariff, price_factor: Number(event.target.value) })}>
+        {PRICE_UNITS.map(({ factor, unit }) => (
+          <option key={factor} value={factor}>
+            {t(`tariff.units.${unit}`, { symbol })}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 function ColorsEditor({ tariff, onChange }: { tariff: Tariff; onChange: (tariff: Tariff) => void }) {
@@ -514,7 +518,7 @@ function ColorsEditor({ tariff, onChange }: { tariff: Tariff; onChange: (tariff:
 
 type Proposal = "idle" | "loading" | "none" | "not_connected" | "failed";
 
-function ProposeButton({ onChange }: { onChange: (tariff: Tariff) => void }) {
+export function ProposeButton({ onChange }: { onChange: (tariff: Tariff) => void }) {
   const { t } = useI18n();
   const [state, setState] = useState<Proposal>("idle");
   const propose = async () => {
@@ -543,7 +547,7 @@ function ProposeButton({ onChange }: { onChange: (tariff: Tariff) => void }) {
 
 export default function TariffEditor({ tariff, onChange }: { tariff: Tariff | null; onChange: (tariff: Tariff | null) => void }) {
   const { t } = useI18n();
-  const { perKwh, symbol } = useCurrency();
+  const { perKwh } = useCurrency();
 
   if (tariff === null) {
     return (
@@ -571,18 +575,7 @@ export default function TariffEditor({ tariff, onChange }: { tariff: Tariff | nu
 
   // Unité des prix lus dans HA : visible pour le prix dynamique et les prix fixes lus dans HA,
   // avancée pour la revente seule.
-  const unitSelect = (
-    <label>
-        {t("tariff.unit")}{" "}
-        <select value={tariff.price_factor} onChange={(event) => onChange({ ...tariff, price_factor: Number(event.target.value) })}>
-          {PRICE_UNITS.map(({ factor, unit }) => (
-            <option key={factor} value={factor}>
-              {t(`tariff.units.${unit}`, { symbol })}
-            </option>
-          ))}
-        </select>
-      </label>
-  );
+  const unitSelect = <PriceUnit tariff={tariff} onChange={onChange} />;
 
   return (
     <div>
@@ -591,15 +584,7 @@ export default function TariffEditor({ tariff, onChange }: { tariff: Tariff | nu
         <select
           value={tariff.kind}
           onChange={(event) => {
-            const kind = event.target.value as TariffKind;
-            onChange({
-              ...TARIFF_TEMPLATES[kind],
-              export_eur_kwh: tariff.export_eur_kwh,
-              export_entity: tariff.export_entity,
-              subscription_eur_month: tariff.subscription_eur_month,
-              contract_kva: tariff.contract_kva,
-              holidays: tariff.holidays,
-            });
+            onChange(withKind(tariff, event.target.value as TariffKind));
           }}
         >
           {TARIFF_KINDS.map((kind) => (

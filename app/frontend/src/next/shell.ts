@@ -5,7 +5,7 @@ import { createContext, useContext } from "react";
 
 import type { DayView } from "../plan/types";
 import type { LastRun } from "../plan/PlanActions";
-import type { StatusLevel } from "../nav/status";
+import type { StatusRead } from "../nav/status";
 import type { AlertItem } from "./alerts";
 import type { DeviceSummary, Read } from "./data";
 
@@ -18,7 +18,7 @@ export interface Shell {
   devices: Read<DeviceSummary[]>;
   alerts: AlertItem[];
   last: LastRun | null; // dernier calcul, dernier relevé
-  status: StatusLevel | null;
+  status: StatusRead | null;
   readOnly: boolean; // version d'essai (WATTSLOT_READ_ONLY)
 }
 

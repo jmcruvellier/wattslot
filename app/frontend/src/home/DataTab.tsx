@@ -10,7 +10,9 @@ import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, homeMidnight, nextDay, zoned } from "../i18n/homeTime";
 import { formatNumber, type Language } from "../i18n/translate";
 import { time as clockTime } from "../plan/format";
+import { settingsChanged } from "../settings/changed";
 import Button from "../ui/Button";
+import { useCards } from "../ui/cards";
 import Icon from "../ui/Icon";
 import Sheet from "../ui/Sheet";
 import SettingRow, { SettingList } from "../ui/SettingRow";
@@ -152,7 +154,10 @@ export default function DataTab({ data }: { data: HomeData }) {
     };
   }, [attempt]);
 
-  const reload = () => setAttempt((count) => count + 1);
+  const reload = () => {
+    setAttempt((count) => count + 1);
+    settingsChanged();
+  };
 
   if (load.status === "loading") return <StateMessage kind="loading" title={t("quality.loading")} />;
   if (load.status === "error") {
@@ -286,8 +291,32 @@ function CorrectionRows({
   describe: (correction: Correction) => string;
   onOpen: (group: Group) => void;
 }) {
-  const { language } = useI18n();
+  const { language, t } = useI18n();
   const { shown, toggle } = useShowMore(list);
+  const cards = useCards();
+  if (cards) {
+    return (
+      <ul className="corrections">
+        {list.map((group) => {
+          const { main } = group;
+          return (
+          <li key={main.id}>
+            <button type="button" onClick={() => onOpen(group)}>
+              <b>{name(main.entity_id)}</b>
+              <small>{periodText(language, main.period, main.start)}</small>
+              <span>
+                <s>{main.original_kwh === null ? "—" : kwh(language, main.original_kwh)}</s>
+                <Icon name="chevron-right" size={14} />
+                <strong>{main.corrected_kwh === null ? t("quality.discarded") : kwh(language, main.corrected_kwh)}</strong>
+              </span>
+              <em>{t(main.automatic ? "quality.automatic" : "quality.manual")}</em>
+            </button>
+          </li>
+          );
+        })}
+      </ul>
+    );
+  }
   return (
     <SettingList>
       {shown.map((group) => (

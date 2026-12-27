@@ -26,8 +26,8 @@ const HOME_KB = 16;
 // Compiler, zustand 5) ; environ 20 % de marge. Chargé seulement à l'ouverture du graphe.
 const HOME_GRAPH_KB = 96;
 // Nouveau design (« Synthèse ») : 33,3 Ko à son arrivée, environ 25 % de marge. Chargé seulement
-// quand il est choisi.
-const NEXT_KB = 42;
+// quand il est choisi. 42,3 Ko avec les Réglages refaits (contrat en trois sous-vues, cinq groupes).
+const NEXT_KB = 45;
 // Police Manrope, caractères latins (lot 6b.1) : chargée à part, en parallèle du fichier
 // principal ; les autres alphabets ne sont téléchargés que s'ils servent (unicode-range).
 const FONT_KB = 32;

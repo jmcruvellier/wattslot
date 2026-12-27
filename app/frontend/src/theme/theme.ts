@@ -5,6 +5,8 @@
 
 import { useCallback, useState } from "react";
 
+import { settingsChanged } from "../settings/changed";
+
 export const THEMES = ["auto", "ivory", "graphite", "ocean", "meadow", "dusk"] as const;
 export type Theme = (typeof THEMES)[number];
 
@@ -42,6 +44,7 @@ export function useTheme(): [Theme, (theme: Theme) => void] {
     storeTheme(next);
     applyTheme(next);
     setThemeState(next);
+    settingsChanged();
   }, []);
   return [theme, setTheme];
 }

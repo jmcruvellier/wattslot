@@ -11,7 +11,7 @@ import { reveal } from "../common/reveal";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Configuration } from "../home/configuration";
 import type { HomeModel } from "../home/types";
-import { useStatusLevel } from "../nav/status";
+import { useStatus } from "../nav/status";
 import { UpdateContext, useUpdate } from "../nav/updates";
 import { useLastRun } from "../plan/PlanActions";
 import StartScreen, { type Setup } from "../start/StartScreen";
@@ -75,7 +75,7 @@ export default function NextApp() {
   const health = useApi<Health>("api/health", 60_000).data;
   const setup = useApi<Setup>("api/setup", 60_000);
   const update = useUpdate(health?.version ?? null);
-  const status = useStatusLevel();
+  const status = useStatus();
   const last = useLastRun();
   const { today, ...view } = useTodayView();
   const stale = view.data !== undefined && view.error !== null; // vue gardée d'une lecture d'avant
@@ -131,7 +131,7 @@ export default function NextApp() {
     last,
     status,
     readOnly: health?.read_only ?? false,
-    alerts: alertsOf({ view: view.data, stale, devices: devices.data, status, update, steps, language, t }),
+    alerts: alertsOf({ view: view.data, stale, devices: devices.data, status: status?.level ?? null, update, steps, language, t }),
   };
   const section = SECTION[route.view];
   const starting = setup.data?.ready === false && section !== "settings" && section !== "devices";

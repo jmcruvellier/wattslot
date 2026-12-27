@@ -9,10 +9,12 @@ import DeviceSheet from "../home/DeviceSheet";
 import { buildDraft, loadHome, type DraftDevice, type LoadResult } from "../home/draft";
 import HomeEditor from "../home/HomeEditor";
 import { AddSheet, HomeSheet } from "../home/HomeScreen";
+import SettingsSheet from "../home/SettingsSheet";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeData, useHouse, type House } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel } from "./panel";
+import TariffForm, { type TariffTab } from "./TariffForm";
 import { Btn, Inline, Message, Plain } from "./ui";
 
 const SupplySheet = lazy(() => import("../home/SupplySheet"));
@@ -84,8 +86,40 @@ export function DeviceEditor({ device: key }: { device: string }) {
   );
 }
 
-/** Contrat, priorité, panneaux ou batteries. */
-export function EssentialEditor({ kind }: { kind: "tariff" | "objective" | "solar" | "battery" }) {
+/** Contrat : ses trois sous-vues modifient la même copie, enregistrée d'un coup. */
+export function TariffPage() {
+  const { t } = useI18n();
+  const house = useHouse();
+  const [version, setVersion] = useState(0);
+  const [tab, setTab] = useState<TariffTab>("price"); // gardé après un enregistrement
+  const data = homeData(house);
+  if (!data) return <Message title={t("next.loading")} />;
+  return (
+    <>
+      <Saved shown={version > 0} />
+      <Inline key={version}>
+        <SettingsSheet
+          key={JSON.stringify(data.configuration)}
+          title={t("tariff.title")}
+          configuration={data.configuration}
+          names={namesOf(house)}
+          onClose={() => undefined}
+          onSaved={() => {
+            setVersion((count) => count + 1);
+            house.reload();
+          }}
+        >
+          {(draft, change) => (
+            <TariffForm tab={tab} onTab={setTab} tariff={draft.tariff ?? null} onChange={(tariff) => change({ ...draft, tariff })} />
+          )}
+        </SettingsSheet>
+      </Inline>
+    </>
+  );
+}
+
+/** Priorité, panneaux ou batteries. */
+export function EssentialEditor({ kind }: { kind: "objective" | "solar" | "battery" }) {
   const { t } = useI18n();
   const house = useHouse();
   const [version, setVersion] = useState(0);
@@ -187,7 +221,8 @@ export function AddEditor() {
     );
   }
   return (
-    <>
+    <div className="nx-columns">
+      <section>
       <Saved shown={version > 0} />
       <header className="nx-section-head">
         <h3>{t("home_summary.proposed")}</h3>
@@ -221,10 +256,13 @@ export function AddEditor() {
           ))}
         </ul>
       )}
-      <Inline key={version}>
-        <AddSheet found={found} draft={draft} onClose={() => go({ view: "devices", device: null, tab: null })} onSaved={saved} />
-      </Inline>
-    </>
+      </section>
+      <section>
+        <Inline key={version}>
+          <AddSheet found={found} draft={draft} onClose={() => go({ view: "devices", device: null, tab: null })} onSaved={saved} />
+        </Inline>
+      </section>
+    </div>
   );
 }
 

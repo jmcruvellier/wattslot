@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { ApiError, putJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import Button from "../ui/Button";
+import { useCards } from "../ui/cards";
 import Sheet from "../ui/Sheet";
 import type { Configuration, ConfigurationIssue } from "./configuration";
 
@@ -29,6 +30,7 @@ export default function SettingsSheet({
   children: (draft: Configuration, change: (next: Configuration) => void) => ReactNode;
 }) {
   const { t } = useI18n();
+  const cards = useCards();
   const [draft, setDraft] = useState(configuration);
   const [save, setSave] = useState<SaveState>({ status: "idle" });
 
@@ -56,6 +58,11 @@ export default function SettingsSheet({
       <div className="home-sheet-actions">
         {save.status === "failed" && <p role="alert">{t("configuration.save_failed")}</p>}
         {save.status === "invalid" && <ConfigurationIssues issues={save.issues} names={names} />}
+        {cards && save.status === "idle" && JSON.stringify(draft) !== JSON.stringify(configuration) && (
+          <p className="home-sheet-unsaved" role="status">
+            {t("configuration.unsaved")}
+          </p>
+        )}
         <Button variant="primary" onClick={() => void onSave()} disabled={save.status === "saving"}>
           {t("configuration.save")}
         </Button>

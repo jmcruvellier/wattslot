@@ -56,7 +56,7 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
   // Le plus récent des deux : un calcul relit aussi les mesures.
   const [computed, read] = [last?.computed_at ?? null, last?.actual_updated_at ?? null];
   const latest = [computed, read].filter((item): item is string => item !== null).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
-  const problem = status === "blocking" || status === "degraded";
+  const problem = status?.level === "blocking" || status?.level === "degraded";
   const text = running
     ? t("next.sync.running")
     : latest

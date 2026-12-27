@@ -1186,7 +1186,8 @@
       "ProductionBehavior": "Productie van de panelen, gevolgd om haar te voorspellen.",
       "GridBehavior": "Afname van het net en overschot naar het net."
     },
-    "planned_hint": "Vink uit om het apparaat te volgen zonder dat het plan het inplant."
+    "planned_hint": "Vink uit om het apparaat te volgen zonder dat het plan het inplant.",
+    "unsaved": "Niet-opgeslagen wijzigingen"
   },
   "templates": {
     "error": "De sjablonen kunnen niet worden gelezen.",
@@ -1748,7 +1749,11 @@
     "apply": "De import toepassen",
     "applied": "Import toegepast: het huis en de instellingen zijn vervangen.",
     "unreadable": "Dit bestand is geen leesbare JSON.",
-    "failed": "De import is mislukt."
+    "failed": "De import is mislukt.",
+    "export_title": "Exporteren",
+    "export_help": "Uw huis en de instellingen in één bestand, om te bewaren of te delen. In WattSlot verandert niets.",
+    "import_title": "Importeren",
+    "import_help": "Vervangt het huidige huis en de instellingen. Het bestand wordt eerst gecontroleerd: er verandert niets voordat u de import toepast."
   },
   "advanced": {
     "title": "Geavanceerde instellingen",
@@ -2559,18 +2564,6 @@
     "set": {
       "search": "Zoek een instelling",
       "nothing": "Geen passende instelling.",
-      "families": {
-        "electricity": "Uw elektriciteit",
-        "devices": "Uw apparaten",
-        "daily": "Dagelijks",
-        "app": "De toepassing"
-      },
-      "short": {
-        "electricity": "Elektriciteit",
-        "devices": "Apparaten",
-        "daily": "Dagelijks",
-        "app": "App"
-      },
       "pages": {
         "tariff": "Contract",
         "objective": "Prioriteit",
@@ -2637,9 +2630,7 @@
       "with_none": "Zonder panelen of batterij",
       "single_phase": "Eenfasig",
       "three_phase": "Driefasig",
-      "rules_help": "Tijden, frequentie, duur",
       "add_help": "Vanuit Home Assistant of met de hand",
-      "data_help": "Metingen en correcties",
       "backup_help": "Exporteren of importeren",
       "tools_help": "Sjablonen, graaf, bibliotheek",
       "help_help": "Feedback, steun, woordenlijst",
@@ -2647,11 +2638,28 @@
       "add_solar_help": "Geen panelen opgegeven",
       "add_battery": "Batterij toevoegen",
       "add_battery_help": "Geen batterij opgegeven",
-      "placed": "Op het beste moment geplaatst",
       "ask": "Stel een vraag",
       "templates": "Sjablonen",
       "graph": "Graaf",
-      "library": "Bibliotheek"
+      "library": "Bibliotheek",
+      "families": {
+        "electricity": "Elektriciteit",
+        "installation": "Installatie",
+        "preferences": "Voorkeuren",
+        "system": "Systeem",
+        "other": "Overig"
+      },
+      "rules_count": "Planbaar: {placed} · gevolgd: {followed}",
+      "tariff": {
+        "price": "Tarief",
+        "hours": "Tijdvakken",
+        "other": "Overig",
+        "source": "Lezen uit Home Assistant",
+        "prices": "Prijzen",
+        "edit_price": "{price}: deze prijs wijzigen in Tarief",
+        "subscription": "Abonnement en vermogen",
+        "resale": "Verkoop van het overschot"
+      }
     },
     "unmeasured": "Niet gemeten",
     "no_weather": "Weer niet beschikbaar",

@@ -49,13 +49,14 @@ export default function DiagnosticScreen({ onNavigate, children }: {
         onCheck={() => void checkAgain()}
       />
       {children && (
-        <>
+        <section className="diagnostic-application">
           <h3 className="home-summary-heading">{t("diagnostic.application")}</h3>
           <SettingList>{children}</SettingList>
-        </>
+        </section>
       )}
       <ResourcesSection />
       <ReportSection />
+      <section className="diagnostic-more">
       <h3 className="home-summary-heading">{t("nav.more")}</h3>
       <SettingList>
         <details className="ui-setting-row settings-details diagnostic-technical">
@@ -69,6 +70,7 @@ export default function DiagnosticScreen({ onNavigate, children }: {
           <TechnicalDetail />
         </details>
       </SettingList>
+      </section>
     </section>
   );
 }

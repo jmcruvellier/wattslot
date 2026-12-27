@@ -1186,7 +1186,8 @@
       "ProductionBehavior": "Panel production, tracked to forecast it.",
       "GridBehavior": "Buying from the grid and surplus sent to the grid."
     },
-    "planned_hint": "Uncheck to track the device without the plan placing it."
+    "planned_hint": "Uncheck to track the device without the plan placing it.",
+    "unsaved": "Unsaved changes"
   },
   "templates": {
     "error": "Unable to read the templates.",
@@ -1748,7 +1749,11 @@
     "apply": "Apply the import",
     "applied": "Import applied: the home and its settings have been replaced.",
     "unreadable": "This file is not readable JSON.",
-    "failed": "The import failed."
+    "failed": "The import failed.",
+    "export_title": "Export",
+    "export_help": "Your home and its settings in one file, to keep or share. Nothing changes in WattSlot.",
+    "import_title": "Import",
+    "import_help": "Replaces your current home and settings. The file is checked first: nothing changes before you apply the import."
   },
   "advanced": {
     "title": "Advanced settings",
@@ -2559,18 +2564,6 @@
     "set": {
       "search": "Search for a setting",
       "nothing": "No matching setting.",
-      "families": {
-        "electricity": "Your electricity",
-        "devices": "Your devices",
-        "daily": "Day to day",
-        "app": "The application"
-      },
-      "short": {
-        "electricity": "Electricity",
-        "devices": "Devices",
-        "daily": "Daily",
-        "app": "App"
-      },
       "pages": {
         "tariff": "Contract",
         "objective": "Priority",
@@ -2637,9 +2630,7 @@
       "with_none": "No panels, no battery",
       "single_phase": "Single-phase",
       "three_phase": "Three-phase",
-      "rules_help": "Times, frequency, length",
       "add_help": "From Home Assistant or by hand",
-      "data_help": "Measurements and corrections",
       "backup_help": "Export or import",
       "tools_help": "Templates, graph, library",
       "help_help": "Feedback, support, glossary",
@@ -2647,11 +2638,28 @@
       "add_solar_help": "No panels declared",
       "add_battery": "Add a battery",
       "add_battery_help": "No battery declared",
-      "placed": "Placed at the best time",
       "ask": "Ask a question",
       "templates": "Templates",
       "graph": "Graph",
-      "library": "Library"
+      "library": "Library",
+      "families": {
+        "electricity": "Electricity",
+        "installation": "Installation",
+        "preferences": "Preferences",
+        "system": "System",
+        "other": "Other"
+      },
+      "rules_count": "Schedulable: {placed} · monitored: {followed}",
+      "tariff": {
+        "price": "Rate",
+        "hours": "Time slots",
+        "other": "Other",
+        "source": "Read from Home Assistant",
+        "prices": "Prices",
+        "edit_price": "{price}: change this price in Rate",
+        "subscription": "Subscription and power",
+        "resale": "Selling the surplus"
+      }
     },
     "unmeasured": "Not measured",
     "no_weather": "Weather not available",

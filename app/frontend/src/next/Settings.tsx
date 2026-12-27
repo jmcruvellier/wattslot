@@ -1,24 +1,28 @@
 // Réglages : la liste par familles à gauche, la page choisie à droite. Chaque page reprend
 // l'éditeur de l'ancien design, donc tous ses réglages et ses enregistrements.
 
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 
 import { HomeAssistantStatus, UpdateBanner, UpdateNotice, type Health } from "../App";
 import { checkTitle, useMcpCheck } from "../assistant/mcp";
 import Glossary from "../common/Glossary";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { LANGUAGE_NAMES } from "../i18n/translate";
+import { formatNumber, LANGUAGE_NAMES } from "../i18n/translate";
 import { tariffText } from "../home/summaryText";
+import type { Problem } from "../diagnostic/ProblemsSection";
 import { useUpdateState } from "../nav/updates";
+import { time as clockTime } from "../plan/format";
+import { SETTINGS_EVENT } from "../settings/changed";
 import type { NotificationSettings } from "../settings/NotificationSettings";
 import type { PlanningSettings } from "../settings/SettingsScreen";
 import StartScreen from "../start/StartScreen";
 import { readTheme } from "../theme/theme";
+import { CardsContext } from "../ui/cards";
 import { useApi } from "./data";
-import { AddEditor, DataEditor, EssentialEditor, ImportRules, SupplyEditor } from "./editors";
+import { AddEditor, DataEditor, EssentialEditor, ImportRules, SupplyEditor, TariffPage } from "./editors";
 import { groups, kindOf, useHouse } from "./home";
-import { DeviceGlyph, Glyph } from "./icons";
+import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
 import { usePanel } from "./panel";
 import type { SettingsPage } from "./routes";
 import { useShell } from "./shell";
@@ -34,14 +38,37 @@ const LibraryScreen = lazy(() => import("../library/LibraryScreen"));
 const SettingsScreen = lazy(() => import("../settings/SettingsScreen"));
 const TemplateSection = lazy(() => import("../home/TemplateSection"));
 
+// Deux colonnes de même longueur sur ordinateur (next.css) : la première prend Électricité,
+// Préférences et Autres, la seconde Installation et Système.
 const FAMILIES: { key: string; pages: SettingsPage[] }[] = [
   { key: "electricity", pages: ["tariff", "objective", "supply"] },
-  { key: "devices", pages: ["home", "rules", "add"] },
-  { key: "daily", pages: ["notifications", "assistant", "display"] },
-  { key: "app", pages: ["status", "data", "calculation", "connection", "backup", "tools", "help"] },
+  { key: "installation", pages: ["home", "rules", "add"] },
+  { key: "preferences", pages: ["notifications", "assistant", "display"] },
+  { key: "system", pages: ["status", "data", "calculation", "connection", "backup"] },
+  { key: "other", pages: ["tools", "help"] },
 ];
 // Pages ouvertes depuis « Votre maison », sans ligne à elles dans la liste.
 const PARENT: Partial<Record<SettingsPage, SettingsPage>> = { solar: "home", battery: "home" };
+const ICONS: Record<SettingsPage, GlyphName> = {
+  tariff: "coins",
+  objective: "target",
+  supply: "grid",
+  home: "house",
+  solar: "solar",
+  battery: "battery",
+  rules: "sliders",
+  add: "plus",
+  notifications: "bell",
+  assistant: "assistant",
+  display: "screen",
+  status: "pulse",
+  data: "database",
+  calculation: "clock",
+  connection: "link",
+  backup: "save",
+  tools: "wrench",
+  help: "info",
+};
 
 const KINDS = ["recommendation", "week", "device_now", "plan_gap", "battery_full", "forecast_drop", "full_charge", "resources"] as const;
 
@@ -57,26 +84,42 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 function useSummaries(health: Health | undefined): Partial<Record<SettingsPage, string>> {
   const { language, t } = useI18n();
   const { code: currency } = useCurrency();
+  const [, refresh] = useState(0);
   const house = useHouse();
   const { status } = useShell();
   const update = useUpdateState();
   const [check] = useMcpCheck();
-  const notifications = useApi<NotificationSettings>("api/settings/notifications", 0).data;
-  const planning = useApi<PlanningSettings>("api/settings/planning", 0).data;
+  const { data: notifications, reload: readNotifications } = useApi<NotificationSettings>("api/settings/notifications", 0);
+  const { data: planning, reload: readPlanning } = useApi<PlanningSettings>("api/settings/planning", 0);
+  const { data: quality, reload: readQuality } = useApi<{ last_run_at: string | null }>("api/quality/status", 0);
+  // Un réglage enregistré à droite se lit aussitôt à gauche.
+  useEffect(() => {
+    const read = () => {
+      refresh((count) => count + 1); // thème : lu sur l'appareil
+      readNotifications();
+      readPlanning();
+      readQuality();
+    };
+    window.addEventListener(SETTINGS_EVENT, read);
+    return () => window.removeEventListener(SETTINGS_EVENT, read);
+  }, [readNotifications, readPlanning, readQuality]);
   const active = notifications ? KINDS.filter((kind) => notifications[kind]?.enabled).length : null;
   const connection = health?.connections.home_assistant.state;
   const configuration = house.configuration;
   const found: Partial<Record<SettingsPage, string>> = {
     home: house.ready ? t(house.solar ? (house.battery ? "next.set.with_both" : "next.set.with_solar") : house.battery ? "next.set.with_battery" : "next.set.with_none") : undefined,
-    rules: t("next.set.rules_help"),
     add: t("next.set.add_help"),
     assistant: t(checkTitle(check)),
     display: `${LANGUAGE_NAMES[language]}, ${t(`settings.appearance.themes.${readTheme()}.name`)}`,
-    data: t("next.set.data_help"),
+    data: quality ? (quality.last_run_at ? t("quality.summary.checked", { time: clockTime(quality.last_run_at, language) }) : t("quality.summary.not_checked")) : undefined,
     backup: t("next.set.backup_help"),
     tools: t("next.set.tools_help"),
     help: t("next.set.help_help"),
   };
+  if (house.ready) {
+    const { placed, followed } = groups(house);
+    found.rules = t("next.set.rules_count", { placed: placed.length, followed: followed.length });
+  }
   if (configuration) {
     const preset = configuration.objective?.preset;
     found.tariff = tariffText(configuration.tariff, t, language, currency);
@@ -85,9 +128,15 @@ function useSummaries(health: Health | undefined): Partial<Record<SettingsPage, 
   }
   if (active !== null) found.notifications = active === 0 ? t("settings_home.notifications_none") : t(active === 1 ? "settings_home.notifications_count_one" : "settings_home.notifications_count_other", { count: active });
   if (planning) found.calculation = planning.scheduler_enabled ? t("settings_home.scheduler_on", { minute: planning.run_minute }) : t("settings_home.scheduler_off");
-  if (status) found.status = update.status === "available" ? t("updates.row", { version: update.latest.version }) : t(`nav.status_${status}`);
+  if (status) found.status = update.status === "available" ? t("updates.row", { version: update.latest.version }) : problemsText(status.problems, t);
   if (connection) found.connection = capital(t(`connection.${connection}`));
   return found;
+}
+
+/** Autant de points que la fiche État, « à surveiller » compris. */
+function problemsText(problems: Problem[], t: (key: string, params?: Record<string, string | number>) => string): string {
+  if (problems.length === 0) return t("nav.status_ok");
+  return t(problems.length === 1 ? "problems.count_one" : "problems.count_other", { count: problems.length });
 }
 
 export function SettingsScreenNext({ page, health, returned }: { page: SettingsPage | null; health: Health | undefined; returned: string | null }) {
@@ -97,7 +146,8 @@ export function SettingsScreenNext({ page, health, returned }: { page: SettingsP
   const [query, setQuery] = useState("");
   const shown: SettingsPage = page ?? "tariff";
   const current = PARENT[shown] ?? shown;
-  const [family, setFamily] = useState(() => FAMILIES.find((item) => item.pages.includes(current))?.key ?? FAMILIES[0].key);
+  const { status } = useShell();
+  const worst = status && status.problems.length > 0 ? (status.level === "ok" ? "watch" : status.level) : undefined;
   const wanted = plainText(query.trim());
   const matches = (item: SettingsPage) =>
     wanted === "" || plainText([t(`next.set.pages.${item}`), summaries[item] ?? "", t(`next.set.words.${item}`)].join(" ")).includes(wanted);
@@ -106,26 +156,24 @@ export function SettingsScreenNext({ page, health, returned }: { page: SettingsP
     <Split
       name="settings"
       detail={page !== null}
-      onBack={() => go({ view: "settings", page: PARENT[shown] ?? null })}
+      onBack={() => go({ view: "settings", page: null })}
       left={
-        <div className="nx-settings" data-search={wanted !== ""}>
+        <div className="nx-settings">
           <h1>{t("next.nav.settings")}</h1>
           <input className="nx-search" type="search" value={query} placeholder={t("next.set.search")} aria-label={t("next.set.search")} onChange={(event) => setQuery(event.target.value)} />
-          <div className="nx-phone-only nx-families">
-            <Tabs label={t("next.nav.settings")} value={family} onChange={setFamily} tabs={FAMILIES.map((item) => ({ key: item.key, label: t(`next.set.short.${item.key}`) }))} />
-          </div>
           {found.length === 0 && <Message title={t("next.set.nothing")} />}
-          <div className="nx-groups">
+          <div className="nx-groups" data-all={wanted === ""}>
             {found.map((item) => (
-              <section key={item.key} className="nx-group" data-on={item.key === family}>
+              <section key={item.key} className="nx-group" data-family={item.key}>
                 <h2>{t(`next.set.families.${item.key}`)}</h2>
                 {item.pages.map((entry) => (
                   <Plain key={entry} className="nx-setting" aria-current={entry === current} onClick={() => go({ view: "settings", page: entry })}>
+                    <Glyph name={ICONS[entry]} size={20} />
                     <span>
                       <b>{t(`next.set.pages.${entry}`)}</b>
-                      {summaries[entry] && <small>{summaries[entry]}</small>}
+                      {summaries[entry] && <small data-level={entry === "status" ? worst : undefined}>{summaries[entry]}</small>}
                     </span>
-                    <Glyph name="chevron-right" size={18} />
+                    <Glyph name="chevron-right" size={16} className="nx-phone-glyph" />
                   </Plain>
                 ))}
               </section>
@@ -134,15 +182,20 @@ export function SettingsScreenNext({ page, health, returned }: { page: SettingsP
         </div>
       }
       right={
-        <div className="nx-set-page" key={shown}>
-          <header className="nx-pane-head nx-pane-head-stacked">
-            <h2>{t(`next.set.pages.${shown}`)}</h2>
-            <small>{t(`next.set.intro.${shown}`)}</small>
-          </header>
-          <Suspense fallback={<Message title={t("next.loading")} />}>
-            <Page page={shown} health={health} returned={returned} />
-          </Suspense>
-        </div>
+        <CardsContext.Provider value={true}>
+          <div className="nx-set-page" data-page={current} key={current}>
+            <header className="nx-set-head">
+              <Glyph name={ICONS[current]} size={28} />
+              <div>
+                <h2>{t(`next.set.pages.${current}`)}</h2>
+                <small>{t(`next.set.intro.${current}`)}</small>
+              </div>
+            </header>
+            <Suspense fallback={<Message title={t("next.loading")} />}>
+              <Page page={shown} health={health} returned={returned} />
+            </Suspense>
+          </div>
+        </CardsContext.Provider>
       }
     />
   );
@@ -151,14 +204,15 @@ export function SettingsScreenNext({ page, health, returned }: { page: SettingsP
 function Page({ page, health, returned }: { page: SettingsPage; health: Health | undefined; returned: string | null }) {
   switch (page) {
     case "tariff":
+      return <TariffPage />;
     case "objective":
-    case "solar":
-    case "battery":
-      return <EssentialEditor kind={page} />;
+      return <EssentialEditor kind="objective" />;
     case "supply":
       return <SupplyEditor />;
     case "home":
-      return <HomePage />;
+    case "solar":
+    case "battery":
+      return <HomePage part={page === "home" ? null : page} />;
     case "rules":
       return <RulesPage />;
     case "add":
@@ -212,25 +266,62 @@ function LinkRow({ kind, name, help, onClick }: { kind?: string | null; name: st
   );
 }
 
-function HomePage() {
-  const { t } = useI18n();
+/** La maison : ce qu'elle a vraiment, et les réglages de la partie choisie dessous. */
+function HomePage({ part }: { part: "solar" | "battery" | null }) {
+  const { language, t } = useI18n();
   const house = useHouse();
   const { go } = usePanel();
   if (!house.ready) return <Message title={t("next.loading")} />;
+  // Une adresse gardée d'une ancienne maison n'ouvre pas l'éditeur de ce qu'elle n'a plus.
+  const asked = part && house[part] ? part : null;
+  const shown = asked ?? (house.solar ? "solar" : house.battery ? "battery" : null);
+  const number = (value: number) => formatNumber(language, value, 1);
+  const arrays = house.configuration?.devices.flatMap((item) => item.panels?.arrays ?? []) ?? [];
+  const batteries = house.devices.filter((item) => item.kind === "Battery");
+  const capacity = batteries.reduce((sum, item) => sum + (item.capacity_kwh ?? 0), 0);
+  const parts: { key: string; icon: GlyphName; name: string; value: string; page: SettingsPage }[] = [
+    house.solar
+      ? {
+          key: "solar",
+          icon: "solar",
+          name: t("next.set.pages.solar"),
+          value: arrays.length ? `${number(arrays.reduce((sum, item) => sum + item.kwp, 0))} kWc` : t("home_summary.panels.undescribed"),
+          page: "solar",
+        }
+      : { key: "add-solar", icon: "solar", name: t("next.set.add_solar"), value: t("next.set.add_solar_help"), page: "add" },
+    house.battery
+      ? {
+          key: "battery",
+          icon: "battery",
+          name: t("next.set.pages.battery"),
+          value: [batteries.length > 1 ? String(batteries.length) : "", capacity > 0 ? `${number(capacity)} kWh` : ""].filter(Boolean).join(" · ") || t("next.set.intro.battery"),
+          page: "battery",
+        }
+      : { key: "add-battery", icon: "battery", name: t("next.set.add_battery"), value: t("next.set.add_battery_help"), page: "add" },
+    {
+      key: "supply",
+      icon: "grid",
+      name: t("next.set.pages.supply"),
+      value: t(house.supply === "ThreePhaseSupply" ? "next.set.three_phase" : "next.set.single_phase"),
+      page: "supply",
+    },
+  ];
   return (
-    <ul className="nx-list">
-      {house.solar ? (
-        <LinkRow kind="SolarInstallation" name={t("next.set.pages.solar")} help={t("next.set.intro.solar")} onClick={() => go({ view: "settings", page: "solar" })} />
-      ) : (
-        <LinkRow kind="SolarInstallation" name={t("next.set.add_solar")} help={t("next.set.add_solar_help")} onClick={() => go({ view: "settings", page: "add" })} />
-      )}
-      {house.battery ? (
-        <LinkRow kind="Battery" name={t("next.set.pages.battery")} help={t("next.set.intro.battery")} onClick={() => go({ view: "settings", page: "battery" })} />
-      ) : (
-        <LinkRow kind="Battery" name={t("next.set.add_battery")} help={t("next.set.add_battery_help")} onClick={() => go({ view: "settings", page: "add" })} />
-      )}
-      <LinkRow kind="GridConnection" name={t("next.set.pages.supply")} help={t("next.set.intro.supply")} onClick={() => go({ view: "settings", page: "supply" })} />
-    </ul>
+    <>
+      <div className="nx-home-parts">
+        {parts.map((item) => (
+          <Plain key={item.key} aria-current={item.key === shown} onClick={() => go({ view: "settings", page: item.page })}>
+            <Glyph name={item.icon} size={26} />
+            <span>
+              <b>{item.name}</b>
+              <small>{item.value}</small>
+            </span>
+            {item.key !== shown && <Glyph name="chevron-right" size={16} />}
+          </Plain>
+        ))}
+      </div>
+      {shown && <EssentialEditor key={shown} kind={shown} />}
+    </>
   );
 }
 
@@ -239,19 +330,29 @@ function RulesPage() {
   const house = useHouse();
   const { go } = usePanel();
   const found = groups(house);
+  const parts = [
+    { key: "placed", title: t("next.placed_count", { count: found.placed.length }), devices: found.placed },
+    { key: "followed", title: t("next.followed_count", { count: found.followed.length }), devices: found.followed },
+    { key: "installation", title: t("next.installation"), devices: found.installation },
+  ].filter((part) => part.devices.length > 0);
   return (
     <>
-      <ul className="nx-list">
-        {[...found.placed, ...found.installation, ...found.followed].map((device) => (
-          <LinkRow
-            key={device.key}
-            kind={kindOf(house, device.key)}
-            name={device.name}
-            help={t(found.placed.includes(device) ? "next.set.placed" : found.installation.includes(device) ? "next.installation" : "next.followed")}
-            onClick={() => go({ view: "devices", device: device.key, tab: "settings" })}
-          />
-        ))}
-      </ul>
+      {parts.map((part) => (
+        <section key={part.key}>
+          <h3>{part.title}</h3>
+          <ul className="nx-list nx-list-wide">
+            {part.devices.map((device) => (
+              <LinkRow
+                key={device.key}
+                kind={kindOf(house, device.key)}
+                name={device.name}
+                help={t(`kind.${device.kind}`)}
+                onClick={() => go({ view: "devices", device: device.key, tab: "settings" })}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
       <ImportRules />
     </>
   );

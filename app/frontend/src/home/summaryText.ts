@@ -20,7 +20,7 @@ export const PLACED = new Set(["CycleBehavior", "EnergyByDeadlineBehavior", "Run
 const DIRECTIONS = ["north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west"] as const;
 const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
-const bandTime = (value: number, language: Language) => {
+export const bandTime = (value: number, language: Language) => {
   // « 22h » et « 22h30 » en français, « 24h » pour la fin d'une plage ; ailleurs « 22:00 »,
   // comme le reste de l'écran.
   if (language !== "fr") return clock(value, language);

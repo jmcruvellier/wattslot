@@ -26,8 +26,17 @@ export function statusLevel(problems: Problem[]): StatusLevel {
   return "ok";
 }
 
+export interface StatusRead {
+  level: StatusLevel;
+  problems: Problem[]; // tous, « à surveiller » compris : le menu en dit autant que la fiche
+}
+
 export function useStatusLevel(): StatusLevel | null {
-  const [level, setLevel] = useState<StatusLevel | null>(null);
+  return useStatus()?.level ?? null;
+}
+
+export function useStatus(): StatusRead | null {
+  const [found, setFound] = useState<StatusRead | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     // Lectures numérotées : en navigation rapide, une réponse ancienne arrivée après une plus
@@ -37,10 +46,10 @@ export function useStatusLevel(): StatusLevel | null {
       const mine = ++latest;
       return getJson<Problem[]>("api/diagnostic/problems", controller.signal)
         .then((problems) => {
-          if (mine === latest) setLevel(statusLevel(problems));
+          if (mine === latest) setFound({ level: statusLevel(problems), problems });
         })
         .catch(() => {
-          if (!controller.signal.aborted && mine === latest) setLevel(null);
+          if (!controller.signal.aborted && mine === latest) setFound(null);
         });
     };
     void read();
@@ -55,5 +64,5 @@ export function useStatusLevel(): StatusLevel | null {
       window.removeEventListener(STATUS_EVENT, now);
     };
   }, []);
-  return level;
+  return found;
 }

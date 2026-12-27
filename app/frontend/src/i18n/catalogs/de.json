@@ -1186,7 +1186,8 @@
       "ProductionBehavior": "Erzeugung der Module, beobachtet, um sie vorherzusagen.",
       "GridBehavior": "Bezug aus dem Netz und ins Netz eingespeister Überschuss."
     },
-    "planned_hint": "Entfernen Sie das Häkchen, um das Gerät zu beobachten, ohne dass der Plan es einplant."
+    "planned_hint": "Entfernen Sie das Häkchen, um das Gerät zu beobachten, ohne dass der Plan es einplant.",
+    "unsaved": "Nicht gespeicherte Änderungen"
   },
   "templates": {
     "error": "Die Vorlagen können nicht gelesen werden.",
@@ -1748,7 +1749,11 @@
     "apply": "Import anwenden",
     "applied": "Import angewendet: Das Zuhause und seine Einstellungen wurden ersetzt.",
     "unreadable": "Diese Datei ist kein lesbares JSON.",
-    "failed": "Der Import ist fehlgeschlagen."
+    "failed": "Der Import ist fehlgeschlagen.",
+    "export_title": "Exportieren",
+    "export_help": "Ihr Haus und seine Einstellungen in einer Datei, zum Aufbewahren oder Teilen. In WattSlot ändert sich nichts.",
+    "import_title": "Importieren",
+    "import_help": "Ersetzt das aktuelle Haus und die Einstellungen. Die Datei wird zuerst geprüft: Vor dem Anwenden ändert sich nichts."
   },
   "advanced": {
     "title": "Erweiterte Einstellungen",
@@ -2559,18 +2564,6 @@
     "set": {
       "search": "Einstellung suchen",
       "nothing": "Keine passende Einstellung.",
-      "families": {
-        "electricity": "Ihr Strom",
-        "devices": "Ihre Geräte",
-        "daily": "Im Alltag",
-        "app": "Die Anwendung"
-      },
-      "short": {
-        "electricity": "Strom",
-        "devices": "Geräte",
-        "daily": "Alltag",
-        "app": "App"
-      },
       "pages": {
         "tariff": "Vertrag",
         "objective": "Priorität",
@@ -2637,9 +2630,7 @@
       "with_none": "Ohne Module und Batterie",
       "single_phase": "Einphasig",
       "three_phase": "Dreiphasig",
-      "rules_help": "Zeiten, Häufigkeit, Dauer",
       "add_help": "Aus Home Assistant oder von Hand",
-      "data_help": "Messwerte und Korrekturen",
       "backup_help": "Exportieren oder importieren",
       "tools_help": "Vorlagen, Graph, Bibliothek",
       "help_help": "Rückmeldung, Unterstützung, Glossar",
@@ -2647,11 +2638,28 @@
       "add_solar_help": "Keine Module angegeben",
       "add_battery": "Batterie hinzufügen",
       "add_battery_help": "Keine Batterie angegeben",
-      "placed": "Zur besten Zeit eingeplant",
       "ask": "Frage stellen",
       "templates": "Vorlagen",
       "graph": "Graph",
-      "library": "Bibliothek"
+      "library": "Bibliothek",
+      "families": {
+        "electricity": "Strom",
+        "installation": "Anlage",
+        "preferences": "Persönlich",
+        "system": "System",
+        "other": "Weiteres"
+      },
+      "rules_count": "Steuerbar: {placed} · beobachtet: {followed}",
+      "tariff": {
+        "price": "Tarif",
+        "hours": "Zeitfenster",
+        "other": "Weiteres",
+        "source": "Aus Home Assistant lesen",
+        "prices": "Preise",
+        "edit_price": "{price}: diesen Preis unter Tarif ändern",
+        "subscription": "Grundpreis und Leistung",
+        "resale": "Verkauf des Überschusses"
+      }
     },
     "unmeasured": "Nicht gemessen",
     "no_weather": "Wetter nicht verfügbar",

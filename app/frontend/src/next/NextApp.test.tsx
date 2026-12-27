@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TARIFF_TEMPLATES } from "../home/configuration";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { TODAY, WEEK } from "../plan/testViews";
 import NextApp from "./NextApp";
@@ -291,6 +292,54 @@ describe("nouveau design", () => {
     await user.click(await screen.findByRole("button", { name: /Sauvegarde/ }));
     expect(window.location.hash).toBe("#/settings/backup");
     expect(screen.queryByRole("button", { name: /Notifications/ })).toBeNull();
+  });
+
+  it("Réglages : le menu compte les mêmes problèmes que la fiche État", async () => {
+    const watch = (entity: string) => ({ code: "sensor_unavailable", severity: "watch", params: { device: "Lave-linge", role: "PowerConsumed", entity }, target: "home", doc: null });
+    serve([WASHER, SOLAR, BATTERY], { "api/diagnostic/problems": [watch("sensor.a"), watch("sensor.b")] });
+    await open("#/settings/status");
+    const menu = await screen.findByRole("button", { name: /^État/ });
+    await waitFor(() => expect(menu).toHaveTextContent("2 problèmes à regarder"));
+    expect(menu).toHaveAttribute("aria-current", "true");
+    await waitFor(() => expect(document.querySelectorAll(".nx-set-page .problem")).toHaveLength(2));
+    expect(document.querySelector(".nx-set-page")).not.toHaveTextContent(/tout fonctionne/i);
+  });
+
+  const TARIFF = {
+    ...TARIFF_TEMPLATES.TimeOfUseTariff,
+    bands: [{ start_hour: 22, start_minute: 30, end_hour: 6, end_minute: 30, eur_kwh: 0.2, weekdays: [], months: [] }],
+  };
+  const withTariff = (tariff: unknown) => ({ "api/configuration": { version: 1, devices: [{ key: "washer", ...settings }], tariff, battery: null, objective: null } });
+
+  it("Contrat : les trois sous-vues modifient la même copie, enregistrée d'un coup", async () => {
+    serve([WASHER, SOLAR, BATTERY], withTariff(TARIFF));
+    await open("#/settings/tariff");
+    const user = userEvent.setup();
+    const price = await screen.findByRole("textbox", { name: /22h30/ });
+    await user.clear(price);
+    await user.type(price, "0.18");
+    await user.click(screen.getByRole("tab", { name: "Plages horaires" }));
+    await user.selectOptions(await screen.findByLabelText("De"), "23");
+    await user.click(screen.getByRole("tab", { name: "Autres" }));
+    const subscription = await screen.findByRole("textbox", { name: /Abonnement/ });
+    await user.clear(subscription);
+    await user.type(subscription, "15");
+    expect(screen.getByText("Modifications non enregistrées")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Enregistrer les réglages" }));
+    const puts = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PUT");
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    const sent = JSON.parse(String(puts()[0]![1]!.body)) as { tariff: typeof TARIFF & { subscription_eur_month: number } };
+    expect(sent.tariff.bands[0]).toMatchObject({ start_hour: 23, start_minute: 30, end_hour: 6, end_minute: 30, eur_kwh: 0.18 });
+    expect(sent.tariff.subscription_eur_month).toBe(15);
+  });
+
+  it("Contrat : pas de plages pour un prix unique, et le choix fait est marqué", async () => {
+    serve([WASHER, SOLAR, BATTERY], withTariff(TARIFF_TEMPLATES.SingleTariff));
+    await open("#/settings/tariff");
+    expect(await screen.findByRole("radio", { name: /Prix unique/ })).toBeChecked();
+    expect(screen.queryByRole("tab", { name: "Plages horaires" })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("radio", { name: /Heures creuses/ }));
+    expect(screen.getByRole("tab", { name: "Plages horaires" })).toBeInTheDocument();
   });
 
   it("Calculer et Rafraîchir restent à portée, et la version d'essai se dit", async () => {

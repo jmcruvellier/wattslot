@@ -1186,7 +1186,8 @@
       "ProductionBehavior": "Producción de los paneles, seguida para preverla.",
       "GridBehavior": "Compra a la red y excedente vertido a la red."
     },
-    "planned_hint": "Desmarque para seguir el aparato sin que el plan lo coloque."
+    "planned_hint": "Desmarque para seguir el aparato sin que el plan lo coloque.",
+    "unsaved": "Cambios sin guardar"
   },
   "templates": {
     "error": "No se pueden leer las plantillas.",
@@ -1748,7 +1749,11 @@
     "apply": "Aplicar la importación",
     "applied": "Importación aplicada: la casa y sus ajustes se han sustituido.",
     "unreadable": "Este archivo no es un JSON legible.",
-    "failed": "La importación ha fallado."
+    "failed": "La importación ha fallado.",
+    "export_title": "Exportar",
+    "export_help": "La casa y sus ajustes en un archivo, para guardar o compartir. Nada cambia en WattSlot.",
+    "import_title": "Importar",
+    "import_help": "Reemplaza la casa y los ajustes actuales. Primero se comprueba el archivo: nada cambia antes de aplicar la importación."
   },
   "advanced": {
     "title": "Ajustes avanzados",
@@ -2559,18 +2564,6 @@
     "set": {
       "search": "Buscar un ajuste",
       "nothing": "Ningún ajuste coincide.",
-      "families": {
-        "electricity": "Su electricidad",
-        "devices": "Sus aparatos",
-        "daily": "En el día a día",
-        "app": "La aplicación"
-      },
-      "short": {
-        "electricity": "Electricidad",
-        "devices": "Aparatos",
-        "daily": "Día a día",
-        "app": "Aplicación"
-      },
       "pages": {
         "tariff": "Contrato",
         "objective": "Prioridad",
@@ -2637,9 +2630,7 @@
       "with_none": "Sin paneles ni batería",
       "single_phase": "Monofásico",
       "three_phase": "Trifásico",
-      "rules_help": "Horarios, frecuencia, duración",
       "add_help": "Desde Home Assistant o a mano",
-      "data_help": "Mediciones y correcciones",
       "backup_help": "Exportar o importar",
       "tools_help": "Modelos, grafo, biblioteca",
       "help_help": "Opinión, apoyo, glosario",
@@ -2647,11 +2638,28 @@
       "add_solar_help": "Ningún panel declarado",
       "add_battery": "Añadir una batería",
       "add_battery_help": "Ninguna batería declarada",
-      "placed": "Colocado en el mejor momento",
       "ask": "Hacer una pregunta",
       "templates": "Modelos",
       "graph": "Grafo",
-      "library": "Biblioteca"
+      "library": "Biblioteca",
+      "families": {
+        "electricity": "Electricidad",
+        "installation": "Instalación",
+        "preferences": "Preferencias",
+        "system": "Sistema",
+        "other": "Otros"
+      },
+      "rules_count": "Programables: {placed} · seguidos: {followed}",
+      "tariff": {
+        "price": "Tarifa",
+        "hours": "Franjas horarias",
+        "other": "Otros",
+        "source": "Lectura en Home Assistant",
+        "prices": "Precios",
+        "edit_price": "{price}: cambiar este precio en Tarifa",
+        "subscription": "Abono y potencia",
+        "resale": "Venta del excedente"
+      }
     },
     "unmeasured": "Sin medir",
     "no_weather": "Tiempo no disponible",

@@ -80,6 +80,22 @@ const OWN = {
     </>
   ),
   down: <path d="m6 9 6 6 6-6" />,
+  screen: (
+    <>
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M12 17v4m-4 0h8" />
+    </>
+  ),
+  pulse: <path d="M2 12h5l3-8 4 16 3-8h5" />,
+  database: (
+    <>
+      <ellipse cx="12" cy="6" rx="8" ry="3" />
+      <path d="M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0" />
+    </>
+  ),
+  link: <path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1m2 4a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" />,
+  save: <path d="M12 3v11m-4-4 4 4 4-4M4 16v5h16v-5" />,
+  wrench: <path d="M20 7a5 5 0 0 1-7 6l-7 7-3-3 7-7a5 5 0 0 1 6-7l-3 3 1 3 3 1z" />,
 } satisfies Record<string, ReactNode>;
 
 export type Glyph = keyof typeof OWN | IconName;

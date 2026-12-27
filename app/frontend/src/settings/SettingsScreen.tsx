@@ -21,6 +21,7 @@ import { zoned } from "../i18n/homeTime";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Health } from "../App";
 import AppearanceSection from "./AppearanceSection";
+import { settingsChanged } from "./changed";
 import SettingsHome from "./SettingsHome";
 import NotificationSettingsSection, { type NotificationSettings } from "./NotificationSettings";
 import PublishedSensors from "./PublishedSensors";
@@ -268,6 +269,7 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
         });
       }
       setSave("saved");
+      settingsChanged();
     } catch (error) {
       setSave(error instanceof ApiError && error.status === 422 ? "invalid" : "failed");
     }
