@@ -1009,6 +1009,13 @@ class Aggregator:
         hours_from = self._hours_from()
         if hours_from is not None and HOUR in since:
             since[HOUR] = max(since[HOUR], hours_from)
+        # Les quarts d'heure non plus : l'écran annonçait le jour de la première reprise, bien après
+        # leur effacement (« depuis le 18 septembre » pour 35 jours gardés, 27/12/2026).
+        zone = self._raw.zone
+        days = load_retention(self._database).quarter_days
+        quarters_from = cutoff(days, datetime.now(zone).date(), zone)
+        if quarters_from is not None and QUARTER in since:
+            since[QUARTER] = max(since[QUARTER], quarters_from)
         imported = {row[0] for row in rows}
         return HistoryStatus(
             imported=len(imported & set(targets)),

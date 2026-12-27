@@ -347,7 +347,13 @@ def test_imports_home_assistant_statistics_before_the_raw_readings(tmp_path: Pat
     history = aggregator.status().history
     assert (history.imported, history.pending) == (3, [])
     assert history.without_statistics == [SOC.entity_id]
-    assert history.since == {QUARTER: at(-30), HOUR: at(-120)}
+    assert history.since[HOUR] == at(-120)
+    # Les quarts d'heure repris en octobre sont effacés depuis : « depuis » dit ce qui est gardé.
+    assert history.since[QUARTER] == cutoff(
+        Retention().quarter_days, today, ZoneInfo("Europe/Paris")
+    )
+    save_retention(aggregator._database, Retention(quarter_days=3660))
+    assert aggregator.status().history.since[QUARTER] == at(-30)
 
 
 def test_sensors_without_statistics_are_retried_every_day(tmp_path: Path) -> None:
