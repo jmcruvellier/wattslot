@@ -521,3 +521,28 @@ def test_a_meter_read_the_day_before_does_not_read_the_history(tmp_path: Path) -
     found: dict[str, Any] = actual_day(model, raw, DAY, at(13), reader=reader)
 
     assert sum(found["production_reelle_horaire"].values()) == pytest.approx(1.0)
+
+
+def test_the_last_level_of_an_archived_day_is_the_one_of_its_last_hour() -> None:
+    """À l'archivage, ``until`` est minuit du lendemain, dont l'heure est 0 : la batterie d'hier
+    gardait sa seule valeur de 0 h à 1 h, donnée pour celle de fin de journée (27/12/2026)."""
+    points = [(MIDNIGHT + timedelta(hours=h, minutes=30), 50.0 - h) for h in range(0, 23, 2)]
+    levels = soc_end_of_hour(points, MIDNIGHT + timedelta(days=1), PARIS)
+
+    assert sorted(levels) == list(range(24))
+    assert (levels[0], levels[1], levels[23]) == (50.0, 50.0, 28.0)
+    means = hourly_mean(points, MIDNIGHT + timedelta(days=1), PARIS)
+    assert (means[0], means[23]) == (50.0, 28.0)
+
+
+@pytest.mark.parametrize(("day", "hours"), [((2026, 3, 29), 23), ((2026, 10, 25), 25)])
+def test_a_day_of_clock_change_ends_with_its_last_level(
+    day: tuple[int, int, int], hours: int
+) -> None:
+    start = datetime(*day, tzinfo=PARIS)
+    end = datetime(day[0], day[1], day[2] + 1, tzinfo=PARIS)
+    instants = [start.astimezone(UTC) + timedelta(hours=h) for h in range(hours)]
+    levels = soc_end_of_hour([(t, float(i)) for i, t in enumerate(instants)], end, PARIS)
+
+    assert (min(levels), max(levels)) == (0, 23)
+    assert levels[23] == hours - 1

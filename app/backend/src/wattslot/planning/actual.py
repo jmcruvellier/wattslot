@@ -59,12 +59,28 @@ def _extended(points: Sequence[Observation], until: datetime | None) -> list[Obs
     return found
 
 
+def _within_day(
+    points: Sequence[Observation], until: datetime | None, zone: ZoneInfo
+) -> datetime | None:
+    """``until`` ramené au dernier instant de la journée des relevés. À l'archivage de la veille,
+    ``until`` est minuit du lendemain : son heure locale, 0, désignait la première heure du jour et
+    non la dernière. La batterie d'hier gardait une seule valeur, celle de 0 h à 1 h, présentée
+    comme son niveau de fin de journée (27/12/2026)."""
+    if until is None or not points:
+        return until
+    day = min(points, key=lambda o: o[0])[0].astimezone(zone).date()
+    if until.astimezone(zone).date() <= day:
+        return until
+    return datetime.combine(day + timedelta(days=1), time(), zone) - timedelta(seconds=1)
+
+
 def hourly_mean(
     points: Sequence[Observation], until: datetime | None, zone: ZoneInfo
 ) -> dict[int, float]:
-    """Moyenne des relevés par heure locale (non pondérée), le dernier prolongé à ``until``."""
+    """Moyenne des relevés d'un jour par heure locale (non pondérée), le dernier prolongé à
+    ``until``."""
     values: dict[int, list[float]] = defaultdict(list)
-    for moment, value in _extended(points, until):
+    for moment, value in _extended(points, _within_day(points, until, zone)):
         values[moment.astimezone(zone).hour].append(value)
     return {hour: sum(v) / len(v) for hour, v in values.items()}
 
@@ -81,10 +97,12 @@ def soc_at_midnight(before: Sequence[Observation], today: Sequence[Observation])
 def soc_end_of_hour(
     points: Sequence[Observation], until: datetime | None, zone: ZoneInfo
 ) -> dict[int, float]:
-    """SoC à la fin de chaque heure locale : dernier relevé connu, tenu d'une heure à l'autre."""
+    """SoC à la fin de chaque heure locale d'un jour : dernier relevé connu, tenu d'une heure à
+    l'autre."""
     if not points:
         return {}
     ordered = sorted(points, key=lambda o: o[0])
+    until = _within_day(ordered, until, zone)
     last_of_hour = {moment.astimezone(zone).hour: value for moment, value in ordered}
     first = ordered[0][0].astimezone(zone).hour
     last = until.astimezone(zone).hour if until is not None else max(last_of_hour)
