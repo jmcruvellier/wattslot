@@ -111,3 +111,47 @@ export function curve(points: LinePoint[], sx: (x: number) => number, sy: (y: nu
   }
   return paths;
 }
+
+/** Place d'une infobulle dans son cadre : à côté du point lu (du côté où elle tient), un peu
+ * au-dessus du pointeur. Trop large pour les deux côtés (téléphone) : en haut ou en bas, là où
+ * elle cache le moins de valeurs. */
+export function placeTip(
+  at: { x: number; y: number; lift: number; width: number; height: number; avoid: number[] },
+  own: { width: number; height: number },
+): { left: number; top: number } {
+  const GAP = 14;
+  const within = (value: number, most: number) => Math.max(0, Math.min(value, Math.max(0, most)));
+  const [right, left] = [at.x + GAP, at.x - GAP - own.width];
+  const above = at.y - at.lift - own.height;
+  const top = within(above >= 0 ? above : at.y + at.lift, at.height - own.height);
+  if (right + own.width <= at.width) return { left: right, top };
+  if (left >= 0) return { left, top };
+  const bottom = Math.max(0, at.height - own.height);
+  const hidden = (from: number) => at.avoid.filter((y) => y > from - 6 && y < from + own.height + 6).length;
+  const low = hidden(bottom) < hidden(0) || (hidden(bottom) === hidden(0) && at.y < at.height / 2);
+  return { left: within(at.x - own.width / 2, at.width - own.width), top: low ? bottom : 0 };
+}
+
+/** Contour de la plage habituelle, lissé comme la courbe mesurée et passant par chaque valeur. Là
+ * où les deux bords lissés se croiseraient, ils vont droit d'une valeur à l'autre. */
+export function envelope(band: { x: number; low: number; high: number }[], sx: (x: number) => number, sy: (y: number) => number): string {
+  const lows = band.map((item): [number, number] => [sx(item.x), sy(item.low)]);
+  const highs = band.map((item): [number, number] => [sx(item.x), sy(item.high)]);
+  const [low, high] = [tangents(lows), tangents(highs)];
+  const steps = band.slice(1).map((_, i) => {
+    const third = (lows[i + 1][0] - lows[i][0]) / 3;
+    const controls = (points: [number, number][], slope: number[]) => [points[i][1] + slope[i] * third, points[i + 1][1] - slope[i + 1] * third];
+    let [bottom, top] = [controls(lows, low), controls(highs, high)];
+    // À l'écran, le bord haut a la plus petite ordonnée.
+    if (top[0] > bottom[0] || top[1] > bottom[1]) {
+      const straight = ([[, y0], [, y1]]: [number, number][]) => [y0 + (y1 - y0) / 3, y1 - (y1 - y0) / 3];
+      [bottom, top] = [straight([lows[i], lows[i + 1]]), straight([highs[i], highs[i + 1]])];
+    }
+    return { x: [lows[i][0] + third, lows[i + 1][0] - third], bottom, top };
+  });
+  const n = (value: number) => value.toFixed(1);
+  const there = steps.map(({ x, top }, i) => `C${n(x[0])} ${n(top[0])} ${n(x[1])} ${n(top[1])} ${n(highs[i + 1][0])} ${n(highs[i + 1][1])}`);
+  const back = steps.map(({ x, bottom }, i) => `C${n(x[1])} ${n(bottom[1])} ${n(x[0])} ${n(bottom[0])} ${n(lows[i][0])} ${n(lows[i][1])}`).reverse();
+  const last = lows[lows.length - 1];
+  return `M${n(highs[0][0])} ${n(highs[0][1])}${there.join("")}L${n(last[0])} ${n(last[1])}${back.join("")}Z`;
+}

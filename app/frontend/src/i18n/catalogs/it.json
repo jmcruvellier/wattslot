@@ -2297,6 +2297,7 @@
     "not_started": "previsto alle {time}, non avviato",
     "late_since": "da avviare dalle {time}",
     "full_at": "carica alle {time}",
+    "before_midnight": "{cost} prima di mezzanotte",
     "highest_at": "massimo {percent}% alle {time}",
     "solar_production": "Produzione solare",
     "consumption": "Consumo",
@@ -2411,7 +2412,6 @@
       "reference_help": "lo stesso consumo, acquistato dalla rete alle stesse ore",
       "unpriced": "{count} h senza prezzo noto, escluse dal costo."
     },
-    "floors_help": "I piani sono in kWh. Ne tocchi uno.",
     "hours_missing": "{count} h senza misura, escluse da questi totali.",
     "autonomy_help": "Quota del consumo coperta da sole e batteria",
     "sent": "Immesso in rete",
@@ -2768,6 +2768,65 @@
     "battery_span": "dalle {start} alle {end}",
     "battery_span_planned": "dalle {start} alle {end}, previsto",
     "soc_midnight": "A inizio giornata",
-    "soc_end": "A fine giornata, previsto"
+    "soc_end": "A fine giornata, previsto",
+    "weather_forecast": "previsione, senza lettura",
+    "hour_hint": "Tocca un'ora per il dettaglio.",
+    "hour_detail": "Dettaglio dell'ora",
+    "no_hour": "Quest'ora non esiste: passaggio all'ora legale.",
+    "hour_whole": "Orari ed energia di ogni ciclo intero, non solo di quest'ora.",
+    "from_battery": "Dalla batteria",
+    "battery_at": "Batteria alle {time}",
+    "eve": "ieri",
+    "cycles_energy_one": "{count} ciclo: {energy}",
+    "cycles_energy_other": "{count} cicli: {energy}",
+    "outside_cycles": "fuori ciclo: {energy}",
+    "cost_by_hour": "Costo di ogni ora",
+    "day_cost_none": "Costo orario non disponibile: misura della rete o prezzo sconosciuti.",
+    "sold_below": "Vendita, sotto zero",
+    "bought_at": "Acquistata a {price}/kWh",
+    "price": "Prezzo",
+    "of_which_battery": "di cui carica della batteria",
+    "gap_column": "Scarto",
+    "point_one": "{count} pt",
+    "point_other": "{count} pt",
+    "confidence": "Fiducia nella previsione",
+    "confidence_help": "Prima della giornata: qualità dei dati del calcolo.",
+    "precision": "Precisione osservata",
+    "precision_day": "Prima previsione rispetto a {hours} h misurate.",
+    "precision_so_far": "Alle {time}, sulle {hours} h già misurate.",
+    "precision_how": "La grandezza peggiore dà il risultato. Energia: buona fino al 10 % di scarto, media fino al 20 %. Batteria: scarto medio del livello, buona fino a 5 punti, media fino a 12. Acquisti, immissioni, carica e scarica ne derivano: non sono contati due volte.",
+    "precision_close": "Nascondi il calcolo",
+    "recalibrated": "La batteria ha corretto da sola il suo livello di {points} punti verso le {time}: questo salto non è contato.",
+    "confidence_level": {
+      "good": "Alta",
+      "fair": "Media",
+      "poor": "Bassa"
+    },
+    "precision_level": {
+      "good": "Buona",
+      "fair": "Media",
+      "poor": "Bassa"
+    },
+    "precision_worst": {
+      "production": "Scarto principale, sole: {gap}.",
+      "consumption": "Scarto principale, consumo: {gap}.",
+      "battery": "Scarto principale, batteria: {gap} in media."
+    },
+    "precision_item": {
+      "production": "Produzione solare",
+      "consumption": "Consumo",
+      "battery": "Batteria, scarto medio"
+    },
+    "precision_none": {
+      "too_early": "Troppo presto: servono almeno 6 h misurate.",
+      "incomplete": "Misure troppo incomplete per concludere.",
+      "no_forecast": "La prima previsione di questo giorno non è conservata.",
+      "no_detail": "Disponibile domani: la prima previsione di oggi non è stata conservata ora per ora."
+    },
+    "trend": {
+      "good": "favorevole",
+      "bad": "sfavorevole",
+      "same": "neutro"
+    }
   }
 }

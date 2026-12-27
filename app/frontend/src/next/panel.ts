@@ -3,6 +3,7 @@
 
 import { createContext, useContext } from "react";
 
+import type { DayReport } from "./data";
 import type { NextRoute } from "./routes";
 
 export type Which = "sun" | "home" | "battery" | "grid";
@@ -12,6 +13,7 @@ export type Panel =
   | { kind: "run" } // demander un appareil, et les demandes en cours
   | { kind: "alerts" }
   | { kind: "start"; cycle: string; day: string } // autres départs d'un cycle
+  | { kind: "hour"; day: string; hour: number } // ce qui s'est passé dans une heure
   | { kind: "summary"; day: string }; // téléphone : bilan de la journée
 
 export interface PanelState {
@@ -31,3 +33,14 @@ export const PanelContext = createContext<PanelState>({
 });
 
 export const usePanel = (): PanelState => useContext(PanelContext);
+
+/** Détail d'une heure, ouvert d'un clic sur un graphique du jour. */
+export function useHourPick(report: DayReport | undefined) {
+  const { panel, open } = usePanel();
+  const day = report?.day ?? "";
+  const known = report?.hours.some((item) => item.consumption_kwh !== null || item.production_kwh !== null) ?? false;
+  return {
+    onPick: known ? (x: number) => open({ kind: "hour", day, hour: Math.min(23, Math.floor(x)) }) : undefined,
+    picked: panel?.kind === "hour" && panel.day === day ? panel.hour : null,
+  };
+}

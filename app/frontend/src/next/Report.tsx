@@ -3,86 +3,75 @@
 // Le bilan d'un jour est le même dans Planning › Journée. Les totaux viennent du serveur
 // (house_history) ; ce qui manque reste « — », et les heures sans mesure sont dites.
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
-import { clock, kwh, longDate, percent, wholeHour } from "../plan/format";
+import { clock, longDate, percent, wholeHour } from "../plan/format";
 import { QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
-import { shiftDay, useApi, useDay, useNowMinute, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
+import { shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
 import { GapKeys } from "./coverage";
 import { EnergyList } from "./EnergyList";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
-import { COLORS, coverageOf, floors, floorShares, gapsOf, STACK, sum, type Coverage } from "./model";
-import { usePanel } from "./panel";
-import { DayCurves, WeatherStrip } from "./Planning";
+import { COLORS, coverageOf, floors, floorShares, gapsOf, shareText, STACK, sum, trend, type Coverage } from "./model";
+import { useHourPick, usePanel } from "./panel";
+import { WeatherStrip } from "./Planning";
 import Plot from "./Plot";
 import type { Period } from "./routes";
 import { useShell } from "./shell";
+import { DayCurves } from "./Timeline";
 import { Btn, Facts, Message, PeriodNav, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
 
+/** La consommation par source, en maison à étages : chaque étage donne son énergie et sa part. */
 export function StackedHouse({ balance }: { balance: Balance }) {
   const { t } = useI18n();
-  const [chosen, setChosen] = useState<string | null>(null);
   const items = floors(balance, t);
   const total = balance.consumption_kwh;
   if (total === null || items.length === 0) return <Message title={t("next.no_measure_period")} />;
-  const sum = items.reduce((all, item) => all + item.value, 0);
-  const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((value) => sum / value <= 3) ?? 10000;
-  const ticks = Array.from({ length: Math.floor(sum / step) + 1 }, (_, i) => i * step);
+  const all = items.reduce((sum, item) => sum + item.value, 0);
   // Milieu de chaque étage et de chaque nom, en % depuis le haut : le fil relie les deux.
-  const { shares, level } = floorShares(items.map((item) => item.value));
-  const middle = (index: number) => (shares.slice(0, index).reduce((all, share) => all + share, 0) + shares[index] / 2) * 100;
+  const { shares } = floorShares(items.map((item) => item.value));
+  const middle = (index: number) => (shares.slice(0, index).reduce((sum, share) => sum + share, 0) + shares[index] / 2) * 100;
   return (
-    <div className="nx-stack">
+    <div className="nx-stack" style={{ "--floors": items.length } as CSSProperties}>
       <svg className="nx-roof" viewBox="0 0 320 44" preserveAspectRatio="none" aria-hidden="true">
         <path className="nx-chimney" d="M250 3h30v32h-30z" />
         <path d="M0 44 160 0l160 44z" />
       </svg>
       <strong className="nx-roof-total">{energyText(total)}</strong>
-      <div className="nx-stack-axis" aria-hidden="true">
-        {ticks.map((value) => (
-          <i key={value} style={{ bottom: `${level(value)}%` }}>
-            {kwh(value, step < 1 ? 1 : 0)}
-          </i>
-        ))}
-      </div>
-      <div className="nx-floors">
+      <div className="nx-floors" aria-hidden="true">
         {items.map((item, index) => (
-          <Plain
-            key={item.key}
-            style={{ flex: `${shares[index]} 0 0`, background: item.color }}
-            aria-pressed={chosen === item.key}
-            aria-label={`${item.label}, ${energyText(item.value)}, ${percent((item.value / sum) * 100)} %`}
-            onClick={() => setChosen(chosen === item.key ? null : item.key)}
-          />
+          <i key={item.key} style={{ flex: `${shares[index]} 0 0`, background: item.color }} />
         ))}
       </div>
       <svg className="nx-leaders" viewBox="0 0 30 100" preserveAspectRatio="none" aria-hidden="true">
-        {items.map((item, index) => {
-          const [y0, y1] = [middle(index), ((index + 0.5) / items.length) * 100];
-          return <path key={item.key} data-on={chosen === item.key} d={`M0 ${y0}H8L22 ${y1}H30`} />;
-        })}
-      </svg>
-      <div className="nx-floor-names">
-        {items.map((item) => (
-          <Plain key={item.key} data-on={chosen === item.key} onClick={() => setChosen(chosen === item.key ? null : item.key)}>
-            <span>{item.label}</span>
-            <b>{chosen === item.key ? `${percent((item.value / sum) * 100)} %` : energyText(item.value)}</b>
-          </Plain>
+        {items.map((item, index) => (
+          <path key={item.key} d={`M0 ${middle(index)}H8L22 ${((index + 0.5) / items.length) * 100}H30`} />
         ))}
-      </div>
+      </svg>
+      <ul className="nx-floor-names">
+        {items.map((item) => (
+          <li key={item.key}>
+            <span>
+              <i style={{ background: item.color }} />
+              {item.label}
+            </span>
+            <b>{energyText(item.value)}</b>
+            <em>{shareText(item.value, all)}</em>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
 /** Coût, ce qu'il aurait été sans soleil ni batterie, et comment on le calcule. */
-function CostPane({ balance, solar, battery, footnote, coverage }: { balance: Balance; solar: boolean; battery: boolean; footnote: string; coverage?: React.ReactNode }) {
+function CostPane({ balance, solar, battery, footnote, coverage, day }: { balance: Balance; solar: boolean; battery: boolean; footnote: string; coverage?: React.ReactNode; day?: DayReport }) {
   const { t } = useI18n();
   const { money } = useCurrency();
   const [how, setHow] = useState(false);
@@ -101,7 +90,10 @@ function CostPane({ balance, solar, battery, footnote, coverage }: { balance: Ba
       <p className="nx-cost-line">
         {own && saved !== null && (
           <>
-            <b>{t(saved >= 0 ? "next.saved" : "next.extra", { amount: euro(Math.abs(saved)) })}</b>{" "}
+            <b>
+              {t(saved >= 0 ? "next.saved" : "next.extra", { amount: euro(Math.abs(saved)) })}
+              {(balance.reference_cost_eur ?? 0) >= 0.01 && ` (${percent(Math.abs(saved / (balance.reference_cost_eur ?? 1)) * 100)} %)`}
+            </b>{" "}
             {t(solar && battery ? "next.saved_both" : solar ? "next.saved_solar" : "next.saved_battery")}{" "}
           </>
         )}
@@ -129,14 +121,129 @@ function CostPane({ balance, solar, battery, footnote, coverage }: { balance: Ba
           )}
         </div>
       ) : (
-        <StackedHouse balance={balance} />
+        <>
+          <StackedHouse balance={balance} />
+          {day && <DayCosts report={day} />}
+        </>
       )}
       <footer className="nx-foot">
-        {!how && <p>{t("next.floors_help")}</p>}
         {footnote && <small>{footnote}</small>}
         {!coverage && balance.hours_missing > 0 && <small className="nx-missing">{t("next.hours_missing", { count: balance.hours_missing })}</small>}
       </footer>
     </div>
+  );
+}
+
+/** Coût de chaque heure au compteur, puis le coût du jour poste par poste. L'abonnement ne se
+ * répartit pas entre les heures : il est dans les postes seulement. */
+function DayCosts({ report }: { report: DayReport }) {
+  const { language, t } = useI18n();
+  const { money, symbol } = useCurrency();
+  const pick = useHourPick(report);
+  const { hours, balance, costs } = report;
+  if (!costs || !hours.some((item) => item.cost_eur != null)) return <p className="nx-note">{t("next.day_cost_none")}</p>;
+  const euro = (value: number) => money(value, { digits: 2 });
+  const two = costs.bands.length === 2;
+  const income = hours.some((item) => (item.income_eur ?? 0) > 0.0005);
+  const label = (kind: string, price: number | null) =>
+    kind === "off_peak" || kind === "peak" ? t(`next.source.${kind}`) : kind === "level" && price !== null ? t("next.bought_at", { price: money(price, { digits: 4 }) }) : t("next.calc.bought");
+  const color = (low: boolean) => (low ? STACK.low : STACK.high);
+  return (
+    <section className="nx-day-costs">
+      <h3>{t("next.cost_by_hour")}</h3>
+      <div className="nx-keys">
+        {(two ? [true, false] : [false]).map((low) => (
+          <span key={String(low)}>
+            <i style={{ background: color(low) }} />
+            {t(two ? (low ? "next.source.off_peak" : "next.source.peak") : "next.bought_grid")}
+          </span>
+        ))}
+        {income && (
+          <span data-below>
+            <i style={{ borderColor: STACK.solar }} />
+            {t("next.sold_below")}
+          </span>
+        )}
+        {report.when === "today" && (
+          <span className="nx-key-planned">
+            <i />
+            {t("next.planned")}
+          </span>
+        )}
+      </div>
+      <Plot
+        label={t("next.cost_by_hour")}
+        unit={symbol}
+        domain={[0, 24]}
+        ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
+        stops={hours.map((item) => item.hour + 0.5)}
+        min={0.05}
+        tight
+        gaps={hours.filter((item) => item.cost_eur == null).map((item) => ({ from: item.hour, to: item.hour + 1, partial: false }))}
+        columns={hours.map((item) => ({
+          from: item.hour,
+          to: item.hour + 1,
+          faded: !item.measured,
+          parts: [
+            { key: "bought", color: color(two && item.off_peak), value: item.cost_eur ?? 0 },
+            { key: "sold", color: STACK.solar, value: -(item.income_eur ?? 0), outline: true },
+          ],
+        }))}
+        read={(x) => {
+          const item = hours.find((one) => one.hour === Math.floor(x));
+          if (!item) return null;
+          const title = `${wholeHour(item.hour, language)} – ${wholeHour(item.hour + 1, language)} · ${t(item.measured ? "next.measured" : "next.planned")}`;
+          if (item.cost_eur == null) return { title, rows: [{ label: t("next.cost_unknown"), value: "" }] };
+          return {
+            title,
+            rows: [
+              { label: t("next.tab.cost"), value: euro(item.cost_eur), color: color(two && item.off_peak) },
+              { label: t("next.bought_grid"), value: energyText(item.import_kwh, 2) },
+              { label: t("next.price"), value: item.price_eur_kwh === null ? "—" : `${money(item.price_eur_kwh, { digits: 4 })}/kWh` },
+              ...(income ? [{ label: t("next.calc.sold"), value: euro(item.income_eur ?? 0), color: STACK.solar }] : []),
+            ],
+          };
+        }}
+        {...pick}
+      />
+      <table className="nx-table nx-cost-table">
+        <tbody>
+          {costs.bands.map((band) => (
+            <tr key={`${band.kind}-${band.price_eur_kwh}`}>
+              <th scope="row">{label(band.kind, band.price_eur_kwh)}</th>
+              <td>{energyText(band.energy_kwh)}</td>
+              <td>{euro(band.cost_eur)}</td>
+            </tr>
+          ))}
+          {(costs.battery_kwh ?? 0) >= 0.05 && (
+            <tr data-part>
+              <th scope="row">{t("next.of_which_battery")}</th>
+              <td>{energyText(costs.battery_kwh)}</td>
+              <td>{euro(costs.battery_eur ?? 0)}</td>
+            </tr>
+          )}
+          {(balance.export_income_eur ?? 0) > 0 && (
+            <tr>
+              <th scope="row">{t("next.calc.sold")}</th>
+              <td>{energyText(balance.export_kwh)}</td>
+              <td>− {euro(balance.export_income_eur ?? 0)}</td>
+            </tr>
+          )}
+          {(balance.subscription_eur ?? 0) > 0 && (
+            <tr>
+              <th scope="row">{t("next.calc.subscription")}</th>
+              <td />
+              <td>{euro(balance.subscription_eur ?? 0)}</td>
+            </tr>
+          )}
+          <tr data-total>
+            <th scope="row">{t("next.calc.total")}</th>
+            <td>{energyText(balance.import_kwh)}</td>
+            <td>{balance.cost_eur === null ? "—" : euro(balance.cost_eur)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
   );
 }
 
@@ -159,7 +266,7 @@ interface Slot {
  * maison au-dessus de zéro, l'envoi au réseau au-dessous. La charge achetée pour la batterie se
  * pose sur la colonne, d'une autre couleur : elle n'est pas dans la consommation. Ce qui n'est pas
  * mesuré est hachuré, jamais dessiné à zéro. */
-function EnergyChart({ slots, domain, ticks, solar, battery }: { slots: Slot[]; domain: [number, number]; ticks: { x: number; label: string }[]; solar: boolean; battery: boolean }) {
+function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Slot[]; domain: [number, number]; ticks: { x: number; label: string }[]; solar: boolean; battery: boolean; pick?: ReturnType<typeof useHourPick> }) {
   const { t } = useI18n();
   const energy = (value: number | null) => energyText(value, value !== null && Math.abs(value) >= 100 ? 1 : 2);
   const some = (key: "charge" | "sold", least: number) => slots.some((slot) => (slot[key] ?? 0) > least);
@@ -190,6 +297,7 @@ function EnergyChart({ slots, domain, ticks, solar, battery }: { slots: Slot[]; 
           </span>
         )}
         <GapKeys states={states} />
+        {pick?.onPick && <small>{t("next.hour_hint")}</small>}
       </div>
       <Plot
         label={t("next.energy_chart")}
@@ -199,6 +307,7 @@ function EnergyChart({ slots, domain, ticks, solar, battery }: { slots: Slot[]; 
         stops={slots.map((slot) => (slot.from + slot.to) / 2)}
         min={0.5}
         tight
+        {...pick}
         gaps={gapsOf(slots)}
         columns={slots.map((slot) => ({
           from: slot.from,
@@ -273,9 +382,8 @@ function EnergyFacts({ balance, solar, extra = [] }: { balance: Balance; solar: 
 function ConsumptionPane({ report }: { report: DayReport }) {
   const { language, t } = useI18n();
   const { balance, hours, when, solar, battery } = report;
-  // Un jour à venir part du niveau prévu à la fin de la veille.
-  const eve = useApi<DayReport>(battery && when === "future" ? `api/history/day/${shiftDay(report.day, -1)}?lang=${language}` : null, 0);
-  const first = report.soc_start_percent ?? eve.data?.hours.at(-1)?.soc_percent ?? null;
+  const pick = useHourPick(report);
+  const first = report.soc_start_percent;
   const last = hours.at(-1)?.soc_percent ?? null;
   const share = (value: number | null) => (value === null ? "—" : `${percent(value)} %`);
   const known = hours.some((item) => item.consumption_kwh !== null || item.import_kwh !== null);
@@ -291,6 +399,7 @@ function ConsumptionPane({ report }: { report: DayReport }) {
         <EnergyChart
           solar={solar}
           battery={battery}
+          pick={pick}
           domain={[0, 24]}
           ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
           slots={hours.map((item) => ({
@@ -378,6 +487,74 @@ export function DevicesPane({ devices, unmeasured, total, note }: { devices: Dev
   );
 }
 
+/** Écart d'une ligne à la première prévision ; les niveaux de batterie en points. */
+function Trend({ line, capacity }: { line: CardLine; capacity: number | null }) {
+  const { t } = useI18n();
+  const level = line.key === "soc" || line.key === "soc_max";
+  const scale = (value: number | null) => (value === null || !level ? value : capacity ? (value / capacity) * 100 : null);
+  const found = trend(line.key, scale(line.estimated_kwh), scale(line.measured_kwh), t);
+  if (!found) return <>—</>;
+  return (
+    <span className="nx-trend" data-tone={found.tone}>
+      {found.text}
+      <em className="nx-sr">{t(`next.trend.${found.tone}`)}</em>
+    </span>
+  );
+}
+
+/** Ce que valait la première prévision, d'après les seules heures mesurées. Rien n'est conclu
+ * quand elles manquent. */
+function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) {
+  const { language, t } = useI18n();
+  const [how, setHow] = useState(false);
+  const ok = accuracy.status === "ok" && accuracy.level !== null;
+  const worst = accuracy.items.find((item) => item.key === accuracy.worst);
+  const points = (value: number) => t("next.point_other", { count: percent(value) });
+  const gap = (item: Accuracy["items"][number]) =>
+    item.key === "battery" ? points(item.gap) : item.percent === null ? energyText(Math.abs(item.gap), 2) : `${item.gap < 0 ? "−" : "+"}${percent(Math.abs(item.percent))} %`;
+  return (
+    <div>
+      <dt>{t("next.precision")}</dt>
+      <dd>
+        {ok ? (
+          <>
+            <b className="nx-level-badge" data-level={accuracy.level}>
+              {t(`next.precision_level.${accuracy.level}`)}
+            </b>
+            <small>
+              {t(today ? "next.precision_so_far" : "next.precision_day", { hours: accuracy.hours, time: wholeHour(accuracy.until ?? 24, language) })}{" "}
+              {worst && accuracy.level !== "good" && t(`next.precision_worst.${worst.key}`, { gap: gap(worst) })}{" "}
+              {accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percent(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) })}
+            </small>
+            <Plain className="nx-link" aria-expanded={how} onClick={() => setHow(!how)}>
+              {t(how ? "next.precision_close" : "next.how")}
+            </Plain>
+          </>
+        ) : (
+          <small>{t(`next.precision_none.${accuracy.status === "ok" ? "incomplete" : accuracy.status}`)}</small>
+        )}
+      </dd>
+      {ok && how && (
+        <div className="nx-precision">
+          <Facts
+            items={accuracy.items.map((item) => ({
+              label: t(`next.precision_item.${item.key}`),
+              value: gap(item),
+              help: [
+                item.key === "battery" ? `${percent(item.forecast)} → ${percent(item.measured)} %` : `${energyText(item.forecast)} → ${energyText(item.measured)}`,
+                item.level && t(`next.precision_level.${item.level}`).toLowerCase(),
+              ]
+                .filter(Boolean)
+                .join(", "),
+            }))}
+          />
+          <p className="nx-note">{t("next.precision_how")}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const COMPARED: LineKey[] = ["production", "consumption", "grid_import", "grid_export", "charge", "discharge", "soc_max", "soc"];
 
 /** La prévision du jour : face au mesuré pour hier et aujourd'hui, seule pour un jour à venir. */
@@ -388,17 +565,36 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
   const capacity = view.battery_capacity_kwh;
   const amount = (line: CardLine, value: number | null) =>
     (line.key === "soc" || line.key === "soc_max") && value !== null && capacity ? `${percent((value / capacity) * 100)} %` : energyText(value);
-  const compared = COMPARED.map((key) => (view.cards?.day ?? view.cards?.at_reading)?.find((line) => line.key === key)).filter(
+  const { balance } = report;
+  // Journée entière : les totaux du Bilan, pour que les deux écrans écrivent la même énergie.
+  const whole = view.cards?.day != null || report.when === "past";
+  const same: Partial<Record<LineKey, number | null>> = whole
+    ? { production: balance.production_kwh, consumption: balance.consumption_kwh, grid_import: balance.import_kwh, grid_export: balance.export_kwh }
+    : {};
+  const compared = COMPARED.map((key) => {
+    const line = (view.cards?.day ?? view.cards?.at_reading)?.find((item) => item.key === key);
+    return line && { ...line, measured_kwh: same[key] ?? line.measured_kwh };
+  }).filter(
     (line): line is CardLine =>
       line !== undefined && (report.solar || !["production", "grid_export"].includes(line.key)) && (report.battery || !["charge", "discharge", "soc", "soc_max"].includes(line.key)),
   );
-  const { balance } = report;
   return (
     <div className="nx-forecast">
       <div className="nx-forecast-intro">
         <p>{t(report.when === "future" ? "next.forecast_future" : "next.forecast_compare")}</p>
-        {view.forecast_quality && <QualityBadge quality={view.forecast_quality} />}
       </div>
+      <dl className="nx-trust">
+        {view.forecast_quality && (
+          <div>
+            <dt>{t("next.confidence")}</dt>
+            <dd>
+              <QualityBadge quality={view.forecast_quality} confidence />
+              <small>{t("next.confidence_help")}</small>
+            </dd>
+          </div>
+        )}
+        {report.accuracy && <Precision accuracy={report.accuracy} today={report.when === "today"} />}
+      </dl>
       {report.when !== "future" && compared.length > 0 ? (
         <table className="nx-table">
           <thead>
@@ -406,6 +602,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
               <th scope="col">{t("next.quantity")}</th>
               <th scope="col">{t("next.first_forecast")}</th>
               <th scope="col">{t(report.when === "today" ? "next.now_expected" : "next.measured")}</th>
+              <th scope="col">{t("next.gap_column")}</th>
             </tr>
           </thead>
           <tbody>
@@ -415,6 +612,9 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
                 <td>{amount(line, line.estimated_kwh)}</td>
                 <td>
                   <b>{amount(line, line.measured_kwh)}</b>
+                </td>
+                <td>
+                  <Trend line={line} capacity={capacity} />
                 </td>
               </tr>
             ))}
@@ -436,8 +636,8 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
             report.battery && { label: t("next.line.discharge"), value: energyText(balance.discharge_kwh) },
             report.battery && {
               label: t("next.line.soc_max"),
-              value: `${percent(view.summary.soc_max_percent)} %`,
-              help: t("next.at_time", { time: clock(view.summary.soc_max_hour * 60, language) }),
+              value: `${percent(report.soc_max_percent ?? view.summary.soc_max_percent)} %`,
+              help: t("next.at_time", { time: clock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
             },
             report.battery && { label: t("next.line.soc"), value: `${percent(view.summary.soc_end_percent)} %` },
           ]}
@@ -478,7 +678,7 @@ type DayTab = "cost" | "consumption" | "devices" | "forecast";
 
 function DayTabContent({ tab, report, view, footnote }: { tab: DayTab; report: DayReport; view: DayView | undefined; footnote: string }) {
   const { t } = useI18n();
-  if (tab === "cost") return <CostPane balance={report.balance} solar={report.solar} battery={report.battery} footnote={footnote} />;
+  if (tab === "cost") return <CostPane balance={report.balance} solar={report.solar} battery={report.battery} footnote={footnote} day={report} />;
   if (tab === "consumption") return <ConsumptionPane report={report} />;
   if (tab === "devices") {
     return <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={report.balance.consumption_kwh} note={t(report.when === "today" ? "next.devices_so_far" : report.when === "future" ? "next.devices_planned" : "next.devices_cost")} />;
@@ -557,7 +757,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
   const { today } = useShell();
   const minute = useNowMinute();
   const day = start ?? today;
-  const [tab, setTab] = useState<"consumption" | "curve" | "devices" | "forecast">("consumption");
+  const [tab, setTab] = useState<"consumption" | "curve" | "cost" | "devices" | "forecast">("consumption");
   const [phone, setPhone] = useState(false);
   const { report, view } = useDay(day);
   const shown = view.data?.day === day ? view.data : undefined;
@@ -578,7 +778,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
             next={day < today ? () => open(shiftDay(day, 1)) : null}
             date={{ value: day, max: today, onChange: open }}
           />
-          <WeatherStrip view={shown} />
+          <WeatherStrip report={report.data} />
           {report.data ? (
             <CostPane balance={report.data.balance} solar={report.data.solar} battery={report.data.battery} footnote={footnote} />
           ) : (
@@ -600,6 +800,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
             tabs={[
               { key: "consumption", label: t("next.consumption") },
               { key: "curve", label: t("next.tab.curve") },
+              { key: "cost", label: t("next.tab.cost") },
               { key: "devices", label: t("next.nav.devices") },
               { key: "forecast", label: t("next.tab.forecast") },
             ]}
@@ -612,7 +813,8 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
                   <DayCurves report={report.data} now={day === today ? minute / 60 : null} label={t("next.hour_by_hour")} />
                 </div>
               )}
-              {tab !== "curve" && <DayTabContent tab={tab} report={report.data} view={shown} footnote={footnote} />}
+              {tab === "cost" && <DayCosts report={report.data} />}
+              {tab !== "curve" && tab !== "cost" && <DayTabContent tab={tab} report={report.data} view={shown} footnote={footnote} />}
             </div>
           )}
         </div>

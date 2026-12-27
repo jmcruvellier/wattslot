@@ -2297,6 +2297,7 @@
     "not_started": "previsto a las {time}, sin iniciar",
     "late_since": "por iniciar desde las {time}",
     "full_at": "llena a las {time}",
+    "before_midnight": "{cost} antes de medianoche",
     "highest_at": "máximo {percent} % a las {time}",
     "solar_production": "Producción solar",
     "consumption": "Consumo",
@@ -2411,7 +2412,6 @@
       "reference_help": "el mismo consumo, comprado a la red a las mismas horas",
       "unpriced": "{count} h sin precio conocido, no incluidas en el coste."
     },
-    "floors_help": "Las plantas están en kWh. Toque una.",
     "hours_missing": "{count} h sin medición, no incluidas en estos totales.",
     "autonomy_help": "Parte del consumo cubierta por el sol y la batería",
     "sent": "Enviado a la red",
@@ -2768,6 +2768,65 @@
     "battery_span": "de {start} a {end}",
     "battery_span_planned": "de {start} a {end}, previsto",
     "soc_midnight": "Al inicio del día",
-    "soc_end": "Al final del día, previsto"
+    "soc_end": "Al final del día, previsto",
+    "weather_forecast": "previsión, sin lectura",
+    "hour_hint": "Toque una hora para ver su detalle.",
+    "hour_detail": "Detalle de la hora",
+    "no_hour": "Esta hora no existe: cambio al horario de verano.",
+    "hour_whole": "Horarios y energía de cada marcha completa, no solo de esta hora.",
+    "from_battery": "De la batería",
+    "battery_at": "Batería a las {time}",
+    "eve": "ayer",
+    "cycles_energy_one": "{count} ciclo: {energy}",
+    "cycles_energy_other": "{count} ciclos: {energy}",
+    "outside_cycles": "fuera de ciclo: {energy}",
+    "cost_by_hour": "Coste de cada hora",
+    "day_cost_none": "Coste por hora no disponible: medida de la red o precio desconocidos.",
+    "sold_below": "Venta, bajo cero",
+    "bought_at": "Comprado a {price}/kWh",
+    "price": "Precio",
+    "of_which_battery": "de ello, carga de la batería",
+    "gap_column": "Diferencia",
+    "point_one": "{count} pt",
+    "point_other": "{count} pts",
+    "confidence": "Confianza en la previsión",
+    "confidence_help": "Antes del día: calidad de los datos del cálculo.",
+    "precision": "Precisión observada",
+    "precision_day": "Primera previsión frente a {hours} h medidas.",
+    "precision_so_far": "A las {time}, sobre las {hours} h ya medidas.",
+    "precision_how": "La peor magnitud da el resultado. Energía: buena hasta un 10 % de diferencia, media hasta un 20 %. Batería: diferencia media del nivel, buena hasta 5 puntos, media hasta 12. Compras, envíos, carga y descarga derivan de ellas: no se cuentan dos veces.",
+    "precision_close": "Ocultar el cálculo",
+    "recalibrated": "La batería corrigió su propio nivel en {points} puntos hacia las {time}: este salto no se cuenta.",
+    "confidence_level": {
+      "good": "Alta",
+      "fair": "Media",
+      "poor": "Baja"
+    },
+    "precision_level": {
+      "good": "Buena",
+      "fair": "Media",
+      "poor": "Baja"
+    },
+    "precision_worst": {
+      "production": "Mayor diferencia, sol: {gap}.",
+      "consumption": "Mayor diferencia, consumo: {gap}.",
+      "battery": "Mayor diferencia, batería: {gap} de media."
+    },
+    "precision_item": {
+      "production": "Producción solar",
+      "consumption": "Consumo",
+      "battery": "Batería, diferencia media"
+    },
+    "precision_none": {
+      "too_early": "Demasiado pronto: se necesitan al menos 6 h medidas.",
+      "incomplete": "Medidas demasiado incompletas para concluir.",
+      "no_forecast": "La primera previsión de este día no se conserva.",
+      "no_detail": "Disponible mañana: la primera previsión de hoy no se guardó hora a hora."
+    },
+    "trend": {
+      "good": "favorable",
+      "bad": "desfavorable",
+      "same": "neutro"
+    }
   }
 }

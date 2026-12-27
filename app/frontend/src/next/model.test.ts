@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, offPeak, periodCells, power, sum } from "./model";
+import { costOf, coverageOf, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, offPeak, periodCells, power, shareText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -200,5 +200,44 @@ describe("équipement mesuré en partie", () => {
     expect(houseSoc({ ...now, batteries: [battery("a", 5), battery("b", 2)] })).toBe(50);
     expect(houseSoc({ ...now, batteries: [battery("a", 5), battery("b", null)] })).toBeNull();
     expect(houseSoc({ ...now, batteries: [battery("a", null)] })).toBe(50);
+  });
+});
+
+describe("tendances face à la première prévision", () => {
+  it("sens de la valeur, et ton favorable ou non", () => {
+    setNumberLanguage("fr");
+    expect(trend("production", 10, 10.8, t)).toEqual({ text: "↑ +8 %", tone: "good" });
+    expect(trend("consumption", 10, 12, t)).toMatchObject({ tone: "bad" });
+    expect(trend("grid_import", 10, 8, t)).toEqual({ text: "↓ −20 %", tone: "good" });
+    expect(trend("soc", 6, 53, t)).toEqual({ text: "↑ +next.point_other 47", tone: "good" });
+    expect(trend("charge", 2, 4, t)).toMatchObject({ tone: "same" });
+    expect(trend("discharge", 4, 2, t)).toMatchObject({ tone: "same" });
+  });
+
+  it("rien de prévu : écart en kWh ; pas d'écart : un tiret ; inconnu : rien", () => {
+    expect(trend("grid_import", 0, 1.2, t)?.text).toBe("↑ +1,2 kWh");
+    expect(trend("production", 10, 10.02, t)).toEqual({ text: "–", tone: "same" });
+    expect(trend("production", null, 3, t)).toBeNull();
+    expect(trend("production", 3, null, t)).toBeNull();
+  });
+});
+
+describe("parts de la maison", () => {
+  it("calculées sur les valeurs non arrondies, sans forcer le total à 100", () => {
+    setNumberLanguage("fr");
+    expect([1.8, 1.3, 5.8, 4.3].map((value) => shareText(value, 13.2))).toEqual(["14 %", "10 %", "44 %", "33 %"]);
+    expect(shareText(0.01, 13)).toBe("< 1 %");
+    expect(shareText(0, 0)).toBe("0 %");
+  });
+});
+
+describe("niveau de la batterie", () => {
+  it("part de minuit, et chaque jour commence où le précédent finit", () => {
+    const today = dayReport({ soc_start_percent: 31, hours: Array.from({ length: 24 }, (_, hour) => reportHour(hour, { soc_percent: 31 + hour })) });
+    const next = dayReport({ when: "future", soc_start_percent: 54, hours: Array.from({ length: 24 }, (_, hour) => reportHour(hour, { measured: false, soc_percent: 54 - hour })) });
+    const soc = (report: typeof today) => dayLines(report, { solar: true, battery: true }, t).find((line) => line.key === "battery")!.points;
+    expect(soc(today)[0]).toMatchObject({ x: 0, y: 31 });
+    expect(soc(next)[0]).toMatchObject({ x: 0, y: 54, measured: false });
+    expect(soc(today).at(-1)).toMatchObject({ x: 24, y: soc(next)[0].y });
   });
 });

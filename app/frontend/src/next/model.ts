@@ -5,8 +5,8 @@
 import { clock, kwh, percent, wholeHour } from "../plan/format";
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
-import type { BatteryCurve, Bar, DayView, DeviceStatus, Now, TimelineRow } from "../plan/types";
-import { shiftDay, type Balance, type DayReport, type DaySum, type ReportHour } from "./data";
+import type { BatteryCurve, Bar, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
+import { shiftDay, type Balance, type CycleRecord, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
 import { keyOf, kindOf, type House } from "./home";
 import type { Line, LinePoint, Reading } from "./plotMath";
 
@@ -211,6 +211,13 @@ export function batteryText(levels: (number | null)[], language: Language, t: T)
   return level >= 99.5 ? t("next.full_at", { time }) : t("next.highest_at", { percent: percent(level), time });
 }
 
+/** Niveau le plus haut de la maison ce jour-là : le maximum relevé, pas celui d'une fin d'heure. */
+export function peakText(report: DayReport | undefined, language: Language, t: T): string {
+  if (report?.soc_max_percent == null) return batteryText(report?.hours.map((item) => item.soc_percent) ?? [], language, t);
+  const time = clock((report.soc_max_hour ?? 0) * 60, language);
+  return report.soc_max_percent >= 99.5 ? t("next.full_at", { time }) : t("next.highest_at", { percent: percent(report.soc_max_percent), time });
+}
+
 /** Niveaux d'un groupe de batteries (une phase) ou d'une seule : mesurés, puis prévus. */
 function curveLevels(view: DayView, match: (curve: BatteryCurve) => boolean): (number | null)[] {
   const found = (view.battery_curves ?? []).find(match);
@@ -243,14 +250,13 @@ export function dayRows(
   });
   if (!view) {
     const kept = [...(report?.rows ?? [])].sort((a, b) => Number(a.kind === "battery") - Number(b.kind === "battery"));
-    const levels = report?.hours.map((item) => item.soc_percent) ?? [];
     // Le niveau noté est celui de toute la maison : il ne dit rien d'une batterie parmi d'autres.
     const alone = kept.filter((row) => row.kind === "battery").length === 1;
     return kept.map((row) => {
       const found = base(row.key, row.device, row.device, row.kind, row.key, kindOf(house, row.key) ?? row.type);
       const bars = row.actual.filter((bar) => bar.energy_kwh >= (SHOWN_KWH));
       const next = describe({ ...found, segs: apart(bars.map((bar) => seg(bar, "done"))).sort((a, b) => a.start - b.start) }, language, t, null);
-      return row.kind === "battery" ? { ...next, when: alone ? batteryText(levels, language, t) : "" } : next;
+      return row.kind === "battery" ? { ...next, when: alone ? peakText(report, language, t) : "" } : next;
     });
   }
   const limit = past ? 24 : now;
@@ -273,13 +279,8 @@ export function dayRows(
     const segs = row.kind === "cycle" ? cycleSegs(row, view.timeline.statuses, limit) : flowSegs(row, limit);
     const next = { ...describe({ ...found, segs }, language, t, past ? null : now), follows: row.follows ?? null };
     if (!battery) return [next];
-    next.when = batteryText(
-      row.phase == null
-        ? (report?.hours.map((item) => item.soc_percent) ?? [])
-        : curveLevels(view, (curve) => curve.phase === row.phase && curve.key === null),
-      language,
-      t,
-    );
+    next.when =
+      row.phase == null ? peakText(report, language, t) : batteryText(curveLevels(view, (curve) => curve.phase === row.phase && curve.key === null), language, t);
     const tracks = (row.batteries ?? []).map((track) => ({
       ...describe(
         {
@@ -308,7 +309,10 @@ export const COLORS = {
 export function dayLines(report: DayReport | undefined, house: { solar: boolean; battery: boolean }, t: T): Line[] {
   if (!report) return [];
   const mid = (value: (hour: ReportHour) => number | null): LinePoint[] => {
-    const points = report.hours.map((item) => ({ x: item.hour + 0.5, y: value(item), measured: item.measured }));
+    const points = report.hours.map((item) => {
+      const kwh = value(item);
+      return { x: item.hour + 0.5, y: kwh === null ? null : kwh / (item.span ?? 1), measured: item.measured };
+    });
     // La courbe touche les bords du jour : la première et la dernière heure connues s'y prolongent.
     const [first, last] = [points[0], points[points.length - 1]];
     return first && last ? [{ ...first, x: 0 }, ...points, { ...last, x: 24 }] : points;
@@ -324,7 +328,7 @@ export function dayLines(report: DayReport | undefined, house: { solar: boolean;
       unit: "%",
       right: true,
       points: [
-        { x: 0, y: report.soc_start_percent, measured: report.when !== "future" },
+        { x: 0, y: report.soc_start_percent, measured: report.when !== "future" && report.soc_start_measured !== false },
         ...report.hours.map((item) => ({ x: item.hour + 1, y: item.soc_percent, measured: item.measured })),
       ],
     });
@@ -368,7 +372,7 @@ export function segLabel(item: Seg, t: T): string {
 /** Valeurs d'une heure du jour, pour la lecture au doigt. */
 export function hourReading(report: DayReport | undefined, x: number, lines: Line[], language: Parameters<typeof clock>[1], t: (key: string) => string): Reading | null {
   const hour = Math.min(23, Math.floor(x));
-  const item = report?.hours[hour];
+  const item = report?.hours.find((one) => one.hour === hour);
   if (!item) return null;
   const has = (key: string) => lines.find((line) => line.key === key);
   const rows: Reading["rows"] = [];
@@ -376,7 +380,7 @@ export function hourReading(report: DayReport | undefined, x: number, lines: Lin
   if (sun) rows.push({ label: t("next.sun"), value: `${kwh(item.production_kwh, 2)} kWh`, color: sun.color });
   if (home) rows.push({ label: t("next.house"), value: `${kwh(item.consumption_kwh, 2)} kWh`, color: home.color });
   if (battery) rows.push({ label: t("next.battery"), value: `${percent(item.soc_percent)} %`, color: battery.color });
-  rows.push({ label: t("next.grid"), value: gridText(item.import_kwh, item.export_kwh) });
+  rows.push({ label: t("next.grid"), value: gridText(item.import_kwh, item.export_kwh), color: "var(--nx-big-grid)" });
   return {
     title: `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)} · ${t(item.measured ? "next.measured" : "next.planned")}`,
     rows,
@@ -417,6 +421,27 @@ export function floors(balance: Balance, t: (key: string) => string): Floor[] {
   return items
     .filter((item) => (item[1] ?? 0) > 0.005)
     .map(([key, value, label, color]) => ({ key, value: value ?? 0, label, color }));
+}
+
+/** Part d'un étage, d'après les valeurs non arrondies. Rien n'est retouché pour faire 100. */
+export function shareText(value: number, total: number): string {
+  const share = total > 0 ? (value / total) * 100 : 0;
+  return share > 0 && share < 0.5 ? "< 1 %" : `${percent(share)} %`;
+}
+
+/** Écart à la première prévision : le sens de la flèche dit la valeur, le ton si c'est favorable.
+ * Une charge ou une décharge ne l'est ni l'une ni l'autre. Presque rien de prévu : écart en kWh,
+ * un pourcentage n'aurait pas de sens. Niveaux de batterie : en points. */
+export function trend(key: LineKey, forecast: number | null, measured: number | null, t: T): { text: string; tone: "good" | "bad" | "same" } | null {
+  if (forecast === null || measured === null) return null;
+  const gap = measured - forecast;
+  const level = key === "soc" || key === "soc_max";
+  const relative = !level && Math.abs(forecast) >= 0.05;
+  const size = level ? Math.round(Math.abs(gap)) : relative ? Math.round(Math.abs(gap / forecast) * 100) : Math.round(Math.abs(gap) * 10) / 10;
+  if (size === 0) return { text: "–", tone: "same" };
+  const amount = level ? t(size === 1 ? "next.point_one" : "next.point_other", { count: size }) : relative ? `${kwh(size, 0)} %` : `${kwh(size, 1)} kWh`;
+  const wished = key === "production" || level ? 1 : key === "consumption" || key === "grid_import" ? -1 : 0;
+  return { text: `${gap > 0 ? "↑ +" : "↓ −"}${amount}`, tone: wished === 0 ? "same" : gap * wished > 0 ? "good" : "bad" };
 }
 
 /** Étages à dessiner : la part de chacun, les plus petits agrandis juste assez pour se voir et se
@@ -496,4 +521,26 @@ export function periodCells(sums: DaySum[], span: "days" | "months", today: stri
 function nextMonth(month: string): string {
   const [year, number] = month.split("-").map(Number);
   return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 10);
+}
+
+/** Dessin d'un cycle et de sa plage habituelle, du départ à l'arrêt (heures depuis le départ). Les
+ * quarts d'heure mesurés gardent leur valeur. Au repos : la puissance relevée juste avant et juste
+ * après ; sans relevé, un raccord en pointillé vers la veille connue, sinon zéro. */
+export function cycleShape(cycle: CycleRecord, usual: Usual | null): { points: LinePoint[]; band: { x: number; low: number; high: number }[] | undefined } {
+  const end = cycle.minutes / 60;
+  const [before, after] = [cycle.before_w ?? null, cycle.after_w ?? null];
+  const rest = before ?? after ?? 0;
+  const points: LinePoint[] = [
+    ...(before === null ? [] : [{ x: -0.25, y: before, measured: true }]),
+    { x: 0, y: rest, measured: before !== null },
+    // Dernier quart d'heure entamé : sa moyenne est au milieu de sa partie en marche.
+    ...cycle.watts.map((watts, i) => ({ x: Math.min((i + 0.5) / 4, (i / 4 + end) / 2), y: watts, measured: true })),
+    { x: end, y: after ?? rest, measured: after !== null },
+    ...(after === null ? [] : [{ x: end + 0.25, y: after, measured: true }]),
+  ];
+  const last = usual?.high_w.length ?? 0;
+  if (!usual || last === 0) return { points, band: undefined };
+  const edge = (x: number, low: number) => ({ x, low: Math.min(rest, low), high: Math.min(rest, low) });
+  const band = usual.high_w.map((high, i) => ({ x: (i + 0.5) / 4, low: Math.max(0, Math.min(high, usual.low_w[i] ?? 0)), high }));
+  return { points, band: [edge(0, band[0].low), ...band, edge(last / 4, band[last - 1].low)] };
 }

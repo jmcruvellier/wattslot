@@ -16,7 +16,7 @@ import { DeviceEditor } from "./editors";
 import { kindOf, settingsOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { groupKey, ownNow, partsOf, sourceOf, type Source } from "./installation";
-import { COLORS, costOf, gapsOf, periodCells, STACK, type DayRow } from "./model";
+import { COLORS, costOf, cycleShape, gapsOf, periodCells, STACK, type DayRow } from "./model";
 import { usePanel } from "./panel";
 import { EnergyMonth, EnergyToday } from "./PanelView";
 import Plot from "./Plot";
@@ -206,7 +206,8 @@ const QUARTER = 0.25;
 function CycleChart({ cycle, usual }: { cycle: CycleRecord; usual: Usual | null }) {
   const { language, t } = useI18n();
   const steps = Math.max(cycle.watts.length, usual?.high_w.length ?? 0);
-  const hours = steps * QUARTER;
+  const shape = cycleShape(cycle, usual);
+  const hours = Math.max(steps * QUARTER, cycle.minutes / 60) + QUARTER;
   const point = (index: number) => (index + 0.5) * QUARTER;
   const every = hours > 6 ? 2 : hours > 2 ? 1 : 0.5;
   const ticks = Array.from({ length: Math.floor(hours / every) + 1 }, (_, i) => ({ x: i * every, label: i === 0 ? "0" : duration(Math.round(i * every * 60), language) }));
@@ -228,17 +229,17 @@ function CycleChart({ cycle, usual }: { cycle: CycleRecord; usual: Usual | null 
       <Plot
         label={t("next.power_curve")}
         unit="W"
-        domain={[0, hours]}
+        domain={[-QUARTER, hours]}
         min={100}
         ticks={ticks}
-        band={usual ? usual.high_w.map((high, i) => ({ x: point(i), low: usual.low_w[i] ?? 0, high })) : undefined}
+        band={shape.band}
         lines={[
           {
             key: "cycle",
             label: t("next.power_curve"),
             color: "var(--nx-accent)",
             unit: "W",
-            points: cycle.watts.map((watts, i) => ({ x: point(i), y: watts, measured: true })),
+            points: shape.points,
           },
         ]}
         marks={long ? [{ x: usual.minutes / 60, label: t("next.usual_length", { length: duration(usual.minutes, language) }) }] : []}

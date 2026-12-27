@@ -2297,6 +2297,7 @@
     "not_started": "planned at {time}, not started",
     "late_since": "to start since {time}",
     "full_at": "full at {time}",
+    "before_midnight": "{cost} before midnight",
     "highest_at": "peak of {percent}% at {time}",
     "solar_production": "Solar production",
     "consumption": "Consumption",
@@ -2411,7 +2412,6 @@
       "reference_help": "the same consumption, bought from the grid at the same hours",
       "unpriced": "{count} h without a known price, left out of the cost."
     },
-    "floors_help": "The floors are in kWh. Touch one.",
     "hours_missing": "{count} h without measurement, left out of these totals.",
     "autonomy_help": "Share of consumption covered by the sun and the battery",
     "sent": "Sent to the grid",
@@ -2768,6 +2768,65 @@
     "battery_span": "from {start} to {end}",
     "battery_span_planned": "from {start} to {end}, planned",
     "soc_midnight": "At the start of the day",
-    "soc_end": "At the end of the day, planned"
+    "soc_end": "At the end of the day, planned",
+    "weather_forecast": "forecast, no reading",
+    "hour_hint": "Select an hour for its details.",
+    "hour_detail": "Hour in detail",
+    "no_hour": "This hour does not exist: clocks went forward.",
+    "hour_whole": "Times and energy of each whole run, not of this hour alone.",
+    "from_battery": "From the battery",
+    "battery_at": "Battery at {time}",
+    "eve": "yesterday",
+    "cycles_energy_one": "{count} cycle: {energy}",
+    "cycles_energy_other": "{count} cycles: {energy}",
+    "outside_cycles": "outside cycles: {energy}",
+    "cost_by_hour": "Cost of each hour",
+    "day_cost_none": "Hourly cost unavailable: grid reading or price unknown.",
+    "sold_below": "Sold, below zero",
+    "bought_at": "Bought at {price}/kWh",
+    "price": "Price",
+    "of_which_battery": "of which battery charging",
+    "gap_column": "Difference",
+    "point_one": "{count} pt",
+    "point_other": "{count} pts",
+    "confidence": "Confidence in the forecast",
+    "confidence_help": "Before the day: quality of the data used.",
+    "precision": "Observed accuracy",
+    "precision_day": "First forecast against {hours} h measured.",
+    "precision_so_far": "At {time}, over the {hours} h measured so far.",
+    "precision_how": "The worst quantity gives the result. Energy: good up to 10% off, fair up to 20%. Battery: mean gap of the level, good up to 5 points, fair up to 12. Purchases, exports, charging and discharging follow from these, so they are not counted twice.",
+    "precision_close": "Hide the calculation",
+    "recalibrated": "The battery corrected its own level by {points} points around {time}: this jump is not counted.",
+    "confidence_level": {
+      "good": "High",
+      "fair": "Medium",
+      "poor": "Low"
+    },
+    "precision_level": {
+      "good": "Good",
+      "fair": "Fair",
+      "poor": "Poor"
+    },
+    "precision_worst": {
+      "production": "Main gap, solar: {gap}.",
+      "consumption": "Main gap, consumption: {gap}.",
+      "battery": "Main gap, battery: {gap} on average."
+    },
+    "precision_item": {
+      "production": "Solar production",
+      "consumption": "Consumption",
+      "battery": "Battery, mean gap"
+    },
+    "precision_none": {
+      "too_early": "Too early: at least 6 h of readings are needed.",
+      "incomplete": "Readings too incomplete to conclude.",
+      "no_forecast": "The first forecast of this day was not kept.",
+      "no_detail": "Available tomorrow: today's first forecast was not kept hour by hour."
+    },
+    "trend": {
+      "good": "favourable",
+      "bad": "unfavourable",
+      "same": "neutral"
+    }
   }
 }

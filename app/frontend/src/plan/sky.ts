@@ -48,7 +48,7 @@ export function temperature(value: number | null, unit: string): string {
 }
 
 /** « 9 à 13 °C », ou la seule température connue. */
-export function temperatureRange(t: Translate, sky: SkyDay): string {
+export function temperatureRange(t: Translate, sky: Pick<SkyDay, "temperature_min" | "temperature_max" | "temperature_unit">): string {
   const { temperature_min: low, temperature_max: high, temperature_unit: unit } = sky;
   if (low !== null && high !== null) return t("sky.range", { min: degrees(low), max: degrees(high), unit });
   return temperature(low ?? high, unit);
