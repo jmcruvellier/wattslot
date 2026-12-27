@@ -2492,7 +2492,9 @@
       "running": "running",
       "done": "done",
       "late": "to start",
-      "missed": "not started"
+      "missed": "not started",
+      "proposed": "proposed",
+      "programmed": "programmed"
     },
     "today_when": "Today, {when}",
     "file": {
@@ -2791,7 +2793,7 @@
     "hour_hint": "Select an hour for its details.",
     "hour_detail": "Hour in detail",
     "no_hour": "This hour does not exist: clocks went forward.",
-    "hour_whole": "Times and energy of each whole run, not of this hour alone.",
+    "hour_whole": "On the right, the energy measured during this hour alone. The lines give the times and energy of each whole run.",
     "from_battery": "From the battery",
     "battery_at": "Battery at {time}",
     "eve": "yesterday",
@@ -2846,6 +2848,191 @@
       "good": "favourable",
       "bad": "unfavourable",
       "same": "neutral"
-    }
+    },
+    "notice_more": "and {count} more",
+    "notices": "Warnings for this day",
+    "no_plan": "No plan for this day",
+    "week_views": "Week display",
+    "week_days": "Days",
+    "week_curves": "Curves",
+    "week_table": "Table",
+    "week_chart": "Solar, consumption and battery over the week",
+    "week_peak": "Peak",
+    "week_bought": "Bought",
+    "week_sent": "Surplus",
+    "week_battery": "Battery",
+    "week_table_note": "In kWh, forecast by the plan. Battery: level at the start, then at the end of the day.",
+    "full_sun": "Best sun from {start} to {end}",
+    "sun_more": "{percent} % more sun than today",
+    "sun_less": "{percent} % less sun than today",
+    "sun_same": "As much sun as today",
+    "compare": {
+      "title": "First forecast and measurements, hour by hour",
+      "choose": "Quantity shown",
+      "none": "The first forecast of this day was not kept hour by hour.",
+      "no_grid": "Grid exchanges were not kept in this forecast. They are from the next first forecast onwards.",
+      "from": "The first forecast starts at {time}: earlier hours had already passed.",
+      "grid_help": "Above zero: bought. Below: sent to the grid."
+    },
+    "co2": {
+      "label": "CO₂ from purchases",
+      "measured": "measured grid intensity",
+      "estimated": "estimated for {count} h",
+      "partial": "{count} h known out of {total}",
+      "unavailable": "grid intensity not known for these hours"
+    },
+    "charge": {
+      "row": "Full charge",
+      "proposed": "proposed, {range}",
+      "programmed": "programmed, {range}",
+      "by_hand": "set by hand, {range}",
+      "nothing": "No full charge is proposed for this day.",
+      "mark_proposed": "Full charge proposed: {percent}%",
+      "mark_programmed": "Full charge scheduled",
+      "curves_without": "Curves without the proposed charge",
+      "forecast": "Battery forecast",
+      "without": "Without the charge (current plan)",
+      "with": "With the proposed charge",
+      "at_most": "Highest",
+      "at_end": "End of day",
+      "once_confirmed": "The plan and the following days count it only once confirmed."
+    },
+    "requests_of": "Requests for",
+    "requests_all": "All days",
+    "why_plan": "Why this plan?",
+    "why_goal": "What the calculation aims for",
+    "why_result": "What it expects",
+    "why_devices": "Why these times",
+    "why_data": "What it relies on",
+    "why_watch": "Points to watch",
+    "why_none": "No appliance to place this day: nothing to explain.",
+    "why_computed": "Calculated at {time}",
+    "battery_phases": "Battery by phase",
+    "battery_each": "Each battery",
+    "hour_energy": "during this hour",
+    "hour_whole_planned": "Times and energy of each whole run, not of this hour alone.",
+    "ask": {
+      "name": "Assistant",
+      "title": "WattSlot assistant",
+      "open": "Open the assistant",
+      "close": "Close",
+      "enlarge": "Full screen",
+      "reduce": "Back to the side panel",
+      "history": "Conversations",
+      "history_empty": "No conversation yet.",
+      "kept_here": "Conversations stay in this browser. The server does not keep them, and your other devices do not see them.",
+      "new": "New conversation",
+      "delete": "Delete",
+      "delete_one": "Delete “{title}”",
+      "delete_sure": "Delete this conversation for good?",
+      "delete_all": "Delete all",
+      "delete_all_sure": "Delete every conversation for good?",
+      "welcome": "What would you like to know?",
+      "read_only": "The assistant reads WattSlot and answers. It changes no setting and starts nothing.",
+      "placeholder": "Your question",
+      "context": "Context: {what}",
+      "context_remove": "Remove the context",
+      "context_add": "Attach the context: {what}",
+      "on": {
+        "now": "Latest reading",
+        "today": "Today",
+        "day": "Day of {date}",
+        "week": "Coming days",
+        "report": "Report, {period}",
+        "cycle": "{device} · Run of {date}"
+      },
+      "stop": "Stop the answer",
+      "stopped": "Answer stopped.",
+      "retry": "Ask again",
+      "reading": "Reading WattSlot…",
+      "writing": "Writing…",
+      "cut": "The answer was cut off before the end. Ask again.",
+      "copy_failed": "Not copied",
+      "forgotten": "Home Assistant no longer remembers this conversation. Restate what matters in your next question.",
+      "configure": "Open the settings",
+      "check": "Check again",
+      "state": {
+        "loading": "Checking the connection…",
+        "off": "Unavailable"
+      },
+      "trouble": {
+        "loading": "Checking the connection…",
+        "unreachable": "WattSlot does not answer. Check that it is running, then try again.",
+        "trial": "This trial version sends nothing to Home Assistant, not even a question. Set up Open WebUI in the settings to try the assistant here.",
+        "disabled": "Asking Home Assistant is turned off on this installation. Set up Open WebUI in the settings, or define WATTSLOT_HOME_ASSISTANT_CHAT=true.",
+        "disconnected": "Home Assistant is not connected, so its assistant cannot answer.",
+        "none": "No assistant answers. Choose one in the settings: a Home Assistant agent, or an Open WebUI model."
+      },
+      "engine": "Who answers",
+      "engine_auto": "Automatic (preferred assistant)",
+      "engine_ready": "{name} ({from}) can answer.",
+      "engine_ha": "Your question and the context shown go to Home Assistant, then to the model its agent uses. That agent keeps its own rights: what it may control is set in Home Assistant.",
+      "engine_webui": "Your question, the context shown and what the model reads in WattSlot go to Open WebUI, then to the model chosen, on your network or online. This model can only read.",
+      "questions": {
+        "now": {
+          "one": "What is powering the home right now?",
+          "two": "Which appliance should I start next, and when?",
+          "three": "How much will today cost?"
+        },
+        "day": {
+          "one": "Why are the appliances placed at these times?",
+          "two": "What will the weather and the sun be like today?",
+          "three": "How much will the day cost?"
+        },
+        "ahead": {
+          "one": "Which appliances are planned that day?",
+          "two": "Will there be enough sun that day?",
+          "three": "Is it better to wait for another day for a big wash?"
+        },
+        "past": {
+          "one": "Why did I use so much that day?",
+          "two": "Which appliances used the most?",
+          "three": "How much did the panels produce?"
+        },
+        "week": {
+          "one": "Which day will be the sunniest?",
+          "two": "When should I run the washing machine this week?",
+          "three": "What will the weather be like over the next days?"
+        },
+        "period": {
+          "one": "Summarise this report in a few lines",
+          "two": "Which appliances used the most?",
+          "three": "What share did I buy from the grid?"
+        },
+        "device": {
+          "one": "When should I start this appliance?",
+          "two": "Does this appliance use more than usual?",
+          "three": "How much did it use this month?"
+        },
+        "cycle": {
+          "one": "Is this run normal?",
+          "two": "How does it compare with the usual runs?",
+          "three": "When should I start this appliance next?"
+        },
+        "battery": {
+          "one": "Is my battery working normally?",
+          "two": "Will it be full today?",
+          "three": "What will be left tonight?"
+        },
+        "home": {
+          "one": "Which appliances used the most this month?",
+          "two": "Which appliance should I start next, and when?",
+          "three": "Is anything not working?"
+        },
+        "settings": {
+          "one": "Is anything not working?",
+          "two": "What are my electricity prices today?",
+          "three": "What does WattSlot know about my home?"
+        }
+      },
+      "by": "Answers from {from} · {name}",
+      "welcome_help": "WattSlot attaches what you are looking at: {what}. Pick a question or write your own."
+    },
+    "why_ask": "Ask the assistant",
+    "why_ask_question": "Why this plan?",
+    "forecast_trust": "How reliable it is",
+    "forecast_numbers": "The day in figures",
+    "forecast_plan": "What the plan says",
+    "week_today_note": "Today: measured until {time}, then planned, as in the report."
   }
 }

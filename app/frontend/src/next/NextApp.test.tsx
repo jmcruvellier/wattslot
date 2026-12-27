@@ -339,7 +339,7 @@ describe("nouveau design", () => {
     serve([WASHER], { "api/history/day": dayReport({ devices: [used()] as never }) });
     await open("#/planning");
     await userEvent.click(await screen.findByRole("tab", { name: "Appareils" }));
-    expect(await screen.findByText(/1 cycle : 0,9 kWh · hors cycle : 0,1 kWh/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 cycle : 0,94 kWh · hors cycle : 0,13 kWh/)).toBeInTheDocument();
   });
 
   it("Prévu : la précision constatée est dite quand elle est connue, jamais inventée", async () => {

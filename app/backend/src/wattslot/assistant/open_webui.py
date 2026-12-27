@@ -13,11 +13,16 @@ requête, Open WebUI transmet les définitions au modèle et rend ses appels san
 """
 
 import asyncio
+import http.client
 import json
+import socket
 import sqlite3
+import ssl
+import threading
 import urllib.error
 import urllib.request
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -69,7 +74,12 @@ class HistoryLine(BaseModel):
 
 
 class OpenWebUIError(Exception):
-    """Open WebUI injoignable ou réponse refusée (le message ne contient jamais la clé)."""
+    """Open WebUI injoignable ou réponse refusée. ``detail`` est le texte rendu à l'écran : écrit
+    ici ou donné par Open WebUI, jamais la clé ni le texte d'une erreur interne."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
 
 
 def load(database: sqlite3.Connection) -> OpenWebUISetting:
@@ -125,7 +135,12 @@ def save(database: sqlite3.Connection, setting: OpenWebUISetting) -> None:
         )
 
 
-def _request(setting: OpenWebUISetting, path: str, body: object | None, timeout: float) -> Any:
+@contextmanager
+def _response(
+    setting: OpenWebUISetting, path: str, body: object | None, timeout: float
+) -> Iterator[Any]:
+    """Réponse ouverte ; un refus, une coupure ou une lecture impossible donne ``OpenWebUIError``,
+    que l'erreur arrive à l'ouverture ou pendant la lecture."""
     if not setting.ready:
         raise OpenWebUIError("Open WebUI non configuré")
     request = urllib.request.Request(
@@ -140,17 +155,37 @@ def _request(setting: OpenWebUISetting, path: str, body: object | None, timeout:
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read())
+            yield response
     except urllib.error.HTTPError as error:
         said = _detail(error)
         raise OpenWebUIError(
             f"HTTP {error.code} : {said}" if said else f"HTTP {error.code}"
         ) from None
-    except (urllib.error.URLError, TimeoutError, OSError) as error:
-        reason = getattr(error, "reason", error)
-        raise OpenWebUIError(str(reason)) from None
+    except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as error:
+        raise OpenWebUIError(_unreachable(getattr(error, "reason", error))) from None
     except ValueError:
         raise OpenWebUIError("réponse illisible") from None
+
+
+def _unreachable(reason: object) -> str:
+    """Raison d'un échec du réseau, en termes fixes : le texte de l'erreur elle-même peut nommer
+    des fichiers internes (« _ssl.c:1010 »)."""
+    if isinstance(reason, TimeoutError):
+        return "timed out"
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return "certificate verify failed"
+    if isinstance(reason, ssl.SSLError):
+        return "TLS error"
+    if isinstance(reason, ConnectionRefusedError):
+        return "connection refused"
+    if isinstance(reason, socket.gaierror):
+        return "unknown host"
+    return "unreachable"
+
+
+def _request(setting: OpenWebUISetting, path: str, body: object | None, timeout: float) -> Any:
+    with _response(setting, path, body, timeout) as response:
+        return json.loads(response.read())
 
 
 DETAIL_MAX = 160  # raison donnée par Open WebUI, coupée au-delà
@@ -197,39 +232,173 @@ async def complete(
     """Réponse du modèle au message ``text``, après les instructions et l'historique ; avec
     ``tools`` et ``call``, les appels d'outils du modèle sont exécutés et leurs résultats lui
     sont rendus, jusqu'à sa réponse."""
-    messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
-    messages += [line.model_dump() for line in history]
-    messages.append({"role": "user", "content": text})
-    body: dict[str, Any] = {"model": model, "messages": messages, "stream": False}
-    for round_ in range(MAX_TOOL_ROUNDS + 1):
-        if tools and call is not None and round_ < MAX_TOOL_ROUNDS:
-            body["tools"] = tools
-        else:
-            body.pop("tools", None)
+
+    async def ask(body: dict[str, Any]) -> dict[str, Any]:
         found = await asyncio.to_thread(
-            _request, setting, "/api/chat/completions", body, CHAT_TIMEOUT_S
+            _request, setting, "/api/chat/completions", {**body, "stream": False}, CHAT_TIMEOUT_S
         )
-        try:
-            message = found["choices"][0]["message"]
-        except (KeyError, IndexError, TypeError):
-            raise OpenWebUIError("réponse sans message") from None
+        return _message(found)
+
+    messages = _messages(system, history, text)
+    for round_ in range(MAX_TOOL_ROUNDS + 1):
+        body = _body(model, messages, tools if call is not None else None, round_)
+        message = await ask(body)
         calls = message.get("tool_calls") or []
         if not calls or call is None or "tools" not in body:
             return str(message.get("content") or "")
-        messages.append(
-            {"role": "assistant", "content": message.get("content") or "", "tool_calls": calls}
-        )
-        for tool_call in calls:
-            function = tool_call.get("function") or {}
-            name = str(function.get("name") or "")
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": str(tool_call.get("id") or name),
-                    "content": await call(name, _arguments(function.get("arguments"))),
-                }
-            )
+        await _run_calls(messages, message, call)
     raise OpenWebUIError("réponse sans message")  # pas atteint : le dernier tour est sans outils
+
+
+async def stream(
+    setting: OpenWebUISetting,
+    model: str,
+    system: str,
+    history: list[HistoryLine],
+    text: str,
+    tools: list[dict[str, Any]] | None = None,
+    call: ToolCaller | None = None,
+) -> AsyncIterator[dict[str, Any]]:
+    """Comme ``complete``, au fil de l'écriture : ``{"type": "delta", "text": ...}`` pour chaque
+    morceau, ``{"type": "reading", "tools": [...]}`` quand il consulte des outils (ce qu'il avait
+    écrit avant n'est pas sa réponse : la page l'efface). Fermer le générateur ferme la connexion :
+    Open WebUI cesse alors de calculer."""
+    messages = _messages(system, history, text)
+    for round_ in range(MAX_TOOL_ROUNDS + 1):
+        body = _body(model, messages, tools if call is not None else None, round_)
+        content = ""
+        calls: dict[int, dict[str, Any]] = {}
+        chunks = _chunks(setting, {**body, "stream": True})
+        try:
+            async for delta in chunks:
+                for part in delta.get("tool_calls") or []:
+                    _add_call(calls, part)
+                if piece := delta.get("content"):
+                    content += str(piece)
+                    yield {"type": "delta", "text": str(piece)}
+        finally:
+            await chunks.aclose()
+        if not calls or call is None or "tools" not in body:
+            return
+        asked = [calls[index] for index in sorted(calls)]
+        yield {"type": "reading", "tools": [one["function"]["name"] for one in asked]}
+        message = {"content": content, "tool_calls": asked}
+        await _run_calls(messages, message, call)
+
+
+def _messages(system: str, history: list[HistoryLine], text: str) -> list[dict[str, Any]]:
+    return [
+        {"role": "system", "content": system},
+        *(line.model_dump() for line in history),
+        {"role": "user", "content": text},
+    ]
+
+
+def _body(
+    model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None, round_: int
+) -> dict[str, Any]:
+    body: dict[str, Any] = {"model": model, "messages": messages}
+    if tools and round_ < MAX_TOOL_ROUNDS:
+        body["tools"] = tools
+    return body
+
+
+def _message(found: Any) -> dict[str, Any]:
+    try:
+        message: dict[str, Any] = found["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError):
+        raise OpenWebUIError("réponse sans message") from None
+    return message
+
+
+async def _run_calls(
+    messages: list[dict[str, Any]], message: dict[str, Any], call: ToolCaller
+) -> None:
+    """Exécute les appels du modèle et ajoute leurs résultats au fil."""
+    calls = message["tool_calls"]
+    messages.append(
+        {"role": "assistant", "content": message.get("content") or "", "tool_calls": calls}
+    )
+    for tool_call in calls:
+        function = tool_call.get("function") or {}
+        name = str(function.get("name") or "")
+        messages.append(
+            {
+                "role": "tool",
+                "tool_call_id": str(tool_call.get("id") or name),
+                "content": await call(name, _arguments(function.get("arguments"))),
+            }
+        )
+
+
+def _add_call(calls: dict[int, dict[str, Any]], part: dict[str, Any]) -> None:
+    """Un appel d'outil arrive en morceaux : son nom d'abord, puis ses arguments bout à bout."""
+    index = int(part.get("index") or 0)
+    function = part.get("function") or {}
+    known = calls.setdefault(
+        index, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
+    )
+    known["id"] = part.get("id") or known["id"]
+    known["function"]["name"] = function.get("name") or known["function"]["name"]
+    arguments = function.get("arguments")
+    if isinstance(arguments, dict):  # certains modèles les donnent entiers, en objet
+        arguments = json.dumps(arguments)
+    known["function"]["arguments"] += arguments or ""
+
+
+async def _chunks(
+    setting: OpenWebUISetting, body: dict[str, Any]
+) -> AsyncGenerator[dict[str, Any]]:
+    """Morceaux de la réponse (« data: {...} »), lus dans un fil à part. Une réponse entière en
+    JSON, d'un serveur qui ne sait pas écrire au fil de l'eau, est rendue d'un seul tenant."""
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[dict[str, Any] | OpenWebUIError | None] = asyncio.Queue()
+    stopped = threading.Event()
+
+    def put(item: dict[str, Any] | OpenWebUIError | None) -> None:
+        if not stopped.is_set():
+            loop.call_soon_threadsafe(queue.put_nowait, item)
+
+    def read() -> None:
+        try:
+            with _response(setting, "/api/chat/completions", body, CHAT_TIMEOUT_S) as response:
+                if "event-stream" not in (response.headers.get("Content-Type") or ""):
+                    put(_message(json.loads(response.read())))
+                    return
+                for raw in response:
+                    if stopped.is_set():
+                        return  # quitter ferme la connexion
+                    line = raw.decode("utf-8", "replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        return
+                    found = json.loads(data)
+                    if isinstance(found, dict) and found.get("error"):
+                        raise OpenWebUIError(_reason(found["error"]))
+                    choices = found.get("choices") if isinstance(found, dict) else None
+                    if choices:
+                        put(choices[0].get("delta") or {})
+        except OpenWebUIError as error:
+            put(error)
+        finally:
+            put(None)
+
+    threading.Thread(target=read, name="open-webui", daemon=True).start()
+    try:
+        while (item := await queue.get()) is not None:
+            if isinstance(item, OpenWebUIError):
+                raise item
+            yield item
+    finally:
+        stopped.set()
+
+
+def _reason(error: Any) -> str:
+    said = error.get("message") if isinstance(error, dict) else error
+    text = " ".join(str(said or "erreur").split())
+    return text if len(text) <= DETAIL_MAX else f"{text[: DETAIL_MAX - 1]}…"
 
 
 def _arguments(raw: Any) -> dict[str, Any]:

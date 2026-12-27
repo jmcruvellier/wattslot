@@ -1,6 +1,7 @@
 // Le fil d'un jour : temps et heures, courbes, puis une ligne par équipement, tous à la même
 // échelle de 0 h à 24 h. Un bloc prévu ouvre ses autres départs ; un bloc mesuré, la fiche de
-// l'équipement. Dans un volet large, le nom et l'heure sont à gauche ; sinon au-dessus du bloc.
+// l'équipement. Le nom et l'heure sont au-dessus du bloc : le graphique et la frise ont toute la
+// largeur, sur Maintenant, Journée et Semaine.
 
 import { useCallback, useState, type CSSProperties } from "react";
 
@@ -65,7 +66,7 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
   const { text, before, after, step } = useScale(size.width, level);
   const pick = useHourPick(report);
   return (
-    <div ref={measure} className="nx-curves" style={{ "--names": "0px", "--before": `${before}px`, "--after": `${after}px` } as CSSProperties}>
+    <div ref={measure} className="nx-curves" style={{ "--before": `${before}px`, "--after": `${after}px` } as CSSProperties}>
       <Legend lines={lines} hint={pick.onPick !== undefined} />
       <div ref={text} className="nx-timeline-head">
         <Weather weather={report.weather} dashes={report.when !== "past"} step={step} end={!level} />
@@ -89,7 +90,7 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
   );
 }
 
-export function Legend({ lines, hint = false }: { lines: Line[]; hint?: boolean }) {
+export function Legend({ lines, hint = false, note }: { lines: Line[]; hint?: boolean; note?: string | false }) {
   const { t } = useI18n();
   const planned = lines.some((line) => line.points.some((point) => !point.measured && point.y !== null));
   const measured = lines.some((line) => line.points.some((point) => point.measured && point.y !== null));
@@ -113,6 +114,7 @@ export function Legend({ lines, hint = false }: { lines: Line[]; hint?: boolean 
           <em>{t("next.planned")}</em>
         </span>
       )}
+      {note && <small className="nx-legend-note">{note}</small>}
       {hint && <small>{t("next.hour_hint")}</small>}
     </div>
   );
@@ -123,32 +125,29 @@ export default function Timeline({
   view,
   rows,
   now,
-  column = false,
   cost,
 }: {
   report: DayReport | undefined;
   view: DayView | undefined;
   rows: DayRow[];
   now: number | null; // heure courante, aujourd'hui seulement
-  column?: boolean; // noms à gauche quand le volet est assez large
   cost?: (row: DayRow) => string | null; // coût de la marche, à côté de ses horaires
 }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const [size, measure] = useSize();
-  const aside = column && size.width >= 560;
   const lines = dayLines(report, { solar: report?.solar ?? house.solar, battery: report?.battery ?? house.battery }, t);
   const level = lines.some((line) => line.right);
   // Les graduations ont leur place de chaque côté : temps, courbes et blocs gardent la même échelle.
-  const [names, setNames] = useState(0);
-  const { font, text, before, after, track, step } = useScale(size.width - names, level);
-  const wanted = aside ? Math.round(Math.max(148, Math.min(340, font * 13))) : 0;
-  if (wanted !== names) setNames(wanted);
+  const { font, text, before, after, track, step } = useScale(size.width, level);
   const pick = useHourPick(report);
   const shades = offPeak(report?.hours ?? []);
-  const style = { "--names": `${names}px`, "--before": `${before}px`, "--after": `${after}px`, "--count": rows.length } as CSSProperties;
+  const style = { "--before": `${before}px`, "--after": `${after}px`, "--count": rows.length } as CSSProperties;
+  // Proposée, la charge complète n'est pas dans les courbes : cela se dit à côté d'elles.
+  const without = level && rows.some((row) => row.charge && row.segs.some((item) => item.state === "proposed"));
   return (
-    <div ref={measure} className="nx-timeline" data-aside={aside} style={style}>
+    <div ref={measure} className="nx-timeline" style={style}>
+      <Legend lines={lines} hint={pick.onPick !== undefined} note={without && t("next.charge.curves_without")} />
       <div className="nx-timeline-head">
         <Weather weather={report?.weather} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} />
       </div>
@@ -164,7 +163,6 @@ export default function Timeline({
           )}
         </div>
         <div className="nx-timeline-curves">
-          {aside && <Legend lines={lines} hint={pick.onPick !== undefined} />}
           <Plot
             label={t("next.chart_day")}
             unit="kW"
@@ -182,10 +180,9 @@ export default function Timeline({
             {...pick}
           />
         </div>
-        {!aside && <Legend lines={lines} hint={pick.onPick !== undefined} />}
         <ul className="nx-rows">
           {rows.map((row) => (
-            <Row key={row.id} row={row} day={report?.day ?? view?.day ?? ""} width={track} char={font * 0.56} now={now} cost={cost?.(row) ?? null} />
+            <Row key={row.id} row={row} day={report?.day ?? view?.day ?? ""} width={track} char={font * 0.61} now={now} cost={cost?.(row) ?? null} />
           ))}
         </ul>
       </div>
@@ -197,11 +194,11 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
   const { language, t } = useI18n();
   const { open, go } = usePanel();
   const file = () =>
-    row.key ? go({ view: "devices", device: row.key, tab: null }) : open({ kind: "energy", which: "battery" });
+    row.charge ? open({ kind: "charge", day }) : row.key ? go({ view: "devices", device: row.key, tab: null }) : open({ kind: "energy", which: "battery" });
   const act = (item: Seg) => {
     if (row.type === "cycle" && item.cycle && (item.state === "planned" || item.state === "missed") && !item.carried) {
       open({ kind: "start", cycle: item.cycle, day });
-    } else if (row.type === "cycle") file();
+    } else if (row.type === "cycle" || row.charge) file();
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };
   const sides = labelSides(row.segs, width, t, char);
@@ -211,9 +208,9 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
   const times = (item: Seg) => `${clock(item.start * 60, language)} – ${clock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`;
   const middle = shown ? (Math.max(0, shown.start) + Math.min(24, shown.end)) / 2 : 0;
   return (
-    <li className="nx-row" data-kind={row.kind ?? "OtherLoad"} data-sub={row.sub}>
+    <li className="nx-row" data-kind={row.kind ?? "OtherLoad"} data-sub={row.sub} data-charge={row.charge}>
       <Plain className="nx-row-name" onClick={file}>
-        {!row.sub && <DeviceGlyph kind={row.kind} size={24} />}
+        {(!row.sub || row.charge) && <DeviceGlyph kind={row.kind} size={24} />}
         <b title={row.name}>{row.name}</b>
         <span data-state={row.state}>{[row.when, cost].filter(Boolean).join(" · ")}</span>
       </Plain>
@@ -249,7 +246,7 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
           <div className="nx-reading nx-seg-reading" role="status" style={middle > 12 ? { right: `${100 - (middle / 24) * 100}%` } : { left: pct(middle) }}>
             <strong>{times(shown)}</strong>
             <span>
-              {t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)} <b>{segLabel(shown, t)}</b>
+              {t(row.charge ? `next.row.${shown.state}` : shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)} <b>{segLabel(shown, t)}</b>
             </span>
           </div>
         )}

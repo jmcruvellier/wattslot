@@ -17,26 +17,33 @@ import { GapKeys } from "./coverage";
 import { EnergyList } from "./EnergyList";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
-import { COLORS, coverageOf, floors, floorShares, gapsOf, shareText, STACK, sum, trend, type Coverage } from "./model";
+import { COLORS, coverageOf, dayTotals, floors, floorShares, namePlaces, NAME_LINES, gapsOf, shareText, STACK, sum, trend, type Coverage } from "./model";
 import { useHourPick, usePanel } from "./panel";
 import { WeatherStrip } from "./Planning";
 import Plot from "./Plot";
+import { useSize } from "./plotMath";
 import type { Period } from "./routes";
 import { useShell } from "./shell";
 import { DayCurves } from "./Timeline";
+import Markdown from "./assistant/Markdown";
+import { co2Fact, co2Text } from "./co2";
+import { BatteryPhases, CompareChart } from "./Compare";
 import { Btn, Facts, Message, PeriodNav, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
 
 /** La consommation par source, en maison à étages : chaque étage donne son énergie et sa part. */
 export function StackedHouse({ balance }: { balance: Balance }) {
   const { t } = useI18n();
+  const [size, names] = useSize();
   const items = floors(balance, t);
   const total = balance.consumption_kwh;
   if (total === null || items.length === 0) return <Message title={t("next.no_measure_period")} />;
   const all = items.reduce((sum, item) => sum + item.value, 0);
-  // Milieu de chaque étage et de chaque nom, en % depuis le haut : le fil relie les deux.
+  // Milieu de chaque étage et de chaque nom, en % depuis le haut : le fil relie les deux. Le nom
+  // est en face de son étage, écarté seulement de ce qu'il faut pour ne pas toucher son voisin.
   const { shares } = floorShares(items.map((item) => item.value));
   const middle = (index: number) => (shares.slice(0, index).reduce((sum, share) => sum + share, 0) + shares[index] / 2) * 100;
+  const places = namePlaces(items.map((_, index) => middle(index)), size.height > 0 ? (NAME_LINES * 15 * size.zoom * 100) / size.height : 100 / items.length);
   return (
     <div className="nx-stack" style={{ "--floors": items.length } as CSSProperties}>
       <svg className="nx-roof" viewBox="0 0 320 44" preserveAspectRatio="none" aria-hidden="true">
@@ -51,12 +58,12 @@ export function StackedHouse({ balance }: { balance: Balance }) {
       </div>
       <svg className="nx-leaders" viewBox="0 0 30 100" preserveAspectRatio="none" aria-hidden="true">
         {items.map((item, index) => (
-          <path key={item.key} d={`M0 ${middle(index)}H8L22 ${((index + 0.5) / items.length) * 100}H30`} />
+          <path key={item.key} d={`M0 ${middle(index)}H6L24 ${places[index]}H30`} />
         ))}
       </svg>
-      <ul className="nx-floor-names">
-        {items.map((item) => (
-          <li key={item.key}>
+      <ul ref={names} className="nx-floor-names">
+        {items.map((item, index) => (
+          <li key={item.key} style={{ top: `${places[index]}%` }}>
             <span>
               <i style={{ background: item.color }} />
               {item.label}
@@ -126,10 +133,12 @@ function CostPane({ balance, solar, battery, footnote, coverage, day }: { balanc
           {day && <DayCosts report={day} />}
         </>
       )}
-      <footer className="nx-foot">
-        {footnote && <small>{footnote}</small>}
-        {!coverage && balance.hours_missing > 0 && <small className="nx-missing">{t("next.hours_missing", { count: balance.hours_missing })}</small>}
-      </footer>
+      {(footnote || (!coverage && balance.hours_missing > 0)) && (
+        <footer className="nx-foot">
+          {footnote && <small>{footnote}</small>}
+          {!coverage && balance.hours_missing > 0 && <small className="nx-missing">{t("next.hours_missing", { count: balance.hours_missing })}</small>}
+        </footer>
+      )}
     </div>
   );
 }
@@ -363,7 +372,7 @@ function EnergyTotals({ balance, own, total, autonomy }: { balance: Balance; own
 }
 
 /** Achat, envoi, production : les mêmes chiffres sous le graphique, quelle que soit la période. */
-function EnergyFacts({ balance, solar, extra = [] }: { balance: Balance; solar: boolean; extra?: { label: string; value: string; help?: string }[] }) {
+function EnergyFacts({ balance, solar, carbon, extra = [] }: { balance: Balance; solar: boolean; carbon?: boolean; extra?: { label: string; value: string; help?: string }[] }) {
   const { t } = useI18n();
   return (
     <Facts
@@ -373,6 +382,7 @@ function EnergyFacts({ balance, solar, extra = [] }: { balance: Balance; solar: 
         solar && { label: t("next.solar_production"), value: energyText(balance.production_kwh) },
         solar && { label: t("next.self_consumption"), value: balance.self_consumption_percent === null ? "—" : `${percent(balance.self_consumption_percent)} %` },
         ...extra,
+        co2Fact(balance, carbon, t),
       ]}
     />
   );
@@ -425,6 +435,7 @@ function ConsumptionPane({ report }: { report: DayReport }) {
       <EnergyFacts
         balance={balance}
         solar={solar}
+        carbon={report.carbon}
         extra={
           battery
             ? [
@@ -568,35 +579,42 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
   const amount = (line: CardLine, value: number | null) =>
     (line.key === "soc" || line.key === "soc_max") && value !== null && capacity ? `${percent((value / capacity) * 100)} %` : energyText(value);
   const { balance } = report;
-  // Journée entière : les totaux du Bilan, pour que les deux écrans écrivent la même énergie.
+  // Journée entière : les totaux et les niveaux du Bilan, relus dans les mesures. Ceux gardés avec
+  // le plan s'arrêtent à son dernier relevé.
   const whole = view.cards?.day != null || report.when === "past";
-  const same: Partial<Record<LineKey, number | null>> = whole
-    ? { production: balance.production_kwh, consumption: balance.consumption_kwh, grid_import: balance.import_kwh, grid_export: balance.export_kwh }
-    : {};
+  const totals = dayTotals(report);
+  const same = (key: LineKey) => {
+    const value = whole ? totals[key] : null;
+    if (key !== "soc" && key !== "soc_max") return value;
+    return value !== null && capacity ? (value / 100) * capacity : null;
+  };
   const compared = COMPARED.map((key) => {
     const line = (view.cards?.day ?? view.cards?.at_reading)?.find((item) => item.key === key);
-    return line && { ...line, measured_kwh: same[key] ?? line.measured_kwh };
+    return line && { ...line, measured_kwh: same(key) ?? line.measured_kwh };
   }).filter(
     (line): line is CardLine =>
       line !== undefined && (report.solar || !["production", "grid_export"].includes(line.key)) && (report.battery || !["charge", "discharge", "soc", "soc_max"].includes(line.key)),
   );
   return (
     <div className="nx-forecast">
-      <div className="nx-forecast-intro">
-        <p>{t(report.when === "future" ? "next.forecast_future" : "next.forecast_compare")}</p>
-      </div>
-      <dl className="nx-trust">
-        {view.forecast_quality && (
-          <div>
-            <dt>{t("next.confidence")}</dt>
-            <dd>
-              <QualityBadge quality={view.forecast_quality} confidence />
-              <small>{t("next.confidence_help")}</small>
-            </dd>
-          </div>
-        )}
-        {report.accuracy && <Precision accuracy={report.accuracy} today={report.when === "today"} />}
-      </dl>
+      <section>
+        <h3>{t("next.forecast_trust")}</h3>
+        <dl className="nx-trust">
+          {view.forecast_quality && (
+            <div>
+              <dt>{t("next.confidence")}</dt>
+              <dd>
+                <QualityBadge quality={view.forecast_quality} confidence />
+                <small>{t("next.confidence_help")}</small>
+              </dd>
+            </div>
+          )}
+          {report.accuracy && <Precision accuracy={report.accuracy} today={report.when === "today"} />}
+        </dl>
+      </section>
+      <section>
+      <h3>{t("next.forecast_numbers")}</h3>
+      <p className="nx-note">{t(report.when === "future" ? "next.forecast_future" : "next.forecast_compare")}</p>
       {report.when !== "future" && compared.length > 0 ? (
         <table className="nx-table">
           <thead>
@@ -620,6 +638,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
                 </td>
               </tr>
             ))}
+            <Co2Row report={report} />
           </tbody>
         </table>
       ) : (
@@ -629,7 +648,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
             { label: t("next.line.consumption"), value: energyText(balance.consumption_kwh) },
             report.solar && {
               label: t("next.line.production"),
-              value: energyText(view.weather.production_kwh ?? view.summary.production_kwh),
+              value: energyText(totals.production ?? view.summary.production_kwh),
               help: view.weather.best_kwh && view.weather.share_percent !== null ? t("next.share_of_best", { percent: percent(view.weather.share_percent), days: view.weather.best_days ?? 0 }) : undefined,
             },
             { label: t("next.line.grid_import"), value: energyText(balance.import_kwh) },
@@ -641,19 +660,55 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
               value: `${percent(report.soc_max_percent ?? view.summary.soc_max_percent)} %`,
               help: t("next.at_time", { time: clock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
             },
-            report.battery && { label: t("next.line.soc"), value: `${percent(view.summary.soc_end_percent)} %` },
+            report.battery && { label: t("next.line.soc"), value: `${percent(totals.soc ?? view.summary.soc_end_percent)} %` },
+            co2Fact(balance, report.carbon, t),
           ]}
         />
       )}
-      {view.departure && report.battery && (
-        <p className="nx-note">
-          {t("next.departure", { percent: percent(view.departure.soc_percent) })}
-          {view.departure.expected_percent !== null && ` ${t("next.departure_expected", { percent: percent(view.departure.expected_percent) })}`}
-        </p>
+      </section>
+      {report.when !== "future" && <CompareChart report={report} />}
+      {(view.recommendation || (view.departure && report.battery)) && (
+        <section className="nx-plan-text">
+          <h3>{t("next.forecast_plan")}</h3>
+          {view.recommendation && <Markdown text={view.recommendation} />}
+          {view.departure && report.battery && (
+            <p>
+              {t("next.departure", { percent: percent(view.departure.soc_percent) })}
+              {view.departure.expected_percent !== null && ` ${t("next.departure_expected", { percent: percent(view.departure.expected_percent) })}`}
+            </p>
+          )}
+        </section>
       )}
-      {view.recommendation && <p className="nx-note nx-lines">{view.recommendation}</p>}
       <PhasesCard view={view} />
+      <BatteryPhases view={view} />
     </div>
+  );
+}
+
+/** CO₂ des achats : ce que la première prévision en attendait, avec l'intensité connue alors, face
+ * au bilan. Rien si l'un des deux manque, ou ne couvre qu'une partie du jour. */
+function Co2Row({ report }: { report: DayReport }) {
+  const { t } = useI18n();
+  const { first_forecast: first, balance } = report;
+  const { grid_import: bought, co2_g_kwh: intensity } = first ?? {};
+  if (!first || !bought || !intensity || balance.co2_kg == null || balance.co2_hours !== balance.hours) return null;
+  const expected = bought.reduce((sum, kwh, hour) => sum + (kwh * intensity[hour]) / 1000, 0);
+  const gap = expected >= 0.01 ? Math.round((balance.co2_kg / expected - 1) * 100) : null;
+  return (
+    <tr>
+      <th scope="row">{t("next.co2.label")}</th>
+      <td>{co2Text(expected)}</td>
+      <td>
+        <b>{co2Text(balance.co2_kg)}</b>
+      </td>
+      <td>
+        {gap === null ? "—" : (
+          <span className="nx-trend" data-tone={gap > 0 ? "bad" : gap < 0 ? "good" : "same"}>
+            {gap === 0 ? "–" : `${gap > 0 ? "↑ +" : "↓ −"}${percent(Math.abs(gap))} %`}
+          </span>
+        )}
+      </td>
+    </tr>
   );
 }
 
@@ -947,7 +1002,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
                       sold: balance?.export_kwh ?? null,
                     }))}
                   />
-                  <EnergyFacts balance={report.balance} solar={report.solar} />
+                  <EnergyFacts balance={report.balance} solar={report.solar} carbon={report.carbon} />
                 </div>
               )}
               {tab === "cost" && (

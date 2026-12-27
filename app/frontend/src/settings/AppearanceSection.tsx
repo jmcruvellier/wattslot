@@ -11,6 +11,7 @@ import { LANGUAGE_NAMES, reviewed, SUPPORTED_LANGUAGES } from "../i18n/translate
 import { DESIGNS, readDesign, switchDesign } from "../next/design";
 import { useChartLegends } from "../plan/legends";
 import { useTheme } from "../theme/theme";
+import { useCards } from "../ui/cards";
 import { SettingList } from "../ui/SettingRow";
 import Switch from "../ui/Switch";
 import ThemePicker from "../ui/ThemePicker";
@@ -19,6 +20,7 @@ export default function AppearanceSection() {
   const { language, setLanguage, t } = useI18n();
   const [theme, setTheme] = useTheme();
   const [legends, setLegends] = useChartLegends();
+  const next = useCards(); // nouveau design : la légende fait partie du graphique
   return (
     <>
       {/* Ancien ou nouveau design, sur cet appareil seulement : la page se recharge. */}
@@ -70,15 +72,19 @@ export default function AppearanceSection() {
       <ThemePicker value={theme} onChange={setTheme} />
       <p className="settings-note">{t("settings.appearance.help")}</p>
 
-      <h3 className="home-summary-heading">{t("settings.appearance.charts_title")}</h3>
-      <SettingList>
-        <Switch
-          label={t("settings.appearance.legends")}
-          description={t("settings.appearance.legends_help")}
-          checked={legends}
-          onChange={setLegends}
-        />
-      </SettingList>
+      {!next && (
+        <>
+          <h3 className="home-summary-heading">{t("settings.appearance.charts_title")}</h3>
+          <SettingList>
+            <Switch
+              label={t("settings.appearance.legends")}
+              description={t("settings.appearance.legends_help")}
+              checked={legends}
+              onChange={setLegends}
+            />
+          </SettingList>
+        </>
+      )}
     </>
   );
 }

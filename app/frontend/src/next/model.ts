@@ -12,7 +12,7 @@ import type { Line, LinePoint, Reading } from "./plotMath";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
-export type SegState = "done" | "running" | "planned" | "missed";
+export type SegState = "done" | "running" | "planned" | "missed" | "proposed" | "programmed"; // les deux derniers : charge complète
 
 export interface Seg {
   start: number;
@@ -23,6 +23,7 @@ export interface Seg {
   sign: 1 | -1 | 0; // batterie : charge, décharge
   cycle: string | null; // identité du cycle, pour ses actions
   carried: boolean; // suite d'un cycle commencé la veille
+  text?: string; // à la place de l'énergie
   quiet?: boolean; // morceau d'un bloc coupé par un autre : l'énergie est écrite sur le plus long
 }
 
@@ -36,6 +37,7 @@ export interface DayRow {
   kind: string | null;
   type: TimelineRow["kind"];
   sub: boolean; // une batterie parmi plusieurs
+  charge?: boolean; // option de charge complète, à part du plan de la batterie
   segs: Seg[];
   state: RowState;
   when: string; // « 10h à 13h », « en cours, jusqu'à 14h45 »
@@ -362,6 +364,7 @@ export function sum(...values: (number | null)[]): number | null {
 }
 
 export function segLabel(item: Seg, t: T): string {
+  if (item.text) return item.text;
   const sign = item.sign > 0 ? "+" : item.sign < 0 ? "−" : "";
   if (item.state === "running" && item.total !== null) {
     return t("next.kwh_of", { done: kwh(item.kwh, 1), total: kwh(item.total, 1) });
@@ -427,6 +430,23 @@ export function floors(balance: Balance, t: (key: string) => string): Floor[] {
 export function shareText(value: number, total: number): string {
   const share = total > 0 ? (value / total) * 100 : 0;
   return share > 0 && share < 0.5 ? "< 1 %" : `${percent(share)} %`;
+}
+
+/** Totaux d'une journée d'après son bilan : la seule source des chiffres mesurés, puis prévus, pour
+ * que deux écrans n'écrivent jamais deux valeurs du même jour. Énergie en kWh ; niveaux de la
+ * batterie en pour cent. */
+export function dayTotals(report: DayReport): Record<LineKey, number | null> {
+  const { balance } = report;
+  return {
+    production: balance.production_kwh,
+    consumption: balance.consumption_kwh,
+    grid_import: balance.import_kwh,
+    grid_export: balance.export_kwh,
+    charge: balance.charge_kwh,
+    discharge: balance.discharge_kwh,
+    soc: report.hours.at(-1)?.soc_percent ?? null,
+    soc_max: report.soc_max_percent ?? null,
+  };
 }
 
 /** Écart à la première prévision : le sens de la flèche dit la valeur, le ton si c'est favorable.
@@ -543,4 +563,19 @@ export function cycleShape(cycle: CycleRecord, usual: Usual | null): { points: L
   const edge = (x: number, low: number) => ({ x, low: Math.min(rest, low), high: Math.min(rest, low) });
   const band = usual.high_w.map((high, i) => ({ x: (i + 0.5) / 4, low: Math.max(0, Math.min(high, usual.low_w[i] ?? 0)), high }));
   return { points, band: [edge(0, band[0].low), ...band, edge(last / 4, band[last - 1].low)] };
+}
+
+export const NAME_LINES = 2.8; // hauteur d'un nom d'étage et de ses valeurs, en tailles de texte
+
+/** Centres des noms, au plus près de ``wanted`` (en %), à ``least`` les uns des autres. */
+export function namePlaces(wanted: number[], least: number): number[] {
+  const room = Math.min(least, 100 / wanted.length);
+  const places = wanted.map((value) => Math.max(room / 2, Math.min(100 - room / 2, value)));
+  for (let i = 1; i < places.length; i++) places[i] = Math.max(places[i], places[i - 1] + room);
+  let last = 100 - room / 2;
+  for (let i = places.length - 1; i >= 0; i--) {
+    places[i] = Math.min(places[i], last);
+    last = places[i] - room;
+  }
+  return places;
 }

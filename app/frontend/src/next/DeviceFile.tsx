@@ -10,6 +10,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, zoned } from "../i18n/homeTime";
 import { duration, kwh, longDate, percent, time, wholeHour } from "../plan/format";
 import { capitalized } from "../plan/sky";
+import { useFocus } from "./assistant/context";
 import { GapKeys } from "./coverage";
 import { useApi, useNowMinute, type CycleRecord, type DayReport, type DeviceHistory, type NoteKind, type Usual } from "./data";
 import { DeviceEditor } from "./editors";
@@ -289,6 +290,7 @@ function CheckTab({ history, onChanged }: { history: DeviceHistory; onChanged: (
   const { devices } = useShell();
   const { alert } = history;
   const cycle = alert?.cycle ?? history.cycles[0];
+  useFocus(history.key, cycle?.start);
   const usual = alert?.usual ?? history.usual;
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   const [asking, setAsking] = useState<NoteKind | null>(null);
@@ -466,8 +468,9 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
       break;
     }
   }, [start]);
-  if (cycles.length === 0) return <Message title={t("next.no_cycle_yet")} />;
   const index = Math.max(0, cycles.findIndex((item) => item.start === start));
+  useFocus(history.key, cycles[index]?.start);
+  if (cycles.length === 0) return <Message title={t("next.no_cycle_yet")} />;
   const cycle = cycles[index];
   const choose = (item: CycleRecord | undefined) => item && setStart(item.start);
   const day = homeDay(new Date(cycle.start));
@@ -610,7 +613,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
           <Plot
             label={t("next.energy")}
             unit="kWh"
-            domain={[0, cells.length]}
+            domain={[0, Math.max(6, cells.length)]} // peu de mois : des colonnes, pas des panneaux
             min={0.5}
             gaps={gapsOf(slots)}
             ticks={cells.map((cell, i) => ({ x: i + 0.5, label: name(cell.start) })).filter((_, i) => i % every === 0)}

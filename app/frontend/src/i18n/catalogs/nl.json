@@ -2492,7 +2492,9 @@
       "running": "bezig",
       "done": "klaar",
       "late": "te starten",
-      "missed": "niet gestart"
+      "missed": "niet gestart",
+      "proposed": "voorgesteld",
+      "programmed": "geprogrammeerd"
     },
     "today_when": "Vandaag, {when}",
     "file": {
@@ -2791,7 +2793,7 @@
     "hour_hint": "Tik op een uur voor details.",
     "hour_detail": "Uur in detail",
     "no_hour": "Dit uur bestaat niet: overgang naar zomertijd.",
-    "hour_whole": "Tijden en energie van de hele beurt, niet alleen van dit uur.",
+    "hour_whole": "Rechts de energie die alleen in dit uur is gemeten. De regels geven de tijden en energie van elke volledige werking.",
     "from_battery": "Uit de batterij",
     "battery_at": "Batterij om {time}",
     "eve": "gisteren",
@@ -2846,6 +2848,191 @@
       "good": "gunstig",
       "bad": "ongunstig",
       "same": "neutraal"
-    }
+    },
+    "notice_more": "en nog {count}",
+    "notices": "Waarschuwingen voor deze dag",
+    "no_plan": "Geen plan voor deze dag",
+    "week_views": "Weekweergave",
+    "week_days": "Dagen",
+    "week_curves": "Curves",
+    "week_table": "Tabel",
+    "week_chart": "Zon, verbruik en batterij over de week",
+    "week_peak": "Piek",
+    "week_bought": "Gekocht",
+    "week_sent": "Overschot",
+    "week_battery": "Batterij",
+    "week_table_note": "In kWh, voorspeld door het plan. Batterij: niveau aan het begin, daarna aan het einde van de dag.",
+    "full_sun": "Beste zon van {start} tot {end}",
+    "sun_more": "{percent} % meer zon dan vandaag",
+    "sun_less": "{percent} % minder zon dan vandaag",
+    "sun_same": "Evenveel zon als vandaag",
+    "compare": {
+      "title": "Eerste voorspelling en metingen, uur per uur",
+      "choose": "Getoonde grootheid",
+      "none": "De eerste voorspelling van deze dag is niet uur per uur bewaard.",
+      "no_grid": "De uitwisseling met het net is in deze voorspelling niet bewaard. Vanaf de volgende eerste voorspelling wel.",
+      "from": "De eerste voorspelling begint om {time}: de uren ervoor waren al voorbij.",
+      "grid_help": "Boven nul: gekocht. Eronder: naar het net gestuurd."
+    },
+    "co2": {
+      "label": "CO₂ van de aankopen",
+      "measured": "gemeten netintensiteit",
+      "estimated": "geschat voor {count} u",
+      "partial": "{count} van {total} u bekend",
+      "unavailable": "netintensiteit onbekend voor deze uren"
+    },
+    "charge": {
+      "row": "Volledige lading",
+      "proposed": "voorgesteld, {range}",
+      "programmed": "geprogrammeerd, {range}",
+      "by_hand": "met de hand ingesteld, {range}",
+      "nothing": "Voor deze dag wordt geen volledige lading voorgesteld.",
+      "mark_proposed": "Volledige lading voorgesteld: {percent}%",
+      "mark_programmed": "Volledige lading gepland",
+      "curves_without": "Curven zonder de voorgestelde lading",
+      "forecast": "Prognose van de batterij",
+      "without": "Zonder de lading (huidig plan)",
+      "with": "Met de voorgestelde lading",
+      "at_most": "Hoogste",
+      "at_end": "Einde dag",
+      "once_confirmed": "Het plan en de volgende dagen tellen ze pas mee na bevestiging."
+    },
+    "requests_of": "Aanvragen voor",
+    "requests_all": "Alle dagen",
+    "why_plan": "Waarom dit plan?",
+    "why_goal": "Waar de berekening op mikt",
+    "why_result": "Wat ze verwacht",
+    "why_devices": "Waarom deze tijden",
+    "why_data": "Waarop ze steunt",
+    "why_watch": "Aandachtspunten",
+    "why_none": "Geen apparaat te plannen die dag: niets uit te leggen.",
+    "why_computed": "Berekend om {time}",
+    "battery_phases": "Batterij per fase",
+    "battery_each": "Elke batterij",
+    "hour_energy": "tijdens dit uur",
+    "hour_whole_planned": "Tijden en energie van elke volledige werking, niet alleen van dit uur.",
+    "ask": {
+      "name": "Assistent",
+      "title": "WattSlot-assistent",
+      "open": "Assistent openen",
+      "close": "Sluiten",
+      "enlarge": "Volledig scherm",
+      "reduce": "Terug naar het zijpaneel",
+      "history": "Gesprekken",
+      "history_empty": "Nog geen gesprek.",
+      "kept_here": "Gesprekken blijven in deze browser. De server bewaart ze niet en uw andere apparaten zien ze niet.",
+      "new": "Nieuw gesprek",
+      "delete": "Verwijderen",
+      "delete_one": "“{title}” verwijderen",
+      "delete_sure": "Dit gesprek definitief verwijderen?",
+      "delete_all": "Alles verwijderen",
+      "delete_all_sure": "Alle gesprekken definitief verwijderen?",
+      "welcome": "Wat wilt u weten?",
+      "read_only": "De assistent leest WattSlot en antwoordt. Hij wijzigt geen instelling en start niets.",
+      "placeholder": "Uw vraag",
+      "context": "Context: {what}",
+      "context_remove": "Context verwijderen",
+      "context_add": "Context toevoegen: {what}",
+      "on": {
+        "now": "Laatste meting",
+        "today": "Vandaag",
+        "day": "Dag {date}",
+        "week": "Komende dagen",
+        "report": "Balans, {period}",
+        "cycle": "{device} · Beurt van {date}"
+      },
+      "stop": "Antwoord stoppen",
+      "stopped": "Antwoord gestopt.",
+      "retry": "Opnieuw vragen",
+      "reading": "WattSlot wordt gelezen…",
+      "writing": "Bezig met antwoorden…",
+      "cut": "Het antwoord werd afgebroken. Stel de vraag opnieuw.",
+      "copy_failed": "Niet gekopieerd",
+      "forgotten": "Home Assistant herinnert zich dit gesprek niet meer. Herhaal het belangrijkste in uw volgende vraag.",
+      "configure": "Instellingen openen",
+      "check": "Opnieuw controleren",
+      "state": {
+        "loading": "Verbinding wordt gecontroleerd…",
+        "off": "Niet beschikbaar"
+      },
+      "trouble": {
+        "loading": "Verbinding wordt gecontroleerd…",
+        "unreachable": "WattSlot antwoordt niet. Controleer of het draait en probeer opnieuw.",
+        "trial": "Deze proefversie stuurt niets naar Home Assistant, zelfs geen vraag. Stel Open WebUI in bij de instellingen om de assistent hier te proberen.",
+        "disabled": "Vragen aan Home Assistant staan uit op deze installatie. Stel Open WebUI in bij de instellingen of zet WATTSLOT_HOME_ASSISTANT_CHAT=true.",
+        "disconnected": "Home Assistant is niet verbonden: de assistent kan niet antwoorden.",
+        "none": "Geen assistent antwoordt. Kies er een in de instellingen: een agent van Home Assistant of een model van Open WebUI."
+      },
+      "engine": "Wie antwoordt",
+      "engine_auto": "Automatisch (voorkeursassistent)",
+      "engine_ready": "{name} ({from}) kan antwoorden.",
+      "engine_ha": "Uw vraag en de getoonde context gaan naar Home Assistant en dan naar het model van de agent. Die agent houdt zijn eigen rechten: wat hij mag bedienen, stelt u in Home Assistant in.",
+      "engine_webui": "Uw vraag, de getoonde context en wat het model in WattSlot leest gaan naar Open WebUI en dan naar het gekozen model, op uw netwerk of online. Dit model kan alleen lezen.",
+      "questions": {
+        "now": {
+          "one": "Wat voedt het huis nu?",
+          "two": "Welk apparaat start ik hierna, en wanneer?",
+          "three": "Hoeveel gaat vandaag kosten?"
+        },
+        "day": {
+          "one": "Waarom staan de apparaten op deze tijden?",
+          "two": "Hoe worden het weer en de zon vandaag?",
+          "three": "Hoeveel gaat de dag kosten?"
+        },
+        "ahead": {
+          "one": "Welke apparaten staan die dag gepland?",
+          "two": "Is er die dag genoeg zon?",
+          "three": "Is het beter een andere dag te kiezen voor een grote was?"
+        },
+        "past": {
+          "one": "Waarom heb ik die dag zoveel verbruikt?",
+          "two": "Welke apparaten verbruikten het meest?",
+          "three": "Hoeveel wekten de panelen op?"
+        },
+        "week": {
+          "one": "Welke dag wordt het zonnigst?",
+          "two": "Wanneer zet ik deze week de wasmachine aan?",
+          "three": "Wat voor weer wordt het de komende dagen?"
+        },
+        "period": {
+          "one": "Vat deze balans in enkele regels samen",
+          "two": "Welke apparaten verbruikten het meest?",
+          "three": "Welk deel kocht ik van het net?"
+        },
+        "device": {
+          "one": "Wanneer start ik dit apparaat?",
+          "two": "Verbruikt dit apparaat meer dan gewoonlijk?",
+          "three": "Hoeveel heeft het deze maand verbruikt?"
+        },
+        "cycle": {
+          "one": "Is deze beurt normaal?",
+          "two": "Waarin verschilt hij van gewone beurten?",
+          "three": "Wanneer start ik dit apparaat opnieuw?"
+        },
+        "battery": {
+          "one": "Werkt mijn batterij normaal?",
+          "two": "Is ze vandaag vol?",
+          "three": "Wat blijft er vanavond over?"
+        },
+        "home": {
+          "one": "Welke apparaten verbruikten deze maand het meest?",
+          "two": "Welk apparaat start ik hierna, en wanneer?",
+          "three": "Werkt er iets niet?"
+        },
+        "settings": {
+          "one": "Werkt er iets niet?",
+          "two": "Wat zijn mijn stroomprijzen vandaag?",
+          "three": "Wat weet WattSlot over mijn huis?"
+        }
+      },
+      "by": "Antwoorden van {from} · {name}",
+      "welcome_help": "WattSlot voegt toe wat u bekijkt: {what}. Kies een vraag of schrijf uw eigen vraag."
+    },
+    "why_ask": "Aan de assistent vragen",
+    "why_ask_question": "Waarom dit plan?",
+    "forecast_trust": "Betrouwbaarheid",
+    "forecast_numbers": "De dag in cijfers",
+    "forecast_plan": "Wat het plan zegt",
+    "week_today_note": "Vandaag: gemeten tot {time}, daarna gepland, zoals in de balans."
   }
 }

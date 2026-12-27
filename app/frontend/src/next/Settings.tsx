@@ -18,6 +18,7 @@ import type { NotificationSettings } from "../settings/NotificationSettings";
 import type { PlanningSettings } from "../settings/SettingsScreen";
 import StartScreen from "../start/StartScreen";
 import { readTheme } from "../theme/theme";
+import EngineSettings from "./assistant/EngineSettings";
 import { useApi } from "./data";
 import { AddEditor, DataEditor, EssentialEditor, ImportRules, SupplyEditor, TariffPage } from "./editors";
 import { groups, kindOf, useHouse } from "./home";
@@ -27,7 +28,6 @@ import type { SettingsPage } from "./routes";
 import { useShell } from "./shell";
 import { Message, Plain, Split, Tabs } from "./ui";
 
-const AssistantScreen = lazy(() => import("../assistant/AssistantScreen"));
 const BetaCards = lazy(() => import("../settings/BetaCards"));
 const ConnectionScreen = lazy(() => import("../connection/ConnectionScreen"));
 const DiagnosticScreen = lazy(() => import("../diagnostic/DiagnosticScreen"));
@@ -58,7 +58,7 @@ const ICONS: Record<SettingsPage, GlyphName> = {
   rules: "sliders",
   add: "plus",
   notifications: "bell",
-  assistant: "assistant",
+  assistant: "sparkles",
   display: "screen",
   status: "pulse",
   data: "database",
@@ -367,29 +367,14 @@ function RulesPage() {
   );
 }
 
+/** Qui répond, puis ce qui le relie à WattSlot. La conversation, elle, est dans son volet. */
 function AssistantPage() {
-  const { t } = useI18n();
-  const [tab, setTab] = useState<"voice" | "chat">("voice");
   return (
     <>
-      <Tabs
-        label={t("next.set.pages.assistant")}
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { key: "voice", label: t("next.nav.settings") },
-          { key: "chat", label: t("next.set.ask") },
-        ]}
-      />
-      {/* Les réglages restent ouverts derrière la conversation, avec ce qui n'est pas enregistré. */}
-      <div className="nx-tab-body nx-former" hidden={tab !== "voice"}>
+      <EngineSettings />
+      <div className="nx-former">
         <SettingsScreen page="voice" />
       </div>
-      {tab === "chat" && (
-        <div className="nx-tab-body nx-former">
-          <AssistantScreen />
-        </div>
-      )}
     </>
   );
 }

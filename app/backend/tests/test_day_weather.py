@@ -107,3 +107,15 @@ def test_states_are_read_with_their_temperature() -> None:
     assert client.asked["entity_ids"] == ["weather.home"]
     refused: Any = Client(RuntimeError("no recorder"))
     assert asyncio.run(day_weather.read_states(refused, "weather.home", at(0), at(8))) == []
+
+
+def test_a_day_ends_with_the_weather_of_the_next_midnight(tmp_path: Path) -> None:
+    database = open_database(tmp_path)
+    day_weather.record(database, forecast(12, 20.0), [], "°C", at(12), PARIS)
+
+    found = day_weather.weather_of(database, None, DAY, at(13), PARIS)
+    assert found is not None and found.midnight is not None
+    assert (found.midnight.hour, found.midnight.temperature) == (0, 20.0)
+    assert len(found.hours) == 11
+    following = day_weather.weather_of(database, None, DAY + timedelta(days=1), at(13), PARIS)
+    assert following is not None and following.midnight is None

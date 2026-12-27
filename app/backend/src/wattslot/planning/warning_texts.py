@@ -21,7 +21,10 @@ LOCALES = Path(__file__).parent / "locales" / "warnings"
 
 @cache
 def catalog(lang: str) -> dict[str, Any]:
-    found: dict[str, Any] = json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))
+    """Catalogue d'une langue ; le nom du fichier vient de la liste des langues, jamais du texte
+    reçu."""
+    path = LOCALES / f"{language_of(lang)}.json"
+    found: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return found
 
 

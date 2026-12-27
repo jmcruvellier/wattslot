@@ -1,7 +1,7 @@
 // Nouveau design (« Synthèse ») : mêmes API et mêmes réglages que l'ancien (App.tsx), choisi dans
 // Réglages › Affichage. Barre du haut sur ordinateur, barre du bas sur téléphone, deux volets.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 import "./next.css";
 
@@ -17,6 +17,8 @@ import { useLastRun } from "../plan/PlanActions";
 import { CardsContext } from "../ui/cards";
 import StartScreen, { type Setup } from "../start/StartScreen";
 import { alertsOf } from "./alerts";
+import { FocusContext, screenOf, type Focus } from "./assistant/context";
+import { AssistantProvider, useAssistantState } from "./assistant/useAssistant";
 import { useApi, useTodayView, type DeviceSummary } from "./data";
 import { DevicesScreen } from "./Devices";
 import { HouseContext, type House } from "./home";
@@ -30,6 +32,8 @@ import { SettingsScreenNext } from "./Settings";
 import { ShellContext, type Shell } from "./shell";
 import Sync from "./Sync";
 import { Plain } from "./ui";
+
+const AssistantPanel = lazy(() => import("./assistant/AssistantPanel"));
 
 type Section = "planning" | "report" | "devices" | "settings";
 
@@ -138,6 +142,16 @@ export default function NextApp() {
     readOnly: health?.read_only ?? false,
     alerts: alertsOf({ view: view.data, stale, devices: devices.data, status: status?.level ?? null, update, steps, language, t }),
   };
+  const [focus, setFocus] = useState<Focus | null>(null); // cycle affiché dans une fiche
+  const assistant = useAssistantState(screenOf(route, panel, focus, today, house, language, t), shell.readOnly);
+  // Changer d'écran depuis le plein écran ramène l'Assistant au volet : l'écran demandé se voit, et
+  // la conversation reste ouverte à côté.
+  const { large, setLarge } = assistant;
+  const [largePlace, setLargePlace] = useState(place);
+  if (largePlace !== place) {
+    setLargePlace(place);
+    if (large) setLarge(false);
+  }
   const section = SECTION[route.view];
   const starting = setup.data?.ready === false && section !== "settings" && section !== "devices";
   useEffect(() => {
@@ -159,6 +173,8 @@ export default function NextApp() {
         <ShellContext.Provider value={shell}>
           <PanelContext.Provider value={panelState}>
             <CardsContext.Provider value={true}>
+            <AssistantProvider value={assistant}>
+            <FocusContext.Provider value={setFocus}>
             <div className="nx">
               <header className="nx-top">
                 <span className="nx-brand">
@@ -185,13 +201,21 @@ export default function NextApp() {
                     <Glyph name="run" size={20} />
                     <span>{t("next.nav.run")}</span>
                   </Plain>
+                  <Plain className="nx-ask-button" aria-expanded={assistant.open} onClick={() => assistant.setOpen(!assistant.open)}>
+                    <Glyph name="sparkles" size={22} />
+                    <span>{t("next.ask.name")}</span>
+                  </Plain>
                 </nav>
                 <Sync />
               </header>
               <main className="nx-main">
-                {section !== "planning" && !starting && (
-                  <div className="nx-phone-only">
+                {!starting && (
+                  <div className="nx-phone-bar">
                     <Sync phone />
+                    <Plain className="nx-phone-ask" aria-expanded={assistant.open} onClick={() => assistant.setOpen(true)}>
+                      <Glyph name="sparkles" size={20} />
+                      {t("next.ask.name")}
+                    </Plain>
                   </div>
                 )}
                 {starting ? (
@@ -204,8 +228,15 @@ export default function NextApp() {
                   <Screen route={route} health={health} returned={returned} />
                 )}
               </main>
+              {assistant.open && (
+                <Suspense fallback={null}>
+                  <AssistantPanel />
+                </Suspense>
+              )}
               {dialog}
             </div>
+            </FocusContext.Provider>
+            </AssistantProvider>
             </CardsContext.Provider>
           </PanelContext.Provider>
         </ShellContext.Provider>

@@ -39,9 +39,11 @@ export function EnergyList({
           const alert = marked?.(item.key);
           // Le compteur du jour compte aussi la veille de l'appareil ; la frise, ses seuls cycles.
           const outside = item.cycles && item.cycles_kwh != null ? (item.energy_kwh ?? 0) - item.cycles_kwh : 0;
+          // Deux décimales quand la ligne détaille son total : les arrondis s'y additionnent.
+          const digits = item.cycles && outside >= 0.05 ? 2 : 1;
           const more = [
-            item.cycles && outside >= 0.05 && t(item.cycles === 1 ? "next.cycles_energy_one" : "next.cycles_energy_other", { count: item.cycles, energy: energyText(item.cycles_kwh ?? null) }),
-            outside >= 0.05 && t("next.outside_cycles", { energy: energyText(outside) }),
+            item.cycles && outside >= 0.05 && t(item.cycles === 1 ? "next.cycles_energy_one" : "next.cycles_energy_other", { count: item.cycles, energy: energyText(item.cycles_kwh ?? null, 2) }),
+            outside >= 0.05 && t("next.outside_cycles", { energy: energyText(outside, 2) }),
             item.cycles && outside < 0.05 ? t(item.cycles === 1 ? "next.cycles_one" : "next.cycles_other", { count: item.cycles }) : null,
             item.solar_percent !== null && house.solar ? t("next.solar_share", { percent: percent(item.solar_percent) }) : null,
           ].filter(Boolean);
@@ -55,7 +57,7 @@ export function EnergyList({
                   {alert && <small className="nx-to-check">{alert}</small>}
                 </span>
                 <span className="nx-energy-kwh">
-                  {item.energy_kwh === null ? <small>{t("next.no_measure_lower")}</small> : <strong>{energyText(item.energy_kwh)}</strong>}
+                  {item.energy_kwh === null ? <small>{t("next.no_measure_lower")}</small> : <strong>{energyText(item.energy_kwh, digits)}</strong>}
                   {more.length > 0 && <small>{more.join(" · ")}</small>}
                 </span>
                 {priced && (

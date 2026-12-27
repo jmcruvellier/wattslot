@@ -96,19 +96,64 @@ class ForecastAccuracy(BaseModel):
     recalibrated_hour: int | None = None
 
 
+class FirstForecast(BaseModel):
+    """Première prévision du jour, heure par heure ; une série absente n'avait pas été gardée."""
+
+    first_hour: int  # avant, le premier calcul du jour n'avait plus rien à prévoir
+    production: list[float]
+    consumption: list[float]
+    soc_percent: list[float]
+    grid_import: list[float] | None = None
+    grid_export: list[float] | None = None
+    co2_g_kwh: list[float] | None = None  # intensité attendue alors ; aucune : pas d'entité
+
+
+def first_forecast(initial: Mapping[str, Any] | None) -> FirstForecast | None:
+    """Heures de la première prévision telles qu'elles ont été gardées ; rien n'est recalculé."""
+    series = (initial or {}).get(HOURLY_KEY)
+    if initial is None or not isinstance(series, Mapping):
+        return None
+
+    def kept(key: str) -> list[float] | None:
+        values = series.get(key)
+        return [float(v) for v in values] if values and len(values) == 24 else None
+
+    production, consumption, soc = kept("production"), kept("consommation"), kept("soc_pct")
+    if production is None or consumption is None or soc is None:
+        return None
+    return FirstForecast(
+        first_hour=_first_hour(initial),
+        production=production,
+        consumption=consumption,
+        soc_percent=soc,
+        grid_import=kept("soutire"),
+        grid_export=kept("injecte"),
+        co2_g_kwh=kept("co2_g_kwh"),
+    )
+
+
 def hourly(
-    production: Mapping[Any, Any], consumption: Mapping[int, float], soc_percent: Sequence[float]
+    production: Mapping[Any, Any],
+    consumption: Mapping[int, float],
+    soc_percent: Sequence[float],
+    imported: Mapping[int, float] | None = None,
+    exported: Mapping[int, float] | None = None,
+    co2_g_kwh: Mapping[int, float] | None = None,
 ) -> dict[str, list[float]]:
     """Première prévision heure par heure, au format du plan (``prevision_initiale``)."""
 
     def values(found: Mapping[Any, Any]) -> list[float]:
         return [round(float(found.get(h, found.get(str(h), 0.0)) or 0.0), 3) for h in range(24)]
 
-    return {
+    found = {
         "production": values(production),
         "consommation": values(consumption),
         "soc_pct": [round(value, 1) for value in soc_percent],
     }
+    for key, series in (("soutire", imported), ("injecte", exported), ("co2_g_kwh", co2_g_kwh)):
+        if series:
+            found[key] = values(series)
+    return found
 
 
 def _energy(key: Key, forecast: float, measured: float, consumption: float) -> AccuracyItem:

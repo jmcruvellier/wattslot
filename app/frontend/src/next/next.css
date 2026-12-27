@@ -261,23 +261,29 @@ html[data-design="next"] body {
   height: 100%;
 }
 
-/* Une seule échelle pour tous les écrans. Le texte et les icônes suivent la plus petite dimension.
- * La hauteur d'un volet se partage entre graphique, lignes et chiffres (flex), chacun entre un
- * minimum lisible et un plafond proportionnel à l'écran : aucun ne remplit seul un volet. */
+/* Une seule échelle pour tous les écrans : textes, espacements et icônes en découlent.
+ * La hauteur d'un volet va d'abord à son graphique, qui la remplit ; les lignes d'équipements et
+ * de jours grandissent un peu, entre deux bornes ; tableaux, listes et formulaires, jamais. */
 .nx {
-  --sz: clamp(14px, max(10px + min(0.42vw, 0.75vh), min(0.76vw, 1.35vh)), 32px);
-  --plot-least: clamp(180px, 24vh, 560px);
-  --plot-most: 35vw; /* hauteur d'un graphique, à proportion de la largeur d'un volet */
-  --row-least: clamp(42px, 4.4vh, 100px);
-  --row-most: 9.5vh;
+  --sz: clamp(15px, min(0.83vw, 1.48vh), 32px); /* 15 px jusqu'à 1800 de large, puis avec l'écran */
+  --xs: calc(var(--sz) * 0.8); /* 12 : axes, repères */
+  --sm: calc(var(--sz) * 0.867); /* 13 : texte secondaire */
+  --lg: calc(var(--sz) * 1.2); /* 18 : titre de section */
+  --xl: calc(var(--sz) * 1.6); /* 24 : titre d'un volet */
+  --num: calc(var(--sz) * 2.07); /* 31 : chiffre principal */
+  /* Espacements : 4, 8, 12, 16, 24 et 32 px, à la taille du texte. */
+  --s1: calc(var(--sz) * 0.267);
+  --s2: calc(var(--sz) * 0.533);
+  --s3: calc(var(--sz) * 0.8);
+  --s4: calc(var(--sz) * 1.067);
+  --s5: calc(var(--sz) * 1.6);
+  --s6: calc(var(--sz) * 2.133);
+  --plot-least: clamp(180px, 21vh, 560px);
+  --plot-most: 100vh; /* sur ordinateur, un graphique prend toute la hauteur qui reste */
+  --row-least: calc(var(--sz) * 3);
+  --row-most: calc(var(--sz) * 4.2);
   --fact-most: 7vh;
-  --xs: calc(var(--sz) * 0.8);
-  --sm: calc(var(--sz) * 0.88);
-  --lg: calc(var(--sz) * 1.17);
-  --xl: calc(var(--sz) * 1.58);
-  --num: calc(var(--sz) * 1.95);
   --edge: clamp(16px, 1.42vw, 36px);
-  --gap-2: clamp(7px, 0.55vw, 12px);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   height: 100dvh;
@@ -343,13 +349,13 @@ html[data-design="next"] body {
 
 /* ---- Champs, listes déroulantes et cases : les mêmes partout ---- */
 .nx {
-  --field: clamp(36px, 3.8vh, 46px);
+  --field: max(40px, 2.67 * var(--sz));
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237d857b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6'/%3E%3C/svg%3E");
 }
 
 html[data-design="next"] .nx :is(input:where(:not([type="checkbox"], [type="radio"], [type="range"])), select, textarea, .search-select) {
   min-height: var(--field);
-  padding: 0 10px;
+  padding: 0 var(--s2);
   border: 1px solid var(--nx-line-strong);
   border-radius: 6px;
   background-color: var(--bg);
@@ -359,13 +365,14 @@ html[data-design="next"] .nx :is(input:where(:not([type="checkbox"], [type="radi
 }
 
 .nx textarea {
-  padding-block: 8px;
+  padding-block: var(--s2);
 }
 
 html[data-design="next"] .nx :is(select, .search-select) {
-  max-width: min(100%, 26em);
-  padding-right: 34px;
-  overflow: hidden;
+  max-width: min(100%, 34em);
+  padding-right: var(--s6);
+  overflow: clip; /* un nom long s'arrête avant le chevron */
+  overflow-clip-margin: content-box;
   background-image: var(--chevron);
   background-position: right 10px center;
   background-repeat: no-repeat;
@@ -439,8 +446,8 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 
     .nx select::picker(select) {
       max-height: 60vh;
-      margin-block: 4px;
-      padding: 4px;
+      margin-block: var(--s1);
+      padding: var(--s1);
       border: 1px solid var(--nx-line-strong);
       border-radius: 8px;
       background: var(--surface);
@@ -450,8 +457,8 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 
     .nx option {
       min-height: 34px;
-      padding: 4px 12px 4px 8px;
-      border-radius: 5px;
+      padding: var(--s1) var(--s3) var(--s1) var(--s2);
+      border-radius: 6px;
     }
 
     .nx option:is(:hover, :focus-visible) {
@@ -481,7 +488,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 .select-search {
   display: flex;
   flex: none;
-  padding: 8px;
+  padding: var(--s2);
   border-bottom: 1px solid var(--border);
 }
 
@@ -496,7 +503,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 
 .select-picker > ul {
   min-height: 0;
-  padding: 4px !important;
+  padding: var(--s1) !important;
   overflow-y: auto;
 }
 
@@ -504,8 +511,8 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   display: grid;
   align-content: center;
   min-height: 34px;
-  padding: 4px 10px;
-  border-radius: 5px;
+  padding: var(--s1) var(--s2);
+  border-radius: 6px;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
@@ -525,7 +532,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 
 .select-picker > p {
   flex: none;
-  padding: 8px 14px;
+  padding: var(--s2) var(--s3);
   border-top: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--sm);
@@ -561,7 +568,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   width: min(32em, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
-  padding: clamp(18px, 1.6vw, 30px);
+  padding: var(--s5);
   border: 1px solid var(--nx-line-strong);
   border-radius: 8px;
   background: var(--surface);
@@ -573,27 +580,27 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 }
 
 .nx .confirm-dialog h2 {
-  margin-bottom: 8px;
+  margin-bottom: var(--s2);
   font-size: var(--lg);
   font-weight: 600;
   line-height: 1.2;
 }
 
 .confirm-dialog p + p {
-  margin-top: 8px;
+  margin-top: var(--s2);
 }
 
 .confirm-dialog-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 20px;
+  gap: var(--s2);
+  margin-top: var(--s4);
 }
 
 .nx .confirm-dialog-actions button {
   min-height: var(--field);
-  padding: 0 16px;
+  padding: 0 var(--s4);
   border: 1px solid var(--nx-line-strong);
   border-radius: 6px;
   background: none;
@@ -616,9 +623,9 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--s1);
   min-height: var(--field);
-  padding: 0 clamp(10px, 0.85vw, 20px);
+  padding: 0 var(--s3);
   border: 1px solid var(--nx-line-strong);
   border-radius: 6px;
   font-size: var(--sm);
@@ -648,7 +655,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 .nx .nx-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s1);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -671,14 +678,10 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   font-size: var(--sm);
 }
 
-.nx-lines {
-  white-space: pre-line;
-}
-
 .nx .nx-saved {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1);
   color: var(--ok);
 }
 
@@ -697,8 +700,8 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 .nx-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-right: clamp(0px, 1vw, 24px);
+  gap: var(--s2);
+  margin-right: var(--s4);
   font-size: calc(var(--sz) * 1.45);
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -716,7 +719,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 6px;
+  gap: var(--s1);
   height: 100%;
   color: var(--text-dim);
   font-size: var(--sm);
@@ -736,21 +739,21 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   display: flex;
   flex: 1;
   align-items: stretch;
-  gap: clamp(14px, 1.9vw, 40px);
+  gap: var(--s5);
 }
 
-.nx-top nav :is(a, .nx-run-button) {
+.nx-top nav :is(a, .nx-run-button, .nx-ask-button) {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 0 8px;
+  gap: var(--s2);
+  padding: 0 var(--s2);
   color: var(--text-dim);
   font-weight: 550;
   text-decoration: none;
 }
 
-.nx-top nav :is(a, .nx-run-button):hover {
+.nx-top nav :is(a, .nx-run-button, .nx-ask-button):hover {
   color: var(--text);
 }
 
@@ -775,7 +778,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 }
 
 .nx-top nav .nx-run-button {
-  order: 2;
+  order: 2; /* seul au milieu, entre les écrans et le groupe de droite */
   margin-inline: auto;
   color: var(--text);
   font-weight: 650;
@@ -792,7 +795,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 @media (min-width: 900px) {
   /* Une seule rangée : « Mis à jour » se place entre « Faire tourner » et « Réglages ». */
   .nx-top {
-    gap: clamp(4px, 1.7vw, 36px);
+    gap: var(--s5);
   }
 
   .nx-top nav {
@@ -820,7 +823,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 .nx .nx-sync-button {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--s2);
   min-height: 40px;
   color: var(--text-dim);
 }
@@ -856,9 +859,9 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   right: 0;
   z-index: 20;
   display: grid;
-  gap: 12px;
+  gap: var(--s3);
   width: min(340px, 88vw);
-  padding: 14px;
+  padding: var(--s3);
   border: 1px solid var(--nx-line-strong);
   border-radius: 8px;
   background: var(--bg);
@@ -869,7 +872,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--s3);
 }
 
 .nx-sync-menu span {
@@ -881,7 +884,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   align-items: center;
   justify-content: space-between;
   min-height: 40px;
-  padding-top: 10px;
+  padding-top: var(--s2);
   border-top: 1px solid var(--border);
 }
 
@@ -897,7 +900,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: clamp(8px, 1.1vh, 16px) var(--edge);
+  padding: var(--s2) var(--edge);
   overflow: hidden auto;
 }
 
@@ -917,13 +920,12 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  gap: 4px;
+  gap: var(--s1);
   min-height: 36px;
   color: var(--text-dim);
 }
 
 .nx .nx-back-phone,
-.nx-phone-only,
 .nx .nx-phone-link,
 .nx-sync-phone {
   display: none;
@@ -933,13 +935,13 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--s3);
 }
 
 .nx-pane-head h2 {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s2);
   font-size: var(--xl);
   letter-spacing: -0.035em;
 }
@@ -969,7 +971,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 .nx .nx-tabs button {
   min-width: 0;
   min-height: max(42px, 2.3 * var(--sz));
-  padding: 0 4px;
+  padding: 0 var(--s1);
   border-bottom: 2px solid transparent;
   background: none;
   color: var(--text-dim);
@@ -992,9 +994,9 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 }
 
 .nx .nx-switch button {
-  min-height: clamp(34px, 3.6vh, 44px);
-  padding: 0 clamp(10px, 0.9vw, 22px);
-  border-radius: 5px;
+  min-height: calc(var(--field) - 2px);
+  padding: 0 var(--s3);
+  border-radius: 6px;
   background: none;
   color: var(--text-dim);
   font-size: var(--sm);
@@ -1011,7 +1013,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-left: 7px;
+  margin-left: var(--s2);
   border-radius: 50%;
   background: var(--nx-alert);
   vertical-align: 1px;
@@ -1021,14 +1023,14 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  padding-top: clamp(8px, 1.3vh, 18px);
+  padding-top: var(--s3);
 }
 
 .nx-period {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(10px, 2.2vw, 44px);
+  gap: var(--s6);
 }
 
 .nx .nx-chevron {
@@ -1049,7 +1051,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 .nx-period-name .nx-b {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   min-height: 40px;
   font-weight: 600;
 }
@@ -1070,7 +1072,7 @@ html[data-design="next"] .nx .nx-period-name input {
 html[data-design="next"] .nx select.nx-period-select {
   width: auto;
   min-height: 40px;
-  padding: 0 30px 0 8px;
+  padding: 0 var(--s6) 0 var(--s2);
   border-color: transparent;
   background-color: transparent;
   background-position: right 6px center;
@@ -1093,9 +1095,9 @@ html[data-design="next"] .nx select.nx-period-select {
   flex: 1;
   place-content: center;
   justify-items: center;
-  gap: 12px;
+  gap: var(--s3);
   min-height: 120px;
-  padding: 16px;
+  padding: var(--s4);
   color: var(--text-dim);
   text-align: center;
 }
@@ -1108,8 +1110,8 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
-  padding-block: clamp(5px, 0.8vh, 11px);
+  gap: var(--s4);
+  padding-block: var(--s2);
   border-bottom: 1px solid var(--border);
 }
 
@@ -1138,16 +1140,20 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-alert-item {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--s3);
   width: 100%;
   min-height: clamp(42px, 4.5vh, 90px);
-  padding: 6px 0;
+  padding: var(--s1) 0;
+}
+
+/* Une liste où une ligne se choisit : toutes en retrait, pour que rien ne bouge au choix. */
+.nx-list:has(> li > [aria-current]) > li > .nx-b {
+  padding-left: var(--s2);
 }
 
 .nx-list > li > .nx-b[aria-current="true"] {
   background: var(--surface-alt);
   box-shadow: inset 3px 0 var(--nx-accent);
-  padding-inline: 10px 6px;
 }
 
 .nx-list > li > :is(.nx-b, .nx-note-row, .nx-alert-item) > span,
@@ -1171,7 +1177,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-list .nx-empty {
-  padding: 14px 0;
+  padding: var(--s3) 0;
   border: 0;
   color: var(--text-dim);
 }
@@ -1180,9 +1186,9 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-list.nx-energy-list > li > .nx-b {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) minmax(6.4em, auto);
-  gap: 2px clamp(10px, 1vw, 28px);
+  gap: 2px var(--s4);
   min-height: clamp(40px, 4.6vh, 84px);
-  padding-block: 3px;
+  padding-block: var(--s1);
 }
 
 .nx-list.nx-energy-list[data-priced="true"] > li > .nx-b {
@@ -1198,7 +1204,7 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-energy-list li i {
   display: block;
   height: clamp(4px, 0.5vh, 9px);
-  margin-top: 3px;
+  margin-top: var(--s1);
   border-radius: 3px;
   background: var(--nx-stack-battery);
 }
@@ -1215,7 +1221,7 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-devices-share {
   flex: none;
-  padding-bottom: 6px;
+  padding-bottom: var(--s1);
   border-bottom: 1px solid var(--nx-line-strong);
 }
 
@@ -1228,7 +1234,7 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  gap: clamp(6px, 1vh, 14px);
+  gap: var(--s2);
 }
 
 .nx .nx-table {
@@ -1238,9 +1244,10 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-table :is(th, td) {
-  padding: clamp(5px, 0.8vh, 11px) 0 clamp(5px, 0.8vh, 11px) 10px;
+  padding: var(--s2) 0 var(--s2) var(--s2);
   border-bottom: 1px solid var(--border);
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
@@ -1262,20 +1269,20 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-now-band {
   display: grid;
-  grid-template-columns: minmax(0, 0.66fr) minmax(0, 2fr);
+  grid-template-columns: fit-content(40%) minmax(0, 2fr);
   align-items: stretch;
-  gap: clamp(12px, 1vw, 25px);
-  padding: clamp(10px, 1.6vh, 20px) 0 clamp(8px, 1.1vh, 14px);
+  gap: var(--s4);
+  padding: var(--s4) 0 var(--s2);
   border-bottom: 1px solid var(--border);
 }
 
 .nx-weather-now {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s3);
   min-width: 0;
   border-right: 1px solid var(--border);
-  padding-right: 10px;
+  padding-right: var(--s2);
 }
 
 .nx-weather-now svg {
@@ -1308,8 +1315,8 @@ html[data-design="next"] .nx select.nx-period-select {
   display: grid;
   grid-template-columns: clamp(40px, 3.4vw, 64px) minmax(0, 1fr);
   align-items: center;
-  gap: 8px clamp(10px, 1vw, 18px);
-  padding: clamp(10px, 1vw, 16px);
+  gap: var(--s2) var(--s4);
+  padding: var(--s4);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: color-mix(in srgb, var(--surface) 75%, var(--bg));
@@ -1327,12 +1334,12 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-launch-text {
   display: grid;
   justify-items: start;
-  gap: 3px;
+  gap: var(--s1);
   min-width: 0;
 }
 
 .nx-launch h2 {
-  font-size: calc(var(--sz) * 1.36);
+  font-size: var(--lg);
 }
 
 .nx .nx-launch-time {
@@ -1347,7 +1354,7 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-before {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--s2);
   color: var(--text-dim);
   font-size: var(--sm);
 }
@@ -1389,7 +1396,7 @@ html[data-design="next"] .nx select.nx-period-select {
   grid-column: 1 / -1;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 7px;
+  gap: var(--s2);
 }
 
 .nx-launch > [role="alert"] {
@@ -1417,24 +1424,45 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-moment {
   position: relative;
-  flex: 1 1 260px;
-  min-height: 230px;
+  flex: 1 1 220px;
+  min-height: 215px;
+  container-type: size;
 }
 
 .nx-moment img {
   position: absolute;
-  inset: 3% 13.5%;
-  width: 73%;
+  inset: 3% 16%;
+  width: 68%;
   height: 94%;
   object-fit: contain;
   pointer-events: none;
 }
 
+/* Cadre haut : la maison prend la largeur, les mesures passent au-dessus et au-dessous d'elle. */
+@media (min-width: 900px) {
+  @container (max-aspect-ratio: 1.7) {
+    .nx-moment img {
+      --measure: calc(var(--sz) * 6.2); /* place d'une mesure ; le toit commence sous celles du haut */
+      inset: 0 2% var(--measure);
+      width: 96%;
+      height: calc(100% - var(--measure));
+    }
+
+    .nx .nx-moment > .nx-metric:is([data-which="sun"], [data-which="home"]) {
+      top: var(--s2);
+    }
+
+    .nx .nx-moment > .nx-metric:is([data-which="battery"], [data-which="grid"]) {
+      bottom: var(--s2);
+    }
+  }
+}
+
 .nx .nx-metric {
   position: absolute;
   display: grid;
-  gap: 3px;
-  padding: 6px 5px;
+  gap: var(--s1);
+  padding: var(--s1) var(--s1);
   border-radius: 6px;
   line-height: 1.15;
 }
@@ -1466,7 +1494,7 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-metric span {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--s2);
   font-weight: 550;
 }
 
@@ -1519,12 +1547,12 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-later {
-  padding-block: clamp(8px, 1.1vh, 14px);
+  padding-block: var(--s2);
   border-top: 1px solid var(--border);
 }
 
 .nx-later h2 {
-  margin-bottom: clamp(4px, 0.9vh, 12px);
+  margin-bottom: var(--s2);
   font-size: var(--lg);
 }
 
@@ -1542,11 +1570,11 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   flex: 1 1 0;
   align-items: center;
-  gap: 12px;
+  gap: var(--s3);
   min-width: 0;
   min-height: 60px;
-  margin-right: 12px;
-  padding-right: 10px;
+  margin-right: var(--s3);
+  padding-right: var(--s2);
   border-right: 1px solid var(--nx-line-strong);
 }
 
@@ -1572,7 +1600,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx .nx-later-more {
-  margin-right: 12px;
+  margin-right: var(--s3);
   color: var(--text-dim);
   text-decoration: underline;
 }
@@ -1580,7 +1608,7 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx .nx-later-cost {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s3);
   margin-left: auto;
 }
 
@@ -1595,7 +1623,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-later-cost b {
-  font-size: calc(var(--sz) * 1.27);
+  font-size: var(--lg);
   font-weight: 650;
   white-space: nowrap;
 }
@@ -1603,7 +1631,7 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx .nx-alert-line {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--s3);
   width: 100%;
   min-height: 48px;
   border-block: 1px solid var(--border);
@@ -1639,7 +1667,7 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-thread .nx-pane-head {
   flex: none;
-  padding-bottom: 6px;
+  padding-bottom: var(--s1);
 }
 
 .nx-timeline {
@@ -1649,29 +1677,29 @@ html[data-design="next"] .nx select.nx-period-select {
   min-height: 0;
 }
 
-/* Noms à gauche, puis les graduations de chaque côté : temps, courbes et blocs entre les deux. */
+/* Légende, temps et heures, courbes, puis la frise : la même largeur et la même échelle. */
 .nx-timeline {
-  /* Blocs plus hauts quand il y a peu d'équipements. */
-  --block: clamp(28px, 18vh / var(--count, 1), 4.4vh);
+  --block: calc(var(--sz) * 1.6);
 }
 
 .nx-timeline-head {
   flex: none;
-  padding: 0 var(--after) 0 calc(var(--names) + var(--before));
+  padding: 0 var(--after) 0 var(--before);
+  font-size: var(--xs);
 }
 
 .nx-weather {
   position: relative;
-  height: max(24px, 1.36 * var(--sz));
+  height: calc(var(--sz) * 1.5);
   border-bottom: 1px solid var(--border);
 }
 
 .nx-weather[data-sky="none"] {
-  height: max(46px, 2.6 * var(--sz));
+  height: calc(var(--sz) * 2.7);
 }
 
 .nx-weather[data-sky="full"] {
-  height: max(68px, 3.95 * var(--sz));
+  height: calc(var(--sz) * 4.2);
 }
 
 .nx-weather > span {
@@ -1679,7 +1707,7 @@ html[data-design="next"] .nx select.nx-period-select {
   bottom: 2px;
   display: grid;
   justify-items: center;
-  font-size: var(--sm);
+  font-size: var(--xs);
   line-height: 1.35;
   transform: translateX(-50%);
   white-space: nowrap;
@@ -1720,15 +1748,13 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  /* Finit avec le dernier équipement, les lignes des heures aussi. */
-  max-height: calc(var(--plot-most) + var(--count) * var(--row-most) + 2.4 * var(--sz));
 }
 
 .nx-timeline-overlay {
   position: absolute;
-  inset: 0 var(--after) 0 calc(var(--names) + var(--before));
+  inset: 0 var(--after) 0 var(--before);
   z-index: 2;
-  font-size: var(--sm);
+  font-size: var(--xs);
   pointer-events: none;
 }
 
@@ -1739,7 +1765,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 /* Noms au-dessus des blocs : les lignes des heures passent derrière. */
-.nx-timeline:not([data-aside="true"]) :is(.nx-timeline-body > .nx-legend, .nx-row-name) {
+.nx-timeline .nx-row-name {
   position: relative;
   z-index: 3;
   background: var(--bg);
@@ -1756,7 +1782,7 @@ html[data-design="next"] .nx select.nx-period-select {
   position: absolute;
   top: 4px;
   left: 0;
-  padding: 2px 7px;
+  padding: 2px var(--s2);
   border-radius: 4px;
   background: var(--nx-primary);
   color: var(--nx-on-primary);
@@ -1778,7 +1804,6 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   flex: 5 0 var(--plot-least);
   max-height: var(--plot-most);
-  padding-left: var(--names);
 }
 
 .nx-timeline-curves > .nx-plot {
@@ -1786,29 +1811,18 @@ html[data-design="next"] .nx select.nx-period-select {
   height: auto;
 }
 
-.nx-timeline-curves > .nx-legend {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(var(--names) - 12px);
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: flex-start;
-  justify-content: center;
-  gap: clamp(5px, 1.3vh, 13px);
-}
-
 .nx-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  padding-block: 5px;
+  gap: var(--s1) var(--s4);
+  padding-block: var(--s1);
   font-size: var(--sm);
 }
 
 .nx-legend span {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--s2);
 }
 
 .nx-legend i {
@@ -1833,7 +1847,7 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-rows {
   display: flex;
-  flex: var(--count) 0 auto;
+  flex: none;
   flex-direction: column;
   border-bottom: 1px solid var(--border);
 }
@@ -1846,6 +1860,11 @@ html[data-design="next"] .nx select.nx-period-select {
   flex-direction: column;
   justify-content: center;
   border-top: 1px solid var(--border);
+}
+
+.nx-rows > .nx-row {
+  min-height: clamp(var(--row-least), 6.2vh, var(--row-most));
+  padding-block: 2px var(--s1);
 }
 
 .nx-row[data-kind="WaterHeater"] {
@@ -1875,13 +1894,14 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx .nx-row-name {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s2);
   width: 100%;
   min-height: 26px;
 }
 
 .nx-row-name b {
-  min-width: 0;
+  flex: none;
+  max-width: 60%;
   overflow: hidden;
   font-weight: 550;
   text-overflow: ellipsis;
@@ -1889,8 +1909,8 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-row-name span {
-  flex: none;
-  max-width: 62%;
+  flex: 0 1 auto; /* un détail long passe à la ligne, le nom reste entier */
+  line-height: 1.25;
   margin-left: auto;
   color: var(--text-dim);
   font-size: var(--sm);
@@ -1909,47 +1929,7 @@ html[data-design="next"] .nx select.nx-period-select {
   position: relative;
   flex: none;
   height: var(--block);
-  margin: 0 var(--after) 2px var(--before);
-}
-
-.nx-timeline[data-aside="true"] .nx-row {
-  display: grid;
-  grid-template-columns: var(--names) minmax(0, 1fr);
-  align-items: center;
-  min-height: var(--row-least);
-}
-
-.nx-timeline[data-aside="true"] .nx-row-name {
-  display: grid;
-  grid-template-columns: max(26px, 1.45 * var(--sz)) minmax(0, 1fr);
-  gap: 0 9px;
-  padding-right: 8px;
-  line-height: 1.2;
-}
-
-.nx-timeline[data-aside="true"] .nx-row-name svg {
-  grid-row: 1 / 3;
-}
-
-.nx-timeline[data-aside="true"] .nx-row-name :is(b, span) {
-  grid-column: 2;
-  max-width: none;
-  margin: 0;
-  text-align: left;
-  white-space: normal;
-}
-
-/* Un nom long prend deux lignes ; au-delà, il est coupé et se lit au survol. */
-.nx-timeline[data-aside="true"] .nx-row-name b {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  hyphens: auto;
-  overflow-wrap: break-word;
-}
-
-.nx-timeline[data-aside="true"] .nx-row-name span {
-  font-size: var(--xs);
+  margin: 0 var(--after) 0 var(--before);
 }
 
 .nx .nx-seg {
@@ -2033,7 +2013,7 @@ html[data-design="next"] .nx select.nx-period-select {
 
 /* À côté du bloc : sur fond uni, l'heure courante passe derrière. */
 .nx-seg > span:is([data-side="right"], [data-side="left"]) {
-  padding-inline: 3px;
+  padding-inline: var(--s1);
   background: var(--bg);
 }
 
@@ -2046,13 +2026,14 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 /* ---- Graphiques ---- */
-/* Planning : une hauteur selon l'écran, jamais tout l'espace qui reste. */
+/* Au moins la même hauteur sur chaque écran, puis celle qui reste dans le volet. */
 .nx-plot {
   position: relative;
   flex: 1 1 180px;
   width: 100%;
   height: clamp(150px, 26vh, 340px);
   min-height: 130px;
+  max-height: var(--plot-most);
   touch-action: pan-y;
 }
 
@@ -2080,12 +2061,12 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-line {
   fill: none;
-  stroke-width: 2.2;
+  stroke-width: 2;
   stroke-linejoin: round;
 }
 
 [data-weight="strong"] > .nx-line {
-  stroke-width: 3.4;
+  stroke-width: 3;
 }
 
 [data-weight="light"] > .nx-line {
@@ -2114,7 +2095,7 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-axis {
   position: absolute;
   color: var(--text-dim);
-  font-size: var(--sm);
+  font-size: var(--xs);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   pointer-events: none;
@@ -2159,7 +2140,7 @@ html[data-design="next"] .nx select.nx-period-select {
   z-index: 8;
   display: grid;
   gap: 2px;
-  padding: 8px 10px;
+  padding: var(--s2) var(--s2);
   border: 1px solid var(--nx-line-strong);
   border-radius: 6px;
   background: var(--bg);
@@ -2176,7 +2157,7 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-reading span {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--s2);
 }
 
 .nx-reading i {
@@ -2189,13 +2170,13 @@ html[data-design="next"] .nx select.nx-period-select {
   margin-left: auto;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  padding-left: 14px;
+  padding-left: var(--s3);
 }
 
 .nx-keys {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: var(--s1) var(--s4);
   color: var(--text-dim);
   font-size: var(--sm);
 }
@@ -2203,7 +2184,7 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-keys span {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1);
 }
 
 .nx-keys i {
@@ -2269,17 +2250,17 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-forecast,
 .nx-start,
 .nx-week-detail {
-  gap: clamp(6px, 1vh, 14px);
+  gap: var(--s2);
 }
 
 .nx h3 {
-  font-size: var(--sz);
+  font-size: var(--lg);
 }
 
 .nx-cost-value {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .nx-cost-value strong {
@@ -2299,14 +2280,14 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-how {
   flex: 1;
-  padding-top: 10px;
+  padding-top: var(--s2);
 }
 
 .nx-foot {
   display: grid;
   margin-top: auto;
   gap: 2px;
-  padding-top: 8px;
+  padding-top: var(--s2);
   border-top: 1px solid var(--nx-line-strong);
 }
 
@@ -2318,33 +2299,29 @@ html[data-design="next"] .nx select.nx-period-select {
   color: var(--nx-alert);
 }
 
-/* Une maison étroite, et à droite chaque étage : son nom, son énergie, sa part. */
+/* La maison, et à droite chaque étage en face du sien : son nom, son énergie, sa part. L'ensemble
+ * est au milieu du volet, à une taille qui le remplit sans le déborder. */
 .nx-stack {
+  --wide: min(46%, calc(var(--sz) * 15));
   display: grid;
   flex: none;
-  grid-template-columns: minmax(96px, 38%) clamp(16px, 5%, 48px) minmax(0, 1fr);
-  grid-template-rows: clamp(30px, 4.6vh, 76px) max(calc(var(--floors) * 2.65 * var(--sz)), clamp(150px, 21vh, 380px));
-  max-width: calc(34 * var(--sz));
-  margin-block: clamp(6px, 0.8vh, 16px);
-  padding-left: 2%;
+  grid-template-columns: var(--wide) calc(var(--sz) * 1.8) max-content;
+  grid-template-rows: calc(var(--sz) * 2.6) calc(max(var(--floors) * 3 * var(--sz), 11 * var(--sz)));
+  justify-content: center;
+  margin-block: var(--s3);
 }
 
-/* Seule dans son volet (Bilan), elle en prend un peu plus. */
-.nx-report .nx-stack {
-  grid-template-rows: clamp(34px, 5.4vh, 90px) max(calc(var(--floors) * 2.9 * var(--sz)), clamp(180px, 34vh, 520px));
-  max-width: calc(40 * var(--sz));
-}
-
-/* Elle prend la place que son volet lui laisse, sans descendre sous une hauteur lisible ni
- * s'étirer au-delà de sa largeur. */
+/* Seule dans son volet (Bilan), elle prend toute la hauteur qu'il lui laisse. */
 @media (min-width: 900px) {
   .nx-report .nx-cost > .nx-stack {
+    --wide: min(48%, calc(var(--sz) * 22)); /* étroite : seule sa hauteur s'adapte */
     flex: 1 1 auto;
-    grid-template-columns: minmax(96px, 42%) clamp(16px, 5%, 48px) minmax(0, 1fr);
-    grid-template-rows: minmax(34px, 1fr) minmax(calc(var(--floors) * 2.65 * var(--sz)), 5.6fr);
-    min-height: calc(var(--floors) * 2.65 * var(--sz) + 52px);
-    max-height: min(68vh, calc(42 * var(--sz)));
-    max-width: calc(44 * var(--sz));
+    grid-template-rows: minmax(34px, 1fr) minmax(calc(var(--floors) * 3 * var(--sz)), 5.6fr);
+    min-height: calc(var(--floors) * 3 * var(--sz) + 40px);
+  }
+
+  .nx-report .nx-foot {
+    margin-top: 0;
   }
 }
 
@@ -2364,7 +2341,7 @@ html[data-design="next"] .nx select.nx-period-select {
   grid-area: 1 / 1;
   align-self: end;
   justify-self: center;
-  padding-bottom: 3px;
+  padding-bottom: var(--s1);
   color: var(--nx-on-roof);
   font-weight: 650;
   white-space: nowrap;
@@ -2394,29 +2371,31 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx .nx-floor-names {
-  display: flex;
+  position: relative;
   grid-area: 2 / 3;
-  flex-direction: column;
+  min-width: calc(var(--sz) * 10.5);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .nx-floor-names li {
+  position: absolute;
+  left: 0;
   display: grid;
-  flex: 1 1 0;
-  grid-template-columns: minmax(6.2em, max-content) max-content;
-  align-content: center;
-  column-gap: 12px;
-  padding-left: 6px;
+  grid-template-columns: minmax(4.8em, max-content) 2.6em;
+  column-gap: var(--s2);
+  padding-left: var(--s1);
   line-height: 1.3;
+  transform: translateY(-50%);
+  white-space: nowrap;
 }
 
 .nx-floor-names span {
   display: flex;
   grid-column: 1 / -1;
   align-items: center;
-  gap: 7px;
+  gap: var(--s2);
   color: var(--text-dim);
   font-size: var(--sm);
 }
@@ -2446,8 +2425,8 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  gap: clamp(6px, 1vh, 12px);
-  padding-top: 10px;
+  gap: var(--s2);
+  padding-top: var(--s2);
 }
 
 .nx-cost .nx-day-costs {
@@ -2470,7 +2449,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-cost-table [data-part] th {
-  padding-left: 14px;
+  padding-left: var(--s3);
 }
 
 .nx-cost-table [data-total] :is(th, td) {
@@ -2481,11 +2460,11 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-hour {
   display: flex;
   flex-direction: column;
-  gap: clamp(6px, 1vh, 14px);
+  gap: var(--s2);
 }
 
 .nx-coverage {
-  padding-bottom: 6px;
+  padding-bottom: var(--s1);
   color: var(--text-dim);
   font-size: var(--sm);
   text-align: center;
@@ -2533,15 +2512,15 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-day-totals {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  padding-bottom: 10px;
+  gap: var(--s4);
+  padding-bottom: var(--s2);
   border-bottom: 1px solid var(--border);
 }
 
 .nx-day-totals p {
   display: grid;
   align-content: start;
-  gap: 3px;
+  gap: var(--s1);
 }
 
 .nx-day-totals :is(span, small) {
@@ -2591,7 +2570,7 @@ html[data-design="next"] .nx select.nx-period-select {
   max-height: calc(3 * var(--fact-most));
   grid-auto-rows: 1fr;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 28px;
+  column-gap: var(--s5);
   border-top: 1px solid var(--border);
 }
 
@@ -2609,18 +2588,34 @@ html[data-design="next"] .nx select.nx-period-select {
   border-bottom: 1px solid var(--border);
 }
 
-.nx-forecast-intro {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.nx-forecast > section:not(.nx-compare),
+.nx-plan-text {
+  display: grid;
+  gap: var(--s2);
+}
+
+.nx-forecast > section + * {
+  margin-top: var(--s3);
+}
+
+.nx .nx-plan-text ul {
+  display: grid;
+  gap: var(--s1);
+  padding-left: var(--s4);
+  list-style: disc;
+}
+
+.nx-plan-text p,
+.nx-plan-text ul {
+  max-width: 68ch;
+  line-height: 1.5;
 }
 
 .nx-strip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 0;
+  gap: var(--s2);
+  padding: var(--s1) 0;
   font-size: var(--sm);
 }
 
@@ -2647,8 +2642,8 @@ html[data-design="next"] .nx select.nx-period-select {
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
   align-items: start;
-  gap: 4px 14px;
-  padding-block: clamp(6px, 0.9vh, 12px);
+  gap: var(--s1) var(--s3);
+  padding-block: var(--s2);
   border-bottom: 1px solid var(--border);
 }
 
@@ -2656,7 +2651,7 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: var(--s1) var(--s2);
   margin: 0;
 }
 
@@ -2694,11 +2689,11 @@ html[data-design="next"] .nx select.nx-period-select {
   display: grid;
   grid-template-columns: minmax(92px, 0.24fr) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: var(--s2);
 }
 
 .nx-week-head {
-  padding: 8px 0;
+  padding: var(--s2) 0;
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--sm);
@@ -2710,21 +2705,23 @@ html[data-design="next"] .nx select.nx-period-select {
   flex-direction: column;
 }
 
-.nx-week-rows > li {
-  display: flex;
-  flex: 1 0 clamp(54px, 6.4vh, 130px);
-  max-height: 12vh;
-  border-bottom: 1px solid var(--border);
+/* Toutes les journées ont la même hauteur, avec ou sans avertissement. */
+@media (min-width: 900px) {
+  .nx-week-rows {
+    display: grid;
+    grid-auto-rows: minmax(calc(var(--sz) * 3.4), 1fr);
+    max-height: calc(var(--count) * var(--sz) * 5.6);
+  }
 }
 
-/* Aucun départ : une ligne basse ; le soleil et la batterie se comparent toujours. */
-.nx-week-rows > li[data-empty="true"] {
-  flex: 0.8 0 clamp(46px, 5.4vh, 110px);
+.nx-week-rows > li {
+  display: flex;
+  border-bottom: 1px solid var(--border);
 }
 
 .nx .nx-week-row {
   width: 100%;
-  padding: 4px 10px;
+  padding: var(--s1) var(--s2);
 }
 
 .nx-week-row[aria-pressed="true"] {
@@ -2757,7 +2754,7 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-week-devices {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px clamp(10px, 1.6vw, 32px);
+  gap: var(--s1) var(--s5);
 }
 
 .nx-week-devices > span,
@@ -2769,7 +2766,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-week-devices > span[data-done="true"] {
-  opacity: 0.5;
+  color: color-mix(in srgb, var(--text) 55%, var(--bg));
 }
 
 .nx-level {
@@ -2800,7 +2797,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-week .notices > .pill {
-  padding: 8px 0;
+  padding: var(--s2) 0;
   border: 0;
   border-radius: 0;
   background: none;
@@ -2811,13 +2808,20 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-week .full-charge-notice ul {
   display: grid;
   gap: 2px;
-  margin-top: 3px;
+  margin-top: var(--s1);
   color: var(--text-dim);
+}
+
+.nx .nx-week-detail .plan-full-charge button {
+  min-height: calc(var(--field) - 4px);
+  padding-inline: var(--s3);
+  border-radius: 6px;
+  font-size: var(--sm);
 }
 
 .nx-week-detail .plan-full-charge {
   margin: 0;
-  padding: 6px 0;
+  padding: var(--s1) 0;
   border: 0;
   border-block: 1px solid var(--border);
   border-radius: 0;
@@ -2833,8 +2837,8 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-week-detail .plan-full-charge-item {
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 0 14px;
-  padding: 5px 0;
+  gap: 0 var(--s3);
+  padding: var(--s1) 0;
 }
 
 .plan-full-charge-item > .requests-name {
@@ -2860,10 +2864,56 @@ html[data-design="next"] .nx select.nx-period-select {
   flex-wrap: nowrap;
 }
 
+/* Charge complète proposée : ses boutons juste sous sa ligne de la frise, puis la batterie sans et
+ * avec elle. */
+.nx-charge {
+  display: grid;
+  flex: none;
+  gap: var(--s2);
+}
+
+.nx-charge:empty {
+  display: none;
+}
+
+.nx-charge .plan-full-charge .ui-panel-head {
+  display: none;
+}
+
+.nx .nx-charge .plan-full-charge {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.nx-charge-forecast {
+  display: grid;
+  gap: var(--s1);
+  color: var(--text-dim);
+}
+
+.nx-charge-forecast .nx-table :is(th, td) {
+  padding-block: 2px;
+  font-size: var(--sm);
+}
+
+.nx-charge-forecast .nx-table :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-charge-forecast [data-proposed] {
+  color: var(--nx-big-battery);
+}
+
+.nx-legend .nx-legend-note {
+  color: var(--nx-big-battery);
+  font-weight: 550;
+}
+
 /* ---- Appareils ---- */
 .nx-devices,
 .nx-settings {
-  gap: clamp(8px, 1.2vh, 16px);
+  gap: var(--s3);
 }
 
 .nx-devices h2 {
@@ -2874,7 +2924,7 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--s3);
 }
 
 .nx-devices-bar {
@@ -2883,7 +2933,7 @@ html[data-design="next"] .nx select.nx-period-select {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: var(--s2) var(--s3);
 }
 
 .nx .nx-to-check {
@@ -2896,7 +2946,7 @@ html[data-design="next"] .nx select.nx-period-select {
   display: inline-block;
   width: 7px;
   height: 7px;
-  margin-right: 6px;
+  margin-right: var(--s1);
   border-radius: 50%;
   background: var(--nx-stack-battery);
   content: "";
@@ -2924,7 +2974,7 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 19 * var(--sz)), 1fr));
-  gap: clamp(7px, 0.6vw, 14px);
+  gap: var(--s2);
 }
 
 @media (min-width: 900px) {
@@ -2942,7 +2992,7 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   grid-column: 1 / -1;
   justify-content: space-between;
-  padding-top: 15px;
+  padding-top: var(--s4);
 }
 
 .nx-card-day > span {
@@ -2990,16 +3040,16 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-card-when small::before {
-  margin-left: 6px;
+  margin-left: var(--s1);
 }
 
 .nx .nx-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px clamp(10px, 0.9vw, 20px);
+  gap: var(--s2) var(--s3);
   min-height: 5.4em;
-  padding: 10px clamp(10px, 0.9vw, 20px);
+  padding: var(--s2) var(--s3);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: color-mix(in srgb, var(--surface) 72%, var(--bg));
@@ -3058,9 +3108,9 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-installation {
   display: grid;
   flex: none;
-  gap: 6px;
-  margin-top: clamp(4px, 0.8vh, 12px);
-  padding-top: clamp(8px, 1.2vh, 16px);
+  gap: var(--s1);
+  margin-top: var(--s2);
+  padding-top: var(--s3);
   border-top: 1px solid var(--nx-line-strong);
 }
 
@@ -3068,15 +3118,15 @@ html[data-design="next"] .nx select.nx-period-select {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: clamp(6px, 0.6vw, 14px);
+  gap: var(--s2);
 }
 
 .nx .nx-source {
   display: flex;
   align-items: center;
-  gap: clamp(8px, 0.8vw, 18px);
+  gap: var(--s3);
   min-height: 4em;
-  padding: 6px clamp(8px, 0.8vw, 18px);
+  padding: var(--s1) var(--s3);
   border-radius: 8px;
 }
 
@@ -3113,7 +3163,7 @@ html[data-design="next"] .nx select.nx-period-select {
   display: grid;
   flex: none;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .nx-total {
@@ -3121,8 +3171,8 @@ html[data-design="next"] .nx select.nx-period-select {
   flex: none;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 20px;
-  padding-bottom: 6px;
+  gap: 2px var(--s4);
+  padding-bottom: var(--s1);
   border-bottom: 1px solid var(--nx-line-strong);
 }
 
@@ -3151,7 +3201,7 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 14px;
+  gap: var(--s3);
   min-height: 3.4em;
 }
 
@@ -3175,15 +3225,15 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-judge {
   display: grid;
-  gap: 4px 14px;
-  padding: 8px 0 8px 14px;
+  gap: var(--s1) var(--s3);
+  padding: var(--s2) 0 var(--s2) var(--s3);
   border-left: 3px solid var(--nx-alert);
 }
 
 .nx-judge h3 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   color: var(--nx-alert);
 }
 
@@ -3195,34 +3245,34 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-judge-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  padding-top: 4px;
+  gap: var(--s2);
+  padding-top: var(--s1);
 }
 
 .nx-judge .nx-judge-seen {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--s3);
   color: var(--text);
 }
 
 .nx-judge form {
   display: grid;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .nx-judge label,
 .nx-notes label {
   display: grid;
-  gap: 4px;
+  gap: var(--s1);
   font-size: var(--sm);
 }
 
 .nx-fine {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--s2);
 }
 
 .nx-fine svg {
@@ -3258,7 +3308,7 @@ html[data-design="next"] .nx select.nx-period-select {
   }
 
   .nx-day-cycles .nx-table :is(th, td) {
-    padding-left: 5px;
+    padding-left: var(--s1);
   }
 
   .nx-day-cycles .nx-table thead th {
@@ -3267,13 +3317,13 @@ html[data-design="next"] .nx select.nx-period-select {
   }
 
   .nx .nx-day-cycles tbody button {
-    gap: 5px;
+    gap: var(--s1);
   }
 }
 
 @media (pointer: coarse) {
   .nx-day-cycles .nx-table tbody :is(th, td) {
-    padding-block: 8px;
+    padding-block: var(--s2);
   }
 }
 
@@ -3294,19 +3344,19 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-day-cycles :is(th, td):last-child {
-  padding-right: 6px;
+  padding-right: var(--s1);
 }
 
 .nx .nx-day-cycles tbody button,
 .nx-day-cycles .nx-usual-row th:first-child,
 .nx-day-cycles thead th:first-child {
-  padding-left: 6px;
+  padding-left: var(--s1);
 }
 
 .nx .nx-day-cycles tbody button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   width: 100%;
   min-height: 0;
   padding-block: 0;
@@ -3337,9 +3387,9 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-day-sum {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 16px;
-  margin: 4px 0 0;
-  padding-left: 6px;
+  gap: 0 var(--s4);
+  margin: var(--s1) 0 0;
+  padding-left: var(--s1);
   color: var(--text-dim);
   font-size: var(--sm);
 }
@@ -3370,7 +3420,13 @@ html[data-design="next"] .nx select.nx-period-select {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 14px;
+  gap: 0 var(--s3);
+}
+
+/* « Normal ? » : la courbe garde des proportions, sans remplir le volet. */
+.nx-check > .nx-plot {
+  flex: 1 0 var(--plot-least);
+  max-height: var(--plot-most);
 }
 
 /* L'histogramme garde sa hauteur et sa place ; les courbes prennent le reste du volet. */
@@ -3392,7 +3448,7 @@ html[data-design="next"] .nx select.nx-period-select {
   display: grid;
   flex: none;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr));
-  gap: 0 clamp(14px, 1.6vw, 40px);
+  gap: 0 var(--s5);
 }
 
 .nx :is(.nx-check, .nx-cycles, .nx-consumption) > .nx-facts > div {
@@ -3415,6 +3471,16 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx .nx-consumption > .nx-facts {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.4em), 1fr));
+  grid-auto-rows: auto;
+  align-content: start;
+  row-gap: var(--s3);
+  max-height: none;
+  padding-top: var(--s2);
+}
+
+/* Cinq ou six valeurs : trois par ligne, plutôt qu'une seule isolée sous les autres. */
+.nx .nx-consumption > .nx-facts:has(> :nth-child(5)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .nx-table-scroll {
@@ -3422,14 +3488,8 @@ html[data-design="next"] .nx select.nx-period-select {
   border-top: 1px solid var(--border);
 }
 
-/* Deux ou trois colonnes : à la largeur de leurs chiffres, pas du volet. */
-.nx .nx-months .nx-table {
-  width: auto;
-  min-width: min(100%, 34em);
-}
-
 .nx-table-scroll :is(th, td) {
-  padding-block: 4px;
+  padding-block: var(--s1);
 }
 
 .nx-table-scroll small {
@@ -3441,8 +3501,8 @@ html[data-design="next"] .nx select.nx-period-select {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: end;
-  gap: 8px;
-  margin-bottom: clamp(10px, 1.6vh, 22px);
+  gap: var(--s2);
+  margin-bottom: var(--s4);
 }
 
 html[data-design="next"] .nx .nx-notes form :is(input, select) {
@@ -3461,12 +3521,12 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 .nx-log > li {
   display: grid;
   grid-template-columns: 7.2em minmax(0, 1fr);
-  gap: 0 clamp(10px, 1vw, 24px);
+  gap: 0 var(--s4);
   border-top: 1px solid var(--border);
 }
 
 .nx-log time {
-  padding-top: 8px;
+  padding-top: var(--s2);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
@@ -3475,8 +3535,8 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 14px;
-  padding-block: 8px;
+  gap: var(--s3);
+  padding-block: var(--s2);
 }
 
 .nx-log ul > li + li {
@@ -3565,8 +3625,13 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 
 .nx :is(.nx-file, .nx-set-page) .nx-former .expert-form label:not(:has(> input:is([type="checkbox"], [type="radio"])), .nx-price > label, .nx-band-hours > label, :is(p, li) > label ~ label, :is(p, li) > label:has(~ label)) {
   display: grid;
-  grid-template-columns: minmax(0, 17em) auto minmax(0, 1fr);
-  gap: 2px 12px;
+  grid-template-columns: minmax(0, 17em) minmax(0, auto) minmax(0, 1fr);
+  gap: 2px var(--s3);
+}
+
+/* Une rangée par champ : 8 px entre deux champs, partout. */
+.nx :is(.nx-file, .nx-set-page) .nx-former .expert-form :is(label, li, p) + :is(label, li, p):has(> :is(input, select), > label > :is(input, select)) {
+  margin-top: var(--s2);
 }
 
 .nx :is(.nx-file, .nx-set-page) .nx-former .expert-form label > small {
@@ -3579,8 +3644,8 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 }
 
 .nx :is(.nx-file, .nx-set-page) .nx-former fieldset {
-  margin: 14px 0 0;
-  padding: 12px 0 0;
+  margin: var(--s3) 0 0;
+  padding: var(--s3) 0 0;
   border: 0;
   border-top: 1px solid var(--border);
   border-radius: 0;
@@ -3589,8 +3654,10 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 .nx :is(.nx-file, .nx-set-page) .nx-former legend {
   float: left;
   width: 100%;
-  padding: 0;
-  font-weight: 650;
+  padding: 0 0 var(--s2);
+  font-size: var(--lg);
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .nx :is(.nx-file, .nx-set-page) .nx-former legend + * {
@@ -3598,11 +3665,11 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 }
 
 .nx :is(.nx-file, .nx-set-page) .nx-former fieldset button {
-  margin: 4px 8px 4px 0;
+  margin: var(--s1) var(--s2) var(--s1) 0;
 }
 
 .nx :is(.nx-file, .nx-set-page) .nx-former details {
-  margin-top: 12px;
+  margin-top: var(--s3);
 }
 
 .nx :is(.nx-file, .nx-set-page) .nx-former details > summary {
@@ -3622,7 +3689,7 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 .nx .nx-search {
   width: 100%;
   min-height: 44px;
-  padding-inline: 14px;
+  padding-inline: var(--s3);
 }
 
 /* Deux colonnes de huit entrées : Électricité, Préférences et Autres ; Installation et Système. */
@@ -3630,7 +3697,7 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: clamp(10px, 1.8vh, 30px) clamp(12px, 1.2vw, 30px);
+  gap: var(--s4) var(--s4);
 }
 
 .nx-groups[data-all="true"] > [data-family="system"] {
@@ -3639,7 +3706,7 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 }
 
 .nx-group h2 {
-  padding: 0 10px 4px;
+  padding: 0 var(--s2) var(--s1);
   color: var(--text-dim);
   font-size: var(--sm);
   letter-spacing: 0;
@@ -3648,10 +3715,10 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 .nx .nx-setting {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s3);
   width: 100%;
   min-height: clamp(44px, 6vh, 110px);
-  padding: 5px 10px;
+  padding: var(--s1) var(--s2);
   border-top: 1px solid var(--border);
 }
 
@@ -3709,7 +3776,7 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 }
 
 .nx-set-page {
-  gap: clamp(10px, 1.6vh, 24px);
+  gap: var(--s4);
 }
 
 .nx-set-page > * {
@@ -3719,7 +3786,7 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 .nx-set-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s3);
 }
 
 .nx-set-head h2 {
@@ -3739,7 +3806,7 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(26em, 100%), 1fr));
   align-items: start;
-  gap: clamp(14px, 2.4vh, 32px) clamp(20px, 2.6vw, 64px);
+  gap: var(--s5) var(--s6);
 }
 
 .nx-columns > section {
@@ -3749,25 +3816,25 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 .nx-list-wide {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(19em, 100%), 1fr));
-  column-gap: clamp(16px, 2vw, 48px);
+  column-gap: var(--s6);
 }
 
 .nx-list-wide + p {
-  margin-top: clamp(12px, 2vh, 28px);
+  margin-top: var(--s4);
 }
 
 .nx-home-parts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(13em, 100%), 1fr));
-  gap: var(--gap-2);
+  gap: var(--s2);
 }
 
 .nx .nx-home-parts > .nx-b {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s3);
   min-height: clamp(56px, 7vh, 110px);
-  padding: 8px 14px;
+  padding: var(--s2) var(--s3);
   border: 1px solid var(--border);
   border-radius: 8px;
 }
@@ -3805,7 +3872,7 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 .nx .nx-set-page .nx-former fieldset.theme-picker {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(13em, 100%), 1fr));
-  gap: var(--gap-2);
+  gap: var(--s2);
   margin: 0;
   padding: 0;
   border: 0;
@@ -3813,7 +3880,7 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 
 .nx .nx-set-page .nx-former :is(.choice-cards, .theme-picker) > legend {
   float: none;
-  margin: 0 0 8px;
+  margin: 0;
   color: var(--text);
   font-size: var(--lg);
   font-weight: 600;
@@ -3827,9 +3894,9 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--s3);
   margin: 0;
-  padding: clamp(10px, 1.4vh, 20px) 14px;
+  padding: var(--s3) var(--s3);
   border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
@@ -3865,24 +3932,36 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
   outline-offset: 2px;
 }
 
+/* Une page longue (calcul, notifications) enregistre comme les autres : à droite, sous un filet. */
+.nx .nx-set-page .nx-former .settings-save {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s2) var(--s4);
+  margin-top: var(--s5);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
 /* Enregistrer reste en bas du volet, sous un filet. */
-.nx-set-page .home-sheet-actions {
+.nx :is(.nx-file, .nx-set-page) .home-sheet-actions {
   bottom: calc(-1 * clamp(8px, 1.1vh, 16px));
   z-index: 2;
   flex-flow: row wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px 16px;
-  margin-top: clamp(14px, 2.4vh, 32px);
-  padding: 10px 0;
+  gap: var(--s2) var(--s4);
+  margin-top: var(--s5);
+  padding: var(--s2) 0;
   border-top: 1px solid var(--border);
 }
 
-.nx-set-page .home-sheet-actions > :is(p, ul) {
+.nx :is(.nx-file, .nx-set-page) .home-sheet-actions > :is(p, ul) {
   flex: 1 1 100%;
 }
 
-.nx-set-page .home-sheet-actions > .home-sheet-unsaved {
+.nx :is(.nx-file, .nx-set-page) .home-sheet-actions > .home-sheet-unsaved {
   flex: 0 1 auto;
   color: var(--warning);
   font-size: var(--sm);
@@ -3894,7 +3973,7 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 25em), 1fr));
   align-items: start;
-  gap: var(--gap-2) clamp(10px, 1vw, 24px);
+  gap: var(--s2) var(--s4);
 }
 
 .nx-set-page .panels-list > p {
@@ -3903,14 +3982,14 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
 
 .nx .nx-set-page .nx-former .panels-list > fieldset {
   margin: 0;
-  padding: clamp(10px, 1.4vh, 20px) 16px;
+  padding: var(--s3) var(--s4);
   border: 1px solid var(--border);
   border-radius: 8px;
 }
 
 .nx .nx-set-page .nx-former .panels-list li + li {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: var(--s2);
+  padding-top: var(--s2);
   border-top: 1px dashed var(--border);
 }
 
@@ -3918,8 +3997,7 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 9.5em 2em;
   align-items: center;
-  gap: 2px 8px;
-  margin: 4px 0 !important;
+  gap: 2px var(--s2);
 }
 
 html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label > :is(input, select) {
@@ -3934,9 +4012,15 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 .nx .nx-former .expert-form p.power-fields > label {
   display: grid;
   grid-template-columns: minmax(0, 17em) 6.5em minmax(1.4em, 1fr);
-  gap: 2px 12px;
+  gap: 2px var(--s3);
   width: 100%;
   margin-right: 0;
+}
+
+/* L'aide sous les deux puissances se lit comme les autres aides. */
+.nx .nx-former .expert-form p.power-fields + p {
+  color: var(--text-dim);
+  font-size: var(--sm);
 }
 
 /* Listes de réglages : sans cadre, un filet entre les lignes. */
@@ -3951,11 +4035,11 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 .nx .nx-set-page .nx-former .settings-page > * + .home-summary-heading {
-  margin-top: clamp(16px, 2.6vh, 34px);
+  margin-top: var(--s5);
 }
 
 .nx .nx-set-page .nx-former .settings-page > :is(.settings-state, p) {
-  margin-bottom: clamp(10px, 1.6vh, 22px);
+  margin-bottom: var(--s4);
 }
 
 .nx .nx-set-page .nx-former .settings-page > :is(.settings-state, p) + .home-summary-heading {
@@ -3963,11 +4047,11 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 .nx .nx-set-page .nx-former .settings-state + .home-summary-heading {
-  margin-top: 16px;
+  margin-top: var(--s4);
 }
 
 .nx .nx-set-page .nx-former .ui-setting-list {
-  margin: 6px 0 0;
+  margin: var(--s1) 0 0;
   padding: 0;
   border: 0;
   border-top: 1px solid var(--border);
@@ -3977,7 +4061,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
 .nx .nx-set-page .nx-former :is(.ui-setting-row, .ui-switch-row) {
   min-height: clamp(46px, 5.2vh, 90px);
-  gap: 6px 16px;
+  gap: var(--s1) var(--s4);
 }
 
 .nx .nx-set-page .nx-former .ui-row-label {
@@ -3990,7 +4074,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 .nx .nx-set-page .nx-former .settings-state {
-  padding: clamp(10px, 1.4vh, 20px) 16px;
+  padding: var(--s3) var(--s4);
   border-radius: 8px;
   background: var(--surface-alt);
   border-color: transparent;
@@ -4008,7 +4092,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 /* Calcul, notifications et assistant : deux colonnes, un groupe jamais coupé en deux. */
 .nx-set-page:is([data-page="calculation"], [data-page="notifications"], [data-page="assistant"]) .settings-page {
   columns: 2 26em;
-  column-gap: clamp(20px, 2.6vw, 64px);
+  column-gap: var(--s6);
 }
 
 .nx-set-page .settings-page > :is(.settings-state, .settings-save, p:first-of-type) {
@@ -4031,23 +4115,23 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
 /* Contrat */
 .nx-tariff > .nx-tab-body {
-  gap: clamp(14px, 2.2vh, 30px);
+  gap: var(--s4);
 }
 
 .nx .nx-set-page .nx-former .nx-tariff h3 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--s1);
 }
 
 .nx .nx-set-page .nx-former .nx-tariff section > .nx-columns > section + section,
 .nx .nx-set-page .nx-former .nx-tariff section > section + section {
-  margin-top: clamp(14px, 2.2vh, 30px);
+  margin-top: var(--s4);
 }
 
 .nx-price {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 16px;
+  gap: 2px var(--s4);
   min-height: clamp(44px, 5.2vh, 84px);
   border-top: 1px solid var(--border);
 }
@@ -4056,8 +4140,8 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  margin: 4px 0;
+  gap: var(--s1) var(--s2);
+  margin: var(--s1) 0;
 }
 
 .nx .nx-set-page .nx-former .expert-form .nx-price > label:first-child {
@@ -4072,18 +4156,18 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 .nx-colors {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(19em, 100%), 1fr));
-  gap: 0 clamp(20px, 2.6vw, 64px);
+  gap: 0 var(--s6);
 }
 
 .nx-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--s2) var(--s3);
 }
 
 .nx-actions-apart {
-  padding-top: 12px;
+  padding-top: var(--s3);
   border-top: 1px solid var(--border);
 }
 
@@ -4098,13 +4182,13 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 .nx .nx-set-page .nx-former .nx-bands {
-  margin: 0 0 12px;
+  margin: 0 0 var(--s3);
   padding: 0;
   list-style: none;
 }
 
 .nx-bands > li {
-  padding: clamp(8px, 1.2vh, 18px) 0;
+  padding: var(--s3) 0;
   border-top: 1px solid var(--border);
 }
 
@@ -4116,29 +4200,29 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--s1);
 }
 
 .nx .nx-set-page .nx-former .expert-form .nx-band-hours label {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--s1);
   margin: 0;
 }
 
 .nx-band-hours > label:not(:first-child) {
-  padding-left: 6px;
+  padding-left: var(--s1);
 }
 
 .nx-band-hours > .nx-link {
   margin-left: auto;
-  padding-inline: 8px;
+  padding-inline: var(--s2);
   font-weight: 600;
 }
 
 /* Jours et mois : des pastilles, pleines quand ils comptent. */
 .nx .nx-set-page .nx-former .expert-form .band-days {
-  gap: 4px;
-  margin: 8px 0 0;
+  gap: var(--s1);
+  margin: var(--s2) 0 0;
 }
 
 .nx .nx-set-page .nx-former .expert-form .band-days label:has(> input) {
@@ -4146,7 +4230,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   justify-content: center;
   min-width: 3em;
   margin: 0;
-  padding: 4px 8px;
+  padding: var(--s1) var(--s2);
   border: 1px solid var(--nx-line-strong);
   border-radius: 6px;
   color: var(--text-dim);
@@ -4166,7 +4250,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 .nx-set-page .band-days > label:first-child {
-  margin-left: 8px !important;
+  margin-left: var(--s2) !important;
 }
 
 .nx-set-page .band-days input {
@@ -4175,7 +4259,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 .nx .nx-set-page .nx-former .nx-bands details {
-  margin-top: 4px;
+  margin-top: var(--s1);
 }
 
 .nx .nx-set-page .nx-former .nx-bands summary {
@@ -4184,7 +4268,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 .nx-set-page .tariff-preview {
-  margin: 0 0 12px;
+  margin: 0 0 var(--s3);
 }
 
 .nx-set-page .tariff-grid tbody td {
@@ -4199,8 +4283,8 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 .nx .nx-set-page .nx-former .theme-option {
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
-  padding: 8px;
+  gap: var(--s2);
+  padding: var(--s2);
   border-radius: 8px;
 }
 
@@ -4232,7 +4316,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   display: flex;
   height: clamp(76px, 11vh, 200px);
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -4296,7 +4380,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 .nx .nx-set-page .nx-former fieldset.theme-picker {
-  margin-top: clamp(16px, 2.6vh, 34px);
+  margin-top: var(--s5);
 }
 
 .nx .nx-set-page[data-page="tools"] .nx-former fieldset > legend {
@@ -4306,12 +4390,18 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
 /* Panneaux : les champs d'un même ensemble sur une ligne, leur unité collée. */
 .nx .nx-set-page .nx-former fieldset ul {
-  margin: 8px 0;
+  margin: var(--s2) 0;
   padding: 0;
 }
 
 .nx .nx-set-page .nx-former .expert-form li > label + label {
-  margin-left: 14px;
+  margin-left: var(--s3);
+}
+
+/* Un champ par rangée : aucun retrait d'une rangée à l'autre. */
+.nx .nx-set-page .nx-former .expert-form.panels-list li > label,
+.nx .nx-set-page[data-page="add"] .nx-former .expert-form li > label {
+  margin-inline: 0;
 }
 
 .nx-set-page[data-page="display"] .settings-page > .ui-setting-list {
@@ -4323,7 +4413,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: clamp(16px, 2vh, 34px) clamp(20px, 2.6vw, 64px);
+  gap: var(--s5) var(--s6);
 }
 
 .nx-set-page .diagnostic-page > :is(section:nth-of-type(1), .diagnostic-more) {
@@ -4340,13 +4430,13 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 .nx .nx-set-page .nx-former .problem {
-  padding: 12px 16px;
+  padding: var(--s3) var(--s4);
   border: 0;
   border-left: 4px solid var(--warning);
 }
 
 .nx .nx-set-page .nx-former .problem + .problem {
-  margin-top: 6px;
+  margin-top: var(--s1);
 }
 
 .nx .nx-set-page .nx-former .problem[data-severity="blocking"] {
@@ -4371,7 +4461,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   position: relative;
   display: block;
   height: 8px;
-  margin-top: 6px;
+  margin-top: var(--s1);
   border-radius: 4px;
   background: var(--surface-alt);
 }
@@ -4403,9 +4493,40 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   margin: 0;
 }
 
+.nx .nx-set-page .nx-former .settings-details > summary .ui-row-help {
+  font-weight: 400;
+}
+
+/* Fiche d'un appareil : les champs d'une même colonne ont la même largeur. */
+html[data-design="next"] .nx .nx-file .nx-former .expert-form label:not(:has(> input[type="checkbox"])) > :is(select, input:not(.number-input, [type="time"], [type="number"])) {
+  min-width: 13em;
+}
+
+.nx .nx-file .nx-former .expert-form label:not(:has(> input[type="checkbox"], ~ label)):not(label ~ label) {
+  margin-inline: 0;
+}
+
+/* Ajouter un appareil : tous les champs dans la même colonne, à la même largeur. */
+.nx .nx-set-page[data-page="add"] .nx-former .expert-form fieldset label:not(:has(> input[type="checkbox"])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 2px var(--s3);
+}
+
+html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-form fieldset label > :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  max-width: none;
+}
+
+.nx .nx-set-page[data-page="add"] .nx-former .expert-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* Données : appareil, heure, avant → après. */
 .nx .nx-set-page .nx-former .corrections {
-  margin: 6px 0 0;
+  margin: var(--s1) 0 0;
   padding: 0;
   border-top: 1px solid var(--border);
   list-style: none;
@@ -4415,10 +4536,10 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   display: grid;
   grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.2fr);
   align-items: center;
-  gap: 2px 16px;
+  gap: 2px var(--s4);
   width: 100%;
   min-height: clamp(44px, 5vh, 84px);
-  padding: 4px 8px;
+  padding: var(--s1) var(--s2);
   border: 0;
   border-bottom: 1px solid var(--border);
   border-radius: 0;
@@ -4444,7 +4565,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 .corrections span {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1);
 }
 
 /* Sauvegarde */
@@ -4452,7 +4573,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(24em, 100%), 1fr));
   align-items: start;
-  gap: 24px clamp(20px, 2.6vw, 64px);
+  gap: 24px var(--s6);
 }
 
 .nx .nx-set-page .nx-former .exchange-part > h3 {
@@ -4460,14 +4581,14 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 .nx-set-page .exchange-part[data-danger="true"] {
-  padding-left: 16px;
+  padding-left: var(--s4);
   border-left: 4px solid var(--danger);
 }
 
 .exchange-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .nx-set-page .exchange-links a,
@@ -4475,7 +4596,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   display: inline-flex;
   align-items: center;
   min-height: var(--field);
-  padding: 0 14px;
+  padding: 0 var(--s3);
   border: 1px solid var(--nx-line-strong);
   border-radius: 6px;
   color: var(--text);
@@ -4501,11 +4622,11 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 .nx-set-page[data-page="tools"] .nx-former fieldset {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(20em, 100%), 1fr));
-  gap: var(--gap-2);
+  gap: var(--s2);
 }
 
 .nx-set-page[data-page="tools"] .nx-former fieldset > div {
-  padding: 12px 14px;
+  padding: var(--s3) var(--s3);
   border: 1px solid var(--border);
   border-radius: 8px;
 }
@@ -4529,7 +4650,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 .nx .nx-set-page .nx-former .beta-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(20em, 100%), 1fr));
-  gap: 16px clamp(20px, 2.6vw, 64px);
+  gap: 16px var(--s6);
 }
 
 .nx .nx-set-page .nx-former .beta-cards > .card {
@@ -4541,11 +4662,11 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
 .nx-set-page .glossary > dl {
   columns: 2 24em;
-  column-gap: clamp(20px, 2.6vw, 64px);
+  column-gap: var(--s6);
 }
 
 .nx-set-page .glossary > dl > div {
-  padding: 8px 0;
+  padding: var(--s2) 0;
   border-top: 1px solid var(--border);
   break-inside: avoid;
 }
@@ -4560,7 +4681,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
 .nx-start-screen {
   height: 100%;
-  padding: clamp(14px, 3vh, 40px) max(var(--edge), (100% - 60rem) / 2);
+  padding: var(--s5) max(var(--edge), (100% - 60rem) / 2);
   overflow: auto;
 }
 
@@ -4605,9 +4726,18 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
   .nx-months > .nx-table-scroll {
     flex: 0 1 auto;
-    max-height: 30vh;
+    min-height: calc(var(--sz) * 8);
     overflow-y: auto;
     scrollbar-width: thin;
+  }
+
+  /* Un mois ou un an tient entier ; trente jours défilent sous leur graphique, qui garde le reste. */
+  .nx-months > .nx-table-scroll:has(tbody > :nth-child(14)) {
+    max-height: 34vh;
+  }
+
+  .nx-months > .nx-plot {
+    flex: 1 0 clamp(150px, 22vh, 560px);
   }
 
   .nx-months > .nx-table-scroll thead th {
@@ -4635,7 +4765,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
   .nx-split[data-view="report"] .nx-energy-autonomy {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: 20px;
+    column-gap: var(--s4);
   }
 
   .nx-split[data-view="report"] .nx-energy-autonomy :is(b, small) {
@@ -4691,7 +4821,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
 @media (max-width: 899px) {
   .nx {
-    --sz: clamp(14px, calc(12.6px + 0.36vw), 16px);
+    --sz: clamp(15px, calc(13.6px + 0.36vw), 16px);
     --edge: clamp(12px, 3.4vw, 28px);
     display: flex;
     flex-direction: column;
@@ -4733,7 +4863,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
     min-height: 60px;
     margin: 0;
     padding: 0 2px;
-    font-size: var(--sm);
+    font-size: var(--xs);
     text-align: center;
     line-height: 1.1;
     min-width: 0;
@@ -4751,10 +4881,6 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
     left: calc(50% + 10px);
   }
 
-  .nx-phone-only {
-    display: block;
-  }
-
   .nx-sync-phone {
     display: flex;
     justify-content: center;
@@ -4762,7 +4888,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   }
 
   .nx .nx-sync-phone .nx-sync-button {
-    gap: 6px;
+    gap: var(--s1);
     min-height: 32px;
   }
 
@@ -4799,7 +4925,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   }
 
   .nx-pane {
-    padding-block: 6px 14px;
+    padding-block: var(--s1) var(--s3);
     overflow: visible;
   }
 
@@ -4828,7 +4954,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   }
 
   .nx-weather-now {
-    padding-bottom: 10px;
+    padding-bottom: var(--s2);
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
@@ -4839,12 +4965,13 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
   .nx-launch-actions .nx-btn {
     flex: 1 1 auto;
-    padding-inline: 6px;
+    padding-inline: var(--s1);
   }
 
   .nx-moment {
     height: clamp(230px, 62vw, 460px);
     flex: none;
+    max-height: none;
   }
 
   .nx-moment img {
@@ -4855,7 +4982,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
   .nx .nx-metric {
     gap: 1px;
-    padding: 3px;
+    padding: var(--s1);
   }
 
   .nx-metric:is([data-which="sun"], [data-which="battery"]) {
@@ -4884,13 +5011,13 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
   .nx-later-row {
     flex-wrap: wrap;
-    gap: 6px 0;
+    gap: var(--s1) 0;
   }
 
   .nx .nx-later-item {
     flex: 1 1 40%;
-    gap: 8px;
-    margin-right: 8px;
+    gap: var(--s2);
+    margin-right: var(--s2);
   }
 
   .nx .nx-later-cost {
@@ -4905,7 +5032,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   }
 
   .nx-timeline {
-    --block: 30px;
+    --block: 28px;
   }
 
   .nx-energy-list b {
@@ -4934,16 +5061,11 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   .nx-plot {
     flex: none;
     height: 230px;
+    max-height: none;
   }
 
   .nx-timeline-curves > .nx-plot {
     height: 100%;
-  }
-
-  .nx-stack {
-    grid-template-columns: minmax(96px, 40%) 22px minmax(0, 1fr);
-    grid-template-rows: 40px max(calc(var(--floors) * 46px), 190px);
-    padding-left: 6px;
   }
 
   .nx-trust > div {
@@ -4952,18 +5074,12 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 
   .nx-week-head,
   .nx .nx-week-row {
-    grid-template-columns: 92px minmax(0, 1fr) auto;
-    gap: 6px;
+    grid-template-columns: 6.7em minmax(0, 1fr) auto;
+    gap: var(--s1);
   }
 
   .nx-week-rows > li {
-    flex: none;
     min-height: 72px;
-    max-height: none;
-  }
-
-  .nx-week-rows > li[data-empty="true"] {
-    min-height: 54px;
   }
 
   .nx-week-detail .plan-full-charge-item {
@@ -4979,12 +5095,12 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   }
 
   .nx-day-energy .nx-facts {
-    column-gap: 16px;
+    column-gap: var(--s4);
     font-size: var(--sm);
   }
 
   .nx-day-energy .nx-facts > div {
-    gap: 8px;
+    gap: var(--s2);
   }
 
   /* Quatre onglets : chacun prend la largeur de son nom. */
@@ -4999,11 +5115,11 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   }
 
   .nx .nx-week-row {
-    padding-inline: 6px 2px;
+    padding-inline: var(--s1) 2px;
   }
 
   .nx-week-devices {
-    gap: 4px 6px;
+    gap: var(--s1) var(--s1);
   }
 
   .nx-cards {
@@ -5027,7 +5143,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   .nx .nx-source {
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
+    gap: var(--s1);
   }
 
   .nx-notes form {
@@ -5064,7 +5180,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   }
 
   .nx-set-page .diagnostic-page > section + section {
-    margin-top: 20px;
+    margin-top: var(--s4);
   }
 
   .nx .nx-set-page .nx-former .corrections button {
@@ -5075,7 +5191,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
     grid-template-columns: minmax(6em, 10em) auto auto;
   }
 
-  .nx-set-page .home-sheet-actions {
+  .nx :is(.nx-file, .nx-set-page) .home-sheet-actions {
     position: static;
   }
 
@@ -5091,12 +5207,872 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
   .nx .nx-set-page .nx-former .expert-form .band-days label:has(> input) {
     min-width: 0;
     margin: 0 !important;
-    padding: 6px;
+    padding: var(--s1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .nx-sync-button i[data-running="true"] svg {
     animation: none;
+  }
+}
+
+/* ---- Parité 1.0.4 : avertissements, charge complète, semaine, première prévision ---- */
+.nx-day-intro {
+  display: grid;
+  gap: var(--s1);
+}
+
+.nx-day-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+  font-size: var(--sm);
+}
+
+.nx-day-facts:empty {
+  display: none;
+}
+
+.nx-day-facts > .nx-link {
+  margin-left: auto;
+}
+
+.nx-sun-text {
+  color: var(--text-dim);
+}
+
+.nx-day-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin: 0;
+  padding: var(--s1) 0;
+  font-size: var(--sm);
+  line-height: 1.4;
+}
+
+.nx-day-notice > svg {
+  flex: none;
+  color: var(--text-dim);
+}
+
+.nx-day-notice[data-tone="warning"] > svg:first-child {
+  color: var(--warning);
+}
+
+.nx-day-notice > b {
+  margin-left: auto;
+  color: var(--link);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nx-day-notices > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.nx-day-notices > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nx-day-notices[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.nx-day-notices > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Charge complète : proposée en pointillé, sans fond ; programmée cernée d'un trait plein. Ni l'une
+   ni l'autre n'a la teinte pleine de ce qui est mesuré. */
+.nx-seg[data-state="proposed"] {
+  border: 1.5px dotted var(--tone);
+  background: none;
+}
+
+.nx-seg[data-state="programmed"] {
+  border: 1.5px solid var(--tone);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone) 22%, transparent) 0 4px, transparent 4px 9px);
+}
+
+.nx-week-devices > .nx-week-marks {
+  display: flex;
+  flex: 1 1 14em;
+  flex-wrap: wrap;
+  align-self: center;
+  justify-content: flex-start;
+  gap: 2px var(--s4);
+  min-width: 0;
+}
+
+.nx-week-mark {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s1);
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: var(--sm);
+  line-height: 1.3;
+}
+
+.nx-week-mark > svg {
+  flex: none;
+}
+
+.nx-week-mark[data-tone="warning"] > svg {
+  color: var(--warning);
+}
+
+.nx-week-mark[data-charge] > svg {
+  color: var(--nx-battery);
+}
+
+.nx-week-mark > em {
+  display: -webkit-box;
+  overflow: hidden;
+  font-style: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.nx-week > .nx-switch {
+  align-self: flex-start;
+  margin-top: var(--s2);
+}
+
+.nx-week-curves,
+.nx-week-table,
+.nx-why,
+.nx-why > section,
+.nx-compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.nx-week-curves {
+  flex: 1 1 auto;
+}
+
+.nx-week-curves > .nx-plot {
+  flex: 1 1 var(--plot-least);
+  height: auto;
+  min-height: 260px;
+  max-height: var(--plot-most);
+}
+
+.nx-week-table .nx-table :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-week-table .nx-table .nx-no-plan {
+  color: var(--text-dim);
+  text-align: left;
+}
+
+.nx-week-table tr[data-chosen] {
+  background: var(--surface-alt);
+}
+
+.nx .nx-week-table tbody th button {
+  width: 100%;
+  min-height: 44px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.nx-bound {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.nx-compare {
+  padding-top: var(--s2);
+}
+
+.nx-compare > .nx-plot {
+  flex: none;
+  height: clamp(180px, 24vh, 260px);
+}
+
+.nx-compare > .nx-switch {
+  align-self: flex-start;
+}
+
+.nx-why {
+  gap: var(--s4);
+}
+
+.nx-why p {
+  margin: 0;
+}
+
+.nx-why-devices {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nx-why-devices > li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--s3);
+  padding-block: var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+
+.nx-requests-day {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+/* ---- Assistant ---- */
+/* Dans le groupe de droite, avant « Mis à jour », au style des autres écrans. */
+.nx-top nav .nx-ask-button {
+  order: 3;
+}
+
+.nx-top nav .nx-ask-button[aria-expanded="true"] {
+  color: var(--text);
+  box-shadow: inset 0 -3px var(--nx-accent);
+}
+
+.nx-phone-bar {
+  display: none;
+}
+
+.nx-ask {
+  position: fixed;
+  inset: clamp(60px, 7vh, 88px) 0 0 auto;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: clamp(420px, 31vw, 480px);
+  border-left: 1px solid var(--nx-line-strong);
+  background: var(--bg);
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
+}
+
+.nx-ask[data-large] {
+  width: auto;
+  left: 0;
+  border-left: 0;
+  box-shadow: none;
+}
+
+.nx-ask[data-large] > * {
+  width: min(100%, 860px);
+  margin-inline: auto;
+}
+
+/* Conversation vide en plein écran : l'accueil et la question ensemble, au milieu. */
+.nx-ask[data-large][data-empty] > .nx-ask-log {
+  flex: 0 1 auto;
+  margin-top: auto;
+}
+
+.nx-ask[data-large][data-empty] > .nx-ask-form {
+  margin-bottom: auto;
+  border-top: 0;
+}
+
+.nx .nx-ask[data-large][data-empty] .nx-ask-welcome h3 {
+  font-size: var(--xl);
+}
+
+.nx-ask-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s3) var(--s3) var(--s3) var(--s4);
+  border-bottom: 1px solid var(--border);
+}
+
+.nx-ask-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.nx .nx-ask-head h2 {
+  font-size: var(--lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  outline: none;
+}
+
+.nx-ask-head small {
+  display: block;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.nx-ask-head small::before {
+  display: inline-block;
+  margin-right: var(--s1);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  content: "";
+}
+
+.nx-ask-head small[data-state="ready"]::before {
+  background: var(--ok);
+}
+
+.nx-ask-head small[data-state="off"]::before {
+  background: var(--danger);
+}
+
+.nx .nx-ask-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  color: var(--text-dim);
+}
+
+.nx .nx-ask-icon:hover:not(:disabled),
+.nx .nx-ask-icon[aria-pressed="true"] {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.nx .nx-ask-icon:disabled {
+  opacity: 0.4;
+}
+
+.nx .nx-ask-back {
+  display: none;
+}
+
+.nx-ask-log,
+.nx-ask-history {
+  flex: 1;
+  min-height: 0;
+  padding: var(--s4) var(--s4);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.nx-ask-log > ol {
+  display: grid;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nx-ask-line {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.nx-ask-line small {
+  color: var(--text-dim);
+}
+
+.nx-ask-line[data-from="me"] {
+  justify-items: end;
+}
+
+.nx-ask-line[data-from="me"] > p {
+  max-width: 85%;
+  padding: var(--s2) var(--s3);
+  border-radius: 8px;
+  background: var(--surface-alt);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.nx-ask-line[data-writing] {
+  margin-top: var(--s4);
+}
+
+.nx-ask-line[data-error] > p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  color: var(--danger);
+}
+
+.nx-ask-line[data-error] svg {
+  flex: none;
+}
+
+.nx-ask-text {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.nx-ask-text > * {
+  min-width: 0;
+  margin: 0;
+}
+
+.nx-ask-text h4 {
+  padding-top: var(--s1);
+  font-size: var(--sz);
+  font-weight: 650;
+}
+
+.nx .nx-ask .nx-ask-text > :is(ul, ol) {
+  display: grid;
+  gap: var(--s1);
+  padding-left: var(--s4);
+}
+
+.nx .nx-ask .nx-ask-text > ul {
+  list-style: disc;
+}
+
+.nx .nx-ask .nx-ask-text > ol {
+  list-style: decimal;
+}
+
+.nx-ask-text a,
+.nx-ask-tools a {
+  color: var(--link);
+}
+
+.nx-ask-text code {
+  padding: 1px var(--s1);
+  border-radius: 4px;
+  background: var(--surface-alt);
+  font-size: 0.92em;
+}
+
+.nx-ask-text pre {
+  padding: var(--s3);
+  border-radius: 8px;
+  background: var(--surface-alt);
+  overflow-x: auto;
+}
+
+.nx-ask-text pre code {
+  padding: 0;
+  background: none;
+}
+
+.nx-ask-text blockquote {
+  padding-left: var(--s3);
+  color: var(--text-dim);
+}
+
+.nx-ask-table {
+  overflow-x: auto;
+}
+
+.nx-ask-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sm);
+}
+
+.nx-ask-table :is(th, td) {
+  padding: var(--s1) var(--s3) var(--s1) 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.nx-ask-table th {
+  color: var(--text-dim);
+  font-weight: 550;
+}
+
+.nx-ask-table [data-number] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nx-ask-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s4);
+}
+
+.nx .nx-ask-tools > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-height: 32px;
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx .nx-ask-tools > a {
+  color: var(--link);
+}
+
+.nx-ask-wait {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx-ask-wait > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--nx-accent);
+  animation: nx-ask-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes nx-ask-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-ask-wait > i {
+    animation: none;
+  }
+}
+
+.nx-ask-welcome {
+  display: grid;
+  gap: var(--s2);
+}
+
+.nx .nx-ask :is(.nx-ask-welcome, .nx-ask-history) h3 {
+  font-size: var(--lg);
+}
+
+.nx-ask-welcome ul,
+.nx-ask-history ul {
+  margin: 0;
+}
+
+.nx-ask-welcome li,
+.nx-ask-history li {
+  border-bottom: 1px solid var(--border);
+}
+
+.nx .nx-ask-welcome li > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 48px;
+  padding-block: var(--s2);
+}
+
+.nx .nx-ask-welcome li > button:hover {
+  color: var(--link);
+}
+
+.nx-ask-welcome li svg {
+  flex: none;
+  color: var(--text-dim);
+}
+
+.nx-ask-trouble {
+  display: grid;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+
+.nx-ask-trouble > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.nx-ask-form {
+  display: grid;
+  flex: none;
+  gap: var(--s1);
+  padding: var(--s2) var(--s4) max(var(--s4), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+
+.nx-ask-context {
+  display: flex;
+  min-height: 28px;
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx-ask-context > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nx .nx-ask-context > span > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.nx .nx-ask-context > span > button:hover {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.nx-ask-field {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s2);
+  padding: var(--s1) var(--s1) var(--s1) var(--s3);
+  border: 1px solid var(--nx-line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.nx-ask-field:focus-within {
+  outline: 2px solid var(--nx-accent);
+  outline-offset: 1px;
+}
+
+.nx .nx-ask .nx-ask-field textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: var(--s2) 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: max(16px, var(--sz));
+  line-height: 1.45;
+  outline: none;
+  resize: none;
+}
+
+.nx .nx-ask-field textarea::placeholder {
+  color: var(--text-dim);
+}
+
+.nx .nx-ask-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: var(--nx-primary);
+  color: var(--nx-on-primary);
+}
+
+.nx .nx-ask-send:disabled {
+  background: var(--surface-alt);
+  color: var(--text-dim);
+}
+
+.nx-ask-history {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+
+.nx-ask-history > ul {
+  width: 100%;
+}
+
+.nx-ask-history li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.nx .nx-ask-history li > button:first-child {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  padding-block: var(--s2);
+}
+
+.nx-ask-history li b {
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nx-ask-history li small {
+  color: var(--text-dim);
+}
+
+.nx-ask-history li > button[aria-current] b {
+  color: var(--link);
+}
+
+.nx-ask-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding-block: var(--s2);
+}
+
+.nx-ask-confirm > small {
+  flex: 1 0 100%;
+}
+
+.nx .nx-btn-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.nx-ask-engine {
+  display: grid;
+  flex: none;
+  gap: var(--s2);
+  padding-bottom: var(--s4);
+  border-bottom: 1px solid var(--border);
+}
+
+.nx-ask-engine > label {
+  display: grid;
+  gap: var(--s1);
+  max-width: 480px;
+}
+
+.nx-ask-engine > label > span {
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx-ask-engine-state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+
+.nx-ask-engine-state > svg {
+  flex: none;
+  color: var(--text-dim);
+}
+
+.nx-ask-engine-state[data-state="ready"] > svg {
+  color: var(--ok);
+}
+
+.nx-ask-engine-state[data-state="off"] > svg {
+  color: var(--danger);
+}
+
+.nx-ask-engine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.nx .nx-why-ask {
+  align-self: flex-start;
+}
+
+@media (max-width: 899px) {
+  .nx-top nav .nx-ask-button {
+    display: none;
+  }
+
+  .nx-top nav .nx-run-button {
+    margin: 0;
+  }
+
+  /* Reste en haut pendant le défilement ; la barre du bas garde ses cinq entrées. */
+  .nx-phone-bar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: env(safe-area-inset-top) var(--edge) 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  .nx .nx-phone-ask {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    min-height: 44px;
+    padding-left: var(--s3);
+    font-size: var(--sm);
+    font-weight: 650;
+  }
+
+  .nx-phone-bar .nx-sync-phone .nx-sync-menu {
+    left: 0;
+    transform: none;
+  }
+
+  .nx-ask,
+  .nx-ask[data-large] {
+    inset: var(--ask-top, 0) 0 auto;
+    width: auto;
+    height: var(--ask-height, 100dvh);
+    border: 0;
+    box-shadow: none;
+  }
+
+  .nx .nx-ask-back {
+    display: grid;
+  }
+
+  .nx .nx-ask-wide {
+    display: none;
+  }
+
+  .nx .nx-ask-icon,
+  .nx .nx-ask-send {
+    width: 44px;
+    height: 44px;
+  }
+
+  .nx-ask-head {
+    padding: max(4px, env(safe-area-inset-top)) 4px 4px;
+  }
+
+  .nx-ask-log,
+  .nx-ask-history {
+    padding-inline: var(--edge);
+  }
+
+  .nx-ask-form {
+    padding-inline: var(--edge);
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .nx .nx-ask-tools > :is(button, a),
+  .nx .nx-ask-context button {
+    min-height: 44px;
+  }
+
+  .nx .nx-ask-context > span > button {
+    width: 44px;
+    height: 44px;
   }
 }

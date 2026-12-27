@@ -50,6 +50,9 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
   const home: Side | null = found.followed.some((item) => item.key === device) ? "followed" : found.placed.some((item) => item.key === device) ? "placed" : null;
   const side = picked && (picked.device === device || home === null) ? picked.side : (home ?? "placed");
   const open = (key: string) => go({ view: "devices", device: key, tab: alertOf(key) ? "check" : null });
+  // Ni la journée ni le plan ne sont lus : rien ne dit encore qu'aucun départ n'est prévu.
+  const unknown = !report.data && !shell.view && report.loading;
+  const idle = t(unknown ? "next.loading" : "next.nothing_today");
   const source = span === "today" ? report.data?.devices : summaries;
   // Pas encore lu ou illisible : ce n'est pas « pas de mesure ».
   const read = span === "today" ? report : shell.devices;
@@ -122,6 +125,7 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
                   key={item.key}
                   device={item}
                   row={rowOf(item.key)}
+                  idle={idle}
                   current={item.key === chosen}
                   alert={alertOf(item.key)}
                   energy={report.data ? (energies([item])[0].energy_kwh ?? null) : undefined}
@@ -153,7 +157,7 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
             row={rowOf(chosen)}
             state={
               found.placed.some((item) => item.key === chosen)
-                ? t("next.nothing_today")
+                ? idle
                 : span === "today" && energy !== null
                   ? t("next.measured_today", { kwh: kwh(energy) })
                   : t("next.followed")
@@ -168,7 +172,7 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
 }
 
 /** Ce que l'appareil fait aujourd'hui. Rien de prévu ne veut pas dire rien consommé. */
-function Card({ device, row, alert, energy, current, onOpen }: { device: HomeDevice; row: DayRow | undefined; alert: string | null; energy: number | null | undefined; current: boolean; onOpen: (key: string) => void }) {
+function Card({ device, row, idle, alert, energy, current, onOpen }: { device: HomeDevice; row: DayRow | undefined; idle: string; alert: string | null; energy: number | null | undefined; current: boolean; onOpen: (key: string) => void }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const state = row && row.start !== null ? row.state : "none";
@@ -185,7 +189,7 @@ function Card({ device, row, alert, energy, current, onOpen }: { device: HomeDev
             <strong>{big}</strong> <small data-tone={state}>{t(`next.row.${state}`)}</small>
           </span>
         ) : (
-          <span className="nx-card-idle">{t("next.nothing_today")}</span>
+          <span className="nx-card-idle">{idle}</span>
         )}
         {alert ? <small className="nx-to-check">{alert}</small> : <small>{measured ?? "\u00a0"}</small>}
       </span>
