@@ -32,7 +32,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from wattslot import day_weather, user_requests
+from wattslot import day_carbon, day_weather, user_requests
 from wattslot.aggregation import HOUR, QUARTER
 from wattslot.configuration import Configuration
 from wattslot.day_prices import record_prices
@@ -97,7 +97,7 @@ from wattslot.planning.weather import WEATHER_KEY, read_weather
 from wattslot.storage.raw import RawStores
 from wattslot.views.cards import CONSUMPTION_TOTAL
 from wattslot.views.day import stored_initial_forecast
-from wattslot.views.display import initial_soc_percent
+from wattslot.views.display import grid_exchange, initial_soc_percent
 
 logger = logging.getLogger(__name__)
 
@@ -682,6 +682,11 @@ def goal(configuration: Configuration | None, fallback: Objective) -> Goal:
     return PRESETS.get(settings.preset, Objective.COST)
 
 
+def co2_entity(configuration: Configuration | None) -> str | None:
+    settings = configuration.objective if configuration is not None else None
+    return settings.co2_entity if settings is not None else None
+
+
 def _history_pending(ctx: Context) -> int:
     """Compteurs dont l'historique de HA n'est pas encore repris (0 sans agrégateur)."""
     status = getattr(ctx.reader, "status", None)
@@ -742,6 +747,10 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     )
     # Couleur du jour et prix publiés, notés pour les bilans : illisibles une fois le jour passé.
     record_prices(ctx.database, today, data.tariff, data.tariff_context)
+    # De même pour l'intensité carbone du réseau : le CO₂ des achats d'un jour passé.
+    await day_carbon.follow(
+        ctx.database, ctx.client, co2_entity(ctx.configuration), data.co2, now, zone
+    )
     # Météo de HA (issue 454), lue une fois : gardée avec le plan, et température prévue pour
     # l'énergie d'un chauffe-eau thermodynamique selon l'heure de départ (issue 455, lot 3).
     weather_forecast = await read_weather(ctx.client, ctx.settings.weather_entity, zone, now)
@@ -877,6 +886,8 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
                 merged.get("production_solaire_horaire") or {},
                 consumption,
                 initial_soc_percent(merged),
+                *grid_exchange(merged),
+                data.co2.hourly(today),
             ),
             "heure_iso": now.astimezone(zone).isoformat(),
         }

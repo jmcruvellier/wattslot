@@ -36,6 +36,7 @@ from wattslot import configuration, day_weather, home_model, quality
 from wattslot.aggregation import HOUR, QUARTER
 from wattslot.assistant.tools import live_tariff_context
 from wattslot.configuration import Behavior, Configuration
+from wattslot.day_carbon import Intensity, recorded_carbon
 from wattslot.day_prices import recorded_prices
 from wattslot.day_weather import DayWeather
 from wattslot.detection import ENERGY_ROLES, DeviceKind, Role
@@ -43,7 +44,7 @@ from wattslot.home_model import HomeDevice, HomeModel
 from wattslot.ontology import BASE
 from wattslot.planning import forecast_accuracy, weather
 from wattslot.planning.appliances import Cycle, significant
-from wattslot.planning.forecast_accuracy import ForecastAccuracy, MeasuredHour
+from wattslot.planning.forecast_accuracy import FirstForecast, ForecastAccuracy, MeasuredHour
 from wattslot.planning.journal import CycleJournal, cycle_appliances
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.store import PlanStore
@@ -216,6 +217,9 @@ class House:
     limit_kwh: float
     prices: dict[date, tuple[dict[int, float], dict[int, float]]] = field(default_factory=dict)
     recorded: Mapping[date, tuple[dict[int, float], dict[int, float]]] = field(default_factory=dict)
+    # Intensité carbone gardée (``day_carbon.py``), et si une entité la donne aujourd'hui.
+    carbon: Mapping[date, Mapping[int, Intensity]] = field(default_factory=dict)
+    carbon_followed: bool = False
 
     @property
     def solar(self) -> bool:
@@ -242,6 +246,12 @@ class House:
                     self.tariff.export_hourly(day, self.context),
                 )
         return self.prices.get(day)
+
+    def intensity(self, flow: Flow) -> Intensity | None:
+        """Intensité gardée de l'heure ; une valeur seulement prolongée ne vaut pas pour une heure
+        mesurée."""
+        found = self.carbon.get(flow.start.date(), {}).get(flow.start.hour)
+        return None if found is None or (flow.measured and found[1] == "assumed") else found
 
     def flows(self, start: datetime, end: datetime) -> list[Flow]:
         """Heures mesurées de [start, end), origines comprises."""
@@ -364,6 +374,8 @@ async def house_of(state: Any) -> House:
         context=context,
         limit_kwh=quality.house_limit_kwh(home, saved),
         recorded=recorded_prices(state.database),
+        carbon=recorded_carbon(state.database),
+        carbon_followed=bool(saved.objective and saved.objective.co2_entity),
     )
 
 
@@ -397,6 +409,14 @@ class Balance(BaseModel):
     export_income_eur: float | None = None
     # Même consommation, tout achetée au réseau : sans panneaux ni batterie.
     reference_cost_eur: float | None = None
+    # CO₂ des achats au réseau, sur les seules heures dont l'intensité est connue : ``None`` sans
+    # aucune, jamais zéro. ``co2_import_kwh`` : l'achat que ces heures représentent.
+    co2_kg: float | None = None
+    co2_import_kwh: float | None = None
+    co2_hours: int = 0
+    co2_hours_estimated: int = 0  # dont intensité prévue, ou achat prévu
+    # Le même, sans panneaux ni batterie : toute la consommation de ces heures achetée.
+    co2_reference_kg: float | None = None
 
 
 def _round(value: float) -> float:
@@ -407,7 +427,7 @@ def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) 
     """Bilan des heures données ; ``until`` : au-delà, une heure sans valeur n'est pas dite
     manquante (elle n'est pas encore passée)."""
     totals: dict[str, float] = defaultdict(float)
-    known = planned = missing = priced = 0
+    known = planned = missing = priced = carbon = estimated = 0
     days: set[date] = set()
     priced_days: set[date] = set()
     for flow in flows:
@@ -430,6 +450,13 @@ def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) 
         totals["charge"] += _plus(flow.charged)
         totals["grid_charge"] += flow.grid_charge
         totals["discharge"] += _plus(flow.discharged)
+        intensity = house.intensity(flow)
+        if intensity is not None:
+            carbon += 1
+            estimated += intensity[1] != "observed" or not flow.measured
+            totals["co2"] += _plus(flow.imported) * intensity[0] / 1000
+            totals["co2_import"] += _plus(flow.imported)
+            totals["co2_reference"] += flow.consumption * intensity[0] / 1000
         prices = house.prices_of(day)
         if prices is None:
             totals["unpriced"] += flow.grid
@@ -484,6 +511,12 @@ def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) 
         found.export_income_eur = _round(totals["income"])
         if house.solar or house.batteries:
             found.reference_cost_eur = _round(totals["reference"] + subscription)
+    if carbon:
+        found.co2_kg = _round(totals["co2"])
+        found.co2_import_kwh = _round(totals["co2_import"])
+        found.co2_hours, found.co2_hours_estimated = carbon, estimated
+        if house.solar or house.batteries:
+            found.co2_reference_kg = _round(totals["co2_reference"])
     return found
 
 
@@ -780,8 +813,14 @@ class DayReport(BaseModel):
     balance: Balance
     costs: DayCosts | None = None
     accuracy: ForecastAccuracy | None = None  # jour passé ou en cours
+    # Première prévision telle que gardée (hier et aujourd'hui) ; aucune : pas gardée.
+    first_forecast: FirstForecast | None = None
+    carbon: bool = False  # une entité donne l'intensité carbone du réseau
     weather: DayWeather | None = None
     devices: list[DeviceEnergy]
+    # Énergie mesurée de chaque équipement, heure par heure : celle du compteur, à ne pas
+    # confondre avec celle du cycle entier auquel l'heure appartient.
+    device_hours: dict[str, dict[int, float]] = {}
     unmeasured: Unmeasured | None = None
     # Coût prévu de chaque ligne de la frise (vues d'aujourd'hui et à venir).
     planned_costs: dict[str, float] = {}
@@ -1117,8 +1156,10 @@ def day_report(
         soc_max_hour=round(best[1], 2) if best else None,
         balance=balance(flows, house, limit),
         costs=day_costs(flows, house),
+        carbon=house.carbon_followed,
         weather=_weather_of(state, day, now, house.zone),
         devices=(device_energies(house, flows, measured, counts) if when != "future" else []),
+        device_hours=_by_clock_hour(measured, house.zone),
         unmeasured=unmeasured(flows, measured.values(), house),
         planned_costs=_planned_costs(view, flows, house)
         if view is not None and when != "past"
@@ -1127,7 +1168,21 @@ def day_report(
     )
     if when != "future":
         report.accuracy = day_accuracy(initial, report, house.capacity_kwh)
+        report.first_forecast = forecast_accuracy.first_forecast(initial)
     return report
+
+
+def _by_clock_hour(
+    measured: Mapping[str, Mapping[datetime, float]], zone: ZoneInfo
+) -> dict[str, dict[int, float]]:
+    """Heures d'horloge : celle du passage à l'heure d'hiver réunit ses deux heures réelles."""
+    found: dict[str, dict[int, float]] = {}
+    for key, hours in measured.items():
+        sums: dict[int, float] = defaultdict(float)
+        for moment, kwh in hours.items():
+            sums[moment.astimezone(zone).hour] += kwh
+        found[key] = {hour: _round(kwh) for hour, kwh in sorted(sums.items())}
+    return found
 
 
 def _weather_of(state: Any, day: date, now: datetime, zone: ZoneInfo) -> DayWeather | None:
@@ -1181,6 +1236,7 @@ class PeriodReport(BaseModel):
     measured_to: datetime | None = None
     solar: bool
     battery: bool
+    carbon: bool = False  # une entité donne l'intensité carbone du réseau
     balance: Balance
     previous_cost_eur: float | None = None  # mois ou année d'avant, entièrement mesuré
     buckets: list[Bucket]
@@ -1241,6 +1297,7 @@ def period_report(
         measured_to=known[-1] if known else None,
         solar=house.solar,
         battery=bool(house.batteries),
+        carbon=house.carbon_followed,
         balance=balance(flows, house),
         previous_cost_eur=previous,
         buckets=[Bucket(start=day, balance=balance(groups[day], house)) for day in sorted(groups)],

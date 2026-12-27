@@ -56,6 +56,7 @@ class DayWeather(BaseModel):
     temperature_max: float | None = None
     temperature_unit: str = "°C"
     hours: list[HourWeather] = []
+    midnight: HourWeather | None = None  # fin de la journée : 0 h du lendemain, si connue
     now: CurrentWeather | None = None  # aujourd'hui seulement
 
 
@@ -211,18 +212,20 @@ def weather_of(
     """Temps d'un jour, heure par heure : ce qui est gardé pour les heures passées, la dernière
     prévision pour les autres. ``None`` quand rien n'est connu de ce jour."""
     unit, kept = _load(database, day)
-    hours = []
-    for hour in range(24):
-        moment = datetime.combine(day, time(hour), zone)
+
+    def at(moment: datetime, entry: dict[str, Any] | None) -> HourWeather | None:
         past = moment <= now
-        entry = kept.get(hour)
         if not past and forecast is not None:
             condition = forecast.condition_at(moment)
             temperature = forecast.temperature_at(moment)
             if condition is not None or temperature is not None:
                 entry = _entry(condition, temperature, "forecast")
-        if entry is not None:
-            hours.append(HourWeather(hour=hour, past=past, **entry))
+        return HourWeather(hour=moment.hour, past=past, **entry) if entry is not None else None
+
+    found = [at(datetime.combine(day, time(hour), zone), kept.get(hour)) for hour in range(24)]
+    hours = [item for item in found if item is not None]
+    following = day + timedelta(days=1)
+    midnight = at(datetime.combine(following, time(), zone), _load(database, following)[1].get(0))
     today = now.astimezone(zone).date()
     present = _latest(database, day) if day == today else None
     daily = forecast.day(day) if forecast is not None and day >= today else None
@@ -244,5 +247,6 @@ def weather_of(
         temperature_max=daily.temperature_max if daily else None,
         temperature_unit=forecast.temperature_unit if forecast is not None else unit or "°C",
         hours=hours,
+        midnight=midnight,
         now=present,
     )

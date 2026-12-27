@@ -4,7 +4,14 @@ from typing import Any
 
 import pytest
 
-from wattslot.planning.forecast_accuracy import HOURLY_KEY, MeasuredHour, assess, recalibrations
+from wattslot.planning.forecast_accuracy import (
+    HOURLY_KEY,
+    MeasuredHour,
+    assess,
+    first_forecast,
+    hourly,
+    recalibrations,
+)
 
 CAPACITY = 5.0
 
@@ -189,3 +196,20 @@ def test_a_damaged_forecast_is_not_judged_by_the_hour() -> None:
     first[HOURLY_KEY]["production"] = [0.5] * 10
 
     assert judge(first, measured(10), today=True).status == "no_detail"
+
+
+def test_the_first_forecast_is_told_as_it_was_kept() -> None:
+    initial = {
+        "heure_iso": "2026-06-10T06:40:00+02:00",
+        HOURLY_KEY: hourly({12: 2.0}, {8: 1.0}, [50.0] * 24, {8: 1.0}, {12: 1.5}, {8: 40.0}),
+    }
+    found = first_forecast(initial)
+    assert found is not None and found.grid_import is not None and found.co2_g_kwh is not None
+    assert (found.first_hour, found.production[12], found.consumption[8]) == (7, 2.0, 1.0)
+    assert (found.grid_import[8], found.co2_g_kwh[8]) == (1.0, 40.0)
+
+    # Plan d'avant ce suivi : le réseau n'était pas gardé, il n'est pas reconstitué.
+    before = first_forecast({**initial, HOURLY_KEY: hourly({12: 2.0}, {8: 1.0}, [50.0] * 24)})
+    assert before is not None and before.grid_import is None and before.co2_g_kwh is None
+    assert first_forecast({"production_totale": 3.0}) is None
+    assert first_forecast(None) is None

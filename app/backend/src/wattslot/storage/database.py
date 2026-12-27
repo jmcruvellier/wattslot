@@ -311,6 +311,14 @@ MIGRATIONS: tuple[str, ...] = (
         latest TEXT
     )
     """,
+    # 36 : intensité carbone du réseau de chaque heure (``day_carbon.py``), pour le CO₂ des achats
+    # dans les bilans : l'entité ne donne que l'instant et l'avenir.
+    """
+    CREATE TABLE day_carbon (
+        day TEXT PRIMARY KEY,
+        hours TEXT NOT NULL
+    )
+    """,
 )
 
 
