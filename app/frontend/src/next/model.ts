@@ -418,3 +418,35 @@ export function floors(balance: Balance, t: (key: string) => string): Floor[] {
     .filter((item) => (item[1] ?? 0) > 0.005)
     .map(([key, value, label, color]) => ({ key, value: value ?? 0, label, color }));
 }
+
+/** Étages à dessiner : la part de chacun, les plus petits agrandis juste assez pour se voir et se
+ * toucher. L'axe suit : ``level`` donne la hauteur (%) d'une valeur depuis le bas. */
+export function floorShares(values: number[], least = 0.04): { shares: number[]; level: (value: number) => number } {
+  const total = values.reduce((all, value) => all + value, 0) || 1;
+  const small = values.filter((value) => value / total < least);
+  const rest = total - small.reduce((all, value) => all + value, 0);
+  const room = 1 - small.length * least;
+  const shares = values.map((value) => (value / total < least ? least : (value / rest) * room));
+  const level = (value: number) => {
+    let [low, height] = [0, 0];
+    for (let i = values.length - 1; i >= 0; i--) {
+      if (value <= low + values[i] || i === 0) return (height + (shares[i] * Math.min(value - low, values[i])) / (values[i] || 1)) * 100;
+      low += values[i];
+      height += shares[i];
+    }
+    return 0;
+  };
+  return { shares, level };
+}
+
+export type Coverage = "full" | "partial" | "missing" | "future";
+
+/** Un jour ou un mois est-il mesuré ? Un centième des heures manquantes suffit à le dire partiel.
+ * ``from`` : jour où la maison commence à être mesurée ; ``today`` : après, rien n'est attendu. */
+export function coverageOf(start: string, balance: Balance | undefined, today: string, from: string | null | undefined): Coverage {
+  if (start > today) return "future";
+  if (!balance || balance.consumption_kwh === null) return "missing";
+  const all = balance.hours + balance.hours_missing;
+  if (balance.hours_missing > all / 100) return "partial";
+  return from && from.slice(0, 7) === start.slice(0, 7) && from.slice(0, 10) > start ? "partial" : "full";
+}

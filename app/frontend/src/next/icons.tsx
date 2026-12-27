@@ -1,7 +1,7 @@
 // Icônes au trait du nouveau design (24 × 24, trait de 1,6) : celles de la maquette pour les
 // équipements et l'énergie, celles de l'application pour le temps et le reste.
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { PATHS, type IconName } from "../ui/iconPaths";
 
@@ -90,6 +90,7 @@ export function Glyph({ name, size = 24, className }: { name: Glyph; size?: numb
       className={className ? `nx-glyph ${className}` : "nx-glyph"}
       width={size}
       height={size}
+      style={{ "--i": size } as CSSProperties} // agrandie avec les textes sur un grand écran
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

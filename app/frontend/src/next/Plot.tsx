@@ -23,6 +23,7 @@ export interface PlotProps {
   band?: { x: number; low: number; high: number }[]; // plage habituelle
   shades?: [number, number][]; // heures creuses
   shadeLabel?: string;
+  gaps?: { from: number; to: number; partial: boolean }[]; // sans mesure, ou mesuré en partie
   marks?: { x: number; label: string }[]; // repères verticaux nommés
   now?: number | null;
   ticks: { x: number; label: string }[]; // axe horizontal
@@ -50,6 +51,7 @@ export default function Plot({
   band,
   shades = [],
   shadeLabel,
+  gaps = [],
   marks = [],
   now = null,
   ticks,
@@ -66,19 +68,20 @@ export default function Plot({
   const [at, setAt] = useState<number | null>(null);
   const right = lines.some((line) => line.right);
   const named = shadeLabel !== undefined && shades.length > 0;
-  const padT = gutters || named ? HEAD : marks.length > 0 ? 24 : 14;
-  const padB = hideTicks ? 1 : FOOT;
+  const { zoom } = size;
+  const padT = (gutters || named ? HEAD : marks.length > 0 ? 24 : 14) * zoom;
+  const padB = hideTicks ? 1 : FOOT * zoom;
   const height = Math.max(0, size.height - padT - padB);
   const left = lines.filter((line) => !line.right).flatMap((line) => line.points.map((point) => point.y ?? 0));
   const up = columns.map((column) => column.parts.reduce((sum, part) => sum + Math.max(0, part.value), 0));
   const down = columns.map((column) => column.parts.reduce((sum, part) => sum + Math.min(0, part.value), 0));
   const high = Math.max(min, ...left, ...up, ...(band ?? []).map((item) => item.high));
   const low = Math.min(0, ...down);
-  const step = niceStep(high - low, Math.max(2, Math.min(tight ? 7 : 5, Math.floor(height / 42))));
+  const step = niceStep(high - low, Math.max(2, Math.min(tight ? 7 : 5, Math.floor(height / 42 / zoom))));
   const top = tight ? high * 1.04 : Math.ceil(high / step - 1e-6) * step;
   const bottom = tight ? low * 1.04 : Math.floor(low / step + 1e-6) * step;
   const longest = `${kwh(Math.max(top, -bottom), step % 1 === 0 ? 0 : 1)} ${unit}`.length;
-  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 7.9 + 6), right ? 50 : 8];
+  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 7.9 + 6) * zoom, right ? 50 * zoom : 8];
   const width = Math.max(0, size.width - padL - padR);
   const sx = (x: number) => padL + ((x - domain[0]) / (domain[1] - domain[0] || 1)) * width;
   const sy = (y: number) => padT + (1 - (y - bottom) / (top - bottom || 1)) * height;
@@ -86,9 +89,9 @@ export default function Plot({
   const zero = sy(0);
   // Nom des heures creuses, dans chaque plage assez large et à côté de l'heure courante.
   const shadeNames = shades.flatMap(([from, to]) => {
-    const [x0, x1, wide] = [sx(from) + 5, sx(to) - 3, (shadeLabel ?? "").length * SHADE_CHAR];
+    const [x0, x1, wide] = [sx(from) + 5, sx(to) - 3, (shadeLabel ?? "").length * SHADE_CHAR * zoom];
     const badge = gutters && now !== null ? sx(now) : null;
-    const free = (left: number) => badge === null || left > badge + BADGE || left + wide < badge - BADGE;
+    const free = (left: number) => badge === null || left > badge + BADGE * zoom || left + wide < badge - BADGE * zoom;
     const left = x1 - x0 < wide ? undefined : [x0, x1 - wide].find(free);
     return named && left !== undefined ? [{ key: from, left }] : [];
   });
@@ -134,9 +137,15 @@ export default function Plot({
               <stop offset="0" stopColor="var(--nx-sun)" stopOpacity="0.5" />
               <stop offset="1" stopColor="var(--nx-sun)" stopOpacity="0.1" />
             </linearGradient>
+            <pattern id={`${id}-gap`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line className="nx-gap-line" x1="0" x2="0" y1="0" y2="7" />
+            </pattern>
           </defs>
           {shades.map(([from, to]) => (
             <rect key={from} className="nx-shade" x={sx(from)} y={named ? 0 : padT} width={sx(to) - sx(from)} height={height + (named ? padT : 0)} />
+          ))}
+          {gaps.map((gap) => (
+            <rect key={gap.from} x={sx(gap.from)} y={padT} width={sx(gap.to) - sx(gap.from)} height={height} fill={`url(#${id}-gap)`} opacity={gap.partial ? 0.45 : 1} />
           ))}
           {levels.map((value) => (
             <line key={value} className={value === 0 ? "nx-zero" : "nx-rule"} x1={padL} x2={padL + width} y1={sy(value)} y2={sy(value)} />
@@ -197,7 +206,7 @@ export default function Plot({
           {levels.map((value, i) => {
             const last = i === levels.length - 1;
             return (
-              <span key={value} className="nx-axis" style={{ top: sy(value) - (gutters && value === bottom ? 6 : 0), right: size.width - padL + 6 }}>
+              <span key={value} className="nx-axis" style={{ top: sy(value) - (gutters && value === bottom ? 6 * zoom : 0), right: size.width - padL + 6 }}>
                 {kwh(value, digits)}
                 {last && !gutters && ` ${unit}`}
               </span>
@@ -211,28 +220,28 @@ export default function Plot({
               </span>
             ))}
           {gutters && (
-            <span className="nx-axis" style={{ top: 9, right: size.width - padL + 6 }}>
+            <span className="nx-axis" style={{ top: 9 * zoom, right: size.width - padL + 6 }}>
               {unit}
             </span>
           )}
           {gutters && right && (
-            <span className="nx-axis nx-axis-right" style={{ top: 9, left: padL + width + 6 }}>
+            <span className="nx-axis nx-axis-right" style={{ top: 9 * zoom, left: padL + width + 6 }}>
               %
             </span>
           )}
           {shadeNames.map((item) => (
-            <span key={item.key} className="nx-axis" style={{ top: 11, left: item.left }}>
+            <span key={item.key} className="nx-axis" style={{ top: 11 * zoom, left: item.left }}>
               {shadeLabel}
             </span>
           ))}
           {marks.map((mark) => (
-            <span key={mark.x} className="nx-axis nx-mark-label" style={{ top: 9, left: Math.min(size.width - 40, Math.max(padL + 34, sx(mark.x))) }}>
+            <span key={mark.x} className="nx-axis nx-mark-label" style={{ top: 9 * zoom, left: Math.min(size.width - 40, Math.max(padL + 34, sx(mark.x))) }}>
               {mark.label}
             </span>
           ))}
           {!hideTicks &&
             ticks.map((tick) => (
-              <span key={tick.x} className="nx-axis nx-tick" style={{ top: padT + height + 13, left: sx(tick.x) }}>
+              <span key={tick.x} className="nx-axis nx-tick" style={{ top: padT + height + 13 * zoom, left: sx(tick.x) }}>
                 {tick.label}
               </span>
             ))}

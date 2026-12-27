@@ -186,6 +186,29 @@ def test_unmeasured_energy_ignores_planned_hours_and_unknown_prices() -> None:
     assert (found.energy_kwh, found.cost_eur, found.solar_percent) == (1.5, None, None)
 
 
+def test_a_device_measured_longer_than_the_house_reconciles() -> None:
+    flows = [
+        Flow(at(1)),  # maison pas encore mesurée
+        Flow(at(3), imported=2.0, exported=0.0),
+        Flow(at(20), measured=False, imported=5.0, exported=0.0),  # heure prévue
+    ]
+    attribute(flows, 0.0, solar=False, battery=False)
+    home = house(GRID, WASHER)
+    hours = {at(h).astimezone(UTC): 1.5 for h in (1, 3)}
+
+    (washer,) = house_history.device_energies(home, flows, {"washer": hours}, {})
+    rest = house_history.unmeasured(flows, [hours], home)
+
+    # Le total et le coût d'avant ne changent pas ; la part comparable à la maison est dite.
+    assert washer.covered_kwh is not None
+    assert (washer.energy_kwh, washer.cost_eur) == (3.0, None)
+    assert (washer.covered_kwh, washer.priced_kwh) == (1.5, 1.5)
+    assert washer.priced_cost_eur == pytest.approx(1.5 * 0.20)
+    assert rest is not None
+    assert rest.energy_kwh is not None
+    assert washer.covered_kwh + rest.energy_kwh == pytest.approx(flows[1].consumption)
+
+
 def cycle(days_ago: int, minutes: float, kwh: float) -> Cycle:
     start = datetime(2026, 6, 10, 10, tzinfo=UTC) - timedelta(days=days_ago)
     return Cycle(start=start, end=start + timedelta(minutes=minutes), energy_kwh=kwh)

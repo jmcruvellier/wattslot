@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, TimelineRow } from "../plan/types";
-import { dayLines, dayRows, floors, hourReading, labelSides, offPeak, power, sum } from "./model";
+import { coverageOf, dayLines, dayRows, floors, floorShares, hourReading, labelSides, offPeak, power, sum } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -137,5 +137,31 @@ describe("valeurs", () => {
       [22, 24],
     ]);
     expect(offPeak(dayReport().hours.map((item) => ({ ...item, off_peak: true })))).toEqual([]);
+  });
+});
+
+describe("bilan d'une période", () => {
+  it("un petit étage reste visible, et l'axe suit", () => {
+    const { shares, level } = floorShares([90, 1, 9]);
+    expect(shares[1]).toBeCloseTo(0.04);
+    expect(shares.reduce((all, share) => all + share, 0)).toBeCloseTo(1);
+    expect(level(0)).toBe(0);
+    expect(level(9)).toBeCloseTo(shares[2] * 100);
+    expect(level(10)).toBeCloseTo((shares[2] + shares[1]) * 100);
+    expect(level(100)).toBeCloseTo(100);
+    // Sans petit étage, l'échelle est exacte.
+    expect(floorShares([50, 50]).level(25)).toBeCloseTo(25);
+  });
+
+  it("sans mesure n'est pas zéro", () => {
+    const of = (start: string, values: Parameters<typeof balance>[0] | null, from: string | null = null) => coverageOf(start, values ? balance(values) : undefined, "2026-06-10", from);
+    expect(of("2026-07-01", null)).toBe("future");
+    expect(of("2026-02-01", null)).toBe("missing");
+    expect(of("2026-02-01", { hours: 0, hours_missing: 672 })).toBe("missing");
+    expect(of("2026-02-01", { hours: 672, consumption_kwh: 0 })).toBe("full");
+    expect(of("2026-02-01", { hours: 600, hours_missing: 72, consumption_kwh: 5 })).toBe("partial");
+    expect(of("2026-02-01", { hours: 742, hours_missing: 2, consumption_kwh: 5 })).toBe("full");
+    // Premier mois, commencé en route.
+    expect(of("2026-02-01", { hours: 200, consumption_kwh: 5 }, "2026-02-10T08:00:00+01:00")).toBe("partial");
   });
 });

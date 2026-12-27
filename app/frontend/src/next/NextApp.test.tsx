@@ -113,7 +113,7 @@ describe("nouveau design", () => {
     }
   });
 
-  it("Bilan : ce qu'aucun appareil n'explique prend son rang, sans fiche à ouvrir", async () => {
+  it("Bilan : ce qu'aucun appareil n'explique est dit au-dessus du classement", async () => {
     const energy = (key: string, name: string, kwh: number) => ({ key, name, kind: "WashingMachine", energy_kwh: kwh, cost_eur: 0.2, solar_percent: null, cycles: null });
     const report = dayReport({
       devices: [energy("washer", "Lave-linge", 1), energy("oven", "Four", 5)],
@@ -123,11 +123,59 @@ describe("nouveau design", () => {
     await open("#/report/day");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("tab", { name: "Appareils" }));
-    const rest = (await screen.findByText("Non mesuré")).closest("li")!;
-    expect(rest).toHaveTextContent(/3,2 kWh.*—/);
-    expect(within(rest).queryByRole("button")).toBeNull();
-    const names = [...rest.parentElement!.querySelectorAll("b")].map((item) => item.textContent);
-    expect(names).toEqual(["Four", "Non mesuré", "Lave-linge"]);
+    const rest = (await screen.findByText("Non mesuré")).closest(".nx-devices-share")!;
+    expect(rest).toHaveTextContent(/Non mesuré3,2 kWh/);
+    const names = [...document.querySelectorAll(".nx-energy-list b")].map((item) => item.textContent);
+    expect(names).toEqual(["Four", "Lave-linge"]);
+  });
+
+  it("Bilan d'une année : mois sans mesure, mesurés en partie, et appareils mesurés depuis plus longtemps", async () => {
+    const year = {
+      period: "year",
+      start: "2026-01-01",
+      end: "2026-12-31",
+      since: "2025-09-01",
+      measured_from: "2026-05-11T22:00:00+02:00",
+      measured_to: "2026-06-10T13:00:00+02:00",
+      solar: true,
+      battery: true,
+      balance: balance({ hours: 680, hours_missing: 3000, hours_priced: 680, consumption_kwh: 200, autonomy_percent: 60, cost_eur: 20 }),
+      previous_cost_eur: null,
+      buckets: [
+        { start: "2026-04-01", balance: balance({ hours: 0, hours_missing: 720 }) },
+        { start: "2026-05-01", balance: balance({ hours: 480, hours_missing: 264, consumption_kwh: 150, solar_kwh: 100, battery_kwh: 10, grid_peak_kwh: 40, grid_charge_kwh: 5 }) },
+        { start: "2026-06-01", balance: balance({ hours: 200, consumption_kwh: 0, solar_kwh: 0, battery_kwh: 0, grid_peak_kwh: 0 }) },
+      ],
+      devices: [
+        { key: "washer", name: "Lave-linge", kind: "WashingMachine", energy_kwh: 300, cost_eur: null, solar_percent: null, cycles: null, covered_kwh: 150, priced_kwh: 150, priced_cost_eur: 12 },
+        { key: "oven", name: "Four", kind: "OtherLoad", energy_kwh: 20, cost_eur: null, solar_percent: null, cycles: null, covered_kwh: 0, priced_kwh: 0, priced_cost_eur: null },
+      ],
+      unmeasured: { energy_kwh: 50, cost_eur: 3, solar_percent: 40 },
+    };
+    serve([WASHER, SOLAR, BATTERY], { "api/history/period/year": year, "api/views/today": { ...TODAY, day: "2026-06-10" } });
+    await open("#/report/year");
+    expect(await screen.findByText("Maison mesurée du 11 mai au 10 juin ; 3000 h sans mesure sur la période, absentes des totaux.")).toBeInTheDocument();
+    const chart = await screen.findByRole("group", { name: "Consommation et échanges réseau" });
+    expect(document.querySelectorAll(".nx-summary .nx-plot")).toHaveLength(1);
+    const user = userEvent.setup();
+    chart.focus();
+    const reading = async (month: number) => {
+      await user.keyboard("{Escape}" + "{ArrowRight}".repeat(month));
+      return within(chart).findByRole("status");
+    };
+    expect(await reading(1)).toHaveTextContent(/janvier.*Sans mesure/); // pas de mois du tout
+    expect(await reading(4)).toHaveTextContent(/avril.*Sans mesure/);
+    expect(await reading(5)).toHaveTextContent(/mai.*Maison 150,0 kWh.*Achat pour la batterie 5,00 kWh.*Heures mesurées 480 sur 744/);
+    expect(await reading(6)).toHaveTextContent(/juin.*Maison 0,00 kWh/); // zéro mesuré
+    expect(await reading(7)).toHaveTextContent(/juillet.*À venir/);
+
+    await user.click(screen.getByRole("tab", { name: "Appareils" }));
+    const share = document.querySelector(".nx-devices-share")!;
+    expect(share).toHaveTextContent(/mêmes heures150,0 kWh/);
+    expect(share).toHaveTextContent(/Non mesuré50,0 kWh/);
+    expect(share).toHaveTextContent(/La liste compte aussi 170,0 kWh/);
+    expect(screen.getByRole("button", { name: /Lave-linge/ })).toHaveTextContent(/300,0 kWh12,00 €sur 50 %/);
+    expect(screen.getByRole("button", { name: /Four/ })).toHaveTextContent(/20,0 kWhnon chiffré/);
   });
 
   it("Bilan de la journée : un seul graphique, la charge achetée à part, sans coût", async () => {

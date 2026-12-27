@@ -99,7 +99,7 @@ export default function Timeline({
   const lines = dayLines(report, { solar: report?.solar ?? house.solar, battery: report?.battery ?? house.battery }, t);
   const level = lines.some((line) => line.right);
   // Les graduations ont leur place de chaque côté : temps, courbes et blocs gardent la même échelle.
-  const names = aside ? Math.round(Math.max(148, Math.min(260, font * 13))) : 0;
+  const names = aside ? Math.round(Math.max(148, Math.min(340, font * 13))) : 0;
   const [before, after] = [Math.round(font * 2.3 + 6), level ? Math.round(font * 1.8 + 8) : 0];
   const track = size.width - names - before - after;
   const step = track >= 540 ? 3 : 6;

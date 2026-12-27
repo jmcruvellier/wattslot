@@ -351,6 +351,7 @@ class Balance(BaseModel):
     import_kwh: float | None = None  # au compteur, charge de la batterie comprise
     export_kwh: float | None = None
     charge_kwh: float | None = None
+    grid_charge_kwh: float | None = None  # dont achetée au réseau, hors de la consommation
     discharge_kwh: float | None = None
     autonomy_percent: float | None = None  # part de la consommation venue du soleil
     self_consumption_percent: float | None = None  # part de la production gardée sur place
@@ -390,6 +391,7 @@ def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) 
         totals["export"] += _plus(flow.exported)
         totals["own_export"] += min(_plus(flow.exported), _plus(flow.production))
         totals["charge"] += _plus(flow.charged)
+        totals["grid_charge"] += flow.grid_charge
         totals["discharge"] += _plus(flow.discharged)
         prices = house.prices_of(day)
         if prices is None:
@@ -437,6 +439,7 @@ def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) 
             )
     if house.batteries:
         found.charge_kwh = _round(totals["charge"])
+        found.grid_charge_kwh = _round(totals["grid_charge"])
         found.discharge_kwh = _round(totals["discharge"])
     if priced:
         found.cost_eur = _round(totals["cost"] - totals["income"] + subscription)
@@ -457,6 +460,31 @@ class DeviceEnergy(BaseModel):
     cost_eur: float | None = None  # part achetée de son énergie, au prix de l'heure
     solar_percent: float | None = None  # part venue du soleil, direct ou par la batterie
     cycles: int | None = None  # équipement à cycles seulement
+    # Un équipement est souvent mesuré depuis plus longtemps que la maison : ce qu'il a consommé
+    # pendant les heures où elle l'est aussi (à comparer à son total), puis la part de cette
+    # énergie dont le prix est connu, et son coût.
+    covered_kwh: float | None = None
+    priced_kwh: float | None = None
+    priced_cost_eur: float | None = None
+
+
+def device_coverage(
+    hours: Mapping[datetime, float], by_hour: Mapping[datetime, Flow], house: House
+) -> tuple[float, float, float]:
+    """(énergie des heures où la maison est mesurée, énergie chiffrée, son coût) : les heures
+    sans mesure de la maison, ou sans prix, sont laissées de côté, pas estimées."""
+    covered = priced = cost = 0.0
+    for moment, kwh in hours.items():
+        flow = by_hour.get(moment)
+        if flow is None or flow.consumption is None or not flow.measured:
+            continue
+        covered += kwh
+        prices = house.prices_of(flow.start.date())
+        if prices is None or not flow.consumption:
+            continue
+        priced += kwh
+        cost += kwh * flow.grid_share * prices[0][flow.start.hour]
+    return _round(covered), _round(priced), _round(cost)
 
 
 def device_cost(
@@ -557,6 +585,9 @@ def device_energies(
             continue
         hours = measured[device.key]
         cost, solar = device_cost(hours, by_hour, house) if hours else (None, None)
+        covered, priced, partial = (
+            device_coverage(hours, by_hour, house) if hours else (None, None, None)
+        )
         found.append(
             DeviceEnergy(
                 key=device.key,
@@ -566,6 +597,9 @@ def device_energies(
                 cost_eur=cost,
                 solar_percent=solar if house.solar else None,
                 cycles=counts.get(device.key),
+                covered_kwh=covered,
+                priced_kwh=priced,
+                priced_cost_eur=partial if priced else None,
             )
         )
     return sorted(found, key=lambda d: -(d.energy_kwh or 0.0))
@@ -904,6 +938,9 @@ class PeriodReport(BaseModel):
     start: date
     end: date  # dernier jour compris
     since: date | None = None  # premier mois dont des heures sont gardées
+    # Début de la première et de la dernière heure où la maison est mesurée.
+    measured_from: datetime | None = None
+    measured_to: datetime | None = None
     solar: bool
     battery: bool
     balance: Balance
@@ -956,11 +993,14 @@ def period_report(
         if not found.hours_missing and found.hours_priced == found.hours:
             previous = found.cost_eur
     measured = device_hours(house, start, end) if flows else {}
+    known = [f.start for f in flows if f.consumption is not None]
     return PeriodReport(
         period=period,
         start=first,
         end=last,
         since=since,
+        measured_from=known[0] if known else None,
+        measured_to=known[-1] if known else None,
         solar=house.solar,
         battery=bool(house.batteries),
         balance=balance(flows, house),

@@ -74,6 +74,7 @@ export interface Balance {
   import_kwh: number | null;
   export_kwh: number | null;
   charge_kwh: number | null;
+  grid_charge_kwh?: number | null; // dont achetée au réseau, hors de la consommation
   discharge_kwh: number | null;
   autonomy_percent: number | null;
   self_consumption_percent: number | null;
@@ -91,6 +92,10 @@ export interface DeviceEnergy {
   cost_eur: number | null;
   solar_percent: number | null;
   cycles: number | null;
+  // Pendant les heures où la maison est mesurée ; puis la part dont le prix est connu, et son coût.
+  covered_kwh?: number | null;
+  priced_kwh?: number | null;
+  priced_cost_eur?: number | null;
 }
 
 /** Consommation de la maison qu'aucun équipement suivi n'explique. */
@@ -145,6 +150,8 @@ export interface PeriodReport {
   start: string;
   end: string;
   since: string | null;
+  measured_from?: string | null; // première heure où la maison est mesurée
+  measured_to?: string | null; // début de la dernière
   solar: boolean;
   battery: boolean;
   balance: Balance;
