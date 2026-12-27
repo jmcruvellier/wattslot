@@ -39,7 +39,7 @@ from wattslot.home_assistant import is_entity_id
 from wattslot.home_model import LINES, HomeDevice, HomeModel, counted_sensors, sensor_iri
 from wattslot.planning.appliances import DEFAULT_RULES, RULES, SHORT_GAP_MIN, Observation
 from wattslot.planning.inputs import V1_POOL
-from wattslot.planning.journal import appliances, real_cycles
+from wattslot.planning.journal import CycleJournal, appliances, real_cycles
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.plan import POOL
 from wattslot.runtime_settings import MEASURED_SPEED
@@ -411,10 +411,11 @@ def actual_day(
     configuration: Configuration | None = None,
     reader: AggregateReader | None = None,
     declared: Mapping[str, datetime] | None = None,
+    journal: CycleJournal | None = None,
 ) -> dict[str, Any]:
     """Données réelles de ``day`` jusqu'à ``until`` (fin de journée au plus), format de la v1.
-    ``declared`` : lancements déclarés du jour, qui séparent deux charges enchaînées
-    (``journal.real_cycles``).
+    ``declared`` : lancements déclarés du jour, qui séparent deux charges enchaînées ;
+    ``journal`` : cycles d'avant, qui permettent de les reconnaître (``journal.real_cycles``).
 
     Statistiques externes (« linky:… ») : pas de brut, leurs heures viennent des agrégats repris
     de HA (``reader``), souvent la veille seulement ; une heure pas encore reçue n'entre pas dans
@@ -549,7 +550,9 @@ def actual_day(
             }
             for s in segments
         ]
-        for name, segments in real_cycles(model, raw, until, configuration, day, declared).items()
+        for name, segments in real_cycles(
+            model, raw, until, configuration, day, declared, journal
+        ).items()
     }
     # Durées à placer (filtration…) : celles de la configuration, sinon la piscine de la v1.
     effective = config.effective(model, configuration) if configuration is not None else None

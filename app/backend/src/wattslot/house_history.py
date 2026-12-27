@@ -1297,6 +1297,8 @@ class CycleRecord(BaseModel):
     mean_w: int
     unusual: Literal["duration", "power_high", "power_low"] | None = None
     verdict: str | None = None  # jugement gardé au carnet
+    split: bool = False  # une des charges d'une activité qui en enchaînait plusieurs
+    uncertain: bool = False  # peut-être plusieurs charges : hors des cycles habituels
     watts: list[int] = []  # puissance moyenne de chaque quart d'heure
     # Puissance relevée au repos, juste avant et juste après : seulement pour dessiner le départ
     # et l'arrêt. ``None`` : pas de relevé gardé, le dessin rejoint alors zéro sans le mesurer.
@@ -1411,7 +1413,8 @@ def _quantile(values: Sequence[float], share: float) -> float:
 
 
 def usual_of(cycles: Sequence[Cycle]) -> Usual | None:
-    kept = significant(cycles)
+    """Cycles habituels, sans ceux qui contiennent peut-être plusieurs charges."""
+    kept = significant([c for c in cycles if not c.uncertain])
     if len(kept) < USUAL_CYCLES:
         return None
     curves = [curve for c in kept if (curve := cycle_watts(c))]
@@ -1432,8 +1435,10 @@ def unusual(
 ) -> Literal["duration", "power_high", "power_low"] | None:
     """Écart d'un cycle aux cycles d'avant. La puissance d'abord : c'est elle qui trahit une
     panne ; la durée seule varie avec l'usage (eau tirée, programme choisi) et n'est signalée
-    que bien au-delà des cycles déjà vus."""
-    kept = significant([*before, cycle])
+    que bien au-delà des cycles déjà vus. Un cycle qui en contient peut-être deux n'est pas jugé."""
+    if cycle.uncertain:
+        return None
+    kept = significant([*(c for c in before if not c.uncertain), cycle])
     if cycle not in kept or len(kept) - 1 < USUAL_CYCLES:
         return None
     others = [c for c in kept if c is not cycle]
@@ -1494,6 +1499,8 @@ def cycle_records(
             unusual=unusual(c, _before(ordered, index)),
             verdict=verdicts.get(c.start),
             watts=cycle_watts(c),
+            split=c.split,
+            uncertain=c.uncertain,
         )
         for index, c in enumerate(ordered)
         if c in kept

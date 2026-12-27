@@ -1270,7 +1270,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 recent_history=past.recent_history(model, aggregator, today, zone),
                 battery_efficiencies=past.battery_efficiencies(model, aggregator, today, zone),
                 cycle_profiles=profiles,
-                real_cycles=journal.real_cycles(model, request.app.state.raw, datetime.now(UTC)),
+                real_cycles=journal.real_cycles(
+                    model, request.app.state.raw, datetime.now(UTC), journal=cycle_journal
+                ),
             )
 
         return await asyncio.to_thread(compute)

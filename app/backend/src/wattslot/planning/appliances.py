@@ -37,6 +37,8 @@ COUNTER_MARGIN_MIN = 5  # le compteur rapporte sa dernière hausse juste après 
 CYCLE_FRACTION = 0.3
 MIN_CYCLE_KWH = 0.05
 MIN_CYCLES = 3
+PAUSE_MIN = 2
+PAUSE_SHARE = 0.1
 # Cycles enchaînés : durée et énergie d'au moins ce multiple d'un cycle ordinaire.
 CHAINED_FACTOR = 1.7
 
@@ -66,6 +68,11 @@ class Cycle:
     running: bool = False  # encore en marche au dernier relevé
     from_counter: bool = False  # énergie lue au compteur (sinon : puissance intégrée)
     shape: tuple[float, ...] = ()
+    # Lecture du journal (``segmentation``) : une des charges d'une activité qui en enchaînait
+    # plusieurs ; peut-être plusieurs charges, sans pouvoir l'établir.
+    split: bool = False
+    uncertain: bool = False
+    pauses: tuple[tuple[datetime, datetime], ...] = ()  # arrêts relevés à la minute (brut)
 
     @property
     def minutes(self) -> float:
@@ -283,6 +290,28 @@ def cycle_shape(points: Sequence[Observation], start: datetime, end: datetime) -
     return tuple(x / total for x in slices) if total > 0 else ()
 
 
+def pauses_of(
+    points: Sequence[Observation], cycle: Cycle, threshold_w: float
+) -> tuple[tuple[datetime, datetime], ...]:
+    """Moments du cycle où l'appareil ne travaillait plus, d'au moins ``PAUSE_MIN`` minutes : sous
+    le seuil, ou sous ``PAUSE_SHARE`` de la puissance moyenne du cycle. Elles bornent à la minute
+    deux charges enchaînées. ``points`` triés."""
+    level = max(threshold_w, PAUSE_SHARE * cycle.energy_kwh * 60_000 / max(cycle.minutes, 1.0))
+    found: list[tuple[datetime, datetime]] = []
+    since: datetime | None = None
+    for instant, watts in points:
+        if instant >= cycle.end:
+            break
+        if watts < level and instant > cycle.start:
+            since = since or instant
+        elif since is not None:
+            found.append((since, instant))
+            since = None
+    if since is not None:
+        found.append((since, cycle.end))
+    return tuple(p for p in found if p[1] - p[0] >= timedelta(minutes=PAUSE_MIN))
+
+
 def average_shape(shapes: Sequence[Sequence[float]], duration_min: float) -> tuple[float, ...]:
     """Moyenne des formes ramenée à la durée médiane (au-delà : reporté sur la dernière tranche)."""
     count = max(1, math.ceil(duration_min / (SHAPE_STEP.total_seconds() / 60)))
@@ -327,7 +356,7 @@ def single_loads(cycles: Sequence[Cycle]) -> tuple[Cycle, ...]:
 def profile_from_cycles(cycles: Sequence[Cycle]) -> Profile:
     """Énergie et durée médianes des cycles significatifs d'une seule charge
     (``significant``, ``single_loads``), forme moyenne."""
-    kept = single_loads(significant(cycles))
+    kept = single_loads(significant([c for c in cycles if not c.uncertain]))
     if len(kept) < MIN_CYCLES:
         return Profile(ok=False, cycles=kept)
     duration = round(median(round(c.minutes) for c in kept))
@@ -359,5 +388,12 @@ def measure_cycles(
             cycles = cycles[1:]
         cycles = [c for c in cycles if c.end < until]
     points = sorted(power, key=lambda o: o[0])
-    shaped = [replace(c, shape=cycle_shape(points, c.start, c.end)) for c in cycles]
+    shaped = [
+        replace(
+            c,
+            shape=cycle_shape(points, c.start, c.end),
+            pauses=pauses_of(points, c, rules.threshold_w),
+        )
+        for c in cycles
+    ]
     return apply_counter(shaped, counter) if counter else shaped
