@@ -335,7 +335,7 @@ function HomeMain({
 }
 
 // Ajout d'un appareil absent du tableau Énergie de HA (lot 2t.2), enregistré aussitôt.
-function AddSheet({
+export function AddSheet({
   found,
   draft,
   onClose,
@@ -374,7 +374,7 @@ function AddSheet({
 }
 
 // Feuille d'un réglage : l'éditeur de la partie concernée de la configuration.
-function HomeSheet({
+export function HomeSheet({
   open,
   data,
   names,

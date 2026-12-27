@@ -26,6 +26,7 @@ export interface HomeAssistantHealth {
 export interface Health {
   version: string;
   mode: "addon" | "standalone";
+  read_only?: boolean; // version d'essai : rien n'est envoyé à Home Assistant
   connections: { home_assistant: HomeAssistantHealth };
 }
 
@@ -216,7 +217,7 @@ export default function App() {
 
 /** Ligne « nouvelle version » du détail technique d'État de l'application (lot 7.1) ; rien tant
  * que la vérification n'a pas répondu. */
-function UpdateNotice({ update }: { update: UpdateState }) {
+export function UpdateNotice({ update }: { update: UpdateState }) {
   const { t } = useI18n();
   if (update.status === "unknown") return null;
   if (update.status === "unavailable") return <span className="ui-row-help">{t("updates.unavailable")}</span>;
@@ -225,7 +226,7 @@ function UpdateNotice({ update }: { update: UpdateState }) {
 }
 
 /** Encadré en tête d'État de l'application quand une version plus récente existe (lot 7.1). */
-function UpdateBanner({ latest, mode }: { latest: LatestRelease; mode: Health["mode"] }) {
+export function UpdateBanner({ latest, mode }: { latest: LatestRelease; mode: Health["mode"] }) {
   const { t } = useI18n();
   return (
     <div className="card update-banner" role="status">
@@ -278,7 +279,7 @@ function MoreLinks({ section }: { section: keyof typeof SUBPAGES }) {
   );
 }
 
-function HomeAssistantStatus({ status }: { status: HomeAssistantHealth }) {
+export function HomeAssistantStatus({ status }: { status: HomeAssistantHealth }) {
   const { t } = useI18n();
   return (
     <div className="ui-setting-row">

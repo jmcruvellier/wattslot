@@ -1,0 +1,237 @@
+// Graphique du nouveau design, dessiné à la taille réelle de son cadre : courbes (trait plein
+// mesuré, pointillé prévu), colonnes empilées au-dessus et au-dessous de zéro, plage habituelle.
+// Toujours un axe vertical avec son unité, et la valeur se lit au doigt, à la souris et au clavier.
+
+import { useId, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+
+import { kwh } from "../plan/format";
+import { curve, niceStep, useSize, type Line, type Reading } from "./plotMath";
+
+export interface Column {
+  from: number;
+  to: number;
+  parts: { key: string; color: string; value: number }[]; // négative : sous zéro
+  faded?: boolean; // prévu
+}
+
+export interface PlotProps {
+  label: string; // nom du graphique pour les lecteurs d'écran
+  unit: string; // axe de gauche
+  domain: [number, number];
+  lines?: Line[];
+  columns?: Column[];
+  band?: { x: number; low: number; high: number }[]; // plage habituelle
+  shades?: [number, number][]; // heures creuses
+  shadeLabel?: string;
+  marks?: { x: number; label: string }[]; // repères verticaux nommés
+  now?: number | null;
+  ticks: { x: number; label: string }[]; // axe horizontal
+  hideTicks?: boolean; // l'axe est écrit par la frise au-dessus
+  insideAxis?: boolean; // graduations dans le cadre, aligné sur la frise
+  read: (x: number) => Reading | null;
+  stops: number[]; // positions lues au doigt et au clavier
+  min?: number; // plafond minimal de l'axe
+  children?: ReactNode;
+}
+
+const AXIS = 44; // place des graduations hors du cadre, au moins
+const FOOT = 24;
+
+export default function Plot({
+  label,
+  unit,
+  domain,
+  lines = [],
+  columns = [],
+  band,
+  shades = [],
+  shadeLabel,
+  marks = [],
+  now = null,
+  ticks,
+  hideTicks = false,
+  insideAxis = false,
+  read,
+  stops,
+  min = 1,
+  children,
+}: PlotProps) {
+  const id = useId();
+  const [size, ref] = useSize();
+  const [at, setAt] = useState<number | null>(null);
+  const right = lines.some((line) => line.right);
+  const padT = insideAxis ? 22 : marks.length > 0 ? 24 : 14;
+  const padB = hideTicks ? 1 : FOOT;
+  const height = Math.max(0, size.height - padT - padB);
+  const left = lines.filter((line) => !line.right).flatMap((line) => line.points.map((point) => point.y ?? 0));
+  const up = columns.map((column) => column.parts.reduce((sum, part) => sum + Math.max(0, part.value), 0));
+  const down = columns.map((column) => column.parts.reduce((sum, part) => sum + Math.min(0, part.value), 0));
+  const high = Math.max(min, ...left, ...up, ...(band ?? []).map((item) => item.high));
+  const low = Math.min(0, ...down);
+  const step = niceStep(high - low, Math.max(2, Math.min(5, Math.floor(height / 42))));
+  const top = Math.ceil(high / step - 1e-6) * step;
+  const bottom = Math.floor(low / step + 1e-6) * step;
+  const longest = `${kwh(Math.max(top, -bottom), step % 1 === 0 ? 0 : 1)} ${unit}`.length;
+  const [padL, padR] = insideAxis ? [0, 0] : [Math.max(AXIS, longest * 7.9 + 6), right ? 50 : 8];
+  const width = Math.max(0, size.width - padL - padR);
+  const sx = (x: number) => padL + ((x - domain[0]) / (domain[1] - domain[0] || 1)) * width;
+  const sy = (y: number) => padT + (1 - (y - bottom) / (top - bottom || 1)) * height;
+  const sp = (y: number) => padT + (1 - y / 100) * height; // axe de droite
+  const zero = sy(0);
+  const levels: number[] = [];
+  for (let value = bottom; value <= top + step / 1000; value += step) levels.push(Math.abs(value) < 1e-9 ? 0 : value);
+  const digits = step < 0.1 ? 2 : step % 1 === 0 ? 0 : step * 10 % 1 === 0 ? 1 : 2;
+
+  const nearest = (x: number) => stops.reduce((best, stop) => (Math.abs(stop - x) < Math.abs(best - x) ? stop : best), stops[0]);
+  const point = (event: PointerEvent<HTMLDivElement>) => {
+    if (stops.length === 0 || width === 0) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = domain[0] + ((event.clientX - box.left - padL) / width) * (domain[1] - domain[0]);
+    setAt(nearest(x));
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (stops.length === 0) return;
+    const index = at === null ? -1 : stops.indexOf(at);
+    if (event.key === "ArrowRight") setAt(stops[Math.min(stops.length - 1, index + 1)]);
+    else if (event.key === "ArrowLeft") setAt(stops[Math.max(0, index - 1)]);
+    else if (event.key === "Escape") setAt(null);
+    else return;
+    event.preventDefault();
+  };
+  const reading = at === null ? null : read(at);
+
+  return (
+    <div
+      ref={ref}
+      className={insideAxis ? "nx-plot nx-plot-inside" : "nx-plot"}
+      data-sun={lines.some((line) => line.area)}
+      role="group"
+      aria-label={label}
+      tabIndex={0}
+      onPointerDown={point}
+      onPointerMove={(event) => (event.pointerType === "mouse" || event.buttons > 0) && point(event)}
+      onPointerLeave={(event) => event.pointerType === "mouse" && setAt(null)}
+      onKeyDown={onKey}
+      onBlur={() => setAt(null)}
+    >
+      {width > 0 && height > 0 && (
+        <svg width={size.width} height={size.height} aria-hidden="true">
+          <defs>
+            <linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="var(--nx-sun)" stopOpacity="0.5" />
+              <stop offset="1" stopColor="var(--nx-sun)" stopOpacity="0.1" />
+            </linearGradient>
+          </defs>
+          {shades.map(([from, to]) => (
+            <rect key={from} className="nx-shade" x={sx(from)} y={insideAxis ? 0 : padT} width={sx(to) - sx(from)} height={height + (insideAxis ? padT : 0)} />
+          ))}
+          {levels.map((value) => (
+            <line key={value} className={value === 0 ? "nx-zero" : "nx-rule"} x1={padL} x2={padL + width} y1={sy(value)} y2={sy(value)} />
+          ))}
+          {band && band.length > 1 && (
+            <path
+              className="nx-band"
+              d={`M${band.map((item) => `${sx(item.x)} ${sy(item.high)}`).join("L")}L${[...band]
+                .reverse()
+                .map((item) => `${sx(item.x)} ${sy(item.low)}`)
+                .join("L")}Z`}
+            />
+          )}
+          {columns.map((column) => {
+            let [above, below] = [0, 0];
+            const gap = Math.min(3, (sx(column.to) - sx(column.from)) * 0.16);
+            return (
+              <g key={column.from} opacity={column.faded ? 0.5 : 1}>
+                {column.parts.map((part) => {
+                  if (part.value === 0) return null;
+                  const start = part.value > 0 ? above : below;
+                  if (part.value > 0) above += part.value;
+                  else below += part.value;
+                  const [y0, y1] = [sy(start), sy(start + part.value)];
+                  return (
+                    <rect
+                      key={part.key}
+                      x={sx(column.from) + gap}
+                      width={Math.max(1, sx(column.to) - sx(column.from) - 2 * gap)}
+                      y={Math.min(y0, y1)}
+                      height={Math.max(0.5, Math.abs(y1 - y0))}
+                      fill={part.color}
+                    />
+                  );
+                })}
+              </g>
+            );
+          })}
+          {lines.map((line) => {
+            const paths = curve(line.points, sx, line.right ? sp : sy, line.right ? padT + height : zero);
+            return (
+              <g key={line.key}>
+                {line.area && paths.areas.map((area, i) => <path key={i} d={area.d} fill={`url(#${id}-fill)`} opacity={area.measured ? 1 : 0.55} />)}
+                <path className="nx-line" d={paths.solid} stroke={line.color} />
+                <path className="nx-line nx-line-planned" d={paths.dashed} stroke={line.color} />
+              </g>
+            );
+          })}
+          {marks.map((mark) => (
+            <line key={mark.x} className="nx-markline" x1={sx(mark.x)} x2={sx(mark.x)} y1={padT - 4} y2={padT + height} />
+          ))}
+          {now !== null && !insideAxis && <line className="nx-nowline" x1={sx(now)} x2={sx(now)} y1={padT} y2={padT + height} />}
+          {at !== null && <line className="nx-readline" x1={sx(at)} x2={sx(at)} y1={padT} y2={padT + height} />}
+        </svg>
+      )}
+      {width > 0 && height > 0 && (
+        <div aria-hidden="true">
+          {levels.map((value, i) => {
+            const last = i === levels.length - 1;
+            if (insideAxis && value === 0) return null;
+            return (
+              <span key={value} className="nx-axis" style={{ top: sy(value), ...(insideAxis ? { left: 4 } : { right: size.width - padL + 6 }) }}>
+                {kwh(value, digits)}
+                {last && ` ${unit}`}
+              </span>
+            );
+          })}
+          {right &&
+            [25, 50, 75, 100].map((value) => (
+              <span key={value} className="nx-axis nx-axis-right" style={{ top: sp(value), ...(insideAxis ? { right: 4 } : { left: padL + width + 6 }) }}>
+                {value}
+                {value === 100 && " %"}
+              </span>
+            ))}
+          {shadeLabel && shades.length > 0 && insideAxis && (
+            <span className="nx-axis nx-shade-label" style={{ top: sy(top * 0.75), left: sx(Math.min(...shades.map((s) => s[1]))) }}>
+              {shadeLabel}
+            </span>
+          )}
+          {marks.map((mark) => (
+            <span key={mark.x} className="nx-axis nx-mark-label" style={{ top: 9, left: Math.min(size.width - 40, Math.max(padL + 34, sx(mark.x))) }}>
+              {mark.label}
+            </span>
+          ))}
+          {!hideTicks &&
+            ticks.map((tick) => (
+              <span key={tick.x} className="nx-axis nx-tick" style={{ top: padT + height + 13, left: sx(tick.x) }}>
+                {tick.label}
+              </span>
+            ))}
+        </div>
+      )}
+      {reading && at !== null && (
+        <div
+          className="nx-reading"
+          role="status"
+          style={sx(at) > size.width / 2 ? { right: size.width - sx(at) + 10 } : { left: sx(at) + 10 }}
+        >
+          <strong>{reading.title}</strong>
+          {reading.rows.map((row) => (
+            <span key={row.label}>
+              {row.color && <i style={{ background: row.color }} />}
+              {row.label} <b>{row.value}</b>
+            </span>
+          ))}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}

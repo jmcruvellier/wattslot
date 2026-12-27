@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { LANGUAGE_NAMES, reviewed, SUPPORTED_LANGUAGES } from "../i18n/translate";
+import { DESIGNS, readDesign, switchDesign } from "../next/design";
 import { useChartLegends } from "../plan/legends";
 import { useTheme } from "../theme/theme";
 import { SettingList } from "../ui/SettingRow";
@@ -20,6 +21,28 @@ export default function AppearanceSection() {
   const [legends, setLegends] = useChartLegends();
   return (
     <>
+      {/* Ancien ou nouveau design, sur cet appareil seulement : la page se recharge. */}
+      <SettingList>
+        <div className="ui-setting-row">
+          <span>
+            <label className="ui-row-label" htmlFor="app-design">
+              {t("settings.appearance.design")}
+            </label>
+            <span className="ui-row-help">{t("settings.appearance.design_help")}</span>
+          </span>
+          <select
+            id="app-design"
+            value={readDesign()}
+            onChange={(event) => switchDesign(event.target.value as (typeof DESIGNS)[number])}
+          >
+            {DESIGNS.map((design) => (
+              <option key={design} value={design}>
+                {t(`settings.appearance.designs.${design}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </SettingList>
       <h3 className="home-summary-heading">{t("settings.appearance.region_title")}</h3>
       <SettingList>
         <div className="ui-setting-row">

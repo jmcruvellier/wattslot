@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
 import "@fontsource-variable/manrope";
@@ -9,6 +9,7 @@ import App from "./App";
 import { CurrencyProvider } from "./i18n/currency";
 import { loadHomeTimeZone } from "./i18n/homeTime";
 import { I18nProvider } from "./i18n/I18nProvider";
+import { readDesign } from "./next/design";
 import { detectLanguage, FALLBACK_LANGUAGE, loadCatalog, readStoredLanguage } from "./i18n/translate";
 
 const root = document.getElementById("root");
@@ -24,11 +25,22 @@ await Promise.all([
   loadHomeTimeZone(),
 ]);
 
+// Nouveau design, chargé seulement par les appareils qui l'ont choisi (src/next/design.ts).
+const design = readDesign();
+document.documentElement.dataset.design = design;
+const NextApp = lazy(() => import("./next/NextApp"));
+
 createRoot(root).render(
   <StrictMode>
     <I18nProvider>
       <CurrencyProvider>
-        <App />
+        {design === "next" ? (
+          <Suspense fallback={null}>
+            <NextApp />
+          </Suspense>
+        ) : (
+          <App />
+        )}
       </CurrencyProvider>
     </I18nProvider>
   </StrictMode>,

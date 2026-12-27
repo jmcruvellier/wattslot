@@ -15,7 +15,7 @@ import { RUN_EVENT } from "./planView";
 import Icon from "../ui/Icon";
 
 type Running = "compute" | "refresh" | null;
-type LastRun = { computed_at: string | null; manual: boolean; actual_updated_at: string | null };
+export type LastRun = { computed_at: string | null; manual: boolean; actual_updated_at: string | null };
 
 const LAST_RUN_URL = "api/planning/last-run";
 // Âge affiché à côté des icônes, rafraîchi sans relire le serveur.
@@ -23,7 +23,8 @@ const TICK_MS = 30_000;
 
 /** Dernier calcul et dernier relevé, relus périodiquement, après une action et après le calcul
  * d'un autre navigateur (`api/views/versions` fait de même pour les vues). */
-function useLastRun(): LastRun | null {
+// eslint-disable-next-line react-refresh/only-export-components
+export function useLastRun(): LastRun | null {
   const [last, setLast] = useState<LastRun | null>(null);
   useEffect(() => {
     const controller = new AbortController();

@@ -25,6 +25,9 @@ const HOME_KB = 16;
 // Graphe de la maison (@xyflow/react) : 52,2 Ko en v12, 79,5 Ko en v13 (compilée par le React
 // Compiler, zustand 5) ; environ 20 % de marge. Chargé seulement à l'ouverture du graphe.
 const HOME_GRAPH_KB = 96;
+// Nouveau design (« Synthèse ») : 33,3 Ko à son arrivée, environ 25 % de marge. Chargé seulement
+// quand il est choisi.
+const NEXT_KB = 42;
 // Police Manrope, caractères latins (lot 6b.1) : chargée à part, en parallèle du fichier
 // principal ; les autres alphabets ne sont téléchargés que s'ils servent (unicode-range).
 const FONT_KB = 32;
@@ -35,12 +38,18 @@ const html = readFileSync(join(DIST, "index.html"), "utf8");
 // Vite peut en sortir du code partagé avec un écran chargé à la demande, toujours lu au démarrage.
 const startup = [...html.matchAll(/(?:src|href)="[^"]*assets\/([^"]+\.js)"/g)].map((match) => match[1]);
 const files = readdirSync(ASSETS);
-const chunk = (name) => files.find((file) => file.startsWith(`${name}-`) && file.endsWith(".js"));
+// Un écran partagé par les deux designs donne deux fichiers du même nom, dont un simple relais de
+// quelques octets : seul le plus gros est mesuré.
+const chunk = (name) =>
+  files
+    .filter((file) => file.startsWith(`${name}-`) && file.endsWith(".js"))
+    .sort((a, b) => kb(b) - kb(a))[0];
 
 const checks = [
   ["fichier principal", startup, MAIN_KB],
   ["graphiques", chunk("Charts"), CHARTS_KB],
   ["écran « Maison »", chunk("HomeScreen"), HOME_KB],
+  ["nouveau design", chunk("NextApp"), NEXT_KB],
   ["graphe de la maison", chunk("HomeGraph"), HOME_GRAPH_KB],
   ["police", files.find((file) => file.startsWith("manrope-latin-wght-")), FONT_KB, "raw"],
 ];

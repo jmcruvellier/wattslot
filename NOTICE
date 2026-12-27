@@ -2,3 +2,7 @@ WattSlot
 Copyright 2026 Jean-Marc Cruvellier
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The new interface design uses the Figtree font, Copyright 2022 The Figtree Project Authors
+(https://github.com/erikdkennedy/figtree), licensed under the SIL Open Font License 1.1
+(see app/frontend/src/next/assets/OFL-figtree.txt).
