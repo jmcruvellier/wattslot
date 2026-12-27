@@ -12,6 +12,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { duration, kwh } from "../plan/format";
 import { DEFAULT_WATER_HEATER, type AirSource, type HeaterType, type WaterHeaterSettings } from "./configuration";
 import type { EntityChoice } from "./types";
+import Select from "../ui/Select";
 
 const DEFAULT_BACKUP = -5; // °C, proposé quand on choisit un appoint automatique
 const DEFAULT_GAP = 12; // heures, proposé quand on choisit un écart entre deux chauffes
@@ -106,7 +107,7 @@ export default function WaterHeaterEditor({
           <p>
             <label>
               {t("water_heater.sensor")}{" "}
-              <select
+              <Select
                 value={current.air_sensor ?? ""}
                 onChange={(event) => change({ air_sensor: event.target.value || null })}
               >
@@ -117,7 +118,7 @@ export default function WaterHeaterEditor({
                     {sensor.name ? `${sensor.name} (${sensor.entity_id})` : sensor.entity_id}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <Hint text={t("water_heater.sensor_hint")} />
           </p>

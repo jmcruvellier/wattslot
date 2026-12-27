@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ApiError } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
+import { useCards } from "../ui/cards";
 import type { ConfigurationIssue } from "./configuration";
 
 interface ImportCheck {
@@ -29,6 +30,7 @@ async function postImport(document: unknown, dryRun: boolean): Promise<ImportChe
 
 export default function ExchangeSection({ onImported }: { onImported: () => void }) {
   const { t } = useI18n();
+  const cards = useCards();
   const [state, setState] = useState<State>({ status: "idle" });
 
   const onFile = async (file: File | undefined) => {
@@ -62,45 +64,61 @@ export default function ExchangeSection({ onImported }: { onImported: () => void
   return (
     <section aria-labelledby="exchange-title">
       <h2 className="visually-hidden" id="exchange-title">{t("exchange.title")}</h2>
-      <p>{t("exchange.intro")}</p>
-      <p>
-        <a href="api/configuration/export" download>
-          {t("exchange.export")}
-        </a>{" "}
-        <a href="api/configuration/export.ttl" download>
-          {t("exchange.export_turtle")}
-        </a>
-      </p>
-      <label>
-        {t("exchange.import")}{" "}
-        <input type="file" accept="application/json,.json" onChange={(event) => void onFile(event.target.files?.[0])} />
-      </label>
-      {state.status === "checked" && (
-        <div>
-          {state.check.issues.length > 0 ? (
-            <ul role="alert">
-              {state.check.issues.map((issue, index) => (
-                <li key={`${issue.code}-${index}`} className="issue">
-                  {t(`configuration.issue.${issue.code}`, { ...issue.params, device: issue.device ?? "" })}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <>
-              <p role="status">{t("exchange.valid")}</p>
-              {state.check.unknown_entities.length > 0 && (
-                <p>{t("exchange.unknown_entities", { entities: state.check.unknown_entities.join(", ") })}</p>
-              )}
-              <button type="button" onClick={() => void onApply(state.document)}>
-                {t("exchange.apply")}
-              </button>
-            </>
-          )}
-        </div>
-      )}
-      {state.status === "applied" && <p role="status">{t("exchange.applied")}</p>}
-      {state.status === "unreadable" && <p role="alert">{t("exchange.unreadable")}</p>}
-      {state.status === "failed" && <p role="alert">{t("exchange.failed")}</p>}
+      {!cards && <p>{t("exchange.intro")}</p>}
+      <div className="exchange-part">
+        {cards && (
+          <>
+            <h3>{t("exchange.export_title")}</h3>
+            <p>{t("exchange.export_help")}</p>
+          </>
+        )}
+        <p className="exchange-links">
+          <a href="api/configuration/export" download>
+            {t("exchange.export")}
+          </a>{" "}
+          <a href="api/configuration/export.ttl" download>
+            {t("exchange.export_turtle")}
+          </a>
+        </p>
+      </div>
+      <div className="exchange-part" data-danger="true">
+        {cards && (
+          <>
+            <h3>{t("exchange.import_title")}</h3>
+            <p>{t("exchange.import_help")}</p>
+          </>
+        )}
+        <label className="exchange-file">
+          <span>{t("exchange.import")}</span>{" "}
+          <input type="file" accept="application/json,.json" onChange={(event) => void onFile(event.target.files?.[0])} />
+        </label>
+        {state.status === "checked" && (
+          <div>
+            {state.check.issues.length > 0 ? (
+              <ul role="alert">
+                {state.check.issues.map((issue, index) => (
+                  <li key={`${issue.code}-${index}`} className="issue">
+                    {t(`configuration.issue.${issue.code}`, { ...issue.params, device: issue.device ?? "" })}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <>
+                <p role="status">{t("exchange.valid")}</p>
+                {state.check.unknown_entities.length > 0 && (
+                  <p>{t("exchange.unknown_entities", { entities: state.check.unknown_entities.join(", ") })}</p>
+                )}
+                <button type="button" className="exchange-apply" onClick={() => void onApply(state.document)}>
+                  {t("exchange.apply")}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {state.status === "applied" && <p role="status">{t("exchange.applied")}</p>}
+        {state.status === "unreadable" && <p role="alert">{t("exchange.unreadable")}</p>}
+        {state.status === "failed" && <p role="alert">{t("exchange.failed")}</p>}
+      </div>
     </section>
   );
 }

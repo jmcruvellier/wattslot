@@ -16,6 +16,8 @@ import {
   type LibraryType,
   type Role,
 } from "./types";
+import Unsaved from "../ui/UnsavedForm";
+import Select from "../ui/Select";
 
 type Entities = { status: "idle" | "loading" | "not_connected" | "failed" } | { status: "ready"; list: EntityChoice[] };
 
@@ -23,7 +25,7 @@ export default function AddDevice({ library, types, existing, onAdd, opened = fa
   library: LibraryType[];
   types: DeviceType[];
   existing: string[]; // clés déjà prises
-  onAdd: (device: DraftDevice) => void;
+  onAdd: (device: DraftDevice) => void | Promise<boolean>; // faux : refusé, la saisie reste
   opened?: boolean; // dans une feuille : le formulaire est ouvert d'emblée
   onCancel?: () => void;
 }) {
@@ -64,12 +66,12 @@ export default function AddDevice({ library, types, existing, onAdd, opened = fa
     }
   };
 
-  const add = () => {
+  const add = async (): Promise<boolean> => {
     const base = `${MANUAL_PREFIX}${slug(name) || "device"}`;
     let key = base;
     for (let n = 2; existing.includes(key); n += 1) key = `${base}-${n}`;
     const list = entities.status === "ready" ? entities.list : [];
-    onAdd({
+    const added = onAdd({
       key,
       included: true,
       kind,
@@ -94,9 +96,11 @@ export default function AddDevice({ library, types, existing, onAdd, opened = fa
           };
         }),
     });
+    if (added && !(await added)) return false;
     setOpen(false);
     setName("");
     setChosen({});
+    return true;
   };
 
   if (!open) {
@@ -144,7 +148,7 @@ export default function AddDevice({ library, types, existing, onAdd, opened = fa
             <li key={role}>
               <label>
                 {t(`role.${role}`)}{" "}
-                <select
+                <Select
                   value={chosen[role] ?? ""}
                   onChange={(event) => setChosen({ ...chosen, [role]: event.target.value || undefined })}
                 >
@@ -156,15 +160,16 @@ export default function AddDevice({ library, types, existing, onAdd, opened = fa
                         {entity.name ? `${entity.name} (${entity.entity_id})` : entity.entity_id}
                       </option>
                     ))}
-                </select>
+                </Select>
               </label>
             </li>
           ))}
         </ul>
       )}
-      <button type="button" disabled={!name.trim()} onClick={add}>
+      <button type="button" disabled={!name.trim()} onClick={() => void add()}>
         {t("home.add.confirm")}
       </button>{" "}
+      <Unsaved dirty={name.trim() !== "" || Object.values(chosen).some(Boolean)} save={name.trim() ? add : null} />
       <button type="button" onClick={() => (onCancel ? onCancel() : setOpen(false))}>
         {t("home.add.cancel")}
       </button>

@@ -42,6 +42,7 @@ export default function EnergyNeedEditor({ need, name, onChange }: {
         <Hint text={t("need.hint")} />
       </p>
       <Advanced
+        name="need"
         modified={
           need !== null &&
           (need.earliest_hour !== DEFAULT_ENERGY_NEED.earliest_hour || need.steps !== DEFAULT_ENERGY_NEED.steps || need.daily !== DEFAULT_ENERGY_NEED.daily)

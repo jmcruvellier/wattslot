@@ -9,8 +9,11 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, getJson, postJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { refreshStatus } from "../nav/status";
+import { useCards } from "../ui/cards";
+import ConfirmDialog from "../ui/ConfirmDialog";
 import Icon from "../ui/Icon";
 import { SettingList } from "../ui/SettingRow";
+import Unsaved from "../ui/UnsavedForm";
 import { applicationAddress } from "./address";
 import { connectionError, retryConnection, type ConnectionInfo } from "./service";
 
@@ -28,6 +31,8 @@ export default function ConnectionScreen({ returned }: { returned: string | null
   const [action, setAction] = useState<Action>("idle");
   const [failure, setFailure] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const cards = useCards();
+  const [asking, setAsking] = useState(false); // déconnexion à confirmer (nouveau design)
 
   useEffect(() => {
     const controller = new AbortController();
@@ -194,7 +199,7 @@ export default function ConnectionScreen({ returned }: { returned: string | null
                 type="button"
                 className="ui-button-quiet settings-danger"
                 disabled={busy}
-                onClick={() => void disconnect()}
+                onClick={() => (cards ? setAsking(true) : void disconnect())}
               >
                 {t("connection_page.disconnect")}
               </button>
@@ -203,8 +208,31 @@ export default function ConnectionScreen({ returned }: { returned: string | null
         </>
       )}
 
+      {asking && (
+        <ConfirmDialog
+          title={t("next.disconnect.title")}
+          onCancel={() => setAsking(false)}
+          actions={[
+            { label: t("next.disconnect.cancel"), onClick: () => setAsking(false) },
+            {
+              label: t("next.disconnect.confirm"),
+              tone: "danger",
+              onClick: () => {
+                setAsking(false);
+                void disconnect();
+              },
+            },
+          ]}
+        >
+          <p>{t("next.disconnect.text")}</p>
+          <p>{t("next.disconnect.kept")}</p>
+        </ConfirmDialog>
+      )}
+
       {info.source === null && (
         <>
+          {/* La connexion redémarre l'application : elle ne s'enregistre pas en quittant la page. */}
+          <Unsaved quiet dirty={!busy && (token !== "" || url !== (info.url ?? ""))} save={null} />
           <h3 className="home-summary-heading">{t("connection_page.connect_title")}</h3>
           <p className="settings-note settings-intro">{t("connection_page.intro")}</p>
           <SettingList>

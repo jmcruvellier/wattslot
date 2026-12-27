@@ -31,6 +31,8 @@ def at(hour: int, minute: int = 0) -> datetime:
 
 
 class RecordingClient:
+    read_only = False
+
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
 

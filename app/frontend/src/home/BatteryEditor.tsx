@@ -157,7 +157,7 @@ export default function BatteryEditor({ battery, capacityKwh, own = false, three
         })}
       </p>
       {battery === null && <p>{t("battery.defaults")}</p>}
-      <p>
+      <p className="power-fields">
         <Power
           label={t("battery.charge")}
           value={settings.charge_max_w}
@@ -200,6 +200,7 @@ export default function BatteryEditor({ battery, capacityKwh, own = false, three
         </p>
       )}
       <Advanced
+        name="battery"
         modified={
           battery !== null &&
           ((battery.floor_ranges ?? []).length > 0 ||

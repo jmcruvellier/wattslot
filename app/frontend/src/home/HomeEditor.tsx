@@ -18,6 +18,7 @@ import {
   type HomeModel,
   type Supply,
 } from "./types";
+import Unsaved from "../ui/UnsavedForm";
 
 type LoadState =
   | { status: "loading" }
@@ -35,6 +36,7 @@ export default function HomeEditor({ onSaved }: { onSaved: () => void }) {
   const [library, setLibrary] = useState<LibraryType[]>([]);
   // Alimentation que la détection propose (triphasé quand un nom de HA dit une phase).
   const [supply, setSupply] = useState<Supply | null>(null);
+  const [touched, setTouched] = useState(false); // choix faits à la main, pas encore enregistrés
 
   const apply = useCallback((result: LoadResult, keepChoices: boolean) => {
     if (!result.ok) {
@@ -62,6 +64,7 @@ export default function HomeEditor({ onSaved }: { onSaved: () => void }) {
 
   const update = (key: string, change: Partial<DraftDevice>) => {
     setSave("idle");
+    setTouched(true);
     setDraft((devices) =>
       devices.map((device) => (device.key === key ? { ...device, ...change } : device)),
     );
@@ -69,6 +72,7 @@ export default function HomeEditor({ onSaved }: { onSaved: () => void }) {
 
   const toggleSensor = (key: string, index: number, included: boolean) => {
     setSave("idle");
+    setTouched(true);
     setDraft((devices) =>
       devices.map((device) =>
         device.key === key
@@ -89,9 +93,12 @@ export default function HomeEditor({ onSaved }: { onSaved: () => void }) {
       // Première validation : avec l'alimentation que la détection propose.
       await putJson<HomeModel>("api/home", firstModel(draft, supply));
       setSave("saved");
+      setTouched(false);
       onSaved();
+      return true;
     } catch {
       setSave("failed");
+      return false;
     }
   };
 
@@ -168,7 +175,7 @@ export default function HomeEditor({ onSaved }: { onSaved: () => void }) {
           )}
           <IssueList issues={device.issues} />
           <p>{t("home.sensors_summary", { count: device.sensors.filter((sensor) => sensor.included).length })}</p>
-          <Advanced modified={device.sensors.some((sensor) => !sensor.included || sensor.issues.length > 0)}>
+          <Advanced name="sensors" modified={device.sensors.some((sensor) => !sensor.included || sensor.issues.length > 0)}>
           <ul>
             {device.sensors.map((sensor, index) => (
               <li key={`${sensor.role}-${sensor.entity_id}`}>
@@ -196,6 +203,7 @@ export default function HomeEditor({ onSaved }: { onSaved: () => void }) {
         existing={draft.map((device) => device.key)}
         onAdd={(device) => {
           setSave("idle");
+          setTouched(true);
           setDraft((devices) => [...devices, device]);
         }}
       />
@@ -203,6 +211,7 @@ export default function HomeEditor({ onSaved }: { onSaved: () => void }) {
       <button type="button" onClick={() => void onSave()} disabled={save === "saving"}>
         {t("home.save")}
       </button>
+      <Unsaved dirty={touched} save={onSave} />
       {save === "saved" && <p role="status">{t("home.saved")}</p>}
       {save === "failed" && <p role="alert">{t("home.save_failed")}</p>}
     </section>

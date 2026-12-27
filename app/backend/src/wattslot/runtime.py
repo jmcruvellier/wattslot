@@ -55,6 +55,9 @@ class Settings:
     # les appareils : en autonome, sans connexion de l'utilisateur, seulement sur demande
     # (``WATTSLOT_HOME_ASSISTANT_CHAT``).
     home_assistant_chat: bool = True
+    # Version d'essai à côté de la vraie (``WATTSLOT_READ_ONLY``) : Home Assistant est lu, jamais
+    # commandé ; ni notification, ni rappel, ni script de batterie, ni capteur publié.
+    read_only: bool = False
 
 
 def detect_run_mode(environ: Mapping[str, str] | None = None) -> RunMode:
@@ -129,4 +132,5 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         suggested_url=(env.get("HA_URL") or None) if source is None else None,
         allowed_hosts=local_access.parse_allowed(env.get(local_access.ALLOWED_HOSTS_VARIABLE)),
         home_assistant_chat=mode is RunMode.ADDON or chat,
+        read_only=(env.get("WATTSLOT_READ_ONLY") or "").strip().lower() in TRUE_VALUES,
     )

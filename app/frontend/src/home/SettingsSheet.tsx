@@ -7,6 +7,7 @@ import { ApiError, putJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import Button from "../ui/Button";
 import Sheet from "../ui/Sheet";
+import Unsaved from "../ui/UnsavedForm";
 import type { Configuration, ConfigurationIssue } from "./configuration";
 
 type SaveState =
@@ -41,14 +42,17 @@ export default function SettingsSheet({
     setSave({ status: "saving" });
     try {
       onSaved(await putJson<Configuration>("api/configuration", draft));
+      return true;
     } catch (error) {
       if (error instanceof ApiError && error.status === 422 && Array.isArray(error.detail)) {
         setSave({ status: "invalid", issues: error.detail as ConfigurationIssue[] });
       } else {
         setSave({ status: "failed" });
       }
+      return false;
     }
   };
+  const dirty = JSON.stringify(draft) !== JSON.stringify(configuration);
 
   return (
     <Sheet open wide title={title} onClose={onClose}>
@@ -56,6 +60,7 @@ export default function SettingsSheet({
       <div className="home-sheet-actions">
         {save.status === "failed" && <p role="alert">{t("configuration.save_failed")}</p>}
         {save.status === "invalid" && <ConfigurationIssues issues={save.issues} names={names} />}
+        <Unsaved dirty={dirty} save={onSave} />
         <Button variant="primary" onClick={() => void onSave()} disabled={save.status === "saving"}>
           {t("configuration.save")}
         </Button>

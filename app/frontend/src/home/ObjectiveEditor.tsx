@@ -5,6 +5,7 @@
 import Advanced from "../common/Advanced";
 import NumberInput from "../common/NumberInput";
 import { useI18n } from "../i18n/I18nProvider";
+import Choices from "../ui/Choices";
 import { useHomeFeatures } from "./features";
 import { PRESETS, type ObjectiveSettings, type Preset, type Weights } from "./configuration";
 
@@ -41,24 +42,15 @@ export default function ObjectiveEditor({ objective, onChange }: {
   return (
     <div>
       {objective === null && <p>{t("objective.defaults")}</p>}
-      <label>
-        {t("objective.preset")}{" "}
-        <select
-          value={preset}
-          onChange={(event) => {
-            const chosen = event.target.value as Preset;
-            onChange({ preset: chosen, weights: chosen === "custom" ? weights : null, co2_entity: co2Entity });
-          }}
-        >
-          {choices.map((choice) => (
-            <option key={choice} value={choice}>
-              {t(`objective.presets.${choice}`)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p>{t(`objective.hints.${preset}`)}</p>
-      <Advanced modified={preset === "custom" || co2Entity !== null}>
+      <Choices
+        label={t("objective.preset")}
+        value={preset}
+        options={choices.map((choice) => ({ value: choice, label: t(`objective.presets.${choice}`), hint: t(`objective.hints.${choice}`) }))}
+        onChange={(chosen: Preset) => onChange({ preset: chosen, weights: chosen === "custom" ? weights : null, co2_entity: co2Entity })}
+      >
+        <p>{t(`objective.hints.${preset}`)}</p>
+      </Choices>
+      <Advanced name="objective" modified={preset === "custom" || co2Entity !== null}>
       <p>
         <label>
           {t("objective.co2_entity")}{" "}

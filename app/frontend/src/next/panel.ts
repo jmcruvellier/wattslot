@@ -1,0 +1,33 @@
+// Panneau de droite : ce qu'on y ouvre depuis l'écran en cours, sans quitter cet écran. Sur
+// téléphone, il prend toute la place et se referme par « Retour ».
+
+import { createContext, useContext } from "react";
+
+import type { NextRoute } from "./routes";
+
+export type Which = "sun" | "home" | "battery" | "grid";
+
+export type Panel =
+  | { kind: "energy"; which: Which }
+  | { kind: "run" } // demander un appareil, et les demandes en cours
+  | { kind: "alerts" }
+  | { kind: "start"; cycle: string; day: string } // autres départs d'un cycle
+  | { kind: "summary"; day: string }; // téléphone : bilan de la journée
+
+export interface PanelState {
+  panel: Panel | null;
+  open: (panel: Panel | null) => void;
+  go: (route: NextRoute) => void;
+  navigate: (target: string) => void; // liens écrits pour l'ancien design
+  leave: (run: () => void) => void; // après accord, si un formulaire est modifié
+}
+
+export const PanelContext = createContext<PanelState>({
+  panel: null,
+  open: () => undefined,
+  go: () => undefined,
+  navigate: () => undefined,
+  leave: (run) => run(),
+});
+
+export const usePanel = (): PanelState => useContext(PanelContext);

@@ -1,0 +1,232 @@
+// Nouveau design (« Synthèse ») : mêmes API et mêmes réglages que l'ancien (App.tsx), choisi dans
+// Réglages › Affichage. Barre du haut sur ordinateur, barre du bas sur téléphone, deux volets.
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import "./next.css";
+
+import type { Health } from "../App";
+import { returnedFromHomeAssistant } from "../connection/address";
+import { reveal } from "../common/reveal";
+import { useI18n } from "../i18n/I18nProvider";
+import type { Configuration } from "../home/configuration";
+import type { HomeModel } from "../home/types";
+import { useStatus } from "../nav/status";
+import { UpdateContext, useUpdate } from "../nav/updates";
+import { useLastRun } from "../plan/PlanActions";
+import { CardsContext } from "../ui/cards";
+import StartScreen, { type Setup } from "../start/StartScreen";
+import { alertsOf } from "./alerts";
+import { useApi, useTodayView, type DeviceSummary } from "./data";
+import { DevicesScreen } from "./Devices";
+import { HouseContext, type House } from "./home";
+import { BrandMark, Glyph, Opening, type Glyph as GlyphName } from "./icons";
+import { samePage, useLeave } from "./leave";
+import { PanelContext, type Panel, type PanelState } from "./panel";
+import { DayScreen, NowScreen, WeekScreen } from "./Planning";
+import { ReportScreen } from "./Report";
+import { hashOf, resolveNext, useNextRoute, type NextRoute } from "./routes";
+import { SettingsScreenNext } from "./Settings";
+import { ShellContext, type Shell } from "./shell";
+import Sync from "./Sync";
+import { Plain } from "./ui";
+
+type Section = "planning" | "report" | "devices" | "settings";
+
+const SECTION: Record<NextRoute["view"], Section> = {
+  now: "planning",
+  day: "planning",
+  week: "planning",
+  report: "report",
+  devices: "devices",
+  settings: "settings",
+};
+
+function useHouseReads(): House {
+  const home = useApi<HomeModel>("api/home", 0);
+  const configuration = useApi<Configuration>("api/configuration", 0);
+  const [reloadHome, reloadConfiguration] = [home.reload, configuration.reload];
+  const reload = useCallback(() => {
+    reloadHome();
+    reloadConfiguration();
+  }, [reloadHome, reloadConfiguration]);
+  return useMemo(() => {
+    const devices = home.data?.devices ?? [];
+    const ready = home.data !== undefined && configuration.data !== undefined;
+    return {
+      ready,
+      devices,
+      configuration: configuration.data ?? null,
+      supply: home.data?.supply,
+      meterSumsPhases: home.data?.meter_sums_phases,
+      solar: !ready || devices.some((device) => device.kind === "SolarInstallation"),
+      battery: !ready || devices.some((device) => device.kind === "Battery"),
+      reload,
+    };
+  }, [home.data, configuration.data, reload]);
+}
+
+export default function NextApp() {
+  const { language, t } = useI18n();
+  // Retour de Home Assistant après « Se connecter avec Home Assistant » : la page de connexion.
+  const [returned] = useState(() => returnedFromHomeAssistant());
+  const { leave, dialog } = useLeave();
+  const [route, setRoute] = useNextRoute(returned ? { view: "settings", page: "connection" } : { view: "now" }, leave, samePage);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const house = useHouseReads();
+  const health = useApi<Health>("api/health", 60_000).data;
+  const setup = useApi<Setup>("api/setup", 60_000);
+  const update = useUpdate(health?.version ?? null);
+  const status = useStatus();
+  const last = useLastRun();
+  const { today, ...view } = useTodayView();
+  const stale = view.data !== undefined && view.error !== null; // vue gardée d'une lecture d'avant
+  const devices = useApi<DeviceSummary[]>("api/history/devices?days=30", 5 * 60_000);
+
+  // Une adresse changée (lien, retour du navigateur) referme le panneau ouvert sur l'écran d'avant.
+  const place = hashOf(route);
+  const [shownPlace, setShownPlace] = useState(place);
+  if (shownPlace !== place) {
+    setShownPlace(place);
+    setPanel(null);
+  }
+
+  const go = useCallback(
+    (next: NextRoute) => {
+      if (hashOf(next) === window.location.hash) setPanel(null);
+      setRoute(next);
+    },
+    [setRoute],
+  );
+  // Un panneau prend la place du volet de droite, et de son formulaire. Le refermer ne perd rien.
+  const open = useCallback((next: Panel | null) => (next ? leave(() => setPanel(next)) : setPanel(null)), [leave]);
+  const navigate = useCallback(
+    (target: string) => {
+      const found = resolveNext(target);
+      if (!found) return;
+      go(found.route);
+      setAnchor(found.anchor);
+    },
+    [go],
+  );
+  // La section visée n'existe qu'une fois ses données lues : quelques essais, comme App.tsx.
+  useEffect(() => {
+    if (!anchor) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      if (reveal(anchor) || tries > 20) {
+        window.clearInterval(timer);
+        setAnchor(null);
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [anchor]);
+
+  const panelState = useMemo<PanelState>(() => ({ panel, open, go, navigate, leave }), [panel, open, go, navigate, leave]);
+  const steps = setup.data?.ready ? setup.data.steps.filter((step) => !["done", "not_applicable"].includes(step.state)).length : 0;
+  const shell: Shell = {
+    today,
+    view: view.data,
+    viewError: view.error,
+    viewLoading: view.loading,
+    reloadView: view.reload,
+    devices,
+    last,
+    status,
+    readOnly: health?.read_only ?? false,
+    alerts: alertsOf({ view: view.data, stale, devices: devices.data, status: status?.level ?? null, update, steps, language, t }),
+  };
+  const section = SECTION[route.view];
+  const starting = setup.data?.ready === false && section !== "settings" && section !== "devices";
+  useEffect(() => {
+    document.title = `${t(`next.nav.${section}`)} · ${t("app.title")}`;
+  }, [section, t]);
+
+  const unusual = devices.data?.filter((device) => device.alert).length ?? 0;
+  const links: { section: Section; icon: GlyphName; route: NextRoute }[] = [
+    { section: "planning", icon: "calendar", route: { view: "now" } },
+    { section: "report", icon: "report", route: { view: "report", period: "day", start: null } },
+    { section: "devices", icon: "devices", route: { view: "devices", device: null, tab: null } },
+    { section: "settings", icon: "sliders", route: { view: "settings", page: null } },
+  ];
+  const running = panel?.kind === "run";
+
+  return (
+    <UpdateContext.Provider value={update}>
+      <HouseContext.Provider value={house}>
+        <ShellContext.Provider value={shell}>
+          <PanelContext.Provider value={panelState}>
+            <CardsContext.Provider value={true}>
+            <div className="nx">
+              <header className="nx-top">
+                <span className="nx-brand">
+                  <BrandMark />
+                  {t("app.title")}
+                </span>
+                <nav aria-label={t("nav.main")}>
+                  {links.map((link) => (
+                    <a
+                      key={link.section}
+                      data-section={link.section}
+                      href={hashOf(link.route)}
+                      aria-current={section === link.section && !running ? "page" : undefined}
+                      onClick={() => setPanel(null)}
+                    >
+                      <Glyph name={link.icon} size={22} />
+                      <span>{t(`next.nav.${link.section}`)}</span>
+                      {link.section === "devices" && unusual > 0 && (
+                        <b title={t("next.alert.count", { count: unusual })}>{unusual}</b>
+                      )}
+                    </a>
+                  ))}
+                  <Plain className="nx-run-button" aria-pressed={running} onClick={() => open(running ? null : { kind: "run" })}>
+                    <Glyph name="run" size={20} />
+                    <span>{t("next.nav.run")}</span>
+                  </Plain>
+                </nav>
+                <Sync />
+              </header>
+              <main className="nx-main">
+                {section !== "planning" && !starting && (
+                  <div className="nx-phone-only">
+                    <Sync phone />
+                  </div>
+                )}
+                {starting ? (
+                  <div className="nx-start-screen nx-former">
+                    <StartScreen onNavigate={navigate} />
+                  </div>
+                ) : setup.data === undefined && setup.loading ? (
+                  <Opening>{t("next.loading")}</Opening>
+                ) : (
+                  <Screen route={route} health={health} returned={returned} />
+                )}
+              </main>
+              {dialog}
+            </div>
+            </CardsContext.Provider>
+          </PanelContext.Provider>
+        </ShellContext.Provider>
+      </HouseContext.Provider>
+    </UpdateContext.Provider>
+  );
+}
+
+function Screen({ route, health, returned }: { route: NextRoute; health: Health | undefined; returned: string | null }) {
+  switch (route.view) {
+    case "now":
+      return <NowScreen />;
+    case "day":
+      return <DayScreen date={route.date} />;
+    case "week":
+      return <WeekScreen />;
+    case "report":
+      return <ReportScreen period={route.period} start={route.start} />;
+    case "devices":
+      return <DevicesScreen device={route.device} tab={route.tab} />;
+    case "settings":
+      return <SettingsScreenNext page={route.page} health={health} returned={returned} />;
+  }
+}

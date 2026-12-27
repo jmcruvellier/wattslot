@@ -284,6 +284,16 @@ def _linky(tmp_path: Path) -> tuple[Aggregator, CorrectionStore]:
     )
 
 
+def _same_energy(aggregator: Aggregator, end: datetime) -> bool:
+    """L'énergie des bilans (``hour_energy``) est celle de ``read``, corrections comprises."""
+    full = {
+        a.start: a.energy_kwh
+        for a in aggregator.read(LINKY, HOUR, T0, end)
+        if a.energy_kwh is not None
+    }
+    return aggregator.hour_energy(LINKY, T0, end) == full
+
+
 def test_a_meter_dropping_to_zero_is_no_longer_counted(tmp_path: Path) -> None:
     aggregator, store = _linky(tmp_path)
     asyncio.run(aggregator.step(T0 + timedelta(hours=3, minutes=2)))
@@ -292,6 +302,7 @@ def test_a_meter_dropping_to_zero_is_no_longer_counted(tmp_path: Path) -> None:
     hours = [round(a.energy_kwh or 0, 6) for a in aggregator.read(LINKY, HOUR, T0, end)]
 
     assert hours == [0.11, 0.12, 0.12]  # la première heure part de son premier relevé
+    assert _same_energy(aggregator, end)
     assert (
         scan(aggregator, store, HOME, SAVED, {HOUR: (T0, end), QUARTER: (T0, end)}).anomalies == []
     )
@@ -316,6 +327,8 @@ def test_an_old_automatic_discard_is_reevaluated_on_the_current_raw_rule(tmp_pat
     first = scan(aggregator, store, HOME, SAVED, window)
     assert first.anomalies[0].correction is not None
     assert first.anomalies[0].correction.method is Method.DISCARD
+    assert _same_energy(aggregator, T0 + timedelta(hours=3))
+    assert aggregator.hour_energy(LINKY, T0, T0 + timedelta(hours=3)) == {}  # écartée
 
     # Recalculée sur le brut avec la règle actuelle : devenue plausible, remplacée par RAW.
     second = scan(aggregator, store, HOME, SAVED, window, recompute=aggregator.recompute)
@@ -323,6 +336,7 @@ def test_an_old_automatic_discard_is_reevaluated_on_the_current_raw_rule(tmp_pat
     assert second.corrected == 1
     assert correction is not None and correction.method is Method.RAW
     assert correction.corrected_kwh == pytest.approx(0.12)
+    assert _same_energy(aggregator, T0 + timedelta(hours=3))
     # Stable au tour suivant (plus réévaluée une fois à la bonne valeur).
     assert (
         scan(aggregator, store, HOME, SAVED, window, recompute=aggregator.recompute).corrected == 0

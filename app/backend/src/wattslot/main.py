@@ -35,6 +35,7 @@ from wattslot import (
     currency,
     exchange,
     home_model,
+    house_history,
     memory,
     notifications,
     profiles,
@@ -179,6 +180,7 @@ class PlanningHistory(BaseModel):
 class Health(BaseModel):
     version: str
     mode: RunMode
+    read_only: bool = False  # version d'essai : rien n'est envoyé à Home Assistant
     connections: Connections
     # Fuseau de la maison (celui de HA), pour que l'interface affiche les heures du plan dans
     # ce fuseau et non dans celui du navigateur ; ``None`` tant que HA n'a pas été lu.
@@ -560,7 +562,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Données d'avant le renommage en WattSlot (lot 7.1) : maison et réglages réécrits.
         ontology_migration.migrate(graph, database)
         home_model.load_vocabulary(graph)
-        client = HomeAssistantClient(settings.home_assistant) if settings.home_assistant else None
+        client = (
+            HomeAssistantClient(settings.home_assistant, read_only=settings.read_only)
+            if settings.home_assistant
+            else None
+        )
+        # Version d'essai : aucune des boucles qui agissent sur la maison ne démarre.
+        acting = client if not settings.read_only else None
+        if settings.read_only:
+            logger.info("Lecture seule : rien n'est envoyé à Home Assistant")
         raw = RawStores(settings.data_dir)
         # Relevés bruts d'avant le renommage en WattSlot (lot 7.1) : capteurs réécrits.
         ontology_migration.migrate_raw(raw)
@@ -596,7 +606,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Capteurs publiés dans HA (expérimental) : réécrits à chaque connexion, après chaque
         # calcul et tous les quarts d'heure ; sans effet tant que le réglage est désactivé.
         publisher = None
-        if client is not None and settings.home_assistant is not None:
+        if acting is not None and settings.home_assistant is not None:
             publisher = published_sensors.SensorPublisher(
                 settings.home_assistant,
                 database,
@@ -604,7 +614,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 lambda: raw.zone,
                 plans=lambda: _day_plan(app.state),
             )
-            client.on_connected(publisher.publish)
+            acting.on_connected(publisher.publish)
             publisher.start()
         app.state.published_sensors = publisher
         scheduler = None
@@ -628,15 +638,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cleanup = asyncio.create_task(
             asyncio.to_thread(ontology_migration.drop_legacy_aggregates, graph, cleanup_stop)
         )
+        # Mois terminés lus d'avance pour les bilans du nouveau design.
+        history_warm_up = (
+            asyncio.create_task(house_history.warm_up(app.state)) if aggregator else None
+        )
         # Rappels « Me le rappeler » (lot 6b.3), envoyés à l'heure par une boucle d'une minute.
         reminder_loop = (
-            ReminderLoop(client, database, lambda: raw.zone) if client is not None else None
+            ReminderLoop(acting, database, lambda: raw.zone) if acting is not None else None
         )
         if reminder_loop:
             reminder_loop.start()
         # Script de la batterie (issue 462, lot 5) : début et fin d'une option programmée.
         control_loop = (
-            ControlLoop(client, database, lambda: raw.zone, graph) if client is not None else None
+            ControlLoop(acting, database, lambda: raw.zone, graph) if acting is not None else None
         )
         if control_loop:
             control_loop.start()
@@ -649,6 +663,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             began = time.monotonic()
             cleanup_stop.set()
+            if history_warm_up:
+                await _cancelled(history_warm_up)
             with contextlib.suppress(Exception):
                 await cleanup
             # Chaque étape à part : une erreur dans l'une (connexion à HA à demi ouverte…) ne
@@ -731,6 +747,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return Health(
             version=__version__,
             mode=settings.mode,
+            read_only=settings.read_only,
             connections=Connections(home_assistant=ha),
             time_zone=time_zone or None,
         )
@@ -1929,6 +1946,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Vues du nouveau dashboard (phase 5) et leur disposition (lot 5.5).
     app.include_router(views_routes.router)
     app.include_router(views_layout.router)
+    app.include_router(house_history.router)
 
     # Interface compilée (image Docker) : servie à la racine, après les routes de l'API.
     if settings.static_dir and settings.static_dir.is_dir():

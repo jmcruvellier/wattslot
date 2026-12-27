@@ -2,11 +2,12 @@
 // (styles.css). Fenêtre modale : le focus y entre à l'ouverture, Tab y reste, Échap ou un clic à
 // côté la ferment, et le focus revient à l'élément qui l'a ouverte.
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useContext, useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { useI18n } from "../i18n/I18nProvider";
 import Icon from "./Icon";
+import { SheetSlotContext } from "./sheetSlot";
 
 interface SheetProps {
   open: boolean;
@@ -21,6 +22,8 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 export default function Sheet({ open, title, onClose, children, wide = false }: SheetProps) {
   const { t } = useI18n();
   const id = useId();
+  const slot = useContext(SheetSlotContext);
+  const modal = slot === null;
   const panel = useRef<HTMLDivElement>(null);
   // Dernière fonction de fermeture, sans relancer l'effet (et voler le focus) à chaque rendu.
   const close = useRef(onClose);
@@ -29,7 +32,7 @@ export default function Sheet({ open, title, onClose, children, wide = false }: 
   });
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !modal) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusable = () => [...(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
     // Premier champ ou bouton après celui de fermeture, sinon la fermeture.
@@ -58,9 +61,22 @@ export default function Sheet({ open, title, onClose, children, wide = false }: 
       document.removeEventListener("keydown", onKey);
       opener?.focus();
     };
-  }, [open]);
+  }, [open, modal]);
 
   if (!open) return null;
+  if (slot) {
+    // Dans la page : pas de voile ni de focus retenu. Une feuille ouverte depuis celle-ci
+    // (confirmation) redevient une fenêtre.
+    return createPortal(
+      <SheetSlotContext.Provider value={null}>
+        <section className="ui-sheet-inline" aria-labelledby={id}>
+          <h2 id={id}>{title}</h2>
+          {children}
+        </section>
+      </SheetSlotContext.Provider>,
+      slot,
+    );
+  }
   return createPortal(
     <div className="ui-sheet-backdrop" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={panel} className={wide ? "ui-sheet ui-sheet-wide" : "ui-sheet"} role="dialog" aria-modal="true" aria-labelledby={id}>

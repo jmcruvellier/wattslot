@@ -42,7 +42,8 @@ const MARKS: Record<SetupStep["state"], string> = {
   not_applicable: "·",
 };
 
-export default function StartScreen({ onNavigate }: { onNavigate: (target: string) => void }) {
+/** `stepsOnly` : la mise en route sans le plan du jour (État de l'application du nouveau design). */
+export default function StartScreen({ onNavigate, stepsOnly = false }: { onNavigate: (target: string) => void; stepsOnly?: boolean }) {
   const { t } = useI18n();
   const { perKwh } = useCurrency();
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -154,13 +155,13 @@ export default function StartScreen({ onNavigate }: { onNavigate: (target: strin
   return (
     <>
       {left > 0 && (
-        <details className="ui-card setup-card">
+        <details className="ui-card setup-card" open={stepsOnly || undefined}>
           <summary>{t("setup.some_left", { count: left })}</summary>
           {list}
         </details>
       )}
-      <TodayView onNavigate={onNavigate} />
-      <Glossary />
+      {!stepsOnly && <TodayView onNavigate={onNavigate} />}
+      {!stepsOnly && <Glossary />}
     </>
   );
 }

@@ -1,0 +1,155 @@
+// Icônes au trait du nouveau design (24 × 24, trait de 1,6) : celles de la maquette pour les
+// équipements et l'énergie, celles de l'application pour le temps et le reste.
+
+import type { CSSProperties, ReactNode } from "react";
+
+import { PATHS, type IconName } from "../ui/iconPaths";
+
+const OWN = {
+  solar: <path d="M5 4h14l3 13H2L5 4zm-1 6h16M8 4 7 17m9-13 1 13M12 17v4m-5 0h10" />,
+  house: <path d="m2 11 10-8 10 8M5 10v11h14V10M10 21v-7h4v7" />,
+  grid: <path d="M12 3L7 21M12 3l5 18M8 10h8M7 15h10M4 8h16" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M18.4 5.6l-1.5 1.5M7.1 16.9l-1.5 1.5" />
+    </>
+  ),
+  water: (
+    <>
+      <rect x="7" y="3" width="10" height="17" rx="3" />
+      <path d="M10 20v2m4-2v2M12 8c-3 4-2 6 0 6s3-2 0-6z" />
+    </>
+  ),
+  washer: (
+    <>
+      <rect x="3" y="2" width="18" height="20" rx="3" />
+      <path d="M3 7h18m-14-2h1m3 0h1" />
+      <circle cx="12" cy="14" r="5" />
+    </>
+  ),
+  dryer: (
+    <>
+      <rect x="3" y="2" width="18" height="20" rx="3" />
+      <path d="M3 7h18M8 10c-3 3 3 5 0 8m4-8c-3 3 3 5 0 8m4-8c-3 3 3 5 0 8" />
+    </>
+  ),
+  dishwasher: (
+    <>
+      <rect x="3" y="2" width="18" height="20" rx="3" />
+      <path d="M3 7h18M6 17h12m-10 0v-4a2 2 0 0 1 4 0v4m0-4a2 2 0 0 1 4 0v4" />
+    </>
+  ),
+  pool: <path d="M2 14q3-4 6 0t6 0t8 0M2 19q3-4 6 0t6 0t8 0M8 12V5a2 2 0 0 1 4 0v7m0-4h5" />,
+  car: <path d="M3 15v-3l3-6h12l3 6v3m-18 0v3h3v-3m12 0v3h3v-3M3 12h18m-15 2h2m8 0h2M6 15h12" />,
+  battery: (
+    <>
+      <rect x="6" y="4" width="12" height="18" rx="2" />
+      <path d="M10 2h4m-5 7h6m-6 4h6m-6 4h6" />
+    </>
+  ),
+  coins: (
+    <>
+      <ellipse cx="9" cy="6" rx="6" ry="3" />
+      <path d="M3 6v4c0 2 4 3 6 3m-6-3v4c0 2 3 3 5 3" />
+      <ellipse cx="16" cy="13" rx="5" ry="3" />
+      <path d="M11 13v5c0 4 10 4 10 0v-5" />
+    </>
+  ),
+  alert: <path d="M12 3 2 21h20L12 3zM12 9v5m0 3v.5" />,
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 2v5m8-5v5" />
+    </>
+  ),
+  run: <path d="m8 4 12 8-12 8z" />,
+  report: <path d="M4 20v-6m5 6V10m5 10V6m5 14V3" />,
+  devices: <path d="M8 3v5m8-5v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" />,
+  sliders: (
+    <>
+      <path d="M4 7h9m5 0h2M4 17h3m5 0h8" />
+      <circle cx="15.5" cy="7" r="2.5" />
+      <circle cx="9.5" cy="17" r="2.5" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.5 2" />
+    </>
+  ),
+  down: <path d="m6 9 6 6 6-6" />,
+  screen: (
+    <>
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M12 17v4m-4 0h8" />
+    </>
+  ),
+  pulse: <path d="M2 12h5l3-8 4 16 3-8h5" />,
+  database: (
+    <>
+      <ellipse cx="12" cy="6" rx="8" ry="3" />
+      <path d="M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0" />
+    </>
+  ),
+  link: <path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1m2 4a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" />,
+  save: <path d="M12 3v11m-4-4 4 4 4-4M4 16v5h16v-5" />,
+  wrench: <path d="M20 7a5 5 0 0 1-7 6l-7 7-3-3 7-7a5 5 0 0 1 6-7l-3 3 1 3 3 1z" />,
+} satisfies Record<string, ReactNode>;
+
+export type Glyph = keyof typeof OWN | IconName;
+
+export function Glyph({ name, size = 24, className }: { name: Glyph; size?: number; className?: string }) {
+  return (
+    <svg
+      className={className ? `nx-glyph ${className}` : "nx-glyph"}
+      width={size}
+      height={size}
+      style={{ "--i": size } as CSSProperties} // agrandie avec les textes sur un grand écran
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {name in OWN ? OWN[name as keyof typeof OWN] : PATHS[name as IconName]}
+    </svg>
+  );
+}
+
+const BY_KIND: Record<string, Glyph> = {
+  WaterHeater: "water",
+  WashingMachine: "washer",
+  Dryer: "dryer",
+  Dishwasher: "dishwasher",
+  PoolPump: "pool",
+  Vehicle: "car", // énergie à fournir avant une heure : une voiture (kindOf, home.ts)
+  Battery: "battery",
+  SolarInstallation: "solar",
+  GridConnection: "grid",
+};
+
+/** Icône d'un équipement d'après son type ; une prise pour un type sans dessin propre. */
+export function DeviceGlyph({ kind, size, className }: { kind: string | null | undefined; size?: number; className?: string }) {
+  return <Glyph name={(kind && BY_KIND[kind]) || "devices"} size={size} className={className} />;
+}
+
+/** Le logo de WattSlot : le fichier du favicon, à une adresse relative (ingress de HA). */
+export function BrandMark() {
+  return <img className="nx-mark" src="favicon.svg" alt="" width={64} height={64} />;
+}
+
+/** Ouverture de l'application : le logo et le nom, le temps des premières lectures. */
+export function Opening({ children }: { children?: ReactNode }) {
+  return (
+    <div className="nx-opening" role="status">
+      <BrandMark />
+      <strong>WattSlot</strong>
+      {children}
+    </div>
+  );
+}

@@ -87,6 +87,9 @@ class PublishedSensorsState(BaseModel):
     plan: bool = False
     plan_entities: list[str] = list(PLAN)
     available: bool  # faux : pas de connexion à HA réglée
+    # Version d'essai : connectée, mais rien n'est écrit dans HA. À dire tel quel : l'écran
+    # annonçait « non connecté » alors que HA l'était (27/12/2026).
+    read_only: bool = False
     published_at: datetime | None = None
     # ``refused`` : HA refuse l'écriture (compte non administrateur) ; ``unreachable`` : HA ne
     # répond pas ; ``unknown`` : autre réponse.
@@ -446,15 +449,21 @@ class SensorPublisher:
 
 
 def state_of(
-    database: sqlite3.Connection, publisher: SensorPublisher | None
+    database: sqlite3.Connection,
+    publisher: SensorPublisher | None,
+    configured: bool | None = None,
+    read_only: bool = False,
 ) -> PublishedSensorsState:
+    """``configured`` : une connexion à HA est réglée ; en lecture seule, elle l'est sans que rien
+    ne publie."""
     settings = load(database)
     return PublishedSensorsState(
         consumption_forecast=settings.consumption_forecast,
         entities=list(CONSUMPTION_FORECAST),
         plan=settings.plan,
         plan_entities=list(PLAN),
-        available=publisher is not None,
+        available=publisher is not None if configured is None else configured,
+        read_only=read_only,
         published_at=publisher.published_at if publisher else None,
         error=publisher.error if publisher else None,
     )
@@ -468,6 +477,16 @@ def republish(request: Request, background: BackgroundTasks) -> None:
         background.add_task(publisher.publish)
 
 
+def _answer(state: Any) -> PublishedSensorsState:
+    client = state.home_assistant
+    return state_of(
+        state.database,
+        state.published_sensors,
+        configured=client is not None,
+        read_only=client is not None and client.read_only,
+    )
+
+
 router = APIRouter()
 
 
@@ -475,7 +494,7 @@ router = APIRouter()
 def get_sensors(request: Request) -> PublishedSensorsState:
     """Capteurs publiés dans HA : réglage, entités, dernière écriture."""
     state = request.app.state
-    return state_of(state.database, state.published_sensors)
+    return _answer(state)
 
 
 @router.put("/api/settings/sensors")
@@ -495,4 +514,4 @@ async def put_sensors(
             await publisher.remove(PLAN)
         if settings.consumption_forecast or settings.plan:
             await publisher.publish()
-    return state_of(state.database, publisher)
+    return _answer(state)

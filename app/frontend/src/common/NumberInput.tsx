@@ -7,6 +7,8 @@
 
 import { useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 
+import { kwh } from "../plan/format";
+import { useCards } from "../ui/cards";
 import { parseNumber } from "./parseNumber";
 
 type Common = Omit<
@@ -25,13 +27,12 @@ type Props = Common &
     | { nullable: true; value: number | null; onChange: (value: number | null) => void }
   );
 
-function format(value: number | null): string {
-  return value === null ? "" : String(value);
-}
-
 export default function NumberInput(props: Props) {
   const { value, onChange, nullable, min, max, step = 1, integer = false, className, onBlur, onKeyDown, ...rest } =
     props;
+  // Nouveau design : la virgule des autres nombres de l'écran. L'ancien garde le point.
+  const comma = useCards() && kwh(1.5, 1).includes(",");
+  const format = (found: number | null) => (found === null ? "" : comma ? String(found).replace(".", ",") : String(found));
   const [text, setText] = useState(() => format(value));
   const [seen, setSeen] = useState(value);
   // Valeur changée de l'extérieur (réglage remis à zéro, autre champ) : le texte la suit, sauf

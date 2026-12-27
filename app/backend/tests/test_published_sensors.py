@@ -14,10 +14,10 @@ from tests.test_views_day import state_of
 from tests.v1_oracle import state_named
 from wattslot import published_sensors as sensors
 from wattslot.detection import sensor_choices
-from wattslot.home_assistant import HomeSnapshot
+from wattslot.home_assistant import HomeAssistantClient, HomeSnapshot
 from wattslot.main import _consumption_forecasts, _day_plan, create_app
 from wattslot.planning.store import PlanStore
-from wattslot.runtime import SUPERVISOR_CORE_WEBSOCKET_URL, HomeAssistantTarget
+from wattslot.runtime import SUPERVISOR_CORE_WEBSOCKET_URL, HomeAssistantTarget, load_settings
 from wattslot.storage.database import open_database
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -343,6 +343,7 @@ def test_routes_read_and_save_the_setting(tmp_path: Path) -> None:
             "plan": False,
             "plan_entities": ["sensor.wattslot_next_action", "sensor.wattslot_plan_today"],
             "available": False,  # pas de connexion à HA dans ce test
+            "read_only": False,
             "published_at": None,
             "error": None,
         }
@@ -351,6 +352,52 @@ def test_routes_read_and_save_the_setting(tmp_path: Path) -> None:
         saved = client.put("/api/settings/sensors", json={"consumption_forecast": True})
         assert saved.status_code == 200 and saved.json()["consumption_forecast"] is True
         assert client.get("/api/settings/sensors").json()["consumption_forecast"] is True
+
+
+@pytest.mark.parametrize("read_only", [False, True])
+def test_a_connection_from_the_environment_is_never_said_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, read_only: bool
+) -> None:
+    """``HA_URL`` et ``HA_TOKEN`` : les capteurs sont écrits. Version d'essai : rien n'est écrit,
+    et la réponse le dit au lieu d'annoncer Home Assistant non connecté (27/12/2026)."""
+    recorder = Recorder()
+    original = sensors.SensorPublisher.__init__
+
+    def recorded(self: sensors.SensorPublisher, *args: Any, **values: Any) -> None:
+        original(self, *args, **{**values, "send": recorder})
+
+    async def offline(self: HomeAssistantClient) -> None:
+        return None
+
+    monkeypatch.setattr(sensors.SensorPublisher, "__init__", recorded)
+    monkeypatch.setattr(HomeAssistantClient, "run", offline)
+    settings = load_settings(
+        {
+            "HA_URL": "http://192.0.2.10:8123",
+            "HA_TOKEN": "jeton",
+            "WATTSLOT_DATA_DIR": str(tmp_path / "data"),
+            "WATTSLOT_READ_ONLY": "true" if read_only else "",
+        }
+    )
+    with TestClient(create_app(settings)) as client:
+        saved = client.put(
+            "/api/settings/sensors", json={"consumption_forecast": True, "plan": True}
+        ).json()
+        read = client.get("/api/settings/sensors").json()
+
+    assert read == saved
+    assert saved["available"] is True and saved["read_only"] is read_only
+    assert saved["error"] is None
+    if read_only:
+        assert recorder.calls == [] and saved["published_at"] is None
+    else:
+        assert saved["published_at"] is not None
+        assert [url.rsplit("/", 1)[1] for _, url, _, _ in recorder.calls] == [
+            *sensors.CONSUMPTION_FORECAST,
+            *sensors.PLAN,
+        ]
+        assert {(method, token) for method, _, token, _ in recorder.calls} == {("POST", "jeton")}
+        assert recorder.calls[0][1].startswith("http://192.0.2.10:8123/api/states/")
 
 
 def test_the_request_really_sent_to_home_assistant() -> None:

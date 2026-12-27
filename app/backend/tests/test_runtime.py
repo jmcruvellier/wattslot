@@ -105,3 +105,8 @@ def test_the_wattslot_variables_win_over_the_former_ones() -> None:
     settings = load_settings({"WATTSLOT_DATA_DIR": "/tmp/nouveau", "EO_DATA_DIR": "/tmp/ancien"})
 
     assert settings.data_dir == Path("/tmp/nouveau")
+
+
+@pytest.mark.parametrize(("value", "expected"), [("", False), ("true", True), ("0", False)])
+def test_read_only_is_asked_for(value: str, expected: bool) -> None:
+    assert load_settings({"WATTSLOT_READ_ONLY": value}).read_only is expected

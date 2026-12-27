@@ -21,6 +21,7 @@ import { zoned } from "../i18n/homeTime";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Health } from "../App";
 import AppearanceSection from "./AppearanceSection";
+import { settingsChanged } from "./changed";
 import SettingsHome from "./SettingsHome";
 import NotificationSettingsSection, { type NotificationSettings } from "./NotificationSettings";
 import PublishedSensors from "./PublishedSensors";
@@ -30,6 +31,8 @@ import Sheet from "../ui/Sheet";
 import StateMessage from "../ui/StateMessage";
 import Switch from "../ui/Switch";
 import VoiceSettings from "./VoiceSettings";
+import Unsaved from "../ui/UnsavedForm";
+import Select from "../ui/Select";
 
 export interface PlanningSettings {
   objective: string; // ancien réglage, gardé tel quel (l'objectif se règle dans Ma maison)
@@ -97,6 +100,7 @@ type Load =
       schedule: MaintenanceSchedule | null; // heure de la maintenance ; null : non lue
       savedSchedule: string | null;
       nextMaintenance: string | null; // prochaine maintenance (instant), si elle tourne
+      saved: string; // réglages enregistrés, pour savoir si le formulaire est modifié
     };
 
 type Save = "idle" | "saving" | "saved" | "invalid" | "failed";
@@ -122,7 +126,7 @@ function ChoiceSelect({
   const { t } = useI18n();
   const known = value === null || choices.some((choice) => choice.id === value);
   return (
-    <select id={id} value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
+    <Select id={id} value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
       <option value="">{t("settings.none")}</option>
       {!known && <option value={value}>{t("settings.unknown", { id: value })}</option>}
       {choices.map((choice) => (
@@ -130,7 +134,7 @@ function ChoiceSelect({
           {label(choice)}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -187,6 +191,7 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
           schedule,
           savedSchedule: schedule?.at ?? null,
           nextMaintenance: maintenance?.next_run_at ?? null,
+          saved: JSON.stringify([settings, notifications, retention, schedule]),
         }),
       )
       .catch(() => {
@@ -235,7 +240,7 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
   const onSave = async (confirmed = false) => {
     if (page === "calculation" && shortened && !confirmed) {
       setConfirming(true);
-      return;
+      return false;
     }
     setConfirming(false);
     setSave("saving");
@@ -243,7 +248,7 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
       // Chaque sous-page enregistre ses propres réglages.
       if (page === "notifications") {
         const saved = await putJson<NotificationSettings>("api/settings/notifications", notifications);
-        setLoad({ ...load, notifications: saved });
+        setLoad({ ...load, notifications: saved, saved: JSON.stringify([settings, saved, retention, schedule]) });
       } else {
         const saved = await putJson<PlanningSettings>("api/settings/planning", settings);
         const kept = hoursEdited ? await putJson<Retention>("api/settings/retention", retention) : retention;
@@ -265,11 +270,15 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
           schedule: planned,
           savedSchedule: planned?.at ?? null,
           nextMaintenance: next,
+          saved: JSON.stringify([saved, notifications, kept, planned]),
         });
       }
       setSave("saved");
+      settingsChanged();
+      return true;
     } catch (error) {
       setSave(error instanceof ApiError && error.status === 422 ? "invalid" : "failed");
+      return false;
     }
   };
 
@@ -298,6 +307,7 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
           settings={notifications}
           choices={choices.notify_services}
           onChange={changeNotifications}
+          onSaved={() => setLoad({ ...load, saved: JSON.stringify([settings, notifications, retention, schedule]) })}
         />
       )}
       {page === "calculation" && (
@@ -522,6 +532,7 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
             </span>
           )}
           {(save === "invalid" || save === "failed") && <span role="alert">{t(`settings.${save}`)}</span>}
+          <Unsaved dirty={JSON.stringify([settings, notifications, retention, schedule]) !== load.saved} save={() => onSave()} />
         </span>
         <button type="button" className="ui-button ui-button-primary" disabled={save === "saving"} onClick={() => void onSave()}>
           {t("settings.save")}

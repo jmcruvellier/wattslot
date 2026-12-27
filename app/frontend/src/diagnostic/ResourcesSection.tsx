@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { getJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
+import { useCards } from "../ui/cards";
 import Icon from "../ui/Icon";
 import { SettingList } from "../ui/SettingRow";
 import { formatNumber, formatPercent } from "./format";
@@ -96,6 +97,7 @@ export default function ResourcesSection() {
       <>
         <Row
           kind="cpu"
+          share={r.cpu_percent === null ? null : r.cpu_percent / 100}
           onToggle={toggle}
           chart={chart(t("diagnostic.resources.cpu"), null, (p) => p.cpu_percent, (v) => formatPercent(language, v))}
           label={t("diagnostic.resources.cpu")}
@@ -110,6 +112,8 @@ export default function ResourcesSection() {
         />
         <Row
           kind="memory"
+          share={part(r.memory_bytes, r.memory_limit_bytes)}
+          alert={part(r.memory_alert_bytes, r.memory_limit_bytes)}
           onToggle={toggle}
           chart={chart(t("diagnostic.resources.memory"), r.memory_alert_bytes, (p) => p.memory_bytes, bytes)}
           label={t("diagnostic.resources.memory")}
@@ -130,6 +134,8 @@ export default function ResourcesSection() {
             le premier atteint des deux alertes du disque (presque plein, sauvegarde). */}
         <Row
           kind="disk"
+          share={part(total === null || r.disk_free_bytes === null ? null : total - r.disk_free_bytes, total)}
+          alert={part(r.disk_alert_used_bytes, total)}
           onToggle={toggle}
           chart={chart(
             t("diagnostic.resources.disk_occupied"),
@@ -178,14 +184,21 @@ export default function ResourcesSection() {
   );
 }
 
-function Row({ kind, label, value, description, chart, onToggle }: {
+/** Part d'un total, de 0 à 1 ; inconnue si l'un des deux manque. */
+const part = (value: number | null | undefined, whole: number | null | undefined) =>
+  value == null || !whole ? null : Math.min(1, Math.max(0, value / whole));
+
+function Row({ kind, label, value, description, chart, share = null, alert = null, onToggle }: {
   kind: Kind;
+  share?: number | null; // part occupée, en barre dans le nouveau design
+  alert?: number | null; // seuil d'alerte sur la même barre
   label: string;
   value: string;
   description?: string;
   chart: ReactNode;
   onToggle: (kind: Kind, open: boolean) => void;
 }) {
+  const cards = useCards();
   return (
     <details
       className="ui-setting-row settings-details resource-row"
@@ -195,6 +208,12 @@ function Row({ kind, label, value, description, chart, onToggle }: {
         <span>
           <span className="ui-row-label">{label}</span>
           {description && <span className="ui-row-help">{description}</span>}
+          {cards && share !== null && (
+            <span className="resource-bar" data-over={alert !== null && share >= alert} aria-hidden="true">
+              <i style={{ width: `${share * 100}%` }} />
+              {alert !== null && <b style={{ left: `${alert * 100}%` }} />}
+            </span>
+          )}
         </span>
         <span className="resource-row-value">
           <span className="settings-value">{value}</span>

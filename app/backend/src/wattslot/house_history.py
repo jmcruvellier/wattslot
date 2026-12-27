@@ -1,0 +1,1603 @@
+"""Historique de la maison pour l'interface « Synthèse » : bilan d'un jour, d'un mois ou d'une
+année, équipements sur une période, cycles et carnet d'un équipement. Lecture seule, sauf le
+carnet (``device_notes``) ; rien n'est relancé, aucun plan n'est recalculé.
+
+Les énergies viennent des **agrégats horaires** des compteurs (``aggregation.py``), corrections
+comprises, et les cycles du **journal** (``planning/journal.py``). Pour aujourd'hui et les jours de
+l'horizon, les heures à venir sont celles du plan gardé, marquées ``measured=False``.
+
+Rien n'est inventé : une heure sans mesure du réseau (ou de la batterie) reste sans valeur et
+n'entre dans aucun total, un jour dont le prix n'est pas connu n'est pas chiffré. Chaque bilan dit
+combien d'heures manquent (``hours_missing``) et combien ont un prix (``hours_priced``).
+
+**Origine de l'énergie**, heure par heure : le soleil part d'abord au réseau (ce que compte le
+compteur), puis dans la batterie, puis dans la maison ; le reste de la charge vient du réseau. La
+batterie garde la part de chaque origine : l'autonomie ne compte que le soleil, direct ou passé par
+la batterie, jamais une charge achetée en heures creuses.
+"""
+
+import asyncio
+import logging
+import sqlite3
+import time as time_module
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, time, timedelta
+from statistics import median
+from typing import Any, Literal, Protocol
+from zoneinfo import ZoneInfo
+
+import anyio.to_thread
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from pydantic import BaseModel, Field
+
+from wattslot import configuration, home_model, quality
+from wattslot.aggregation import HOUR, QUARTER
+from wattslot.assistant.tools import live_tariff_context
+from wattslot.configuration import Behavior, Configuration
+from wattslot.day_prices import recorded_prices
+from wattslot.detection import ENERGY_ROLES, DeviceKind, Role
+from wattslot.home_model import HomeDevice, HomeModel
+from wattslot.ontology import BASE
+from wattslot.planning.appliances import Cycle, significant
+from wattslot.planning.journal import CycleJournal, cycle_appliances
+from wattslot.planning.past import AggregateReader
+from wattslot.tariff import Tariff, TariffContext
+from wattslot.views.day import LATER_KINDS, DayView, Kind
+from wattslot.views.now import STALE_AFTER
+from wattslot.views.timeline import Bar
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+WARM_UP_DELAY_S = 90.0  # après le démarrage, le temps que la maison soit connectée
+QUARTER_LENGTH = timedelta(minutes=15)
+
+ZERO_KWH = 0.0005
+RUN_KWH_PER_HOUR = 0.05  # au-dessus : un équipement sans cycle est dit en marche
+WARM_UP = timedelta(days=2)  # heures lues avant la période : origine de l'énergie de la batterie
+CACHE_S = 300.0  # bilan d'une période gardé : une année lit tous les compteurs
+HISTORY_MONTHS = 12
+USUAL_DAYS = 90  # cycles d'avant, auxquels un cycle est comparé
+USUAL_CYCLES = 5  # moins de cycles : pas de comparaison
+ALERT_DAYS = 7  # un cycle inhabituel plus ancien n'est plus signalé
+LONG_RATIO, LONG_MIN = 1.5, 45  # durée : au moins moitié plus longue, et de 45 minutes
+POWER_RATIO = 0.25  # puissance moyenne : écart d'au moins un quart
+MAX_CYCLES = 120
+
+FLOW_KEYS = {
+    Role.ENERGY_PRODUCED: "production",
+    Role.ENERGY_IMPORTED: "imported",
+    Role.ENERGY_EXPORTED: "exported",
+    Role.ENERGY_CHARGED: "charged",
+    Role.ENERGY_DISCHARGED: "discharged",
+}
+
+
+# --- Heures -----------------------------------------------------------------------------------
+
+
+@dataclass
+class Flow:
+    """Énergies d'une heure (kWh) ; ``None`` : pas de mesure."""
+
+    start: datetime  # heure locale
+    measured: bool = True
+    production: float | None = None
+    imported: float | None = None
+    exported: float | None = None
+    charged: float | None = None
+    discharged: float | None = None
+    # Parts de la consommation, remplies par ``attribute``.
+    consumption: float | None = None
+    solar: float = 0.0
+    battery: float = 0.0
+    battery_grid: float = 0.0  # part de ``battery`` chargée sur le réseau
+    grid: float = 0.0
+    grid_charge: float = 0.0  # acheté pour charger la batterie : hors de la consommation
+
+    @property
+    def grid_share(self) -> float:
+        """Part achetée de la consommation de l'heure, batterie chargée au réseau exclue (elle a
+        été payée à la charge)."""
+        return min(1.0, self.grid / self.consumption) if self.consumption else 0.0
+
+
+def _plus(value: float | None) -> float:
+    return max(0.0, value or 0.0)
+
+
+def attribute(flows: Iterable[Flow], capacity_kwh: float, solar: bool, battery: bool) -> None:
+    """Consommation de chaque heure et ses origines. Sans mesure du réseau, ou de la batterie
+    d'une maison qui en a une, l'heure reste sans consommation ; une production absente vaut 0
+    (la nuit, le compteur ne bouge pas)."""
+    from_solar, from_grid = 0.0, 0.0  # énergie gardée par la batterie, selon son origine
+    for flow in flows:
+        known = flow.imported is not None or (solar and flow.exported is not None)
+        if battery and flow.charged is None and flow.discharged is None:
+            known = False
+        if not known:
+            continue
+        produced, bought = _plus(flow.production), _plus(flow.imported)
+        sold, stored, given = _plus(flow.exported), _plus(flow.charged), _plus(flow.discharged)
+        flow.consumption = max(0.0, produced + bought - sold + given - stored)
+        kept = max(0.0, produced - sold)
+        solar_charge = min(stored, kept)
+        grid_charge = stored - solar_charge
+        flow.solar = kept - solar_charge
+        flow.battery = max(0.0, given - max(0.0, sold - produced))
+        flow.grid = max(0.0, bought - grid_charge)
+        flow.grid_charge = min(bought, grid_charge)
+        # Arrondis des compteurs : les parts ne dépassent jamais la consommation.
+        total = flow.solar + flow.battery + flow.grid
+        if total > ZERO_KWH and abs(total - flow.consumption) > ZERO_KWH:
+            scale = flow.consumption / total
+            flow.solar, flow.battery, flow.grid = (
+                flow.solar * scale,
+                flow.battery * scale,
+                flow.grid * scale,
+            )
+        held = from_solar + from_grid
+        share = from_grid / held if held > ZERO_KWH else (0.0 if solar else 1.0)
+        flow.battery_grid = flow.battery * share
+        from_solar = max(0.0, from_solar - given * (1 - share)) + solar_charge
+        from_grid = max(0.0, from_grid - given * share) + grid_charge
+        held = from_solar + from_grid
+        if capacity_kwh > 0 and held > capacity_kwh:  # pertes : jamais plus que la batterie
+            from_solar, from_grid = (
+                from_solar * capacity_kwh / held,
+                from_grid * capacity_kwh / held,
+            )
+
+
+def day_bounds(first: date, last: date, zone: ZoneInfo) -> tuple[datetime, datetime]:
+    return (
+        datetime.combine(first, time(), zone),
+        datetime.combine(last + timedelta(days=1), time(), zone),
+    )
+
+
+def _hours_between(start: datetime, end: datetime, zone: ZoneInfo) -> list[datetime]:
+    """Débuts des heures de [start, end), en heure locale ; 23 ou 25 heures les jours de
+    changement d'heure."""
+    found, moment = [], start.astimezone(UTC)
+    while moment < end:
+        found.append(moment.astimezone(zone))
+        moment += timedelta(hours=1)
+    return found
+
+
+class HouseReader(AggregateReader, Protocol):
+    """Agrégats, et l'énergie horaire seule (``Aggregator``)."""
+
+    def hour_energy(
+        self, entity_id: str, start: datetime, end: datetime
+    ) -> dict[datetime, float]: ...
+
+
+def read_hours(
+    reader: HouseReader,
+    entities: Iterable[str],
+    start: datetime,
+    end: datetime,
+    limit_kwh: float,
+) -> dict[datetime, float]:
+    """Énergie de chaque heure (instant UTC), entités sommées ; une valeur impossible est
+    écartée comme une mesure absente."""
+    found: dict[datetime, float] = {}
+    for entity_id in entities:
+        for moment, value in reader.hour_energy(entity_id, start, end).items():
+            if value < -ZERO_KWH or value > limit_kwh:
+                continue
+            found[moment] = found.get(moment, 0.0) + max(0.0, value)
+    return found
+
+
+# --- Maison -----------------------------------------------------------------------------------
+
+
+@dataclass
+class House:
+    """Ce que le bilan sait de la maison, lu une fois par requête."""
+
+    home: HomeModel
+    saved: Configuration
+    reader: HouseReader
+    zone: ZoneInfo
+    tariff: Tariff
+    context: TariffContext
+    limit_kwh: float
+    prices: dict[date, tuple[dict[int, float], dict[int, float]]] = field(default_factory=dict)
+    recorded: Mapping[date, tuple[dict[int, float], dict[int, float]]] = field(default_factory=dict)
+
+    @property
+    def solar(self) -> bool:
+        return any(d.kind is DeviceKind.SOLAR for d in self.home.devices)
+
+    @property
+    def batteries(self) -> list[HomeDevice]:
+        return [d for d in self.home.devices if d.kind is DeviceKind.BATTERY]
+
+    @property
+    def capacity_kwh(self) -> float:
+        return sum(d.capacity_kwh or 0.0 for d in self.batteries)
+
+    def prices_of(self, day: date) -> tuple[dict[int, float], dict[int, float]] | None:
+        """(prix d'achat, prix de vente) par heure ; ``None`` quand le prix du jour n'est pas
+        connu : couleur ou prix publié d'un jour passé que l'application n'avait pas encore
+        noté. Aucun prix de remplacement."""
+        if day not in self.prices:
+            if day in self.recorded:
+                self.prices[day] = self.recorded[day]
+            elif self.tariff.known(day, self.context):
+                self.prices[day] = (
+                    self.tariff.hourly(day, self.context),
+                    self.tariff.export_hourly(day, self.context),
+                )
+        return self.prices.get(day)
+
+    def flows(self, start: datetime, end: datetime) -> list[Flow]:
+        """Heures mesurées de [start, end), origines comprises."""
+        early = start - WARM_UP
+        by_key: dict[str, dict[datetime, float]] = {}
+        for role, key in FLOW_KEYS.items():
+            entities = [
+                s.entity_id
+                for d in self.home.devices
+                for s in home_model.counted_sensors(d)
+                if s.role is role
+            ]
+            if entities:
+                by_key[key] = read_hours(self.reader, entities, early, end, self.limit_kwh)
+        flows = []
+        for moment in _hours_between(early, end, self.zone):
+            instant = moment.astimezone(UTC)
+            flow = Flow(moment)
+            for key, values in by_key.items():
+                setattr(flow, key, values.get(instant))
+            flows.append(flow)
+        attribute(flows, self.capacity_kwh, self.solar, bool(self.batteries))
+        return [flow for flow in flows if flow.start >= start]
+
+    def consumption_of(
+        self, device: HomeDevice, start: datetime, end: datetime
+    ) -> dict[datetime, float]:
+        entities = [
+            s.entity_id
+            for s in home_model.counted_sensors(device)
+            if s.role is Role.ENERGY_CONSUMED
+        ]
+        return read_hours(self.reader, entities, start, end, self.limit_kwh)
+
+    def levels(self, start: datetime, end: datetime) -> dict[datetime, float]:
+        """État de charge (%) à la fin de chaque heure, pondéré par la capacité ; rien pour une
+        heure où l'une des batteries n'a pas de relevé, ni quand l'une de plusieurs batteries n'a
+        pas de capacité connue : leur moyenne ne dirait rien de l'énergie gardée."""
+        if len(self.batteries) > 1 and not all(d.capacity_kwh for d in self.batteries):
+            return {}
+        each: list[tuple[float, dict[datetime, float]]] = []
+        for device in self.batteries:
+            entity = next(
+                (s.entity_id for s in device.sensors if s.role is Role.STATE_OF_CHARGE), None
+            )
+            if entity is None:
+                return {}
+            each.append(
+                (
+                    device.capacity_kwh or 1.0,
+                    {
+                        a.start.astimezone(UTC): value
+                        for a in self.reader.read(entity, HOUR, start, end)
+                        if (value := a.last if a.last is not None else a.mean) is not None
+                    },
+                )
+            )
+        if not each:
+            return {}
+        common = set.intersection(*(set(values) for _, values in each))
+        total = sum(weight for weight, _ in each)
+        return {
+            moment: round(sum(w * values[moment] for w, values in each) / total, 1)
+            for moment in common
+        }
+
+
+def measured_end(state: Any, flows: Sequence[Flow], now: datetime) -> datetime | None:
+    """Fin des heures déjà mesurées : celle qu'annonce l'agrégation, sinon (démarrage récent, HA
+    pas encore relu) la dernière heure close qui a une mesure."""
+    until: datetime | None = state.aggregator.status().complete_until.get(HOUR)
+    if until is not None:
+        return min(until, now)
+    hour = timedelta(hours=1)
+    closed = [f.start + hour for f in flows if f.consumption is not None and f.start + hour <= now]
+    return max(closed, default=None)
+
+
+async def house_of(state: Any) -> House:
+    if state.aggregator is None:
+        raise HTTPException(status_code=503, detail="not_connected")
+    saved = configuration.load(state.graph)
+    home = home_model.load(state.graph)
+    zone = state.raw.zone
+    tariff = configuration.tariff_of(saved)
+    context = await live_tariff_context(state, tariff, datetime.now(UTC).astimezone(zone).date())
+    return House(
+        home=home,
+        saved=saved,
+        reader=state.aggregator,
+        zone=zone,
+        tariff=tariff,
+        context=context,
+        limit_kwh=quality.house_limit_kwh(home, saved),
+        recorded=recorded_prices(state.database),
+    )
+
+
+# --- Bilan ------------------------------------------------------------------------------------
+
+
+class Balance(BaseModel):
+    """Bilan d'une période : chaque total porte sur les heures connues seulement."""
+
+    hours: int = 0  # heures connues, mesurées ou prévues
+    hours_planned: int = 0  # dont prévues
+    hours_missing: int = 0  # heures passées sans mesure
+    hours_priced: int = 0  # heures connues dont le prix l'est aussi
+    consumption_kwh: float | None = None
+    solar_kwh: float | None = None  # soleil consommé directement
+    battery_kwh: float | None = None  # rendu à la maison par la batterie
+    battery_grid_kwh: float | None = None  # dont chargé sur le réseau
+    grid_off_peak_kwh: float | None = None
+    grid_peak_kwh: float | None = None  # heures pleines, ou prix unique
+    grid_unpriced_kwh: float | None = None  # acheté à un prix inconnu
+    production_kwh: float | None = None
+    import_kwh: float | None = None  # au compteur, charge de la batterie comprise
+    export_kwh: float | None = None
+    charge_kwh: float | None = None
+    grid_charge_kwh: float | None = None  # dont achetée au réseau, hors de la consommation
+    discharge_kwh: float | None = None
+    autonomy_percent: float | None = None  # part de la consommation venue du soleil
+    self_consumption_percent: float | None = None  # part de la production gardée sur place
+    cost_eur: float | None = None  # abonnement compris, revente déduite
+    subscription_eur: float | None = None
+    export_income_eur: float | None = None
+    # Même consommation, tout achetée au réseau : sans panneaux ni batterie.
+    reference_cost_eur: float | None = None
+
+
+def _round(value: float) -> float:
+    return round(value, 3)
+
+
+def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) -> Balance:
+    """Bilan des heures données ; ``until`` : au-delà, une heure sans valeur n'est pas dite
+    manquante (elle n'est pas encore passée)."""
+    totals: dict[str, float] = defaultdict(float)
+    known = planned = missing = priced = 0
+    days: set[date] = set()
+    priced_days: set[date] = set()
+    for flow in flows:
+        if flow.consumption is None:
+            if until is None or flow.start < until:
+                missing += 1
+            continue
+        known += 1
+        planned += not flow.measured
+        day, hour = flow.start.date(), flow.start.hour
+        days.add(day)
+        totals["consumption"] += flow.consumption
+        totals["solar"] += flow.solar
+        totals["battery"] += flow.battery
+        totals["battery_grid"] += flow.battery_grid
+        totals["production"] += _plus(flow.production)
+        totals["import"] += _plus(flow.imported)
+        totals["export"] += _plus(flow.exported)
+        totals["own_export"] += min(_plus(flow.exported), _plus(flow.production))
+        totals["charge"] += _plus(flow.charged)
+        totals["grid_charge"] += flow.grid_charge
+        totals["discharge"] += _plus(flow.discharged)
+        prices = house.prices_of(day)
+        if prices is None:
+            totals["unpriced"] += flow.grid
+            continue
+        priced += 1
+        priced_days.add(day)
+        price, exported = prices[0][hour], prices[1][hour]
+        totals["off_peak" if price < max(prices[0].values()) else "peak"] += flow.grid
+        totals["cost"] += _plus(flow.imported) * price
+        totals["income"] += _plus(flow.exported) * exported
+        totals["reference"] += flow.consumption * price
+    if not known:
+        return Balance(hours_missing=missing)
+    consumption, production = totals["consumption"], totals["production"]
+    subscription = sum(house.tariff.subscription_eur(day) for day in priced_days)
+    found = Balance(
+        hours=known,
+        hours_planned=planned,
+        hours_missing=missing,
+        hours_priced=priced,
+        consumption_kwh=_round(consumption),
+        solar_kwh=_round(totals["solar"]),
+        battery_kwh=_round(totals["battery"]),
+        battery_grid_kwh=_round(totals["battery_grid"]),
+        grid_off_peak_kwh=_round(totals["off_peak"]),
+        grid_peak_kwh=_round(totals["peak"]),
+        grid_unpriced_kwh=_round(totals["unpriced"]),
+        import_kwh=_round(totals["import"]),
+        autonomy_percent=(
+            round(
+                100 * (totals["solar"] + totals["battery"] - totals["battery_grid"]) / consumption,
+                1,
+            )
+            if consumption > ZERO_KWH and (house.solar or house.batteries)
+            else None
+        ),
+    )
+    if house.solar:
+        found.production_kwh = _round(production)
+        found.export_kwh = _round(totals["export"])
+        if production > 0.01:
+            found.self_consumption_percent = round(
+                100 * (production - totals["own_export"]) / production, 1
+            )
+    if house.batteries:
+        found.charge_kwh = _round(totals["charge"])
+        found.grid_charge_kwh = _round(totals["grid_charge"])
+        found.discharge_kwh = _round(totals["discharge"])
+    if priced:
+        found.cost_eur = _round(totals["cost"] - totals["income"] + subscription)
+        found.subscription_eur = _round(subscription)
+        found.export_income_eur = _round(totals["income"])
+        if house.solar or house.batteries:
+            found.reference_cost_eur = _round(totals["reference"] + subscription)
+    return found
+
+
+class DeviceEnergy(BaseModel):
+    """Un équipement sur la période : son énergie, et la part de l'électricité achetée."""
+
+    key: str
+    name: str
+    kind: DeviceKind
+    energy_kwh: float | None = None
+    cost_eur: float | None = None  # part achetée de son énergie, au prix de l'heure
+    solar_percent: float | None = None  # part venue du soleil, direct ou par la batterie
+    cycles: int | None = None  # équipement à cycles seulement
+    # Un équipement est souvent mesuré depuis plus longtemps que la maison : ce qu'il a consommé
+    # pendant les heures où elle l'est aussi (à comparer à son total), puis la part de cette
+    # énergie dont le prix est connu, et son coût.
+    covered_kwh: float | None = None
+    priced_kwh: float | None = None
+    priced_cost_eur: float | None = None
+
+
+def device_coverage(
+    hours: Mapping[datetime, float], by_hour: Mapping[datetime, Flow], house: House
+) -> tuple[float, float, float]:
+    """(énergie des heures où la maison est mesurée, énergie chiffrée, son coût) : les heures
+    sans mesure de la maison, ou sans prix, sont laissées de côté, pas estimées."""
+    covered = priced = cost = 0.0
+    for moment, kwh in hours.items():
+        flow = by_hour.get(moment)
+        if flow is None or flow.consumption is None or not flow.measured:
+            continue
+        covered += kwh
+        prices = house.prices_of(flow.start.date())
+        if prices is None or not flow.consumption:
+            continue
+        priced += kwh
+        cost += kwh * flow.grid_share * prices[0][flow.start.hour]
+    return _round(covered), _round(priced), _round(cost)
+
+
+def device_cost(
+    hours: Mapping[datetime, float], by_hour: Mapping[datetime, Flow], house: House
+) -> tuple[float | None, float | None]:
+    """(coût, part solaire en %) d'un équipement : chaque heure suit le partage de la maison à
+    cette heure. ``None`` si une heure où il a consommé n'a ni partage ni prix."""
+    cost = solar = energy = 0.0
+    priced = shared = True
+    for moment, kwh in hours.items():
+        if kwh <= ZERO_KWH:
+            continue
+        flow = by_hour.get(moment)
+        if flow is None or not flow.consumption:
+            priced = shared = False
+            continue
+        energy += kwh
+        solar += kwh * (flow.solar + flow.battery - flow.battery_grid) / flow.consumption
+        prices = house.prices_of(flow.start.date())
+        if prices is None:
+            priced = False
+            continue
+        cost += kwh * flow.grid_share * prices[0][flow.start.hour]
+    return (
+        _round(cost) if priced else None,
+        round(100 * solar / energy, 1) if shared and energy > ZERO_KWH else None,
+    )
+
+
+class Unmeasured(BaseModel):
+    """Consommation de la maison qu'aucun équipement suivi n'explique."""
+
+    energy_kwh: float
+    cost_eur: float | None = None  # ``None`` : le prix d'une de ces heures n'est pas connu
+    solar_percent: float | None = None
+
+
+def unmeasured(
+    flows: Sequence[Flow], devices: Iterable[Mapping[datetime, float]], house: House
+) -> Unmeasured | None:
+    """Reste des heures mesurées : maison moins équipements. Rien sans équipement mesuré (ce
+    serait toute la maison), ni quand les équipements comptent autant que la maison.
+
+    L'écart d'une heure peut être négatif (compteurs relevés à quelques minutes d'intervalle) :
+    il est gardé, pour que les heures voisines se compensent."""
+    tracked: dict[datetime, float] = defaultdict(float)
+    for hours in devices:
+        for moment, kwh in hours.items():
+            tracked[moment] += kwh
+    if not tracked:
+        return None
+    energy = cost = solar = 0.0
+    priced = True
+    for flow in flows:
+        if not flow.measured or flow.consumption is None:
+            continue
+        rest = flow.consumption - tracked.get(flow.start.astimezone(UTC), 0.0)
+        energy += rest
+        if not flow.consumption:
+            continue
+        solar += rest * (flow.solar + flow.battery - flow.battery_grid) / flow.consumption
+        prices = house.prices_of(flow.start.date())
+        if prices is None:
+            priced = False
+            continue
+        cost += rest * flow.grid_share * prices[0][flow.start.hour]
+    if energy <= ZERO_KWH:
+        return None
+    return Unmeasured(
+        energy_kwh=_round(energy),
+        cost_eur=_round(max(0.0, cost)) if priced else None,
+        solar_percent=(
+            round(min(100.0, max(0.0, 100 * solar / energy)), 1) if house.solar else None
+        ),
+    )
+
+
+def device_hours(house: House, start: datetime, end: datetime) -> dict[str, dict[datetime, float]]:
+    """Énergie horaire de chaque équipement qui a un compteur de consommation."""
+    return {
+        device.key: house.consumption_of(device, start, end)
+        for device in house.home.devices
+        if any(s.role is Role.ENERGY_CONSUMED for s in device.sensors)
+    }
+
+
+def device_energies(
+    house: House,
+    flows: Sequence[Flow],
+    measured: Mapping[str, Mapping[datetime, float]],
+    counts: Mapping[str, int],
+) -> list[DeviceEnergy]:
+    """Équipements mesurés (``device_hours``), du plus gros au plus petit."""
+    by_hour = {flow.start.astimezone(UTC): flow for flow in flows}
+    found = []
+    for device in house.home.devices:
+        if device.key not in measured:
+            continue
+        hours = measured[device.key]
+        cost, solar = device_cost(hours, by_hour, house) if hours else (None, None)
+        covered, priced, partial = (
+            device_coverage(hours, by_hour, house) if hours else (None, None, None)
+        )
+        found.append(
+            DeviceEnergy(
+                key=device.key,
+                name=device.name,
+                kind=device.kind,
+                energy_kwh=_round(sum(hours.values())) if hours else None,
+                cost_eur=cost,
+                solar_percent=solar if house.solar else None,
+                cycles=counts.get(device.key),
+                covered_kwh=covered,
+                priced_kwh=priced,
+                priced_cost_eur=partial if priced else None,
+            )
+        )
+    return sorted(found, key=lambda d: -(d.energy_kwh or 0.0))
+
+
+def _journal(state: Any, house: House) -> CycleJournal:
+    """Journal des cycles, ses 30 derniers jours inscrits au besoin : sinon ceux d'hier
+    n'apparaissaient qu'après un calcul du plan."""
+    journal = CycleJournal(state.database, state.raw, house.reader)
+    today = datetime.now(UTC).astimezone(house.zone).date()
+    for appliance in cycle_appliances(house.home, house.saved):
+        journal.measured(appliance, today)
+    return journal
+
+
+def _journal_start(state: Any, key: str) -> date | None:
+    """Premier jour du journal d'un équipement : avant, ses cycles sont inconnus, pas nuls."""
+    row = state.database.execute(
+        "SELECT MIN(day) FROM appliance_days WHERE device_key = ?", (key,)
+    ).fetchone()
+    return date.fromisoformat(row[0]) if row and row[0] else None
+
+
+def _counts(state: Any, house: House, first: date, last: date) -> dict[str, int]:
+    """Cycles de chaque équipement ; absent si le journal ne couvre pas toute la période."""
+    journal = _journal(state, house)
+    found = {}
+    for appliance in cycle_appliances(house.home, house.saved):
+        since = _journal_start(state, appliance.key)
+        if since is not None and since <= first:
+            found[appliance.key] = len(significant(journal.cycles(appliance, first, last)))
+    return found
+
+
+# --- Bilan d'un jour --------------------------------------------------------------------------
+
+
+class ReportHour(BaseModel):
+    """Une heure du jour : mesurée, prévue, ou sans valeur (rien n'est complété)."""
+
+    hour: int
+    measured: bool
+    production_kwh: float | None = None
+    consumption_kwh: float | None = None
+    solar_kwh: float | None = None
+    battery_kwh: float | None = None
+    grid_kwh: float | None = None
+    grid_charge_kwh: float | None = None  # batterie chargée au réseau, hors consommation
+    import_kwh: float | None = None
+    export_kwh: float | None = None
+    soc_percent: float | None = None
+    price_eur_kwh: float | None = None
+    off_peak: bool = False
+
+
+class PastRow(BaseModel):
+    """Ce qu'un équipement a fait un jour passé, hors des vues gardées."""
+
+    key: str
+    device: str
+    type: DeviceKind
+    kind: Literal["battery", "cycle", "runtime"]
+    actual: list[Bar]
+
+
+class DayReport(BaseModel):
+    day: date
+    when: Literal["past", "today", "future"]
+    view: Kind | None = None  # vue du plan de ce jour, s'il est encore gardé
+    solar: bool
+    battery: bool
+    hours: list[ReportHour]
+    measured_until: int | None = None  # aujourd'hui : première heure prévue
+    soc_start_percent: float | None = None  # batterie à minuit
+    balance: Balance
+    devices: list[DeviceEnergy]
+    unmeasured: Unmeasured | None = None
+    # Coût prévu de chaque ligne de la frise (vues d'aujourd'hui et à venir).
+    planned_costs: dict[str, float] = {}
+    rows: list[PastRow] = []  # jour passé sans vue gardée
+
+
+def _merge_bars(
+    values: Sequence[tuple[datetime, float]],
+    length: timedelta,
+    zone: ZoneInfo,
+    threshold_kwh: float,
+    action: Literal["charge", "discharge"] | None = None,
+) -> list[Bar]:
+    """Périodes de marche : intervalles consécutifs au-dessus du seuil."""
+    bars: list[Bar] = []
+    previous: datetime | None = None
+    for moment, kwh in values:
+        if kwh < threshold_kwh:
+            continue
+        local = moment.astimezone(zone)
+        low = local.hour + local.minute / 60
+        high = low + length.total_seconds() / 3600
+        if bars and previous is not None and moment - previous <= length:
+            bars[-1] = bars[-1].model_copy(
+                update={"end_hour": high, "energy_kwh": _round(bars[-1].energy_kwh + kwh)}
+            )
+        else:
+            bars.append(Bar(start_hour=low, end_hour=high, energy_kwh=_round(kwh), action=action))
+        previous = moment
+    return bars
+
+
+def past_rows(state: Any, house: House, day: date) -> list[PastRow]:
+    start, end = day_bounds(day, day, house.zone)
+    journal = _journal(state, house)
+    cycles = {a.key: a for a in cycle_appliances(house.home, house.saved)}
+    planned = {s.key for s in house.saved.devices if s.behavior is Behavior.RUNTIME}
+    rows = []
+    for device in house.home.devices:
+        kind: Literal["battery", "cycle", "runtime"]
+        if device.key in cycles and device.key not in planned:
+            kind = "cycle"
+            bars = [
+                Bar(
+                    start_hour=_hour_of(c.start, house.zone),
+                    end_hour=_hour_of(c.start, house.zone) + c.minutes / 60,
+                    energy_kwh=_round(c.energy_kwh),
+                )
+                for c in journal.cycles(cycles[device.key], day, day)
+            ]
+        elif device.key in planned:
+            kind = "runtime"
+            bars = _runs(house, device, start, end)
+        elif device.kind is DeviceKind.BATTERY:
+            kind = "battery"
+            bars = _battery_bars(house, device, start, end)
+        else:
+            continue
+        if bars:
+            rows.append(
+                PastRow(
+                    key=device.key, device=device.name, type=device.kind, kind=kind, actual=bars
+                )
+            )
+    return rows
+
+
+def _hour_of(moment: datetime, zone: ZoneInfo) -> float:
+    local = moment.astimezone(zone)
+    return round(local.hour + local.minute / 60, 4)
+
+
+def _runs(house: House, device: HomeDevice, start: datetime, end: datetime) -> list[Bar]:
+    """Marche d'un équipement sans cycle, au quart d'heure tant qu'il est gardé, à l'heure
+    ensuite."""
+    entities = [s.entity_id for s in device.sensors if s.role is Role.ENERGY_CONSUMED]
+    for period, length in ((QUARTER, timedelta(minutes=15)), (HOUR, timedelta(hours=1))):
+        values: dict[datetime, float] = {}
+        for entity_id in entities:
+            for a in house.reader.read(entity_id, period, start, end):
+                if a.energy_kwh is not None and 0 <= a.energy_kwh <= house.limit_kwh:
+                    values[a.start] = values.get(a.start, 0.0) + a.energy_kwh
+        if values:
+            hours = length.total_seconds() / 3600
+            return _merge_bars(sorted(values.items()), length, house.zone, RUN_KWH_PER_HOUR * hours)
+    return []
+
+
+def _battery_bars(house: House, device: HomeDevice, start: datetime, end: datetime) -> list[Bar]:
+    bars: list[Bar] = []
+    actions: tuple[tuple[Role, Literal["charge", "discharge"]], ...] = (
+        (Role.ENERGY_CHARGED, "charge"),
+        (Role.ENERGY_DISCHARGED, "discharge"),
+    )
+    for role, action in actions:
+        entities = [s.entity_id for s in device.sensors if s.role is role]
+        values = read_hours(house.reader, entities, start, end, house.limit_kwh)
+        bars += _merge_bars(
+            sorted(values.items()), timedelta(hours=1), house.zone, RUN_KWH_PER_HOUR, action
+        )
+    return sorted(bars, key=lambda bar: bar.start_hour)
+
+
+def view_kind(day: date, today: date) -> Kind | None:
+    """Vue du plan qui porte ce jour, si elle est gardée."""
+    kinds: tuple[Kind, ...] = ("yesterday", "today", "tomorrow", *LATER_KINDS)
+    offset = (day - today).days + 1
+    return kinds[offset] if 0 <= offset < len(kinds) else None
+
+
+def planned_flow(view: DayView, hour: int, moment: datetime) -> Flow | None:
+    point = next((p for p in view.hours if p.hour == hour), None)
+    if point is None:
+        return None
+    return Flow(
+        moment,
+        measured=False,
+        production=point.production_kwh,
+        imported=point.grid_import_kwh,
+        exported=point.grid_export_kwh,
+        charged=point.battery_charge_kwh,
+        discharged=point.battery_discharge_kwh,
+    )
+
+
+def _planned_costs(view: DayView, flows: Sequence[Flow], house: House) -> dict[str, float]:
+    """Coût des barres prévues de chaque ligne, sur leurs heures à venir."""
+    by_hour = {flow.start.hour: flow for flow in flows if not flow.measured}
+    found: dict[str, float] = {}
+    for row in view.timeline.rows:
+        if row.kind == "battery":
+            continue
+        cost, counted = 0.0, False
+        for bar in row.planned:
+            length = bar.end_hour - bar.start_hour
+            if length <= 0 or bar.launched:
+                continue
+            for hour in range(int(bar.start_hour), 24):
+                part = min(bar.end_hour, hour + 1) - max(bar.start_hour, hour)
+                flow = by_hour.get(hour)
+                prices = house.prices_of(view.day)
+                if part <= 0 or flow is None or prices is None:
+                    continue
+                counted = True
+                cost += bar.energy_kwh * part / length * flow.grid_share * prices[0][hour]
+        if counted:
+            found[row.device] = _round(cost)
+    return found
+
+
+def day_report(
+    state: Any, house: House, day: date, view: DayView | None, now: datetime
+) -> DayReport:
+    today = now.astimezone(house.zone).date()
+    when: Literal["past", "today", "future"] = (
+        "past" if day < today else "today" if day == today else "future"
+    )
+    start, end = day_bounds(day, day, house.zone)
+    # Les heures à venir sont celles du plan ; l'origine de l'énergie suit la batterie mesurée.
+    early = start - WARM_UP
+    raw = house.flows(early, end) if when != "future" else []
+    limit = end if when == "past" else start
+    if when == "today":
+        limit = max(start, measured_end(state, raw, now) or start)
+    flows = [flow for flow in raw if flow.start < limit]
+    if view is not None and when != "past":
+        for moment in _hours_between(max(start, limit), end, house.zone):
+            planned = planned_flow(view, moment.hour, moment)
+            flows.append(planned or Flow(moment, measured=False))
+        attribute(flows, house.capacity_kwh, house.solar, bool(house.batteries))
+    elif when != "past":
+        flows += [Flow(m, measured=False) for m in _hours_between(limit, end, house.zone)]
+    flows = [flow for flow in flows if flow.start >= start]
+    levels = house.levels(start - timedelta(hours=1), end) if when != "future" else {}
+    points = {p.hour: p for p in view.hours} if view is not None else {}
+    prices = house.prices_of(day)
+    top = max(prices[0].values()) if prices else None
+    hours = []
+    for flow in flows:
+        hour = flow.start.hour
+        price = prices[0][hour] if prices else None
+        known = flow.consumption is not None
+        soc = (
+            levels.get(flow.start.astimezone(UTC))
+            if flow.measured
+            else (points[hour].soc_percent if hour in points else None)
+        )
+        hours.append(
+            ReportHour(
+                hour=hour,
+                measured=flow.measured,
+                production_kwh=(
+                    _round(flow.production)
+                    if flow.production is not None
+                    else (0.0 if known and house.solar else None)
+                ),
+                consumption_kwh=_round(flow.consumption) if flow.consumption is not None else None,
+                solar_kwh=_round(flow.solar) if known else None,
+                battery_kwh=_round(flow.battery) if known else None,
+                grid_kwh=_round(flow.grid) if known else None,
+                grid_charge_kwh=_round(flow.grid_charge) if known and house.batteries else None,
+                import_kwh=_round(flow.imported) if flow.imported is not None else None,
+                export_kwh=_round(flow.exported) if flow.exported is not None else None,
+                soc_percent=soc,
+                price_eur_kwh=price,
+                off_peak=price is not None and top is not None and price < top,
+            )
+        )
+    measured = device_hours(house, start, limit) if when != "future" else {}
+    return DayReport(
+        day=day,
+        when=when,
+        view=view.kind if view is not None else None,
+        solar=house.solar,
+        battery=bool(house.batteries),
+        hours=hours,
+        measured_until=(
+            next((h.hour for h in hours if not h.measured), 24) if when == "today" else None
+        ),
+        soc_start_percent=levels.get((start - timedelta(hours=1)).astimezone(UTC)),
+        balance=balance(flows, house, limit),
+        devices=(
+            device_energies(house, flows, measured, _counts(state, house, day, day))
+            if when != "future"
+            else []
+        ),
+        unmeasured=unmeasured(flows, measured.values(), house),
+        planned_costs=_planned_costs(view, flows, house)
+        if view is not None and when != "past"
+        else {},
+        rows=past_rows(state, house, day) if when == "past" and view is None else [],
+    )
+
+
+@router.get("/api/history/day/{day}")
+async def day_route(request: Request, day: date, lang: str = "fr") -> DayReport:
+    """Bilan d'un jour : mesuré s'il est passé, mesuré puis prévu aujourd'hui, prévu ensuite."""
+    from wattslot.views.routes import day_view_of
+
+    state = request.app.state
+    house = await house_of(state)
+    now = datetime.now(UTC)
+    kind = view_kind(day, now.astimezone(house.zone).date())
+    view = await day_view_of(state, kind, lang) if kind is not None else None
+    if view is not None and view.day != day:  # plan pas encore refait depuis minuit
+        view = None
+    return await anyio.to_thread.run_sync(day_report, state, house, day, view, now)
+
+
+# --- Bilan d'un mois, d'une année -------------------------------------------------------------
+
+
+class Bucket(BaseModel):
+    start: date
+    balance: Balance
+
+
+class PeriodReport(BaseModel):
+    period: Literal["month", "year"]
+    start: date
+    end: date  # dernier jour compris
+    since: date | None = None  # premier mois dont des heures sont gardées
+    # Début de la première et de la dernière heure où la maison est mesurée.
+    measured_from: datetime | None = None
+    measured_to: datetime | None = None
+    solar: bool
+    battery: bool
+    balance: Balance
+    previous_cost_eur: float | None = None  # mois ou année d'avant, entièrement mesuré
+    buckets: list[Bucket]
+    devices: list[DeviceEnergy]
+    unmeasured: Unmeasured | None = None
+
+
+def month_end(first: date) -> date:
+    return (first.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+
+
+def previous_month(first: date) -> date:
+    return (first - timedelta(days=1)).replace(day=1)
+
+
+def first_month(state: Any) -> date | None:
+    """Premier mois dont l'application garde des heures."""
+    names = state.graph.named_graphs(f"{BASE}/graph/aggregates/{HOUR}/")
+    months = [name.rsplit("/", 1)[-1] for name in names]
+    return min((date.fromisoformat(f"{m}-01") for m in months), default=None)
+
+
+def period_report(
+    state: Any, house: House, period: Literal["month", "year"], first: date, now: datetime
+) -> PeriodReport:
+    today = now.astimezone(house.zone).date()
+    first = first.replace(day=1) if period == "month" else first.replace(month=1, day=1)
+    last = month_end(first) if period == "month" else first.replace(month=12, day=31)
+    since = first_month(state)
+    shown = min(last, today)
+    begin = max(first, since) if since is not None else first
+    start, end = day_bounds(begin, shown, house.zone)
+    flows = house.flows(start, end) if begin <= shown else []
+    if shown == today:
+        limit = measured_end(state, flows, now) or start
+        flows = [f for f in flows if f.start < limit]
+    if begin == since:  # heures d'avant la première mesure : l'application n'était pas là
+        first_known = next((i for i, f in enumerate(flows) if f.consumption is not None), 0)
+        flows = flows[first_known:]
+    groups: dict[date, list[Flow]] = defaultdict(list)
+    for flow in flows:
+        day = flow.start.date()
+        groups[day if period == "month" else day.replace(day=1)].append(flow)
+    previous = None
+    if period == "month" and since is not None and previous_month(first) >= since:
+        before = previous_month(first)
+        found = balance(house.flows(*day_bounds(before, month_end(before), house.zone)), house)
+        if not found.hours_missing and found.hours_priced == found.hours:
+            previous = found.cost_eur
+    measured = device_hours(house, start, end) if flows else {}
+    known = [f.start for f in flows if f.consumption is not None]
+    return PeriodReport(
+        period=period,
+        start=first,
+        end=last,
+        since=since,
+        measured_from=known[0] if known else None,
+        measured_to=known[-1] if known else None,
+        solar=house.solar,
+        battery=bool(house.batteries),
+        balance=balance(flows, house),
+        previous_cost_eur=previous,
+        buckets=[Bucket(start=day, balance=balance(groups[day], house)) for day in sorted(groups)],
+        devices=device_energies(house, flows, measured, _counts(state, house, begin, shown))
+        if flows
+        else [],
+        unmeasured=unmeasured(flows, measured.values(), house),
+    )
+
+
+def _cached(state: Any, key: tuple[Any, ...], build: Any) -> Any:
+    """Résultat gardé quelques minutes : une année lit des milliers d'heures de chaque compteur.
+    La clé porte la dernière heure agrégée : une mesure nouvelle est vue aussitôt."""
+    cache: dict[tuple[Any, ...], tuple[float, Any]] | None = getattr(state, "history_cache", None)
+    if cache is None:
+        cache = state.history_cache = {}
+    moment = time_module.monotonic()
+    for old in [k for k, (at, _) in cache.items() if moment - at > CACHE_S]:
+        cache.pop(old, None)
+    if key not in cache:
+        cache[key] = (moment, build())
+    return cache[key][1]
+
+
+@router.get("/api/history/period/{period}")
+async def period_route(
+    request: Request, period: Literal["month", "year"], start: date
+) -> PeriodReport:
+    """Bilan d'un mois (jour par jour) ou d'une année (mois par mois), mesures seulement."""
+    state = request.app.state
+    house = await house_of(state)
+    now = datetime.now(UTC)
+    today = now.astimezone(house.zone).date()
+    until = state.aggregator.status().complete_until.get(HOUR)
+
+    def build() -> PeriodReport:
+        report: PeriodReport = _cached(
+            state,
+            (period, start, today, until, house.saved.model_dump_json(), len(house.home.devices)),
+            lambda: period_report(state, house, period, start, now),
+        )
+        return report
+
+    return await anyio.to_thread.run_sync(build)
+
+
+# --- Équipements ------------------------------------------------------------------------------
+
+
+class CycleRecord(BaseModel):
+    start: datetime
+    end: datetime
+    minutes: int
+    energy_kwh: float
+    mean_w: int
+    unusual: Literal["duration", "power_high", "power_low"] | None = None
+    verdict: str | None = None  # jugement gardé au carnet
+    watts: list[int] = []  # puissance moyenne de chaque quart d'heure
+
+
+class Usual(BaseModel):
+    """Cycles d'avant, auxquels celui-ci est comparé."""
+
+    cycles: int
+    minutes: int
+    energy_kwh: float
+    mean_w: int
+    low_w: list[int]
+    high_w: list[int]
+
+
+class Note(BaseModel):
+    id: int
+    created_at: datetime
+    day: date
+    kind: Literal["note", "normal", "fault", "unknown", "maintenance"]
+    code: str | None = None  # ce qui était inhabituel
+    cycle_start: datetime | None = None
+    text: str = ""
+
+
+class NoteRequest(BaseModel):
+    kind: Literal["note", "normal", "fault", "unknown", "maintenance"] = "note"
+    text: str = Field(default="", max_length=500)
+    day: date | None = None
+    code: str | None = Field(default=None, max_length=40)
+    cycle_start: datetime | None = None
+
+
+class Alert(BaseModel):
+    """Cycle récent inhabituel, pas encore jugé."""
+
+    cycle: CycleRecord
+    usual: Usual
+    seen: Note | None = None  # dernière explication donnée au même écart
+
+
+class DaySum(BaseModel):
+    start: date
+    energy_kwh: float | None = None
+    returned_kwh: float | None = None  # batterie : énergie rendue
+    cost_eur: float | None = None
+    cycles: int | None = None
+    hours: int = 0  # heures mesurées
+    # Part de l'énergie dont le prix est connu, et son coût (``device_coverage``).
+    priced_kwh: float | None = None
+    priced_cost_eur: float | None = None
+
+
+class DeviceHour(BaseModel):
+    """Une heure de l'équipement, d'après ses seuls capteurs."""
+
+    hour: int
+    energy_kwh: float | None = None  # consommée, produite, chargée ou achetée
+    returned_kwh: float | None = None  # rendue par la batterie, ou envoyée au réseau
+    soc_percent: float | None = None  # batterie, à la fin de l'heure
+
+
+class DeviceSummary(DeviceEnergy):
+    behavior: str | None = None
+    last_start: datetime | None = None
+    alert: Alert | None = None
+    # Panneaux : production moyenne du dernier quart d'heure clos, celui de ``views/now.py``.
+    power_w: float | None = None
+    power_from: datetime | None = None
+    power_until: datetime | None = None
+
+
+class DeviceHistory(BaseModel):
+    key: str
+    name: str
+    kind: DeviceKind
+    behavior: str | None = None
+    cycles: list[CycleRecord]  # du plus récent au plus ancien
+    usual: Usual | None = None
+    alert: Alert | None = None
+    today: list[DeviceHour] = []  # heures closes d'aujourd'hui, propres à cet équipement
+    days: list[DaySum]  # 31 derniers jours
+    months: list[DaySum]
+    notes: list[Note]
+
+
+def _mean_w(cycle: Cycle) -> float:
+    return cycle.energy_kwh * 60_000 / cycle.minutes if cycle.minutes > 0 else 0.0
+
+
+def cycle_watts(cycle: Cycle) -> list[int]:
+    """Puissance moyenne de chaque quart d'heure du cycle, d'après sa forme gardée au journal ;
+    le dernier quart d'heure est ramené à sa partie en marche."""
+    watts = []
+    for index, part in enumerate(cycle.shape):
+        length = min(15.0, cycle.minutes - 15 * index)
+        if length <= 0:
+            break
+        watts.append(round(part * cycle.energy_kwh * 60_000 / max(length, 5.0)))
+    return watts
+
+
+def _quantile(values: Sequence[float], share: float) -> float:
+    ordered = sorted(values)
+    position = share * (len(ordered) - 1)
+    low = int(position)
+    high = min(low + 1, len(ordered) - 1)
+    return ordered[low] + (ordered[high] - ordered[low]) * (position - low)
+
+
+def usual_of(cycles: Sequence[Cycle]) -> Usual | None:
+    kept = significant(cycles)
+    if len(kept) < USUAL_CYCLES:
+        return None
+    curves = [curve for c in kept if (curve := cycle_watts(c))]
+    length = round(_quantile([len(curve) for curve in curves], 0.9)) if curves else 0
+    columns = [[curve[i] if i < len(curve) else 0 for curve in curves] for i in range(length)]
+    return Usual(
+        cycles=len(kept),
+        minutes=round(median(c.minutes for c in kept)),
+        energy_kwh=_round(median(c.energy_kwh for c in kept)),
+        mean_w=round(median(_mean_w(c) for c in kept)),
+        low_w=[round(_quantile(column, 0.1)) for column in columns],
+        high_w=[round(_quantile(column, 0.9)) for column in columns],
+    )
+
+
+def unusual(
+    cycle: Cycle, before: Sequence[Cycle]
+) -> Literal["duration", "power_high", "power_low"] | None:
+    """Écart d'un cycle aux cycles d'avant. La puissance d'abord : c'est elle qui trahit une
+    panne ; la durée seule varie avec l'usage (eau tirée, programme choisi) et n'est signalée
+    que bien au-delà des cycles déjà vus."""
+    kept = significant([*before, cycle])
+    if cycle not in kept or len(kept) - 1 < USUAL_CYCLES:
+        return None
+    others = [c for c in kept if c is not cycle]
+    powers = [_mean_w(c) for c in others]
+    power, usual = _mean_w(cycle), median(powers)
+    if power > max(usual * (1 + POWER_RATIO), _quantile(powers, 0.95) * 1.1):
+        return "power_high"
+    if power < min(usual * (1 - POWER_RATIO), _quantile(powers, 0.05) * 0.9):
+        return "power_low"
+    minutes = [c.minutes for c in others]
+    if (
+        cycle.minutes > max(median(minutes) * LONG_RATIO, _quantile(minutes, 0.95) * 1.1)
+        and cycle.minutes - median(minutes) >= LONG_MIN
+    ):
+        return "duration"
+    return None
+
+
+def _before(cycles: Sequence[Cycle], index: int) -> list[Cycle]:
+    first = cycles[index].start - timedelta(days=USUAL_DAYS)
+    return [c for c in cycles[:index] if c.start >= first]
+
+
+def notes_of(database: sqlite3.Connection, key: str) -> list[Note]:
+    rows = database.execute(
+        "SELECT id, created_at, day, kind, code, cycle_start, text FROM device_notes "
+        "WHERE device_key = ? ORDER BY day DESC, id DESC",
+        (key,),
+    )
+    return [
+        Note(
+            id=row[0],
+            created_at=datetime.fromisoformat(row[1]),
+            day=date.fromisoformat(row[2]),
+            kind=row[3],
+            code=row[4],
+            cycle_start=datetime.fromisoformat(row[5]) if row[5] else None,
+            text=row[6],
+        )
+        for row in rows
+    ]
+
+
+def cycle_records(
+    cycles: Sequence[Cycle], notes: Sequence[Note], zone: ZoneInfo
+) -> list[CycleRecord]:
+    """Cycles du plus récent au plus ancien, chacun comparé à ceux qui le précèdent."""
+    verdicts = {n.cycle_start: n.kind for n in notes if n.cycle_start and n.kind != "note"}
+    ordered = sorted(cycles, key=lambda c: c.start)
+    kept = set(significant(ordered))
+    records = [
+        CycleRecord(
+            start=c.start.astimezone(zone),
+            end=c.end.astimezone(zone),
+            minutes=round(c.minutes),
+            energy_kwh=_round(c.energy_kwh),
+            mean_w=round(_mean_w(c)),
+            unusual=unusual(c, _before(ordered, index)),
+            verdict=verdicts.get(c.start),
+            watts=cycle_watts(c),
+        )
+        for index, c in enumerate(ordered)
+        if c in kept
+    ]
+    return records[::-1][:MAX_CYCLES]
+
+
+def alert_of(
+    cycles: Sequence[Cycle], notes: Sequence[Note], zone: ZoneInfo, now: datetime
+) -> Alert | None:
+    ordered = sorted(cycles, key=lambda c: c.start)
+    for index in range(len(ordered) - 1, -1, -1):
+        cycle = ordered[index]
+        if cycle.start < now - timedelta(days=ALERT_DAYS):
+            return None
+        found = unusual(cycle, _before(ordered, index))
+        if found is None or any(n.cycle_start == cycle.start for n in notes):
+            continue
+        usual = usual_of(_before(ordered, index))
+        if usual is None:
+            continue
+        record = cycle_records([cycle], notes, zone)[0].model_copy(update={"unusual": found})
+        seen = next((n for n in notes if n.code == found and n.kind == "normal" and n.text), None)
+        return Alert(cycle=record, usual=usual, seen=seen)
+    return None
+
+
+def own_hours(
+    house: House, device: HomeDevice, start: datetime, end: datetime
+) -> tuple[dict[datetime, float], dict[datetime, float]]:
+    """(consommée, produite, chargée ou achetée ; rendue ou envoyée) chaque heure, d'après les
+    seuls capteurs de cet équipement."""
+    role = {
+        DeviceKind.SOLAR: Role.ENERGY_PRODUCED,
+        DeviceKind.BATTERY: Role.ENERGY_CHARGED,
+        DeviceKind.GRID: Role.ENERGY_IMPORTED,
+    }.get(device.kind, Role.ENERGY_CONSUMED)
+
+    def hours_of(wanted: Role) -> dict[datetime, float]:
+        entities = [s.entity_id for s in home_model.counted_sensors(device) if s.role is wanted]
+        return read_hours(house.reader, entities, start, end, house.limit_kwh)
+
+    other = {DeviceKind.BATTERY: Role.ENERGY_DISCHARGED, DeviceKind.GRID: Role.ENERGY_EXPORTED}
+    return hours_of(role), hours_of(other[device.kind]) if device.kind in other else {}
+
+
+def device_today(house: House, device: HomeDevice, today: date) -> list[DeviceHour]:
+    """Les heures closes d'aujourd'hui, sans rien prendre au total de la maison."""
+    start, end = day_bounds(today, today, house.zone)
+    hours, returned = own_hours(house, device, start, end)
+    levels: dict[datetime, float] = {}
+    if device.kind is DeviceKind.BATTERY:
+        entity = next((s.entity_id for s in device.sensors if s.role is Role.STATE_OF_CHARGE), None)
+        for a in house.reader.read(entity, HOUR, start, end) if entity else []:
+            value = a.last if a.last is not None else a.mean
+            if value is not None:
+                levels[a.start.astimezone(UTC)] = round(value, 1)
+    return [
+        DeviceHour(
+            hour=moment.astimezone(house.zone).hour,
+            energy_kwh=_round(hours[moment]) if moment in hours else None,
+            returned_kwh=_round(returned[moment]) if moment in returned else None,
+            soc_percent=levels.get(moment),
+        )
+        for moment in sorted({*hours, *returned, *levels})
+    ]
+
+
+def _day_sums(
+    house: House, device: HomeDevice, flows: Sequence[Flow], start: datetime, end: datetime
+) -> tuple[dict[date, DaySum], dict[date, DaySum]]:
+    """(par jour, par mois) l'énergie de l'équipement : consommée, produite ou stockée."""
+    consumer = device.kind not in (DeviceKind.SOLAR, DeviceKind.BATTERY, DeviceKind.GRID)
+    hours, returned = own_hours(house, device, start, end)
+    by_hour = {flow.start.astimezone(UTC): flow for flow in flows}
+    found: list[dict[date, DaySum]] = []
+    for monthly in (False, True):
+        groups: dict[date, dict[datetime, float]] = defaultdict(dict)
+        shares: dict[date, tuple[float, float, float]] = {}
+        backs: dict[date, float] = defaultdict(float)
+        for source, target in ((hours, groups), (returned, None)):
+            for moment, kwh in source.items():
+                day = moment.astimezone(house.zone).date()
+                day = day.replace(day=1) if monthly else day
+                if target is None:
+                    backs[day] += kwh
+                else:
+                    target[day][moment] = kwh
+        if consumer:
+            shares = {day: device_coverage(own, by_hour, house) for day, own in groups.items()}
+        found.append(
+            {
+                day: DaySum(
+                    start=day,
+                    energy_kwh=_round(sum(groups[day].values())) if day in groups else None,
+                    returned_kwh=_round(backs[day]) if day in backs else None,
+                    cost_eur=device_cost(groups[day], by_hour, house)[0]
+                    if consumer and day in groups
+                    else None,
+                    hours=len(groups[day]) if day in groups else 0,
+                    priced_kwh=shares[day][1] if day in shares else None,
+                    priced_cost_eur=shares[day][2] if day in shares and shares[day][1] else None,
+                )
+                for day in sorted({*groups, *backs})
+            }
+        )
+    return found[0], found[1]
+
+
+def _cycles_of(state: Any, house: House, key: str, first: date, last: date) -> list[Cycle] | None:
+    """Cycles du journal ; ``None`` : équipement sans cycle."""
+    appliance = next((a for a in cycle_appliances(house.home, house.saved) if a.key == key), None)
+    if appliance is None or _behavior(house, key) is Behavior.RUNTIME:
+        return None
+    return _journal(state, house).cycles(appliance, first, last)
+
+
+def _behavior(house: House, key: str) -> Behavior | None:
+    settings = configuration.effective(house.home, house.saved).devices
+    return next((s.behavior for s in settings if s.key == key), None)
+
+
+def device_history(state: Any, house: House, device: HomeDevice, now: datetime) -> DeviceHistory:
+    today = now.astimezone(house.zone).date()
+    first = today.replace(day=1)
+    for _ in range(HISTORY_MONTHS - 1):
+        first = previous_month(first)
+    since = first_month(state)
+    if since is not None:
+        first = max(first, since)
+    start, end = day_bounds(first, today, house.zone)
+    until = state.aggregator.status().complete_until.get(HOUR)
+    flows = (
+        _cached(state, ("flows", start, end, until), lambda: house.flows(start, end))
+        if any(s.role is Role.ENERGY_CONSUMED for s in device.sensors)
+        else []
+    )
+    days, months = _day_sums(house, device, flows, start, end)
+    cycles = _cycles_of(state, house, device.key, first, today)
+    notes = notes_of(state.database, device.key)
+    kept = significant(cycles or [])
+    known_from = _journal_start(state, device.key)
+    for monthly, sums in ((False, days), (True, months)):
+        counts: dict[date, int] = defaultdict(int)
+        for cycle in kept:
+            day = cycle.start.astimezone(house.zone).date()
+            counts[day.replace(day=1) if monthly else day] += 1
+        if cycles is not None and known_from is not None:
+            for day, found in sums.items():
+                if day >= known_from:
+                    found.cycles = counts.get(day, 0)
+    recent = today - timedelta(days=30)
+    behavior = _behavior(house, device.key)
+    return DeviceHistory(
+        key=device.key,
+        name=device.name,
+        kind=device.kind,
+        behavior=behavior.value if behavior is not None else None,
+        cycles=cycle_records(cycles or [], notes, house.zone),
+        usual=usual_of([c for c in kept if c.start >= now - timedelta(days=USUAL_DAYS)]),
+        alert=alert_of(cycles or [], notes, house.zone, now),
+        today=device_today(house, device, today),
+        days=[d for day, d in days.items() if day >= recent],
+        months=list(months.values()),
+        notes=notes,
+    )
+
+
+def device_summaries(state: Any, house: House, days: int, now: datetime) -> list[DeviceSummary]:
+    today = now.astimezone(house.zone).date()
+    first = today - timedelta(days=days - 1)
+    start, end = day_bounds(first, today, house.zone)
+    flows = house.flows(start, end)
+    energies = {
+        d.key: d
+        for d in device_energies(
+            house, flows, device_hours(house, start, end), _counts(state, house, first, today)
+        )
+    }
+    found = []
+    for device in house.home.devices:
+        cycles = _cycles_of(state, house, device.key, today - timedelta(days=USUAL_DAYS), today)
+        energy = energies.get(device.key) or DeviceEnergy(
+            key=device.key, name=device.name, kind=device.kind
+        )
+        behavior = _behavior(house, device.key)
+        kept = significant(cycles or [])
+        found.append(
+            DeviceSummary(
+                **energy.model_dump(),
+                behavior=behavior.value if behavior is not None else None,
+                last_start=max((c.start for c in kept), default=None),
+                alert=alert_of(cycles, notes_of(state.database, device.key), house.zone, now)
+                if cycles
+                else None,
+            )
+        )
+    return found
+
+
+def current_power(
+    house: House, device: HomeDevice, until: datetime | None, now: datetime
+) -> float | None:
+    """Puissance moyenne de cette installation solaire au quart d'heure clos ``until``. Tirée du
+    même compteur que la production de la maison (``views/now.py``) : les installations
+    s'additionnent. Sans compteur lu, celle de son capteur de puissance."""
+    if device.kind is not DeviceKind.SOLAR or until is None or now - until > STALE_AFTER:
+        return None
+    since = until - QUARTER_LENGTH
+    energies = [
+        a.energy_kwh
+        for s in home_model.counted_sensors(device)
+        if s.role is Role.ENERGY_PRODUCED
+        for a in house.reader.read(s.entity_id, QUARTER, since, until)
+        if a.energy_kwh is not None
+    ]
+    if energies:
+        return round(sum(energies) * 1000 * (timedelta(hours=1) / QUARTER_LENGTH), 1)
+    for sensor in device.sensors:
+        if sensor.role is Role.POWER_PRODUCED:
+            for a in house.reader.read(sensor.entity_id, QUARTER, since, until):
+                if a.mean is not None:
+                    return round(a.mean, 1)
+    return None
+
+
+async def warm_up(state: Any) -> None:
+    """Lit une fois, sans hâte, les mois terminés de chaque compteur (cette année et la
+    précédente) : la première année ou la première fiche ouverte n'attend pas."""
+    await asyncio.sleep(WARM_UP_DELAY_S)
+    try:
+        house = await house_of(state)
+        today = datetime.now(UTC).astimezone(house.zone).date()
+        first = await anyio.to_thread.run_sync(first_month, state)
+        if first is None:
+            return
+        first = max(first, date(today.year - 1, 1, 1))
+        start, end = day_bounds(first, today.replace(day=1) - timedelta(days=1), house.zone)
+        for device in house.home.devices:
+            for sensor in home_model.counted_sensors(device):
+                if sensor.role in ENERGY_ROLES:
+                    await anyio.to_thread.run_sync(
+                        house.reader.hour_energy, sensor.entity_id, start, end
+                    )
+                    await asyncio.sleep(0.2)
+    except Exception:
+        logger.exception("Lecture anticipée des bilans impossible")
+
+
+@router.get("/api/history/devices")
+async def devices_route(
+    request: Request, days: int = Query(default=30, ge=1, le=366)
+) -> list[DeviceSummary]:
+    """Équipements de la maison sur les derniers jours : énergie, coût, cycles, écart à juger."""
+    state = request.app.state
+    house = await house_of(state)
+    until = state.aggregator.status().complete_until.get(HOUR)
+    changes = state.database.execute("SELECT COUNT(*), MAX(id) FROM device_notes").fetchone()
+    key = ("devices", days, until, house.saved.model_dump_json(), tuple(changes))
+    names = tuple((d.key, d.name) for d in house.home.devices)
+
+    def build() -> list[DeviceSummary]:
+        found: list[DeviceSummary] = _cached(
+            state, (*key, names), lambda: device_summaries(state, house, days, datetime.now(UTC))
+        )
+        now = datetime.now(UTC)
+        quarter = state.aggregator.status().complete_until.get(QUARTER)
+        powers = {d.key: current_power(house, d, quarter, now) for d in house.home.devices}
+        return [
+            d.model_copy(
+                update={
+                    "power_w": power,
+                    "power_from": quarter - QUARTER_LENGTH if quarter else None,
+                    "power_until": quarter,
+                }
+            )
+            if (power := powers.get(d.key)) is not None
+            else d
+            for d in found
+        ]
+
+    return await anyio.to_thread.run_sync(build)
+
+
+def _device(house: House, key: str) -> HomeDevice:
+    found = next((d for d in house.home.devices if d.key == key), None)
+    if found is None:
+        raise HTTPException(status_code=404, detail="unknown_device")
+    return found
+
+
+@router.get("/api/history/devices/{key}")
+async def device_route(request: Request, key: str) -> DeviceHistory:
+    """Un équipement : ses cycles comparés aux précédents, ses jours, ses mois, son carnet."""
+    state = request.app.state
+    house = await house_of(state)
+    device = _device(house, key)
+    return await anyio.to_thread.run_sync(device_history, state, house, device, datetime.now(UTC))
+
+
+@router.post("/api/history/devices/{key}/notes", status_code=201)
+def add_note(request: Request, key: str, body: NoteRequest) -> Note:
+    """Ajoute une ligne au carnet : un mot, un entretien, ou le jugement d'un cycle inhabituel
+    (celui d'avant sur le même cycle est remplacé)."""
+    state = request.app.state
+    if key not in {d.key for d in home_model.load(state.graph).devices}:
+        raise HTTPException(status_code=404, detail="unknown_device")
+    if body.kind in ("note", "maintenance") and not body.text.strip():
+        raise HTTPException(status_code=422, detail="empty_note")
+    now = datetime.now(UTC)
+    zone = state.raw.zone
+    day = body.day or (body.cycle_start or now).astimezone(zone).date()
+    start = body.cycle_start.astimezone(UTC).isoformat() if body.cycle_start else None
+    database: sqlite3.Connection = state.database
+    with database:
+        if start is not None:
+            database.execute(
+                "DELETE FROM device_notes WHERE device_key = ? AND cycle_start = ?", (key, start)
+            )
+        cursor = database.execute(
+            "INSERT INTO device_notes (device_key, created_at, day, kind, code, cycle_start, text) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                key,
+                now.isoformat(),
+                day.isoformat(),
+                body.kind,
+                body.code,
+                start,
+                body.text.strip(),
+            ),
+        )
+    return next(n for n in notes_of(database, key) if n.id == cursor.lastrowid)
+
+
+@router.delete("/api/history/devices/{key}/notes/{note_id}", status_code=204)
+def remove_note(request: Request, key: str, note_id: int) -> Response:
+    with request.app.state.database as database:
+        cursor = database.execute(
+            "DELETE FROM device_notes WHERE device_key = ? AND id = ?", (key, note_id)
+        )
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="unknown_note")
+    return Response(status_code=204)

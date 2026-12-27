@@ -1394,7 +1394,7 @@ def get_requests(state: Any) -> dict[str, Any]:
     }
 
 
-async def _tariff_context(state: Any, tariff: Tariff, today: date) -> TariffContext:
+async def live_tariff_context(state: Any, tariff: Tariff, today: date) -> TariffContext:
     """Couleur des jours et prix publiés, lus dans HA comme pour le calcul ; sans HA, aucun."""
     client = getattr(state, "home_assistant", None)
     if not needs_states(tariff) or client is None:
@@ -1446,7 +1446,7 @@ async def get_tariff(state: Any, day: Literal["today", "tomorrow"] = "today") ->
     tariff = configuration.tariff_of(configuration.load(state.graph))
     today = today_of(state)
     wanted = today + timedelta(days=1) if day == "tomorrow" else today
-    context = await _tariff_context(state, tariff, today)
+    context = await live_tariff_context(state, tariff, today)
     found: dict[str, Any] = {
         "day": _when(wanted, today, lang),
         "tariff": catalog(lang)[f"assistant.tariff.{tariff.kind.value}"],

@@ -9,8 +9,9 @@ import { useEffect, useState } from "react";
 import { getJson } from "../api";
 import { connectionErrorParams } from "../connection/service";
 import { useI18n } from "../i18n/I18nProvider";
-import { statusLevel } from "../nav/status";
+import { refreshStatus, statusLevel } from "../nav/status";
 import { longDate } from "../plan/format";
+import { useCards } from "../ui/cards";
 import { useShowMore, VISIBLE_ITEMS } from "../ui/ShowMore";
 import { formatDate, formatNumber } from "./format";
 
@@ -35,6 +36,7 @@ export default function ProblemsSection({ version, onNavigate, checking, onCheck
   onCheck: () => void;
 }) {
   const { t, language } = useI18n();
+  const cards = useCards();
   const [load, setLoad] = useState<Load>({ status: "loading" });
 
   useEffect(() => {
@@ -44,7 +46,11 @@ export default function ProblemsSection({ version, onNavigate, checking, onCheck
       version > 0 ? "api/diagnostic/problems?refresh=true" : "api/diagnostic/problems",
       controller.signal,
     )
-      .then((problems) => setLoad({ status: "ready", problems }))
+      .then((problems) => {
+        setLoad({ status: "ready", problems });
+        // Le serveur vient de relire Home Assistant : la pastille et le menu suivent.
+        if (version > 0) refreshStatus();
+      })
       .catch(() => {
         if (!controller.signal.aborted) setLoad({ status: "error" });
       });
@@ -105,7 +111,9 @@ export default function ProblemsSection({ version, onNavigate, checking, onCheck
   };
 
   const problems = load.status === "ready" ? load.problems : [];
-  const level = load.status === "error" ? "blocking" : load.status === "ready" ? statusLevel(problems) : "setup";
+  const found = load.status === "error" ? "blocking" : load.status === "ready" ? statusLevel(problems) : "setup";
+  // Nouveau design : pas de vert tant qu'un point reste à regarder.
+  const level = cards && found === "ok" && problems.length > 0 ? "degraded" : found;
   const title =
     load.status === "loading"
       ? t("problems.loading")

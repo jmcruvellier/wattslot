@@ -117,3 +117,4 @@ L'application de Home Assistant reste en root, sous son profil AppArmor.
 | `TZ` | Fuseau des journaux ; le plan suit celui de Home Assistant |
 | `WATTSLOT_ALLOWED_HOSTS` | Noms d'hôte admis en plus des adresses locales, séparés par des virgules (proxy inverse, nom de domaine local comme `wattslot.example.net`) ; voir *Sécurité* plus haut |
 | `WATTSLOT_HOME_ASSISTANT_CHAT` | `true` pour discuter avec les agents de Home Assistant depuis l'écran **Assistant** ; désactivé par défaut en mode autonome |
+| `WATTSLOT_READ_ONLY` | `true` pour une copie d'essai à côté de votre WattSlot habituel : elle lit Home Assistant mais ne lui envoie rien (ni notification, ni capteur, ni commande de batterie) ; désactivé par défaut |

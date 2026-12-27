@@ -1,0 +1,302 @@
+// Appareils : ceux que WattSlot place d'un côté, ceux qu'il suit seulement de l'autre, et sous les
+// deux la production, le stockage et le réseau. La fiche choisie s'ouvre à droite. La liste vient
+// des équipements déclarés ; un appareil sans mesure le dit, ce n'est pas zéro.
+
+import { useState } from "react";
+
+import type { HomeDevice } from "../home/types";
+import { useCurrency } from "../i18n/currency";
+import { useI18n } from "../i18n/I18nProvider";
+import { clock, kwh, percent, wholeHour } from "../plan/format";
+import { useDay, useNowMinute, type DeviceEnergy } from "./data";
+import { DeviceFile } from "./DeviceFile";
+import { EnergyList } from "./EnergyList";
+import { groups, kindOf, useHouse } from "./home";
+import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
+import { groupKey, groupOf, partsOf, SOURCES, wholeNow, type Source } from "./installation";
+import { costOf, dayRows, type DayRow, type Seg } from "./model";
+import { usePanel } from "./panel";
+import { EnergyFile } from "./PanelView";
+import type { DeviceTab } from "./routes";
+import { useShell } from "./shell";
+import { Btn, Message, Plain, Split, Tabs } from "./ui";
+import { energyText } from "./units";
+
+type Side = "placed" | "followed";
+type Span = "today" | "month";
+type Sort = "energy" | "cost" | "name";
+
+/** À regarder, en marche ou à lancer d'abord ; ce qui n'a rien de prévu à la fin. */
+const RANK: Record<DayRow["state"], number> = { running: 1, late: 2, missed: 3, planned: 4, done: 5, none: 6 };
+
+export function DevicesScreen({ device, tab }: { device: string | null; tab: DeviceTab | null }) {
+  const { language, t } = useI18n();
+  const house = useHouse();
+  const shell = useShell();
+  const { go } = usePanel();
+  const minute = useNowMinute();
+  const [span, setSpan] = useState<Span>("today");
+  const [picked, setPicked] = useState<{ side: Side; device: string | null } | null>(null);
+  const { report } = useDay(shell.today);
+  const rows = dayRows(report.data, shell.view, house, minute / 60, language, t);
+  const summaries = shell.devices.data;
+  const found = groups(house);
+  const alertOf = (key: string) => (summaries?.find((item) => item.key === key)?.alert ? t("next.to_check") : null);
+  const rowOf = (key: string) => rows.find((row) => row.key === key);
+  const rank = (key: string) => (alertOf(key) ? 0 : RANK[rowOf(key)?.state ?? "none"]);
+  const placed = [...found.placed].sort((a, b) => rank(a.key) - rank(b.key) || (rowOf(a.key)?.start ?? 99) - (rowOf(b.key)?.start ?? 99) || a.name.localeCompare(b.name, language));
+  // Une fiche ouverte par son adresse montre l'onglet où se trouve l'appareil ; un onglet choisi
+  // reste, tant qu'on n'ouvre pas un appareil de l'autre.
+  const home: Side | null = found.followed.some((item) => item.key === device) ? "followed" : found.placed.some((item) => item.key === device) ? "placed" : null;
+  const side = picked && (picked.device === device || home === null) ? picked.side : (home ?? "placed");
+  const open = (key: string) => go({ view: "devices", device: key, tab: alertOf(key) ? "check" : null });
+  const source = span === "today" ? report.data?.devices : summaries;
+  // Pas encore lu ou illisible : ce n'est pas « pas de mesure ».
+  const read = span === "today" ? report : shell.devices;
+  const waiting = source ? null : (
+    <Message title={t(read.loading ? "next.loading" : "next.unavailable")}>{!read.loading && <Btn onClick={read.reload}>{t("next.retry")}</Btn>}</Message>
+  );
+  const energies = (list: HomeDevice[], from: DeviceEnergy[] | undefined = source): DeviceEnergy[] =>
+    list.map((item) => {
+      const known = from?.find((one) => one.key === item.key);
+      const kind = kindOf(house, item.key) ?? item.kind;
+      return known ? { ...known, name: item.name, kind } : { key: item.key, name: item.name, kind, energy_kwh: null, cost_eur: null, solar_percent: null, cycles: null };
+    });
+  // La fiche suit l'onglet : un appareil de l'autre onglet laisse la place au premier de celui-ci.
+  // La production, le stockage et le réseau se voient sous les deux. Le premier des suivis est
+  // celui du jour : changer la période de la liste ne change pas la fiche.
+  const kept = device !== null && (home === null || home === side) ? device : null;
+  const chosen = kept ?? (side === "placed" ? placed[0] : sorted(energies(found.followed, report.data?.devices), "energy", language)[0])?.key ?? found.installation[0]?.key ?? null;
+  const group = groupOf(chosen);
+  const energy = energies(house.devices).find((item) => item.key === chosen)?.energy_kwh ?? null;
+  return (
+    <Split
+      name="devices"
+      detail={device !== null}
+      onBack={() => go({ view: "devices", device: null, tab: null })}
+      left={
+        <div className="nx-devices">
+          <Tabs
+            label={t("next.nav.devices")}
+            value={side}
+            onChange={(next) => setPicked({ side: next, device })}
+            tabs={[
+              { key: "placed", label: t("next.placed_count", { count: placed.length }), mark: side === "followed" && placed.some((item) => alertOf(item.key)) ? t("next.to_check") : null },
+              { key: "followed", label: t("next.followed_count", { count: found.followed.length }), mark: side === "placed" && found.followed.some((item) => alertOf(item.key)) ? t("next.to_check") : null },
+            ]}
+          />
+          <div className="nx-devices-bar">
+            <Tabs
+              compact
+              label={t("next.choose_period")}
+              value={span}
+              onChange={setSpan}
+              tabs={[
+                { key: "today", label: t("plan.tabs.today") },
+                { key: "month", label: t("next.days30") },
+              ]}
+            />
+            <Btn onClick={() => go({ view: "settings", page: "add" })}>
+              <Glyph name="plus" size={16} /> {t("next.add_device")}
+            </Btn>
+          </div>
+          {!house.ready ? (
+            <Message title={t("next.loading")} />
+          ) : side === "followed" ? (
+            found.followed.length === 0 ? (
+              <Message title={t("next.no_followed")} />
+            ) : (
+              waiting ?? <Followed devices={energies(found.followed)} chosen={chosen} onOpen={open} marked={alertOf} />
+            )
+          ) : placed.length === 0 ? (
+            <Message title={t("next.no_placed")} />
+          ) : span === "month" ? (
+            waiting ?? <div className="nx-devices-pane">
+              <Total devices={energies(placed)} />
+              <EnergyList devices={sorted(energies(placed), "energy", language)} note={t("next.devices_cost")} chosen={chosen} onOpen={open} marked={alertOf} />
+            </div>
+          ) : (
+            <div className="nx-cards" data-many={placed.length > 6}>
+              {placed.map((item) => (
+                <Card
+                  key={item.key}
+                  device={item}
+                  row={rowOf(item.key)}
+                  current={item.key === chosen}
+                  alert={alertOf(item.key)}
+                  energy={report.data ? (energies([item])[0].energy_kwh ?? null) : undefined}
+                  onOpen={open}
+                />
+              ))}
+            </div>
+          )}
+          {found.installation.length > 0 && (
+            <section className="nx-installation" aria-label={t("next.installation")}>
+              <h2>{t("next.installation")}</h2>
+              <div>
+                {SOURCES.filter((which) => partsOf(house, which).length > 0).map((which) => (
+                  <SourceEntry key={which} which={which} chosen={chosen} />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      }
+      right={
+        group ? (
+          <EnergyFile key={group} which={group} tab={tab} onTab={(next) => go({ view: "devices", device: groupKey(group), tab: next })} />
+        ) : chosen ? (
+          <DeviceFile
+            key={chosen}
+            device={chosen}
+            tab={device === chosen ? tab : null}
+            row={rowOf(chosen)}
+            state={
+              found.placed.some((item) => item.key === chosen)
+                ? t("next.nothing_today")
+                : span === "today" && energy !== null
+                  ? t("next.measured_today", { kwh: kwh(energy) })
+                  : t("next.followed")
+            }
+          />
+        ) : (
+          <Message title={t(house.ready ? "next.no_device" : "next.loading")} />
+        )
+      }
+    />
+  );
+}
+
+/** Ce que l'appareil fait aujourd'hui. Rien de prévu ne veut pas dire rien consommé. */
+function Card({ device, row, alert, energy, current, onOpen }: { device: HomeDevice; row: DayRow | undefined; alert: string | null; energy: number | null | undefined; current: boolean; onOpen: (key: string) => void }) {
+  const { language, t } = useI18n();
+  const house = useHouse();
+  const state = row && row.start !== null ? row.state : "none";
+  const at = (hour: number | null) => clock((hour ?? 0) * 60, language);
+  const big = state === "none" ? null : state === "running" ? t("next.ends_big", { time: at(row?.end ?? null) }) : at(row?.start ?? null);
+  const measured = energy === undefined ? null : energy === null ? t("next.no_measure_lower") : t("next.measured_today", { kwh: kwh(energy) });
+  return (
+    <Plain className="nx-card" aria-current={current} data-state={alert ? "alert" : state} onClick={() => onOpen(device.key)}>
+      <DeviceGlyph kind={kindOf(house, device.key)} size={34} />
+      <span>
+        <b>{device.name}</b>
+        {big ? (
+          <span className="nx-card-when">
+            <strong>{big}</strong> <small data-tone={state}>{t(`next.row.${state}`)}</small>
+          </span>
+        ) : (
+          <span className="nx-card-idle">{t("next.nothing_today")}</span>
+        )}
+        {alert ? <small className="nx-to-check">{alert}</small> : <small>{measured ?? "\u00a0"}</small>}
+      </span>
+      {/* Rien de prévu ni de fait : pas de frise vide. */}
+      {row && row.segs.length > 0 && <Day segs={row.segs} />}
+    </Plain>
+  );
+}
+
+/** Sa journée de 0h à 24h : fait, en cours, prévu. */
+function Day({ segs }: { segs: Seg[] }) {
+  const { language } = useI18n();
+  const minute = useNowMinute();
+  const at = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`;
+  return (
+    <span className="nx-card-day" aria-hidden="true">
+      <span>
+        {segs.map((item, index) => (
+          <i key={index} data-state={item.state} style={{ left: at(item.start), right: `calc(100% - ${at(item.end)})` }} />
+        ))}
+        <u style={{ left: at(minute / 60) }} />
+      </span>
+      {[0, 6, 12, 18, 24].map((hour) => (
+        <small key={hour}>{wholeHour(hour, language)}</small>
+      ))}
+    </span>
+  );
+}
+
+const GLYPHS: Record<Source, GlyphName> = { sun: "sun", battery: "battery", grid: "grid" };
+
+/** Soleil, batterie ou réseau en une entrée, quel que soit le nombre d'installations. */
+function SourceEntry({ which, chosen }: { which: Source; chosen: string | null }) {
+  const { t } = useI18n();
+  const { view } = useShell();
+  const house = useHouse();
+  const { go } = usePanel();
+  const parts = partsOf(house, which);
+  const many = parts.length > 1;
+  const { value, state } = wholeNow(which, view, t);
+  return (
+    <Plain
+      className="nx-source"
+      aria-current={chosen === groupKey(which) || parts.some((item) => item.key === chosen)}
+      onClick={() => go({ view: "devices", device: many ? groupKey(which) : parts[0].key, tab: null })}
+    >
+      <Glyph name={GLYPHS[which]} size={28} />
+      <span>
+        <b>{t(which === "battery" && many ? "next.batteries" : `next.${which}`)}</b>
+        {value !== null && <strong>{value}</strong>}
+        <small>{[many && t(which === "battery" ? "next.count_batteries" : "next.count_parts", { count: parts.length }), (!many || value === null) && state].filter(Boolean).join(", ")}</small>
+      </span>
+    </Plain>
+  );
+}
+
+function sorted(devices: DeviceEnergy[], by: Sort, language: string): DeviceEnergy[] {
+  const name = (a: DeviceEnergy, b: DeviceEnergy) => a.name.localeCompare(b.name, language, { numeric: true });
+  const value = (item: DeviceEnergy) => (by === "cost" ? costOf(item).cost : item.energy_kwh) ?? -Infinity;
+  // Ce qui n'est pas mesuré passe après zéro.
+  return [...devices].sort((a, b) => (by === "name" || value(a) === value(b) ? name(a, b) : value(b) - value(a)));
+}
+
+function Total({ devices }: { devices: DeviceEnergy[] }) {
+  const { t } = useI18n();
+  const { money } = useCurrency();
+  const known = devices.filter((item) => item.energy_kwh !== null);
+  if (known.length === 0) return null;
+  const all = known.reduce((sum, item) => sum + (item.energy_kwh ?? 0), 0);
+  const costs = known.map((item) => ({ ...costOf(item), energy: item.energy_kwh ?? 0 })).filter((item) => item.cost !== null);
+  const share = all > 0 ? costs.reduce((sum, item) => sum + item.energy * item.share, 0) / all : 1;
+  return (
+    <p className="nx-total">
+      <span>{t("next.list_total", { count: known.length })}</span>
+      <strong>{energyText(all)}</strong>
+      {costs.length > 0 && (
+        <strong>
+          {money(costs.reduce((sum, item) => sum + (item.cost ?? 0), 0), { digits: 2 })}
+          {share < 0.995 && <small> {t("next.cost_share", { percent: percent(Math.floor(share * 100)) })}</small>}
+        </strong>
+      )}
+    </p>
+  );
+}
+
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Appareils suivis : recherche, tri, et une liste qui défile seule. */
+function Followed({ devices, chosen, onOpen, marked }: { devices: DeviceEnergy[]; chosen: string | null; onOpen: (key: string) => void; marked: (key: string) => string | null }) {
+  const { language, t } = useI18n();
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<Sort>("energy");
+  const priced = devices.some((item) => costOf(item).cost !== null);
+  const by = sort === "cost" && !priced ? "energy" : sort;
+  const shown = sorted(
+    devices.filter((item) => plain(item.name).includes(plain(search.trim()))),
+    by,
+    language,
+  );
+  return (
+    <div className="nx-devices-pane">
+      <div className="nx-find">
+        <input type="search" value={search} placeholder={t("next.find_device")} aria-label={t("next.find_device")} onChange={(event) => setSearch(event.target.value)} />
+        <select value={by} aria-label={t("next.sort.label")} onChange={(event) => setSort(event.target.value as Sort)}>
+          <option value="energy">{t("next.sort.energy")}</option>
+          {priced && <option value="cost">{t("next.sort.cost")}</option>}
+          <option value="name">{t("next.sort.name")}</option>
+        </select>
+      </div>
+      <Total devices={shown} />
+      {shown.length === 0 ? <Message title={t("next.none_found", { text: search.trim() })} /> : <EnergyList devices={shown} note={t("next.devices_cost")} chosen={chosen} onOpen={onOpen} marked={marked} />}
+    </div>
+  );
+}

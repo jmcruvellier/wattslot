@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
+import { CardsContext } from "../ui/cards";
 import { applicationAddress, returnedFromHomeAssistant } from "./address";
 import ConnectionScreen from "./ConnectionScreen";
 import { type ConnectionInfo } from "./service";
@@ -134,6 +135,40 @@ describe("ConnectionScreen", () => {
 
     expect(calls.some((call) => call.url === "api/connection/retry" && call.method === "POST")).toBe(true);
     expect(await screen.findByText(/connecté/)).toBeInTheDocument();
+  });
+
+  const LINKED: ConnectionInfo = { ...NONE, source: "saved", url: "http://192.0.2.10:8123", method: "token", state: "connected" };
+  const disconnected = (calls: Call[]) => calls.filter((call) => call.method === "DELETE");
+
+  it("nouveau design : déconnecter demande d'abord, et dit ce qui s'arrête", async () => {
+    const calls = mockApi(LINKED);
+    render(
+      <I18nProvider>
+        <CardsContext.Provider value={true}>
+          <ConnectionScreen returned={null} />
+        </CardsContext.Provider>
+      </I18nProvider>,
+    );
+    const user = userEvent.setup();
+    const ask = await screen.findByRole("button", { name: "Se déconnecter" });
+    await user.click(ask);
+    const dialog = screen.getByRole("dialog", { name: "Déconnecter Home Assistant ?" });
+    expect(dialog).toHaveTextContent("ne reçoit plus les mesures");
+    expect(dialog).toHaveTextContent("Vos réglages et l’historique sont gardés");
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(disconnected(calls)).toHaveLength(0);
+    await user.click(ask);
+    await user.click(screen.getByRole("button", { name: "Déconnecter" }));
+    expect(disconnected(calls)).toHaveLength(1);
+  });
+
+  it("ancien design : déconnecter ne demande rien, comme avant", async () => {
+    const calls = mockApi(LINKED);
+    renderScreen();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Se déconnecter" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(disconnected(calls)).toHaveLength(1);
   });
 });
 

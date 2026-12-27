@@ -277,6 +277,29 @@ MIGRATIONS: tuple[str, ...] = (
     # « le » (0 : ce jour-là). Les demandes d'avant gardent le sens qu'elles avaient à leur
     # enregistrement : ce jour-là (09/12/2026).
     "ALTER TABLE requests ADD COLUMN flexible INTEGER NOT NULL DEFAULT 0",
+    # 33 : carnet d'un équipement (interface « Synthèse ») : mots, entretiens, et jugement d'un
+    # cycle inhabituel (``cycle_start``, ``code`` : ce qui l'était).
+    """
+    CREATE TABLE device_notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        device_key TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        day TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        code TEXT,
+        cycle_start TEXT,
+        text TEXT NOT NULL DEFAULT ''
+    )
+    """,
+    # 34 : prix de chaque jour, notés au calcul quand ils viennent de Home Assistant (couleur du
+    # jour, prix dynamique) : illisibles une fois le jour passé.
+    """
+    CREATE TABLE day_prices (
+        day TEXT PRIMARY KEY,
+        prices TEXT NOT NULL,
+        export_prices TEXT NOT NULL
+    )
+    """,
 )
 
 

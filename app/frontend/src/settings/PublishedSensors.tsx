@@ -18,6 +18,7 @@ export interface PublishedSensorsState {
   plan?: boolean;
   plan_entities?: string[];
   available: boolean; // faux : pas de connexion à Home Assistant réglée
+  read_only?: boolean; // version d'essai : connectée, mais rien n'est écrit
   published_at: string | null;
   error: "refused" | "unreachable" | "unknown" | null;
 }
@@ -113,6 +114,11 @@ export default function PublishedSensors() {
               ...(plan ? (state.plan_entities ?? []) : []),
             ]}
           />
+          {state.available && state.read_only && (
+            <p role="status" className="settings-note">
+              {t("settings.sensors.read_only")}
+            </p>
+          )}
           {!state.available && (
             <p role="status" className="settings-note">
               {t("settings.sensors.not_connected")}
