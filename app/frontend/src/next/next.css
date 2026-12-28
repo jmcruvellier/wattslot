@@ -5698,50 +5698,53 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     padding-inline: var(--s1);
   }
 
+  /* Trois rangées : aucun texte, si long soit-il, ne passe devant la maison. */
   .nx-moment {
-    height: clamp(230px, 62vw, 460px);
+    display: grid;
     flex: none;
-    max-height: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s2);
+    min-height: 0;
+    padding-block: var(--s1);
+    container-type: normal;
   }
 
   .nx-moment img {
-    inset: 4% 11% 24%; /* au-dessus de « Batterie » et « Réseau » */
-    width: 78%;
-    height: 72%;
+    position: static;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: 68%;
+    height: auto;
+    margin-block: -5% -2.5%; /* le vide de l'image, au-dessus du toit et sous la terrasse */
   }
 
-  /* Téléphone : « ≈ 1,2 kW » tient à droite du toit ; à gauche, le toit commence plus bas. */
   @media (max-width: 560px) {
     .nx-band-fact svg {
       width: 48px;
       height: 48px;
     }
-
-    .nx-moment img {
-      left: 9%;
-      width: 65%;
-    }
   }
 
   .nx .nx-metric {
+    position: static;
+    align-self: start;
+    justify-self: start;
     gap: 1px;
     padding: var(--s1);
   }
 
-  .nx-metric:is([data-which="sun"], [data-which="battery"]) {
-    left: 0;
-  }
-
-  .nx-metric:is([data-which="home"], [data-which="grid"]) {
-    right: 0;
-  }
-
-  .nx-metric:is([data-which="sun"], [data-which="home"]) {
-    top: 2%;
+  .nx .nx-metric:is([data-which="home"], [data-which="grid"]) {
+    justify-self: end;
+    text-align: right;
   }
 
   .nx-metric:is([data-which="battery"], [data-which="grid"]) {
-    bottom: 2%;
+    grid-row: 3;
+  }
+
+  .nx-metric small {
+    text-wrap: balance;
   }
 
   .nx-metric span svg {

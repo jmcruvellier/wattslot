@@ -3,7 +3,7 @@
 - mesures instantanées : poussées par Home Assistant, en mémoire (``instant.py``) ;
 - mesures historiques : relues sur le brut toutes les 15 min par défaut (réglage), et par chaque
   calcul ;
-- météo : lue à chaque calcul ;
+- prévisions météo : lues à chaque calcul (l'observation du moment, elle, a son heure sur l'écran) ;
 - planning : calculé chaque heure, et après certains changements.
 
 Chaque heure est celle de la donnée, jamais celle de la lecture de l'écran : « Mis à jour à 14h30 »

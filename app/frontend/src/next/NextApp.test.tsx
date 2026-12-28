@@ -1108,7 +1108,7 @@ describe("nouveau design", () => {
       expect(button()).toHaveAttribute("data-problem", "false");
       const menu = within(document.querySelector<HTMLElement>(".nx-top .nx-sync-menu")!);
       expect(menu.getByText("il y a 12 s")).toBeInTheDocument();
-      for (const name of ["Mesures instantanées", "Mesures historiques", "Météo", "Planning calculé"]) expect(menu.getByText(name)).toBeInTheDocument();
+      for (const name of ["Mesures instantanées", "Mesures historiques", "Prévisions météo", "Planning calculé"]) expect(menu.getByText(name)).toBeInTheDocument();
       expect(menu.getByText(/rien n'est envoyé à Home Assistant/)).toBeInTheDocument();
     });
 
@@ -1116,7 +1116,7 @@ describe("nouveau design", () => {
       ["Mesures anciennes", { instant: source(20, true) }],
       ["Home Assistant déconnecté", { instant: source(20, true), connected: false }],
       ["Planning en retard", { plan: { ...source(180, true), manual: false, failed: true } }],
-      ["Météo ancienne", { weather: { ...source(300, true), configured: true } }],
+      ["Prévisions météo anciennes", { weather: { ...source(300, true), configured: true } }],
       ["Historique en retard", { history: source(60, true) }],
     ])("%s : jamais « à jour »", async (text, extra) => {
       await start(extra);
