@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { clockHours, weatherAt, type CycleRecord, type DayWeather, type Usual } from "./data";
-import { cycleShape } from "./model";
-import { countAxis, curve, envelope, placeTip } from "./plotMath";
-import { reportHour } from "./testData";
+import { cycleShape, dayLines, hourReading } from "./model";
+import { countAxis, curve, envelope, placeTip, type LinePoint } from "./plotMath";
+import { dayReport, reportHour } from "./testData";
 
 /** Ordonnées le long d'un contour « M… C… L… C… Z » : bord haut, puis bord bas remis à l'endroit. */
 function edges(path: string): { top: [number, number][]; bottom: [number, number][] } {
@@ -100,6 +100,95 @@ describe("nombres entiers sur l'axe de droite", () => {
     const heights = [...(solid + dashed).matchAll(/-?[\d.]+ (-?[\d.]+)/g)].map((item) => Number(item[1]));
     expect(Math.max(...heights)).toBeLessThanOrEqual(100);
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(60);
+  });
+});
+
+describe("du mesuré au prévu", () => {
+  const t = (key: string) => key;
+  const day = (measured: (hour: number) => boolean, values: Parameters<typeof dayReport>[0] = {}, own: (hour: number) => Partial<ReturnType<typeof reportHour>> = () => ({})) =>
+    dayReport({ hours: Array.from({ length: 24 }, (_, hour) => reportHour(hour, { measured: measured(hour), production_kwh: Math.max(0, Math.sin(((hour - 6) / 14) * Math.PI)) * 3, consumption_kwh: 0.4 + (hour % 5) * 0.3, soc_percent: 20 + hour * 3, ...own(hour) })), soc_start_percent: 17, ...values });
+  const drawn = (points: LinePoint[]) => curve(points, (x) => x * 100, (y) => 1000 - y * 10, 1000);
+  /** Morceaux d'un tracé : début et fin de chacun, en heures. */
+  const ranges = (path: string) =>
+    path
+      .split("M")
+      .slice(1)
+      .map((part) => {
+        const n = (part.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+        return [n[0] / 100, n[n.length - 2] / 100];
+      });
+  const shape = (report: ReturnType<typeof day>) =>
+    Object.fromEntries(dayLines(report, { solar: true, battery: true }, t).map((line) => [line.key, { solid: ranges(drawn(line.points).solid), dashed: ranges(drawn(line.points).dashed) }]));
+  const all = (value: unknown) => ({ sun: value, home: value, battery: value });
+
+  it("les pointillés commencent à la fin des mesures, pour les trois courbes", () => {
+    // 10h03, mesuré jusqu'à 10h ; à 10h45 aussi, l'heure entamée n'étant pas close.
+    expect(shape(day((hour) => hour < 10))).toEqual(all({ solid: [[0, 10]], dashed: [[10, 24]] }));
+    // Relevés en retard : 7h, quelle que soit l'heure courante.
+    expect(shape(day((hour) => hour < 7))).toEqual(all({ solid: [[0, 7]], dashed: [[7, 24]] }));
+    // Première heure après minuit.
+    expect(shape(day((hour) => hour < 1))).toEqual(all({ solid: [[0, 1]], dashed: [[1, 24]] }));
+  });
+
+  it("une mesure arrêtée à 10h30 : les pointillés commencent à 10h30", () => {
+    const points: LinePoint[] = [
+      { x: 9.5, y: 1, measured: true, span: [9, 10] },
+      { x: 10.25, y: 2, measured: true, span: [10, 10.5] },
+      { x: 11.5, y: 3, measured: false, span: [11, 12] },
+    ];
+    expect(ranges(drawn(points).solid)).toEqual([[9.5, 10.5]]);
+    expect(ranges(drawn(points).dashed)).toEqual([[10.5, 11.5]]);
+  });
+
+  it("jour passé, jour à venir, et minuit à peine passé : un seul trait", () => {
+    expect(shape(day(() => true, { when: "past" }))).toEqual(all({ solid: [[0, 24]], dashed: [] }));
+    expect(shape(day(() => false, { when: "future" }))).toEqual(all({ solid: [], dashed: [[0, 24]] }));
+    expect(shape(day(() => false))).toEqual(all({ solid: [], dashed: [[0, 24]] }));
+  });
+
+  it("heures sans mesure ni prévision : la courbe s'interrompt, rien ne la remplace", () => {
+    const found = shape(day((hour) => hour < 10, {}, (hour) => (hour === 5 || hour === 6 ? { production_kwh: null, consumption_kwh: null, soc_percent: null } : {})));
+    expect(found.home).toEqual({ solid: [[0, 4.5], [7.5, 10]], dashed: [[10, 24]] });
+    expect(found.battery).toEqual({ solid: [[0, 5], [8, 10]], dashed: [[10, 24]] });
+    // Dernière heure close sans mesure : rien ne relie les mesures d'avant à la prévision.
+    const late = shape(day((hour) => hour < 10, {}, (hour) => (hour === 9 ? { consumption_kwh: null } : {})));
+    expect(late.home).toEqual({ solid: [[0, 8.5]], dashed: [[10.5, 24]] });
+  });
+
+  it("la coupure ne change ni les valeurs ni le dessin, et les deux traits se touchent", () => {
+    const report = day((hour) => hour < 10);
+    const { points } = dayLines(report, { solar: true, battery: true }, t)[1];
+    expect(points.find((point) => point.x === 9.5)?.y).toBe(report.hours[9].consumption_kwh);
+    const cut = drawn(points);
+    const whole = drawn(points.map((point) => ({ ...point, measured: true }))).solid;
+    const heights = (path: string) => {
+      const found = new Map<number, number>();
+      for (const part of path.split("M").slice(1)) {
+        let from = (part.split("C")[0].match(/-?[\d.]+/g) ?? []).map(Number);
+        for (const step of part.split("C").slice(1)) {
+          const n = (step.match(/-?[\d.]+/g) ?? []).map(Number);
+          for (let k = 0; k <= 50; k += 1) {
+            const u = k / 50;
+            const mix = (i: number) => (1 - u) ** 3 * from[i] + 3 * (1 - u) ** 2 * u * n[i] + 3 * (1 - u) * u ** 2 * n[i + 2] + u ** 3 * n[i + 4];
+            found.set(Math.round(mix(0)), mix(1));
+          }
+          from = n.slice(4);
+        }
+      }
+      return found;
+    };
+    const [before, after] = [heights(whole), heights(cut.solid + cut.dashed)];
+    for (const [x, y] of before) if (after.has(x)) expect(Math.abs(after.get(x)! - y)).toBeLessThan(0.3);
+    expect(cut.solid.trim().split(" ").slice(-2).join(" ").replace(/.*C/, "")).toBe(cut.dashed.slice(1).split("C")[0]);
+    // La surface sous la courbe change au même endroit.
+    expect(cut.areas.map((area) => [area.measured, Number(area.d.slice(1).split(" ")[0])])).toEqual([[true, 0], [false, 1000]]);
+  });
+
+  it("le détail lu dit la même chose que le trait", () => {
+    const report = day((hour) => hour < 10);
+    const lines = dayLines(report, { solar: true, battery: true }, t);
+    expect(hourReading(report, 9.9, lines, "fr", t)?.title).toContain("next.measured");
+    expect(hourReading(report, 10.1, lines, "fr", t)?.title).toContain("next.planned");
   });
 });
 

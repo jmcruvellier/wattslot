@@ -311,9 +311,9 @@ export const COLORS = {
 export function dayLines(report: DayReport | undefined, house: { solar: boolean; battery: boolean }, t: T): Line[] {
   if (!report) return [];
   const mid = (value: (hour: ReportHour) => number | null): LinePoint[] => {
-    const points = report.hours.map((item) => {
+    const points = report.hours.map((item): LinePoint => {
       const kwh = value(item);
-      return { x: item.hour + 0.5, y: kwh === null ? null : kwh / (item.span ?? 1), measured: item.measured };
+      return { x: item.hour + 0.5, y: kwh === null ? null : kwh / (item.span ?? 1), measured: item.measured, span: [item.hour, item.hour + 1] };
     });
     // La courbe touche les bords du jour : la première et la dernière heure connues s'y prolongent.
     const [first, last] = [points[0], points[points.length - 1]];
@@ -331,7 +331,7 @@ export function dayLines(report: DayReport | undefined, house: { solar: boolean;
       right: true,
       points: [
         { x: 0, y: report.soc_start_percent, measured: report.when !== "future" && report.soc_start_measured !== false },
-        ...report.hours.map((item) => ({ x: item.hour + 1, y: item.soc_percent, measured: item.measured })),
+        ...report.hours.map((item): LinePoint => ({ x: item.hour + 1, y: item.soc_percent, measured: item.measured, span: [item.hour, item.hour + 1] })),
       ],
     });
   }

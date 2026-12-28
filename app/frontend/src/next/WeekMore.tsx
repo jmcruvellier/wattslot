@@ -41,7 +41,7 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
   const points = (key: "sun" | "home" | "battery", shift: number): LinePoint[] =>
     hours.map((hour) => {
       const item = at(hour);
-      return { x: hour + shift, y: item?.[key] ?? null, measured: item?.measured ?? false };
+      return { x: hour + shift, y: item?.[key] ?? null, measured: item?.measured ?? false, span: [hour, hour + 1] };
     });
   const lines: Line[] = [
     ...(solar ? [{ key: "sun", label: t("next.solar_production"), color: COLORS.sun, unit: "kW", area: true, points: points("sun", 0.5) }] : []),
