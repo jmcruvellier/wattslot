@@ -2424,6 +2424,8 @@
     "cycles_other": "{count} cicli",
     "cycles_none": "nessun ciclo",
     "cycles_since": "noti dal {date}",
+    "cycles_partly": "noti in parte",
+    "period_ongoing": "in corso",
     "cycles_unknown": "cicli sconosciuti",
     "cycles_unknown_short": "sconosciuti",
     "cycles_note": "≥: cicli in parte ricostruiti dalle ore del contatore; due cicli di seguito contano come uno.",

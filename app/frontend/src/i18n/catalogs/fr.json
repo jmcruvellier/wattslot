@@ -2424,6 +2424,8 @@
     "cycles_other": "{count} cycles",
     "cycles_none": "aucun cycle",
     "cycles_since": "connus depuis le {date}",
+    "cycles_partly": "connus en partie",
+    "period_ongoing": "en cours",
     "cycles_unknown": "cycles inconnus",
     "cycles_unknown_short": "inconnus",
     "cycles_note": "≥ : cycles en partie reconstitués d'après les heures du compteur ; deux cycles enchaînés y comptent pour un.",

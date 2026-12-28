@@ -591,6 +591,21 @@ describe("nouveau design", () => {
       expect(chart.querySelector(".nx-reading")).toHaveTextContent(/Cycles inconnus/);
     });
 
+    it("Mois : la période en cours est dite, sans passer pour incomplète ; un mois troué l'est", async () => {
+      const first = month("2026-01-01", 5, { cycles_since: "2026-01-01" });
+      await show("months", { months: [first, month("2026-02-01", 3)], cycles: [cycle("2026-06-05T10:00:00+02:00", 150)] });
+      await userEvent.click(await screen.findByText("Par mois"));
+      const rows = screen.getAllByRole("row").slice(1);
+      expect(rows.map((row) => /en cours/.test(row.querySelector("th")!.textContent ?? ""))).toEqual(rows.map((_, i) => i === 0));
+      expect(rows.at(-1)).toHaveTextContent(/Janvier 2026.*connus en partie 5/);
+      expect(rows.at(-2)).not.toHaveTextContent(/connus/);
+      const chart = await screen.findByRole("group", { name: "Énergie et cycles" });
+      expect([...chart.querySelectorAll("circle")].map((item) => item.hasAttribute("data-least"))).toEqual([true, false]);
+      chart.focus();
+      await userEvent.keyboard("{ArrowRight}");
+      expect(chart.querySelector(".nx-reading")).toHaveTextContent(/Janvier 2026.*Cycles 5, connus en partie/);
+    });
+
     it("Mois : aucun nombre connu, ni courbe ni axe", async () => {
       await show("months", { months: months.map((item) => ({ ...item, cycles: null })), cycles: [cycle("2026-06-05T10:00:00+02:00", 150)] });
       await userEvent.click(await screen.findByText("Par mois"));

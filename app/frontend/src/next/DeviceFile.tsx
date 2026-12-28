@@ -619,7 +619,9 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
   const returned = sides.length > 1 && cells.some((cell) => cell.sum?.returned_kwh != null);
   const cycles = history.cycles.length > 0;
   const count = (sum: DaySum | null | undefined) => (sum?.cycles == null ? "—" : sum.cycles_at_least ? `≥\u00a0${sum.cycles}` : String(sum.cycles));
-  const since = (sum: DaySum | null | undefined) => (sum?.cycles_since ? t("next.cycles_since", { date: shortDay(sum.cycles_since, language) }) : null);
+  const since = (sum: DaySum | null | undefined) => (!sum?.cycles_since ? null : sum.cycles_since === sum.start ? t("next.cycles_partly") : t("next.cycles_since", { date: shortDay(sum.cycles_since, language) }));
+  // La période en cours est connue jusqu'ici : elle n'a rien de manquant, elle n'est pas finie.
+  const ongoing = (start: string) => start === (span === "days" ? today : `${today.slice(0, 7)}-01`);
   // Les nombres du tableau, tels quels. Un minimum, ou un mois connu en partie, n'est pas établi.
   const counts = cells.map(({ sum }, i) => ({ x: i + 0.5, y: sum?.cycles ?? null, measured: !sum?.cycles_at_least && !sum?.cycles_since }));
   const counted = cycles && counts.some((item) => item.y !== null);
@@ -695,7 +697,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
             read={(x) => {
               const cell = cells[Math.floor(x)];
               if (!cell) return null;
-              const title = capitalized(name(cell.start, true));
+              const title = [capitalized(name(cell.start, true)), ongoing(cell.start) && t("next.period_ongoing")].filter(Boolean).join(", ");
               const done = counted ? [{ label: t("next.file.cycles"), value: known(cell.sum, cell.start), color: "var(--nx-sun)" }] : [];
               if (!cell.sum || cell.state === "missing") return { title, rows: [{ label: t("next.gap_missing"), value: "" }, ...(cell.sum?.cycles != null ? done : [])] };
               const { cost, share } = costOf(cell.sum);
@@ -729,7 +731,15 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
                   const { cost, share } = sum ? costOf(sum) : { cost: null, share: 0 };
                   return (
                     <tr key={start} data-state={state}>
-                      <th scope="row">{capitalized(name(start, true))}</th>
+                      <th scope="row">
+                        {capitalized(name(start, true))}
+                        {ongoing(start) && (
+                          <>
+                            {" "}
+                            <small className="nx-ongoing">{t("next.period_ongoing")}</small>
+                          </>
+                        )}
+                      </th>
                       <td>
                         {state === "partial" && <small>{t("next.partial_lower")} </small>}
                         {state === "missing" ? <small>{t("next.no_measure_lower")}</small> : energy(sum?.energy_kwh)}
@@ -753,9 +763,11 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
               </tbody>
             </table>
           </div>
-          {partial && <p className="nx-note">{t("next.cost_partial")}</p>}
-          {cells.some((cell) => cell.sum?.cycles_at_least) && <p className="nx-note">{t("next.cycles_note")}</p>}
-          {!which && !priced && <p className="nx-note">{t("next.cost_none")}</p>}
+          <div className="nx-months-notes">
+            {partial && <p className="nx-note">{t("next.cost_partial")} </p>}
+            {cells.some((cell) => cell.sum?.cycles_at_least) && <p className="nx-note">{t("next.cycles_note")} </p>}
+            {!which && !priced && <p className="nx-note">{t("next.cost_none")}</p>}
+          </div>
         </>
       )}
     </div>

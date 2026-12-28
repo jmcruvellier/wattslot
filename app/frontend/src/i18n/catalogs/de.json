@@ -2424,6 +2424,8 @@
     "cycles_other": "{count} Durchläufe",
     "cycles_none": "kein Durchlauf",
     "cycles_since": "bekannt seit {date}",
+    "cycles_partly": "teilweise bekannt",
+    "period_ongoing": "läuft",
     "cycles_unknown": "Durchläufe unbekannt",
     "cycles_unknown_short": "unbekannt",
     "cycles_note": "≥: Durchläufe teilweise aus den Stundenwerten des Zählers rekonstruiert; zwei direkt aufeinanderfolgende zählen als einer.",

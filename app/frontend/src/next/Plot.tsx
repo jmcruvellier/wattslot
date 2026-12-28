@@ -253,7 +253,7 @@ export default function Plot({
                       width={Math.max(1, sx(column.to) - sx(column.from) - 2 * gap)}
                       y={Math.min(y0, y1)}
                       height={Math.max(0.5, Math.abs(y1 - y0))}
-                      {...(part.outline ? { fill: "none", stroke: part.color, strokeWidth: 1.4 } : part.doubt ? { fill: part.color, fillOpacity: 0.35, stroke: part.color, strokeWidth: 1.4, strokeDasharray: "3 2" } : { fill: part.color })}
+                      {...(part.outline ? { fill: "none", stroke: part.color, strokeWidth: 1.4 } : part.doubt ? { fill: part.color, fillOpacity: 0.5, stroke: part.color, strokeWidth: 1.4, strokeDasharray: "3 2" } : { fill: part.color })}
                     />
                   );
                 })}

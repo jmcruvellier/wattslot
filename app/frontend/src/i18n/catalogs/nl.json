@@ -2424,6 +2424,8 @@
     "cycles_other": "{count} beurten",
     "cycles_none": "geen beurt",
     "cycles_since": "bekend sinds {date}",
+    "cycles_partly": "deels bekend",
+    "period_ongoing": "loopt",
     "cycles_unknown": "beurten onbekend",
     "cycles_unknown_short": "onbekend",
     "cycles_note": "≥: beurten deels gereconstrueerd uit de uren van de meter; twee beurten achter elkaar tellen als één.",
