@@ -50,9 +50,40 @@ class Shot:
     full_page: bool = False
     # Préférences de la capture : onglet de Courbes (``plan.tab``) ou de Ma maison (``home.tab``).
     extra: tuple[tuple[str, str], ...] = ()
+    click: str = ""  # sélecteur CSS à toucher avant la capture
 
 
 SHOTS: tuple[Shot, ...] = (
+    Shot("now-desktop-light", "/today", "desktop", "light"),
+    Shot("now-desktop-dark", "/today", "desktop", "dark"),
+    Shot("now-phone-light", "/today", "phone", "light"),
+    Shot("now-phone-dark", "/today", "phone", "dark"),
+    Shot("day-desktop-light", "/planning", "desktop", "light"),
+    Shot("day-phone-light", "/planning", "phone", "light"),
+    Shot("week-desktop-light", "/week", "desktop", "light"),
+    Shot("week-phone-light", "/week", "phone", "light"),
+    Shot("report-desktop-light", "/report/day/2026-06-09", "desktop", "light"),
+    Shot("report-phone-light", "/report/day/2026-06-09", "phone", "light"),
+    Shot("report-desktop-dark", "/report/day/2026-06-09", "desktop", "dark"),
+    Shot("report-phone-dark", "/report/day/2026-06-09", "phone", "dark"),
+    Shot("devices-desktop-light", "/home", "desktop", "light"),
+    Shot(
+        "device-desktop-light",
+        "/home/device/washingmachine-sensor-washing-machine-energy",
+        "desktop",
+        "light",
+    ),
+    Shot(
+        "device-phone-light",
+        "/home/device/washingmachine-sensor-washing-machine-energy",
+        "phone",
+        "light",
+    ),
+    Shot("preferences-desktop-light", "/settings/display", "desktop", "light"),
+)
+
+# Ancienne interface : captures de ``docs/classic-screens.md``, qui partiront avec elle.
+CLASSIC: tuple[Shot, ...] = (
     Shot("today-phone-light", "/today", "phone", "light"),
     Shot("today-phone-dark", "/today", "phone", "dark"),
     Shot("today-desktop-light", "/today", "desktop", "light"),
@@ -60,9 +91,21 @@ SHOTS: tuple[Shot, ...] = (
     Shot("planning-desktop-dark", "/planning", "desktop", "dark", full_page=True),
     Shot("planning-phone-light", "/planning", "phone", "light"),
     Shot("curves-desktop-light", "/curves", "desktop", "light", full_page=True),
-    Shot("curves-week-desktop-light", "/curves", "desktop", "light", extra=(("plan.tab", "week"),)),
+    Shot(
+        "curves-week-desktop-light",
+        "/curves",
+        "desktop",
+        "light",
+        extra=(("plan.tab", "week"),),
+    ),
     Shot("home-desktop-light", "/home", "desktop", "light"),
-    Shot("home-data-desktop-light", "/home", "desktop", "light", extra=(("home.tab", "data"),)),
+    Shot(
+        "home-data-desktop-light",
+        "/home",
+        "desktop",
+        "light",
+        extra=(("home.tab", "data"),),
+    ),
     Shot("assistant-desktop-light", "/assistant", "desktop", "light"),
     Shot("settings-desktop-light", "/settings", "desktop", "light", full_page=True),
     Shot("status-desktop-light", "/settings/status", "desktop", "light"),
@@ -85,6 +128,8 @@ def storage(language: str, shot: Shot) -> dict[str, str]:
         "wattslot.language": language,
         "wattslot.theme": THEMES[shot.theme],
         "wattslot.menu": "open",
+        "wattslot.design": "classic" if shot in CLASSIC else "next",
+        "wattslot.news": "999.0.0",  # pas de fenêtre « Quoi de neuf ? » sur les captures
     }
 
 
@@ -135,7 +180,16 @@ def wait_until_up(app_url: str, process: subprocess.Popen[bytes], timeout_s: flo
 
 @contextmanager
 def demo_server(python: str, data: Path, port: int) -> Iterator[str]:
-    command = [python, "-m", "tools.demo", "serve", "--data", str(data), "--port", str(port)]
+    command = [
+        python,
+        "-m",
+        "tools.demo",
+        "serve",
+        "--data",
+        str(data),
+        "--port",
+        str(port),
+    ]
     process = subprocess.Popen(command, cwd=DEV, env=tool_env())
     app_url = f"http://127.0.0.1:{port}"
     try:
@@ -189,6 +243,9 @@ def capture(app_url: str, language: str, shots: tuple[Shot, ...]) -> list[Path]:
             page.goto(f"{app_url}/?lang={language}#{shot.route}")
             page.wait_for_load_state("networkidle")
             page.wait_for_timeout(1500)  # graphiques chargés à la demande, animations
+            if shot.click:
+                page.locator(shot.click).first.click()
+                page.wait_for_timeout(1000)
             path = output_path(language, shot)
             path.parent.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(path), full_page=shot.full_page)
@@ -200,7 +257,16 @@ def capture(app_url: str, language: str, shots: tuple[Shot, ...]) -> list[Path]:
 
 
 def generate(python: str, language: str, data: Path) -> None:
-    command = [python, "-m", "tools.demo", "generate", "--language", language, "--data", str(data)]
+    command = [
+        python,
+        "-m",
+        "tools.demo",
+        "generate",
+        "--language",
+        language,
+        "--data",
+        str(data),
+    ]
     subprocess.run(command, cwd=DEV, env=tool_env(), check=True, stdout=subprocess.DEVNULL)
 
 
@@ -211,9 +277,12 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8199)
     parser.add_argument("--language", choices=LANGUAGES, action="append")
     parser.add_argument("--only", action="append", help="nom d'une capture (plusieurs possibles)")
+    parser.add_argument("--classic", action="store_true", help="captures de l'ancienne interface")
     parser.add_argument("--reuse", action="store_true", help="données déjà générées gardées")
     args = parser.parse_args()
-    shots = tuple(s for s in SHOTS if not args.only or s.name in args.only)
+    shots = tuple(
+        s for s in (CLASSIC if args.classic else SHOTS) if not args.only or s.name in args.only
+    )
     for language in args.language or LANGUAGES:
         data = args.data / language
         if not (args.reuse and (data / "demo.json").is_file()):

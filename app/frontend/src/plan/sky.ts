@@ -28,13 +28,17 @@ export const SKY_CONDITIONS = Object.keys(SKY_ICONS).concat("exceptional");
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
-export function skyIcon(condition: string | null): IconName {
+/** ``night`` : soleil couché, d'après le serveur ; absent sans la position de la maison. Le ciel
+ * dégagé y a déjà son mot de jour ou de nuit ; les éclaircies y gagnent une lune. */
+export function skyIcon(condition: string | null, night?: boolean | null): IconName {
+  if (night && condition === "partlycloudy") return "cloud-moon";
   return (condition && SKY_ICONS[condition]) || "cloud";
 }
 
 /** Mot de l'état du temps (« pluie »), ou l'état de HA tel quel s'il est inconnu. */
-export function skyLabel(t: Translate, condition: string | null): string {
+export function skyLabel(t: Translate, condition: string | null, night?: boolean | null): string {
   if (!condition) return "";
+  if (night && condition === "partlycloudy") return t("sky.condition.partlycloudy-night");
   return SKY_CONDITIONS.includes(condition) ? t(`sky.condition.${condition}`) : condition;
 }
 

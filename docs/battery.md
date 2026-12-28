@@ -2,7 +2,7 @@
 
 *[Version française](fr/battery.md) · [User guide](README.md)*
 
-WattSlot does not control your battery: it simulates how it behaves (it charges on any surplus and discharges on any deficit, like most home batteries in self-consumption mode) to place your appliances where they are most useful. Several batteries are seen as one, and each can have its own settings (see [Several batteries](#several-batteries)). Settings are in **My home › Essentials › Battery**.
+WattSlot does not control your battery: it simulates how it behaves (it charges on any surplus and discharges on any deficit, like most home batteries in self-consumption mode) to place your appliances where they are most useful. Several batteries are seen as one, and each can have its own settings (see [Several batteries](#several-batteries)). Settings are in **Settings › Batteries**.
 
 ## Settings
 
@@ -16,7 +16,7 @@ WattSlot does not control your battery: it simulates how it behaves (it charges 
 | **Suggest a charge from the grid when the sun is not enough** | off | Only if your battery can charge from the grid: see below |
 | **Power of the charge from the grid**, once the box above is ticked | empty: the maximum charge power | The power the grid charge is computed with; a lower power makes it last longer. Never above the maximum charge power |
 
-The capacity comes from Home Assistant when a sensor gives it, otherwise from its sheet in **My home › Devices** (**Sensors, name and type**).
+The capacity comes from Home Assistant when a sensor gives it, otherwise from its sheet in **Devices** (**Sensors, name and type**).
 
 ### When the full charge is out of reach
 
@@ -26,10 +26,10 @@ The plan cannot always reach 100 % before the full charge is due: with too littl
 - **a charge from the grid**, at the cheapest night hours before the active range opens, when **Suggest a charge from the grid when the sun is not enough** is ticked. WattSlot looks for the smallest charge that is enough; the battery's active range must not start at midnight;
 - **wait**, with the grid option: the first day after the due date that reaches it without changing anything, if there is one in the week.
 
-- **Planning › Week** opens with a notice: one option in one sentence, for instance "Full charge due Thursday 17. To reach it on Tuesday 15: no discharge from 6:00 to 13:00 that day (about €0.40 more). Set this in the battery's app.", or several to choose from, each with its day and cost. The cost is the difference with the plan of that day: "no extra cost", or a saving when the night charge costs less than the peak hours it avoids. In the line of each of those days, the battery column shows the levels with the option (morning, highest, evening), with the levels as the battery is set below them, and the option itself under the appliances.
-- In that day's view, the **Battery at midnight** tile repeats the option and its cost, and the **appliance schedule** shows it on the battery line, hatched: a grid charge replaces the planned discharges, a range without discharge replaces them over its hours. Its tooltip gives the cost and the time the battery would be full. Under **Planning**, **The day** lists the option at its time, then the time the battery would be full.
-- **Today** shows, the day before, a **Full charge** card with tomorrow's cheapest option: a grid charge happens during the night. After midnight, the card keeps tonight's option until it ends; a grid charge planned for the following night is then shown as **Next night**. **See the options** opens **Planning › Week**. Without a battery script, **Confirm** on the card tells WattSlot you set the option in the battery's app: a new computation counts it at once (the battery starts higher after a grid charge), the schedule, **The day** and the week show it as confirmed, and it is no longer suggested. **Cancel** undoes it.
-- **Planning**, on the day of an option, shows a **Full charge** card above **My requests**: its range, energy, cost and the hour the battery would be full, marked *proposed*. **Confirm** counts it (with a battery script, it schedules it): a new computation follows, and that day's curves, grid, indicators and **The day** include it, with the battery level at the end of a grid charge; the following days start from the battery it leaves. The card then says *confirmed* (*scheduled* with a script), and **Cancel** undoes it. Only one option is confirmed at a time. **Dismiss** hides an option you don't want that day: it is no longer shown, notified or scheduled in automatic mode; the other options stay, and it may come back another day if the full charge is still due.
+- **Schedule › Week** opens with a notice: one option in one sentence, for instance "Full charge due Thursday 17. To reach it on Tuesday 15: no discharge from 6:00 to 13:00 that day (about €0.40 more). Set this in the battery's app.", or several to choose from, each with its day and cost. The cost is the difference with the plan of that day: "no extra cost", or a saving when the night charge costs less than the peak hours it avoids.
+- In **Schedule › Now** and **Day**, on the day of an option and the day before, a **Full charge** line opens its card: its range, energy, cost and the hour the battery would be full, marked *proposed*. **Confirm** tells WattSlot you set the option in the battery's app (with a battery script, it schedules it): a new computation follows, and that day's curves, grid and cost include it; the following days start from the battery it leaves. The card then says *confirmed* (*scheduled* with a script), and **Cancel** undoes it. Only one option is confirmed at a time.
+- A grid charge happens during the night: it is shown the day before, and after midnight until it ends.
+- **Dismiss** hides an option you don't want that day: it is no longer shown, notified or scheduled in automatic mode; the other options stay, and it may come back another day if the full charge is still due.
 - When no option is enough, the notice says the full charge is not possible by then.
 - The **Battery full charge** [notification](notifications.md) (off by default) sends the option to set the day before, from 6 pm.
 
@@ -37,7 +37,7 @@ The search starts today, with only what has not begun yet at the time of the com
 
 ### Applying an option with a script (experimental)
 
-WattSlot does not talk to your battery directly: each integration exposes its own entities. Under **My home › Battery › Advanced**, **Apply the options with the script** takes a Home Assistant script that sets your battery. The **Full charge** card of **Today** then shows **Schedule**: WattSlot runs the script when the option starts, then when it ends.
+WattSlot does not talk to your battery directly: each integration exposes its own entities. Under **Settings › Batteries › Advanced**, **Apply the options with the script** takes a Home Assistant script that sets your battery. The **Full charge** card then shows **Schedule**: WattSlot runs the script when the option starts, then when it ends.
 
 | Variable | At the start | At the end |
 |---|---|---|
@@ -100,7 +100,7 @@ In a **three-phase** home (see [Your home and its rules](your-home.md#three-phas
 
 Batteries on the same phase are seen as one, with their own content; the batteries that offset the total come after them. Otherwise, all batteries are calculated on the total of the home, as before.
 
-When one of these conditions is not met, WattSlot says so instead of silently falling back to the total: the **By phase** card of **Planning** tells what is missing (an import sensor for a phase, the phase of a battery or a solar installation, or simply a few more days of history for the per-phase sensors), and the same reason is listed under **Settings › App status**. A battery whose charge level cannot be read in Home Assistant is left out of the calculation; it is listed there too.
+When one of these conditions is not met, WattSlot says so instead of silently falling back to the total: the **By phase** card tells what is missing (an import sensor for a phase, the phase of a battery or a solar installation, or simply a few more days of history for the per-phase sensors), and the same reason is listed under **Settings › Status**. A battery whose charge level cannot be read in Home Assistant is left out of the calculation; it is listed there too.
 
 The **appliance schedule** then has one line per phase ("Battery phase 2", "Battery phase 3"), each with its own planned and measured charges and discharges, and a "Battery (total)" line for the batteries that offset the total. The **Battery (SoC)** curve shows all your batteries together; under it, a smaller curve shows each phase (planned and measured), then each battery of a phase that has several (measured only). Beyond today, the plan only knows their total content and shares it between them according to their capacity.
 
@@ -108,8 +108,8 @@ The **appliance schedule** then has one line per phase ("Battery phase 2", "Batt
 
 ## What you see
 
-- **Today**: the charge now, its highest point and its level at midnight. With several batteries, the charge of the home is their mean, weighted by capacity, and each battery is listed below with its own charge, its content and what it is doing right now. The percentage is the last reading; the powers are averaged over the last quarter of an hour.
-- **Planning**: a **Batteries** card lists each battery the same way when there are several; the planned charge (dotted) against the measured one, the floor line, and the battery's charge and discharge in the appliance schedule.
+- **Schedule › Now**: the charge now and what the battery is doing. Tap it for its highest point and its level at midnight and, with several batteries, each one with its own charge; the charge of the home is their mean, weighted by capacity. The percentage is the last reading; the powers are averaged over the last quarter of an hour.
+- **Schedule › Day** and **Report**: the measured charge (solid) and the planned one (dashed), with the energy charged and discharged on the battery line.
 - **Battery full before noon** ([notification](notifications.md)): the next surplus would go to the grid, a good time to start an appliance.
 
 ## Good to know

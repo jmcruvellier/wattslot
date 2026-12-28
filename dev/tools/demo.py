@@ -371,6 +371,8 @@ class FakeHomeAssistant:
                 "location_name": "Home" if self.language == "en" else "Maison",
                 "unit_system": {"energy": "kWh"},
                 "currency": "EUR",
+                "latitude": 48.86,  # lever et coucher du soleil : une ville connue de tous
+                "longitude": 2.35,
                 "language": self.language,
             }
         if kind == "get_states":
@@ -704,6 +706,7 @@ async def generate(
             await aggregator.step(NOW)
             runner.refresh_actual(model, raw, database, NOW, settings, manual=False)
             finish(database, followed, ha.values, NOW)
+            weather_recorded(database, NOW)
             summary["values"] = ha.values
         finally:
             task.cancel()
@@ -730,6 +733,43 @@ def history_imported(database: Any, followed: dict[str, Any], now: datetime) -> 
                 for entity_id in followed
             ],
         )
+
+
+def weather_recorded(database: Any, now: datetime) -> None:
+    """Météo de la maison d'exemple, inventée d'après le même ciel que sa production : relevés
+    d'hier et du jour, prévision des six jours suivants."""
+    from wattslot.day_weather import record
+    from wattslot.planning.store import PlanStore
+    from wattslot.planning.weather import WEATHER_KEY, WeatherForecast, WeatherHour, days_from_hours
+
+    midnight = now.replace(hour=0, minute=0)
+
+    def at(hour: int) -> WeatherHour:
+        moment = midnight + timedelta(hours=hour)
+        sky = house_data.weather(moment.date())
+        light = sky.forecast
+        for start, end, factor in sky.clouds:
+            if start < moment.hour + 1 and end > moment.hour:
+                light = min(light, factor)
+        lit = house_data.SUNRISE_H < moment.hour + 0.5 < house_data.SUNSET_H
+        clear = "sunny" if lit else "clear-night"
+        word = clear if light >= 0.85 else "partlycloudy" if light >= 0.5 else "cloudy"
+        warmth = 1 - abs((moment.hour - 16 + 12) % 24 - 12) / 12  # au plus chaud à 16 h
+        return WeatherHour(
+            at=moment, condition=word, temperature=round(13 + 11 * warmth * sky.forecast, 1)
+        )
+
+    hours = [at(hour) for hour in range(-24, 7 * 24)]
+    ahead = [hour for hour in hours if hour.at >= now - timedelta(hours=1)]
+    forecast = WeatherForecast(entity="weather.home", read_at=now, hours=ahead)
+    forecast.days = days_from_hours(ahead)
+    past = [(h.at, h.condition, h.temperature) for h in hours if h.at <= now]
+    record(database, forecast, past, "°C", now, ZONE)
+    plans = PlanStore(database)
+    plan = plans.load("today")
+    if plan is not None:
+        content = {**plan.content, WEATHER_KEY: forecast.model_dump(mode="json")}
+        plans.save("today", plan.day, content, plan.seconds, plan.manual)
 
 
 def finish(

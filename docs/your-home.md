@@ -2,7 +2,7 @@
 
 *[Version française](fr/your-home.md) · [User guide](README.md)*
 
-Everything here is in **My home**: the rules of each appliance in the **Devices** tab, your priority, contract, grid connection, panels and battery in **Essentials**. A ready-made template sets most of it in one go; then adjust what differs in your home.
+The rules of each appliance are on its page in **Devices** (**Settings** tab); your priority, contract, grid connection, panels and batteries are in **Settings**. A ready-made template sets most of it in one go; then adjust what differs in your home.
 
 ## What WattSlot does with each device
 
@@ -24,8 +24,8 @@ Untick **Scheduled by planning** on a device to keep it only monitored.
 
 A cycle (washing machine…) is placed on a day when something asks for it:
 
-- **A request**: **Request an appliance** (`+`), *as soon as possible* or on a date. **Date** says what the date means: *On that day* (the default) runs the cycle on that day, at the best time; *By that day at the latest* lets it run from today, on the best day until that date, but not on the day of an earlier “at the latest” request for the same appliance: requests spread over the coming days stay spread out. With **Finished before**, the cycle ends before the hour you give: on the chosen day (for an “at the latest” request, a dishwasher asked for in the evening, by tomorrow and done before 19:00: tonight, during the night or tomorrow in the sun), on the day it runs otherwise; if no time slot allows it, the plan still schedules the cycle and says so. **Planning › My requests** lists them.
-- **A Home Assistant to-do list**: choose the list in **Settings › Calculation and data**; a task such as "run the washing machine", with a due date, becomes a request.
+- **A request**: **Request an appliance** (`+`), *as soon as possible* or on a date. **Date** says what the date means: *On that day* (the default) runs the cycle on that day, at the best time; *By that day at the latest* lets it run from today, on the best day until that date, but not on the day of an earlier “at the latest” request for the same appliance: requests spread over the coming days stay spread out. With **Finished before**, the cycle ends before the hour you give: on the chosen day (for an “at the latest” request, a dishwasher asked for in the evening, by tomorrow and done before 19:00: tonight, during the night or tomorrow in the sun), on the day it runs otherwise; if no time slot allows it, the plan still schedules the cycle and says so. **Run a device › My requests** lists them.
+- **A Home Assistant to-do list**: choose the list in **Settings › Calculation**; a task such as "run the washing machine", with a due date, becomes a request.
 - **A recurrence**, in the device's **Cycle rules**: every N days since the last cycle, on some days of the week, or an advanced rule (iCalendar format). The recurring Home Assistant tasks of that device are then ignored.
 
 Other cycle rules:
@@ -63,14 +63,14 @@ Needed only if Home Assistant's Energy dashboard has no solar forecast: describe
 
 ## Three-phase homes
 
-> **Experimental.** Three-phase support has been checked on simulated homes and is only starting to run on real installations. If something looks wrong in yours, please [tell us](https://github.com/jmcruvellier/wattslot/issues) and attach the report from **Settings › App status**.
+> **Experimental.** Three-phase support has been checked on simulated homes and is only starting to run on real installations. If something looks wrong in yours, please [tell us](https://github.com/jmcruvellier/wattslot/issues) and attach the report from **Settings › Status**.
 
-The first steps ask whether your home is **single-phase** (the default) or **three-phase**; afterwards, this is set in **Essentials › My grid connection**, and the **Three-phase** step of the setup checklist leads you to what is left to set. WattSlot reads what the names in Home Assistant say: when a sensor or a device names a phase (`l1`, `phase 2`, `phase a`, `channel c`…), the device takes that phase, a new home is suggested as three-phase when at least two different phases are named, and the phase meters of a three-phase meter are suggested in the sheet of the grid connection. Check these suggestions: a name can be misleading. In a three-phase home:
+The first steps ask whether your home is **single-phase** (the default) or **three-phase**; afterwards, this is set in **Settings › Grid connection**, and the **Three-phase** step of the setup checklist leads you to what is left to set. WattSlot reads what the names in Home Assistant say: when a sensor or a device names a phase (`l1`, `phase 2`, `phase a`, `channel c`…), the device takes that phase, a new home is suggested as three-phase when at least two different phases are named, and the phase meters of a three-phase meter are suggested in the sheet of the grid connection. Check these suggestions: a name can be misleading. In a three-phase home:
 
 - **My meter sums the three phases** (ticked by default): what you export on one phase offsets what you import on another, as most smart meters do. Untick it if each phase is metered separately.
 - Each device's sheet then asks which phase it is **connected to**: phase 1, 2 or 3, all three phases for a three-phase device (car charger, heat pump…), or *I don't know*. This also applies to each battery and each solar installation.
 
-**Power limit of each phase.** With the **contract power** set in **My contract**, each phase gets a third of it (4 kVA per phase for 12 kVA). The plan then avoids running together, on one phase, appliances that would draw more than that: it moves one to another hour. A three-phase device counts for a third on each phase, and the production of the solar installations connected to the phase is deducted. A device whose phase is not set is not limited.
+**Power limit of each phase.** With the **contract power** set in **Settings › Contract**, each phase gets a third of it (4 kVA per phase for 12 kVA). The plan then avoids running together, on one phase, appliances that would draw more than that: it moves one to another hour. A three-phase device counts for a third on each phase, and the production of the solar installations connected to the phase is deducted. A device whose phase is not set is not limited.
 
 **Consumption of each phase.** By default the limit only counts the appliances the plan places. To count the rest of the consumption of each phase too, open the sheet of your **grid connection** (**Devices** tab, **Sensors, name and type**) and add an **import sensor for each of the three phases** (three-phase meter, a clamp on each phase…), and the export sensors if you have them; for each one, choose the phase it measures. Keep the sensor of the total if there is one: phase sensors are never counted twice. The phase of every solar installation and battery must be set as well. WattSlot then learns the usual consumption of each phase from the history, like it does for the whole home.
 
@@ -80,7 +80,7 @@ An appliance that exceeds its phase on its own stays placed, with a warning in t
 
 **A meter that counts each phase apart.** With **My meter sums the three phases** unticked, and once the consumption of each phase is measured, the cost is counted phase by phase: what one phase exports no longer offsets what another imports. The plan then places an appliance under the surplus of its own phase, and the cost, bought and sold energy of the plan are those the meter bills. What is on no phase (a device or a solar installation whose phase is not set, a battery that offsets the total) is shared equally between the three. The curves then show, hour by hour, what the three phases buy and sell together: an hour can have both.
 
-**What you see.** When the plan is calculated by phase (batteries that only offset their phase, or a meter that counts each phase apart), **Planning** shows a **By phase** card: what each phase buys from and sells to the grid over the day, as planned and, with phase sensors on the grid connection, as measured so far. The battery curve is then the one of the plan.
+**What you see.** When the plan is calculated by phase (batteries that only offset their phase, or a meter that counts each phase apart), the grid detail of **Schedule** and the **Forecast** tab of **Report** show a **By phase** card: what each phase buys from and sells to the grid over the day, as planned and, with phase sensors on the grid connection, as measured so far. The battery curve is then the one of the plan.
 
 **Particular installations.**
 

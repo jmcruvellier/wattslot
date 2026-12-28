@@ -48,6 +48,9 @@ class Segment:
     end: datetime  # dernier relevé de l'activité
     energy_kwh: float
     running: bool = False  # encore en marche au dernier relevé
+    # Il ne consomme plus, mais une reprise continuerait le même cycle : fin pas encore établie.
+    # ``running`` reste vrai, le calcul ne le prend pas pour fini.
+    waiting: bool = False
 
 
 @dataclass(frozen=True)

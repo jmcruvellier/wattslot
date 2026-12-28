@@ -143,6 +143,9 @@ def test_plan_gap_for_a_cycle_not_started_after_30_minutes() -> None:
     assert [c.key for c in found] == ["cycle:Lave-linge@660", "cycle:Sèche-linge@730"]
     assert found[0].message == "Lave-linge n'a pas démarré : son cycle était prévu à 11h00."
     assert events.plan_gap(_today(), _local(14, 30), "fr") == []  # sans relevé
+    # Dit « Fait » : il a tourné, même si aucune mesure ne l'a montré.
+    said = events.plan_gap(later, _local(14, 30), "fr", ended={"Lave-linge"})
+    assert [c.key for c in said] == ["cycle:Sèche-linge@730"]
 
 
 def test_plan_gap_for_production_far_from_the_forecast() -> None:

@@ -68,7 +68,8 @@
     "display": "Lingua e visualizzazione",
     "calculation": "Calcolo e dati",
     "voice": "Assistente vocale",
-    "status_setup": "Configurazione iniziale"
+    "status_setup": "Configurazione iniziale",
+    "news": "Novità"
   },
   "setup": {
     "loading": "Lettura della configurazione iniziale…",
@@ -577,6 +578,7 @@
       "sunny": "soleggiato",
       "clear-night": "notte serena",
       "partlycloudy": "parzialmente nuvoloso",
+      "partlycloudy-night": "parzialmente nuvoloso",
       "cloudy": "nuvoloso",
       "fog": "nebbia",
       "rainy": "pioggia",
@@ -618,7 +620,7 @@
     "error": "Impossibile leggere le richieste.",
     "none": "Nessuna richiesta in corso.",
     "open_list": "Richieste in corso",
-    "done_item": "{device}: fatto",
+    "done_item": "{device}: terminato",
     "cancelled_item": "{device}: annullato",
     "mark_done": "Fatto",
     "mark_launched": "È partito",
@@ -628,12 +630,12 @@
     "no_device": "Nessun apparecchio della casa si avvia su richiesta.",
     "sheet_done": "Richiesta salvata: il prossimo calcolo la collocherà nel momento migliore.",
     "sheet_close": "Fatto",
-    "state_declared": "segnato come avviato",
+    "state_declared": "avvio confermato",
     "planned_on": "previsto {day}",
     "by_day": "al più tardi {day}",
     "not_placed": "non ancora pianificata",
     "none_day": "Nessuna richiesta quel giorno.",
-    "state_done": "fatto",
+    "state_done": "terminato",
     "state_cancelled": "annullato",
     "state_finish": "finito entro le {hour}",
     "not_computed": "non ancora calcolato",
@@ -646,6 +648,29 @@
     "asked_on": "richiesto {day}",
     "edit": "Modifica",
     "edit_title": "Modifica la richiesta"
+  },
+  "starts": {
+    "ended": "Terminato: {device}",
+    "ended_still": "Richiesta fatta: {device}. Ma l'apparecchio consuma ancora {power}: resta indicato in funzione.",
+    "end_failed": "Impossibile salvare «Fatto»: {device}. Riprovi.",
+    "ended_unseen": "fatto alle {time}, ciclo non misurato",
+    "still": "consuma ancora {power}",
+    "still_said": "segnato come fatto alle {time}, consuma ancora {power}",
+    "before_still": "{device}: consuma ancora {power}",
+    "confirmed": "Avvio confermato: {device}",
+    "withdrawn": "Conferma annullata: {device} è di nuovo da avviare",
+    "failed": "Impossibile confermare l'avvio: {device}. Controlli lo stato mostrato e riprovi.",
+    "changed": "Nulla è stato confermato: la richiesta {device} non è più nel piano di oggi.",
+    "undo_failed": "Impossibile annullare la conferma: {device}. Riprovi.",
+    "undo": "Annulla",
+    "close": "Chiudi",
+    "sending": "Conferma…",
+    "state_at": "avvio confermato alle {time}, non ancora rilevato",
+    "withdraw": "Annulla l'avvio",
+    "cancel_request": "Annulla la richiesta",
+    "waits": "{before} non è terminato. {device} è davvero avviato?",
+    "waits_yes": "Sì, è avviato",
+    "waits_no": "No"
   },
   "settings": {
     "loading": "Lettura delle impostazioni…",
@@ -853,11 +878,11 @@
       "region_title": "Lingua e valuta",
       "charts_title": "Grafici",
       "language_help": "Quella dell'interfaccia, su questo dispositivo",
-      "design": "Design",
-      "design_help": "Salvato su questo dispositivo. Impostazioni e dati non cambiano.",
+      "design": "Interfaccia",
+      "design_help": "Salvato su questo dispositivo. Impostazioni e dati non cambiano. L'interfaccia precedente resta disponibile in tutte le versioni 1.1.x.",
       "designs": {
-        "classic": "Attuale (1.0.4)",
-        "next": "Nuovo"
+        "next": "Nuova interfaccia (consigliata)",
+        "classic": "Interfaccia precedente"
       }
     },
     "currency": {
@@ -1947,11 +1972,9 @@
       "slot_late": "L'avvio previsto alle {start} è passato: lo avvii appena possibile.",
       "now": "adesso",
       "launched": "È partito",
-      "launched_failed": "Non è stato possibile registrare l'avvio.",
       "waits_for": "Da avviare al termine di {device}.",
-      "declared": "{device}: segnato come avviato.",
-      "undo": "Non ancora avviato",
-      "undo_failed": "Non è stato possibile annullare.",
+      "declared": "{device}: avvio confermato.",
+      "undo": "Annulla l'avvio",
       "remind": "Ricordamelo",
       "reminder_set": "Promemoria previsto",
       "remind_failed": "Impossibile salvare il promemoria.",
@@ -2279,6 +2302,8 @@
     "three_phase": "trifase"
   },
   "next": {
+    "series_hide": "Nascondi: {name}",
+    "series_show": "Mostra: {name}",
     "nav": {
       "planning": "Pianificazione",
       "report": "Bilancio",
@@ -2294,12 +2319,21 @@
     "span": "dalle {start} alle {end}",
     "span_next_day": "dalle {start} alle {end} di domani",
     "running_until": "in corso fino alle {time}",
+    "running_since": "in corso dalle {time}",
     "more": "altri {count}",
     "not_started": "previsto alle {time}, non avviato",
     "late_since": "da avviare dalle {time}",
     "full_at": "carica alle {time}",
     "before_midnight": "{cost} prima di mezzanotte",
     "highest_at": "massimo {percent}% alle {time}",
+    "solar_line": {
+      "total": "Produzione solare: {total}",
+      "of_which": ", di cui {parts}",
+      "direct": "{value} consumati direttamente",
+      "battery": "{value} alla batteria",
+      "grid": "{value} alla rete",
+      "how": "Solo la produzione è misurata: la sua ripartizione è calcolata dagli altri contatori."
+    },
     "solar_production": "Produzione solare",
     "consumption": "Consumo",
     "battery_percent": "Batteria (%)",
@@ -2327,13 +2361,38 @@
     "cancel": "Annulla",
     "failed": "L'operazione non è riuscita. Riprovi.",
     "no_reading": "nessuna lettura",
+    "no_reading_since": "nessuna lettura dalle {time}",
     "thread": "Il filo della giornata",
-    "thread_help": "Misure e previsioni",
     "weather_at": "Ultima lettura · {time}",
     "quality": {
       "sunny": "Soleggiato",
       "mixed": "Sole e nuvole",
       "cloudy": "Poco sole"
+    },
+    "upcoming": {
+      "title": "In arrivo",
+      "night": "stanotte",
+      "tomorrow": "domani",
+      "night_at": "stanotte alle {time}",
+      "tomorrow_at": "domani alle {time}",
+      "launch_when": "Da avviare {time}",
+      "planned_until": "Previsto: {time}, fino alle {end}",
+      "now": "in corso",
+      "late": "In ritardo:",
+      "urgent": "{name}: da avviare subito",
+      "gone": "{name} non è più in arrivo",
+      "carousel": "carosello",
+      "position": "{index} di {count}",
+      "choose_one": "Scegliere un'opzione",
+      "option_grid": "Rete, {from} - {to}",
+      "option_hold": "Senza scarica, {from} - {to}",
+      "charge": {
+        "proposed": "Facoltativa",
+        "programmed": "Programmata",
+        "by_hand": "Confermata",
+        "running": "In corso"
+      },
+      "nothing": "Niente in programma per le prossime ore"
     },
     "launch_at": "Da avviare alle {time}",
     "launch_late": "Da avviare subito, previsto alle {time}",
@@ -2343,7 +2402,8 @@
       "done": "{device}: terminato",
       "running": "{device}: termina alle {time}",
       "planned": "Dopo {device}, fine prevista alle {time}",
-      "waiting": "In attesa della fine di {device}"
+      "waiting": "In attesa della fine di {device}",
+      "confirmed": "{device}: avvio confermato"
     },
     "moment": "La casa in questo momento",
     "state": {
@@ -2359,13 +2419,13 @@
       "grid_idle": "in equilibrio",
       "buying": "acquistati",
       "selling": "immessi",
-      "unknown_flow": "potenza non misurata"
+      "unknown_flow": "potenza non misurata",
+      "sun_low": "produzione trascurabile"
     },
-    "later": "In corso e poi",
-    "later_none": "Nient'altro previsto oggi.",
+    "later": "In corso",
     "ends": "fine {time}",
     "ends_big": "Fine {time}",
-    "cost_planned": "previsti",
+    "cost_planned": "Previsti oggi",
     "week_best": "Più sole {day}",
     "week_title": "I prossimi giorni",
     "week_day": "Giorno",
@@ -2417,7 +2477,7 @@
     "autonomy_help": "Quota del consumo coperta da sole e batteria",
     "sent": "Immesso in rete",
     "hour_by_hour": "Ora per ora",
-    "devices_so_far": "Misurato da mezzanotte. Costo al prezzo di ogni ora, sole compreso.",
+    "devices_so_far": "Misurato da mezzanotte.",
     "devices_planned": "Previsto dal calcolo.",
     "devices_cost": "Costo al prezzo di ogni ora, sole compreso.",
     "cycles_one": "{count} ciclo",
@@ -2444,8 +2504,6 @@
     "day_hourly": "Cicli ricostruiti dalle ore del contatore: orari con la precisione di un'ora.",
     "day_cycles_unknown": "Cicli sconosciuti quel giorno, per mancanza di misure: {devices}.",
     "solar_share": "{percent}% solare",
-    "forecast_future": "Ciò che il calcolo si aspetta da questa giornata.",
-    "forecast_compare": "La prima previsione del giorno, a confronto con ciò che accade.",
     "forecast_not_kept": "La previsione di questo giorno non è più conservata. Lo è per ieri e per oggi.",
     "quantity": "Grandezza",
     "first_forecast": "Prima previsione",
@@ -2475,14 +2533,8 @@
     "cost_by_day": "Costo di ogni giorno",
     "cost_by_month": "Costo di ogni mese",
     "alert": {
-      "title": "Da vedere",
-      "none": "Nulla da segnalare.",
-      "others": "e altri {count}",
-      "see": "Vedi",
       "restore": "Ripristina",
       "cancelled": "{device}: annullato per oggi.",
-      "setup": "Avvio: {count} passo/i da completare",
-      "unusual": "{device}: ciclo insolito",
       "count": "{count} apparecchio/i da guardare"
     },
     "start_planned": "Avvio previsto",
@@ -2510,8 +2562,10 @@
     "row": {
       "none": "niente in programma",
       "planned": "previsto",
+      "confirmed": "avvio confermato",
       "running": "in funzione",
-      "done": "finito",
+      "waiting": "fine da confermare",
+      "done": "terminato",
       "late": "da avviare",
       "missed": "non avviato",
       "proposed": "proposto",
@@ -2563,6 +2617,21 @@
     "cycle_usual": "Niente di insolito in questo ciclo.",
     "cycle": "Ciclo",
     "cycle_n": "Ciclo {n}",
+    "cycle_waiting": "Ciclo del {date} — Analisi in attesa di completamento.",
+    "cycle_running": "Ciclo del {date} in corso.",
+    "cycle_running_since": "Ciclo del {date} in corso dalle {time}.",
+    "cycle_provisional": "Provvisorio: {values}",
+    "cycle_last": "Ultimo ciclo analizzato: {date}",
+    "cycle_stopped": "fermo alle {time}, fine da confermare",
+    "cycle_now": "Ciclo in corso",
+    "cycle_now_until": "Ciclo in corso, fine stimata alle {time}",
+    "cycle_now_stopped": "Fermo alle {time}, fine da confermare",
+    "cycle_now_cut": "misure interrotte dalle {time}",
+    "cycle_to_check": "Ciclo del {date} da verificare",
+    "cycle_now_elapsed": "Tempo trascorso",
+    "cycle_now_mean": "Media finora",
+    "cycle_now_energy": "Energia finora",
+    "cycle_now_whole": "su {value} abituali",
     "cycle_start": "Avvio",
     "cycle_power": "Potenza med.",
     "day_cycles": "{count} cicli, {energy} in totale",
@@ -2593,13 +2662,35 @@
       "remove_label": "Elimina la nota del {date}"
     },
     "sync": {
-      "at": "Aggiornato alle {time}",
-      "ago": "Aggiornato, {since}",
+      "fresh": "Dati aggiornati",
       "running": "Aggiornamento…",
+      "computing": "Calcolo del piano…",
       "never": "Mai calcolato",
+      "unreachable": "WattSlot non risponde",
+      "disconnected": "Home Assistant scollegato",
+      "old_measures": "Misure vecchie",
+      "old_history": "Storico in ritardo",
+      "old_weather": "Previsioni meteo vecchie",
+      "old_plan": "Piano in ritardo",
+      "instant": "Misure istantanee",
+      "history": "Misure storiche",
+      "weather": "Previsioni meteo",
       "plan": "Piano calcolato",
-      "measures": "Misure rilette",
-      "read_only": "Versione di prova: nulla viene inviato a Home Assistant."
+      "no_weather": "non scelto",
+      "last_failed": "ultimo tentativo fallito",
+      "refresh": "Aggiorna i dati",
+      "compute": "Ricalcola il piano",
+      "refreshed": "Dati aggiornati.",
+      "refreshed_old": "Riletto, ma Home Assistant non ha inviato misure recenti.",
+      "computed": "Piano ricalcolato.",
+      "computed_partly": "Piano ricalcolato, con errori: vedere lo stato dell'applicazione.",
+      "refresh_failed": "Non è stato possibile aggiornare i dati.",
+      "compute_failed": "Non è stato possibile ricalcolare il piano. Resta visibile il precedente.",
+      "no_ha": "Home Assistant non è connesso: niente di nuovo da leggere.",
+      "no_forecast": "Nessuna previsione solare: resta visibile il piano precedente.",
+      "no_answer": "WattSlot non risponde. Riprovare tra un momento.",
+      "read_only": "Versione di prova: nulla viene inviato a Home Assistant.",
+      "stale": "Aggiornamento non riuscito"
     },
     "set": {
       "search": "Cerca un'impostazione",
@@ -2622,27 +2713,8 @@
         "connection": "Home Assistant",
         "backup": "Backup",
         "tools": "Strumenti avanzati",
-        "help": "Aiuto e sostegno"
-      },
-      "intro": {
-        "tariff": "Riporti ciò che è scritto sulla bolletta.",
-        "objective": "Ciò che il calcolo cerca per primo.",
-        "supply": "Una o tre fasi, e la potenza del contatore.",
-        "home": "Ciò che produce, accumula e collega la casa.",
-        "solar": "Orientamento, inclinazione e potenza.",
-        "battery": "Capacità, riserva e carica dalla rete.",
-        "rules": "Scelga un apparecchio: le sue regole sono nella scheda.",
-        "add": "Tra quelli noti a Home Assistant, o a mano.",
-        "notifications": "Cosa le invia WattSlot, e quando.",
-        "assistant": "A voce in Home Assistant, o qui.",
-        "display": "Design, lingua e colori di questo dispositivo.",
-        "status": "Ciò che funziona e ciò che va guardato.",
-        "data": "Misure lette, vuoti e correzioni.",
-        "calculation": "Quando si calcola il piano, e con cosa.",
-        "connection": "L'indirizzo e l'accesso al suo Home Assistant.",
-        "backup": "Esportare le impostazioni, o riprenderne.",
-        "tools": "Per partire da un modello o vedere la casa come grafo.",
-        "help": "Dire cosa funziona o disturba, capire una parola."
+        "help": "Aiuto e sostegno",
+        "news": "Novità"
       },
       "words": {
         "tariff": "tariffa prezzo fuori punta abbonamento",
@@ -2662,7 +2734,7 @@
         "connection": "connessione indirizzo token",
         "backup": "esportare importare condividere",
         "tools": "modello grafo libreria ontologia",
-        "help": "riscontro errore donazione glossario"
+        "help": "riscontro errore donazione glossario novità"
       },
       "with_both": "Con pannelli e batteria",
       "with_solar": "Con pannelli fotovoltaici",
@@ -2700,7 +2772,8 @@
         "subscription": "Abbonamento e potenza",
         "resale": "Vendita dell'eccedenza"
       },
-      "panels_help": "Questi pannelli servono a calcolare una previsione con Open-Meteo, solo se la dashboard Energia di Home Assistant non ne fornisce una. Descriva un campo per orientamento (una falda del tetto, una pergola…): la potenza di picco è sulla fattura o sul contratto dell’installatore."
+      "panels_help": "Questi pannelli servono a calcolare una previsione con Open-Meteo, solo se la dashboard Energia di Home Assistant non ne fornisce una. Descriva un campo per orientamento (una falda del tetto, una pergola…): la potenza di picco è sulla fattura o sul contratto dell’installatore.",
+      "graph_help": "Usare il grafo"
     },
     "unmeasured": "Non misurato",
     "no_weather": "Meteo non disponibile",
@@ -3094,14 +3167,92 @@
         }
       },
       "computed": "Dati di WattSlot",
-      "by": "{from} · {name}",
-      "welcome_help": "WattSlot allega ciò che sta guardando: {what}. Scelga una domanda o scriva la sua."
+      "by": "{from} · {name}"
     },
     "why_ask": "Chiedi all'assistente",
     "why_ask_question": "Perché questo piano?",
     "forecast_trust": "Affidabilità",
     "forecast_numbers": "La giornata in cifre",
     "forecast_plan": "Che cosa dice il piano",
-    "week_today_note": "Oggi: misurato fino alle {time}, poi previsto, come nel bilancio."
+    "week_today_note": "Oggi: misurato fino alle {time}, poi previsto, come nel bilancio.",
+    "instant": {
+      "old": "lettura delle {time}",
+      "mean": "media su {count} min",
+      "seconds": "{count} s fa",
+      "minutes": "{count} min fa",
+      "legend": "≈: media, al massimo {count} min",
+      "unsettled": "misure non concordanti",
+      "draws": "{power} in questo momento",
+      "read": "Letto {when}"
+    },
+    "hour_planned_whole": "Previsto, ora intera",
+    "hour_open_note": "Ora in corso: l'energia misurata si ferma all'ultima lettura, la previsione copre l'ora intera.",
+    "total_consumption_measured": "Consumo misurato",
+    "basis": {
+      "label": "Che cosa conta il bilancio",
+      "estimated": "Fine giornata stimata",
+      "cost_measured": "Costo misurato fino alle {time}",
+      "cost_estimated": "Costo stimato a fine giornata",
+      "consumption": "Consumo: {measured} misurati fino alle {time}, {estimated} stimati a mezzanotte.",
+      "only_subscription": "Solo ore misurate, senza previsione; la quota fissa conta per l'intera giornata."
+    },
+    "open": {
+      "now": "In corso",
+      "until": "misurato fino al {date} alle {time}",
+      "none": "nessuna ora ancora misurata",
+      "period": "Periodo in corso, misurato fino al {date} alle {time}."
+    },
+    "day_estimate": "stimato per la giornata: {value}",
+    "day_basis": "Energia misurata fino alle {time}; la stima riguarda l'intera giornata.",
+    "first_read": "Prima lettura dello storico: {percent} %",
+    "first_read_once": "I mesi passati si leggono una sola volta, poi restano salvati.",
+    "help_about": "Aiuto: {what}"
+  },
+  "news": {
+    "close": "Chiudere",
+    "discover": "Scopra WattSlot {version}",
+    "version": "Versione {version}",
+    "current": "(la sua)",
+    "continue": "Continuare",
+    "all": "Vedere tutte le novità",
+    "details": "Note dettagliate su GitHub",
+    "releases": {
+      "v1_1_0": {
+        "interface": {
+          "title": "Un'interfaccia completamente ripensata",
+          "text": "Più leggibile, più omogenea e più adatta al suo computer, tablet o smartphone."
+        },
+        "energy": {
+          "title": "Capisca meglio la sua energia",
+          "text": "Nuovi grafici, bilanci più ricchi e previsioni più facili da consultare."
+        },
+        "devices": {
+          "title": "Scopra le abitudini dei suoi apparecchi",
+          "text": "Confronti i cicli, la loro durata e il loro consumo con i suoi usi abituali."
+        },
+        "assistant": {
+          "title": "Un Assistente sempre accessibile",
+          "text": "Faccia le sue domande da qualsiasi schermata e ottenga risposte basate sui suoi dati. Da collegare prima in Impostazioni › Assistente."
+        },
+        "kept": "Le sue impostazioni e il suo storico sono conservati.",
+        "former": "L'interfaccia precedente resta disponibile per qualche tempo in Impostazioni › Aspetto.",
+        "action": "Scoprire il nuovo WattSlot"
+      },
+      "v1_0_4": {
+        "summary": "Meteo preso in considerazione, scaldacqua a pompa di calore e aiuto per la carica completa della batteria in inverno."
+      },
+      "v1_0_3": {
+        "summary": "Richieste e promemoria corretti, e notifiche possibili tramite uno script di Home Assistant."
+      },
+      "v1_0_2": {
+        "summary": "L'avvio che sta per seguire è mantenuto, e il piano del giorno può apparire in Home Assistant."
+      },
+      "v1_0_1": {
+        "summary": "Primi difetti segnalati corretti, e piano calcolato circa cinque volte più velocemente."
+      },
+      "v1_0_0": {
+        "summary": "Prima versione stabile: schermate alleggerite, più cicli al giorno e ora limite per una richiesta."
+      }
+    }
   }
 }

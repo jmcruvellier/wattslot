@@ -137,7 +137,7 @@ def test_sent_again_when_the_plan_moves_the_start(tmp_path: Path) -> None:
     assert "15h00" in client.calls[-1]["service_data"]["message"]
 
 
-def test_a_declared_launch_closes_the_reminder_without_sending(tmp_path: Path) -> None:
+def test_a_confirmed_start_holds_the_reminder_until_it_is_withdrawn(tmp_path: Path) -> None:
     database = open_database(tmp_path)
     PlanStore(database).save("today", DAY, state_of(LINGE), 1.0, False)
     notifications.save(database, NotificationSettings(service="notify.mobile_app_phone"))
@@ -148,7 +148,11 @@ def test_a_declared_launch_closes_the_reminder_without_sending(tmp_path: Path) -
         reminders.send_due(cast(HomeAssistantClient, client), database, at(11, 1), PARIS)
     )
     assert sent == [] and client.calls == []
-    assert reminders.pending(database, DAY) == set()
+    assert reminders.pending(database, DAY) == {"Lave-linge"}  # posé, en attente
+
+    declared.withdraw(database, DAY, "Lave-linge")  # confirmé par erreur : il vaut de nouveau
+    again = reminders.send_due(cast(HomeAssistantClient, client), database, at(11, 1), PARIS)
+    assert asyncio.run(again) == ["Lave-linge"]
 
 
 def test_a_start_already_announced_is_not_reminded_again(tmp_path: Path) -> None:

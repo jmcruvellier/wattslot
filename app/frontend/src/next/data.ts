@@ -42,13 +42,22 @@ export function useApi<T>(url: string | null, every = 60_000): Read<T> {
           setState({ url, data: cache.get(url), error: status });
         });
     void read();
-    const timer = every > 0 ? window.setInterval(() => void read(), every) : null;
+    // Page cachée (autre onglet, téléphone éteint) : rien n'est demandé ; relu au retour.
+    let missed = false;
+    const tick = () => {
+      missed = document.hidden;
+      if (!missed) void read();
+    };
+    const timer = every > 0 ? window.setInterval(tick, every) : null;
+    const onShown = () => missed && tick();
+    document.addEventListener("visibilitychange", onShown);
     const onRun = () => void read();
     window.addEventListener(RUN_EVENT, onRun);
     return () => {
       controller.abort();
       if (timer !== null) window.clearInterval(timer);
       window.removeEventListener(RUN_EVENT, onRun);
+      document.removeEventListener("visibilitychange", onShown);
     };
   }, [url, every, count]);
   const own = state !== null && state.url === url ? state : null;
@@ -73,6 +82,9 @@ export interface Balance {
   production_kwh: number | null;
   import_kwh: number | null;
   export_kwh: number | null;
+  // Où est allée la production, avec solar_kwh.
+  solar_charge_kwh?: number | null;
+  solar_export_kwh?: number | null;
   charge_kwh: number | null;
   grid_charge_kwh?: number | null; // dont achetée au réseau, hors de la consommation
   discharge_kwh: number | null;
@@ -144,6 +156,37 @@ export interface ReportHour {
   span?: number; // heures réelles réunies : 2 pour celle du passage à l'heure d'hiver
 }
 
+/** Part mesurée d'une heure pas encore close ; ``at`` et ``until`` en heures du jour. */
+export interface OpenMean {
+  kwh: number; // depuis le début de l'heure
+  kw: number; // puissance moyenne, posée à ``at``
+  at: number;
+  last_kw: number; // dernier quart d'heure, posé à ``until``
+  until: number;
+}
+
+export interface OpenLevel {
+  percent: number;
+  until: number;
+}
+
+export interface OpenHour {
+  hour: number;
+  production?: OpenMean | null;
+  consumption?: OpenMean | null;
+  bought?: OpenMean | null;
+  sold?: OpenMean | null;
+  soc?: OpenLevel | null;
+}
+
+/** Niveaux d'une batterie, ou d'un groupe (``phase`` seule), plus récents que ceux du plan. */
+export interface BatteryLevels {
+  key: string | null;
+  phase: number | null;
+  hours: Record<string, number>; // heures closes, à leur fin
+  now: OpenLevel | null;
+}
+
 export interface CostBand {
   kind: "single" | "off_peak" | "peak" | "level" | "dynamic";
   price_eur_kwh: number | null;
@@ -177,9 +220,9 @@ export interface DayWeather {
   temperature_min: number | null;
   temperature_max: number | null;
   temperature_unit: string;
-  hours: { hour: number; condition: string | null; temperature: number | null; source: "observed" | "forecast"; past: boolean }[];
+  hours: { hour: number; condition: string | null; temperature: number | null; source: "observed" | "forecast"; past: boolean; night?: boolean | null }[];
   midnight?: DayWeather["hours"][number] | null; // fin du jour : 0 h du lendemain
-  now: { condition: string | null; temperature: number | null; at: string } | null;
+  now: { condition: string | null; temperature: number | null; at: string; night?: boolean | null } | null;
 }
 
 export interface PastRow {
@@ -190,6 +233,13 @@ export interface PastRow {
   actual: DayView["timeline"]["rows"][number]["actual"];
 }
 
+/** Le jour en cours sans sa prévision. */
+export interface SoFar {
+  until: string | null; // fin de la dernière heure comptée
+  balance: Balance;
+  costs: DayCosts | null;
+}
+
 export interface DayReport {
   day: string;
   when: "past" | "today" | "future";
@@ -198,6 +248,10 @@ export interface DayReport {
   battery: boolean;
   hours: ReportHour[];
   measured_until: number | null;
+  measured?: SoFar | null; // aujourd'hui : les heures closes seules, comme dans le mois
+  basis?: "measured"; // réduit à ce qui est mesuré (``measuredOnly``)
+  open_hours?: OpenHour[]; // pour les courbes : les totaux ne comptent que les heures closes
+  battery_levels?: BatteryLevels[];
   soc_start_percent: number | null;
   soc_start_measured?: boolean; // faux : niveau que le plan suppose à minuit
   soc_max_percent?: number | null; // le plus haut du jour, relevé puis prévu
@@ -209,7 +263,8 @@ export interface DayReport {
   carbon?: boolean; // une entité donne l'intensité carbone du réseau
   device_hours?: Record<string, Record<string, number>>; // énergie mesurée de chaque heure
   weather?: DayWeather | null;
-  devices: DeviceEnergy[];
+  devices: DeviceEnergy[]; // jusqu'à la dernière heure close
+  devices_now?: Record<string, number>; // aujourd'hui, appareils à cycles : jusqu'au dernier relevé
   unmeasured: Unmeasured | null;
   planned_costs: Record<string, number>;
   rows: PastRow[];
@@ -247,6 +302,7 @@ export interface CycleRecord {
   split?: boolean; // une des charges d'une activité qui en enchaînait plusieurs
   uncertain?: boolean; // peut-être plusieurs charges : hors des cycles habituels
   hourly?: boolean; // reconstruit sur les heures : bornes à l'heure près, pas de courbe
+  current?: LatestCycle["state"]; // pas encore fini : valeurs provisoires, hors des statistiques
 }
 
 export interface Usual {
@@ -316,12 +372,33 @@ export interface DeviceSummary {
   priced_cost_eur?: number | null;
 }
 
+/** Cycle pas encore dans l'historique : en marche, ou arrêté sans que sa fin soit établie. */
+export interface LatestCycle {
+  state: "running" | "pending";
+  day: string;
+  start: string | null; // valeurs provisoires ; aucune quand il est parti la veille
+  end: string | null;
+  minutes: number | null;
+  energy_kwh: number | null;
+  mean_w?: number | null;
+  watts?: number[]; // chaque quart d'heure écoulé
+  before_w?: number | null;
+  unheard_since?: string | null; // mesures interrompues depuis
+}
+
+/** Le cycle en cours seul, relu chaque minute par la fiche ouverte. */
+export interface LatestAnswer {
+  latest: LatestCycle | null;
+  last_start: string | null; // dernier cycle fini : s'il change, l'historique est à relire
+}
+
 export interface DeviceHistory {
   key: string;
   name: string;
   kind: string;
   behavior: string | null;
   cycles: CycleRecord[];
+  latest?: LatestCycle | null;
   usual: Usual | null;
   alert: Alert | null;
   today?: DeviceHour[];
@@ -366,10 +443,23 @@ export function clockHours(hours: ReportHour[]): ReportHour[] {
 export function useDay(day: string | null): { report: Read<DayReport>; view: Read<DayView> } {
   const { language } = useI18n();
   const report = useApi<DayReport>(day ? `api/history/day/${day}?lang=${language}` : null);
-  const kind = report.data?.view ?? null;
+  // Vue demandée en même temps que le bilan : aujourd'hui et demain se reconnaissent à leur date.
+  // Le bilan, une fois là, a le dernier mot.
+  const today = homeDay();
+  const likely = day === today ? "today" : day === shiftDay(today, 1) ? "tomorrow" : null;
+  const kind = report.data ? (report.data.view ?? null) : likely;
   const view = useApi<DayView>(kind ? `api/views/${kind}?lang=${language}` : null);
   const data = useMemo(() => report.data && { ...report.data, hours: clockHours(report.data.hours) }, [report.data]);
   return { report: { ...report, data }, view };
+}
+
+/** Le bilan du jour en cours, réduit à ses heures mesurées ; les autres restent à venir. Un jour
+ * passé ou à venir ne change pas. */
+export function measuredOnly(report: DayReport): DayReport {
+  if (!report.measured) return report;
+  const { balance, costs } = report.measured;
+  const none = { production_kwh: null, consumption_kwh: null, solar_kwh: null, battery_kwh: null, grid_kwh: null, grid_charge_kwh: null, import_kwh: null, export_kwh: null, soc_percent: null, cost_eur: null, income_eur: null };
+  return { ...report, basis: "measured", balance, costs, hours: report.hours.map((item) => (item.measured ? item : { ...item, ...none })) };
 }
 
 /** Minute courante, à l'heure de la maison, avancée toutes les 30 s. */

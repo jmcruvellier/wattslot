@@ -4,11 +4,11 @@
 
 Posez vos questions sur votre énergie à l'**Assist** de Home Assistant (*« Pourquoi le lave-linge est-il prévu à 11h ? »*, *« Combien les panneaux ont-ils produit hier ? »*, *« La batterie sera-t-elle pleine aujourd'hui ? »*) avec le modèle de langage que vous utilisez déjà : un modèle local sur votre réseau (Ollama, par exemple) ou un service en ligne. WattSlot fournit les réponses par un **serveur MCP** ; le plan, lui, est toujours calculé sans modèle de langage.
 
-**Réglages › Assistant vocal** vérifie le branchement et vous guide pas à pas (**Brancher l'Assist pas à pas**, sous *Pour aller plus loin*). L'écran **Assistant** sert à discuter.
+**Réglages › Assistant** vérifie le branchement et vous guide pas à pas (**Brancher l'Assist pas à pas**, sous *Pour aller plus loin*). L'écran **Assistant** sert à discuter.
 
 ## 1. Brancher WattSlot dans Home Assistant
 
-Dans Home Assistant : **Paramètres › Appareils et services › Ajouter une intégration › Model Context Protocol**, avec l'adresse indiquée dans **Réglages › Assistant vocal** (**Copier l'adresse du serveur MCP**) :
+Dans Home Assistant : **Paramètres › Appareils et services › Ajouter une intégration › Model Context Protocol**, avec l'adresse indiquée dans **Réglages › Assistant** (**Copier l'adresse du serveur MCP**) :
 
 - **Comme application de Home Assistant** : une adresse sur le réseau interne de Home Assistant, que seul Home Assistant peut joindre.
 - **En mode autonome** : `http://<adresse de WattSlot>:8100/mcp`, son adresse sur votre réseau local : seuls Home Assistant (et Open WebUI) appellent le serveur MCP, jamais votre navigateur. WattSlot la retient la première fois que vous ouvrez la page depuis votre réseau local, et l'affiche ensuite même depuis l'extérieur ; **Modifier** la corrige.
@@ -21,7 +21,7 @@ Dans Home Assistant : **Paramètres › Appareils et services › Ajouter une in
 
 ## 3. Coller le prompt conseillé
 
-**Copier le prompt** dans **Réglages › Assistant vocal** (pas à pas), puis collez-le dans les instructions de l'agent de conversation : il dit au modèle quel outil utiliser pour chaque question et de ne rien inventer. Il existe dans les six langues de l'application.
+**Copier le prompt** dans **Réglages › Assistant** (pas à pas), puis collez-le dans les instructions de l'agent de conversation : il dit au modèle quel outil utiliser pour chaque question et de ne rien inventer. Il existe dans les six langues de l'application.
 
 **Vérifier** confirme que le serveur MCP répond.
 
@@ -38,7 +38,7 @@ Quand une mise à jour de WattSlot apporte de nouveaux outils, copiez à nouveau
 | **Skill** (facultatif) | la manière d'expliquer une réponse | quelques lignes courtes |
 | **Base de connaissances** (facultatif) | ce qu'est WattSlot : des notions qui ne changent pas | une page documentaire |
 
-1. Dans l'administration d'Open WebUI, ajoutez le serveur MCP de WattSlot comme serveur d'outils (MCP, HTTP « streamable », sans connexion), avec l'adresse copiée depuis **Réglages › Assistant vocal**.
+1. Dans l'administration d'Open WebUI, ajoutez le serveur MCP de WattSlot comme serveur d'outils (MCP, HTTP « streamable », sans connexion), avec l'adresse copiée depuis **Réglages › Assistant**.
 2. Créez un modèle à partir d'un modèle de base qui sait **appeler des outils**, collez le prompt conseillé comme prompt système, et attachez-lui le serveur d'outils de WattSlot.
 3. Si vous le souhaitez, attachez un skill et une base de connaissances (ci-dessous).
 
@@ -119,7 +119,7 @@ La carte de discussion de l'écran **Assistant** propose des questions, par thè
 | Thème | Questions | Ce qui répond |
 |---|---|---|
 | Aujourd'hui | *Que dois-je faire aujourd'hui ?* · *Quel est le prochain appareil à lancer ?* · *Pourquoi le lave-linge est-il prévu à 11h ?* · *Qu'est-ce qui alimente la maison en ce moment ?* · *Combien va me coûter la journée ?* | le plan du jour, son coût et le prochain appareil, avec ses autres heures de départ possibles ; les mesures du moment |
-| Demain et la semaine | *Combien les panneaux produiront-ils demain ?* · *Quel jour de la semaine sera le plus ensoleillé ?* · *Quand sont les heures creuses demain ?* · *Va-t-il pleuvoir demain ?* · *Fera-t-il froid cette nuit ?* · *Quel temps ce week-end ?* · *Météo pour les prochains jours ?* | la prévision, les jours suivants, le tarif (prix heure par heure, heures creuses, couleur du jour) ; avec une entité météo choisie dans **Réglages › Calcul et données**, son temps, ses températures la plus basse et la plus haute et la pluie, heure par heure aujourd'hui et demain, et l'heure la plus froide de la nuit qui suit |
+| Demain et la semaine | *Combien les panneaux produiront-ils demain ?* · *Quel jour de la semaine sera le plus ensoleillé ?* · *Quand sont les heures creuses demain ?* · *Va-t-il pleuvoir demain ?* · *Fera-t-il froid cette nuit ?* · *Quel temps ce week-end ?* · *Météo pour les prochains jours ?* | la prévision, les jours suivants, le tarif (prix heure par heure, heures creuses, couleur du jour) ; avec une entité météo choisie dans **Réglages › Calcul**, son temps, ses températures la plus basse et la plus haute et la pluie, heure par heure aujourd'hui et demain, et l'heure la plus froide de la nuit qui suit |
 | Mesures | *Combien les panneaux ont-ils produit hier ?* · *Le lave-vaisselle a-t-il démarré à l'heure ?* | l'énergie mesurée d'un jour, par appareil ; ce qu'a fait chaque appareil par rapport au plan |
 | Sur une semaine ou un mois | *Combien les panneaux ont-ils produit ce mois-ci ?* · *Combien de cycles le lave-linge a-t-il faits le mois dernier ?* · *Quel appareil a consommé le plus en octobre ?* | l'énergie mesurée de cette semaine, de la semaine dernière, de ce mois, du mois dernier ou d'un mois nommé, par appareil, et le nombre de cycles de chaque appareil ; les mesures à l'heure sont gardées 15 mois par défaut |
 | Demandes et état | *Lance le lave-vaisselle au meilleur moment avant demain soir.* · *Lance le lave-vaisselle pour qu'il soit terminé demain avant midi.* · *Quelles sont mes demandes en cours ?* · *Est-ce que quelque chose ne va pas ?* | les demandes (comme dans **Mes demandes**), les problèmes de l'application |
@@ -130,9 +130,9 @@ La carte de discussion de l'écran **Assistant** propose des questions, par thè
 - **Il fait une seule chose de lui-même** : déposer une demande (*« Lance le lave-vaisselle au meilleur moment avant demain soir »*), après vous l'avoir confirmée. WattSlot l'impose : le premier appel rend seulement la question à vous poser, et la demande n'est déposée que si l'assistant rappelle pour confirmer, dans les dix minutes qui suivent cette question. Si l'appareil a déjà une demande en attente, la question le dit et la nouvelle demande lui ajoute un cycle.
 - **Il ne fait jamais** de calcul, ne change aucun réglage et ne pilote aucun appareil. Quand il dit qu'un appareil a démarré, c'est un démarrage que WattSlot a constaté, pas un ordre qu'il a donné : si vous lui demandez si WattSlot a lancé l'appareil, il répond que WattSlot recommande seulement.
 
-## Le volet Assistant (nouveau design)
+## Le volet Assistant
 
-Avec le nouveau design (**Réglages › Langue et affichage › Design**), **Assistant** ouvre un volet sur n'importe quel écran ; le bouton est en haut, à côté de « Mis à jour ». Dans une fenêtre large (dès 1430 px), le volet se place à côté de la page, qui se resserre ; dans une plus petite, il en recouvre une partie. Il sait quel écran, quel jour ou quel appareil vous regardez ; ce contexte, envoyé avec les principaux chiffres de l'écran, est écrit au-dessus de la question et peut être retiré.
+**Assistant** ouvre un volet sur n'importe quel écran ; le bouton est en haut, entre « Données à jour » et « Réglages ». Dans une fenêtre large (dès 1430 px), le volet se place à côté de la page, qui se resserre ; dans une plus petite, il en recouvre une partie. Il sait quel écran, quel jour ou quel appareil vous regardez ; ce contexte, envoyé avec les principaux chiffres de l'écran, est écrit au-dessus de la question et peut être retiré.
 
 - **Il lit seulement.** Depuis ce volet, il ne dépose aucune demande et ne change aucun réglage ; pour une demande, utilisez **Faire tourner**. Un agent de Home Assistant garde par ailleurs les droits que vous lui avez donnés dans Home Assistant.
 - **Avec Open WebUI**, la réponse s'affiche au fil de son écriture et peut être arrêtée. **Avec un agent de Home Assistant**, elle arrive d'un seul coup, et cesser d'attendre n'arrête pas l'agent.

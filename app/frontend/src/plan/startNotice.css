@@ -1,0 +1,81 @@
+/* Notification de « C'est lancé », en bas de l'écran, au-dessus de la barre du téléphone. */
+.start-notice-place {
+  position: fixed;
+  z-index: 60;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.start-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  padding: 10px 10px 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 22%);
+  color: var(--text);
+  pointer-events: auto;
+}
+
+.start-notice > svg {
+  flex: none;
+  color: var(--nx-accent, var(--accent));
+}
+
+.start-notice[data-tone="alert"] {
+  border-color: var(--nx-alert, var(--danger));
+}
+
+.start-notice[data-tone="alert"] > svg {
+  color: var(--nx-alert, var(--danger));
+}
+
+.start-notice p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.start-notice p span {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.start-notice button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.start-notice .start-notice-close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  padding: 0;
+  border-color: transparent;
+}
+
+.start-notice button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+@media (max-width: 899px) {
+  .start-notice-place {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}

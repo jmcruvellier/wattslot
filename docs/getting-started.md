@@ -7,7 +7,7 @@ The first time you open WattSlot, a guided path of four screens replaces the hom
 ## The four first steps
 
 1. **Connect the app to Home Assistant.** As a Home Assistant app there is nothing to do. In standalone mode, enter your Home Assistant address and log in (see [Installation](installation.md#standalone-docker)).
-2. **Here is what we found in your home.** WattSlot reads Home Assistant's Energy dashboard and proposes your devices: solar production, grid, battery, water heater, washing machine, dryer, dishwasher, pool pump… Untick anything that should not be taken into account. The same screen asks for your **power supply**, single-phase or three-phase: three-phase is preselected when names in Home Assistant give at least two different phases (see [Three-phase homes](your-home.md#three-phase-homes)). A device missing from the Energy dashboard (a smart plug, a heat pump) can be added later in **My home › Devices › Add a device**.
+2. **Here is what we found in your home.** WattSlot reads Home Assistant's Energy dashboard and proposes your devices: solar production, grid, battery, water heater, washing machine, dryer, dishwasher, pool pump… Untick anything that should not be taken into account. The same screen asks for your **power supply**, single-phase or three-phase: three-phase is preselected when names in Home Assistant give at least two different phases (see [Three-phase homes](your-home.md#three-phase-homes)). A device missing from the Energy dashboard (a smart plug, a heat pump) can be added later in **Settings › Add a device**.
 3. **What is your electricity contract?** Pick the closest template: tariff, battery and appliances are set in one go, with indicative prices to replace with yours (see [Tariffs](tariffs.md)).
 
    | Template | For |
@@ -22,7 +22,7 @@ The first time you open WattSlot, a guided path of four screens replaces the hom
 
 4. **All set.** Click **Calculate my first plan**. WattSlot then recalculates every hour on its own.
 
-**See all steps** shows the full checklist at any time; it also stays on the Today screen, folded, as long as an optional step is left.
+**See all steps** shows the full checklist during these first steps.
 
 ## The full checklist
 
@@ -31,7 +31,7 @@ The first time you open WattSlot, a guided path of four screens replaces the hom
 | Connection to Home Assistant | yes | Home Assistant reachable |
 | Home Assistant Energy dashboard | yes | Your grid meter, and your solar production if any, declared in Settings › Dashboards › Energy |
 | Your home | yes | The proposed devices checked and saved |
-| Solar forecast | yes, with panels | A forecast in the Energy dashboard (Forecast.Solar, Solcast, Open-Meteo…), or your panels described in **My home** (power, tilt, orientation): WattSlot then computes one with Open-Meteo |
+| Solar forecast | yes, with panels | A forecast in the Energy dashboard (Forecast.Solar, Solcast, Open-Meteo…), or your panels described in **Settings › Solar panels** (power, tilt, orientation): WattSlot then computes one with Open-Meteo |
 | Consumption history | | Nothing to do: imported from Home Assistant on its own |
 | First plan | yes | The steps above |
 | Ready-made template | | Optional, sets everything in one go |
@@ -47,10 +47,10 @@ To forecast your consumption and learn how long each appliance runs, WattSlot im
 - It starts on its own once your home is saved, one meter after the other. The checklist shows **Importing the Home Assistant history (N meter(s) left): nothing to do**.
 - It takes from a few minutes to over an hour on a Raspberry Pi, depending on how much history you have and how many meters.
 - Meanwhile the plan already works; past days fill in as the import goes.
-- A sensor without statistics in Home Assistant (no `state_class`) is reported in **Settings › App status**: the plan then starts from its live measurements only.
+- A sensor without statistics in Home Assistant (no `state_class`) is reported in **Settings › Status**: the plan then starts from its live measurements only.
 
 ## After the first plan
 
-- **Today** tells you what is happening now and the next appliance to start.
-- **Planning** shows the plan hour by hour, compared with what was measured.
-- Adjust your rules in **My home**: see [Your home and its rules](your-home.md).
+- **Schedule › Now** tells you what is happening now and the next appliance to start.
+- **Schedule › Day** shows the plan hour by hour, compared with what was measured.
+- Adjust your rules in **Settings › Rules of a device**: see [Your home and its rules](your-home.md).

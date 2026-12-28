@@ -22,30 +22,74 @@
 - **Léger.** Il tourne comme application dans Home Assistant (une publication dans la boutique officielle est prévue), ou sur un hôte séparé avec Docker pour ceux qui préfèrent.
 
 <p align="center">
-  <img src="docs/images/fr/today-phone-light.png" alt="Aujourd'hui, sur un téléphone" height="360">
-  &nbsp;
-  <img src="docs/images/fr/today-desktop-light.png" alt="Aujourd'hui, sur un ordinateur" height="360">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/fr/now-phone-dark.png">
+    <source media="(max-width: 600px)" srcset="docs/images/fr/now-phone-light.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/fr/now-desktop-dark.png">
+    <img src="docs/images/fr/now-desktop-light.png" alt="Maintenant, sur un ordinateur" width="74%">
+  </picture>
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/spacer.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/fr/now-phone-dark.png">
+    <img src="docs/images/fr/now-phone-light.png" alt="Maintenant, sur un téléphone" width="21.3%">
+  </picture>
 </p>
+
+## Nouveau dans la 1.1.0
+
+- **Une interface entièrement repensée** : **Planning**, **Bilan** et **Appareils**, sur téléphone, tablette ou ordinateur. Les puissances de la maison sont relues toutes les 10 secondes ; leur fraîcheur dépend toutefois de la fréquence à laquelle vos capteurs Home Assistant envoient leurs mesures.
+- **Des bilans plus riches** : ce qu'ont coûté un jour, un mois ou une année, et d'où venait l'énergie. Ils s'ouvrent bien plus vite.
+- **Les habitudes de chaque appareil** : son dernier cycle face à ses cycles habituels, son historique, et un carnet pour vos notes.
+- **Un assistant à portée de main** : un volet sur tous les écrans. Quand vous ne demandez que des chiffres, WattSlot répond lui-même, sans le modèle de langage.
+- **Des confirmations plus claires** : « C'est lancé » vaut pour un seul appareil, et s'annule.
+
+Rien à faire à la mise à jour : vos réglages, votre historique et votre plan sont conservés. **Vous préférez l'ancienne interface ?** Elle reste disponible dans toutes les versions 1.1.x, dans **Réglages → Affichage → Interface**, et vous pouvez passer de l'une à l'autre sans rien perdre. Voir [les écrans](docs/fr/screens.md), [où chaque chose est passée](docs/fr/classic-screens.md#où-le-trouver-dans-la-nouvelle-interface) et le [journal des versions](ha-addon/wattslot/CHANGELOG.md).
+
+| | Clair | Sombre |
+|---|---|---|
+| **Bilan**, sur un ordinateur | <img src="docs/images/fr/report-desktop-light.png" alt="Bilan d'une journée, thème clair" width="380"> | <img src="docs/images/fr/report-desktop-dark.png" alt="Bilan d'une journée, thème sombre" width="380"> |
+| **Bilan**, sur un téléphone | <img src="docs/images/fr/report-phone-light.png" alt="Bilan d'une journée sur un téléphone, thème clair" width="150"> | <img src="docs/images/fr/report-phone-dark.png" alt="Bilan d'une journée sur un téléphone, thème sombre" width="150"> |
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/fr/device-phone-light.png">
+    <img src="docs/images/fr/device-desktop-light.png" alt="Un lave-linge et son cycle habituel" width="49%">
+  </picture>
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/fr/week-phone-light.png">
+    <img src="docs/images/fr/week-desktop-light.png" alt="La semaine à venir" width="49%">
+  </picture>
+</p>
+
+*Ces images montrent une maison de démonstration, pas une vraie maison.*
 
 ## Fonctions
 
 - **Lit votre maison dans Home Assistant** : le tableau Énergie donne la production solaire, le réseau, la batterie et les appareils suivis ; l'historique vient des statistiques. Rien à saisir pour commencer.
 - **Plan du jour et horizon de sept jours** : quand lancer chaque appareil, quand charger ou décharger la batterie, d'après la prévision solaire et vos prix (prix unique, heures creuses, jours de couleur, prix dynamiques lus dans une entité).
 - **Votre maison, vos règles** : comportement des appareils, plages horaires, récurrences, réglages de la batterie, et ce qu'il faut optimiser (coût, autoconsommation, achat au réseau, CO₂). Modèles prêts à l'emploi, sauvegarde et partage.
-- **Fait pour tous les jours** : Aujourd'hui, Planning, Courbes, Ma maison, Assistant, Réglages. Pensé d'abord pour le téléphone, cinq thèmes avec clair et sombre automatiques, six langues.
+- **Fait pour tous les jours** : **Planning** (maintenant, la journée, la semaine), **Bilan** (jour, mois, année) et **Appareils**, sur téléphone, tablette ou ordinateur. Cinq thèmes avec clair et sombre automatiques, six langues.
+- **Des bilans vérifiables** : ce qu'a coûté chaque jour, mois ou année, d'où venait l'énergie, et ce qu'a consommé chaque appareil, cycle par cycle, face à ses habitudes. Ce qui n'a pas été mesuré est dit, jamais deviné.
+- **Des recommandations expliquées** : pour chaque appareil, le départ conseillé, pourquoi, et les autres départs possibles ; pour la batterie, comment atteindre la charge complète quand le soleil ne suffit pas, avec son coût. Confirmez, changez ou ignorez.
+- **Chaque cycle suivi** : prévu, départ confirmé, en cours, terminé, avec les mêmes mots sur tous les écrans. Deux lessives le même jour ont chacune leur créneau.
 - **Demandes et rappels** : demandez un appareil depuis l'application ou depuis l'Assist de Home Assistant, soyez prévenu au bon moment.
 - **Des données fiables** : WattSlot vérifie vos capteurs, signale les mesures aberrantes et vous laisse les corriger, pour qu'une mauvaise mesure ne gâche pas le reste.
-- **Assistant (facultatif)** : un serveur MCP intégré permet à l'Assist de Home Assistant de répondre aux questions sur votre plan, avec le modèle de langage que vous utilisez déjà.
+- **Assistant (facultatif)** : posez vos questions depuis tous les écrans, avec Home Assistant ou Open WebUI ; les chiffres viennent de WattSlot. Un serveur MCP intégré permet aussi à l'Assist de Home Assistant de répondre aux questions sur votre plan, avec le modèle de langage que vous utilisez déjà.
 
 ## On a besoin de vous
 
 WattSlot sert tous les jours dans la maison de son auteur et chez d'autres utilisateurs. Vos retours décident de la suite.
 
-- **[Donner mon avis](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml)** : ce qui marche, ce qui gêne, ce que vous n'avez pas compris, en français ou en anglais. Le même lien est dans l'application, en bas des **Réglages**.
+- **[Donner mon avis](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml)** : ce qui marche, ce qui gêne, ce que vous n'avez pas compris, en français ou en anglais. Le même lien est dans l'application, dans **Réglages → Aide et soutien**.
 - **Limites connues** :
   - Pour l'instant, WattSlot **recommande seulement** : il ne lance pas encore d'appareil et ne pilote pas encore votre batterie. C'est vous qui lancez l'appareil, ou qui écrivez l'automatisation. Le pilotage direct des appareils est prévu.
   - Il part du **tableau Énergie** de Home Assistant : celui-ci doit être configuré.
+  - L'assistant vaut ce que vaut son modèle de langage : un petit modèle local peut être lent, ou se tromper en expliquant un choix. Les chiffres écrits par WattSlot lui-même ne sont pas concernés.
   - WattSlot est surtout testé avec des contrats français (heures creuses, Tempo). Les autres tarifs fonctionnent, et vos retours sur eux sont particulièrement bienvenus.
+- **Expérimental**, à utiliser avec prudence, et là où vos retours comptent le plus :
+  - **Maisons en triphasé** : vérifié sur des maisons simulées, et tout juste utilisé dans de vraies maisons ([détails](docs/fr/your-home.md#maisons-en-triphasé)).
+  - **Appliquer une charge complète par un script de Home Assistant** ([détails](docs/fr/battery.md#appliquer-une-option-par-un-script-expérimental)).
+  - **Capteurs de prévision publiés dans Home Assistant** ([détails](docs/fr/sensors.md)).
 - **Relecteurs natifs recherchés** : les traductions allemande, néerlandaise, espagnole et italienne attendent un relecteur dont c'est la langue. Voir [CONTRIBUTING.md](CONTRIBUTING.md) ou ouvrir un [ticket de traduction](https://github.com/jmcruvellier/wattslot/issues/new/choose).
 
 ## Vie privée
@@ -66,13 +110,15 @@ WattSlot sert tous les jours dans la maison de son auteur et chez d'autres utili
 
 [![Ajouter le dépôt WattSlot à mon Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjmcruvellier%2Fwattslot%23addon)
 
-1. Cliquez sur le bouton ci-dessus, ou ajoutez `https://github.com/jmcruvellier/wattslot#addon` dans **Paramètres → Applications → Boutique → ⋮ → Dépôts**.
+1. Cliquez sur le bouton ci-dessus, ou ajoutez `https://github.com/jmcruvellier/wattslot#addon` dans **Paramètres → Applications → Boutique des applications → ⋮ → Dépôts**.
 2. Installez **WattSlot**, cochez **Afficher dans la barre latérale**, puis **Démarrer**.
 3. Ouvrez WattSlot depuis la barre latérale et suivez les premiers pas : ils vérifient la connexion, les appareils trouvés dans votre tableau Énergie, votre contrat, puis calculent un premier plan.
 
-Les mises à jour arrivent comme pour toute application, avec la sauvegarde automatique de Home Assistant.
+Les mises à jour arrivent comme pour toute application : laissez cochée la **sauvegarde avant la mise à jour**, pour pouvoir [revenir à la version précédente](docs/fr/installation.md#revenir-à-la-version-précédente).
 
 ### En mode autonome (Docker)
+
+Dans `HA_URL`, mettez l'adresse à laquelle vous ouvrez votre Home Assistant. Son nom et son port dépendent de votre installation : `homeassistant.local:8123`, ci-dessous, n'est qu'un exemple courant.
 
 ```bash
 docker run -d --name wattslot --restart unless-stopped \
@@ -81,7 +127,7 @@ docker run -d --name wattslot --restart unless-stopped \
   ghcr.io/jmcruvellier/wattslot:latest
 ```
 
-Ouvrez `http://<hôte>:8100` et connectez-vous avec Home Assistant depuis la page de connexion (ou passez un jeton d'accès longue durée dans `HA_TOKEN`). Gardez le port 8100 sur votre réseau local.
+Ouvrez `http://<hôte>:8100` et connectez-vous avec Home Assistant depuis la page de connexion (ou passez un jeton d'accès longue durée dans `HA_TOKEN`). Gardez le port 8100 sur votre réseau local. Pour mettre à jour : `docker pull ghcr.io/jmcruvellier/wattslot:latest`, puis supprimez le conteneur et relancez la même commande ; les données restent dans le volume. Voir [Installation](docs/fr/installation.md).
 
 ## Documentation
 
@@ -91,7 +137,7 @@ Ouvrez `http://<hôte>:8100` et connectez-vous avec Home Assistant depuis la pag
 ## Aide et contributions
 
 - **Questions et idées** : les [Discussions](https://github.com/jmcruvellier/wattslot/discussions), en français ou en anglais.
-- **Bogues** : [ouvrez un ticket](https://github.com/jmcruvellier/wattslot/issues/new/choose) et joignez le rapport anonymisé de **Réglages → État de l'application → Préparer un rapport**.
+- **Bogues** : [ouvrez un ticket](https://github.com/jmcruvellier/wattslot/issues/new/choose) et joignez le rapport anonymisé de **Réglages → État → Préparer un rapport**.
 - **Contribuer** (code, traductions) : [CONTRIBUTING.md](CONTRIBUTING.md). **Sécurité** : [SECURITY.md](SECURITY.md).
 
 ## Soutenir WattSlot

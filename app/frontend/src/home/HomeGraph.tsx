@@ -28,6 +28,8 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
+import Help from "../common/Help";
+import { useCards } from "../ui/cards";
 import { getJson, postJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Configuration, ConfigurationIssue } from "./configuration";
@@ -267,6 +269,7 @@ function FitButton({ canvas }: { canvas: RefObject<HTMLElement | null> }) {
 }
 
 export default function HomeGraph() {
+  const cards = useCards();
   const { t } = useI18n();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [selected, setSelected] = useState<GraphNode | null>(null);
@@ -481,7 +484,7 @@ export default function HomeGraph() {
 
   return (
     <div className="graph-view">
-      <p className="graph-hint">{t("graph.hint")}</p>
+      <p className="graph-hint">{cards ? <Help label={t("next.set.graph_help")} about={t("next.set.graph_help")} text={t("graph.hint")} /> : t("graph.hint")}</p>
       {fullscreen ? createPortal(canvas, document.body) : canvas}
     </div>
   );

@@ -22,6 +22,7 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import ConnectionState
 from wattslot.home_model import LINES, Phase, Supply
 from wattslot.languages import LANGUAGES, number
+from wattslot.planning import declared
 from wattslot.planning.explain import catalog
 from wattslot.planning.journal import cycle_appliances
 from wattslot.planning.tariff_sources import needs_states, tariff_context
@@ -33,7 +34,7 @@ from wattslot.views.day import DayView
 from wattslot.views.now import Now
 from wattslot.views.routes import day_view_of, objective_of, week_view_of
 from wattslot.views.sky import SkyDay, SkyHour
-from wattslot.views.timeline import Bar
+from wattslot.views.timeline import Bar, DeviceStatus
 
 if TYPE_CHECKING:
     from wattslot.house_history import SpanReport
@@ -291,6 +292,24 @@ async def get_day_plan(state: Any, day: Day = "today") -> dict[str, Any]:
     if day == "today":
         # Une phrase plutôt qu'une valeur vide : les modèles recopiaient le champ « null ».
         found["next_appliance"] = _next_action(view, lang) or catalog(lang)["assistant.no_next"]
+        if view.confirmed_starts:
+            found["confirmed_not_detected"] = [
+                {"device": start.device, "status": _confirmed_text(start.at_min, lang)}
+                for start in view.confirmed_starts
+            ]
+        done = [s for s in view.timeline.statuses if s.ended_min is not None]
+        if done:
+            found["confirmed_finished"] = [
+                {"device": status.device, "status": _ended_text(status, lang)} for status in done
+            ]
+        unsure = [
+            {"device": row.device, "status": _waiting_text(bar.end_hour, lang)}
+            for row in view.timeline.rows
+            for bar in row.actual
+            if bar.waiting
+        ]
+        if unsure:
+            found["end_to_confirm"] = unsure
         if view.next_action is None:
             later = await _next_planned(state, view.day)
             if later is not None:
@@ -305,6 +324,24 @@ def _status_text(status: str, shift_min: int | None, lang: str) -> str:
         key = "late" if shift_min > 0 else "early"
         return texts[f"assistant.status.{key}"].format(minutes=abs(shift_min))
     return texts[f"assistant.status.{'on_time' if status == 'shifted' else status}"]
+
+
+def _confirmed_text(at_min: int, lang: str) -> str:
+    """« C'est lancé » sans cycle vu : ni « prévu », ni « en marche »."""
+    text = catalog(lang)["assistant.status.confirmed"]
+    return str(text).format(time=clock(at_min / 60))
+
+
+def _waiting_text(end_hour: float, lang: str) -> str:
+    """Il ne consomme plus, sa fin n'est pas établie : ni « en marche », ni « terminé »."""
+    return str(catalog(lang)["assistant.status.waiting"]).format(time=clock(end_hour))
+
+
+def _ended_text(status: DeviceStatus, lang: str) -> str:
+    """« Fait » : la fin confirmée, et ce qui la contredit si l'appareil consomme encore."""
+    key = "ended" if status.still_w is None else "ended_still"
+    text = str(catalog(lang)[f"assistant.status.{key}"])
+    return text.format(time=clock((status.ended_min or 0) / 60), power=f"{status.still_w} W")
 
 
 ControlMode = Literal["recommendation_only"]
@@ -358,8 +395,18 @@ async def explain_device(state: Any, device: str, day: Day = "today") -> dict[st
         found["planned"] = _bars(row.planned)
         if row.actual:
             found["actual"] = _bars(row.actual)
-    if status is not None:
-        found["status"] = _status_text(status.status, status.shift_min, language(state))
+    said = next((s for s in view.confirmed_starts if s.device == name), None)
+    unsure = next((b for b in row.actual if b.waiting), None) if row is not None else None
+    if unsure is not None:
+        found["status"] = _waiting_text(unsure.end_hour, language(state))
+    elif said is not None:
+        found["status"] = _confirmed_text(said.at_min, language(state))
+    elif status is not None:
+        found["status"] = (
+            _ended_text(status, language(state))
+            if status.ended_min is not None
+            else _status_text(status.status, status.shift_min, language(state))
+        )
     if explanation:
         found["why"] = explanation
     found["control"] = _control(state, name)
@@ -996,8 +1043,9 @@ def _sky(sky: SkyDay | None, lang: str, hourly_of: date | None = None) -> dict[s
         return {}
     texts = catalog(lang)
 
-    def condition(code: str | None) -> str | None:
-        return texts.get(f"assistant.sky.{code}", code) if code else None
+    def condition(code: str | None, night: bool | None = None) -> str | None:
+        by_night = texts.get(f"assistant.sky.{code}-night") if night else None
+        return by_night or texts.get(f"assistant.sky.{code}", code) if code else None
 
     def degrees(value: float) -> str:
         return f"{number(value, lang, 0)}\u00a0{sky.temperature_unit}"
@@ -1028,7 +1076,7 @@ def _sky(sky: SkyDay | None, lang: str, hourly_of: date | None = None) -> dict[s
             clock(h.hour): ", ".join(
                 part
                 for part in (
-                    condition(h.condition),
+                    condition(h.condition, h.night),
                     degrees(h.temperature) if h.temperature is not None else None,
                 )
                 if part
@@ -1405,6 +1453,14 @@ def get_requests(state: Any) -> dict[str, Any]:
     texts = catalog(lang)
     today = today_of(state)
     found = user_requests.recent(state.database, datetime.now(UTC))
+    said = {launch.request: launch.at for launch in declared.launches(state.database, today)}
+
+    def confirmed(r: user_requests.UserRequest) -> dict[str, str]:
+        at = said.get(f"{user_requests.UID_PREFIX}{r.id}")
+        if at is None or r.launched_on or r.status is not user_requests.Status.OPEN:
+            return {}
+        local = at.astimezone(state.raw.zone)
+        return {"status": _confirmed_text(local.hour * 60 + local.minute, lang)}
 
     def described(r: user_requests.UserRequest) -> dict[str, Any]:
         return {
@@ -1422,6 +1478,7 @@ def get_requests(state: Any) -> dict[str, Any]:
                 if r.finish_hour is not None
                 else {}
             ),
+            **confirmed(r),
             **({"launched_on": _when(r.launched_on, today, lang)} if r.launched_on else {}),
         }
 
@@ -1486,7 +1543,11 @@ def _price_ranges(
 async def get_tariff(state: Any, day: Literal["today", "tomorrow"] = "today") -> dict[str, Any]:
     """Prix du kWh par plage horaire, heures creuses, couleur du jour (Tempo) ; prix de revente
     quand il y en a un."""
-    lang = language(state)
+    return await tariff_of_day(state, day, language(state))
+
+
+async def tariff_of_day(state: Any, day: Literal["today", "tomorrow"], lang: str) -> dict[str, Any]:
+    """Le résultat de ``get_tariff``, dans la langue demandée (celle du volet Assistant)."""
     tariff = configuration.tariff_of(configuration.load(state.graph))
     today = today_of(state)
     wanted = today + timedelta(days=1) if day == "tomorrow" else today

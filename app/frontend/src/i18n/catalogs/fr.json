@@ -68,7 +68,8 @@
     "display": "Langue et affichage",
     "calculation": "Calcul et données",
     "voice": "Assistant vocal",
-    "status_setup": "Mise en route"
+    "status_setup": "Mise en route",
+    "news": "Nouveautés"
   },
   "setup": {
     "loading": "Lecture de la mise en route…",
@@ -577,6 +578,7 @@
       "sunny": "ensoleillé",
       "clear-night": "nuit claire",
       "partlycloudy": "éclaircies",
+      "partlycloudy-night": "passages nuageux",
       "cloudy": "nuageux",
       "fog": "brouillard",
       "rainy": "pluie",
@@ -618,7 +620,7 @@
     "error": "Impossible de lire les demandes.",
     "none": "Aucune demande en cours.",
     "open_list": "Demandes en cours",
-    "done_item": "{device} : fait",
+    "done_item": "{device} : terminé",
     "cancelled_item": "{device} : annulé",
     "mark_done": "Fait",
     "mark_launched": "C'est lancé",
@@ -628,12 +630,12 @@
     "no_device": "Aucun appareil de votre maison ne se lance à la demande.",
     "sheet_done": "Demande enregistrée : le prochain calcul la placera au meilleur moment.",
     "sheet_close": "Terminé",
-    "state_declared": "marqué comme lancé",
+    "state_declared": "départ confirmé",
     "planned_on": "prévu {day}",
     "by_day": "au plus tard {day}",
     "not_placed": "pas encore placée",
     "none_day": "Aucune demande ce jour-là.",
-    "state_done": "fait",
+    "state_done": "terminé",
     "state_cancelled": "annulé",
     "state_finish": "terminé avant {hour}",
     "not_computed": "pas encore calculé",
@@ -646,6 +648,29 @@
     "asked_on": "demandé {day}",
     "edit": "Modifier",
     "edit_title": "Modifier la demande"
+  },
+  "starts": {
+    "ended": "Terminé : {device}",
+    "ended_still": "Demande faite : {device}. Mais l'appareil consomme encore {power} : il reste affiché en marche.",
+    "end_failed": "« Fait » n'a pas pu être enregistré : {device}. Réessayez.",
+    "ended_unseen": "fait à {time}, cycle non mesuré",
+    "still": "consomme encore {power}",
+    "still_said": "dit fait à {time}, consomme encore {power}",
+    "before_still": "{device} : consomme encore {power}",
+    "confirmed": "Départ confirmé : {device}",
+    "withdrawn": "Confirmation annulée : {device} est de nouveau à lancer",
+    "failed": "Le départ n'a pas pu être confirmé : {device}. Vérifiez l'état affiché, puis réessayez.",
+    "changed": "Rien n'a été confirmé : la demande {device} n'est plus dans le plan du jour.",
+    "undo_failed": "La confirmation n'a pas pu être annulée : {device}. Réessayez.",
+    "undo": "Annuler",
+    "close": "Fermer",
+    "sending": "Confirmation…",
+    "state_at": "départ confirmé à {time}, pas encore détecté",
+    "withdraw": "Annuler le départ",
+    "cancel_request": "Annuler la demande",
+    "waits": "{before} n'est pas terminé. {device} est vraiment lancé ?",
+    "waits_yes": "Oui, c'est lancé",
+    "waits_no": "Non"
   },
   "settings": {
     "loading": "Lecture des réglages…",
@@ -853,11 +878,11 @@
       "region_title": "Langue et devise",
       "charts_title": "Graphiques",
       "language_help": "Celle de l'interface, sur cet appareil",
-      "design": "Design",
-      "design_help": "Gardé sur cet appareil. Vos réglages et vos données ne changent pas.",
+      "design": "Interface",
+      "design_help": "Gardé sur cet appareil. Vos réglages et vos données ne changent pas. L'ancienne interface reste disponible dans toutes les versions 1.1.x.",
       "designs": {
-        "classic": "Actuel (1.0.4)",
-        "next": "Nouveau"
+        "next": "Nouvelle interface (recommandée)",
+        "classic": "Ancienne interface"
       }
     },
     "currency": {
@@ -1947,11 +1972,9 @@
       "slot_late": "Le départ prévu à {start} est passé : lancez-le dès que possible.",
       "now": "maintenant",
       "launched": "C'est lancé",
-      "launched_failed": "Le lancement n'a pas pu être enregistré.",
       "waits_for": "À lancer après la fin de {device}.",
-      "declared": "{device} : marqué comme lancé.",
-      "undo": "Pas encore lancé",
-      "undo_failed": "Le retour en arrière n'a pas abouti.",
+      "declared": "{device} : départ confirmé.",
+      "undo": "Annuler le départ",
       "remind": "Me le rappeler",
       "reminder_set": "Rappel prévu",
       "remind_failed": "Le rappel n'a pas pu être enregistré.",
@@ -2279,6 +2302,8 @@
     "three_phase": "triphasée"
   },
   "next": {
+    "series_hide": "Masquer : {name}",
+    "series_show": "Afficher : {name}",
     "nav": {
       "planning": "Planning",
       "report": "Bilan",
@@ -2294,12 +2319,21 @@
     "span": "{start} à {end}",
     "span_next_day": "{start} à {end} demain",
     "running_until": "en cours, jusqu'à {time}",
+    "running_since": "en cours depuis {time}",
     "more": "{count} de plus",
     "not_started": "prévu à {time}, non lancé",
     "late_since": "à lancer depuis {time}",
     "full_at": "pleine à {time}",
     "before_midnight": "{cost} avant minuit",
     "highest_at": "au plus haut {percent} % à {time}",
+    "solar_line": {
+      "total": "Production solaire : {total}",
+      "of_which": ", dont {parts}",
+      "direct": "{value} consommés en direct",
+      "battery": "{value} vers la batterie",
+      "grid": "{value} vers le réseau",
+      "how": "Seule la production est mesurée : sa répartition est calculée d'après les autres compteurs."
+    },
     "solar_production": "Production solaire",
     "consumption": "Consommation",
     "battery_percent": "Batterie (%)",
@@ -2327,13 +2361,38 @@
     "cancel": "Annuler",
     "failed": "L'action n'a pas abouti. Réessayez.",
     "no_reading": "aucun relevé",
+    "no_reading_since": "aucun relevé depuis {time}",
     "thread": "Le fil de la journée",
-    "thread_help": "Mesures et prévisions",
     "weather_at": "Au dernier relevé · {time}",
     "quality": {
       "sunny": "Beau soleil",
       "mixed": "Soleil et nuages",
       "cloudy": "Peu de soleil"
+    },
+    "upcoming": {
+      "title": "À venir",
+      "night": "cette nuit",
+      "tomorrow": "demain",
+      "night_at": "cette nuit à {time}",
+      "tomorrow_at": "demain à {time}",
+      "launch_when": "À lancer {time}",
+      "planned_until": "Prévu : {time}, jusqu'à {end}",
+      "now": "en cours",
+      "late": "En retard :",
+      "urgent": "{name} : à lancer dès maintenant",
+      "gone": "{name} n'est plus à venir",
+      "carousel": "carrousel",
+      "position": "{index} sur {count}",
+      "choose_one": "Une option au choix",
+      "option_grid": "Réseau, {from} à {to}",
+      "option_hold": "Sans décharge, {from} à {to}",
+      "charge": {
+        "proposed": "Facultative",
+        "programmed": "Programmée",
+        "by_hand": "Confirmée",
+        "running": "En cours"
+      },
+      "nothing": "Rien de prévu pour les prochaines heures"
     },
     "launch_at": "À lancer à {time}",
     "launch_late": "À lancer dès maintenant, prévu à {time}",
@@ -2343,7 +2402,8 @@
       "done": "{device} : terminé",
       "running": "{device} : se termine à {time}",
       "planned": "Après {device}, fin prévue à {time}",
-      "waiting": "En attente de la fin de {device}"
+      "waiting": "En attente de la fin de {device}",
+      "confirmed": "{device} : départ confirmé"
     },
     "moment": "La maison en ce moment",
     "state": {
@@ -2359,13 +2419,13 @@
       "grid_idle": "à l'équilibre",
       "buying": "achetés",
       "selling": "envoyés",
-      "unknown_flow": "puissance non mesurée"
+      "unknown_flow": "puissance non mesurée",
+      "sun_low": "production négligeable"
     },
-    "later": "En cours et ensuite",
-    "later_none": "Rien d'autre de prévu aujourd'hui.",
+    "later": "En cours",
     "ends": "fin {time}",
     "ends_big": "Fin {time}",
-    "cost_planned": "prévus",
+    "cost_planned": "Prévus aujourd'hui",
     "week_best": "Plus de soleil {day}",
     "week_title": "Les jours à venir",
     "week_day": "Jour",
@@ -2417,7 +2477,7 @@
     "autonomy_help": "Part de la consommation couverte par le soleil et la batterie",
     "sent": "Envoyé au réseau",
     "hour_by_hour": "Heure par heure",
-    "devices_so_far": "Mesuré depuis minuit. Coût aux prix de chaque heure, soleil compris.",
+    "devices_so_far": "Mesuré depuis minuit.",
     "devices_planned": "Prévu par le calcul.",
     "devices_cost": "Coût aux prix de chaque heure, soleil compris.",
     "cycles_one": "{count} cycle",
@@ -2444,8 +2504,6 @@
     "day_hourly": "Cycles reconstitués d'après les heures du compteur : horaires à l'heure près.",
     "day_cycles_unknown": "Cycles inconnus ce jour-là, faute de mesures : {devices}.",
     "solar_share": "{percent} % solaire",
-    "forecast_future": "Ce que le calcul attend de cette journée.",
-    "forecast_compare": "La première prévision du jour, face à ce qui se passe.",
     "forecast_not_kept": "La prévision de ce jour n'est plus gardée. Elle l'est pour hier et pour aujourd'hui.",
     "quantity": "Grandeur",
     "first_forecast": "Première prévision",
@@ -2475,14 +2533,8 @@
     "cost_by_day": "Coût de chaque jour",
     "cost_by_month": "Coût de chaque mois",
     "alert": {
-      "title": "À voir",
-      "none": "Rien à signaler.",
-      "others": "et {count} de plus",
-      "see": "Voir",
       "restore": "Rétablir",
       "cancelled": "{device} : annulé pour aujourd'hui.",
-      "setup": "Mise en route : {count} étape(s) à terminer",
-      "unusual": "{device} : cycle inhabituel",
       "count": "{count} appareil(s) à regarder"
     },
     "start_planned": "Départ prévu",
@@ -2510,8 +2562,10 @@
     "row": {
       "none": "rien de prévu",
       "planned": "prévu",
+      "confirmed": "départ confirmé",
       "running": "en marche",
-      "done": "fini",
+      "waiting": "fin à confirmer",
+      "done": "terminé",
       "late": "à lancer",
       "missed": "non lancé",
       "proposed": "proposé",
@@ -2563,6 +2617,21 @@
     "cycle_usual": "Rien d'inhabituel pour ce cycle.",
     "cycle": "Cycle",
     "cycle_n": "Cycle {n}",
+    "cycle_waiting": "Cycle du {date} — Analyse en attente de finalisation.",
+    "cycle_running": "Cycle du {date} en cours.",
+    "cycle_running_since": "Cycle du {date} en cours depuis {time}.",
+    "cycle_provisional": "Provisoire : {values}",
+    "cycle_last": "Dernier cycle analysé : {date}",
+    "cycle_stopped": "arrêté à {time}, fin à confirmer",
+    "cycle_now": "Cycle en cours",
+    "cycle_now_until": "Cycle en cours, fin estimée à {time}",
+    "cycle_now_stopped": "Arrêté à {time}, fin à confirmer",
+    "cycle_now_cut": "mesures interrompues depuis {time}",
+    "cycle_to_check": "Cycle du {date} à vérifier",
+    "cycle_now_elapsed": "Durée écoulée",
+    "cycle_now_mean": "Moyenne à ce stade",
+    "cycle_now_energy": "Énergie à ce stade",
+    "cycle_now_whole": "sur {value} d'habitude",
     "cycle_start": "Départ",
     "cycle_power": "Puissance moy.",
     "day_cycles": "{count} cycles, {energy} au total",
@@ -2593,13 +2662,35 @@
       "remove_label": "Supprimer la note du {date}"
     },
     "sync": {
-      "at": "Mis à jour à {time}",
-      "ago": "À jour, {since}",
-      "running": "Mise à jour…",
+      "fresh": "Données à jour",
+      "running": "Rafraîchissement…",
+      "computing": "Calcul du planning…",
       "never": "Jamais calculé",
-      "plan": "Plan calculé",
-      "measures": "Mesures relues",
-      "read_only": "Version d'essai : rien n'est envoyé à Home Assistant."
+      "unreachable": "WattSlot ne répond pas",
+      "disconnected": "Home Assistant déconnecté",
+      "old_measures": "Mesures anciennes",
+      "old_history": "Historique en retard",
+      "old_weather": "Prévisions météo anciennes",
+      "old_plan": "Planning en retard",
+      "instant": "Mesures instantanées",
+      "history": "Mesures historiques",
+      "weather": "Prévisions météo",
+      "plan": "Planning calculé",
+      "no_weather": "non choisie",
+      "last_failed": "dernier essai échoué",
+      "refresh": "Rafraîchir les données",
+      "compute": "Recalculer le planning",
+      "refreshed": "Données rafraîchies.",
+      "refreshed_old": "Relu, mais Home Assistant n'a pas envoyé de mesure récente.",
+      "computed": "Planning recalculé.",
+      "computed_partly": "Planning recalculé, avec des erreurs : voir l'état de l'application.",
+      "refresh_failed": "Les données n'ont pas pu être rafraîchies.",
+      "compute_failed": "Le planning n'a pas pu être recalculé. Le précédent reste affiché.",
+      "no_ha": "Home Assistant n'est pas connecté : rien de nouveau à lire.",
+      "no_forecast": "Pas de prévision solaire : le planning précédent reste affiché.",
+      "no_answer": "WattSlot ne répond pas. Réessayez dans un instant.",
+      "read_only": "Version d'essai : rien n'est envoyé à Home Assistant.",
+      "stale": "Rafraîchissement impossible"
     },
     "set": {
       "search": "Chercher un réglage",
@@ -2622,27 +2713,8 @@
         "connection": "Home Assistant",
         "backup": "Sauvegarde",
         "tools": "Outils avancés",
-        "help": "Aide et soutien"
-      },
-      "intro": {
-        "tariff": "Recopiez ce qui est écrit sur votre facture.",
-        "objective": "Ce que le calcul cherche d'abord.",
-        "supply": "Une ou trois phases, et la puissance de votre compteur.",
-        "home": "Ce qui produit, stocke et relie votre maison.",
-        "solar": "Orientation, pente et puissance.",
-        "battery": "Capacité, réserve et charge sur le réseau.",
-        "rules": "Choisissez un appareil : ses règles sont dans sa fiche.",
-        "add": "Parmi ceux que Home Assistant connaît, ou à la main.",
-        "notifications": "Ce que WattSlot vous envoie, et quand.",
-        "assistant": "À la voix dans Home Assistant, ou ici.",
-        "display": "Design, langue et couleurs de cet appareil.",
-        "status": "Ce qui fonctionne, et ce qui demande un regard.",
-        "data": "Mesures lues, trous et corrections.",
-        "calculation": "Quand le plan se calcule, et avec quoi.",
-        "connection": "L'adresse et l'accès à votre Home Assistant.",
-        "backup": "Exporter vos réglages, ou en reprendre.",
-        "tools": "Pour partir d'un modèle ou voir la maison en graphe.",
-        "help": "Dire ce qui marche ou gêne, comprendre un mot."
+        "help": "Aide et soutien",
+        "news": "Nouveautés"
       },
       "words": {
         "tariff": "tarif prix heures creuses Tempo EJP abonnement",
@@ -2662,7 +2734,7 @@
         "connection": "connexion adresse jeton",
         "backup": "exporter importer partager",
         "tools": "modèle graphe bibliothèque ontologie",
-        "help": "avis bug don lexique"
+        "help": "avis bug don lexique nouveautés"
       },
       "with_both": "Avec panneaux et batterie",
       "with_solar": "Avec panneaux photovoltaïques",
@@ -2700,7 +2772,8 @@
         "subscription": "Abonnement et puissance",
         "resale": "Revente du surplus"
       },
-      "panels_help": "Ces panneaux servent à calculer une prévision avec Open-Meteo, seulement si le tableau Énergie de Home Assistant n’en donne pas. Décrivez un champ par orientation (un pan de toit, une pergola…) : sa puissance crête figure sur la facture ou le contrat de l’installateur."
+      "panels_help": "Ces panneaux servent à calculer une prévision avec Open-Meteo, seulement si le tableau Énergie de Home Assistant n’en donne pas. Décrivez un champ par orientation (un pan de toit, une pergola…) : sa puissance crête figure sur la facture ou le contrat de l’installateur.",
+      "graph_help": "Utiliser le graphe"
     },
     "unmeasured": "Non mesuré",
     "no_weather": "Météo non disponible",
@@ -2770,7 +2843,7 @@
     "stored": "Énergie gardée",
     "until": "jusqu'à {time}",
     "partial_lower": "en partie",
-    "no_measure_lower": "pas de mesure",
+    "no_measure_lower": "sans mesure",
     "mean_of": "moyenne de {start} à {end}",
     "leave": {
       "title": "Des modifications ne sont pas enregistrées",
@@ -3094,14 +3167,92 @@
         }
       },
       "computed": "Chiffres de WattSlot",
-      "by": "{from} · {name}",
-      "welcome_help": "WattSlot joint ce que vous regardez : {what}. Choisissez une question ou écrivez la vôtre."
+      "by": "{from} · {name}"
     },
     "why_ask": "Demander à l'assistant",
     "why_ask_question": "Pourquoi ce plan ?",
     "forecast_trust": "Fiabilité",
     "forecast_numbers": "La journée en chiffres",
     "forecast_plan": "Ce que dit le plan",
-    "week_today_note": "Aujourd'hui : mesuré jusqu'à {time}, prévu ensuite, comme dans le bilan."
+    "week_today_note": "Aujourd'hui : mesuré jusqu'à {time}, prévu ensuite, comme dans le bilan.",
+    "instant": {
+      "old": "relevé de {time}",
+      "mean": "moyenne sur {count} min",
+      "seconds": "il y a {count} s",
+      "minutes": "il y a {count} min",
+      "legend": "≈ : moyenne, {count} min au plus",
+      "unsettled": "mesures non concordantes",
+      "draws": "{power} en ce moment",
+      "read": "Relevé {when}"
+    },
+    "hour_planned_whole": "Prévu, heure entière",
+    "hour_open_note": "Heure en cours : l'énergie mesurée s'arrête au dernier relevé, la prévision couvre l'heure entière.",
+    "total_consumption_measured": "Consommation mesurée",
+    "basis": {
+      "label": "Ce que compte le bilan",
+      "estimated": "Fin de journée estimée",
+      "cost_measured": "Coût mesuré jusqu'à {time}",
+      "cost_estimated": "Coût estimé en fin de journée",
+      "consumption": "Consommation : {measured} mesurés jusqu'à {time}, {estimated} estimés à minuit.",
+      "only_subscription": "Heures mesurées seulement, sans prévision ; l'abonnement compte pour la journée entière."
+    },
+    "open": {
+      "now": "En cours",
+      "until": "mesuré jusqu'au {date} à {time}",
+      "none": "aucune heure mesurée",
+      "period": "Période en cours, mesurée jusqu'au {date} à {time}."
+    },
+    "day_estimate": "estimé sur la journée : {value}",
+    "day_basis": "Énergies mesurées jusqu'à {time} ; l'estimation porte sur la journée entière.",
+    "first_read": "Première lecture de l'historique : {percent} %",
+    "first_read_once": "Les mois passés sont lus une seule fois, puis gardés.",
+    "help_about": "Aide : {what}"
+  },
+  "news": {
+    "close": "Fermer",
+    "discover": "Découvrez WattSlot {version}",
+    "version": "Version {version}",
+    "current": "(la vôtre)",
+    "continue": "Continuer",
+    "all": "Voir toutes les nouveautés",
+    "details": "Notes détaillées sur GitHub",
+    "releases": {
+      "v1_1_0": {
+        "interface": {
+          "title": "Une interface entièrement repensée",
+          "text": "Plus lisible, plus homogène et mieux adaptée à votre ordinateur, tablette ou smartphone."
+        },
+        "energy": {
+          "title": "Comprenez mieux votre énergie",
+          "text": "Nouveaux graphiques, bilans enrichis et prévisions plus faciles à consulter."
+        },
+        "devices": {
+          "title": "Découvrez les habitudes de vos appareils",
+          "text": "Comparez vos cycles, leur durée et leur consommation avec vos usages habituels."
+        },
+        "assistant": {
+          "title": "Un Assistant toujours accessible",
+          "text": "Posez vos questions depuis n'importe quel écran et obtenez des réponses s'appuyant sur vos données. À relier d'abord dans Réglages › Assistant."
+        },
+        "kept": "Vos réglages et votre historique sont conservés.",
+        "former": "L'ancienne interface reste disponible quelque temps dans Réglages › Affichage.",
+        "action": "Découvrir le nouveau WattSlot"
+      },
+      "v1_0_4": {
+        "summary": "Météo prise en compte, chauffe-eau thermodynamiques et aide à la charge complète de la batterie en hiver."
+      },
+      "v1_0_3": {
+        "summary": "Demandes et rappels corrigés, et notifications possibles par un script de Home Assistant."
+      },
+      "v1_0_2": {
+        "summary": "Le départ que vous vous apprêtez à suivre est tenu, et le plan du jour peut s'afficher dans Home Assistant."
+      },
+      "v1_0_1": {
+        "summary": "Premiers défauts signalés corrigés, et plan calculé environ cinq fois plus vite."
+      },
+      "v1_0_0": {
+        "summary": "Première version stable : écrans allégés, plusieurs cycles par jour et heure limite pour une demande."
+      }
+    }
   }
 }

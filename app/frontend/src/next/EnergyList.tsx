@@ -1,6 +1,7 @@
 // Équipements d'une période, une ligne basse chacun : nom et barre à la même échelle, énergie,
 // coût. La même liste dans Bilan et dans Appareils.
 
+import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { percent } from "../plan/format";
@@ -19,7 +20,7 @@ export function EnergyList({
   marked,
 }: {
   devices: DeviceEnergy[]; // déjà triés
-  note?: string;
+  note?: string; // ce que couvrent les mesures
   chosen?: string | null;
   onOpen: (key: string) => void;
   marked?: (key: string) => string | null; // à regarder : ce qui ne va pas
@@ -67,7 +68,7 @@ export function EnergyList({
                 </span>
                 {priced && (
                   <span className="nx-energy-cost">
-                    {cost === null ? <small>{item.energy_kwh === null ? "" : t("next.cost_unknown")}</small> : <strong>{money(cost, { digits: 2 })}</strong>}
+                    {cost === null ? <small>{item.energy_kwh === null ? "—" : t("next.cost_unknown")}</small> : <strong>{money(cost, { digits: 2 })}</strong>}
                     {cost !== null && share < 1 && <small>{t("next.cost_share", { percent: percent(Math.floor(share * 100)) })}</small>}
                   </span>
                 )}
@@ -76,7 +77,13 @@ export function EnergyList({
           );
         })}
       </ul>
-      {devices.length > 0 && <p className="nx-note">{priced ? [note, partial && t("next.cost_partial")].filter(Boolean).join(" ") : t("next.cost_none")}</p>}
+      {devices.length > 0 && (
+        <p className="nx-note">
+          {note}
+          {note && " "}
+          {priced ? <Help label={t("next.tab.cost")} about={t("next.tab.cost")} text={[t("next.devices_cost"), partial && t("next.cost_partial")].filter(Boolean).join(" ")} /> : t("next.cost_none")}
+        </p>
+      )}
     </>
   );
 }

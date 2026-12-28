@@ -11,7 +11,7 @@ body:
     id: version
     attributes:
       label: WattSlot version
-      description: Shown in Settings → App status.
+      description: Shown in Settings → Status.
       placeholder: "1.0.0"
     validations:
       required: true
@@ -41,7 +41,7 @@ body:
     attributes:
       label: Anonymised report
       description: |
-        Settings → App status → Prepare a report, then paste or attach the file. It contains no
+        Settings → Status → Prepare a report, then paste or attach the file. It contains no
         device name, sensor ID or location.
       render: json
   - type: textarea

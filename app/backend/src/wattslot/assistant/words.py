@@ -21,6 +21,9 @@ class Words:
     these: str  # renvoi à ce qui vient d'être dit
     which: str  # « quel appareil », « le plus » : tous les appareils, à comparer
     compares: str  # avec ce qui vient d'être dit : la conversation reste utile
+    tariff: str  # le contrat (prix du kWh) : pas un chiffre mesuré
+    rates: str  # heures creuses ou pleines : précisent une question de prix, sans en être une
+    battery: str  # « en ce moment » : son niveau de charge, que les flux ne disent pas
 
 
 WORDS: dict[Language, Words] = {
@@ -60,6 +63,10 @@ WORDS: dict[Language, Words] = {
         these=r"ces cycles|ce cycle|cet appareil|celui ci|lui|sa|son|ses",
         which=r"quels? appareils?|chaque appareil|par appareil",
         compares=r"compar\w*|(?:plus|moins|autant) qu\w*|par rapport|difference|ecart|evolution",
+        tariff=r"prix (?:\w+ |[dl]'){0,4}(?:kwh|kilowatt\w*|electricite|courant)"
+        r"|tarifs?|tarification|tarifaire|cout\w* (?:un|le|du) (?:kwh|kilowatt\w*)",
+        rates=r"heures? (?:creuses?|pleines?)",
+        battery=r"batteries?",
     ),
     "en": Words(
         periods={
@@ -96,6 +103,12 @@ WORDS: dict[Language, Words] = {
         these=r"these cycles|those cycles|this cycle|this appliance|it|its",
         which=r"which appliances?|each appliance|per appliance",
         compares=r"compar\w*|(?:more|less|fewer|higher|lower) than|difference|versus|vs",
+        tariff=r"(?:price|rate)s? (?:\w+ ){0,4}(?:kwh|kilowatt\w*|electricity|power)"
+        r"|(?:electricity|kwh|energy) (?:price|rate)s?|tariffs?"
+        r"|costs? (?:of )?(?:a|one|per|the) (?:kwh|kilowatt\w*)"
+        r"|(?:a|one|the) (?:kwh|kilowatt\w*) costs?",
+        rates=r"(?:off )?peak(?: hours?| times?)?",
+        battery=r"batter(?:y|ies)",
     ),
     "de": Words(
         periods={
@@ -133,6 +146,10 @@ WORDS: dict[Language, Words] = {
         these=r"diese zyklen|dieser zyklus|dieses gerat|sein\w*|ihr\w*",
         which=r"welche[sr]? gerate?|jedes gerat|pro gerat",
         compares=r"vergl\w*|(?:mehr|weniger|hoher|niedriger) als|unterschied|gegenuber",
+        tariff=r"(?:strom|kwh )preise?|preise? (?:\w+ ){0,4}(?:kwh|kilowatt\w*|strom\w*)"
+        r"|\w*tarife?|kostet (?:eine?|die|der|das) (?:kwh|kilowatt\w*)",
+        rates=r"niedertarif\w*|hochtarif\w*|nebenzeit\w*|hauptzeit\w*",
+        battery=r"batterien?|(?:batterie|strom|heim)?speicher",
     ),
     "es": Words(
         periods={
@@ -171,6 +188,10 @@ WORDS: dict[Language, Words] = {
         these=r"estos ciclos|esos ciclos|este ciclo|este aparato|sus?",
         which=r"que aparatos?|cada aparato|por aparato",
         compares=r"compar\w*|(?:mas|menos) que|diferencia|respecto",
+        tariff=r"precios? (?:\w+ ){0,4}(?:kwh|kilovatio\w*|electricidad|luz)|tarifas?"
+        r"|cuesta (?:un|el) (?:kwh|kilovatio\w*)",
+        rates=r"horas? (?:valle|punta|llanas?)",
+        battery=r"baterias?",
     ),
     "it": Words(
         periods={
@@ -208,6 +229,10 @@ WORDS: dict[Language, Words] = {
         these=r"questi cicli|quei cicli|questo ciclo|questo apparecchio|suoi?|sua|sue",
         which=r"qual[ei] apparecchio?|ogni apparecchio|per apparecchio",
         compares=r"confront\w*|(?:piu|meno) (?:di|che|del\w*)|differenza|rispetto",
+        tariff=r"prezz[oi] (?:\w+ |\w+'){0,4}(?:kwh|kilowatt\w*|elettricita|energia|corrente)"
+        r"|tariff[ae]|costa (?:un|il) (?:kwh|kilowatt\w*)",
+        rates=r"fasc(?:ia|e) (?:economic(?:a|he)|di punta)|ore (?:di punta|vuote|piene)",
+        battery=r"batteri[ae]",
     ),
     "nl": Words(
         periods={
@@ -245,5 +270,10 @@ WORDS: dict[Language, Words] = {
         these=r"deze cycli|die cycli|deze cyclus|dit apparaat|zijn",
         which=r"welke? (?:apparaat|apparaten)|elk apparaat|per apparaat",
         compares=r"vergel\w*|(?:meer|minder|hoger|lager) dan|verschil|ten opzichte",
+        tariff=r"(?:stroom|kwh )prij(?:s|zen)"
+        r"|prij(?:s|zen) (?:\w+ ){0,4}(?:kwh|kilowatt\w*|stroom|elektriciteit)"
+        r"|\w*tari(?:ef|even)|kost (?:een|de|het) (?:kwh|kilowatt\w*)",
+        rates=r"dal(?:uren|tarief)|piek(?:uren|tarief)",
+        battery=r"batterij(?:en)?|accu",
     ),
 }

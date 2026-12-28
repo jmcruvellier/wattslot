@@ -3,6 +3,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
+import Help from "../../common/Help";
 import { useI18n } from "../../i18n/I18nProvider";
 import { zoned } from "../../i18n/homeTime";
 import { useHouse } from "../home";
@@ -142,7 +143,9 @@ function History({ onDone }: { onDone: () => void }) {
   );
   return (
     <div className="nx-ask-history">
-      <h3>{t("next.ask.history")}</h3>
+      <h3>
+        {t("next.ask.history")}{"\u00a0"}<Help text={t("next.ask.kept_here")} about={t("next.ask.history")} />
+      </h3>
       {chats.length === 0 ? (
         <p className="nx-note">{t("next.ask.history_empty")}</p>
       ) : (
@@ -173,7 +176,6 @@ function History({ onDone }: { onDone: () => void }) {
         </ul>
       )}
       {chats.length > 1 && (asking === "all" ? confirm(null) : <Btn onClick={() => setAsking("all")}>{t("next.ask.delete_all")}</Btn>)}
-      <p className="nx-note">{t("next.ask.kept_here")}</p>
     </div>
   );
 }
@@ -378,8 +380,9 @@ export default function AssistantPanel() {
             )}
             {lines.length === 0 && trouble === null && (
               <div className="nx-ask-welcome">
-                <h3>{t("next.ask.welcome")}</h3>
-                {joined && <p className="nx-note">{t("next.ask.welcome_help", { what: shown.label })}</p>}
+                <h3>
+                  {t("next.ask.welcome")}{"\u00a0"}<Help text={t("next.ask.read_only")} about={t("next.ask.title")} />
+                </h3>
                 <ul>
                   {questionsOf(shown, t).map((question) => (
                     <li key={question}>
@@ -390,7 +393,6 @@ export default function AssistantPanel() {
                     </li>
                   ))}
                 </ul>
-                <p className="nx-note">{t("next.ask.read_only")}</p>
               </div>
             )}
             <ol role="log" aria-live="polite" aria-busy={mine} aria-label={t("next.ask.title")}>

@@ -115,6 +115,27 @@ def test_balance_splits_prices_and_compares_without_solar() -> None:
     # Deux notions distinctes : couvert par le soleil, et soleil gardé sur place.
     assert found.autonomy_percent == 40.0
     assert found.self_consumption_percent == pytest.approx(66.7)
+    assert (found.solar_export_kwh, found.solar_charge_kwh) == (1.0, None)  # pas de batterie
+
+
+def test_the_production_is_shared_without_remainder() -> None:
+    """« Soleil en direct » n'est pas toute la production : le reste est dit aussi."""
+    home = _two_months()
+    flows = home.flows(*house_history.day_bounds(date(2026, 5, 1), date(2026, 5, 31), PARIS))
+    found = balance(flows, home)
+    assert found.production_kwh == 90.0  # trente jours à 3 kWh
+    shares = (found.solar_kwh, found.solar_charge_kwh, found.solar_export_kwh)
+    assert shares == (75.0, 15.0, 0.0)
+
+    # Rendu au réseau par la batterie le soir : pas de la production envoyée.
+    flows = [
+        Flow(at(12), production=3.0, imported=0.0, exported=1.0, charged=1.5, discharged=0.0),
+        Flow(at(20), production=0.0, imported=0.0, exported=0.4, charged=0.0, discharged=1.0),
+    ]
+    attribute(flows, 10.0, solar=True, battery=True)
+    found = balance(flows, home)
+    assert found.export_kwh == 1.4
+    assert (found.solar_kwh, found.solar_charge_kwh, found.solar_export_kwh) == (0.5, 1.5, 1.0)
 
 
 def test_a_house_without_solar_nor_battery_has_no_solar_figure() -> None:
@@ -139,7 +160,7 @@ def test_an_unknown_day_price_is_never_replaced() -> None:
     assert found.grid_unpriced_kwh == 2.0
     assert found.cost_eur is None
     cost, _ = house_history.device_cost(
-        {at(12).astimezone(UTC): 1.0}, {at(12).astimezone(UTC): flows[0]}, unknown
+        {at(12).astimezone(UTC): 1.0}, house_history.shares_of(flows, unknown)
     )
     assert cost is None
 
@@ -420,6 +441,14 @@ def test_cycles_are_unknown_without_any_measure(tmp_path: Path) -> None:
             assert house_history._counts(state, home, today - timedelta(days=days), today) == {}
 
 
+def test_the_first_month_is_read_apart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Les listes de mois n'attendent ni un bilan ni Home Assistant."""
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        assert api.get("/api/history/first").json() == {"since": None}
+        monkeypatch.setattr(house_history, "first_month", lambda _state: date(2025, 9, 1))
+        assert api.get("/api/history/first").json() == {"since": "2025-09-01"}
+
+
 def test_history_needs_home_assistant(tmp_path: Path) -> None:
     with TestClient(create_app(_settings(tmp_path))) as api:
         for path in (
@@ -539,7 +568,7 @@ def test_the_report_and_the_timeline_agree_on_the_cycles() -> None:
 
         row = Fake(device="washer", kind="cycle", actual=list(bars))
         status = Fake(device="washer", appliance="washer", running=running)
-        return Fake(timeline=Fake(rows=[row], statuses=[status]))
+        return Fake(kind="yesterday", timeline=Fake(rows=[row], statuses=[status]))
 
     home = house(GRID, WASHER)
     first = Bar(start_hour=13.0, end_hour=15.25, energy_kwh=0.94)
@@ -584,3 +613,167 @@ def test_the_rest_around_a_cycle_is_read_and_changes_nothing_else() -> None:
     # Un autre cycle juste avant n'est pas du repos non plus.
     busy = _measured(house(plug), quarter(12, 45, 1200))
     assert house_history.with_rest(busy, plug, [record]) == [record]
+
+
+def _two_months() -> House:
+    """Batterie chargée surtout au réseau le 2 mai, puis au soleil : ce qu'elle garde dépend de
+    ce qui l'a remplie bien avant le jour lu."""
+    battery = HomeDevice(
+        key="battery",
+        kind=DeviceKind.BATTERY,
+        name="battery",
+        capacity_kwh=10.0,
+        sensors=[
+            HomeSensor(entity_id="sensor.in", role=Role.ENERGY_CHARGED),
+            HomeSensor(entity_id="sensor.out", role=Role.ENERGY_DISCHARGED),
+        ],
+    )
+    found = []
+    for index in range(40):
+        day = datetime(2026, 5, 2, tzinfo=PARIS) + timedelta(days=index)
+        first = index == 0
+        for hour, entity, kwh in (
+            (3, "sensor.grid", 9.0 if first else 0.5),
+            (3, "sensor.in", 8.0 if first else 0.4),
+            (3, "sensor.out", 0.0),
+            (12, "sensor.solar", 3.0),
+            (12, "sensor.grid", 0.0),
+            (12, "sensor.in", 0.5),
+            (12, "sensor.out", 0.0),
+            (20, "sensor.grid", 0.3),
+            (20, "sensor.in", 0.0),
+            (20, "sensor.out", 0.6),
+        ):
+            start = day.replace(hour=hour)
+            found.append(Aggregate(entity_id=entity, period=HOUR, start=start, energy_kwh=kwh))
+    return _measured(house(SOLAR, GRID, battery), *found)
+
+
+def test_a_day_a_month_and_a_year_read_the_same_hours_the_same_way() -> None:
+    """L'autonomie du 21 décembre valait un point de plus dans le bilan du jour que dans celui du
+    mois : la batterie se suivait depuis le début de chaque période (28/12/2026)."""
+    home = _two_months()
+
+    def lines(first: date, last: date) -> dict[datetime, tuple[Any, ...]]:
+        flows = home.flows(*house_history.day_bounds(first, last, PARIS))
+        return {
+            f.start: (f.consumption, f.solar, f.battery, f.battery_grid, f.grid)
+            for f in flows
+            if f.consumption is not None
+        }
+
+    year = lines(date(2026, 1, 1), date(2026, 12, 31))
+    month = lines(date(2026, 5, 1), date(2026, 5, 31))
+    single: dict[datetime, tuple[Any, ...]] = {}
+    for index in range(31):
+        day = date(2026, 5, 1) + timedelta(days=index)
+        single |= lines(day, day)
+
+    assert any(battery_grid > 0.01 for *_, battery_grid, _ in month.values())
+    assert single == month
+    assert {moment: value for moment, value in year.items() if moment.month == 5} == month
+
+
+def test_the_day_under_way_counts_its_measured_hours_as_the_month_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.test_views_day import state_of
+    from tests.v1_oracle import STATES
+
+    day = date(2026, 6, 5)
+    now = datetime(2026, 6, 5, 15, 40, tzinfo=PARIS)
+    closed = datetime(2026, 6, 5, 15, tzinfo=PARIS)
+    monkeypatch.setattr(house_history, "measured_end", lambda *_: closed)
+    monkeypatch.setattr(house_history, "first_month", lambda _: date(2026, 5, 1))
+    monkeypatch.setattr(house_history, "measured_since", lambda *_: ([], []))
+    monkeypatch.setattr(house_history, "devices_until", lambda *_: {})
+    monkeypatch.setattr(house_history, "_counts", lambda *_: {})
+    monkeypatch.setattr(house_history, "cycle_logs", lambda *_: {})
+    home = _two_months()
+    view = _timeline_view(next(iter(map(state_of, STATES))))
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        state = cast(Any, api.app).state
+        report = house_history.day_report(state, home, day, view, now)
+        month = house_history.period_report(state, home, "month", day, now)
+        past = house_history.day_report(state, home, day - timedelta(days=1), None, now)
+
+    buckets = {bucket.start: bucket.balance for bucket in month.buckets}
+    measured = report.measured
+    assert measured is not None and measured.until == datetime(2026, 6, 5, 13, tzinfo=PARIS)
+    # Le mois ne compte que des mesures ; le jour les donne à part de sa prévision jusqu'à minuit.
+    assert measured.balance.model_dump(exclude={"hours_missing"}) == (
+        buckets[day].model_dump(exclude={"hours_missing"})
+    )
+    assert report.balance.hours_planned == 9
+    total, so_far = report.balance.consumption_kwh, buckets[day].consumption_kwh
+    assert total is not None and so_far is not None and total > so_far
+    assert past.measured is None
+    assert past.balance == buckets[past.day]
+
+
+def test_a_lost_sensor_is_without_measure_and_an_idle_one_is_at_zero() -> None:
+    """Prise retirée de Home Assistant : l'agrégation écrit 0 à chaque heure, l'écran disait
+    « 0,00 kWh, 0,00 € » (28/12/2026)."""
+
+    def hour(entity: str, start: int, kwh: float) -> Aggregate:
+        return Aggregate(entity_id=entity, period=HOUR, start=at(start), energy_kwh=kwh)
+
+    plug = device("plug", DeviceKind.OTHER_LOAD, Role.ENERGY_CONSUMED)
+    zeros = [hour(f"sensor.{key}", h, 0.0) for key in ("plug", "washer") for h in range(8, 12)]
+    home = _measured(house(plug, WASHER), hour("sensor.plug", 7, 0.3), *zeros)
+    home.absent = {"sensor.plug": at(8) + timedelta(minutes=20)}
+
+    def energies(start: int) -> dict[str, tuple[float | None, float | None, int | None]]:
+        flows = [Flow(at(h), consumption=1.0, imported=1.0) for h in range(start, 12)]
+        found = house_history.device_energies(
+            home,
+            flows,
+            house_history.device_hours(home, at(start), at(12)),
+            {"plug": house_history.CycleSum(0, None)},
+        )
+        return {d.key: (d.energy_kwh, d.cost_eur, d.cycles) for d in found}
+
+    # Depuis la perte : rien de mesuré, ni coût ni « aucun cycle ». L'autre est à l'arrêt.
+    assert energies(9) == {"plug": (None, None, None), "washer": (0.0, 0.0, None)}
+    # Ce qui a été mesuré avant reste.
+    assert energies(7)["plug"][0] == 0.3
+    hours = house_history.device_today(home, plug, DAY)
+    assert [h.hour for h in hours] == [7, 8]
+
+
+def test_a_correction_is_seen_at_once_in_a_kept_report(tmp_path: Path) -> None:
+    """Un bilan gardé quelques minutes ne survit ni à une correction, ni à son annulation, ni à
+    une reprise de l'historique."""
+    from types import SimpleNamespace
+
+    from wattslot.corrections import CorrectionStore, Kind, Method
+
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        state = cast(Any, api.app).state
+        built: list[int] = []
+
+        def read() -> int:
+            def build() -> int:
+                built.append(1)
+                return len(built)
+
+            return cast(int, house_history._cached(state, ("report",), build))
+
+        assert (read(), read()) == (1, 1)
+        store = CorrectionStore(state.database)
+        jump = SimpleNamespace(
+            entity_id="sensor.washer",
+            period=HOUR,
+            start=at(9),
+            kind=Kind.SPIKE,
+            energy_kwh=900.0,
+        )
+        found = store.add(cast(Any, jump), next(iter(Method)), None, automatic=False)
+        assert (read(), read()) == (2, 2)
+        store.undo(found.id)
+        assert read() == 3
+        with state.database:
+            state.database.execute(
+                "INSERT INTO history_import VALUES ('sensor.a', '2026-06-10', 0, NULL, 5, NULL)"
+            )
+        assert (read(), read()) == (4, 4)

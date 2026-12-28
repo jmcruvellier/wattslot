@@ -3,7 +3,7 @@
 import { useI18n } from "../i18n/I18nProvider";
 import type { Coverage } from "./model";
 
-export function GapKeys({ states }: { states: Set<Coverage> }) {
+export function GapKeys({ states, open = false }: { states: Set<Coverage>; open?: boolean }) {
   const { t } = useI18n();
   return (
     <>
@@ -17,6 +17,12 @@ export function GapKeys({ states }: { states: Set<Coverage> }) {
         <span className="nx-key-gap" data-partial>
           <i />
           {t("next.gap_partial")}
+        </span>
+      )}
+      {open && (
+        <span className="nx-key-open">
+          <i />
+          {t("next.open.now")}
         </span>
       )}
     </>

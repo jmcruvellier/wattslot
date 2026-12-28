@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { setNumberLanguage } from "../plan/format";
+import { power, setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
-import type { Bar, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, power, shareText, sum, trend } from "./model";
+import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
+import { costOf, coverageOf, cycleState, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, segLabel, shareText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -35,19 +35,37 @@ describe("lignes d'un jour", () => {
     expect(found.when).not.toContain("25");
   });
 
+  it("lancé sans avoir été prévu : en marche depuis son départ, sans fin inventée, puis terminé", () => {
+    const shown = (values: Partial<Bar>, now = 14.5) => dayRows(dayReport(), view([row({ actual: [bar(12, 13, 0.4, values)] })]), house(), now, "fr", t)[0];
+    expect(shown({ running: true })).toMatchObject({ state: "running", start: 12, end: null, when: "next.running_since 12h" });
+    expect(shown({ running: true, start_hour: 0, since_hour: 22 })).toMatchObject({ start: 22, when: "next.running_since 22h" });
+    expect(shown({})).toMatchObject({ state: "done", end: 13 });
+  });
+
+  it("arrêté, fin à confirmer : ni en marche ni terminé, avec l'heure de son arrêt", () => {
+    const [found] = dayRows(dayReport(), view([row({ actual: [bar(12, 13, 0.48, { running: true, waiting: true })] })]), house(), 13.2, "fr", t);
+    expect(found).toMatchObject({ state: "waiting", start: 12, end: 13, when: "next.cycle_stopped 13h" });
+    expect(found.segs).toHaveLength(1);
+    expect(cycleState([found], "Voiture")).toBe("waiting");
+    // Au centième sous 1 kWh, comme sur sa fiche.
+    expect(segLabel(found.segs[0], t)).toMatch(/^0[.,]48 kWh$/);
+  });
+
   it("un départ prévu et passé sans mesure est dit manqué, jamais fait", () => {
     const [found] = dayRows(dayReport(), view([row({ planned: [bar(9, 11, 1)] })]), house(), 14.5, "fr", t);
     expect(found.segs[0].state).toBe("missed");
   });
 
-  it("la décharge au milieu d'une charge reste visible, et l'énergie ne s'écrit qu'une fois", () => {
+  it("la décharge au milieu d'une charge reste visible, et son énergie n'est pas comptée deux fois", () => {
     const [found] = dayRows(dayReport(), view([BATTERY]), house(), 14.5, "fr", t);
     const charge = found.segs.filter((item) => item.sign === 1 && item.state === "done");
     expect(charge.map((item) => [item.start, item.end])).toEqual([
       [8, 10],
       [11, 14],
     ]);
-    expect(charge.filter((item) => !item.quiet)).toHaveLength(1);
+    const whole = BATTERY.actual.find((item) => item.action === "charge")?.energy_kwh ?? 0;
+    expect(charge.reduce((all, item) => all + item.kwh, 0)).toBeCloseTo(whole, 6);
+    expect(charge[0].kwh).toBeLessThan(charge[1].kwh);
     // Ce qui reste à venir seulement : la demi-heure d'après maintenant.
     expect(found.segs.find((item) => item.state === "planned")).toMatchObject({ start: 14.5, end: 15, kwh: 0.5 });
   });
@@ -99,6 +117,9 @@ describe("étiquettes des blocs", () => {
     expect(labelSides([seg(2, 3)], 600, t)).toEqual(["right"]);
     expect(labelSides([seg(22.5, 23.5)], 600, t)).toEqual(["left"]);
     expect(labelSides([seg(0, 1), seg(1.5, 2.5), seg(3, 4)], 600, t)[1]).toBeNull();
+    // Le trait de l'heure courante couperait l'étiquette : de l'autre côté, s'il est libre.
+    expect(labelSides([seg(8, 9)], 600, t, 6.8, 9.5)).toEqual(["left"]);
+    expect(labelSides([seg(0, 1)], 600, t, 6.8, 1.5)).toEqual(["right"]);
     // Un texte plus grand ne tient plus dans le même bloc.
     expect(labelSides([seg(2, 4.5)], 600, t, 6)).toEqual(["in"]);
     expect(labelSides([seg(2, 4.5)], 600, t, 9)).toEqual(["right"]);
@@ -256,5 +277,38 @@ describe("noms des étages", () => {
 
   it("se partagent la hauteur quand elle ne suffit pas à tous", () => {
     expect(namePlaces([99, 99, 99, 99], 40)).toEqual([12.5, 37.5, 62.5, 87.5]);
+  });
+});
+
+describe("« Fait »", () => {
+  const cycle = (extra: Partial<DeviceStatus>, actual: Bar[] = []) => {
+    const planned = [{ start_hour: 10, end_hour: 11.6, energy_kwh: 1, carried: false } as Bar];
+    const row = { device: "Lave-linge", kind: "cycle", planned, actual } as unknown as TimelineRow;
+    const status = { device: "Lave-linge", appliance: null, status: "planned", planned_start_min: 600, planned_end_min: 696, planned_kwh: 1, actual_start_min: null, actual_kwh: null, running: false, energy_gap_percent: null, shift_min: null, ...extra } as DeviceStatus;
+    const view = { ...TODAY, confirmed_starts: [], timeline: { ...TODAY.timeline, rows: [row], statuses: [status], links: [], unplanned: [] } };
+    return dayRows(undefined, view, house(), 12, "fr", t)[0];
+  };
+  const seen = (running: boolean) => [{ start_hour: 10, end_hour: 11.5, energy_kwh: 0.9, running, carried: false } as unknown as Bar];
+
+  it("jamais mesuré : terminé, sans inventer son cycle", () => {
+    const row = cycle({ ended_min: 700 });
+    expect(row.state).toBe("done");
+    expect(row.segs.map((item) => item.state)).toEqual(["ended"]);
+    expect(row.when).toContain("starts.ended_unseen");
+  });
+
+  it("mesuré et arrêté : terminé, comme un cycle vu", () => {
+    expect(cycle({ status: "on_time", actual_start_min: 600, ended_min: 700 }, seen(false)).state).toBe("done");
+  });
+
+  it("arrêté après son départ demandé : la fin prévue n'est plus annoncée", () => {
+    const row = cycle({ status: "on_time", actual_start_min: 600, running: true, waiting: true, actual_end_min: 690 }, seen(true));
+    expect([row.state, row.start, row.end, row.when]).toEqual(["waiting", 10, 11.5, "next.cycle_stopped 11h30"]);
+  });
+
+  it("consomme encore : reste en marche, et le dit", () => {
+    const row = cycle({ status: "on_time", actual_start_min: 600, ended_min: 700, still_w: 412, running: true }, seen(true));
+    expect([row.state, row.still]).toEqual(["running", 412]);
+    expect(row.when).toContain("412 W");
   });
 });

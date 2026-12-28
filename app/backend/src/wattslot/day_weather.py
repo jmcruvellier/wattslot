@@ -9,7 +9,9 @@ jamais confondues :
 - **prévision** (``forecast``) : la dernière reçue pour cette heure avant qu'elle ne passe ; elle ne
   remplace jamais un relevé.
 
-Une heure sans l'un ni l'autre reste vide : rien n'est reconstitué.
+Une heure sans l'un ni l'autre reste vide : rien n'est reconstitué. Ce qui est gardé est
+tel que reçu ; le mot du ciel dégagé, de jour ou de nuit, est accordé au soleil à la lecture
+(``daylight.py``).
 """
 
 import json
@@ -22,8 +24,9 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
+from wattslot.daylight import Position, matched, night_at, night_hour
 from wattslot.home_assistant import HomeAssistantClient
-from wattslot.planning.weather import WeatherForecast, WeatherHour, days_from_hours
+from wattslot.planning.weather import WeatherForecast, WeatherHour, day_condition, days_from_hours
 
 logger = logging.getLogger(__name__)
 
@@ -40,14 +43,16 @@ class HourWeather(BaseModel):
     temperature: float | None = None
     source: Source
     past: bool = False  # heure passée : une prévision y est une ancienne prévision
+    night: bool | None = None  # soleil couché toute l'heure ; None sans position de la maison
 
 
 class CurrentWeather(BaseModel):
-    """Dernier relevé de l'entité météo, lu au dernier calcul."""
+    """Dernier relevé de l'entité météo : poussé par HA, sinon lu au dernier calcul."""
 
     condition: str | None = None
     temperature: float | None = None
     at: datetime
+    night: bool | None = None
 
 
 class DayWeather(BaseModel):
@@ -208,9 +213,12 @@ def weather_of(
     day: date,
     now: datetime,
     zone: ZoneInfo,
+    position: Position | None = None,
+    live: CurrentWeather | None = None,
 ) -> DayWeather | None:
     """Temps d'un jour, heure par heure : ce qui est gardé pour les heures passées, la dernière
-    prévision pour les autres. ``None`` quand rien n'est connu de ce jour."""
+    prévision pour les autres ; ``live`` : dernier état poussé par HA. ``None`` quand rien n'est
+    connu de ce jour."""
     unit, kept = _load(database, day)
 
     def at(moment: datetime, entry: dict[str, Any] | None) -> HourWeather | None:
@@ -220,14 +228,24 @@ def weather_of(
             temperature = forecast.temperature_at(moment)
             if condition is not None or temperature is not None:
                 entry = _entry(condition, temperature, "forecast")
-        return HourWeather(hour=moment.hour, past=past, **entry) if entry is not None else None
+        if entry is None:
+            return None
+        night = night_hour(moment, position)
+        entry = {**entry, "condition": matched(entry["condition"], night)}
+        return HourWeather(hour=moment.hour, past=past, night=night, **entry)
 
     found = [at(datetime.combine(day, time(hour), zone), kept.get(hour)) for hour in range(24)]
     hours = [item for item in found if item is not None]
     following = day + timedelta(days=1)
     midnight = at(datetime.combine(following, time(), zone), _load(database, following)[1].get(0))
     today = now.astimezone(zone).date()
-    present = _latest(database, day) if day == today else None
+    # Poussé par HA depuis (``live``) ; sinon le relevé du dernier calcul.
+    present = (live or _latest(database, day)) if day == today else None
+    if present is not None:
+        night = night_at(present.at, position)
+        present = present.model_copy(
+            update={"condition": matched(present.condition, night), "night": night}
+        )
     daily = forecast.day(day) if forecast is not None and day >= today else None
     if daily is None and len(hours) >= MIN_HOURS:
         points = [
@@ -238,11 +256,11 @@ def weather_of(
             )
             for h in hours
         ]
-        daily = next(iter(days_from_hours(points)), None)
+        daily = next(iter(days_from_hours(points, position)), None)
     if not hours and daily is None and present is None:
         return None
     return DayWeather(
-        condition=daily.condition if daily else None,
+        condition=day_condition(daily, forecast, position) if daily else None,
         temperature_min=daily.temperature_min if daily else None,
         temperature_max=daily.temperature_max if daily else None,
         temperature_unit=forecast.temperature_unit if forecast is not None else unit or "°C",

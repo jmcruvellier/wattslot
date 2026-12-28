@@ -554,3 +554,106 @@ def test_an_external_statistic_is_never_silent() -> None:
     )
 
     assert silent_entities(status, {}, T0) == []
+
+
+def test_a_lost_entity_is_told_apart_from_an_idle_one(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from wattslot.home_assistant import HomeSnapshot
+
+    model = HomeModel(
+        devices=[
+            HomeDevice(
+                key=key,
+                kind=DeviceKind.OTHER_LOAD,
+                name=key,
+                sensors=[HomeSensor(entity_id=f"sensor.{key}", role=Role.ENERGY_CONSUMED)],
+            )
+            for key in ("idle", "lost", "gone")
+        ]
+    )
+    states = {f"sensor.{key}": {"state": "1"} for key in ("idle", "lost")}
+    client = SimpleNamespace(snapshot=HomeSnapshot(states=states))
+    database = open_database(tmp_path)
+    ingestor = Ingestor(client, RawStores(tmp_path), database)  # type: ignore[arg-type]
+    ingestor._targets = targets(model)
+    from wattslot.ingestion import EntityStatus
+
+    ingestor._counters.entities = {
+        e: EntityStatus(entity_id=e, role=Role.ENERGY_CONSUMED) for e in ingestor._targets
+    }
+    units = {"unit_of_measurement": "kWh"}
+    stamp = T0.timestamp()
+    ingestor.on_event(
+        {"a": {f"sensor.{k}": {"s": "1", "a": units, "lu": stamp} for k in ("idle", "lost")}}
+    )
+    assert ingestor.absent(ingestor._targets) == {
+        "sensor.gone": datetime.min.replace(tzinfo=UTC)  # inconnu de HA, jamais lu
+    }
+
+    ingestor.on_event({"c": {"sensor.lost": {"+": {"s": "unavailable", "lu": stamp + 60}}}})
+    assert ingestor.absent(ingestor._targets)["sensor.lost"] == T0
+    assert "sensor.idle" not in ingestor.absent(ingestor._targets)
+
+    ingestor.on_event({"c": {"sensor.lost": {"+": {"s": "1.2", "lu": stamp + 120}}}})
+    assert "sensor.lost" not in ingestor.absent(ingestor._targets)
+
+
+def test_the_weather_follows_each_change_without_a_computation(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    asked: list[tuple[str, list[str]]] = []
+
+    async def subscribe(name: str, _: str, __: object, entity_ids: list[str]) -> None:
+        asked.append((name, entity_ids))
+
+    async def unsubscribe(name: str) -> None:
+        asked.append((name, []))
+
+    client = SimpleNamespace(subscribe=subscribe, unsubscribe=unsubscribe)
+    ingestor = Ingestor(client, RawStores(tmp_path))  # type: ignore[arg-type]
+    asyncio.run(ingestor.follow_weather("weather.home"))
+    stamp = T0.timestamp()
+
+    def now() -> tuple[str | None, float | None, datetime] | None:
+        found = ingestor.weather_now
+        return (found.condition, found.temperature, found.at) if found else None
+
+    assert now() is None
+    ingestor.on_weather(
+        {"a": {"weather.home": {"s": "sunny", "a": {"temperature": 15.0}, "lc": stamp}}}
+    )
+    assert now() == ("sunny", 15.0, T0)
+    # Différence : la température seule change, le ciel reste ; l'heure est celle de HA.
+    ingestor.on_weather(
+        {"c": {"weather.home": {"+": {"a": {"temperature": 12}, "lu": stamp + 600}}}}
+    )
+    assert now() == ("sunny", 12.0, T0 + timedelta(minutes=10))
+    # Indisponible : le dernier relevé reste, avec son heure, sans être rajeuni.
+    ingestor.on_weather({"c": {"weather.home": {"+": {"s": "unavailable", "lu": stamp + 900}}}})
+    assert now() == ("sunny", 12.0, T0 + timedelta(minutes=10))
+    asyncio.run(ingestor.follow_weather(None))
+    assert now() is None
+    assert asked == [("météo", ["weather.home"]), ("météo", [])]
+
+
+def test_the_home_time_zone_is_known_before_home_assistant_answers(tmp_path: Path) -> None:
+    """Après un redémarrage, un écran ouvert avant la connexion découpait ses journées en UTC."""
+    database = open_database(tmp_path)
+
+    async def scenario() -> None:
+        async with running_client(fake_home_assistant(default_responses())) as client:
+            first = Ingestor(client, RawStores(tmp_path), database)
+            await first.start(HomeModel(devices=[]))
+            await first.stop()
+            stores = RawStores(tmp_path)
+            assert str(stores.zone) == "UTC"
+            Ingestor(client, stores, database)  # pas encore démarré : HA n'a rien dit
+            assert str(stores.zone) == "Europe/Paris"
+            with database:
+                database.execute("UPDATE app_settings SET value = 'Inconnu/Ailleurs'")
+            stores = RawStores(tmp_path)
+            Ingestor(client, stores, database)
+            assert str(stores.zone) == "UTC"
+
+    asyncio.run(scenario())

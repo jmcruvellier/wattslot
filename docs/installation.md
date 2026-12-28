@@ -39,14 +39,27 @@ In **Settings › Apps › WattSlot › Configuration**:
 
 ### Updates and backups
 
-- **Updates**: Home Assistant offers **Update** when a new version is published, and makes a backup first if you leave that option ticked. **Settings › App status** also tells you when a new version exists.
+- **Updates**: Home Assistant offers **Update** when a new version is published, and makes a backup first if you leave that option ticked. **Settings › Status** also tells you when a new version exists.
 - **Backups**: Home Assistant backups include WattSlot. The app freezes a consistent copy of its data during the backup, without stopping. Raw readings are left out (they are rebuilt from Home Assistant's history after a restore).
+
+### Going back to the previous version
+
+The way back is the backup made by the update. Home Assistant has no button to install an older version.
+
+1. Open **Settings › System › Backups** in Home Assistant.
+2. Open the backup made just before the WattSlot update.
+3. Tick **WattSlot** only, then **Restore**.
+4. Start WattSlot if it is stopped. The version is shown in **Settings › Status**.
+
+WattSlot is back as it was at the time of the backup. What it recorded since is lost, except what Home Assistant still has: the hourly history is imported again. If you only miss the previous **interface**, there is no need to go back: **Settings › Display › Interface**.
 
 ### Uninstalling
 
-**Settings › Apps › WattSlot › Uninstall** removes the app **and its data**. Make a backup first if you may come back, or export your home (**My home › Advanced › Back up or share**).
+**Settings › Apps › WattSlot › Uninstall** removes the app **and its data**. Make a backup first if you may come back, or export your home (**Settings › Backup**).
 
 ## Standalone (Docker)
+
+In `HA_URL`, put the address of your Home Assistant **as you open it in a browser**. Its name and port depend on your installation: `homeassistant.local:8123` is only a common example. If your browser shows no port, leave it out.
 
 ```bash
 docker run -d --name wattslot --restart unless-stopped \
@@ -72,7 +85,7 @@ volumes:
 
 Then open `http://<host>:8100`:
 
-- **Settings › Home Assistant connection** (recommended): enter your Home Assistant address, click **Log in with Home Assistant**, confirm on your Home Assistant's own page; you come back connected.
+- **Settings › Home Assistant** (recommended): enter your Home Assistant address, click **Log in with Home Assistant**, confirm on your Home Assistant's own page; you come back connected.
 - Or create a **long-lived access token** in Home Assistant (Profile › Security) and pass it in `HA_TOKEN`.
 
 **Security**: in standalone mode WattSlot has no login of its own. Keep port 8100 on your local network; never expose it to the Internet. To protect it from web pages opened in the home:
@@ -81,7 +94,22 @@ Then open `http://<host>:8100`:
 - A change sent by another site is refused.
 - Chatting with Home Assistant's agents from the **Assistant** screen is off: Assist can control your devices, so anyone on your network could use it. Set `WATTSLOT_HOME_ASSISTANT_CHAT=true` to turn it on. Open WebUI models stay available: they only use WattSlot's tools.
 
-**Updating**: `docker compose pull && docker compose up -d` (or pull the image and recreate the container). Pin a version (`ghcr.io/jmcruvellier/wattslot:1.0.0`) if you prefer to update by hand.
+**Updating**: `docker compose pull && docker compose up -d` (or pull the image and recreate the container). Pin a version (`ghcr.io/jmcruvellier/wattslot:1.1.0`) if you prefer to update by hand.
+
+**Going back to the previous version**: before updating, copy the data, with WattSlot stopped:
+
+```bash
+docker stop wattslot
+docker run --rm -v wattslot-data:/data -v "$PWD":/backup --entrypoint tar \
+  ghcr.io/jmcruvellier/wattslot:latest czf /backup/wattslot-data.tar.gz -C /data .
+```
+
+Then to go back, recreate the container with the previous version (`ghcr.io/jmcruvellier/wattslot:1.0.4`) on the same volume. Version 1.0.4 reads the data of 1.1.0: the update only adds tables, which 1.0.4 ignores, and they are used again if you come back to 1.1.0. The copy is there in case something goes wrong. To use it, empty the volume first, then unpack the archive into it:
+
+```bash
+docker run --rm -v wattslot-data:/data -v "$PWD":/backup --entrypoint sh \
+  ghcr.io/jmcruvellier/wattslot:latest -c 'find /data -mindepth 1 -delete && tar xzf /backup/wattslot-data.tar.gz -C /data'
+```
 
 **Verifying the image**: versions published after 0.9.5 are signed with [Cosign](https://docs.sigstore.dev/), without a key: the signature proves that the image was published by WattSlot's release workflow on GitHub. To check a version (here `X.Y.Z`):
 
@@ -110,7 +138,7 @@ The Home Assistant app keeps running as root, under its AppArmor profile.
 
 | Variable | Meaning |
 |---|---|
-| `HA_URL` | Your Home Assistant's address, as you open it in a browser |
+| `HA_URL` | Your Home Assistant's address, as you open it in a browser, with its port if there is one |
 | `HA_TOKEN` | Long-lived access token (optional with the sign-in page) |
 | `HA_TOKEN_FILE` | Or the path of a file containing the token (Docker secret) |
 | `WATTSLOT_DATA_DIR` | Data folder, `/data` in the image |

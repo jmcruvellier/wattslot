@@ -268,6 +268,34 @@ def test_real_cycle_paused_is_still_running(
     assert cycle.end == local(TODAY, 9, 58) and cycle.running
 
 
+def test_a_confirmed_end_spares_the_wait_and_changes_no_measure(
+    setup: tuple[CycleJournal, RawStores, QuarterReader],
+) -> None:
+    """28/12/2026 : « Fait » pendant la pause que la détection attend. Le cycle garde son début,
+    sa fin et son énergie ; s'il repart, ses mesures le rejoignent comme sans confirmation."""
+    _, raw, _ = setup
+    raw_cycle(raw, TODAY, local(TODAY, 9, 35), 23, 0.1, 50.0)  # puissance à 0 dès 9 h 58
+    now = local(TODAY, 10).astimezone(UTC)
+    ended = {"Lave-linge": local(TODAY, 9, 59).astimezone(UTC)}
+
+    (waiting,) = real_cycles(MODEL, raw, now)["Lave-linge"]
+    (cycle,) = real_cycles(MODEL, raw, now, ended=ended)["Lave-linge"]
+
+    assert waiting.running and not cycle.running
+    assert (cycle.start, cycle.end) == (waiting.start, waiting.end)
+    assert cycle.energy_kwh == waiting.energy_kwh
+    # Confirmée avant le départ de ce cycle : elle parlait d'un autre.
+    early = {"Lave-linge": local(TODAY, 9).astimezone(UTC)}
+    assert real_cycles(MODEL, raw, now, ended=early)["Lave-linge"] == (waiting,)
+    # Le programme reprend : toujours un seul cycle, en marche.
+    power, again = sensor_iri("washer", POWER), local(TODAY, 10, 5)
+    raw.write([Reading(POWER, power, 400.0, again + timedelta(minutes=m)) for m in range(10)])
+    later = local(TODAY, 10, 14).astimezone(UTC)
+    (resumed,) = real_cycles(MODEL, raw, later, ended=ended)["Lave-linge"]
+    assert resumed.start == waiting.start and resumed.running
+    assert (resumed,) == real_cycles(MODEL, raw, later)["Lave-linge"]
+
+
 def test_real_cycle_ended_after_long_pause(
     setup: tuple[CycleJournal, RawStores, QuarterReader],
 ) -> None:

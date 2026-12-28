@@ -68,7 +68,8 @@
     "display": "Taal en weergave",
     "calculation": "Berekening en gegevens",
     "voice": "Spraakassistent",
-    "status_setup": "Eerste stappen"
+    "status_setup": "Eerste stappen",
+    "news": "Nieuw"
   },
   "setup": {
     "loading": "Inrichting wordt gelezen…",
@@ -577,6 +578,7 @@
       "sunny": "zonnig",
       "clear-night": "heldere nacht",
       "partlycloudy": "half bewolkt",
+      "partlycloudy-night": "half bewolkt",
       "cloudy": "bewolkt",
       "fog": "mist",
       "rainy": "regen",
@@ -628,7 +630,7 @@
     "no_device": "Geen enkel apparaat in je huis kan op aanvraag starten.",
     "sheet_done": "Aanvraag opgeslagen: de volgende berekening plant hem op het beste moment.",
     "sheet_close": "Klaar",
-    "state_declared": "gemarkeerd als gestart",
+    "state_declared": "start bevestigd",
     "planned_on": "gepland {day}",
     "by_day": "uiterlijk {day}",
     "not_placed": "nog niet ingepland",
@@ -646,6 +648,29 @@
     "asked_on": "gevraagd {day}",
     "edit": "Wijzigen",
     "edit_title": "Aanvraag wijzigen"
+  },
+  "starts": {
+    "ended": "Klaar: {device}",
+    "ended_still": "Verzoek klaar: {device}. Maar het apparaat verbruikt nog {power}: het blijft als bezig getoond.",
+    "end_failed": "‘Klaar’ kon niet worden opgeslagen: {device}. Probeer het opnieuw.",
+    "ended_unseen": "klaar om {time}, cyclus niet gemeten",
+    "still": "verbruikt nog {power}",
+    "still_said": "klaar gemeld om {time}, verbruikt nog {power}",
+    "before_still": "{device}: verbruikt nog {power}",
+    "confirmed": "Start bevestigd: {device}",
+    "withdrawn": "Bevestiging ongedaan gemaakt: {device} moet weer worden gestart",
+    "failed": "De start kon niet worden bevestigd: {device}. Controleer de getoonde status en probeer het opnieuw.",
+    "changed": "Er is niets bevestigd: het verzoek {device} staat niet meer in het plan van vandaag.",
+    "undo_failed": "De bevestiging kon niet ongedaan worden gemaakt: {device}. Probeer het opnieuw.",
+    "undo": "Ongedaan maken",
+    "close": "Sluiten",
+    "sending": "Bevestigen…",
+    "state_at": "start bevestigd om {time}, nog niet gedetecteerd",
+    "withdraw": "Start ongedaan maken",
+    "cancel_request": "Verzoek annuleren",
+    "waits": "{before} is nog niet klaar. Is {device} echt gestart?",
+    "waits_yes": "Ja, gestart",
+    "waits_no": "Nee"
   },
   "settings": {
     "loading": "Instellingen worden gelezen…",
@@ -853,11 +878,11 @@
       "region_title": "Taal en valuta",
       "charts_title": "Grafieken",
       "language_help": "Die van de interface, op dit apparaat",
-      "design": "Ontwerp",
-      "design_help": "Bewaard op dit toestel. Uw instellingen en gegevens veranderen niet.",
+      "design": "Interface",
+      "design_help": "Bewaard op dit toestel. Uw instellingen en gegevens veranderen niet. De vorige interface blijft beschikbaar in alle versies 1.1.x.",
       "designs": {
-        "classic": "Huidig (1.0.4)",
-        "next": "Nieuw"
+        "next": "Nieuwe interface (aanbevolen)",
+        "classic": "Vorige interface"
       }
     },
     "currency": {
@@ -1947,11 +1972,9 @@
       "slot_late": "De geplande start om {start} is voorbij: start zo snel mogelijk.",
       "now": "nu",
       "launched": "Is gestart",
-      "launched_failed": "De start kon niet worden opgeslagen.",
       "waits_for": "Te starten zodra {device} klaar is.",
-      "declared": "{device}: gemarkeerd als gestart.",
-      "undo": "Nog niet gestart",
-      "undo_failed": "Het ongedaan maken is mislukt.",
+      "declared": "{device}: start bevestigd.",
+      "undo": "Start ongedaan maken",
       "remind": "Herinner me",
       "reminder_set": "Herinnering gepland",
       "remind_failed": "De herinnering kon niet worden opgeslagen.",
@@ -2279,6 +2302,8 @@
     "three_phase": "driefasig"
   },
   "next": {
+    "series_hide": "Verbergen: {name}",
+    "series_show": "Tonen: {name}",
     "nav": {
       "planning": "Planning",
       "report": "Overzicht",
@@ -2294,12 +2319,21 @@
     "span": "{start} tot {end}",
     "span_next_day": "{start} tot {end} morgen",
     "running_until": "bezig tot {time}",
+    "running_since": "bezig sinds {time}",
     "more": "nog {count}",
     "not_started": "gepland om {time}, niet gestart",
     "late_since": "te starten sinds {time}",
     "full_at": "vol om {time}",
     "before_midnight": "{cost} vóór middernacht",
     "highest_at": "hoogstens {percent}% om {time}",
+    "solar_line": {
+      "total": "Zonneproductie: {total}",
+      "of_which": ", waarvan {parts}",
+      "direct": "{value} direct verbruikt",
+      "battery": "{value} naar de batterij",
+      "grid": "{value} naar het net",
+      "how": "Alleen de productie wordt gemeten: de verdeling is berekend uit de andere meters."
+    },
     "solar_production": "Zonneproductie",
     "consumption": "Verbruik",
     "battery_percent": "Batterij (%)",
@@ -2327,13 +2361,38 @@
     "cancel": "Annuleren",
     "failed": "De actie is mislukt. Probeer het opnieuw.",
     "no_reading": "geen meting",
+    "no_reading_since": "geen meting sinds {time}",
     "thread": "Het verloop van de dag",
-    "thread_help": "Metingen en voorspellingen",
     "weather_at": "Laatste meting · {time}",
     "quality": {
       "sunny": "Zonnig",
       "mixed": "Zon en wolken",
       "cloudy": "Weinig zon"
+    },
+    "upcoming": {
+      "title": "Binnenkort",
+      "night": "vannacht",
+      "tomorrow": "morgen",
+      "night_at": "vannacht om {time}",
+      "tomorrow_at": "morgen om {time}",
+      "launch_when": "Starten: {time}",
+      "planned_until": "Gepland: {time}, tot {end}",
+      "now": "bezig",
+      "late": "Te laat:",
+      "urgent": "{name}: nu starten",
+      "gone": "{name} staat niet meer gepland",
+      "carousel": "carrousel",
+      "position": "{index} van {count}",
+      "choose_one": "Kies één optie",
+      "option_grid": "Net, {from} tot {to}",
+      "option_hold": "Niet ontladen, {from} tot {to}",
+      "charge": {
+        "proposed": "Optioneel",
+        "programmed": "Geprogrammeerd",
+        "by_hand": "Bevestigd",
+        "running": "Bezig"
+      },
+      "nothing": "Niets gepland voor de komende uren"
     },
     "launch_at": "Te starten om {time}",
     "launch_late": "Nu starten, gepland om {time}",
@@ -2343,7 +2402,8 @@
       "done": "{device}: klaar",
       "running": "{device}: eindigt om {time}",
       "planned": "Na {device}, verwacht klaar om {time}",
-      "waiting": "Wacht op het einde van {device}"
+      "waiting": "Wacht op het einde van {device}",
+      "confirmed": "{device}: start bevestigd"
     },
     "moment": "Het huis op dit moment",
     "state": {
@@ -2359,13 +2419,13 @@
       "grid_idle": "in evenwicht",
       "buying": "afgenomen",
       "selling": "teruggeleverd",
-      "unknown_flow": "vermogen niet gemeten"
+      "unknown_flow": "vermogen niet gemeten",
+      "sun_low": "verwaarloosbare opwek"
     },
-    "later": "Nu en straks",
-    "later_none": "Vandaag niets anders gepland.",
+    "later": "Nu bezig",
     "ends": "einde {time}",
     "ends_big": "Einde {time}",
-    "cost_planned": "verwacht",
+    "cost_planned": "Vandaag verwacht",
     "week_best": "Meeste zon {day}",
     "week_title": "De komende dagen",
     "week_day": "Dag",
@@ -2417,7 +2477,7 @@
     "autonomy_help": "Deel van het verbruik gedekt door zon en batterij",
     "sent": "Aan het net geleverd",
     "hour_by_hour": "Uur per uur",
-    "devices_so_far": "Gemeten sinds middernacht. Kosten tegen de prijs van elk uur, zon inbegrepen.",
+    "devices_so_far": "Gemeten sinds middernacht.",
     "devices_planned": "Gepland door de berekening.",
     "devices_cost": "Kosten tegen de prijs van elk uur, zon inbegrepen.",
     "cycles_one": "{count} beurt",
@@ -2444,8 +2504,6 @@
     "day_hourly": "Beurten gereconstrueerd uit de uren van de meter: tijden op het uur nauwkeurig.",
     "day_cycles_unknown": "Beurten die dag onbekend, bij gebrek aan metingen: {devices}.",
     "solar_share": "{percent}% zon",
-    "forecast_future": "Wat de berekening van deze dag verwacht.",
-    "forecast_compare": "De eerste voorspelling van de dag, naast wat er gebeurt.",
     "forecast_not_kept": "De voorspelling van deze dag wordt niet meer bewaard, wel die van gisteren en vandaag.",
     "quantity": "Grootheid",
     "first_forecast": "Eerste voorspelling",
@@ -2475,14 +2533,8 @@
     "cost_by_day": "Kosten per dag",
     "cost_by_month": "Kosten per maand",
     "alert": {
-      "title": "Te bekijken",
-      "none": "Niets te melden.",
-      "others": "en nog {count}",
-      "see": "Bekijken",
       "restore": "Herstellen",
       "cancelled": "{device}: geannuleerd voor vandaag.",
-      "setup": "Ingebruikname: nog {count} stap(pen)",
-      "unusual": "{device}: ongewone beurt",
       "count": "{count} apparaat/apparaten te bekijken"
     },
     "start_planned": "Geplande start",
@@ -2510,7 +2562,9 @@
     "row": {
       "none": "niets gepland",
       "planned": "gepland",
+      "confirmed": "start bevestigd",
       "running": "bezig",
+      "waiting": "einde nog te bevestigen",
       "done": "klaar",
       "late": "te starten",
       "missed": "niet gestart",
@@ -2563,6 +2617,21 @@
     "cycle_usual": "Niets ongewoons aan deze cyclus.",
     "cycle": "Beurt",
     "cycle_n": "Beurt {n}",
+    "cycle_waiting": "Cyclus van {date} — Analyse nog niet afgerond.",
+    "cycle_running": "Cyclus van {date} loopt.",
+    "cycle_running_since": "Cyclus van {date} loopt sinds {time}.",
+    "cycle_provisional": "Voorlopig: {values}",
+    "cycle_last": "Laatst geanalyseerde cyclus: {date}",
+    "cycle_stopped": "gestopt om {time}, einde nog te bevestigen",
+    "cycle_now": "Lopende cyclus",
+    "cycle_now_until": "Lopende cyclus, geschat einde {time}",
+    "cycle_now_stopped": "Gestopt om {time}, einde nog te bevestigen",
+    "cycle_now_cut": "geen metingen sinds {time}",
+    "cycle_to_check": "Cyclus van {date} te controleren",
+    "cycle_now_elapsed": "Verstreken tijd",
+    "cycle_now_mean": "Gemiddeld tot nu toe",
+    "cycle_now_energy": "Energie tot nu toe",
+    "cycle_now_whole": "van gewoonlijk {value}",
     "cycle_start": "Start",
     "cycle_power": "Gem. vermogen",
     "day_cycles": "{count} beurten, samen {energy}",
@@ -2593,13 +2662,35 @@
       "remove_label": "Notitie van {date} verwijderen"
     },
     "sync": {
-      "at": "Bijgewerkt om {time}",
-      "ago": "Bijgewerkt, {since}",
-      "running": "Bezig met bijwerken…",
-      "never": "Nog nooit berekend",
-      "plan": "Plan berekend",
-      "measures": "Metingen gelezen",
-      "read_only": "Proefversie: er wordt niets naar Home Assistant gestuurd."
+      "fresh": "Gegevens actueel",
+      "running": "Vernieuwen…",
+      "computing": "Planning berekenen…",
+      "never": "Nooit berekend",
+      "unreachable": "WattSlot reageert niet",
+      "disconnected": "Home Assistant niet verbonden",
+      "old_measures": "Oude metingen",
+      "old_history": "Geschiedenis te laat",
+      "old_weather": "Oude weersverwachting",
+      "old_plan": "Planning te laat",
+      "instant": "Actuele metingen",
+      "history": "Eerdere metingen",
+      "weather": "Weersverwachting",
+      "plan": "Planning berekend",
+      "no_weather": "niet gekozen",
+      "last_failed": "laatste poging mislukt",
+      "refresh": "Gegevens vernieuwen",
+      "compute": "Planning herberekenen",
+      "refreshed": "Gegevens vernieuwd.",
+      "refreshed_old": "Opnieuw gelezen, maar Home Assistant heeft geen recente meting gestuurd.",
+      "computed": "Planning herberekend.",
+      "computed_partly": "Planning herberekend, met fouten: zie de status van de toepassing.",
+      "refresh_failed": "De gegevens konden niet worden vernieuwd.",
+      "compute_failed": "De planning kon niet worden herberekend. De vorige blijft zichtbaar.",
+      "no_ha": "Home Assistant is niet verbonden: niets nieuws te lezen.",
+      "no_forecast": "Geen zonverwachting: de vorige planning blijft zichtbaar.",
+      "no_answer": "WattSlot reageert niet. Probeer het zo opnieuw.",
+      "read_only": "Proefversie: er wordt niets naar Home Assistant gestuurd.",
+      "stale": "Vernieuwen mislukt"
     },
     "set": {
       "search": "Zoek een instelling",
@@ -2622,27 +2713,8 @@
         "connection": "Home Assistant",
         "backup": "Back-up",
         "tools": "Geavanceerde hulpmiddelen",
-        "help": "Hulp en steun"
-      },
-      "intro": {
-        "tariff": "Neem over wat op uw factuur staat.",
-        "objective": "Wat de berekening eerst nastreeft.",
-        "supply": "Een of drie fasen, en het vermogen van uw meter.",
-        "home": "Wat uw huis opwekt, opslaat en verbindt.",
-        "solar": "Richting, helling en vermogen.",
-        "battery": "Capaciteit, reserve en laden van het net.",
-        "rules": "Kies een apparaat: de regels staan op zijn fiche.",
-        "add": "Uit wat Home Assistant kent, of met de hand.",
-        "notifications": "Wat WattSlot u stuurt, en wanneer.",
-        "assistant": "Met uw stem in Home Assistant, of hier.",
-        "display": "Ontwerp, taal en kleuren op dit toestel.",
-        "status": "Wat werkt, en wat aandacht vraagt.",
-        "data": "Gelezen metingen, gaten en correcties.",
-        "calculation": "Wanneer het plan wordt berekend, en waarmee.",
-        "connection": "Het adres van uw Home Assistant en de toegang.",
-        "backup": "Uw instellingen exporteren of overnemen.",
-        "tools": "Om van een sjabloon te vertrekken of het huis als graaf te zien.",
-        "help": "Zeg wat werkt of stoort, zoek een woord op."
+        "help": "Hulp en steun",
+        "news": "Nieuw"
       },
       "words": {
         "tariff": "tarief prijs daluren",
@@ -2662,7 +2734,7 @@
         "connection": "verbinding adres token",
         "backup": "exporteren importeren delen",
         "tools": "sjabloon graaf bibliotheek ontologie",
-        "help": "feedback fout gift woordenlijst"
+        "help": "feedback fout gift woordenlijst nieuw"
       },
       "with_both": "Met panelen en batterij",
       "with_solar": "Met zonnepanelen",
@@ -2700,7 +2772,8 @@
         "subscription": "Abonnement en vermogen",
         "resale": "Verkoop van het overschot"
       },
-      "panels_help": "Deze panelen dienen om een voorspelling met Open-Meteo te berekenen, alleen als het Energie-dashboard van Home Assistant er geen geeft. Beschrijf één veld per oriëntatie (een dakvlak, een pergola…): het piekvermogen staat op de factuur of het contract van de installateur."
+      "panels_help": "Deze panelen dienen om een voorspelling met Open-Meteo te berekenen, alleen als het Energie-dashboard van Home Assistant er geen geeft. Beschrijf één veld per oriëntatie (een dakvlak, een pergola…): het piekvermogen staat op de factuur of het contract van de installateur.",
+      "graph_help": "De graaf gebruiken"
     },
     "unmeasured": "Niet gemeten",
     "no_weather": "Weer niet beschikbaar",
@@ -3094,14 +3167,92 @@
         }
       },
       "computed": "Cijfers van WattSlot",
-      "by": "{from} · {name}",
-      "welcome_help": "WattSlot voegt toe wat u bekijkt: {what}. Kies een vraag of schrijf uw eigen vraag."
+      "by": "{from} · {name}"
     },
     "why_ask": "Aan de assistent vragen",
     "why_ask_question": "Waarom dit plan?",
     "forecast_trust": "Betrouwbaarheid",
     "forecast_numbers": "De dag in cijfers",
     "forecast_plan": "Wat het plan zegt",
-    "week_today_note": "Vandaag: gemeten tot {time}, daarna gepland, zoals in de balans."
+    "week_today_note": "Vandaag: gemeten tot {time}, daarna gepland, zoals in de balans.",
+    "instant": {
+      "old": "meting van {time}",
+      "mean": "gemiddelde over {count} min",
+      "seconds": "{count} s geleden",
+      "minutes": "{count} min geleden",
+      "legend": "≈: gemiddelde, hooguit {count} min",
+      "unsettled": "metingen kloppen niet met elkaar",
+      "draws": "{power} op dit moment",
+      "read": "Gemeten {when}"
+    },
+    "hour_planned_whole": "Gepland, heel uur",
+    "hour_open_note": "Lopend uur: de gemeten energie stopt bij de laatste meting, de prognose geldt voor het hele uur.",
+    "total_consumption_measured": "Gemeten verbruik",
+    "basis": {
+      "label": "Wat dit overzicht telt",
+      "estimated": "Geschat einde van de dag",
+      "cost_measured": "Kosten gemeten tot {time}",
+      "cost_estimated": "Geschatte kosten aan het einde van de dag",
+      "consumption": "Verbruik: {measured} gemeten tot {time}, {estimated} geschat om middernacht.",
+      "only_subscription": "Alleen gemeten uren, zonder prognose; het vastrecht telt voor de hele dag."
+    },
+    "open": {
+      "now": "Lopend",
+      "until": "gemeten tot {date} om {time}",
+      "none": "nog geen uur gemeten",
+      "period": "Lopende periode, gemeten tot {date} om {time}."
+    },
+    "day_estimate": "geschat voor de dag: {value}",
+    "day_basis": "Energie gemeten tot {time}; de schatting geldt voor de hele dag.",
+    "first_read": "Eerste keer geschiedenis lezen: {percent}%",
+    "first_read_once": "Voorbije maanden worden één keer gelezen en daarna bewaard.",
+    "help_about": "Hulp: {what}"
+  },
+  "news": {
+    "close": "Sluiten",
+    "discover": "Ontdek WattSlot {version}",
+    "version": "Versie {version}",
+    "current": "(de uwe)",
+    "continue": "Doorgaan",
+    "all": "Alles wat nieuw is bekijken",
+    "details": "Uitgebreide notities op GitHub",
+    "releases": {
+      "v1_1_0": {
+        "interface": {
+          "title": "Een volledig herziene interface",
+          "text": "Duidelijker, eenvormiger en beter afgestemd op uw computer, tablet of smartphone."
+        },
+        "energy": {
+          "title": "Begrijp uw energie beter",
+          "text": "Nieuwe grafieken, rijkere overzichten en prognoses die makkelijker te lezen zijn."
+        },
+        "devices": {
+          "title": "Ontdek de gewoonten van uw apparaten",
+          "text": "Vergelijk uw beurten, hun duur en hun verbruik met uw gebruikelijke gebruik."
+        },
+        "assistant": {
+          "title": "Een Assistent altijd bij de hand",
+          "text": "Stel uw vragen vanaf elk scherm en krijg antwoorden op basis van uw gegevens. Koppel hem eerst in Instellingen › Assistent."
+        },
+        "kept": "Uw instellingen en uw geschiedenis blijven bewaard.",
+        "former": "De vorige interface blijft nog een tijd beschikbaar in Instellingen › Weergave.",
+        "action": "Het nieuwe WattSlot ontdekken"
+      },
+      "v1_0_4": {
+        "summary": "Rekening met het weer, warmtepompboilers en hulp bij het volledig laden van de batterij in de winter."
+      },
+      "v1_0_3": {
+        "summary": "Aanvragen en herinneringen verbeterd, en meldingen mogelijk via een script van Home Assistant."
+      },
+      "v1_0_2": {
+        "summary": "De start die u gaat volgen blijft staan, en het dagplan kan in Home Assistant verschijnen."
+      },
+      "v1_0_1": {
+        "summary": "Eerste gemelde fouten verholpen, en het plan wordt ongeveer vijf keer sneller berekend."
+      },
+      "v1_0_0": {
+        "summary": "Eerste stabiele versie: lichtere schermen, meerdere beurten per dag en een tijdslimiet voor een aanvraag."
+      }
+    }
   }
 }

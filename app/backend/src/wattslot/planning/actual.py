@@ -40,11 +40,13 @@ from wattslot.home_model import LINES, HomeDevice, HomeModel, counted_sensors, s
 from wattslot.planning.appliances import DEFAULT_RULES, RULES, SHORT_GAP_MIN, Observation
 from wattslot.planning.inputs import V1_POOL
 from wattslot.planning.journal import CycleJournal, appliances, real_cycles
+from wattslot.planning.live import as_drawn
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.plan import POOL
 from wattslot.runtime_settings import MEASURED_SPEED
 from wattslot.storage.raw import RawStores
 
+MIN_PIECE = timedelta(seconds=30)  # morceau d'un bloc coupé trop court pour être montré
 BATTERY_THRESHOLD_W = 30.0  # en deçà, la batterie est au repos (v1 : SEUIL_PUISSANCE_BATTERIE_W)
 RESET_RATIO = 0.5  # puissance tirée d'un compteur : une baisse sous la moitié est une remise à zéro
 
@@ -293,15 +295,17 @@ def battery_segments(
 ) -> list[dict[str, Any]]:
     """Charges et décharges réelles, tirées des compteurs de la batterie."""
     found = []
+    powers: dict[str, list[Observation]] = {}
     for action, points in (("charge", charged), ("decharge", discharged)):
         power = [(max(t, midnight), w) for t, w in counter_power(points)]
+        powers[action] = power
 
         def label(watts: float, action: str = action) -> str | None:
             return action if watts >= BATTERY_THRESHOLD_W else None
 
         for begin, end, name, energy in labelled_segments(power, until, label):
             if end > begin:
-                found.append((begin, end, name, energy))
+                found.append((begin, end, name, energy + _first_step(power, begin)))
     return [
         {
             "debut_iso": begin.astimezone(zone).isoformat(),
@@ -309,8 +313,61 @@ def battery_segments(
             "action": name,
             "energie_kwh": round(abs(energy), 3),
         }
-        for begin, end, name, energy in sorted(found, key=lambda s: s[0])
+        for begin, end, name, energy in sorted(_apart(found, powers), key=lambda s: s[0])
     ]
+
+
+Segment = tuple[datetime, datetime, str, float]
+
+
+def _energy_between(power: Sequence[Observation], low: datetime, high: datetime) -> float:
+    """kWh d'une puissance tenue d'un relevé au suivant, sur ``[low, high)``."""
+    total = 0.0
+    for (t0, watts), (t1, _) in itertools.pairwise(power):
+        start, end = max(t0, low), min(t1, high)
+        if end > start:
+            total += watts * ((end - start).total_seconds() / 3600) / 1000
+    return total
+
+
+def _first_step(power: Sequence[Observation], begin: datetime) -> float:
+    """Hausse du compteur relevée au tout début d'un mouvement. Étalée depuis le relevé précédent,
+    parfois des heures plus tôt, elle restait sous le seuil de repos et manquait au bloc : la
+    frise disait moins que le bilan (28/12/2026)."""
+    before = next(((t0, t1) for (t0, _), (t1, _) in itertools.pairwise(power) if t1 == begin), None)
+    return _energy_between(power, *before) if before is not None else 0.0
+
+
+def _apart(found: Sequence[Segment], powers: Mapping[str, Sequence[Observation]]) -> list[Segment]:
+    """Une décharge au milieu d'une longue charge (ou l'inverse) coupe le bloc qui la contient.
+    Chaque morceau porte sa propre énergie, d'après son compteur ; leur somme est celle du bloc :
+    écrite en entier sur chacun, elle se lisait deux fois (28/12/2026)."""
+    parts: list[Segment] = []
+    for outer in found:
+        begin, end, action, energy = outer
+        holes = sorted(
+            (low, high)
+            for low, high, other, _ in found
+            if other != action and begin <= low and high <= end and high - low < end - begin
+        )
+        pieces, start = [], begin
+        for low, high in [*holes, (end, end)]:
+            if low - start >= MIN_PIECE:
+                pieces.append((start, low))
+            start = max(start, high)
+        if not holes or not pieces:
+            parts.append(outer)
+            continue
+        own = [_energy_between(powers[action], low, high) for low, high in pieces]
+        total = sum(own)
+        if total <= 0:
+            own = [(high - low).total_seconds() for low, high in pieces]
+            total = sum(own)
+        parts += [
+            (low, high, action, energy * part / total)
+            for (low, high), part in zip(pieces, own, strict=True)
+        ]
+    return parts
 
 
 def speed_thresholds(speeds: Sequence[tuple[str, float]], on_w: float) -> list[tuple[str, float]]:
@@ -412,10 +469,12 @@ def actual_day(
     reader: AggregateReader | None = None,
     declared: Mapping[str, datetime] | None = None,
     journal: CycleJournal | None = None,
+    ended: Mapping[str, datetime] | None = None,
 ) -> dict[str, Any]:
     """Données réelles de ``day`` jusqu'à ``until`` (fin de journée au plus), format de la v1.
     ``declared`` : lancements déclarés du jour, qui séparent deux charges enchaînées ;
-    ``journal`` : cycles d'avant, qui permettent de les reconnaître (``journal.real_cycles``).
+    ``journal`` : cycles d'avant, qui permettent de les reconnaître ; ``ended`` : fins confirmées
+    du jour, par équipement (``journal.real_cycles``).
 
     Statistiques externes (« linky:… ») : pas de brut, leurs heures viennent des agrégats repris
     de HA (``reader``), souvent la veille seulement ; une heure pas encore reçue n'entre pas dans
@@ -541,17 +600,9 @@ def actual_day(
         return before[-1:] + today
 
     equipment: dict[str, list[dict[str, Any]]] = {
-        name: [
-            {
-                "debut_iso": s.start.astimezone(zone).isoformat(),
-                "fin_iso": s.end.astimezone(zone).isoformat(),
-                "energie_kwh": s.energy_kwh,
-                **({"en_cours": True} if s.running else {}),
-            }
-            for s in segments
-        ]
+        name: as_drawn(segments, zone)
         for name, segments in real_cycles(
-            model, raw, until, configuration, day, declared, journal
+            model, raw, until, configuration, day, declared, journal, ended
         ).items()
     }
     # Durées à placer (filtration…) : celles de la configuration, sinon la piscine de la v1.

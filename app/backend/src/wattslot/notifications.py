@@ -43,7 +43,7 @@ from wattslot import notification_events as events
 from wattslot.home_assistant import HomeAssistantClient
 from wattslot.languages import Language
 from wattslot.notify_target import notify
-from wattslot.planning import declared
+from wattslot.planning import declared, ended
 from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice, FullChargeOption
 from wattslot.planning.recommendation import has_appliances, recommendation, signature, title
 from wattslot.planning.sources import load_settings
@@ -345,15 +345,16 @@ def candidates(
     lang: str,
     next_run_min: int | None = None,
     declared: Set[str] = frozenset(),
+    ended: Set[str] = frozenset(),
 ) -> list[events.Candidate]:
     if kind == "forecast_drop":
         return events.forecast_drop(tomorrow, reference, lang) if tomorrow else []
     if today is None:
         return []
     if kind == "device_now":
-        return events.device_now(today, local, lang, next_run_min, declared)
+        return events.device_now(today, local, lang, next_run_min, declared | ended)
     if kind == "plan_gap":
-        return events.plan_gap(today, local, lang)
+        return events.plan_gap(today, local, lang, ended)
     return events.battery_full(today, local, lang)
 
 
@@ -450,6 +451,7 @@ async def dispatch(
         except Exception as exc:  # noqa: BLE001 — noté, les autres continuent
             failed("recommendation", exc)
 
+    done = ended.cycles((today or {}).get("planning", []), ended.load(database, local.date()))
     for kind in EVENT_KINDS:
         event_rule: Rule = getattr(settings, kind)
         service = settings.service_of(kind)
@@ -465,6 +467,7 @@ async def dispatch(
                 lang,
                 _next_run(database, local),
                 declared.load(database, local.date()),
+                done,
             ):
                 if not already_sent(database, kind, found.key, found.day):
                     await deliver(kind, found.key, found.day, found.message, service)

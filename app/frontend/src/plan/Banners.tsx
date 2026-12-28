@@ -9,7 +9,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import type { Language } from "../i18n/translate";
 import { sunWindow } from "./agendaEntries";
 import { cycleLabels } from "./cycleLabel";
-import { clock, duration, hour, kwh, percent, time } from "./format";
+import { clock, duration, hour, kwh, percent, power, time } from "./format";
 import { useState, type ReactNode } from "react";
 
 import { actions, useOptionTexts } from "./fullCharge";
@@ -237,9 +237,9 @@ function SkyStrip({ sky }: { sky: SkyDay }) {
       {sky.hours.map((point) => (
         <li key={point.hour}>
           <span className="dim">{hour(point.hour, language)}</span>
-          <span title={skyLabel(t, point.condition)}>
-            <Icon name={skyIcon(point.condition)} size={16} />
-            <span className="visually-hidden">{skyLabel(t, point.condition)}</span>
+          <span title={skyLabel(t, point.condition, point.night)}>
+            <Icon name={skyIcon(point.condition, point.night)} size={16} />
+            <span className="visually-hidden">{skyLabel(t, point.condition, point.night)}</span>
           </span>
           <strong>{point.temperature === null ? "—" : skyHourTemperature(point, sky.temperature_unit)}</strong>
         </li>
@@ -255,7 +255,15 @@ type Translate = ReturnType<typeof useI18n>["t"];
 function deviceLine(status: DeviceStatus, name: string, t: Translate, lang: Language): [string, string, string] {
   const gap = status.energy_gap_percent !== null ? ` (${signed(status.energy_gap_percent, "%")})` : "";
   const measured = status.actual_kwh === null ? "" : `${kwh(status.actual_kwh)} kWh${gap}`;
-  const running = status.running ? `, ${t("plan.banner.equip.running")}` : "";
+  const running =
+    status.still_w != null
+      ? `, ${t("starts.still", { power: power(status.still_w) })}`
+      : status.waiting
+        ? `, ${t("next.row.waiting")}`
+      : status.running
+        ? `, ${t("plan.banner.equip.running")}`
+        : "";
+  if (status.ended_min != null && status.actual_start_min === null) return [name, t("starts.ended_unseen", { time: clock(status.ended_min, lang) }), ""];
   switch (status.status) {
     case "on_time":
       return [name, t("plan.banner.rows.started", { time: clock(status.actual_start_min ?? 0, lang) }) + running, measured];
@@ -302,11 +310,16 @@ function EquipmentPill({ timeline, future }: { timeline: Timeline; future: boole
   const byStart = [...timeline.statuses].sort(
     (a, b) => a.planned_start_min - b.planned_start_min || rank(a) - rank(b),
   );
+  // Lancé sans avoir été prévu : encore en marche, ou arrêté et à confirmer.
+  const active = (device: string) => {
+    const bar = timeline.rows.find((row) => row.device === device)?.actual.find((item) => item.running);
+    return bar ? `, ${t(bar.waiting ? "next.row.waiting" : "plan.banner.equip.running")}` : "";
+  };
   const judged: [string, string, string][] = [
     ...byStart.map((status) => deviceLine(status, labels.get(status.device) ?? status.device, t, language)),
     ...timeline.unplanned.map((u): [string, string, string] => [
       u.device,
-      t("plan.banner.rows.unplanned", { time: clock(u.start_min, language) }),
+      t("plan.banner.rows.unplanned", { time: clock(u.start_min, language) }) + active(u.device),
       `${kwh(u.energy_kwh)} kWh`,
     ]),
   ];

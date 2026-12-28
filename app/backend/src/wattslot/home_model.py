@@ -269,6 +269,10 @@ def save(graph: GraphStore, model: HomeModel) -> None:
 
 
 def load(graph: GraphStore) -> HomeModel:
+    return graph.model(GRAPH_HOME, lambda: _load(graph))
+
+
+def _load(graph: GraphStore) -> HomeModel:
     rows = graph.select(
         f"""
         PREFIX wattslot: <{VOCAB}>

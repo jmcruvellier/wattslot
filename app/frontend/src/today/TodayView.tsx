@@ -21,7 +21,7 @@ import TimelineCard from "../plan/TimelineCard";
 import { startChoices } from "../plan/startChoices";
 import { unplacedNotices } from "../plan/unplaced";
 import { cancelTask } from "../plan/cancelled";
-import { declareLaunched, withdrawLaunched } from "../plan/declared";
+import { confirmStart, keyOfStart, useSettled, useStarts, withdrawStart } from "../plan/declared";
 import OtherStarts from "../plan/OtherStarts";
 import { BatteryList } from "../plan/BatteryList";
 import DiscardedNote from "../plan/DiscardedNote";
@@ -284,9 +284,9 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
                       <div className="indicator">
                         <dt>{t("plan.banner.weather_title")}</dt>
                         <dd className="sky-text">
-                          <Icon name={skyIcon(skyNow.condition)} size={16} />
+                          <Icon name={skyIcon(skyNow.condition, skyNow.night)} size={16} />
                           {[
-                            capitalized(skyLabel(t, skyNow.condition)),
+                            capitalized(skyLabel(t, skyNow.condition, skyNow.night)),
                             skyHourTemperature(skyNow, view.weather.sky?.temperature_unit ?? "°C"),
                           ]
                             .filter(Boolean)
@@ -390,36 +390,26 @@ function NowCard({ now }: { now: Now | null }) {
 
 /** Appareils marqués « C'est lancé » dont le cycle n'est pas encore reconnu dans les mesures :
  * un clic par erreur se reprend, l'appareil redevient la prochaine action. */
-function DeclaredLaunches({ devices, onChanged }: { devices: string[]; onChanged: () => void }) {
-  const { t } = useI18n();
-  const [undoing, setUndoing] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  if (devices.length === 0) return null;
-
-  const undo = async (device: string) => {
-    setFailed(false);
-    setUndoing(device);
-    try {
-      await withdrawLaunched(device);
-      onChanged();
-    } catch {
-      setFailed(true);
-    } finally {
-      setUndoing(null);
-    }
-  };
-
+function DeclaredLaunches({ view }: { view: DayView }) {
+  const { language, t } = useI18n();
+  const starts = useStarts();
+  const list = view.confirmed_starts ?? [];
+  const settled = useSettled(list.map((item) => item.device).join("|"));
+  if (list.length === 0) return null;
   return (
     <div className="declared-launches">
-      {devices.map((device) => (
-        <p key={device} className="other-starts-buttons">
-          {t("today.next.declared", { device })}{" "}
-          <Button icon="refresh" disabled={undoing !== null} onClick={() => void undo(device)}>
-            {t("today.next.undo")}
+      {list.map((item) => (
+        <p key={item.device} className="other-starts-buttons">
+          {item.device} : {t("starts.state_at", { time: clock(item.at_min, language) })}{" "}
+          <Button
+            icon="refresh"
+            disabled={!settled || starts.busy !== null}
+            onClick={() => void withdrawStart({ cycle: item.device, request: item.request })}
+          >
+            {t("starts.withdraw")}
           </Button>
         </p>
       ))}
-      {failed && <p role="alert">{t("today.next.undo_failed")}</p>}
     </div>
   );
 }
@@ -436,9 +426,13 @@ function NextActionCard({
   const { language, t } = useI18n();
   const features = useHomeFeatures();
   const action = view.next_action ?? null;
-  const declared = <DeclaredLaunches devices={view.declared_launches ?? []} onChanged={onChanged} />;
-  const [launching, setLaunching] = useState(false);
-  const [launchFailed, setLaunchFailed] = useState(false);
+  const declared = <DeclaredLaunches view={view} />;
+  const starts = useStarts();
+  const key = action ? keyOfStart({ cycle: action.device, request: action.request }) : "";
+  const settled = useSettled(key);
+  const [asked, setAsked] = useState<string | null>(null); // l'appareil d'avant n'a pas fini : redemander
+  const asking = asked === key;
+  const askedReady = useSettled(asking ? key : "");
   // Appareil dont le rappel vient d'être posé ici : le bloc peut passer à un autre appareil
   // sans rechargement, et son rappel à lui n'est pas posé.
   const [reminded, setReminded] = useState<string | null>(null);
@@ -469,21 +463,6 @@ function NextActionCard({
       </Panel>
     );
   }
-
-  // « C'est lancé » : noté par le serveur pour la journée, donc sur tous les navigateurs et après
-  // un nouveau calcul ; la vue relue donne l'appareil suivant, s'il y en a un.
-  const markLaunched = async () => {
-    setLaunchFailed(false);
-    setLaunching(true);
-    try {
-      await declareLaunched(action.device);
-      onChanged();
-    } catch {
-      setLaunchFailed(true);
-    } finally {
-      setLaunching(false);
-    }
-  };
 
   const remind = async () => {
     setFailed(false);
@@ -550,8 +529,10 @@ function NextActionCard({
             qu'on venait de lancer (constaté le 05/12/2026). Il avait été caché le 21/11 contre un
             second appui involontaire ; le vrai défaut était ailleurs (déclaration attachée à
             l'appareil, PR 303). */}
-        <Button variant="primary" icon="check" disabled={launching} onClick={() => void markLaunched()}>
-          {t("today.next.launched")}
+        <Button variant="primary" icon="check" disabled={starts.busy !== null || starts.said === key || !settled || asking}
+          onClick={() => (action.waits_for ? setAsked(key) : void confirmStart({ cycle: action.device, request: action.request }))}
+        >
+          {t(starts.busy === key ? "starts.sending" : "today.next.launched")}
         </Button>
         {action.can_remind && (
           <Button icon="bell" disabled={reminder} onClick={() => void remind()}>
@@ -562,7 +543,6 @@ function NextActionCard({
           {t("today.next.other_time")}
         </Button>
       </div>
-      {launchFailed && <p role="alert">{t("today.next.launched_failed")}</p>}
       {failed && <p role="alert">{t("today.next.remind_failed")}</p>}
       {cancelFailed && <p role="alert">{t("today.next.cancel_failed")}</p>}
       {/* « Autre heure » : la raison complète, les autres départs et l'heure libre, l'annulation
@@ -582,11 +562,25 @@ function NextActionCard({
           <Button icon="close" disabled={cancelling} onClick={() => void cancel()}>
             {t("today.next.cancel")}
           </Button>
-          {/* Le retour sur un « C'est lancé » est replié ici : après le clic, la carte montre
-              seulement l'appareil suivant (constaté le 06/12/2026). */}
-          {declared}
         </div>
       )}
+      {asking && (
+        <p className="other-starts-buttons">
+          {t("starts.waits", { before: action.waits_for ?? "", device: action.device })}{" "}
+          <Button
+            disabled={starts.busy !== null || !settled || !askedReady}
+            onClick={() => {
+              setAsked(null);
+              void confirmStart({ cycle: action.device, request: action.request });
+            }}
+          >
+            {t("starts.waits_yes")}
+          </Button>
+          <Button onClick={() => setAsked(null)}>{t("starts.waits_no")}</Button>
+        </p>
+      )}
+      {/* Départs confirmés, pas encore détectés : toujours visibles (28/12/2026). */}
+      {declared}
     </section>
   );
 }

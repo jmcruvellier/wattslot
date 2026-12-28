@@ -51,6 +51,11 @@ class Bar(BaseModel):
     # Barre prévue d'un cycle déjà lancé : elle montre le créneau annoncé avant le lancement,
     # qui peut être loin du réel ; ni à venir, ni à déplacer.
     launched: bool = False
+    # Barre mesurée d'un appareil encore en marche. Lancé sans avoir été prévu, il n'a pas de
+    # ``DeviceStatus`` : l'écran le disait terminé (constaté le 28/12/2026). ``waiting`` : il ne
+    # consomme plus, sa fin est à confirmer.
+    running: bool = False
+    waiting: bool = False
 
 
 class BatteryTrack(BaseModel):
@@ -106,8 +111,17 @@ class DeviceStatus(BaseModel):
     actual_start_min: int | None = None
     actual_kwh: float | None = None
     running: bool = False
+    # Il ne consomme plus, mais une reprise continuerait le même cycle : fin à confirmer, à
+    # ``actual_end_min``. ``running`` reste vrai jusque-là.
+    waiting: bool = False
+    actual_end_min: int | None = None
     energy_gap_percent: int | None = None  # au-delà de 10 %, cycle terminé seulement
     shift_min: int | None = None  # démarrage réel moins prévu
+    # Fin confirmée par l'utilisateur (« Fait », ``planning/ended.py``), minutes depuis minuit ; et
+    # la puissance que l'appareil consomme encore malgré elle : il est alors toujours en marche.
+    ended_min: int | None = None
+    still_w: int | None = None
+    waits_for: str | None = None  # équipement dont il attend la fin (``views/now.with_waits``)
 
 
 class Unplanned(BaseModel):
@@ -126,6 +140,7 @@ class CarriedOver(BaseModel):
     end_min: int  # fin mesurée, minutes depuis minuit
     energy_kwh: float  # énergie mesurée depuis minuit
     running: bool = False
+    waiting: bool = False  # il ne consomme plus : fin à confirmer
     # Départ la veille (minutes depuis minuit de la veille) et énergie du cycle entier, si la
     # vue Hier les a mesurés.
     since_min: int | None = None
@@ -322,6 +337,8 @@ def _actual_bars(segments: Sequence[Mapping[str, Any]], context: Context) -> lis
                 energy_kwh=round(segment.get("energie_kwh", 0.0), 3),
                 action=action,  # type: ignore[arg-type]
                 mode=_shown_mode(segment.get("mode")),
+                running=bool(segment.get("en_cours")),
+                waiting=bool(segment.get("fin_a_confirmer")),
             )
         )
     return bars
@@ -380,6 +397,8 @@ def statuses(
                     "start": _minutes(recognized[0]["debut_iso"], context),
                     "kwh": recognized[0].get("energie_kwh") or 0,
                     "running": bool(recognized[0].get("en_cours")),
+                    "waiting": bool(recognized[0].get("fin_a_confirmer")),
+                    "end": _minutes(recognized[0]["fin_iso"], context),
                 }
         common = {
             "device": plan["nom"],
@@ -404,6 +423,8 @@ def statuses(
                     actual_start_min=cycle["start"],
                     actual_kwh=round(cycle["kwh"], 3),
                     running=cycle["running"],
+                    waiting=bool(cycle.get("waiting")),
+                    actual_end_min=cycle["end"] if cycle.get("waiting") else None,
                     energy_gap_percent=percent,
                     shift_min=None if on_time else gap,
                 )
@@ -501,6 +522,8 @@ def _joined(
         end_hour=max(bar.end_hour for bar in parts),
         energy_kwh=energy,
         since_hour=since,
+        running=any(bar.running for bar in parts),
+        waiting=any(bar.waiting for bar in parts),
         whole_kwh=round((head.get("energie_kwh") or 0) + energy, 3),
     )
     row.actual = [merged, *(bar for bar in row.actual if bar.start_hour not in starts)]
@@ -534,9 +557,10 @@ def completed(
                 (head.get("energie_kwh") or 0) + sum(s.get("energie_kwh") or 0 for s in suite), 3
             ),
         }
-        whole.pop("en_cours", None)
-        if suite[-1].get("en_cours"):
-            whole["en_cours"] = True
+        for state in ("en_cours", "fin_a_confirmer"):
+            whole.pop(state, None)
+            if suite[-1].get(state):
+                whole[state] = True
         found[name] = [*segments[:last], whole, *segments[last + 1 :]]
     return {**(actual or {}), "equipements_reels_horaire": found}
 
@@ -885,6 +909,7 @@ def _carried_over(
         end_min=_minutes(last["fin_iso"], context),
         energy_kwh=energy,
         running=bool(last.get("en_cours")),
+        waiting=bool(last.get("fin_a_confirmer")),
         since_min=since,
         whole_kwh=round((head.get("energie_kwh") or 0) + energy, 3) if head is not None else None,
     )

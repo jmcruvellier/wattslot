@@ -15,10 +15,12 @@
 """
 
 import asyncio
+import contextlib
 import logging
 import math
 import sqlite3
 import threading
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -26,14 +28,20 @@ from zoneinfo import ZoneInfoNotFoundError
 
 from pydantic import BaseModel
 
-from wattslot.detection import ENERGY_ROLES, POWER_ROLES, Role
+from wattslot.detection import ENERGY_ROLES, POWER_ROLES, DeviceKind, Role
 from wattslot.home_assistant import ConnectionState, HomeAssistantClient, is_entity_id
 from wattslot.home_model import HomeModel, sensor_iri
+from wattslot.instant import KEPT, Directions, Rate, Recent, rate_entities, rates_of
 from wattslot.storage.raw import RawStores, Reading
 
 logger = logging.getLogger(__name__)
 
+TIME_ZONE_KEY = "home.time_zone"  # dernier fuseau donné par HA (``app_settings``)
+
 SUBSCRIPTION = "ingestion"
+RATES = "puissances"  # capteurs du tableau Énergie lus pour l'instant présent, jamais écrits
+WEATHER = "météo"  # temps du moment, jamais écrit
+NO_STATE = frozenset({"", "None", "unknown", "unavailable"})
 # Écritures disque (dev/tools/bench_writes.py) : un lot toutes les 30 s (5 s auparavant) et
 # l'état de reprise en base toutes les 5 minutes ; une reprise qui relit quelques minutes
 # de trop est sans effet (identifiants d'observation déterministes).
@@ -50,6 +58,15 @@ BACKFILL_MAX = timedelta(days=3)  # conservation du brut
 
 ENERGY_FACTORS = {"Wh": 0.001, "kWh": 1.0, "MWh": 1000.0}
 POWER_FACTORS = {"W": 1.0, "kW": 1000.0}
+
+
+@dataclass(frozen=True)
+class WeatherReading:
+    """Dernier état de l'entité météo, avec l'heure que HA lui donne."""
+
+    condition: str | None
+    temperature: float | None
+    at: datetime
 
 
 @dataclass(frozen=True)
@@ -279,9 +296,43 @@ class Ingestor:
         self._synced_session: int | None = None
         self._state: dict[str, Reading] = {}  # dernier relevé écrit, pas encore en base
         self._state_saved_at: datetime | None = None
+        # Pour « En ce moment » (``instant.py``) : les derniers relevés, en mémoire seulement.
+        self.model = HomeModel()
+        self.recent = Recent()
+        self.rates: dict[str, tuple[Rate, ...]] = {}
+        self._rate_units: dict[str, str] = {}  # reçues par l'abonnement aux puissances
+        self._absent: set[str] = set()  # sans valeur dans HA en ce moment
+        self._weather_entity: str | None = None
+        self.weather_now: WeatherReading | None = None
+        self.directions = Directions(database)
+        self._restore_time_zone()
+
+    def _restore_time_zone(self) -> None:
+        """Fuseau de la dernière connexion. Sans lui, un bilan ouvert avant la réponse de HA était
+        découpé en UTC : relu en entier, et gardé à la place des mois déjà établis
+        (28/12/2026)."""
+        if self._database is None:
+            return
+        row = self._database.execute(
+            "SELECT value FROM app_settings WHERE key = ?", (TIME_ZONE_KEY,)
+        ).fetchone()
+        if row is not None:
+            with contextlib.suppress(ZoneInfoNotFoundError, ValueError):
+                self._stores.set_time_zone(str(row[0]))
+
+    def _set_time_zone(self, time_zone: str) -> None:
+        self._stores.set_time_zone(time_zone)
+        if self._database is not None:
+            with self._database:
+                self._database.execute(
+                    "INSERT INTO app_settings VALUES (?, ?) ON CONFLICT(key) "
+                    "DO UPDATE SET value = excluded.value WHERE value <> excluded.value",
+                    (TIME_ZONE_KEY, time_zone),
+                )
 
     async def start(self, model: HomeModel) -> None:
         self._client.on_connected(self._on_connected)
+        self._client.on_energy_changed(self._follow_rates)
         self._writer = asyncio.create_task(self._write_loop())
         await self.reload(model)
         if self._client.status.state is ConnectionState.CONNECTED:
@@ -290,10 +341,11 @@ class Ingestor:
     async def _on_connected(self) -> None:
         # Journées découpées en heure locale de la maison (fuseau de HA).
         session = self._client.sessions
+        await self._follow_rates()
         time_zone = self._client.snapshot.config.get("time_zone")
         if time_zone:
             try:
-                self._stores.set_time_zone(time_zone)
+                self._set_time_zone(time_zone)
             except (ZoneInfoNotFoundError, ValueError) as exc:  # fuseau inconnu : pas de blocage
                 logger.warning("Fuseau de Home Assistant ignoré (%s) : %s", time_zone, exc)
         if self._database is not None and self._targets:
@@ -373,6 +425,8 @@ class Ingestor:
     async def stop(self) -> None:
         try:
             await self._client.unsubscribe(SUBSCRIPTION)
+            await self._client.unsubscribe(RATES)
+            await self._client.unsubscribe(WEATHER)
         except Exception:  # connexion fermée en route… : la file est vidée quand même
             logger.exception("Désabonnement impossible à l'arrêt")
         if self._backfill_task is not None:
@@ -391,7 +445,10 @@ class Ingestor:
 
     async def reload(self, model: HomeModel) -> None:
         """Suit les entités du modèle (au démarrage et à chaque enregistrement de la maison)."""
+        self.model = model
         self._targets = targets(model)
+        if self._client.status.state is ConnectionState.CONNECTED:
+            await self._follow_rates()
         self._counters.entities = {
             entity_id: self._counters.entities.get(entity_id)
             or EntityStatus(
@@ -416,6 +473,133 @@ class Ingestor:
         except Exception as exc:  # noqa: BLE001 — rapporté dans l'état ; nouvel essai à la reconnexion
             logger.warning("Abonnement aux entités refusé par Home Assistant : %s", exc)
 
+    async def _follow_rates(self) -> None:
+        """Puissances du réseau et des batteries dites par le tableau Énergie : poussées par HA
+        comme les autres, sans être conservées. Sans elles, leurs compteurs suffisent."""
+        self.rates = rates_of(self._client.snapshot, self.model, self._rate_units)
+        wanted = [
+            e
+            for e in rate_entities(self._client.snapshot)
+            if e not in self._targets and is_entity_id(e)
+        ]
+        try:
+            if wanted:
+                await self._client.subscribe(
+                    RATES, "subscribe_entities", self.on_rates, entity_ids=wanted
+                )
+            else:
+                await self._client.unsubscribe(RATES)
+        except Exception as exc:  # noqa: BLE001 — facultatif : les compteurs restent
+            logger.warning("Puissances du tableau Énergie non suivies : %s", exc)
+
+    def on_rates(self, event: dict[str, Any]) -> None:
+        changes = [*(event.get("a") or {}).items()]
+        changes += [(e, diff.get("+") or {}) for e, diff in (event.get("c") or {}).items()]
+        for entity_id, state in changes:
+            unit = (state.get("a") or {}).get("unit_of_measurement")
+            if unit and self._rate_units.get(entity_id) != unit:
+                # Capteur arrivé après la connexion (redémarrage de Home Assistant) : sans son
+                # unité, il était laissé de côté et le compteur seul donnait la puissance.
+                self._rate_units[entity_id] = unit
+                self.rates = rates_of(self._client.snapshot, self.model, self._rate_units)
+            time = _timestamp(state)
+            if "s" in state and time is not None:
+                self.recent.note(entity_id, normalize(Role.POWER_CONSUMED, state["s"], "W"), time)
+
+    async def follow_weather(self, entity_id: str | None) -> None:
+        """Suit l'entité météo : poussée par HA à chacun de ses changements, gardée en mémoire.
+        Lue seulement à chaque calcul, elle avait jusqu'à une heure de retard à l'écran."""
+        if entity_id != self._weather_entity:
+            self.weather_now = None
+        self._weather_entity = entity_id
+        try:
+            if entity_id and is_entity_id(entity_id):
+                await self._client.subscribe(
+                    WEATHER, "subscribe_entities", self.on_weather, entity_ids=[entity_id]
+                )
+            else:
+                await self._client.unsubscribe(WEATHER)
+        except Exception as exc:  # noqa: BLE001 — facultatif : le relevé du calcul reste
+            logger.warning("Météo non suivie : %s", exc)
+
+    def on_weather(self, event: dict[str, Any]) -> None:
+        changes = [*(event.get("a") or {}).items()]
+        changes += [(e, diff.get("+") or {}) for e, diff in (event.get("c") or {}).items()]
+        for entity_id, state in changes:
+            time = _timestamp(state)
+            if entity_id != self._weather_entity or time is None:
+                continue
+            if str(state.get("s", "")) in NO_STATE and "s" in state:
+                continue  # indisponible : le dernier relevé reste, avec son heure
+            known = self.weather_now
+            attributes = state.get("a") or {}
+            degrees = attributes.get("temperature")
+            self.weather_now = WeatherReading(
+                condition=str(state["s"]) if "s" in state else known.condition if known else None,
+                temperature=float(degrees)
+                if isinstance(degrees, int | float) and not isinstance(degrees, bool)
+                else known.temperature
+                if known
+                else None,
+                at=time,
+            )
+
+    @property
+    def absent_count(self) -> int:
+        return len(self._absent)
+
+    def absent(self, entity_ids: Iterable[str]) -> dict[str, datetime]:
+        """Entités dont HA n'a pas de valeur en ce moment (indisponibles, ou qu'il ne connaît
+        plus), et l'heure de leur dernier relevé (la plus ancienne qui soit, s'il n'y en a pas).
+        Un compteur à l'arrêt, lui, a une valeur : il n'en est pas."""
+        states = self._client.snapshot.states
+        found: dict[str, datetime] = {}
+        for entity_id in entity_ids:
+            if not is_entity_id(entity_id) or entity_id not in self._targets:
+                continue
+            status = self._counters.entities.get(entity_id)
+            read = status.last_time if status is not None else None
+            gone = bool(states) and entity_id not in states and read is None
+            if entity_id not in self._absent and not gone:
+                continue
+            if read is None and self._database is not None:
+                row = self._database.execute(
+                    "SELECT last_time FROM ingestion_state WHERE entity_id = ?", (entity_id,)
+                ).fetchone()
+                read = datetime.fromisoformat(row[0]) if row else None
+            found[entity_id] = read or datetime.min.replace(tzinfo=UTC)
+        return found
+
+    @property
+    def connected(self) -> bool:
+        return self._client.status.state is ConnectionState.CONNECTED
+
+    @property
+    def position(self) -> tuple[float, float] | None:
+        config = self._client.snapshot.config
+        latitude, longitude = config.get("latitude"), config.get("longitude")
+        if isinstance(latitude, int | float) and isinstance(longitude, int | float):
+            return float(latitude), float(longitude)
+        return None
+
+    def seed_recent(self, entities: Iterable[str], now: datetime) -> None:
+        """Au démarrage, le dernier quart d'heure des compteurs de la maison, déjà dans le brut,
+        et le dernier relevé d'avant : un compteur à l'arrêt (batterie qui ne se décharge pas) n'a
+        que lui pour dire depuis quand il ne bouge pas."""
+        house = {
+            sensor.entity_id
+            for device in self.model.devices
+            if device.kind in (DeviceKind.GRID, DeviceKind.BATTERY, DeviceKind.SOLAR)
+            for sensor in device.sensors
+            if sensor.role in ENERGY_ROLES
+        }
+        counters = {self._targets[e].sensor_iri: e for e in entities if e in house}
+        start = now - KEPT
+        found = self._stores.readings_of(counters, now - SILENT_AFTER, now)
+        for iri, points in found.items():
+            before = [point for point in points if point[0] < start]
+            self.recent.seed(counters[iri], before[-1:] + points[len(before) :])
+
     def on_event(self, event: dict[str, Any]) -> None:
         for entity_id, state in (event.get("a") or {}).items():
             self._units[entity_id] = (state.get("a") or {}).get("unit_of_measurement")
@@ -433,8 +617,12 @@ class Ingestor:
         if target is None or time is None:
             return
         value = normalize(target.role, raw, self._units.get(entity_id))
+        self.recent.note(entity_id, value, time)
         if value is None:
+            if str(raw) in NO_STATE:
+                self._absent.add(entity_id)
             return
+        self._absent.discard(entity_id)
         self._counters.received += 1
         status = self._counters.entities[entity_id]
         status.received += 1

@@ -21,10 +21,18 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
+import anyio.from_thread
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.datastructures import Headers
 from starlette.types import Scope
 
 from wattslot import (
@@ -35,8 +43,11 @@ from wattslot import (
     connection,
     currency,
     exchange,
+    freshness,
     home_model,
     house_history,
+    installation,
+    instant,
     memory,
     notifications,
     profiles,
@@ -94,6 +105,7 @@ from wattslot.ontology import migration as ontology_migration
 from wattslot.planning import (
     cancelled,
     declared,
+    ended,
     heater_air,
     heater_learning,
     journal,
@@ -184,18 +196,11 @@ class Health(BaseModel):
     version: str
     mode: RunMode
     read_only: bool = False  # version d'essai : rien n'est envoyé à Home Assistant
+    first_version: str | None = None  # version de l'installation ; None : d'avant la 1.1.0
     connections: Connections
     # Fuseau de la maison (celui de HA), pour que l'interface affiche les heures du plan dans
     # ce fuseau et non dans celui du navigateur ; ``None`` tant que HA n'a pas été lu.
     time_zone: str | None = None
-
-
-class LastRun(BaseModel):
-    """Dernière exécution du calcul et dernier relevé réel (boutons de la barre de titre)."""
-
-    computed_at: datetime | None = None  # dernier calcul du plan du jour
-    manual: bool = False  # calcul lancé à la main plutôt que par le planificateur
-    actual_updated_at: datetime | None = None  # dernier relevé des données réelles
 
 
 class HealthCheckFilter(logging.Filter):
@@ -288,10 +293,19 @@ class TemplateSummary(BaseModel):
 class InterfaceFiles(StaticFiles):
     """Interface compilée (lot 7.1) : la page d'accueil est revalidée à chaque visite, pour qu'une
     mise à jour de l'application soit vue aussitôt ; les fichiers de ``assets/``, dont le nom porte
-    l'empreinte du contenu (Vite), sont gardés un an par le navigateur."""
+    l'empreinte du contenu (Vite), sont gardés un an par le navigateur. Un fichier compressé à la
+    construction (``precompress.mjs``) est envoyé tel quel au navigateur qui l'accepte."""
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         response = await super().get_response(path, scope)
+        if isinstance(response, FileResponse) and response.status_code == 200:
+            packed = f"{response.path}.gz"
+            if await asyncio.to_thread(os.path.isfile, packed):
+                accepted = "gzip" in Headers(scope=scope).get("accept-encoding", "")
+                if accepted and "range" not in Headers(scope=scope):
+                    response = FileResponse(packed, media_type=response.media_type)
+                    response.headers["Content-Encoding"] = "gzip"
+                response.headers["Vary"] = "Accept-Encoding"
         immutable = path.replace("\\", "/").startswith("assets/")
         response.headers["Cache-Control"] = (
             "public, max-age=31536000, immutable" if immutable else "no-cache"
@@ -368,6 +382,8 @@ async def _day_plan(state: Any) -> published_sensors.DayPlan | None:
     def status(item: Any) -> Literal["planned", "started", "done", "missed"]:
         if item.running or item.device in declared:
             return "started"
+        if item.ended_min is not None:
+            return "done"
         if item.status in ("on_time", "shifted"):
             return "done"
         return "missed" if item.status == "no_cycle" else "planned"
@@ -549,7 +565,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         backup.restore_snapshot(settings.data_dir)  # après une restauration de HA
+        new = installation.is_new(settings.data_dir)
         database = open_database(settings.data_dir)
+        if new:
+            installation.record_first_version(database)
         currency.use_saved(currency.load(database).code)
         if options is not None:
             retention = addon_options.apply_retention(database, options)
@@ -582,6 +601,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         task = asyncio.create_task(client.run()) if client else None
         if ingestor:
             await ingestor.start(home_model.load(graph))
+            await ingestor.follow_weather(load_planning_settings(database).weather_entity)
         if aggregator:
             aggregator.start()
         # Qualité des données : les sauts de compteur écartés dès qu'ils sont calculés.
@@ -700,6 +720,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.mcp = mcp_server
     app.include_router(assistant_prompts.router)
     app.include_router(reminders_routes)
+    app.include_router(instant.router)
+    app.include_router(freshness.router)
     app.include_router(battery_control_routes)
     app.include_router(published_sensors.router)
     app.include_router(quality_routes)
@@ -751,6 +773,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             version=__version__,
             mode=settings.mode,
             read_only=settings.read_only,
+            first_version=installation.first_version(request.app.state.database),
             connections=Connections(home_assistant=ha),
             time_zone=time_zone or None,
         )
@@ -1380,7 +1403,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.put("/api/settings/planning")
     def put_planning_settings(request: Request, settings: PlanningSettings) -> PlanningSettings:
         save_planning_settings(request.app.state.database, settings)
-        return load_planning_settings(request.app.state.database)
+        saved = load_planning_settings(request.app.state.database)
+        ingestor: Ingestor | None = request.app.state.ingestor
+        if ingestor:
+            anyio.from_thread.run(ingestor.follow_weather, saved.weather_entity)
+        return saved
 
     @app.get("/api/settings/currency")
     def get_currency() -> currency.CurrencyState:
@@ -1449,7 +1476,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             configuration=configuration.load(state.graph),
             data_dir=settings.data_dir,
         )
+        asked = datetime.now(UTC)
         async with state.planning_lock:
+            if (done := _run_since(state, asked)) is not None:
+                return done
             try:
                 now = datetime.now(UTC)
                 report = await run(context, now, manual=True)
@@ -1459,6 +1489,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ) from exc
         _record_manual(state, now, report)
         return report
+
+    def _run_since(state: Any, asked: datetime) -> RunReport | None:
+        """Calcul commencé après cette demande, pendant qu'elle attendait son tour (deux
+        navigateurs, ou l'échéance automatique) : il a déjà tout lu, inutile de recommencer. Un
+        calcul commencé avant ne compte pas : il peut ignorer un réglage changé entre-temps."""
+        scheduler: PlanningScheduler | None = getattr(state, "scheduler", None)
+        if scheduler is None:
+            return None
+        status = scheduler.status()
+        if status.last_success_at is None or status.last_success_at < asked:
+            return None
+        return None if status.last_error_code else status.last_report
 
     def _record_manual(state: Any, now: datetime, report: RunReport) -> None:
         """Calcul réussi lancé à la main : l'état de l'application le compte comme un calcul
@@ -1475,8 +1517,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if state.aggregator is None:
             raise HTTPException(status_code=503, detail="Agrégation inactive")
         model = home_model.load(state.graph)
-        now = datetime.now(UTC)
+        asked = datetime.now(UTC)
         async with state.planning_lock:
+            # Relu pendant l'attente (calcul, relecture automatique, autre navigateur) : la même
+            # réponse, sans relire.
+            kept = PlanStore(state.database).load("today")
+            read_at = freshness.last_run(kept).actual_updated_at
+            if kept is not None and read_at is not None and read_at >= asked:
+                return kept.content.get("donnees_reelles_cache") or {}
+            now = datetime.now(UTC)
             found = await asyncio.to_thread(
                 refresh_actual,
                 model,
@@ -1572,32 +1621,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return scheduler.status()
 
     @app.get("/api/planning/last-run")
-    def planning_last_run(request: Request) -> LastRun:
-        """Dernier calcul du plan du jour (heure, à la main ou automatique) et dernier relevé
-        des données réelles, pour les boutons de la barre de titre de l'interface. Le calcul
-        vient de la trace gardée dans le plan (``derniere_execution``), comme les vues : le
-        bouton « Rafraîchir » réenregistre le plan sans recalculer, et ne doit pas rajeunir
-        l'heure du dernier calcul."""
-        plan = PlanStore(request.app.state.database).load("today")
-        if plan is None:
-            return LastRun()
-        execution = (plan.content or {}).get("derniere_execution") or {}
-        stamp = execution.get("heure_iso")
-        try:
-            computed = datetime.fromisoformat(stamp) if isinstance(stamp, str) else plan.computed_at
-        except ValueError:
-            computed = plan.computed_at
-        actual = (plan.content or {}).get("donnees_reelles_cache") or {}
-        read = actual.get("heure_maj_iso")
-        try:
-            read_at = datetime.fromisoformat(read) if isinstance(read, str) else None
-        except ValueError:
-            read_at = None
-        return LastRun(
-            computed_at=computed,
-            manual=bool(execution.get("manuel")) if "manuel" in execution else plan.manual,
-            actual_updated_at=read_at,
-        )
+    def planning_last_run(request: Request) -> freshness.LastRun:
+        """Dernier calcul du plan du jour (heure, à la main ou automatique) et dernière relecture
+        des données réelles, pour les boutons de l'ancienne interface."""
+        return freshness.last_run(PlanStore(request.app.state.database).load("today"))
 
     @app.get("/api/planning/plan")
     def planning_plan(
@@ -1793,11 +1820,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         next_planning = later.content.get("planning", []) if later and later.day == tomorrow else []
         assigned = {uid: previous.day for uid, previous in store.assignments(today).items()}
         dated = user_requests.with_days(user_requests.recent(database, now), assigned, today)
-        return user_requests.with_cycles(
-            user_requests.with_starts_of(dated, tomorrow, next_planning),
-            planning,
-            declared.load(database, today),
+        launches = {launch.device: launch.at for launch in declared.launches(database, today)}
+        found = user_requests.with_cycles(
+            user_requests.with_starts_of(dated, tomorrow, next_planning), planning, set(launches)
         )
+        return [
+            asked.model_copy(update={"declared_at": launches[asked.cycle]})
+            if asked.declared and asked.cycle
+            else asked
+            for asked in found
+        ]
 
     @app.post("/api/requests")
     def post_request(request: Request, asked: NewRequest) -> user_requests.UserRequest:
@@ -1823,9 +1855,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def close_request(
         request: Request, request_id: int, status: user_requests.Status
     ) -> user_requests.UserRequest:
-        found = user_requests.close(
-            request.app.state.database, request_id, status, datetime.now(UTC)
-        )
+        now = datetime.now(UTC)
+        before = user_requests.get(request.app.state.database, request_id)
+        found = user_requests.close(request.app.state.database, request_id, status, now)
         # Sa déclaration « C'est lancé » et l'annulation de sa planification ne valent pas pour
         # la demande suivante de l'appareil. Faite, l'instant déclaré reste : il sépare ses
         # cycles enchaînés dans les mesures.
@@ -1836,10 +1868,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cancelled.forget_request(request.app.state.database, uid)
         if found is None:
             raise HTTPException(status_code=404, detail="Demande inconnue")
-        return found
+        if status is not user_requests.Status.DONE or before is None:
+            return found
+        # « Fait » : l'appareil a fini, sans attendre la fin de la pause. Répété, le premier
+        # instant reste ; une demande déjà annulée n'en a pas.
+        home = home_model.load(request.app.state.graph)
+        name = next((d.name for d in home.devices if d.key == found.device), None)
+        if name is None or found.status is not user_requests.Status.DONE:
+            return found
+        if before.status is user_requests.Status.OPEN:
+            today = now.astimezone(request.app.state.raw.zone).date()
+            end = ended.End(request=uid, device=name, at=now)
+            ended.record(request.app.state.database, today, end)
+        still = ended.drawing_of(request.app.state, now)(name)
+        return found.model_copy(update={"still_w": still})
 
     @app.post("/api/requests/{request_id}/done")
     def request_done(request: Request, request_id: int) -> user_requests.UserRequest:
+        """« Fait » : clôt la demande et confirme la fin du cycle ; ``still_w`` si l'appareil
+        consomme encore. Aucune commande ne lui est envoyée."""
         return close_request(request, request_id, user_requests.Status.DONE)
 
     @app.delete("/api/requests/{request_id}")

@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 
 import { getJson } from "../api";
-import type { Health } from "../App";
+import type { Health } from "../nav/about";
 import { checkTitle, useMcpCheck } from "../assistant/mcp";
 import { useI18n } from "../i18n/I18nProvider";
 import { LANGUAGE_NAMES } from "../i18n/translate";
@@ -131,6 +131,11 @@ export default function SettingsHome() {
           route={{ section: "settings", sub: "connection" }}
           label={t("nav.connection")}
           description={connection ? capitalized(t(`connection.${connection}`)) : null}
+        />
+        <LinkRow
+          route={{ section: "settings", sub: "news" }}
+          label={t("nav.news")}
+          description={found.health ? t("health.version", { version: found.health.version }) : null}
         />
       </SettingList>
 

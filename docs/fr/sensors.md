@@ -6,7 +6,7 @@ WattSlot peut écrire certaines de ses prévisions dans des capteurs de Home Ass
 
 ## Prévision de consommation de la maison
 
-Activez **Réglages › Calcul et données › Capteurs dans Home Assistant › Publier la prévision de consommation de la maison**. Rien d'autre à installer : WattSlot se sert de la connexion qu'il a déjà, comme application de Home Assistant ou avec Docker.
+Activez **Réglages › Calcul › Capteurs dans Home Assistant › Publier la prévision de consommation de la maison**. Rien d'autre à installer : WattSlot se sert de la connexion qu'il a déjà, comme application de Home Assistant ou avec Docker.
 
 Trois capteurs apparaissent dans Home Assistant, en kWh :
 
@@ -16,17 +16,17 @@ Trois capteurs apparaissent dans Home Assistant, en kWh :
 | `sensor.wattslot_home_consumption_forecast_today` | Consommation de la journée entière : mesurée jusqu'au dernier relevé, prévue ensuite |
 | `sensor.wattslot_home_consumption_forecast_tomorrow` | Consommation prévue de demain |
 
-Ce sont les nombres de la courbe de consommation des écrans **Aujourd'hui** et **Planning** : la consommation habituelle de votre maison à chaque heure (le même jour de la semaine d'abord), plus les appareils que le plan a placés. La batterie n'en fait pas partie. La journée entière d'aujourd'hui est la **Journée estimée maintenant** de la carte Consommation de l'écran Aujourd'hui : ce qui a été mesuré jusqu'au dernier relevé, puis la prévision des heures restantes.
+Ce sont les nombres de la courbe de consommation de **Planning** : la consommation habituelle de votre maison à chaque heure (le même jour de la semaine d'abord), plus les appareils que le plan a placés. La batterie n'en fait pas partie. La journée entière d'aujourd'hui est ce qui a été mesuré jusqu'au dernier relevé, puis la prévision des heures restantes.
 
 Chaque capteur porte aussi deux attributs : `forecast_date` (le jour de la prévision) et `computed_at` (l'heure du dernier calcul du plan).
 
 ## Plan du jour
 
-Activez **Réglages › Calcul et données › Capteurs dans Home Assistant › Publier le plan du jour**, à part de la prévision de consommation. Deux capteurs apparaissent, pour une carte de tableau de bord, une automatisation ou un widget de téléphone qui ne lit qu'une entité :
+Activez **Réglages › Calcul › Capteurs dans Home Assistant › Publier le plan du jour**, à part de la prévision de consommation. Deux capteurs apparaissent, pour une carte de tableau de bord, une automatisation ou un widget de téléphone qui ne lit qu'une entité :
 
 | Capteur | État | Attributs |
 |---|---|---|
-| `sensor.wattslot_next_action` | Le prochain cycle à lancer, comme la carte **Prochaine action** d'**Aujourd'hui** (`Lave-linge`, puis `Lave-linge #2` pour un deuxième cycle de la journée) ; indisponible quand il ne reste rien à lancer aujourd'hui | `appliance`, `rank`, `start` et `end` (date et heure), `reason`, `late` (l'heure de départ prévue est passée), `waits_for` (l'appareil dont il attend la fin) |
+| `sensor.wattslot_next_action` | Le prochain cycle à lancer, comme **Planning › Maintenant** (`Lave-linge`, puis `Lave-linge #2` pour un deuxième cycle de la journée) ; indisponible quand il ne reste rien à lancer aujourd'hui | `appliance`, `rank`, `start` et `end` (date et heure), `reason`, `late` (l'heure de départ prévue est passée), `waits_for` (l'appareil dont il attend la fin) |
 | `sensor.wattslot_plan_today` | Le nombre de cycles restant à lancer aujourd'hui | `cycles` : chaque cycle de la journée dans l'ordre, avec `cycle`, `appliance`, `rank`, `start`, `end` et `status` (`planned` prévu, `started` lancé, `done` fait, `missed` heure passée sans lancement) ; `grid_import_kwh` et `cost_eur` prévus pour la journée |
 
 Tous deux portent aussi `plan_date` et `computed_at`. Leurs noms ne changent pas quand vous renommez un appareil : son nom est dans les attributs. La raison est rédigée dans la langue des notifications.
@@ -36,7 +36,7 @@ Tous deux portent aussi `plan_date` et `computed_at`. Leurs noms ne changent pas
 - après chaque calcul du plan (chaque heure par défaut) ;
 - tous les quarts d'heure, parce que le reste de la journée diminue avec l'heure ;
 - à chaque reconnexion de WattSlot à Home Assistant ;
-- pour le plan du jour, aussi juste après **C'est lancé** ou **Pas encore lancé**.
+- pour le plan du jour, aussi juste après **C'est lancé** ou **Annuler le départ**.
 
 Un capteur est **indisponible** quand WattSlot n'a pas encore de plan pour ce jour : avant le premier calcul, ou juste après minuit jusqu'au calcul suivant. Une intégration qui le lit doit alors revenir à sa propre estimation.
 

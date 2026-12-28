@@ -2,6 +2,7 @@
 
 from tools.demo_home import NOW
 from tools.screenshots import (
+    CLASSIC,
     LANGUAGES,
     NOW_MS,
     OUTPUT,
@@ -15,22 +16,25 @@ from tools.screenshots import (
 
 
 def test_every_shot_has_a_distinct_file_per_language() -> None:
-    paths = {output_path(language, shot) for language in LANGUAGES for shot in SHOTS}
+    shots = SHOTS + CLASSIC
+    paths = {output_path(language, shot) for language in LANGUAGES for shot in shots}
 
-    assert len(paths) == len(LANGUAGES) * len(SHOTS)
-    assert output_path("fr", SHOTS[0]) == OUTPUT / "fr" / "today-phone-light.png"
+    assert len(paths) == len(LANGUAGES) * len(shots)
+    assert output_path("fr", SHOTS[0]) == OUTPUT / "fr" / "now-desktop-light.png"
 
 
 def test_preferences_set_the_language_the_theme_and_the_tab() -> None:
     dark = next(shot for shot in SHOTS if shot.theme == "dark")
-    week = next(shot for shot in SHOTS if shot.name == "curves-week-desktop-light")
+    week = next(shot for shot in CLASSIC if shot.name == "curves-week-desktop-light")
 
     prefs = storage("fr", dark)
 
     assert prefs["wattslot.language"] == "fr"
     assert prefs["wattslot.theme"] == THEMES["dark"] == "graphite"
     assert "plan.tab" not in prefs
+    assert prefs["wattslot.design"] == "next"
     assert storage("fr", week)["plan.tab"] == "week"
+    assert storage("fr", week)["wattslot.design"] == "classic"
 
 
 def test_the_browser_clock_is_the_demo_time() -> None:

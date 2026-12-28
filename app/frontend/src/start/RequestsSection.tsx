@@ -17,11 +17,12 @@
 
 import { lazy, Suspense, useEffect, useState } from "react";
 
-import { getJson, postJson } from "../api";
+import { getJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
+import { minuteOfDay } from "../i18n/homeTime";
 import { cycleLabels } from "../plan/cycleLabel";
-import { declareLaunched } from "../plan/declared";
-import { clock, hour } from "../plan/format";
+import { confirmEnd, confirmStart, endKey, useSettled, useStarts, withdrawStart } from "../plan/declared";
+import { clock, hour, power } from "../plan/format";
 import Panel from "../ui/Panel";
 import type { RequestDevice } from "./RequestForm";
 import { REQUESTS_EVENT } from "./pendingLatest";
@@ -45,6 +46,7 @@ export interface UserRequest {
   // l'utilisateur l'a déjà déclaré lancé (« C'est lancé »).
   cycle?: string | null;
   declared?: boolean;
+  declared_at?: string | null; // instant de cette confirmation
   // Départ de ce cycle dans le plan du jour, en minutes depuis minuit (prévu, ou constaté une
   // fois lancé) : l'ordre des demandes sous un jour ; placée demain, son départ prévu demain.
   start_min?: number | null;
@@ -65,6 +67,11 @@ function localDay(moment: Date): string {
   return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
 }
 
+const NONE: Record<string, never> = {};
+
+/** La question d'une ligne basse s'ouvrait sous le bord de l'écran. */
+const intoView = (node: HTMLElement | null) => node?.scrollIntoView?.({ block: "nearest" });
+
 type Load =
   | { status: "loading" }
   | { status: "error" }
@@ -76,6 +83,10 @@ export default function RequestsSection({
   today = false,
   computedAt = null,
   started = [],
+  running = [],
+  unsure = [],
+  still = NONE,
+  waits = NONE,
 }: {
   future?: boolean; // jour à venir ou semaine : ni « Fait » ni « C'est lancé »
   day?: string; // jour affiché (AAAA-MM-JJ) : ses demandes seulement ; aucun : toutes
@@ -86,6 +97,10 @@ export default function RequestsSection({
   // qui le note sur la demande n'a pas encore tourné (la tuile disait « lancé, en cours », la
   // demande « marqué comme lancé »).
   started?: string[];
+  running?: string[]; // parmi eux, ceux qui tournent encore
+  unsure?: string[]; // parmi eux, ceux qui ne consomment plus, leur fin à confirmer
+  still?: Record<string, number>; // dits « Fait » mais qui consomment encore : leur puissance (W)
+  waits?: Record<string, string>; // cycles qui attendent la fin d'un autre : confirmés après question
 }) {
   const { language, t } = useI18n();
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -112,6 +127,16 @@ export default function RequestsSection({
     window.addEventListener(REQUESTS_EVENT, reload);
     return () => window.removeEventListener(REQUESTS_EVENT, reload);
   }, []);
+
+  // Une ligne qui change remplace ses boutons sur place (« C'est lancé » par « Annuler le
+  // départ ») : le second clic d'un double clic ne doit rien toucher.
+  const starts = useStarts();
+  const [asking, setAsking] = useState<number | null>(null); // demande dont le départ surprend
+  const settled = useSettled(
+    load.status === "ready" ? load.requests.map((r) => `${r.id}${r.status}${r.declared ?? ""}${r.launched_on ?? ""}`).join() + started.join() + (asking ?? "") : null,
+  );
+  const [busy, setBusy] = useState(false);
+  const locked = busy || starts.busy !== null || !settled;
 
   if (load.status === "loading") return null;
   if (load.status === "error") return <p role="alert">{t("requests.error")}</p>;
@@ -164,11 +189,13 @@ export default function RequestsSection({
 
   const act = async (run: () => Promise<Response | unknown>) => {
     setFailed(false);
+    setBusy(true);
     try {
       await run();
     } catch {
       setFailed(true);
     }
+    setBusy(false);
     setVersion((count) => count + 1);
   };
 
@@ -179,6 +206,11 @@ export default function RequestsSection({
   // (29/11/2026).
   const labels = cycleLabels(load.requests.flatMap((request) => (request.cycle ? [request.cycle] : [])));
   const cycleName = (request: UserRequest) => (request.cycle ? labels.get(request.cycle) : undefined) ?? name(request);
+
+  const uidOf = (request: UserRequest) => `app-${request.id}`; // UID_PREFIX du serveur
+  const targetOf = (request: UserRequest) => ({ cycle: request.cycle ?? "", request: uidOf(request), name: cycleName(request) });
+  const waiting = (request: UserRequest) =>
+    !future && Boolean(request.declared && request.cycle) && !request.launched_on && !started.includes(request.cycle ?? "");
 
   // Le vrai jour : celui affiché sous Aujourd'hui, sinon celui de l'appareil.
   const realToday = today && shownDay !== undefined ? shownDay : localDay(new Date());
@@ -200,11 +232,16 @@ export default function RequestsSection({
   // pas donnée) ; sous Semaine, le jour où elle tourne.
   const state = (request: UserRequest) => {
     const week = shownDay === undefined;
+    if (request.cycle && unsure.includes(request.cycle)) return t("next.row.waiting");
+    if (request.cycle && running.includes(request.cycle)) return t("next.row.running");
+    if (request.cycle && started.includes(request.cycle)) return t("next.row.done");
     if (request.launched_on) {
       return week ? `${t("plan.agenda.launched")} · ${day(request.launched_on)}` : t("plan.agenda.launched");
     }
-    if (request.cycle && started.includes(request.cycle)) return t("plan.agenda.launched");
-    if (request.declared) return t("requests.state_declared");
+    if (request.declared) {
+      if (!request.declared_at) return t("requests.state_declared");
+      return t("starts.state_at", { time: clock(minuteOfDay(new Date(request.declared_at)), language) });
+    }
     // Déposée après le calcul du plan affiché : il ne la connaît pas encore (« La journée » ne
     // la montre pas) ; le prochain calcul, ou « Calculer », la placera. Sous Semaine, sa date
     // reste dite : un chauffe-eau demandé pour jeudi ne disait que « pas encore calculé »
@@ -265,6 +302,8 @@ export default function RequestsSection({
                 <span className="requests-name">{cycleName(request)}</span>
                 <span className="requests-state">
                   {t(request.status === "done" ? "requests.state_done" : "requests.state_cancelled")}
+                  {request.status === "done" && request.cycle && still[request.cycle] !== undefined &&
+                    `, ${t("starts.still", { power: power(still[request.cycle]) })}`}
                 </span>
               </li>
             ) : (
@@ -273,25 +312,33 @@ export default function RequestsSection({
               <span className="requests-state">{state(request)}</span>
               <span className="requests-actions">
                   {!future && request.cycle && !request.launched_on && !request.declared && !started.includes(request.cycle) && (
-                    <button type="button" onClick={() => void act(() => declareLaunched(request.cycle ?? ""))}>
-                      {t("requests.mark_launched")}
+                    <button type="button" disabled={locked} onClick={() => (waits[request.cycle ?? ""] ? setAsking(request.id) : void confirmStart(targetOf(request)))}>
+                      {t(starts.busy === uidOf(request) ? "starts.sending" : "requests.mark_launched")}
+                    </button>
+                  )}
+                  {/* La confirmation seule : la demande et son départ prévu restent. Plus proposé
+                      une fois le cycle vu dans les mesures. */}
+                  {waiting(request) && (
+                    <button type="button" disabled={locked} onClick={() => void withdrawStart(targetOf(request))}>
+                      {t("starts.withdraw")}
                     </button>
                   )}
                   {!future && (
-                    <button type="button" onClick={() => void act(() => postJson(`api/requests/${request.id}/done`, {}))}>
-                      {t("requests.mark_done")}
+                    <button type="button" disabled={locked} onClick={() => void confirmEnd(request.id, targetOf(request))}>
+                      {t(starts.busy === endKey(request.id) ? "starts.sending" : "requests.mark_done")}
                     </button>
                   )}
                   {/* Tant que le cycle n'est pas lancé : changer la date ou l'heure de fin, dans
                       la feuille de la demande déjà remplie (le formulaire n'est plus dans ce
                       panneau, et « Annuler » restait seul sous un jour à venir, 24/11/2026). */}
                   {!request.launched_on && !request.declared && !(request.cycle && started.includes(request.cycle)) && (
-                    <button type="button" onClick={() => setEditing(request)}>
+                    <button type="button" disabled={locked} onClick={() => setEditing(request)}>
                       {t("requests.edit")}
                     </button>
                   )}
                   <button
                     type="button"
+                    disabled={locked}
                     onClick={() =>
                       void act(async () => {
                         const response = await fetch(`api/requests/${request.id}`, { method: "DELETE" });
@@ -299,9 +346,27 @@ export default function RequestsSection({
                       })
                     }
                   >
-                    {t("requests.cancel")}
+                    {t(waiting(request) ? "starts.cancel_request" : "requests.cancel")}
                   </button>
               </span>
+              {asking === request.id && request.cycle && waits[request.cycle] && !request.declared && (
+                <div className="requests-ask" ref={intoView} role="group" aria-label={t("requests.mark_launched")}>
+                  <p>{t("starts.waits", { before: waits[request.cycle], device: cycleName(request) })}</p>
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onClick={() => {
+                      setAsking(null);
+                      void confirmStart(targetOf(request));
+                    }}
+                  >
+                    {t("starts.waits_yes")}
+                  </button>
+                  <button type="button" onClick={() => setAsking(null)}>
+                    {t("starts.waits_no")}
+                  </button>
+                </div>
+              )}
             </li>
             ),
           )}

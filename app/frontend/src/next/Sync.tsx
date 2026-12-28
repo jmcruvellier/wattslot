@@ -1,27 +1,30 @@
-// « Mis à jour à 14h30 » : l'âge des données, et derrière lui les deux actions qui les relisent
-// (recalculer, relire les mesures) et l'état de l'application.
+// « Données à jour », ou ce qui ne l'est pas ; derrière, l'heure de chaque sorte de données et les
+// deux actions : rafraîchir (sans calcul) et recalculer le planning.
 
 import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
 import { problemsText, refreshStatus } from "../nav/status";
-import { clock, since, time } from "../plan/format";
-import { minuteOfDay } from "../i18n/homeTime";
+import { time } from "../plan/format";
 import { RUN_EVENT } from "../plan/planView";
-import { useNowMinute } from "./data";
+import { freshnessKey, type Freshness } from "./freshness";
 import { Glyph } from "./icons";
+import { agoText } from "./instant";
 import { usePanel } from "./panel";
 import { useShell } from "./shell";
 import { Btn, Plain } from "./ui";
 
+type Action = "compute" | "refresh";
+const URLS: Record<Action, string> = { compute: "api/planning/run", refresh: "api/planning/actual" };
+
 export default function Sync({ phone = false }: { phone?: boolean }) {
   const { language, t } = useI18n();
-  const { last, status, readOnly } = useShell();
+  const { freshness, status, readOnly } = useShell();
   const { go } = usePanel();
-  useNowMinute(); // l'âge avance sans relire le serveur
   const [open, setOpen] = useState(false);
-  const [running, setRunning] = useState<"compute" | "refresh" | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [running, setRunning] = useState<Action | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; key: string } | null>(null);
+  const busy = useRef(false); // deux clics avant le premier rendu
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -39,61 +42,79 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
     };
   }, [open]);
 
-  const run = async (action: "compute" | "refresh", url: string) => {
+  const run = async (action: Action) => {
+    if (busy.current) return;
+    busy.current = true;
     setRunning(action);
-    setFailed(false);
+    setResult(null);
     try {
-      const response = await fetch(url, { method: "POST" });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      window.dispatchEvent(new Event(RUN_EVENT));
+      const response = await fetch(URLS[action], { method: "POST" });
+      if (response.ok) {
+        const partial = action === "compute" && (((await response.json().catch(() => null)) as { errors?: string[] } | null)?.errors?.length ?? 0) > 0;
+        setResult({ ok: !partial, key: partial ? "computed_partly" : action === "compute" ? "computed" : "refreshed" });
+      } else {
+        const failed = action === "compute" ? "compute_failed" : "refresh_failed";
+        setResult({ ok: false, key: response.status === 503 ? "no_ha" : response.status === 409 ? "no_forecast" : failed });
+      }
     } catch {
-      setFailed(true);
+      setResult({ ok: false, key: "no_answer" });
     }
-    setRunning(null);
+    // Même après un échec, l'écran se relit : ce qui n'avait pas pu l'être est réessayé.
+    window.dispatchEvent(new Event(RUN_EVENT));
     refreshStatus();
+    busy.current = false;
+    setRunning(null);
   };
 
-  // Le plus récent des deux : un calcul relit aussi les mesures.
-  const [computed, read] = [last?.computed_at ?? null, last?.actual_updated_at ?? null];
-  const latest = [computed, read].filter((item): item is string => item !== null).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
-  const problem = status?.level === "blocking" || status?.level === "degraded";
-  const text = running
-    ? t("next.sync.running")
-    : latest
-      ? phone
-        ? t("next.sync.ago", { since: since(latest, language) })
-        : t("next.sync.at", { time: clock(minuteOfDay(new Date(latest)), language) })
-      : t(last === null ? "next.loading" : "next.sync.never");
+  const { data, unreachable, stale } = freshness;
+  const state = freshnessKey(freshness);
+  const late = unreachable || stale || (data !== undefined && state !== "next.sync.fresh");
+  const at = (value: string | null | undefined) => (value ? time(value, language) : "—");
+  const rows: { key: string; value: string; late?: boolean }[] = [
+    { key: "instant", value: data?.instant.at ? agoText(data.moment, data.instant.at, language, t) : "—", late: data?.instant.late },
+    { key: "history", value: at(data?.history.at), late: data?.history.late },
+    { key: "weather", value: data && !data.weather.configured ? t("next.sync.no_weather") : at(data?.weather.at), late: data?.weather.late },
+    { key: "plan", value: planText(data, at, t), late: data?.plan.late },
+  ];
   return (
     <div ref={box} className={phone ? "nx-sync nx-sync-phone" : "nx-sync"}>
-      <Plain className="nx-sync-button" aria-expanded={open} data-problem={problem} onClick={() => setOpen(!open)}>
+      <Plain
+        className="nx-sync-button"
+        aria-expanded={open}
+        data-problem={late}
+        onClick={() => {
+          setResult(null);
+          setOpen(!open);
+        }}
+      >
         <i data-running={running !== null}>
-          <Glyph name={running || phone ? "refresh" : problem ? "alert" : "check"} size={15} />
+          <Glyph name={running ? "refresh" : late ? "alert" : "check"} size={15} />
         </i>
-        {text}
+        {running ? t(`next.sync.${running === "compute" ? "computing" : "running"}`) : t(state)}
       </Plain>
       {open && (
         <div className="nx-sync-menu">
-          <p>
-            <span>
-              <b>{t("next.sync.plan")}</b>
-              <small>{computed ? `${time(computed, language)}, ${t(last?.manual ? "plan.header.manual" : "plan.header.auto")}` : t("plan.header.never")}</small>
-            </span>
-            <Btn primary disabled={running !== null} onClick={() => void run("compute", "api/planning/run")}>
-              {t("plan.header.compute")}
+          {stale && !unreachable && <p className="nx-note">{t("today.stale")}</p>}
+          <dl>
+            {rows.map((row) => (
+              <div key={row.key} data-late={row.late && !unreachable ? "" : undefined}>
+                <dt>{t(`next.sync.${row.key}`)}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="nx-sync-actions">
+            <Btn disabled={running !== null} onClick={() => void run("refresh")}>
+              {t("next.sync.refresh")}
             </Btn>
-          </p>
-          <p>
-            <span>
-              <b>{t("next.sync.measures")}</b>
-              <small>{read ? time(read, language) : "—"}</small>
-            </span>
-            <Btn disabled={running !== null} onClick={() => void run("refresh", "api/planning/actual")}>
-              {t("plan.header.refresh_short")}
+            <Btn disabled={running !== null} onClick={() => void run("compute")}>
+              {t("next.sync.compute")}
             </Btn>
+          </div>
+          <p className="nx-sync-result" role={result && !result.ok ? "alert" : "status"} data-ok={result?.ok}>
+            {running ? t(`next.sync.${running === "compute" ? "computing" : "running"}`) : result ? t(`next.sync.${result.key === "refreshed" && data?.instant.late ? "refreshed_old" : result.key}`) : ""}
           </p>
           {readOnly && <p className="nx-note">{t("next.sync.read_only")}</p>}
-          {failed && <p role="alert">{t("plan.header.failed")}</p>}
           <Plain
             className="nx-sync-status"
             onClick={() => {
@@ -101,10 +122,16 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
               go({ view: "settings", page: "status" });
             }}
           >
-            {status ? (status.level === "ok" ? problemsText(status.problems, t) : t(`nav.status_${status.level}`)) : t("nav.status")} <Glyph name="chevron-right" size={16} />
+            {status && !(late && status.level === "ok" && !status.problems.length) ? (status.level === "ok" ? problemsText(status.problems, t) : t(`nav.status_${status.level}`)) : t("nav.status")} <Glyph name="chevron-right" size={16} />
           </Plain>
         </div>
       )}
     </div>
   );
+}
+
+function planText(data: Freshness | undefined, at: (value: string | null) => string, t: (key: string, params?: Record<string, string | number>) => string): string {
+  if (!data) return "—";
+  if (!data.plan.at) return t("plan.header.never");
+  return `${at(data.plan.at)}, ${t(data.plan.failed ? "next.sync.last_failed" : data.plan.manual ? "plan.header.manual" : "plan.header.auto")}`;
 }

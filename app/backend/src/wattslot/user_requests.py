@@ -61,6 +61,8 @@ class UserRequest(BaseModel):
     # l'utilisateur l'a déclaré lancé (« C'est lancé »). Remplis par ``with_cycles``.
     cycle: str | None = None
     declared: bool = False
+    declared_at: datetime | None = None  # instant de cette confirmation (route)
+    still_w: int | None = None  # réponse à « Fait » : puissance que l'appareil consomme encore
     # Départ de ce cycle dans le plan du jour, en minutes depuis minuit : l'heure prévue, ou
     # celle de son lancement une fois reconnu ; pour une demande placée demain, l'heure prévue
     # dans le plan de demain (``with_starts_of``). « Mes demandes » trie le jour dessus, et

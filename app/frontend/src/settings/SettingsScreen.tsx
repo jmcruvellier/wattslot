@@ -15,11 +15,12 @@
 
 import { useEffect, useState } from "react";
 
+import { useCards } from "../ui/cards";
 import { ApiError, getJson, putJson } from "../api";
 import NumberInput from "../common/NumberInput";
 import { zoned } from "../i18n/homeTime";
 import { useI18n } from "../i18n/I18nProvider";
-import type { Health } from "../App";
+import type { Health } from "../nav/about";
 import AppearanceSection from "./AppearanceSection";
 import { settingsChanged } from "./changed";
 import SettingsHome from "./SettingsHome";
@@ -159,6 +160,7 @@ export default function SettingsScreen({ page = "main" }: { page?: SettingsPage 
 
 function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
   const { language, t } = useI18n();
+  const cards = useCards();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [save, setSave] = useState<Save>("idle");
   const [attempt, setAttempt] = useState(0); // « Réessayer »
@@ -300,7 +302,7 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
           {t("settings.not_connected")}
         </p>
       )}
-      {page === "calculation" && <p className="settings-note settings-intro">{t("settings.intro")}</p>}
+      {page === "calculation" && !cards && <p className="settings-note settings-intro">{t("settings.intro")}</p>}
 
       {page === "notifications" && (
         <NotificationSettingsSection

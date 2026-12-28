@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react";
 
+import { useCards } from "../ui/cards";
 import { ApiError, getJson, putJson } from "../api";
 import { checkTitle, mcpAddress, useConnection, useMcpCheck } from "../assistant/mcp";
 import { CopyButton, McpAddress } from "../assistant/McpParts";
@@ -44,6 +45,7 @@ function mcpState(state: string): "loaded" | "error" | "not_loaded" {
 }
 
 export default function VoiceSettings() {
+  const cards = useCards();
   const { t } = useI18n();
   const [connection, setConnection] = useConnection();
   const [check, verify] = useMcpCheck();
@@ -91,7 +93,7 @@ export default function VoiceSettings() {
         {t("nav.voice")}
       </h2>
 
-      <p className="settings-note settings-intro">{t("assistant.intro")}</p>
+      {!cards && <p className="settings-note settings-intro">{t("assistant.intro")}</p>}
       <div className="ui-card settings-state">
         <span className="status-dot" data-level={level} aria-hidden="true" />
         <span className="settings-state-text">

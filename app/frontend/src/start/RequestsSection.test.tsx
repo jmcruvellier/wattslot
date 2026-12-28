@@ -1,8 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
+import { forgetStarts } from "../plan/declared";
+import StartNotice from "../plan/StartNotice";
 import RequestsSection, { type UserRequest } from "./RequestsSection";
 import { REQUESTS_EVENT } from "./pendingLatest";
 
@@ -52,6 +54,7 @@ describe("RequestsSection", () => {
   });
 
   afterEach(() => {
+    forgetStarts();
     vi.restoreAllMocks();
   });
 
@@ -87,6 +90,82 @@ describe("RequestsSection", () => {
     expect(screen.getByText("Lave-linge")).toBeInTheDocument();
   });
 
+  function answersDone(done: () => Promise<Response>): string[] {
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url === "api/requests/devices") return Response.json(DEVICES);
+      if (url === "api/requests") return Response.json([{ ...OPEN, cycle: "Lave-vaisselle" }]);
+      return url.endsWith("/done") ? done() : Response.json({});
+    });
+    render(
+      <I18nProvider>
+        <RequestsSection />
+        <StartNotice />
+      </I18nProvider>,
+    );
+    return calls;
+  }
+
+  it("« Fait » : un double clic n'envoie qu'une fin, dite, puis le plan est recalculé", async () => {
+    const calls = answersDone(() => new Promise((resolve) => setTimeout(() => resolve(Response.json({ ...OPEN, status: "done", still_w: null })), 30)));
+    const button = await screen.findByRole("button", { name: "Fait" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(await screen.findByRole("button", { name: "Confirmation…" })).toBeDisabled();
+    await waitFor(() => expect(document.querySelector(".start-notice")).toHaveTextContent("Terminé : Lave-vaisselle"));
+    expect(calls.filter((call) => call.startsWith("POST"))).toEqual(["POST api/requests/1/done", "POST api/planning/run"]);
+    expect(within(document.querySelector(".start-notice") as HTMLElement).queryByRole("button", { name: "Annuler" })).toBeNull();
+  });
+
+  it("« C'est lancé » avant la fin de l'appareil qu'il suit : la question d'abord, rien d'envoyé", async () => {
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      calls.push(`${init?.method ?? "GET"} ${String(input)}`);
+      if (String(input) === "api/requests/devices") return Response.json(DEVICES);
+      return Response.json(String(input) === "api/requests" ? [{ ...OPEN, cycle: "Sèche-linge" }] : {});
+    });
+    const posts = () => calls.filter((call) => call.startsWith("POST"));
+    render(
+      <I18nProvider>
+        <RequestsSection waits={{ "Sèche-linge": "Lave-linge" }} />
+      </I18nProvider>,
+    );
+    const launch = await screen.findByRole("button", { name: "C'est lancé" });
+    fireEvent.click(launch);
+    fireEvent.click(launch);
+    expect(screen.getByText(/^Lave-linge n'est pas terminé\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Oui, c'est lancé" })).toBeDisabled(); // le second clic ne répond pas
+    fireEvent.click(screen.getByRole("button", { name: "Non" }));
+    expect(screen.queryByText(/n'est pas terminé/)).toBeNull();
+    expect(posts()).toEqual([]);
+
+    await waitFor(() => expect(launch).toBeEnabled(), { timeout: 3000 });
+    fireEvent.click(launch);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Oui, c'est lancé" })).toBeEnabled(), { timeout: 3000 });
+    fireEvent.click(screen.getByRole("button", { name: "Oui, c'est lancé" }));
+    await waitFor(() => expect(posts()).toEqual(["POST api/planning/launched"]));
+  });
+
+  it("« Fait » alors que l'appareil consomme encore : la demande est faite, et l'écart est dit", async () => {
+    answersDone(async () => Response.json({ ...OPEN, status: "done", still_w: 412 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Fait" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("consomme encore 412 W");
+    expect(alert).toHaveTextContent("il reste affiché en marche");
+  });
+
+  it.each([
+    ["refusé par le serveur", async () => new Response(null, { status: 500 })],
+    ["d'une demande annulée ailleurs", async () => Response.json({ ...OPEN, status: "cancelled" })],
+  ])("« Fait » %s ne dit pas l'appareil terminé", async (_, answer) => {
+    const calls = answersDone(answer);
+    fireEvent.click(await screen.findByRole("button", { name: "Fait" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("« Fait » n'a pas pu être enregistré");
+    expect(calls).not.toContain("POST api/planning/run");
+  });
+
   it("marque une demande faite ou l'annule", async () => {
     const user = userEvent.setup();
     const calls = mockApi(DEVICES, [OPEN, { ...OPEN, id: 2, device: "washer", status: "done", closed_at: "2026-10-16T20:00:00Z" }]);
@@ -97,7 +176,7 @@ describe("RequestsSection", () => {
 
     expect(calls.some((call) => call.url === "api/requests/1/done" && call.method === "POST")).toBe(true);
     expect(calls.some((call) => call.url === "api/requests/1" && call.method === "DELETE")).toBe(true);
-    expect(screen.getByText("Lave-linge : fait").closest("details")?.open).toBe(false);
+    expect(screen.getByText("Lave-linge : terminé").closest("details")?.open).toBe(false);
   });
 
   it("numérote les demandes en cours d'un équipement qui a plusieurs cycles dans le plan du jour", async () => {
@@ -146,7 +225,7 @@ describe("RequestsSection", () => {
     );
 
     const row = (await screen.findByText("Lave-linge")).closest("li") as HTMLElement;
-    expect(row.querySelector(".requests-state")).toHaveTextContent("fait");
+    expect(row.querySelector(".requests-state")).toHaveTextContent("terminé");
     // Une annulation n'est pas une demande faite ; une demande close la veille reste à la veille.
     expect(screen.queryByText("Lave-vaisselle")).toBeNull();
     expect(screen.queryByText("Sèche-linge")).toBeNull();
@@ -194,10 +273,47 @@ describe("RequestsSection", () => {
     await user.click(await screen.findByRole("button", { name: "C'est lancé" }));
 
     const call = calls.find((c) => c.url === "api/planning/launched");
-    expect(call).toMatchObject({ method: "POST", body: { device: "Lave-vaisselle #2" } });
+    expect(call).toMatchObject({ method: "POST", body: { device: "Lave-vaisselle #2", request: "app-1" } });
     // Un cycle après le premier : sa déclaration change le plan, le calcul est relancé.
     expect(calls.some((c) => c.url === "api/planning/run" && c.method === "POST")).toBe(true);
-    expect(screen.getByText("marqué comme lancé")).toBeInTheDocument();
+    expect(screen.getByText("départ confirmé")).toBeInTheDocument();
+  });
+
+  it("annule la confirmation seule, sans toucher à la demande", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi(DEVICES, [
+      { ...OPEN, id: 7, cycle: "Lave-vaisselle", declared: true, declared_at: "2026-10-18T08:02:00Z" },
+    ]);
+    renderSection();
+    const row = (await screen.findByText("Lave-vaisselle")).closest("li") as HTMLElement;
+    expect(row).toHaveTextContent(/départ confirmé à \d+h02, pas encore détecté/);
+    expect(within(row).getByRole("button", { name: "Annuler la demande" })).toBeInTheDocument();
+    await waitFor(() => expect(within(row).getByRole("button", { name: "Annuler le départ" })).toBeEnabled(), { timeout: 3000 });
+    await user.click(within(row).getByRole("button", { name: "Annuler le départ" }));
+    const sent = calls.filter((c) => c.method !== "GET");
+    expect(sent.map((c) => `${c.method} ${c.url}`)).toEqual(["DELETE api/planning/launched/Lave-vaisselle?uid=app-7"]);
+  });
+
+  it("après « C'est lancé », le bouton venu sous le doigt ne répond pas au second clic", async () => {
+    const user = userEvent.setup();
+    let declared = false;
+    const sent: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method !== "GET") sent.push(`${method} ${url}`);
+      if (url === "api/planning/launched") declared = true;
+      if (url.startsWith("api/requests/devices")) return Response.json(DEVICES);
+      return Response.json(url.startsWith("api/requests") ? [{ ...OPEN, id: 7, cycle: "Lave-vaisselle", declared }] : {});
+    });
+    renderSection();
+    await user.click(await screen.findByRole("button", { name: "C'est lancé" }));
+    const row = (await screen.findByRole("button", { name: "Annuler le départ" })).closest("li") as HTMLElement;
+    for (const button of within(row).getAllByRole("button")) {
+      expect(button).toBeDisabled();
+      await user.click(button);
+    }
+    expect(sent).toEqual(["POST api/planning/launched"]);
   });
 
   it("sous un jour à venir : une demande s'annule, mais ne peut pas avoir été faite ni lancée", async () => {
@@ -264,7 +380,7 @@ describe("RequestsSection", () => {
     );
 
     const row = (await screen.findByText("Lave-linge")).closest("li") as HTMLElement;
-    expect(row).toHaveTextContent("Lave-lingefait");
+    expect(row).toHaveTextContent("Lave-lingeterminé");
     expect(within(row).queryByRole("button")).toBeNull();
     expect(screen.queryByText("Lave-vaisselle")).toBeNull(); // demande d'un autre jour
   });
@@ -342,7 +458,7 @@ describe("RequestsSection", () => {
     expect(await screen.findByText("Aucune demande ce jour-là.")).toBeInTheDocument();
   });
 
-  it("dit « lancé » dès que les mesures voient le cycle, sans attendre le calcul", async () => {
+  it("dit « terminé » dès que les mesures voient le cycle, sans attendre le calcul", async () => {
     // 23/11/2026 : la tuile disait « lancé à 0h02, en cours », la demande « marqué comme lancé ».
     mockApi(DEVICES, [{ ...OPEN, cycle: "Lave-vaisselle", declared: true }]);
     render(
@@ -352,8 +468,8 @@ describe("RequestsSection", () => {
     );
 
     const row = (await screen.findByText("Lave-vaisselle")).closest("li") as HTMLElement;
-    expect(row.querySelector(".requests-state")).toHaveTextContent("lancé");
-    expect(row).not.toHaveTextContent("marqué comme lancé");
+    expect(row.querySelector(".requests-state")).toHaveTextContent("terminé");
+    expect(within(row).queryByRole("button", { name: "Annuler le départ" })).toBeNull();
     expect(within(row).queryByRole("button", { name: "C'est lancé" })).toBeNull();
   });
 

@@ -2,7 +2,7 @@
 
 *[Version française](fr/tariffs.md) · [User guide](README.md)*
 
-The plan places your appliances where electricity is free (your surplus) or cheap. Set your contract in **My home › Essentials › My contract**. Without one, a single price of 0.25 per kWh, in your currency, is assumed and the plan only tries to buy as little as possible from the grid.
+The plan places your appliances where electricity is free (your surplus) or cheap. Set your contract in **Settings › Contract**. Without one, a single price of 0.25 per kWh, in your currency, is assumed and the plan only tries to buy as little as possible from the grid.
 
 **Suggest from the energy dashboard** reads the prices declared in Home Assistant's Energy dashboard, if any.
 
@@ -60,4 +60,4 @@ WattSlot is just as useful without panels: with off-peak hours, colour days or d
 - Template prices are **indicative**: replace them with yours, they drive every decision.
 - For Tempo, the colour sensor usually comes from the **RTE Tempo** integration; enter colour names exactly as the sensor shows them.
 - For EJP, the peak day runs from 7 am to 1 am the next day: the template starts the announced day at 7 am and returns to the normal price from 1 am to 7 am. If your sensor shows other states than `on`/`off` or `EJP`/`Non EJP`, add them under **also recognized** (case and accents do not matter).
-- Prices are per kWh, in the currency of your home (**Settings › Language and display**). For a sensor per MWh (spot prices) or in cents, choose that unit: WattSlot converts.
+- Prices are per kWh, in the currency of your home (**Settings › Display**). For a sensor per MWh (spot prices) or in cents, choose that unit: WattSlot converts.

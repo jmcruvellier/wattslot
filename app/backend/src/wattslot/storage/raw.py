@@ -25,6 +25,8 @@ import copy
 import shutil
 import threading
 import time
+from array import array
+from bisect import bisect_left
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
@@ -51,6 +53,9 @@ SOSA = "http://www.w3.org/ns/sosa/"
 XSD = "http://www.w3.org/2001/XMLSchema#"
 RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
 TRIPLES_PER_READING = 4
+HELD_DAYS = 2  # aujourd'hui et hier : ce que les écrans relisent chaque minute
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+MILLISECOND = timedelta(milliseconds=1)
 
 
 @dataclass(frozen=True)
@@ -63,6 +68,35 @@ class Reading:
 
 def _xsd_time(moment: datetime) -> str:
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def _milliseconds(moment: datetime) -> int:
+    """Heure d'un relevé telle qu'elle est écrite : à la milliseconde, sans arrondi."""
+    return (moment.astimezone(UTC) - EPOCH) // MILLISECOND
+
+
+class Held:
+    """Relevés d'un capteur sur une journée, gardés en mémoire : 16 octets chacun."""
+
+    def __init__(self, points: Iterable[tuple[datetime, float]] = ()) -> None:
+        self.times, self.values = array("q"), array("d")
+        for moment, value in points:
+            self.times.append(_milliseconds(moment))
+            self.values.append(value)
+
+    @classmethod
+    def copied(cls, other: "Held") -> "Held":
+        """Copie lue sans verrou, pendant que l'ingestion ajoute à l'original."""
+        found = cls()
+        found.times, found.values = other.times[:], other.values[:]
+        return found
+
+    def between(self, low: int, high: int) -> list[tuple[datetime, float]]:
+        first, last = bisect_left(self.times, low), bisect_left(self.times, high)
+        return [
+            (EPOCH + timedelta(milliseconds=self.times[i]), self.values[i])
+            for i in range(first, last)
+        ]
 
 
 def reading_nquads(reading: Reading) -> str:
@@ -96,6 +130,11 @@ class RawStores:
         self._unflushed: dict[date, int] = {}  # triplets écrits depuis le dernier flush
         self._clock = clock
         self._flushed_at = clock()
+        # Relevés déjà lus des derniers jours, par capteur, tenus à jour par ``write`` : les écrans
+        # les relisent chaque minute, et le magasin y mettait plusieurs secondes sur un petit
+        # processeur (28/12/2026).
+        self._held: dict[date, dict[str, Held]] = {}
+        self._writes: dict[date, int] = {}  # lots écrits : une lecture en cours n'est pas gardée
         # Copie d'un calcul (``kept``) : relevés de chaque journée déjà lue ; None : tout relire.
         self._kept: dict[date, list[tuple[str, datetime, float]]] | None = None
         self.days_read = 0  # journées lues par la copie d'un calcul
@@ -118,7 +157,9 @@ class RawStores:
         return found
 
     def set_time_zone(self, time_zone: str) -> None:
-        self.zone = ZoneInfo(time_zone)
+        with self._lock:
+            self.zone = ZoneInfo(time_zone)
+            self._held.clear()  # les journées ne commencent plus à la même heure
 
     def day_of(self, moment: datetime) -> date:
         return moment.astimezone(self.zone).date()
@@ -201,13 +242,15 @@ class RawStores:
     def write(self, readings: Iterable[Reading]) -> int:
         """Écrit un lot (une transaction par jour), ``flush`` selon le volume et le temps écoulé ;
         renvoie les relevés écrits."""
-        by_day: dict[date, list[str]] = {}
+        by_day: dict[date, list[Reading]] = {}
         for reading in readings:
-            by_day.setdefault(self.day_of(reading.time), []).append(reading_nquads(reading))
+            by_day.setdefault(self.day_of(reading.time), []).append(reading)
         written = 0
-        for day, lines in sorted(by_day.items()):
+        for day, batch in sorted(by_day.items()):
+            lines = [reading_nquads(reading) for reading in batch]
             with self._using(day) as store:
                 store.load("".join(lines).encode(), format=pyoxigraph.RdfFormat.N_QUADS)
+                self._hold_written(day, batch)
                 unflushed = self._unflushed.get(day, 0) + TRIPLES_PER_READING * len(lines)
                 self._unflushed[day] = unflushed
                 if unflushed >= FLUSH_TRIPLES:
@@ -217,6 +260,25 @@ class RawStores:
         if self._clock() - self._flushed_at >= FLUSH_INTERVAL.total_seconds():
             self.flush()
         return written
+
+    def _hold_written(self, day: date, batch: Iterable[Reading]) -> None:
+        """Ajoute un lot écrit aux relevés gardés. Un relevé qui n'est pas après les autres (lot
+        rejoué, historique repris) fait oublier son capteur : il sera relu."""
+        with self._lock:
+            self._writes[day] = self._writes.get(day, 0) + 1
+            held = self._held.get(day)
+            if not held:
+                return
+            for reading in batch:
+                own = held.get(reading.sensor_iri)
+                if own is None:
+                    continue
+                moment = _milliseconds(reading.time)
+                if own.times and moment <= own.times[-1]:
+                    del held[reading.sensor_iri]
+                    continue
+                own.times.append(moment)
+                own.values.append(reading.value)
 
     def count(self, day: date) -> int:
         """Nombre d'observations d'une journée."""
@@ -256,6 +318,55 @@ class RawStores:
                     time = datetime.fromisoformat(solution["t"].value).astimezone(UTC)
                     found.append((solution["s"].value, time, float(solution["v"].value)))
         return found
+
+    def readings_of(
+        self, sensors: Iterable[str], start: datetime, end: datetime
+    ) -> dict[str, list[tuple[datetime, float]]]:
+        """Relevés de ``[start, end)`` de ces seuls capteurs (IRI), triés. Le magasin les trouve
+        par leur capteur, sans parcourir la journée de toute la maison."""
+        low, high = _milliseconds(start), _milliseconds(end)
+        first, last = self.day_of(start), self.day_of(end - timedelta(microseconds=1))
+        known = self.days()
+        days = [day for day in known if first <= day <= last]
+        recent = set(known[-HELD_DAYS:])
+        found: dict[str, list[tuple[datetime, float]]] = {}
+        for sensor in sensors:
+            points: list[tuple[datetime, float]] = []
+            for day in days:
+                points += self._sensor_day(sensor, day, day in recent).between(low, high)
+            found[sensor] = points
+        with self._lock:
+            for day in [day for day in self._held if day not in recent]:
+                del self._held[day]
+        return found
+
+    def _sensor_day(self, sensor: str, day: date, hold: bool) -> Held:
+        """Relevés d'un capteur sur une journée, triés ; ``hold`` : gardés pour la fois d'après."""
+        with self._lock:
+            own = self._held.get(day, {}).get(sensor)
+            if own is not None:
+                return Held.copied(own)
+            writes = self._writes.get(day, 0)
+        with self._reading(day) as store:
+            if store is None:  # supprimée entre-temps (conservation)
+                return Held()
+            solutions = store.query(
+                f"SELECT ?t ?v WHERE {{ ?o <{SOSA}madeBySensor> <{sensor}> ; "
+                f"<{SOSA}resultTime> ?t ; <{SOSA}hasSimpleResult> ?v }}"
+            )
+            assert isinstance(solutions, pyoxigraph.QuerySolutions)
+            read = Held(
+                sorted(
+                    (datetime.fromisoformat(solution["t"].value), float(solution["v"].value))
+                    for solution in solutions
+                )
+            )
+        with self._lock:
+            # Un lot écrit pendant la lecture peut y manquer : elle sert, mais n'est pas gardée.
+            if hold and day not in self._removing and self._writes.get(day, 0) == writes:
+                self._held.setdefault(day, {})[sensor] = read
+                return Held.copied(read)
+        return read
 
     def _kept_readings(self, start: datetime, end: datetime) -> list[tuple[str, datetime, float]]:
         """``readings`` d'une copie de calcul : journées lues entières une fois, puis filtrées
@@ -320,6 +431,7 @@ class RawStores:
                     self._released.wait()
                 store = self._open.pop(day, None)
                 self._unflushed.pop(day, None)
+                self._held.pop(day, None)
             if store is not None:
                 store.flush()
                 del store

@@ -7,12 +7,13 @@ import { useState } from "react";
 import type { HomeDevice } from "../home/types";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, kwh, percent, wholeHour } from "../plan/format";
+import { clock, kwh, percent, power, wholeHour } from "../plan/format";
 import { useDay, useNowMinute, type DeviceEnergy } from "./data";
 import { DeviceFile } from "./DeviceFile";
 import { EnergyList } from "./EnergyList";
 import { groups, kindOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
+import { ownPower, useNow } from "./instant";
 import { groupKey, groupOf, partsOf, SOURCES, wholeNow, type Source } from "./installation";
 import { costOf, dayRows, type DayRow, type Seg } from "./model";
 import { usePanel } from "./panel";
@@ -27,7 +28,7 @@ type Span = "today" | "month";
 type Sort = "energy" | "cost" | "name";
 
 /** À regarder, en marche ou à lancer d'abord ; ce qui n'a rien de prévu à la fin. */
-const RANK: Record<DayRow["state"], number> = { running: 1, late: 2, missed: 3, planned: 4, done: 5, none: 6 };
+const RANK: Record<DayRow["state"], number> = { running: 1, waiting: 2, late: 3, missed: 4, confirmed: 5, planned: 6, done: 7, none: 8 };
 
 export function DevicesScreen({ device, tab }: { device: string | null; tab: DeviceTab | null }) {
   const { language, t } = useI18n();
@@ -116,7 +117,7 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
           ) : span === "month" ? (
             waiting ?? <div className="nx-devices-pane">
               <Total devices={energies(placed)} />
-              <EnergyList devices={sorted(energies(placed), "energy", language)} note={t("next.devices_cost")} chosen={chosen} onOpen={open} marked={alertOf} />
+              <EnergyList devices={sorted(energies(placed), "energy", language)} chosen={chosen} onOpen={open} marked={alertOf} />
             </div>
           ) : (
             <div className="nx-cards" data-many={placed.length > 6}>
@@ -128,7 +129,8 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
                   idle={idle}
                   current={item.key === chosen}
                   alert={alertOf(item.key)}
-                  energy={report.data ? (energies([item])[0].energy_kwh ?? null) : undefined}
+                  // Jusqu'au dernier relevé, comme son cycle en cours ; sinon les heures closes.
+                  energy={report.data ? (report.data.devices_now?.[item.key] ?? energies([item])[0].energy_kwh ?? null) : undefined}
                   onOpen={open}
                 />
               ))}
@@ -176,8 +178,11 @@ function Card({ device, row, idle, alert, energy, current, onOpen }: { device: H
   const { language, t } = useI18n();
   const house = useHouse();
   const state = row && row.start !== null ? row.state : "none";
+  const live = ownPower(useNow().now, device.key);
   const at = (hour: number | null) => clock((hour ?? 0) * 60, language);
-  const big = state === "none" ? null : state === "running" ? t("next.ends_big", { time: at(row?.end ?? null) }) : at(row?.start ?? null);
+  const big = state === "none" ? null : state === "waiting" ? at(row?.end ?? null) : state === "running" ? (row?.still != null ? t("starts.still", { power: power(live ?? row.still) }) : row?.end == null ? at(row?.start ?? null) : t("next.ends_big", { time: at(row.end) })) : at(row?.start ?? null);
+  // En marche ou en attente de confirmation : sa puissance du moment, si son capteur la donne.
+  const drawing = live !== null && row?.still == null && (state === "running" || state === "waiting") ? power(live) : null;
   const measured = energy === undefined ? null : energy === null ? t("next.no_measure_lower") : t("next.measured_today", { kwh: kwh(energy) });
   return (
     <Plain className="nx-card" aria-current={current} data-state={alert ? "alert" : state} onClick={() => onOpen(device.key)}>
@@ -191,7 +196,7 @@ function Card({ device, row, idle, alert, energy, current, onOpen }: { device: H
         ) : (
           <span className="nx-card-idle">{idle}</span>
         )}
-        {alert ? <small className="nx-to-check">{alert}</small> : <small>{measured ?? "\u00a0"}</small>}
+        {alert ? <small className="nx-to-check">{alert}</small> : <small>{[drawing, measured].filter(Boolean).join(" · ") || "\u00a0"}</small>}
       </span>
       {/* Rien de prévu ni de fait : pas de frise vide. */}
       {row && row.segs.length > 0 && <Day segs={row.segs} />}
@@ -223,13 +228,13 @@ const GLYPHS: Record<Source, GlyphName> = { sun: "sun", battery: "battery", grid
 
 /** Soleil, batterie ou réseau en une entrée, quel que soit le nombre d'installations. */
 function SourceEntry({ which, chosen }: { which: Source; chosen: string | null }) {
-  const { t } = useI18n();
-  const { view } = useShell();
+  const { language, t } = useI18n();
+  const { now } = useNow();
   const house = useHouse();
   const { go } = usePanel();
   const parts = partsOf(house, which);
   const many = parts.length > 1;
-  const { value, state } = wholeNow(which, view, t);
+  const { value, state } = wholeNow(which, now, language, t);
   return (
     <Plain
       className="nx-source"
@@ -300,7 +305,7 @@ function Followed({ devices, chosen, onOpen, marked }: { devices: DeviceEnergy[]
         </select>
       </div>
       <Total devices={shown} />
-      {shown.length === 0 ? <Message title={t("next.none_found", { text: search.trim() })} /> : <EnergyList devices={shown} note={t("next.devices_cost")} chosen={chosen} onOpen={onOpen} marked={marked} />}
+      {shown.length === 0 ? <Message title={t("next.none_found", { text: search.trim() })} /> : <EnergyList devices={shown} chosen={chosen} onOpen={onOpen} marked={marked} />}
     </div>
   );
 }

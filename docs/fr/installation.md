@@ -39,14 +39,27 @@ Dans **Paramètres › Applications › WattSlot › Configuration** :
 
 ### Mises à jour et sauvegardes
 
-- **Mises à jour** : Home Assistant propose **Mettre à jour** quand une nouvelle version est publiée, et fait d'abord une sauvegarde si vous laissez l'option cochée. **Réglages › État de l'application** indique aussi quand une nouvelle version existe.
+- **Mises à jour** : Home Assistant propose **Mettre à jour** quand une nouvelle version est publiée, et fait d'abord une sauvegarde si vous laissez l'option cochée. **Réglages › État** indique aussi quand une nouvelle version existe.
 - **Sauvegardes** : les sauvegardes de Home Assistant incluent WattSlot. L'application fige une copie cohérente de ses données pendant la sauvegarde, sans s'arrêter. Les relevés bruts en sont exclus (ils se reconstruisent depuis l'historique de Home Assistant après une restauration).
+
+### Revenir à la version précédente
+
+Le retour passe par la sauvegarde faite à la mise à jour. Home Assistant n'a pas de bouton pour installer une version plus ancienne.
+
+1. Ouvrez **Paramètres › Système › Sauvegardes** dans Home Assistant.
+2. Ouvrez la sauvegarde faite juste avant la mise à jour de WattSlot.
+3. Cochez **WattSlot** seulement, puis **Restaurer**.
+4. Démarrez WattSlot s'il est arrêté. La version est affichée dans **Réglages › État**.
+
+WattSlot revient tel qu'il était au moment de la sauvegarde. Ce qu'il a enregistré depuis est perdu, sauf ce que Home Assistant a encore : l'historique heure par heure est repris. Si seule l'ancienne **interface** vous manque, inutile de revenir en arrière : **Réglages › Affichage › Interface**.
 
 ### Désinstaller
 
-**Paramètres › Applications › WattSlot › Désinstaller** supprime l'application **et ses données**. Faites d'abord une sauvegarde si vous pensez revenir, ou exportez votre maison (**Ma maison › Avancé › Sauvegarder ou partager**).
+**Paramètres › Applications › WattSlot › Désinstaller** supprime l'application **et ses données**. Faites d'abord une sauvegarde si vous pensez revenir, ou exportez votre maison (**Réglages › Sauvegarde**).
 
 ## En mode autonome (Docker)
+
+Dans `HA_URL`, mettez l'adresse de votre Home Assistant **telle que vous l'ouvrez dans un navigateur**. Son nom et son port dépendent de votre installation : `homeassistant.local:8123` n'est qu'un exemple courant. Si votre navigateur n'affiche pas de port, n'en mettez pas.
 
 ```bash
 docker run -d --name wattslot --restart unless-stopped \
@@ -72,7 +85,7 @@ volumes:
 
 Ouvrez ensuite `http://<hôte>:8100` :
 
-- **Réglages › Connexion à Home Assistant** (conseillé) : saisissez l'adresse de votre Home Assistant, cliquez sur **Se connecter avec Home Assistant**, confirmez sur la page de votre Home Assistant ; vous revenez connecté.
+- **Réglages › Home Assistant** (conseillé) : saisissez l'adresse de votre Home Assistant, cliquez sur **Se connecter avec Home Assistant**, confirmez sur la page de votre Home Assistant ; vous revenez connecté.
 - Ou créez un **jeton d'accès longue durée** dans Home Assistant (Profil › Sécurité) et passez-le dans `HA_TOKEN`.
 
 **Sécurité** : en mode autonome, WattSlot n'a pas de connexion propre. Gardez le port 8100 sur votre réseau local ; ne l'ouvrez jamais sur Internet. Pour le protéger des pages web ouvertes dans la maison :
@@ -81,7 +94,22 @@ Ouvrez ensuite `http://<hôte>:8100` :
 - Une modification envoyée par un autre site est refusée.
 - La discussion avec les agents de Home Assistant depuis l'écran **Assistant** est désactivée : Assist peut commander vos appareils, n'importe qui sur votre réseau pourrait donc s'en servir. Définissez `WATTSLOT_HOME_ASSISTANT_CHAT=true` pour l'activer. Les modèles d'Open WebUI restent disponibles : ils n'utilisent que les outils de WattSlot.
 
-**Mettre à jour** : `docker compose pull && docker compose up -d` (ou téléchargez l'image et recréez le conteneur). Fixez une version (`ghcr.io/jmcruvellier/wattslot:1.0.0`) si vous préférez mettre à jour à la main.
+**Mettre à jour** : `docker compose pull && docker compose up -d` (ou téléchargez l'image et recréez le conteneur). Fixez une version (`ghcr.io/jmcruvellier/wattslot:1.1.0`) si vous préférez mettre à jour à la main.
+
+**Revenir à la version précédente** : avant la mise à jour, copiez les données, WattSlot arrêté :
+
+```bash
+docker stop wattslot
+docker run --rm -v wattslot-data:/data -v "$PWD":/backup --entrypoint tar \
+  ghcr.io/jmcruvellier/wattslot:latest czf /backup/wattslot-data.tar.gz -C /data .
+```
+
+Pour revenir, recréez le conteneur avec la version précédente (`ghcr.io/jmcruvellier/wattslot:1.0.4`) sur le même volume. La version 1.0.4 lit les données de la 1.1.0 : la mise à jour ne fait qu'ajouter des tables, que la 1.0.4 ignore et qui resservent si vous revenez à la 1.1.0. La copie sert en cas de souci. Pour l'utiliser, videz d'abord le volume, puis dépliez-y l'archive :
+
+```bash
+docker run --rm -v wattslot-data:/data -v "$PWD":/backup --entrypoint sh \
+  ghcr.io/jmcruvellier/wattslot:latest -c 'find /data -mindepth 1 -delete && tar xzf /backup/wattslot-data.tar.gz -C /data'
+```
 
 **Vérifier l'image** : les versions publiées après la 0.9.5 sont signées avec [Cosign](https://docs.sigstore.dev/), sans clé : la signature prouve que l'image a été publiée par le workflow de publication de WattSlot sur GitHub. Pour vérifier une version (ici `X.Y.Z`) :
 
@@ -110,7 +138,7 @@ L'application de Home Assistant reste en root, sous son profil AppArmor.
 
 | Variable | Rôle |
 |---|---|
-| `HA_URL` | L'adresse de votre Home Assistant, telle que vous l'ouvrez dans un navigateur |
+| `HA_URL` | L'adresse de votre Home Assistant, telle que vous l'ouvrez dans un navigateur, avec son port s'il y en a un |
 | `HA_TOKEN` | Jeton d'accès longue durée (facultatif avec la page de connexion) |
 | `HA_TOKEN_FILE` | Ou le chemin d'un fichier qui contient le jeton (secret Docker) |
 | `WATTSLOT_DATA_DIR` | Dossier des données, `/data` dans l'image |

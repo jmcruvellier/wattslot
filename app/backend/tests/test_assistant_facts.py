@@ -31,7 +31,7 @@ from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
 from wattslot.languages import LANGUAGES
 from wattslot.main import create_app
 from wattslot.planning.warning_texts import catalog as date_catalog
-from wattslot.tariff import Tariff, TariffKind
+from wattslot.tariff import ColorPrices, PriceBand, Tariff, TariffKind
 
 PARIS = ZoneInfo("Europe/Paris")
 ROLES = {
@@ -696,3 +696,129 @@ def test_two_appliances_of_a_kind_are_both_answered() -> None:
     assert said(CLOCK, text, twins, TODAY, "fr").devices == ("dryer", "dryer2")
     text = "Combien de cycles du sèche-linge bas hier ?"
     assert said(CLOCK, text, twins, TODAY, "fr").devices == ("dryer2",)
+
+
+def test_a_stopped_cycle_is_counted_neither_running_nor_done() -> None:
+    from types import SimpleNamespace as Fake
+
+    from wattslot.assistant import facts
+    from wattslot.views.timeline import Bar
+
+    def said(*bars: Bar) -> str | None:
+        row = Fake(device="Lave-linge", kind="cycle", actual=list(bars))
+        timeline = Fake(rows=[row], statuses=[])
+        view = Fake(timeline=timeline, confirmed_starts=[])
+        return facts._today_cycles(view, "Lave-linge", "fr")
+
+    done = Bar(start_hour=8, end_hour=9, energy_kwh=0.9)
+    running = Bar(start_hour=12, end_hour=12.2, energy_kwh=0.0, running=True)
+    waiting = Bar(start_hour=12, end_hour=13, energy_kwh=0.5, running=True, waiting=True)
+    first, second = said(done, running), said(done, waiting)
+    assert first is not None and "fin à confirmer" not in first
+    assert second is not None and second.endswith("arrêtés mais fin à confirmer 1")
+
+
+CONTRACT = {
+    "fr": [
+        "Quel est le prix du kWh ?",
+        "Quel est mon tarif d'électricité ?",
+        "Combien coûte le kWh en heures creuses ?",
+        "Quel sera le prix de l'électricité demain ?",
+    ],
+    "en": ["What is the price of a kWh?", "How much is the electricity price tomorrow?"],
+    "de": ["Wie hoch ist der Strompreis?", "Was kostet eine kWh?"],
+    "es": ["¿Cuál es el precio del kWh?", "¿Cuál es mi tarifa?"],
+    "it": ["Qual è il prezzo del kWh?", "Qual è il prezzo dell'elettricità?"],
+    "nl": ["Wat is de stroomprijs?", "Wat is de prijs per kWh?"],
+}
+BATTERY_NOW = {
+    "fr": "Où en est la batterie en ce moment ?",
+    "en": "How is the battery doing right now?",
+    "de": "Wie voll ist die Batterie jetzt?",
+    "es": "¿Cómo está la batería ahora?",
+    "it": "Com'è la batteria adesso?",
+    "nl": "Hoe vol is de batterij nu?",
+}
+
+
+OFF_PEAK = Tariff(
+    kind=TariffKind.TIME_OF_USE,
+    base_eur_kwh=0.27,
+    bands=[
+        PriceBand(start_hour=0, end_hour=6, eur_kwh=0.21),
+        PriceBand(start_hour=22, end_hour=24, eur_kwh=0.21),
+    ],
+)
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_the_battery_level_is_left_to_the_tools(state: Any, lang: Any) -> None:
+    """Les flux du moment ne disent pas le niveau de la batterie (28/12)."""
+    text = BATTERY_NOW[lang]
+    assert said(CLOCK, text, DEVICES, TODAY, lang).aside
+    assert asyncio.run(facts(state, text, [], None, lang)) is None
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_the_price_of_a_kwh_needs_no_model(
+    state: Any, lang: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Le modèle disait le coût du mois, ou inventait un prix sans appeler d'outil (28/12)."""
+    monkeypatch.setattr("wattslot.configuration.tariff_of", lambda _: OFF_PEAK)
+    for text in CONTRACT[lang]:
+        found = asyncio.run(facts(state, text, [], None, lang))
+        assert found is not None and found.answer is not None, text
+        figures = found.answer.replace(",", ".")
+        assert "0.210" in figures and "0.270" in figures, text
+        assert "22:00-00:00" in figures and "06:00-22:00" in figures, text
+
+
+@pytest.mark.parametrize("agent", PROVIDERS)
+def test_the_price_of_a_kwh_is_the_same_for_any_provider(agent: str, ask: Any) -> None:
+    text = ask(agent, "Quel est le prix du kWh ?", [])
+    assert "**Prix du kWh, aujourd'hui**" in text and "0,200\u00a0€/kWh" in text
+
+
+def test_a_price_follows_its_day_and_leaves_the_rest(
+    state: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("wattslot.configuration.tariff_of", lambda _: OFF_PEAK)
+    line = HistoryLine(role="user", content="Quel est le prix du kWh ?")
+
+    def found(text: str, *before: HistoryLine) -> Any:
+        return asyncio.run(facts(state, text, before, None, "fr"))
+
+    assert "demain" in found("Quel sera le prix du kWh demain ?").answer
+    assert "Prix du kWh, demain" in found("Et demain ?", line).answer
+    assert "heures creuses" in found("Et en heures creuses ?", line).answer.lower()
+    # Un avis : au modèle, avec les vrais prix.
+    opinion = found("Mon tarif d'électricité est-il avantageux ?")
+    assert opinion.answer is None and "0,210" in opinion.text
+    # Un prix passé n'est pas connu ici ; une cause n'est pas un prix.
+    assert found("Quel était le prix du kWh le mois dernier ?") is None
+    assert found("Pourquoi le prix du kWh change la nuit ?") is None
+
+
+def test_a_color_not_announced_is_said_by_the_model(
+    state: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tempo = Tariff(
+        kind=TariffKind.DAY_COLOR,
+        base_eur_kwh=0.2,
+        colors=[ColorPrices(color="Bleu", base_eur_kwh=0.16)],
+    )
+    monkeypatch.setattr("wattslot.configuration.tariff_of", lambda _: tempo)
+    found = asyncio.run(facts(state, "Quel sera le prix du kWh demain ?", [], None, "fr"))
+    assert found is not None and found.answer is None and "not announced" in found.text
+
+
+def test_a_cost_or_an_energy_keeps_its_figures(state: Any) -> None:
+    for text in (
+        "Combien de kWh ai-je consommé ce mois-ci ?",
+        "Combien m'a coûté l'électricité ce mois-ci ?",
+        "Quel est le coût de ce mois-ci ?",
+    ):
+        assert asyncio.run(facts(state, text, [], None, "fr")) is not None, text
+    # « Et le mois dernier ? » après le tarif ne reprend pas une énergie jamais demandée.
+    line = HistoryLine(role="user", content="Quel est le prix du kWh ?")
+    assert asked(CLOCK, "Et le mois dernier ?", [line], None, DEVICES, TODAY, "fr") is None

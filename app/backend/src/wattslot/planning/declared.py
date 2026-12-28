@@ -20,16 +20,22 @@ bien séparés tant que leurs demandes étaient ouvertes, redevenaient une seule
 « Fait », et le second était dit « pas lancé » (constaté le 28/11/2026). ``load`` ne rend que
 les déclarations en vigueur, ``moments`` tous les instants de la journée. Une demande annulée
 efface la sienne.
+
+Une confirmation porte la demande que l'écran montrait (``Declared.request``), pas seulement le
+nom du cycle : la répéter ne change rien, et une demande sortie du plan est refusée (409) au lieu
+de valoir pour ce qui a pris sa place (double clic du 28/12/2026 : lave-linge puis sèche-linge).
+La retirer ne touche ni à la demande, ni à son départ prévu, ni à son rappel.
 """
 
 import sqlite3
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from wattslot.planning.choices import request_of
+from wattslot.planning.reference import ident
 from wattslot.planning.store import PlanStore
 from wattslot.published_sensors import republish
 
@@ -40,6 +46,31 @@ def load(database: sqlite3.Connection, day: date) -> set[str]:
         "SELECT device FROM declared_launches WHERE day = ? AND closed = 0", (day.isoformat(),)
     )
     return {str(row[0]) for row in rows}
+
+
+class Launch(BaseModel):
+    """Déclaration en vigueur : le cycle, sa demande et l'instant du clic."""
+
+    device: str
+    request: str | None = None
+    at: datetime
+
+
+def launches(database: sqlite3.Connection, day: date) -> list[Launch]:
+    """Déclarations de ``day`` dont la demande n'est pas close, dans l'ordre des clics."""
+    rows = database.execute(
+        "SELECT device, request, created_at FROM declared_launches "
+        "WHERE day = ? AND closed = 0 ORDER BY created_at, device",
+        (day.isoformat(),),
+    )
+    return [
+        Launch(
+            device=str(device),
+            request=str(request) if request is not None else None,
+            at=datetime.fromisoformat(str(at)),
+        )
+        for device, request, at in rows
+    ]
 
 
 def moments(database: sqlite3.Connection, day: date) -> dict[str, datetime]:
@@ -104,13 +135,16 @@ def forget_closed(database: sqlite3.Connection, day: date, open_requests: Collec
     return len(closed)
 
 
-def withdraw(database: sqlite3.Connection, day: date, device: str) -> bool:
+def withdraw(
+    database: sqlite3.Connection, day: date, device: str, request: str | None = None
+) -> bool:
     """Retour en arrière : l'appareil est de nouveau à lancer ; False s'il n'était pas déclaré
-    (ou si sa demande est close)."""
+    (ou si sa demande est close). ``request`` : seulement si la déclaration est la sienne."""
     with database:
         cursor = database.execute(
-            "DELETE FROM declared_launches WHERE day = ? AND device = ? AND closed = 0",
-            (day.isoformat(), device),
+            "DELETE FROM declared_launches WHERE day = ? AND device = ? AND closed = 0 "
+            "AND (? IS NULL OR request = ?)",
+            (day.isoformat(), device, request, request),
         )
     return cursor.rowcount > 0
 
@@ -121,7 +155,18 @@ router = APIRouter()
 
 
 class Declared(BaseModel):
-    device: str  # nom de l'appareil dans le plan du jour
+    device: str  # identité du cycle dans le plan du jour (« Sèche-linge #2 »)
+    # Uid de la demande que l'écran montrait ; aucun : client d'avant la 1.1.0, le nom seul.
+    request: str | None = None
+
+
+def cycle_of(planning: Iterable[Mapping[str, object]], request: str) -> str | None:
+    """Identité du cycle qui porte la demande ``request`` dans un plan gardé."""
+    for item in planning:
+        name, rank = item.get("equipement"), item.get("rang")
+        if item.get("demande") == request and isinstance(name, str):
+            return ident(name, rank if isinstance(rank, int) else None)
+    return None
 
 
 def _today(request: Request) -> date:
@@ -132,27 +177,42 @@ def _today(request: Request) -> date:
 def list_declared(request: Request) -> list[Declared]:
     """Appareils déclarés lancés aujourd'hui."""
     return [
-        Declared(device=device)
-        for device in sorted(load(request.app.state.database, _today(request)))
+        Declared(device=launch.device, request=launch.request)
+        for launch in launches(request.app.state.database, _today(request))
     ]
 
 
 @router.post("/api/planning/launched", status_code=201)
-def add_declared(request: Request, body: Declared, background: BackgroundTasks) -> Declared:
+def add_declared(
+    request: Request, response: Response, body: Declared, background: BackgroundTasks
+) -> Launch:
     """« C'est lancé » : l'appareil n'est plus proposé aujourd'hui par « Prochaine action » ; les
-    capteurs du plan publiés dans HA le suivent aussitôt."""
+    capteurs du plan publiés dans HA le suivent aussitôt. Répétée, la confirmation garde son
+    premier instant (200) ; 409 si la demande n'est plus dans le plan du jour."""
     database, today = request.app.state.database, _today(request)
     stored = PlanStore(database).load("today")
     planning = stored.content.get("planning", []) if stored and stored.day == today else []
-    declare(database, today, body.device, datetime.now(UTC), request_of(planning, body.device))
+    if body.request is None:
+        device, uid = body.device, request_of(planning, body.device)
+    else:
+        found = cycle_of(planning, body.request)
+        if found is None:
+            raise HTTPException(status_code=409, detail="request_not_planned")
+        device, uid = found, body.request
+    if any(said.device == device and said.request == uid for said in launches(database, today)):
+        response.status_code = 200
+    declare(database, today, device, datetime.now(UTC), uid)
     republish(request, background)
-    return body
+    return next(said for said in launches(database, today) if said.device == device)
 
 
 @router.delete("/api/planning/launched/{device}", status_code=204)
-def remove_declared(request: Request, device: str, background: BackgroundTasks) -> Response:
-    """Retour en arrière après un « C'est lancé » ; 404 si l'appareil n'était pas déclaré."""
-    if not withdraw(request.app.state.database, _today(request), device):
+def remove_declared(
+    request: Request, device: str, background: BackgroundTasks, uid: str | None = None
+) -> Response:
+    """Retour en arrière après un « C'est lancé » ; 404 si l'appareil n'était pas déclaré, ou
+    l'était pour une autre demande que ``uid``. Seule la confirmation est retirée."""
+    if not withdraw(request.app.state.database, _today(request), device, uid):
         raise HTTPException(status_code=404, detail="not_declared")
     republish(request, background)
     return Response(status_code=204, background=background)

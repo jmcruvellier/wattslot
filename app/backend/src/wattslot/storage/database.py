@@ -319,6 +319,28 @@ MIGRATIONS: tuple[str, ...] = (
         hours TEXT NOT NULL
     )
     """,
+    # 37 : fin d'un cycle confirmée à la main (« Fait »), gardée pour la journée
+    # (``planning/ended.py``) ; ``device`` : nom de l'équipement (28/12/2026).
+    """
+    CREATE TABLE confirmed_ends (
+        request TEXT PRIMARY KEY,
+        day TEXT NOT NULL,
+        device TEXT NOT NULL,
+        ended_at TEXT NOT NULL
+    )
+    """,
+    # 38 : énergie horaire des jours établis, un mois par compteur (``energy_hours.py``). Copie du
+    # graphe, refaite au besoin : la première année ouverte après un démarrage relisait des
+    # centaines de milliers d'agrégats (15 s et plus, 28/12/2026).
+    """
+    CREATE TABLE energy_months (
+        entity_id TEXT NOT NULL,
+        month TEXT NOT NULL,
+        mark TEXT NOT NULL,
+        hours BLOB NOT NULL,
+        PRIMARY KEY (entity_id, month)
+    ) WITHOUT ROWID
+    """,
 )
 
 

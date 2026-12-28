@@ -2,7 +2,7 @@
 
 *[English version](../battery.md) · [Guide d'utilisation](README.md)*
 
-WattSlot ne pilote pas votre batterie : il simule son comportement (elle charge tout surplus et se décharge sur tout déficit, comme la plupart des batteries domestiques en autoconsommation) pour placer vos appareils là où ils sont le plus utiles. Plusieurs batteries sont vues comme une seule, chacune pouvant avoir ses propres réglages (voir [Plusieurs batteries](#plusieurs-batteries)). Les réglages sont dans **Ma maison › L'essentiel › Batterie**.
+WattSlot ne pilote pas votre batterie : il simule son comportement (elle charge tout surplus et se décharge sur tout déficit, comme la plupart des batteries domestiques en autoconsommation) pour placer vos appareils là où ils sont le plus utiles. Plusieurs batteries sont vues comme une seule, chacune pouvant avoir ses propres réglages (voir [Plusieurs batteries](#plusieurs-batteries)). Les réglages sont dans **Réglages › Batteries**.
 
 ## Réglages
 
@@ -16,7 +16,7 @@ WattSlot ne pilote pas votre batterie : il simule son comportement (elle charge 
 | **Proposer une charge depuis le réseau quand le soleil ne suffit pas** | non | Seulement si votre batterie peut se charger depuis le réseau : voir plus bas |
 | **Puissance de la charge depuis le réseau**, une fois la case ci-dessus cochée | vide : la puissance de charge maximale | La puissance avec laquelle la charge réseau est calculée ; plus basse, la charge dure plus longtemps. Jamais au-delà de la puissance de charge maximale |
 
-La capacité vient de Home Assistant quand un capteur la donne, sinon de sa fiche dans **Ma maison › Appareils** (**Capteurs, nom et type**).
+La capacité vient de Home Assistant quand un capteur la donne, sinon de sa fiche dans **Appareils** (**Capteurs, nom et type**).
 
 ### Quand la charge complète est hors de portée
 
@@ -26,10 +26,10 @@ Le plan ne peut pas toujours atteindre 100 % avant l'échéance de la charge com
 - **une charge depuis le réseau**, aux heures les moins chères de la nuit, avant l'ouverture de la plage active, quand **Proposer une charge depuis le réseau quand le soleil ne suffit pas** est coché. WattSlot cherche la plus petite charge qui suffit ; la plage active de la batterie ne doit pas commencer à minuit ;
 - **attendre**, avec la charge réseau : le premier jour après l'échéance qui l'atteint sans rien changer, s'il y en a un dans la semaine.
 
-- **Planning › Semaine** commence par un avis : une option en une phrase, par exemple « Charge complète due jeudi 17. Pour l'atteindre mardi 15 : pas de décharge de 6h à 13h ce jour-là (environ 0,40 € de plus). À régler dans l'application de la batterie. », ou plusieurs au choix, chacune avec son jour et son coût. Le coût est l'écart avec le plan de ce jour : « sans surcoût », ou une économie quand la charge de nuit coûte moins que les heures pleines qu'elle évite. Sur la ligne de chacun de ces jours, la colonne de la batterie donne ses niveaux avec l'option (matin, plus haut, soir), avec dessous ses niveaux telle qu'elle est réglée, et l'option elle-même sous les appareils.
-- Dans la vue de ce jour, la tuile **Batterie à minuit** rappelle l'option et son coût, et le **planning des équipements** la montre sur la ligne de la batterie, en hachuré : une charge réseau remplace les décharges prévues, une plage sans décharge les remplace sur ses heures. Son infobulle donne le coût et l'heure où la batterie serait pleine. Sous **Planning**, **La journée** donne l'option à son heure, puis l'heure où la batterie serait pleine.
-- **Aujourd'hui** affiche, la veille, une carte **Charge complète** avec l'option de demain la moins chère : une charge réseau se fait pendant la nuit. Passé minuit, la carte garde l'option de la nuit jusqu'à sa fin ; une charge réseau prévue la nuit suivante s'affiche alors **La nuit prochaine**. **Voir les options** ouvre **Planning › Semaine**. Sans script de batterie, **Confirmer** sur la carte dit à WattSlot que vous réglez l'option dans l'application de la batterie : un nouveau calcul la compte aussitôt (la batterie part plus haut après une charge réseau), le planning, **La journée** et la semaine la montrent confirmée, et elle n'est plus proposée. **Annuler** revient en arrière.
-- **Planning**, le jour d'une option, affiche une carte **Charge complète** au-dessus de **Mes demandes** : sa plage, son énergie, son coût et l'heure où la batterie serait pleine, marquée *proposée*. **Confirmer** la fait compter (avec un script de batterie, la programme) : un nouveau calcul suit, et les courbes, le réseau, les indicateurs et **La journée** de ce jour en tiennent compte, avec le niveau de la batterie à la fin d'une charge réseau ; les jours suivants partent de la batterie qu'elle laisse. La carte dit alors *confirmée* (*programmée* avec un script), et **Annuler** revient en arrière. Une seule option est confirmée à la fois. **Ignorer** écarte une option dont vous ne voulez pas ce jour-là : elle n'est plus montrée, ni notifiée, ni programmée en mode automatique ; les autres options restent, et elle peut revenir un autre jour si la charge complète est toujours due.
+- **Planning › Semaine** commence par un avis : une option en une phrase, par exemple « Charge complète due jeudi 17. Pour l'atteindre mardi 15 : pas de décharge de 6h à 13h ce jour-là (environ 0,40 € de plus). À régler dans l'application de la batterie. », ou plusieurs au choix, chacune avec son jour et son coût. Le coût est l'écart avec le plan de ce jour : « sans surcoût », ou une économie quand la charge de nuit coûte moins que les heures pleines qu'elle évite.
+- Dans **Planning › Maintenant** et **Journée**, le jour d'une option et la veille, une ligne **Charge complète** ouvre sa carte : sa plage, son énergie, son coût et l'heure où la batterie serait pleine, marquée *proposée*. **Confirmer** dit à WattSlot que vous réglez l'option dans l'application de la batterie (avec un script de batterie, la programme) : un nouveau calcul suit, et les courbes, le réseau et le coût de ce jour en tiennent compte ; les jours suivants partent de la batterie qu'elle laisse. La carte dit alors *confirmée* (*programmée* avec un script), et **Annuler** revient en arrière. Une seule option est confirmée à la fois.
+- Une charge réseau se fait pendant la nuit : elle est montrée la veille, puis après minuit jusqu'à sa fin.
+- **Ignorer** écarte une option dont vous ne voulez pas ce jour-là : elle n'est plus montrée, ni notifiée, ni programmée en mode automatique ; les autres options restent, et elle peut revenir un autre jour si la charge complète est toujours due.
 - Quand aucune option ne suffit, l'avis dit que la charge complète n'est pas possible d'ici là.
 - La [notification](notifications.md) **Charge complète de la batterie** (désactivée par défaut) envoie l'option à régler la veille, à partir de 18h.
 
@@ -37,7 +37,7 @@ La recherche part d'aujourd'hui, avec seulement ce qui n'a pas commencé à l'he
 
 ### Appliquer une option par un script (expérimental)
 
-WattSlot ne parle pas directement à votre batterie : chaque intégration a ses propres entités. Sous **Ma maison › Batterie › Avancé**, **Appliquer les options par le script** prend un script de Home Assistant qui règle votre batterie. La carte **Charge complète** d'**Aujourd'hui** propose alors **Programmer** : WattSlot lance le script au début de l'option, puis à sa fin.
+WattSlot ne parle pas directement à votre batterie : chaque intégration a ses propres entités. Sous **Réglages › Batteries › Avancé**, **Appliquer les options par le script** prend un script de Home Assistant qui règle votre batterie. La carte **Charge complète** propose alors **Programmer** : WattSlot lance le script au début de l'option, puis à sa fin.
 
 | Variable | Au début | À la fin |
 |---|---|---|
@@ -100,7 +100,7 @@ Dans une maison en **triphasé** (voir [Votre maison et ses règles](your-home.m
 
 Les batteries d'une même phase sont vues comme une seule, avec leur propre contenu ; celles qui compensent le total passent après elles. Sinon, toutes les batteries sont calculées sur le total de la maison, comme avant.
 
-Quand l'une de ces conditions n'est pas remplie, WattSlot le dit au lieu de retomber sans rien dire sur le total : la carte **Par phase** de **Planning** indique ce qui manque (un capteur de soutirage pour une phase, la phase d'une batterie ou d'une installation solaire, ou simplement quelques jours d'historique de plus pour les capteurs par phase), et la même raison figure dans **Réglages › État de l'application**. Une batterie dont le niveau de charge est illisible dans Home Assistant est écartée du calcul ; elle y est signalée aussi.
+Quand l'une de ces conditions n'est pas remplie, WattSlot le dit au lieu de retomber sans rien dire sur le total : la carte **Par phase** indique ce qui manque (un capteur de soutirage pour une phase, la phase d'une batterie ou d'une installation solaire, ou simplement quelques jours d'historique de plus pour les capteurs par phase), et la même raison figure dans **Réglages › État**. Une batterie dont le niveau de charge est illisible dans Home Assistant est écartée du calcul ; elle y est signalée aussi.
 
 Le **Planning des équipements** a alors une ligne par phase (« Batterie phase 2 », « Batterie phase 3 »), chacune avec ses propres charges et décharges, prévues et mesurées, et une ligne « Batterie (total) » pour les batteries qui compensent le total. La courbe **Batterie (SoC)** montre toutes vos batteries ensemble ; dessous, une courbe plus petite montre chaque phase (prévu et mesuré), puis chaque batterie d'une phase qui en a plusieurs (mesuré seulement). Au-delà d'aujourd'hui, le plan ne connaît que leur contenu total et le répartit entre elles selon leur capacité.
 
@@ -108,8 +108,8 @@ Le **Planning des équipements** a alors une ligne par phase (« Batterie phase 
 
 ## Ce que vous voyez
 
-- **Aujourd'hui** : la charge maintenant, son point le plus haut et son niveau à minuit. Avec plusieurs batteries, la charge de la maison est leur moyenne, pondérée par la capacité, et chaque batterie est listée dessous avec sa propre charge, son contenu et ce qu'elle fait en ce moment. Le pourcentage est le dernier relevé ; les puissances sont des moyennes sur le dernier quart d'heure.
-- **Planning** : une carte **Batteries** liste chaque batterie de la même façon quand il y en a plusieurs ; la charge prévue (en pointillés) face à la charge mesurée, la ligne du plancher, et la charge et la décharge de la batterie dans le Planning des équipements.
+- **Planning › Maintenant** : la charge maintenant et ce que fait la batterie. Touchez-la pour son point le plus haut et son niveau à minuit et, avec plusieurs batteries, chacune avec sa propre charge ; la charge de la maison est leur moyenne, pondérée par la capacité. Le pourcentage est le dernier relevé ; les puissances sont des moyennes sur le dernier quart d'heure.
+- **Planning › Journée** et **Bilan** : la charge mesurée (trait plein) et la charge prévue (pointillé), avec l'énergie chargée et déchargée sur la ligne de la batterie.
 - **Batterie pleine avant midi** ([notification](notifications.md)) : le surplus suivant partirait sur le réseau, bon moment pour lancer un appareil.
 
 ## Bon à savoir

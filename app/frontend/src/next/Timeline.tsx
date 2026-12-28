@@ -16,6 +16,8 @@ import { dayLines, hourReading, labelSides, offPeak, segLabel, type DayRow, type
 import { useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
 import { useSize, type Line } from "./plotMath";
+import { useSeries, type Series } from "./series";
+import { SeriesKey } from "./SeriesKey";
 import { Plain } from "./ui";
 
 const pct = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`;
@@ -30,10 +32,10 @@ function Weather({ weather, dashes, step, end }: { weather: DayWeather | null | 
     <div className="nx-weather" data-sky={full ? "full" : dashes ? "none" : undefined}>
       {[...HOURS, 24].filter((h) => h % step === 0).map((hour) => {
         const item = weatherAt(weather, hour);
-        const icon = item?.condition ? skyIcon(item.condition) : null;
+        const icon = item?.condition ? skyIcon(item.condition, item.night) : null;
         // Une heure passée sans relevé garde la dernière prévision reçue : elle se dit.
         const old = item !== null && item.past && item.source === "forecast";
-        const title = item ? [capitalized(skyLabel(t, item.condition)), old && t("next.weather_forecast")].filter(Boolean).join(", ") : t("next.no_weather");
+        const title = item ? [capitalized(skyLabel(t, item.condition, item.night)), old && t("next.weather_forecast")].filter(Boolean).join(", ") : t("next.no_weather");
         return (
           <span key={hour} style={{ left: pct(hour) }} data-edge={hour === 24 && end ? "end" : undefined} data-empty={hour === 24 && !item} data-old={old || undefined} title={title}>
             {full && (icon ? <Glyph name={icon === "today" ? "sun" : icon} size={20} /> : <i />)}
@@ -65,9 +67,10 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
   const level = lines.some((line) => line.right);
   const { text, before, after, step } = useScale(size.width, level);
   const pick = useHourPick(report);
+  const series = useSeries();
   return (
     <div ref={measure} className="nx-curves" style={{ "--before": `${before}px`, "--after": `${after}px` } as CSSProperties}>
-      <Legend lines={lines} hint={pick.onPick !== undefined} />
+      <Legend lines={lines} series={series} />
       <div ref={text} className="nx-timeline-head">
         <Weather weather={report.weather} dashes={report.when !== "past"} step={step} end={!level} />
       </div>
@@ -76,6 +79,7 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
         unit="kW"
         domain={[0, 24]}
         lines={lines}
+        hidden={series.hidden}
         shades={offPeak(report.hours)}
         shadeLabel={t("next.off_peak_short")}
         now={now}
@@ -85,37 +89,39 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
         stops={HOURS.map((hour) => hour + 0.5)}
         read={(x) => hourReading(report, x, lines, language, t)}
         {...pick}
+        pickHint={t("next.hour_hint")}
       />
     </div>
   );
 }
 
-export function Legend({ lines, hint = false, note }: { lines: Line[]; hint?: boolean; note?: string | false }) {
+export function Legend({ lines, series, note }: { lines: Line[]; series: Series; note?: string | false }) {
   const { t } = useI18n();
   const planned = lines.some((line) => line.points.some((point) => !point.measured && point.y !== null));
   const measured = lines.some((line) => line.points.some((point) => point.measured && point.y !== null));
+  // Un trait qu'aucune courbe visible ne porte : expliqué, mais estompé.
+  const off = (kind: boolean) => !lines.some((line) => !series.hidden.has(line.key) && line.points.some((point) => point.measured === kind && point.y !== null)) || undefined;
   return (
     <div className="nx-legend">
       {lines.map((line) => (
-        <span key={line.key} style={{ color: line.color }}>
+        <SeriesKey key={line.key} id={line.key} name={line.label} series={series} alone={lines.length === 1} style={{ color: line.color }}>
           <i />
           <em>{line.label}</em>
-        </span>
+        </SeriesKey>
       ))}
       {measured && (
-        <span className="nx-legend-state">
+        <span className="nx-legend-state" data-off={off(true)}>
           <i />
           <em>{t("next.measured")}</em>
         </span>
       )}
       {planned && (
-        <span className="nx-legend-state" data-dashed>
+        <span className="nx-legend-state" data-dashed data-off={off(false)}>
           <i />
           <em>{t("next.planned")}</em>
         </span>
       )}
       {note && <small className="nx-legend-note">{note}</small>}
-      {hint && <small>{t("next.hour_hint")}</small>}
     </div>
   );
 }
@@ -141,13 +147,14 @@ export default function Timeline({
   // Les graduations ont leur place de chaque côté : temps, courbes et blocs gardent la même échelle.
   const { font, text, before, after, track, step } = useScale(size.width, level);
   const pick = useHourPick(report);
+  const series = useSeries();
   const shades = offPeak(report?.hours ?? []);
   const style = { "--before": `${before}px`, "--after": `${after}px`, "--count": rows.length } as CSSProperties;
   // Proposée, la charge complète n'est pas dans les courbes : cela se dit à côté d'elles.
   const without = level && rows.some((row) => row.charge && row.segs.some((item) => item.state === "proposed"));
   return (
     <div ref={measure} className="nx-timeline" style={style}>
-      <Legend lines={lines} hint={pick.onPick !== undefined} note={without && t("next.charge.curves_without")} />
+      <Legend lines={lines} series={series} note={without && t("next.charge.curves_without")} />
       <div className="nx-timeline-head">
         <Weather weather={report?.weather} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} />
       </div>
@@ -168,6 +175,7 @@ export default function Timeline({
             unit="kW"
             domain={[0, 24]}
             lines={lines}
+            hidden={series.hidden}
             shades={shades}
             shadeLabel={t("next.off_peak_short")}
             now={now}
@@ -178,6 +186,7 @@ export default function Timeline({
             read={(x) => hourReading(report, x, lines, language, t)}
             overlay
             {...pick}
+        pickHint={t("next.hour_hint")}
           />
         </div>
         <ul className="nx-rows">
@@ -196,12 +205,12 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
   const file = () =>
     row.charge ? open({ kind: "charge", day }) : row.key ? go({ view: "devices", device: row.key, tab: null }) : open({ kind: "energy", which: "battery" });
   const act = (item: Seg) => {
-    if (row.type === "cycle" && item.cycle && (item.state === "planned" || item.state === "missed") && !item.carried) {
+    if (row.type === "cycle" && item.cycle && (item.state === "planned" || item.state === "confirmed" || item.state === "missed") && !item.carried) {
       open({ kind: "start", cycle: item.cycle, day });
     } else if (row.type === "cycle" || row.charge) file();
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };
-  const sides = labelSides(row.segs, width, t, char);
+  const sides = labelSides(row.segs, width, t, char, now);
   // Un bloc trop court pour son énergie la donne au survol, au clavier et au toucher.
   const [read, setRead] = useState<number | null>(null);
   const shown = read === null ? undefined : row.segs[read];
@@ -238,7 +247,11 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
               {item.state === "running" && now !== null && (
                 <i style={{ width: `${Math.max(0, Math.min(1, (now - item.start) / (item.end - item.start))) * 100}%` }} />
               )}
-              {sides[index] && <span data-side={sides[index]}>{label}</span>}
+              {sides[index] && (
+                <span data-side={sides[index]}>
+                  <em>{label}</em>
+                </span>
+              )}
             </Plain>
           );
         })}

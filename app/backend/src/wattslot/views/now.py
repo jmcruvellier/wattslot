@@ -11,7 +11,7 @@ La prochaine action est le prochain appareil à cycle encore à venir dans le pl
 son explication (« Pourquoi ce plan »).
 """
 
-from collections.abc import Mapping, Set
+from collections.abc import Mapping, Sequence, Set
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -22,6 +22,8 @@ from wattslot.aggregation import PERIODS, QUARTER
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import Phase
 from wattslot.languages import Language
+from wattslot.planning.declared import Launch
+from wattslot.planning.live import heard_until
 from wattslot.planning.plan import Explanation
 from wattslot.views.display import Context
 from wattslot.views.timeline import DeviceStatus, Timeline
@@ -29,6 +31,7 @@ from wattslot.views.timeline import DeviceStatus, Timeline
 QUARTER_LENGTH = PERIODS[QUARTER]
 # Au-delà, le dernier quart d'heure clos ne dit plus le moment (agrégation arrêtée, HA coupé).
 STALE_AFTER = timedelta(minutes=30)
+STILL_W = 30.0  # mouvement en dessous : l'écran dit « au repos »
 NIGHT_W = 50.0  # production en dessous : la nuit, ou presque
 
 FLOWS = {
@@ -84,6 +87,9 @@ class Now(BaseModel):
 
     since: datetime | None = None  # début du quart d'heure
     until: datetime | None = None  # fin du quart d'heure
+    # Puissances absentes parce que trop anciennes : dernier relevé reçu. Une puissance absente
+    # n'est jamais zéro ; une puissance mesurée à zéro vaut 0.
+    last_at: datetime | None = None
     production_w: float | None = None
     consumption_w: float | None = None  # bilan de la maison
     battery_w: float | None = None  # positive en charge, négative en décharge
@@ -107,6 +113,8 @@ class OtherStart(BaseModel):
 
 class NextAction(BaseModel):
     device: str
+    # Uid de sa demande : « C'est lancé » la renvoie, et ne vaut que pour elle.
+    request: str | None = None
     start_min: int  # minutes depuis minuit, heure locale
     end_min: int
     explanation: str | None = None
@@ -222,18 +230,34 @@ def measure_now(
     if aggregator is None:
         return found
     until = aggregator.status().complete_until.get(QUARTER)
-    if until is None or moment - until > STALE_AFTER:
+    if until is None:
         return found
     since = until - QUARTER_LENGTH
+    # Un compteur qui ne bouge pas vaut 0 ; toute la maison muette pendant le quart d'heure, c'est
+    # une coupure : ses zéros n'ont pas été mesurés.
+    heard = heard_until(state, moment)
+    if moment - until > STALE_AFTER or (heard is not None and heard < since):
+        return found.model_copy(update={"last_at": min(until, heard) if heard else until})
     flows: dict[str, float] = {}
     exchanged: dict[str, float] = {}  # batterie (clé) → puissance, positive en charge
+    # Compteurs sans valeur pour ce quart d'heure, de la maison et de chaque batterie.
+    missing: set[str] = set()
+    unread: dict[str, bool] = {}
     solar = not devices or any(device.kind is DeviceKind.SOLAR for device in devices)
     for device in devices:
         for sensor in home_model.counted_sensors(device):
             key = FLOWS.get(sensor.role)
             if key is None:
                 continue
-            for aggregate in aggregator.read(sensor.entity_id, QUARTER, since, until):
+            read = [
+                aggregate
+                for aggregate in aggregator.read(sensor.entity_id, QUARTER, since, until)
+                if aggregate.energy_kwh is not None
+            ]
+            if not read:
+                missing.add(key)
+                unread[device.key] = True
+            for aggregate in read:
                 if aggregate.energy_kwh is not None:
                     # kWh sur 15 minutes → puissance moyenne en watts.
                     watts = aggregate.energy_kwh * 1000 * (timedelta(hours=1) / QUARTER_LENGTH)
@@ -241,8 +265,12 @@ def measure_now(
                     if key in ("charge_w", "discharge_w"):
                         signed = watts if key == "charge_w" else -watts
                         exchanged[device.key] = exchanged.get(device.key, 0.0) + signed
-    if "production_w" not in flows and "import_w" not in flows:
+    if not flows:
         return found
+    battery = _net(flows, "charge_w", "discharge_w", missing, STILL_W)
+    grid = _net(flows, "import_w", "export_w", missing, STILL_W)
+    # Le bilan de la maison demande chacune de ses mesures : une absente, comptée pour zéro,
+    # donnerait une consommation fausse.
     flows["consumption_w"] = max(
         0.0,
         flows.get("production_w", 0.0)
@@ -251,31 +279,44 @@ def measure_now(
         + flows.get("discharge_w", 0.0)
         - flows.get("charge_w", 0.0),
     )
-    has_battery = "charge_w" in flows or "discharge_w" in flows
-    has_grid = "import_w" in flows or "export_w" in flows
+    has_battery = any(device.kind is DeviceKind.BATTERY for device in devices)
+    complete = (
+        "import_w" in flows
+        and grid is not None
+        and "production_w" not in missing
+        and (battery is not None or not has_battery)
+    )
+    if not complete:
+        del flows["consumption_w"]
     return found.model_copy(
         update={
             "since": since,
             "until": until,
             "production_w": round(flows["production_w"]) if "production_w" in flows else None,
-            "consumption_w": round(flows["consumption_w"]),
-            "battery_w": (
-                round(flows.get("charge_w", 0.0) - flows.get("discharge_w", 0.0))
-                if has_battery
-                else None
-            ),
-            "grid_w": (
-                round(flows.get("import_w", 0.0) - flows.get("export_w", 0.0)) if has_grid else None
-            ),
+            "consumption_w": round(flows["consumption_w"]) if complete else None,
+            "battery_w": battery,
+            "grid_w": grid,
             "sentence": sentence(flows, found.off_peak, lang, solar),
             "batteries": [
                 battery.model_copy(update={"power_w": round(exchanged[battery.key])})
                 if battery.key in exchanged
+                and (battery.key not in unread or abs(exchanged[battery.key]) > STILL_W)
                 else battery
                 for battery in batteries
             ],
         }
     )
+
+
+def _net(
+    flows: Mapping[str, float], plus: str, minus: str, missing: Set[str], still_w: float
+) -> int | None:
+    """Puissance d'une mesure à deux sens. L'un des deux non lu, elle n'est dite que si l'autre
+    montre un mouvement : « rien d'un côté » ne prouve pas l'arrêt."""
+    if plus not in flows and minus not in flows:
+        return None
+    value = round(flows.get(plus, 0.0) - flows.get(minus, 0.0))
+    return None if {plus, minus} & missing and abs(value) <= still_w else value
 
 
 def _levels(state: Any) -> list[tuple[str | None, float]]:
@@ -346,20 +387,57 @@ def _to_start(timeline: Timeline, now_min: int) -> list[DeviceStatus]:
         if (status.appliance or status.device) in cycles
         and status.status == "planned"
         and status.planned_end_min > now_min
+        and status.ended_min is None  # « Fait » : plus rien à lancer
     ]
 
 
-def declared_pending(
-    timeline: Timeline, moment: datetime, context: Context, declared: Set[str]
-) -> list[str]:
-    """Appareils déclarés lancés (« C'est lancé ») sur lesquels on peut encore revenir : leur
-    cycle n'est pas reconnu dans les mesures, et leur plage n'est pas finie."""
-    local = moment.astimezone(context.zone)
-    pending = _to_start(timeline, local.hour * 60 + local.minute)
-    return sorted({status.device for status in pending if status.device in declared})
+class ConfirmedStart(BaseModel):
+    """Départ confirmé par l'utilisateur, pas encore détecté par les mesures."""
+
+    device: str  # identité du cycle
+    request: str | None = None  # uid de sa demande
+    at_min: int  # heure de la confirmation, minutes depuis minuit
+
+
+def confirmed_starts(
+    timeline: Timeline, launches: Sequence[Launch], context: Context
+) -> list[ConfirmedStart]:
+    """Départs confirmés (« C'est lancé ») dont le cycle n'est pas reconnu dans les mesures : on
+    peut encore revenir dessus, même leur plage finie (elle passée, un départ confirmé par
+    erreur ne se reprenait plus, 28/12/2026)."""
+    cycles = {row.device for row in timeline.rows if row.kind == "cycle"}
+    unseen = {
+        status.device
+        for status in timeline.statuses
+        if (status.appliance or status.device) in cycles
+        and status.status in ("planned", "no_cycle")
+        and not status.running
+    }
+    found = []
+    for launch in launches:
+        if launch.device in unseen:
+            local = launch.at.astimezone(context.zone)
+            found.append(
+                ConfirmedStart(
+                    device=launch.device,
+                    request=launch.request,
+                    at_min=local.hour * 60 + local.minute,
+                )
+            )
+    return found
 
 
 IdleReason = Literal["all_started", "cancelled", "nothing_planned"]
+
+
+def _over(timeline: Timeline, appliance: str) -> bool:
+    """Tous les cycles prévus de ``appliance`` sont finis, dont un au moins confirmé par
+    l'utilisateur sans mesure contraire : rien à attendre de lui."""
+    own = [s for s in timeline.statuses if (s.appliance or s.device) == appliance]
+    return any(s.ended_min is not None for s in own) and all(
+        not s.running and (s.ended_min is not None or s.status in ("on_time", "shifted"))
+        for s in own
+    )
 
 
 def idle_reason(timeline: Timeline, declared: Set[str], cancelled: Set[str]) -> IdleReason | None:
@@ -372,13 +450,74 @@ def idle_reason(timeline: Timeline, declared: Set[str], cancelled: Set[str]) -> 
     started = [
         s
         for s in planned
-        if s.status in ("on_time", "shifted") or (s.status == "planned" and s.device in declared)
+        if s.status in ("on_time", "shifted")
+        or s.ended_min is not None
+        or (s.status == "planned" and s.device in declared)
     ]
     if started:
         return "all_started"
     if cancelled:
         return "cancelled"
     return None if planned else "nothing_planned"
+
+
+def waits_for(timeline: Timeline, status: DeviceStatus, now_min: int) -> str | None:
+    """L'équipement dont ce cycle attend la fin (liaison de la frise), tant qu'elle n'est pas
+    arrivée. Lave-linge déclaré lancé, la carte passait au sèche-linge prévu deux heures plus tard
+    avec le même bouton « C'est lancé » au même endroit : un second appui le déclarait lancé lui
+    aussi, et la carte disait « Tout est lancé » (constaté le 21/11/2026)."""
+    appliance = status.appliance or status.device
+    running = {s.appliance or s.device for s in timeline.statuses if s.running}
+    running |= {row.device for row in timeline.rows if any(bar.running for bar in row.actual)}
+    # Arrêté, fin à confirmer : l'attente dure jusqu'à ce qu'elle le soit, comme à l'écran.
+    unsure = {row.device for row in timeline.rows if any(bar.waiting for bar in row.actual)}
+    for link in timeline.links:
+        if (
+            link.target == appliance
+            and abs(link.to_hour * 60 - status.planned_start_min) < 1
+            and not _over(timeline, link.source)
+            # Fin du cycle suivi : prévue et à venir s'il n'est pas lancé ; s'il tourne, c'est
+            # son dernier relevé, au plus ``RUNNING_READING_MIN`` avant maintenant.
+            and (
+                link.from_hour * 60 > now_min
+                or link.source in unsure
+                or (link.source in running and link.from_hour * 60 >= now_min - RUNNING_READING_MIN)
+            )
+        ):
+            return link.source
+    return None
+
+
+def with_waits(timeline: Timeline, moment: datetime, context: Context) -> Timeline:
+    """Frise du jour, chaque cycle à lancer complété de l'équipement qu'il attend."""
+    local = moment.astimezone(context.zone)
+    now_min = local.hour * 60 + local.minute
+    waits = {s.device: waits_for(timeline, s, now_min) for s in _to_start(timeline, now_min)}
+    statuses = [
+        s.model_copy(update={"waits_for": waits[s.device]}) if waits.get(s.device) else s
+        for s in timeline.statuses
+    ]
+    return timeline.model_copy(update={"statuses": statuses})
+
+
+def upcoming_actions(
+    timeline: Timeline,
+    explanations: Mapping[str, str],
+    moment: datetime,
+    context: Context,
+    details: Mapping[str, Explanation] | None = None,
+    declared: Set[str] = frozenset(),
+) -> list[NextAction]:
+    """Appareils à cycle encore à lancer d'après le plan du jour, dans l'ordre de leurs départs :
+    pas encore lancés, et dont la plage n'est pas finie. ``declared`` : appareils que
+    l'utilisateur a déclarés lancés (« C'est lancé »), avant que les mesures ne le montrent."""
+    local = moment.astimezone(context.zone)
+    now_min = local.hour * 60 + local.minute
+    upcoming = [s for s in _to_start(timeline, now_min) if s.device not in declared]
+    return [
+        _action(timeline, status, now_min, explanations, details or {})
+        for status in sorted(upcoming, key=lambda status: status.planned_start_min)
+    ]
 
 
 def next_action(
@@ -389,37 +528,19 @@ def next_action(
     details: Mapping[str, Explanation] | None = None,
     declared: Set[str] = frozenset(),
 ) -> NextAction | None:
-    """Prochain appareil à cycle à lancer d'après le plan du jour : pas encore lancé, et dont la
-    plage n'est pas finie. ``declared`` : appareils que l'utilisateur a déclarés lancés
-    (« C'est lancé »), avant que les mesures ne le montrent ; le suivant prend leur place."""
-    local = moment.astimezone(context.zone)
-    now_min = local.hour * 60 + local.minute
-    upcoming = [s for s in _to_start(timeline, now_min) if s.device not in declared]
-    if not upcoming:
-        return None
-    first = min(upcoming, key=lambda status: status.planned_start_min)
-    detail = (details or {}).get(first.device)
-    # Le cycle suit celui d'un autre équipement (liaison de la frise) qui n'est pas fini : il
-    # attend. Lave-linge déclaré lancé, la carte passait au sèche-linge prévu deux heures plus
-    # tard avec le même bouton « C'est lancé » au même endroit : un second appui le déclarait
-    # lancé lui aussi, et la carte disait « Tout est lancé » (constaté le 21/11/2026).
-    appliance = first.appliance or first.device
-    running = {s.appliance or s.device for s in timeline.statuses if s.running}
-    parent = next(
-        (
-            link
-            for link in timeline.links
-            if link.target == appliance
-            and abs(link.to_hour * 60 - first.planned_start_min) < 1
-            # Fin du cycle suivi : prévue et à venir s'il n'est pas lancé ; s'il tourne, c'est
-            # son dernier relevé, au plus ``RUNNING_READING_MIN`` avant maintenant.
-            and (
-                link.from_hour * 60 > now_min
-                or (link.source in running and link.from_hour * 60 >= now_min - RUNNING_READING_MIN)
-            )
-        ),
-        None,
-    )
+    """Prochain appareil à lancer : le premier de ``upcoming_actions``."""
+    found = upcoming_actions(timeline, explanations, moment, context, details, declared)
+    return found[0] if found else None
+
+
+def _action(
+    timeline: Timeline,
+    first: DeviceStatus,
+    now_min: int,
+    explanations: Mapping[str, str],
+    details: Mapping[str, Explanation],
+) -> NextAction:
+    detail = details.get(first.device)
     length = first.planned_end_min - first.planned_start_min
     return NextAction(
         device=first.device,
@@ -439,5 +560,5 @@ def next_action(
             if a.start_min > now_min
         ],
         chosen=bool(detail and detail.chosen),
-        waits_for=parent.source if parent is not None else None,
+        waits_for=waits_for(timeline, first, now_min),
     )

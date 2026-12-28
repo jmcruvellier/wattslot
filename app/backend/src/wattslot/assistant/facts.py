@@ -18,17 +18,19 @@ Une question qui ne demande que des chiffres reçoit donc la réponse écrite ic
 ``answer.py``), sans modèle. Les autres (« c'est normal ? ») vont au modèle, chiffres joints.
 """
 
+import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 import anyio
 from pydantic import BaseModel
 
 from wattslot import currency, house_history
 from wattslot.assistant.answer import (
+    capitalized,
     flows_asked,
     in_sentence,
     plain_question,
@@ -39,7 +41,14 @@ from wattslot.assistant.context import ScreenContext, balance_facts, flow_facts
 from wattslot.assistant.open_webui import HistoryLine
 from wattslot.assistant.outlook import WORDS as DAY_WORDS
 from wattslot.assistant.outlook import Outlook, day_asked, outlook
-from wattslot.assistant.tools import _plain, clock, cycles_text, energy_text, period_of
+from wattslot.assistant.tools import (
+    _plain,
+    clock,
+    cycles_text,
+    energy_text,
+    period_of,
+    tariff_of_day,
+)
 from wattslot.assistant.words import WORDS, Words
 from wattslot.detection import DeviceKind
 from wattslot.home_model import HomeDevice
@@ -66,6 +75,9 @@ class Said:
     other: bool = False  # à venir, pourquoi, à quelle heure : l'affaire des outils
     which: bool = False  # tous les appareils, à comparer
     follows: bool = False  # « Et … », « ces cycles » : suite de ce qui précède
+    tariff: bool = False  # le prix du kWh : le contrat, pas un chiffre mesuré
+    # Le contrat, ou l'état de la batterie : les mesures d'une période n'y répondent pas.
+    aside: bool = False
 
 
 @dataclass(frozen=True)
@@ -188,15 +200,24 @@ def said(state: Any, text: str, devices: Sequence[HomeDevice], today: date, lang
     plain = _plain(text.replace("\u2019", "'"))
     words = WORDS[lang]
     iso = re.search(r"\b\d{4}-\d{2}(?:-\d{2})?\b", text)
+    now = _has(words.now, plain)
+    # Constaté le 28/12/2026 : à « Quel est le prix du kWh ? », le coût du mois était joint, et le
+    # modèle répondait que le prix n'était pas indiqué.
+    tariff = _has(words.tariff, plain)
+    aside = tariff or (now and _has(words.battery, plain))
     return Said(
         devices=_named(plain, devices, words),
         span=_date(iso[0], today, lang) if iso else _span(state, plain, today, lang),
-        topics=frozenset(name for name, pattern in words.topics.items() if _has(pattern, plain)),
-        now=_has(words.now, plain),
+        topics=frozenset(
+            name for name, pattern in words.topics.items() if not aside and _has(pattern, plain)
+        ),
+        now=now,
         house=_has(words.house, plain),
-        other=_has(words.other, plain),
+        other=aside or _has(words.other, plain),
         which=_has(words.which, plain),
         follows=re.match(rf"(?:{words.follows})\b", plain) is not None or _has(words.these, plain),
+        tariff=tariff,
+        aside=aside,
     )
 
 
@@ -280,16 +301,30 @@ def _today_cycles(view: Any, name: str, lang: Language) -> str | None:
     if view is None:
         return None
     statuses = [s for s in view.timeline.statuses if (s.appliance or s.device) == name]
-    bars = sum(
-        len([b for b in row.actual if b.energy_kwh >= house_history.SHOWN_KWH])
+    bars = [
+        bar
         for row in view.timeline.rows
         if row.device == name and row.kind == "cycle"
+        for bar in row.actual
+        if bar.running or bar.energy_kwh >= house_history.SHOWN_KWH
+    ]
+    # Lancé sans demande compris : il n'a pas de bilan, sa barre le dit en marche.
+    waiting = sum(bar.waiting for bar in bars)
+    running = sum(bar.running for bar in bars) - waiting
+    said = {start.device for start in view.confirmed_starts}
+    planned = sum(
+        s.status == "planned" and s.device not in said and s.ended_min is None for s in statuses
     )
-    running = sum(s.running for s in statuses)
-    planned = sum(s.status == "planned" for s in statuses)
-    return str(catalog(lang)["assistant.facts.today_cycles"]).format(
-        done=max(0, bars - running), running=running, planned=planned
+    text = str(catalog(lang)["assistant.facts.today_cycles"]).format(
+        done=len(bars) - running - waiting, running=running, planned=planned
     )
+    if waiting:
+        text += str(catalog(lang)["assistant.facts.today_waiting"]).format(count=waiting)
+    confirmed = sum(s.device in said for s in statuses)
+    if confirmed:
+        more = str(catalog(lang)["assistant.facts.today_confirmed"])
+        text += more.format(count=confirmed)
+    return text
 
 
 def _device(
@@ -403,6 +438,10 @@ async def facts(
     wanted = asked(state, text, history, screen, house.home.devices, today, lang, subject)
     plain = _plain(text.replace("\u2019", "'"))
     own = said(state, text, house.home.devices, today, lang)
+    if (priced := _tariff_day(own, plain, text, history, house, today, lang)) is not None:
+        return await _tariff(state, *priced, lang)
+    if own.aside:
+        return None
     day = day_asked(
         plain,
         screen,
@@ -495,6 +534,61 @@ async def facts(
     )
     answer = written(period, parts, lang) if simple else None
     return Found(" ".join([*lines, texts["assistant.facts.rule"]]), about, alone, answer, period)
+
+
+def _tariff_day(
+    own: Said,
+    plain: str,
+    text: str,
+    history: Sequence[HistoryLine],
+    house: house_history.House,
+    today: date,
+    lang: Language,
+) -> tuple[Literal["today", "tomorrow"], bool] | None:
+    """Jour dont la question demande le prix du kWh, et si elle ne demande que lui ; ``None`` :
+    autre chose, ou un jour dont le prix n'est pas connu ici."""
+    words = WORDS[lang]
+    tomorrow = _has(DAY_WORDS[lang].tomorrow, plain)
+    if own.devices or (own.span is not None and own.span != (today, today)):
+        return None
+    if not own.tariff:  # « Et demain ? », « Et en heures creuses ? » après une question de prix
+        last = next((line.content for line in reversed(history) if line.role == "user"), "")
+        if not own.follows or own.topics or own.house or own.now:
+            return None
+        if not _has(words.tariff, _plain(last.replace("\u2019", "'"))):
+            return None
+    rest = re.sub(rf"\b(?:{words.tariff}|{words.rates})\b", " ", plain)
+    names = [device.name for device in house.home.devices]
+    simple = plain_question(rest, names, lang, dated=own.span is not None, planned=True)
+    if not simple and (not own.tariff or _has(words.other, plain)):
+        return None
+    # « Et ? » seul, ou une suite dont rien ne dit qu'elle parle encore du prix.
+    if not own.tariff and not (tomorrow or own.span or _has(words.rates, plain)):
+        return None
+    return ("tomorrow" if tomorrow else "today"), simple
+
+
+async def _tariff(
+    state: Any, day: Literal["today", "tomorrow"], simple: bool, lang: Language
+) -> Found:
+    """Prix du kWh d'aujourd'hui ou de demain, ceux de ``get_tariff``. Constaté le 28/12/2026 :
+    laissé aux outils, qwen3 n'en appelait aucun une fois sur deux et inventait un prix."""
+    texts = catalog(lang)
+    found = await tariff_of_day(state, day, lang)
+    head = texts["assistant.facts.tariff"].format(day=found["day"])
+    text = f"{head} : {json.dumps(found, ensure_ascii=False)} {texts['assistant.facts.rule']}"
+    ranges: dict[tuple[str, str], list[str]] = {}
+    for price in found["prices"]:
+        key = (price.get("period", found["tariff"]), price["price"])
+        ranges.setdefault(key, []).append(f"{price['start']}-{price['end']}")
+    # Prix du jour pas encore publiés, couleur du jour, prix dynamiques : au modèle de le dire.
+    if not simple or found.keys() & {"note", "color"} or len(ranges) > MOST_COMPARED:
+        return Found(text, None, alone=True)
+    lines = []
+    for (name, price), hours in ranges.items():
+        when = f" ({', '.join(hours)})" if len(ranges) > 1 else ""
+        lines.append(f"- {capitalized(name)}{when} : {price}")
+    return Found(text, None, True, in_sentence(f"**{head}**\n\n" + "\n".join(lines), lang))
 
 
 def _cyclic(
