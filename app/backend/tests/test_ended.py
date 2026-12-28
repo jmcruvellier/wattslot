@@ -92,7 +92,7 @@ class House:
         return cast(dict[str, Any], self.api.get("/api/views/today").json())
 
     def washer(self) -> dict[str, Any]:
-        statuses = self.view()["timeline"]["statuses"]
+        statuses: list[dict[str, Any]] = self.view()["timeline"]["statuses"]
         return next(s for s in statuses if s["device"] == "Lave-linge")
 
     def ask(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
