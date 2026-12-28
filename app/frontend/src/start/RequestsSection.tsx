@@ -67,7 +67,7 @@ function localDay(moment: Date): string {
   return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
 }
 
-const NONE: Record<string, number> = {};
+const NONE: Record<string, never> = {};
 
 type Load =
   | { status: "loading" }
@@ -82,6 +82,7 @@ export default function RequestsSection({
   started = [],
   running = [],
   still = NONE,
+  waits = NONE,
 }: {
   future?: boolean; // jour à venir ou semaine : ni « Fait » ni « C'est lancé »
   day?: string; // jour affiché (AAAA-MM-JJ) : ses demandes seulement ; aucun : toutes
@@ -94,6 +95,7 @@ export default function RequestsSection({
   started?: string[];
   running?: string[]; // parmi eux, ceux qui tournent encore
   still?: Record<string, number>; // dits « Fait » mais qui consomment encore : leur puissance (W)
+  waits?: Record<string, string>; // cycles qui attendent la fin d'un autre : confirmés après question
 }) {
   const { language, t } = useI18n();
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -124,8 +126,9 @@ export default function RequestsSection({
   // Une ligne qui change remplace ses boutons sur place (« C'est lancé » par « Annuler le
   // départ ») : le second clic d'un double clic ne doit rien toucher.
   const starts = useStarts();
+  const [asking, setAsking] = useState<number | null>(null); // demande dont le départ surprend
   const settled = useSettled(
-    load.status === "ready" ? load.requests.map((r) => `${r.id}${r.status}${r.declared ?? ""}${r.launched_on ?? ""}`).join() + started.join() : null,
+    load.status === "ready" ? load.requests.map((r) => `${r.id}${r.status}${r.declared ?? ""}${r.launched_on ?? ""}`).join() + started.join() + (asking ?? "") : null,
   );
   const [busy, setBusy] = useState(false);
   const locked = busy || starts.busy !== null || !settled;
@@ -303,7 +306,7 @@ export default function RequestsSection({
               <span className="requests-state">{state(request)}</span>
               <span className="requests-actions">
                   {!future && request.cycle && !request.launched_on && !request.declared && !started.includes(request.cycle) && (
-                    <button type="button" disabled={locked} onClick={() => void confirmStart(targetOf(request))}>
+                    <button type="button" disabled={locked} onClick={() => (waits[request.cycle ?? ""] ? setAsking(request.id) : void confirmStart(targetOf(request)))}>
                       {t(starts.busy === uidOf(request) ? "starts.sending" : "requests.mark_launched")}
                     </button>
                   )}
@@ -340,6 +343,24 @@ export default function RequestsSection({
                     {t(waiting(request) ? "starts.cancel_request" : "requests.cancel")}
                   </button>
               </span>
+              {asking === request.id && request.cycle && waits[request.cycle] && !request.declared && (
+                <div className="requests-ask" role="group" aria-label={t("requests.mark_launched")}>
+                  <p>{t("starts.waits", { before: waits[request.cycle], device: cycleName(request) })}</p>
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onClick={() => {
+                      setAsking(null);
+                      void confirmStart(targetOf(request));
+                    }}
+                  >
+                    {t("starts.waits_yes")}
+                  </button>
+                  <button type="button" onClick={() => setAsking(null)}>
+                    {t("starts.waits_no")}
+                  </button>
+                </div>
+              )}
             </li>
             ),
           )}

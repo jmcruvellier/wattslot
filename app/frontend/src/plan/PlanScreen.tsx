@@ -18,7 +18,7 @@ import { IndicatorsCard } from "./InsightCards";
 import BatteriesCard from "./BatteryList";
 import PhasesCard from "./PhasesCard";
 import { availableDayCards } from "./layout";
-import { stillDrawing } from "./declared";
+import { stillDrawing, waitingFor } from "./declared";
 import DiscardedNote from "./DiscardedNote";
 import ProvisionalNote from "./ProvisionalNote";
 import { LoadMessage, PlanTabs } from "./PlanTabs";
@@ -70,6 +70,7 @@ export default function PlanScreen() {
       started={load.status === "day" && tab === "today" ? startedDevices(load.view) : startedToday}
       running={load.status === "day" && tab === "today" ? load.view.timeline.statuses.filter((status) => status.running).map((status) => status.device) : []}
       still={load.status === "day" && tab === "today" ? stillDrawing(load.view) : undefined}
+      waits={load.status === "day" && tab === "today" ? waitingFor(load.view) : undefined}
     />
   );
 

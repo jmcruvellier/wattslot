@@ -156,6 +156,7 @@ export interface DeviceStatus {
   // l'appareil consomme encore malgré elle — il est alors toujours en marche.
   ended_min?: number | null;
   still_w?: number | null;
+  waits_for?: string | null; // équipement dont ce cycle, pas encore lancé, attend la fin
 }
 
 export interface Unplanned {

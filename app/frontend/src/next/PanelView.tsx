@@ -15,7 +15,7 @@ import PhasesCard from "../plan/PhasesCard";
 import { capitalized } from "../plan/sky";
 import { startChoices } from "../plan/startChoices";
 import type { CardLine } from "../plan/types";
-import { stillDrawing, useStarts, withdrawStart } from "../plan/declared";
+import { stillDrawing, useStarts, waitingFor, withdrawStart } from "../plan/declared";
 import RequestsSection from "../start/RequestsSection";
 import type { AlertItem } from "./alerts";
 import { shiftDay, useApi, useDay, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
@@ -123,6 +123,7 @@ function DayRequests() {
           started={started}
           running={(view?.timeline.statuses ?? []).filter((status) => status.running).map((status) => status.device)}
           still={stillDrawing(view)}
+          waits={waitingFor(view)}
         />
       </div>
     </>

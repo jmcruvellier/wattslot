@@ -112,6 +112,7 @@ class DeviceStatus(BaseModel):
     # la puissance que l'appareil consomme encore malgré elle : il est alors toujours en marche.
     ended_min: int | None = None
     still_w: int | None = None
+    waits_for: str | None = None  # équipement dont il attend la fin (``views/now.with_waits``)
 
 
 class Unplanned(BaseModel):

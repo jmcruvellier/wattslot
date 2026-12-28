@@ -23,7 +23,7 @@ from wattslot.planning import ended
 from wattslot.planning.store import PlanStore
 from wattslot.storage.database import open_database
 from wattslot.views.display import Context
-from wattslot.views.now import idle_reason, next_action
+from wattslot.views.now import idle_reason, next_action, with_waits
 from wattslot.views.timeline import Timeline
 
 ZONE = ZoneInfo("Europe/Paris")
@@ -244,6 +244,11 @@ def test_the_dryer_waits_only_for_a_washer_that_is_not_over(
     action = next_action(_chain(**washer), {}, moment, context)
     assert action is not None and action.device == "Sèche-linge"
     assert (action.waits_for == "Lave-linge") is waits
+    # La même attente sur sa ligne : « Mes demandes » pose la même question.
+    marked = with_waits(_chain(**washer), moment, context)
+    assert {x.device: x.waits_for for x in marked.statuses if x.waits_for} == (
+        {"Sèche-linge": "Lave-linge"} if waits else {}
+    )
 
 
 def test_a_confirmed_end_counts_as_started() -> None:

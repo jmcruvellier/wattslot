@@ -423,6 +423,41 @@ def idle_reason(timeline: Timeline, declared: Set[str], cancelled: Set[str]) -> 
     return None if planned else "nothing_planned"
 
 
+def waits_for(timeline: Timeline, status: DeviceStatus, now_min: int) -> str | None:
+    """L'équipement dont ce cycle attend la fin (liaison de la frise), tant qu'elle n'est pas
+    arrivée. Lave-linge déclaré lancé, la carte passait au sèche-linge prévu deux heures plus tard
+    avec le même bouton « C'est lancé » au même endroit : un second appui le déclarait lancé lui
+    aussi, et la carte disait « Tout est lancé » (constaté le 21/11/2026)."""
+    appliance = status.appliance or status.device
+    running = {s.appliance or s.device for s in timeline.statuses if s.running}
+    for link in timeline.links:
+        if (
+            link.target == appliance
+            and abs(link.to_hour * 60 - status.planned_start_min) < 1
+            and not _over(timeline, link.source)
+            # Fin du cycle suivi : prévue et à venir s'il n'est pas lancé ; s'il tourne, c'est
+            # son dernier relevé, au plus ``RUNNING_READING_MIN`` avant maintenant.
+            and (
+                link.from_hour * 60 > now_min
+                or (link.source in running and link.from_hour * 60 >= now_min - RUNNING_READING_MIN)
+            )
+        ):
+            return link.source
+    return None
+
+
+def with_waits(timeline: Timeline, moment: datetime, context: Context) -> Timeline:
+    """Frise du jour, chaque cycle à lancer complété de l'équipement qu'il attend."""
+    local = moment.astimezone(context.zone)
+    now_min = local.hour * 60 + local.minute
+    waits = {s.device: waits_for(timeline, s, now_min) for s in _to_start(timeline, now_min)}
+    statuses = [
+        s.model_copy(update={"waits_for": waits[s.device]}) if waits.get(s.device) else s
+        for s in timeline.statuses
+    ]
+    return timeline.model_copy(update={"statuses": statuses})
+
+
 def next_action(
     timeline: Timeline,
     explanations: Mapping[str, str],
@@ -441,28 +476,6 @@ def next_action(
         return None
     first = min(upcoming, key=lambda status: status.planned_start_min)
     detail = (details or {}).get(first.device)
-    # Le cycle suit celui d'un autre équipement (liaison de la frise) qui n'est pas fini : il
-    # attend. Lave-linge déclaré lancé, la carte passait au sèche-linge prévu deux heures plus
-    # tard avec le même bouton « C'est lancé » au même endroit : un second appui le déclarait
-    # lancé lui aussi, et la carte disait « Tout est lancé » (constaté le 21/11/2026).
-    appliance = first.appliance or first.device
-    running = {s.appliance or s.device for s in timeline.statuses if s.running}
-    parent = next(
-        (
-            link
-            for link in timeline.links
-            if link.target == appliance
-            and abs(link.to_hour * 60 - first.planned_start_min) < 1
-            and not _over(timeline, link.source)
-            # Fin du cycle suivi : prévue et à venir s'il n'est pas lancé ; s'il tourne, c'est
-            # son dernier relevé, au plus ``RUNNING_READING_MIN`` avant maintenant.
-            and (
-                link.from_hour * 60 > now_min
-                or (link.source in running and link.from_hour * 60 >= now_min - RUNNING_READING_MIN)
-            )
-        ),
-        None,
-    )
     length = first.planned_end_min - first.planned_start_min
     return NextAction(
         device=first.device,
@@ -482,5 +495,5 @@ def next_action(
             if a.start_min > now_min
         ],
         chosen=bool(detail and detail.chosen),
-        waits_for=parent.source if parent is not None else None,
+        waits_for=waits_for(timeline, first, now_min),
     )

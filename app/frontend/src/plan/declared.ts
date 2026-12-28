@@ -132,6 +132,11 @@ export function stillDrawing(view: { timeline: { statuses: DeviceStatus[] } } | 
   return Object.fromEntries((view?.timeline.statuses ?? []).flatMap((status) => (status.still_w != null ? [[status.device, status.still_w]] : [])));
 }
 
+/** Cycles à lancer qui attendent la fin d'un autre équipement, et le nom de celui-ci. */
+export function waitingFor(view: { timeline: { statuses: DeviceStatus[] } } | undefined): Record<string, string> {
+  return Object.fromEntries((view?.timeline.statuses ?? []).flatMap((status) => (status.waits_for ? [[status.device, status.waits_for]] : [])));
+}
+
 export const endKey = (request: number): string => `end:${request}`;
 
 /** « Fait » : la demande est close et l'appareil a fini, sans attendre que la détection en soit

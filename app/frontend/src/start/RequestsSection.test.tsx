@@ -119,6 +119,35 @@ describe("RequestsSection", () => {
     expect(within(document.querySelector(".start-notice") as HTMLElement).queryByRole("button", { name: "Annuler" })).toBeNull();
   });
 
+  it("« C'est lancé » avant la fin de l'appareil qu'il suit : la question d'abord, rien d'envoyé", async () => {
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      calls.push(`${init?.method ?? "GET"} ${String(input)}`);
+      if (String(input) === "api/requests/devices") return Response.json(DEVICES);
+      return Response.json(String(input) === "api/requests" ? [{ ...OPEN, cycle: "Sèche-linge" }] : {});
+    });
+    const posts = () => calls.filter((call) => call.startsWith("POST"));
+    render(
+      <I18nProvider>
+        <RequestsSection waits={{ "Sèche-linge": "Lave-linge" }} />
+      </I18nProvider>,
+    );
+    const launch = await screen.findByRole("button", { name: "C'est lancé" });
+    fireEvent.click(launch);
+    fireEvent.click(launch);
+    expect(screen.getByText(/^Lave-linge n'est pas terminé\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Oui, c'est lancé" })).toBeDisabled(); // le second clic ne répond pas
+    fireEvent.click(screen.getByRole("button", { name: "Non" }));
+    expect(screen.queryByText(/n'est pas terminé/)).toBeNull();
+    expect(posts()).toEqual([]);
+
+    await waitFor(() => expect(launch).toBeEnabled(), { timeout: 3000 });
+    fireEvent.click(launch);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Oui, c'est lancé" })).toBeEnabled(), { timeout: 3000 });
+    fireEvent.click(screen.getByRole("button", { name: "Oui, c'est lancé" }));
+    await waitFor(() => expect(posts()).toEqual(["POST api/planning/launched"]));
+  });
+
   it("« Fait » alors que l'appareil consomme encore : la demande est faite, et l'écart est dit", async () => {
     answersDone(async () => Response.json({ ...OPEN, status: "done", still_w: 412 }));
     fireEvent.click(await screen.findByRole("button", { name: "Fait" }));

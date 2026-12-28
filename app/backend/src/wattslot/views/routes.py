@@ -35,7 +35,13 @@ from wattslot.planning.store import PlanStore
 from wattslot.tariff import off_peak_ranges
 from wattslot.views.day import LATER_KINDS, DayView, Kind, LaterKind, build_day
 from wattslot.views.display import Context, recalculated_production
-from wattslot.views.now import confirmed_starts, idle_reason, measure_now, next_action
+from wattslot.views.now import (
+    confirmed_starts,
+    idle_reason,
+    measure_now,
+    next_action,
+    with_waits,
+)
 from wattslot.views.sky import sky_of
 from wattslot.views.timeline import running_at_midnight, split_carried
 from wattslot.views.week import WeekView, build_week
@@ -339,6 +345,7 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
     launched = {launch.device for launch in launches}
     planning = content.get("planning", [])
     timeline = ended.marked(view.timeline, planning, ends, launches, drawing, context)
+    timeline = with_waits(timeline, moment, context)
     view = view.model_copy(update={"timeline": timeline})
     action = next_action(view.timeline, explanations, moment, context, details, launched)
     dropped = cancelled.load(state.database, plan.day)
