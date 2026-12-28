@@ -47,7 +47,7 @@ class HourWeather(BaseModel):
 
 
 class CurrentWeather(BaseModel):
-    """Dernier relevé de l'entité météo, lu au dernier calcul."""
+    """Dernier relevé de l'entité météo : poussé par HA, sinon lu au dernier calcul."""
 
     condition: str | None = None
     temperature: float | None = None
@@ -214,9 +214,11 @@ def weather_of(
     now: datetime,
     zone: ZoneInfo,
     position: Position | None = None,
+    live: CurrentWeather | None = None,
 ) -> DayWeather | None:
     """Temps d'un jour, heure par heure : ce qui est gardé pour les heures passées, la dernière
-    prévision pour les autres. ``None`` quand rien n'est connu de ce jour."""
+    prévision pour les autres ; ``live`` : dernier état poussé par HA. ``None`` quand rien n'est
+    connu de ce jour."""
     unit, kept = _load(database, day)
 
     def at(moment: datetime, entry: dict[str, Any] | None) -> HourWeather | None:
@@ -237,7 +239,8 @@ def weather_of(
     following = day + timedelta(days=1)
     midnight = at(datetime.combine(following, time(), zone), _load(database, following)[1].get(0))
     today = now.astimezone(zone).date()
-    present = _latest(database, day) if day == today else None
+    # Poussé par HA depuis (``live``) ; sinon le relevé du dernier calcul.
+    present = (live or _latest(database, day)) if day == today else None
     if present is not None:
         night = night_at(present.at, position)
         present = present.model_copy(

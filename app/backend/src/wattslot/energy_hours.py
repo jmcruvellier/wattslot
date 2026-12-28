@@ -22,7 +22,7 @@ import sys
 import threading
 from array import array
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -71,6 +71,14 @@ class Saved:
                 )
         except sqlite3.Error:
             logger.exception("Énergie horaire impossible à garder")
+
+    def marks(self) -> dict[tuple[str, date], str]:
+        try:
+            rows = self._database.execute("SELECT entity_id, month, mark FROM energy_months")
+            return {(entity, date.fromisoformat(month)): mark for entity, month, mark in rows}
+        except sqlite3.Error:
+            logger.exception("Énergie horaire gardée illisible")
+            return {}
 
     def forget(self, entity_id: str, since: date) -> None:
         try:
@@ -143,6 +151,34 @@ class EnergyHours:
                 del self._blocks[key]
         if self._saved is not None:
             self._saved.forget(entity_id, first)
+
+    def progress(
+        self,
+        marks: Mapping[str, object],
+        first: date,
+        last: date,
+        zone: ZoneInfo,
+        now: datetime | None = None,
+    ) -> tuple[int, int]:
+        """(mois gardés, à garder) de ces compteurs, de ``first`` à ``last`` : mois établis en
+        entier seulement, les autres étant toujours relus en partie."""
+        settled = ((now or datetime.now(UTC)) - SETTLED).astimezone(zone).date()
+        wanted, month = [], first.replace(day=1)
+        while month <= last:
+            following = (month + timedelta(days=32)).replace(day=1)
+            if following <= settled:
+                wanted.append(month)
+            month = following
+        saved = self._saved.marks() if self._saved is not None else {}
+        with self._lock:
+            held = {key: kept[0] for key, kept in self._blocks.items()}
+        done = 0
+        for entity_id, own in marks.items():
+            mark = (own, zone.key)
+            for month in wanted:
+                key = (entity_id, month)
+                done += held.get(key) == mark or saved.get(key) == repr(mark)
+        return done, len(marks) * len(wanted)
 
     def _starts(self, begin: datetime) -> list[datetime]:
         found = self._moments.get(begin)

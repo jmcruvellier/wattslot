@@ -1077,12 +1077,7 @@ class Aggregator:
         target = self._ingestor.targets.get(entity_id)
         if target is None:
             return {}
-        row = self._database.execute(
-            "SELECT (SELECT imported_at FROM history_import WHERE entity_id = ?), "
-            "(SELECT value FROM app_settings WHERE key = ?)",
-            (entity_id, HOURS_FROM_KEY),
-        ).fetchone()
-        mark = (*row, target.sensor_iri)
+        mark = self._mark(target)
         found = self._energy_hours.of(entity_id, start, end, self._raw.zone, mark)
         for moment, correction in self._corrections.active(entity_id, HOUR, start, end).items():
             instant = moment.astimezone(UTC)
@@ -1093,6 +1088,25 @@ class Aggregator:
             else:
                 found[instant] = correction.corrected_kwh
         return found
+
+    def _mark(self, target: Target) -> tuple[object, ...]:
+        """Ce dont dépendent les heures gardées d'un compteur : sa reprise de l'historique, le
+        début des heures conservées et son capteur. Changé, ses mois sont relus. Les corrections,
+        elles, s'appliquent à la lecture."""
+        row = self._database.execute(
+            "SELECT (SELECT imported_at FROM history_import WHERE entity_id = ?), "
+            "(SELECT value FROM app_settings WHERE key = ?)",
+            (target.entity_id, HOURS_FROM_KEY),
+        ).fetchone()
+        return (*row, target.sensor_iri)
+
+    def energy_progress(
+        self, entity_ids: Iterable[str], first: date, last: date, now: datetime | None = None
+    ) -> tuple[int, int]:
+        """(mois de compteur gardés, à garder) d'une période, mois terminés seulement."""
+        targets = [t for e in entity_ids if (t := self._ingestor.targets.get(e)) is not None]
+        marks = {t.entity_id: self._mark(t) for t in targets}
+        return self._energy_hours.progress(marks, first, last, self._raw.zone, now)
 
     def _read_energy(self, entity_id: str, start: datetime, end: datetime) -> dict[datetime, float]:
         target = self._ingestor.targets[entity_id]

@@ -22,7 +22,7 @@ import sqlite3
 import time as time_module
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from statistics import median
 from typing import Any, Literal, NamedTuple, Protocol
@@ -38,7 +38,7 @@ from wattslot.assistant.tools import live_tariff_context
 from wattslot.configuration import Behavior, Configuration
 from wattslot.day_carbon import Intensity, recorded_carbon
 from wattslot.day_prices import recorded_prices
-from wattslot.day_weather import DayWeather
+from wattslot.day_weather import CurrentWeather, DayWeather
 from wattslot.detection import ENERGY_ROLES, DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel
 from wattslot.open_hours import (
@@ -231,6 +231,8 @@ class House:
     # Intensité carbone gardée (``day_carbon.py``), et si une entité la donne aujourd'hui.
     carbon: Mapping[date, Mapping[int, Intensity]] = field(default_factory=dict)
     carbon_followed: bool = False
+    # Compteurs dont HA n'a plus de valeur, et leur dernier relevé (``Ingestor.absent``).
+    absent: Mapping[str, datetime] = field(default_factory=dict)
 
     @property
     def solar(self) -> bool:
@@ -310,12 +312,27 @@ class House:
     def consumption_of(
         self, device: HomeDevice, start: datetime, end: datetime
     ) -> dict[datetime, float]:
+        """Une heure sans relevé d'un capteur disparu n'est pas une heure à zéro : l'agrégation y
+        écrit 0 (le compteur n'a pas bougé), elle est ici sans mesure (28/12/2026)."""
         entities = [
             s.entity_id
             for s in home_model.counted_sensors(device)
             if s.role is Role.ENERGY_CONSUMED
         ]
-        return read_hours(self.reader, entities, start, end, self.limit_kwh)
+        found = read_hours(self.reader, entities, start, end, self.limit_kwh)
+        if not self.lost(device):
+            return found
+        last = max(self.absent[e] for e in entities)
+        return {moment: kwh for moment, kwh in found.items() if kwh > 0 or moment < last}
+
+    def lost(self, device: HomeDevice) -> bool:
+        """Aucun compteur de cet équipement n'a de valeur dans HA en ce moment."""
+        entities = [
+            s.entity_id
+            for s in home_model.counted_sensors(device)
+            if s.role is Role.ENERGY_CONSUMED
+        ]
+        return bool(entities) and all(e in self.absent for e in entities)
 
     def levels(self, start: datetime, end: datetime, period: str = HOUR) -> dict[datetime, float]:
         """État de charge (%) à la fin de chaque heure (ou ``period``), pondéré par la capacité ;
@@ -388,6 +405,16 @@ def measured_end(state: Any, flows: Sequence[Flow], now: datetime) -> datetime |
     return max(closed, default=None)
 
 
+def _absent(state: Any, home: HomeModel) -> dict[str, datetime]:
+    ingestor = getattr(state, "ingestor", None)
+    if ingestor is None:
+        return {}
+    found: dict[str, datetime] = ingestor.absent(
+        s.entity_id for d in home.devices for s in d.sensors if s.role is Role.ENERGY_CONSUMED
+    )
+    return found
+
+
 async def house_of(state: Any) -> House:
     if state.aggregator is None:
         raise HTTPException(status_code=503, detail="not_connected")
@@ -407,6 +434,7 @@ async def house_of(state: Any) -> House:
         recorded=recorded_prices(state.database),
         carbon=recorded_carbon(state.database),
         carbon_followed=bool(saved.objective and saved.objective.co2_entity),
+        absent=_absent(state, home),
     )
 
 
@@ -741,7 +769,10 @@ def device_energies(
                 energy_kwh=_round(sum(hours.values())) if hours else None,
                 cost_eur=cost,
                 solar_percent=solar if house.solar else None,
-                cycles=counts[device.key].count if device.key in counts else None,
+                # Rien de mesuré : « aucun cycle » serait une mesure.
+                cycles=counts[device.key].count
+                if device.key in counts and (hours or counts[device.key].count)
+                else None,
                 cycles_kwh=counts[device.key].kwh if device.key in counts else None,
                 cycles_at_least=device.key in counts and counts[device.key].at_least,
                 cycles_since=counts[device.key].since if device.key in counts else None,
@@ -845,17 +876,25 @@ def devices_until(state: Any, house: House, limit: datetime, now: datetime) -> d
     until = live.heard_until(state, now)
     if until is None or until <= limit:
         return {}
+    lost = {device.key for device in house.home.devices if house.lost(device)}
     counters = {
         a.key: [iri for _, iri in a.counter[:1]]
         for a in cycle_appliances(house.home, house.saved)
-        if a.counter
+        if a.counter and a.key not in lost
     }
 
     def build() -> dict[str, float]:
         return live.counted_since(state.raw, counters, limit, until)
 
     minute = until.replace(second=0, microsecond=0)
-    key = ("since", limit, minute, house.home.model_dump_json(), house.saved.model_dump_json())
+    key = (
+        "since",
+        limit,
+        minute,
+        frozenset(lost),
+        house.home.model_dump_json(),
+        house.saved.model_dump_json(),
+    )
     found: dict[str, float] = _cached(state, key, build)
     return found
 
@@ -1452,7 +1491,9 @@ def _weather_of(state: Any, day: date, now: datetime, zone: ZoneInfo) -> DayWeat
     today = PlanStore(state.database).load("today")
     forecast = weather.stored(today.content) if today is not None else None
     where = position(getattr(state, "home_assistant", None))
-    return day_weather.weather_of(state.database, forecast, day, now, zone, where)
+    read = getattr(getattr(state, "ingestor", None), "weather_now", None)
+    live = CurrentWeather(**asdict(read)) if read is not None else None
+    return day_weather.weather_of(state.database, forecast, day, now, zone, where, live)
 
 
 def _initial_forecast(state: Any, kind: Kind | None, day: date) -> Mapping[str, Any] | None:
@@ -1570,9 +1611,29 @@ def period_report(
     )
 
 
+def _data_version(state: Any) -> tuple[Any, ...]:
+    """Ce qui change des mesures déjà lues : corrections, reprises de l'historique, capteurs
+    absents. Trois lectures d'un index ou de tables de quelques lignes."""
+    database = getattr(state, "database", None)
+    if database is None:
+        return ()
+    ingestor = getattr(state, "ingestor", None)
+    return (
+        *database.execute(
+            "SELECT COUNT(*), COUNT(undone_at), MAX(id) FROM quality_corrections"
+        ).fetchone(),
+        *database.execute(
+            "SELECT COUNT(*), MAX(imported_at), SUM(hours) FROM history_import"
+        ).fetchone(),
+        getattr(ingestor, "absent_count", 0),
+    )
+
+
 def _cached(state: Any, key: tuple[Any, ...], build: Any) -> Any:
     """Résultat gardé quelques minutes : une année lit des milliers d'heures de chaque compteur.
-    La clé porte la dernière heure agrégée : une mesure nouvelle est vue aussitôt."""
+    La clé porte la dernière heure agrégée : une mesure nouvelle est vue aussitôt. Une correction,
+    une reprise de l'historique, un capteur perdu ou retrouvé aussi (``_data_version``)."""
+    key = (*key, _data_version(state))
     cache: dict[tuple[Any, ...], tuple[float, Any]] | None = getattr(state, "history_cache", None)
     if cache is None:
         cache = state.history_cache = {}
@@ -1666,6 +1727,38 @@ def first_route(request: Request) -> HistoryStart:
     """Début de l'historique, lu à part : les listes de mois l'attendaient avec tout un bilan,
     jusqu'à 15 s à la première lecture (28/12/2026)."""
     return HistoryStart(since=first_month(request.app.state))
+
+
+class HistoryProgress(BaseModel):
+    done: int  # mois de compteur déjà lus
+    total: int
+
+
+@router.get("/api/history/progress")
+async def progress_route(
+    request: Request, period: Literal["month", "year"], start: date
+) -> HistoryProgress:
+    """Où en est la première lecture des mois terminés d'une période : demandé par l'écran
+    seulement quand elle se fait attendre."""
+    state = request.app.state
+    if state.aggregator is None:
+        raise HTTPException(status_code=503, detail="not_connected")
+
+    def build() -> HistoryProgress:
+        home = home_model.load(state.graph)
+        entities = [
+            s.entity_id
+            for d in home.devices
+            for s in home_model.counted_sensors(d)
+            if s.role in ENERGY_ROLES
+        ]
+        last = month_end(start) if period == "month" else start.replace(month=12, day=31)
+        since = first_month(state)
+        first = max(start, since) if since is not None else start
+        done, total = state.aggregator.energy_progress(entities, first, last)
+        return HistoryProgress(done=done, total=total)
+
+    return await anyio.to_thread.run_sync(build)
 
 
 @router.get("/api/history/period/{period}")
@@ -2098,6 +2191,8 @@ def own_hours(
         DeviceKind.BATTERY: Role.ENERGY_CHARGED,
         DeviceKind.GRID: Role.ENERGY_IMPORTED,
     }.get(device.kind, Role.ENERGY_CONSUMED)
+    if role is Role.ENERGY_CONSUMED:
+        return house.consumption_of(device, start, end), {}
 
     def hours_of(wanted: Role) -> dict[datetime, float]:
         entities = [s.entity_id for s in home_model.counted_sensors(device) if s.role is wanted]

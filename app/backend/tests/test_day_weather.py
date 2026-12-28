@@ -119,3 +119,18 @@ def test_a_day_ends_with_the_weather_of_the_next_midnight(tmp_path: Path) -> Non
     assert len(found.hours) == 11
     following = day_weather.weather_of(database, None, DAY + timedelta(days=1), at(13), PARIS)
     assert following is not None and following.midnight is None
+
+
+def test_the_weather_pushed_since_the_last_computation_wins(tmp_path: Path) -> None:
+    database = open_database(tmp_path)
+    day_weather.record(database, None, [(at(9), "sunny", 15.0)], "°C", at(10), PARIS)
+    live = day_weather.CurrentWeather(condition="rainy", temperature=12.0, at=at(10, minute=40))
+
+    def now(day: date, pushed: day_weather.CurrentWeather | None) -> Any:
+        found = day_weather.weather_of(database, None, day, at(11), PARIS, None, pushed)
+        return found and found.now
+
+    assert (now(DAY, None).condition, now(DAY, None).at) == ("sunny", at(10))
+    assert (now(DAY, live).condition, now(DAY, live).at) == ("rainy", at(10, minute=40))
+    # Seulement pour aujourd'hui.
+    assert now(date(2026, 6, 9), live) is None

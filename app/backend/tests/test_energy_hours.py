@@ -142,3 +142,20 @@ def test_the_last_hours_forget_nothing(tmp_path: Path) -> None:
 
     rows = database.execute("SELECT entity_id, month, length(hours) FROM energy_months").fetchall()
     assert rows == [("sensor.a", date(2026, 6, 1).isoformat(), 15 * 24 * 8)]
+
+
+def test_the_first_read_tells_how_far_it_went(tmp_path: Path) -> None:
+    """Mois établis en entier seulement ; ceux d'une reprise de l'historique sont à relire."""
+    saved = Saved(open_database(tmp_path))
+    hours = EnergyHours(Source(), saved)
+
+    def progress(own: EnergyHours, **marks: str) -> tuple[int, int]:
+        return own.progress(marks, date(2026, 1, 1), date(2026, 12, 31), PARIS, NOW)
+
+    assert progress(hours, a="x", b="x") == (0, 10)  # janvier à mai, deux compteurs
+    hours.of("a", local(1, 1), local(6, 19), PARIS, "x", NOW)
+    assert progress(hours, a="x", b="x") == (5, 10)
+    # Après un redémarrage, d'après la base ; reprise refaite : rien n'est plus à jour.
+    again = EnergyHours(Source(), saved)
+    assert progress(again, a="x", b="x") == (5, 10)
+    assert progress(again, a="y", b="x") == (0, 10)

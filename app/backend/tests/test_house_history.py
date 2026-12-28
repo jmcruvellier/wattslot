@@ -709,3 +709,71 @@ def test_the_day_under_way_counts_its_measured_hours_as_the_month_does(
     assert total is not None and so_far is not None and total > so_far
     assert past.measured is None
     assert past.balance == buckets[past.day]
+
+
+def test_a_lost_sensor_is_without_measure_and_an_idle_one_is_at_zero() -> None:
+    """Prise retirée de Home Assistant : l'agrégation écrit 0 à chaque heure, l'écran disait
+    « 0,00 kWh, 0,00 € » (28/12/2026)."""
+
+    def hour(entity: str, start: int, kwh: float) -> Aggregate:
+        return Aggregate(entity_id=entity, period=HOUR, start=at(start), energy_kwh=kwh)
+
+    plug = device("plug", DeviceKind.OTHER_LOAD, Role.ENERGY_CONSUMED)
+    zeros = [hour(f"sensor.{key}", h, 0.0) for key in ("plug", "washer") for h in range(8, 12)]
+    home = _measured(house(plug, WASHER), hour("sensor.plug", 7, 0.3), *zeros)
+    home.absent = {"sensor.plug": at(8) + timedelta(minutes=20)}
+
+    def energies(start: int) -> dict[str, tuple[float | None, float | None, int | None]]:
+        flows = [Flow(at(h), consumption=1.0, imported=1.0) for h in range(start, 12)]
+        found = house_history.device_energies(
+            home,
+            flows,
+            house_history.device_hours(home, at(start), at(12)),
+            {"plug": house_history.CycleSum(0, None)},
+        )
+        return {d.key: (d.energy_kwh, d.cost_eur, d.cycles) for d in found}
+
+    # Depuis la perte : rien de mesuré, ni coût ni « aucun cycle ». L'autre est à l'arrêt.
+    assert energies(9) == {"plug": (None, None, None), "washer": (0.0, 0.0, None)}
+    # Ce qui a été mesuré avant reste.
+    assert energies(7)["plug"][0] == 0.3
+    hours = house_history.device_today(home, plug, DAY)
+    assert [h.hour for h in hours] == [7, 8]
+
+
+def test_a_correction_is_seen_at_once_in_a_kept_report(tmp_path: Path) -> None:
+    """Un bilan gardé quelques minutes ne survit ni à une correction, ni à son annulation, ni à
+    une reprise de l'historique."""
+    from types import SimpleNamespace
+
+    from wattslot.corrections import CorrectionStore, Kind, Method
+
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        state = cast(Any, api.app).state
+        built: list[int] = []
+
+        def read() -> int:
+            def build() -> int:
+                built.append(1)
+                return len(built)
+
+            return cast(int, house_history._cached(state, ("report",), build))
+
+        assert (read(), read()) == (1, 1)
+        store = CorrectionStore(state.database)
+        jump = SimpleNamespace(
+            entity_id="sensor.washer",
+            period=HOUR,
+            start=at(9),
+            kind=Kind.SPIKE,
+            energy_kwh=900.0,
+        )
+        found = store.add(cast(Any, jump), next(iter(Method)), None, automatic=False)
+        assert (read(), read()) == (2, 2)
+        store.undo(found.id)
+        assert read() == 3
+        with state.database:
+            state.database.execute(
+                "INSERT INTO history_import VALUES ('sensor.a', '2026-06-10', 0, NULL, 5, NULL)"
+            )
+        assert (read(), read()) == (4, 4)

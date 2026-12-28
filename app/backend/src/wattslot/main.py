@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
+import anyio.from_thread
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import (
     FileResponse,
@@ -600,6 +601,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         task = asyncio.create_task(client.run()) if client else None
         if ingestor:
             await ingestor.start(home_model.load(graph))
+            await ingestor.follow_weather(load_planning_settings(database).weather_entity)
         if aggregator:
             aggregator.start()
         # Qualité des données : les sauts de compteur écartés dès qu'ils sont calculés.
@@ -1401,7 +1403,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.put("/api/settings/planning")
     def put_planning_settings(request: Request, settings: PlanningSettings) -> PlanningSettings:
         save_planning_settings(request.app.state.database, settings)
-        return load_planning_settings(request.app.state.database)
+        saved = load_planning_settings(request.app.state.database)
+        ingestor: Ingestor | None = request.app.state.ingestor
+        if ingestor:
+            anyio.from_thread.run(ingestor.follow_weather, saved.weather_entity)
+        return saved
 
     @app.get("/api/settings/currency")
     def get_currency() -> currency.CurrencyState:
