@@ -8,6 +8,7 @@ sont donc écrits devant la question. Un jour sans plan n'est pas joint : les ou
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
@@ -114,7 +115,8 @@ def _planned(view: Any, after: float) -> list[str]:
     ]
 
 
-async def outlook(state: Any, day: date, lang: Language) -> str | None:
+async def outlook(state: Any, day: date, lang: Language, cyclic: Sequence[str] = ()) -> str | None:
+    """``cyclic`` : appareils dont la question demande les cycles, comptés en premier."""
     from wattslot.views.routes import day_view_of
 
     now = datetime.now(UTC).astimezone(state.raw.zone)
@@ -142,6 +144,9 @@ async def outlook(state: Any, day: date, lang: Language) -> str | None:
     if view.battery_capacity_kwh is not None:
         facts.append(_battery_day(view, lang).rstrip("."))
     planned = _planned(view, now.hour + now.minute / 60 if name == "today" else 0)
+    for device in cyclic:
+        count = sum(text.startswith(f"{device} ") for text in planned)
+        facts.insert(0, texts["assistant.outlook.cycles"].format(device=device, count=count))
     facts.append(
         texts["assistant.outlook.devices"].format(devices=", ".join(planned))
         if planned

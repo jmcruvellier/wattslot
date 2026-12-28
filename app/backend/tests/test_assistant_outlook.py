@@ -123,13 +123,19 @@ def _view(day: date) -> Any:
     )
 
 
-def _text(monkeypatch: pytest.MonkeyPatch, view: Any, day: date, lang: Language = "fr") -> str:
+def _text(
+    monkeypatch: pytest.MonkeyPatch,
+    view: Any,
+    day: date,
+    lang: Language = "fr",
+    cyclic: tuple[str, ...] = (),
+) -> str:
     async def day_view_of(*_: Any) -> Any:
         return view
 
     monkeypatch.setattr("wattslot.views.routes.day_view_of", day_view_of)
     state = cast(Any, SimpleNamespace(raw=SimpleNamespace(zone=PARIS)))
-    return asyncio.run(outlook(state, day, lang)) or ""
+    return asyncio.run(outlook(state, day, lang, cyclic)) or ""
 
 
 def test_tomorrow_is_said_computed_with_its_figures(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -140,9 +146,12 @@ def test_tomorrow_is_said_computed_with_its_figures(monkeypatch: pytest.MonkeyPa
     assert "coût de la journée 1,44" in text and "journée ensoleillée" in text
     assert "production solaire 6,04" in text and "consommation 12,00" in text
     assert "Lave-linge 10:00-12:30" in text and "Batterie 10:00" not in text
-    assert "prévisions, pas des mesures" in text
+    assert "prévisions, pas des mesures" in text and "cycles encore prévus" not in text
+    text = _text(monkeypatch, _view(day), day, cyclic=("Lave-linge", "Chauffe-eau"))
+    assert "cycles encore prévus pour Lave-linge : 1" in text
+    assert "cycles encore prévus pour Chauffe-eau : 0" in text
     for lang in ("en", "de", "es", "it", "nl"):
-        assert "{" not in _text(monkeypatch, _view(day), day, lang)
+        assert "{" not in _text(monkeypatch, _view(day), day, lang, ("X",))
 
 
 def test_a_day_without_a_plan_is_left_to_the_tools(monkeypatch: pytest.MonkeyPatch) -> None:

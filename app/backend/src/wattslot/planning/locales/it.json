@@ -299,6 +299,7 @@
   "assistant.outlook.tomorrow": "Piano di WattSlot per domani, {date}, già calcolato:",
   "assistant.outlook.cost": "costo della giornata {value}",
   "assistant.outlook.weather": "meteo: {value}",
+  "assistant.outlook.cycles": "cicli ancora previsti per {device}: {count}",
   "assistant.outlook.devices": "apparecchi previsti: {devices}",
   "assistant.outlook.no_device": "nessun apparecchio da avviare",
   "assistant.outlook.rule": "Sono previsioni, non misure. Se la domanda le riguarda, rispondi in una o due frasi con questi valori così come sono; altrimenti usa gli strumenti.",

@@ -10,7 +10,8 @@ fournisseur. Rien de reconnu : rien n'est joint, les outils restent là.
 
 Constaté le 28/12/2026 : à « Et le mois dernier ? », un petit modèle imitait les dates de sa
 réponse précédente, puis altérait les chiffres (16 cycles pour 14). Un mois entier est donc nommé
-(« novembre 2026 »), redit après la question, et seuls les chiffres demandés sont joints.
+(« novembre 2026 »), redit après la question, et seuls les chiffres demandés sont joints. Et un
+modèle d'Open WebUI ne reçoit alors plus la conversation (``Found.alone``), sauf pour comparer.
 """
 
 import re
@@ -81,6 +82,8 @@ class About(BaseModel):
 class Found:
     text: str
     about: About | None  # ``None`` : la page garde ses questions habituelles
+    # La conversation n'y ajoute rien : sans elle, le modèle ne recopie pas ses réponses d'avant.
+    alone: bool = True
     period: str | None = None  # redite après la question : « le mois dernier » reste ambigu
 
 
@@ -365,8 +368,10 @@ async def facts(
         planned_figure=own.other
         and ("cycles" in own.topics or (bool(own.topics & {"cost", "energy"}) and not own.devices)),
     )
-    if day is not None and (ahead := await outlook(state, day, lang)):
-        return Found(ahead, None)
+    alone = not _has(WORDS[lang].compares, plain)
+    cyclic = [d.name for d in house.home.devices if d.key in own.devices and "cycles" in own.topics]
+    if day is not None and (ahead := await outlook(state, day, lang, cyclic)):
+        return Found(ahead, None, alone)
     if wanted is None:
         return None
     texts = catalog(lang)
@@ -374,7 +379,9 @@ async def facts(
         flows = await flow_facts(state, lang)
         if not flows:
             return None
-        return Found(f"{flows} {texts['assistant.facts.rule']}", About(now=True, current=True))
+        return Found(
+            f"{flows} {texts['assistant.facts.rule']}", About(now=True, current=True), alone
+        )
     assert wanted.span is not None
     first, last = wanted.span
     if first > today:
@@ -423,4 +430,4 @@ async def facts(
             else span.balance.cost_eur is not None
         ),
     )
-    return Found(" ".join([*lines, texts["assistant.facts.rule"]]), about, period)
+    return Found(" ".join([*lines, texts["assistant.facts.rule"]]), about, alone, period)

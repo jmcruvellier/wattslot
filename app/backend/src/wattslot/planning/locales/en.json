@@ -299,6 +299,7 @@
   "assistant.outlook.tomorrow": "WattSlot's plan for tomorrow, {date}, already computed:",
   "assistant.outlook.cost": "cost of the day {value}",
   "assistant.outlook.weather": "weather: {value}",
+  "assistant.outlook.cycles": "cycles still planned for {device}: {count}",
   "assistant.outlook.devices": "appliances planned: {devices}",
   "assistant.outlook.no_device": "no appliance to start",
   "assistant.outlook.rule": "These are forecasts, not measurements. If the question is about them, answer in one or two sentences with these values as they are; otherwise, use the tools.",

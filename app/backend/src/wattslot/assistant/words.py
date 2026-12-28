@@ -20,6 +20,7 @@ class Words:
     follows: str  # début d'une suite
     these: str  # renvoi à ce qui vient d'être dit
     which: str  # « quel appareil », « le plus » : tous les appareils, à comparer
+    compares: str  # avec ce qui vient d'être dit : la conversation reste utile
 
 
 WORDS: dict[Language, Words] = {
@@ -58,6 +59,7 @@ WORDS: dict[Language, Words] = {
         follows=r"et|mais|alors|ok|d'accord",
         these=r"ces cycles|ce cycle|cet appareil|celui ci|lui|sa|son|ses",
         which=r"quels? appareils?|chaque appareil|par appareil",
+        compares=r"compar\w*|(?:plus|moins|autant) qu\w*|par rapport|difference|ecart|evolution",
     ),
     "en": Words(
         periods={
@@ -93,6 +95,7 @@ WORDS: dict[Language, Words] = {
         follows=r"and|but|what about|how about|ok|so",
         these=r"these cycles|those cycles|this cycle|this appliance|it|its",
         which=r"which appliances?|each appliance|per appliance",
+        compares=r"compar\w*|(?:more|less|fewer|higher|lower) than|difference|versus|vs",
     ),
     "de": Words(
         periods={
@@ -129,6 +132,7 @@ WORDS: dict[Language, Words] = {
         follows=r"und|aber|ok|also",
         these=r"diese zyklen|dieser zyklus|dieses gerat|sein\w*|ihr\w*",
         which=r"welche[sr]? gerate?|jedes gerat|pro gerat",
+        compares=r"vergl\w*|(?:mehr|weniger|hoher|niedriger) als|unterschied|gegenuber",
     ),
     "es": Words(
         periods={
@@ -166,6 +170,7 @@ WORDS: dict[Language, Words] = {
         follows=r"y|pero|entonces|ok",
         these=r"estos ciclos|esos ciclos|este ciclo|este aparato|sus?",
         which=r"que aparatos?|cada aparato|por aparato",
+        compares=r"compar\w*|(?:mas|menos) que|diferencia|respecto",
     ),
     "it": Words(
         periods={
@@ -202,6 +207,7 @@ WORDS: dict[Language, Words] = {
         follows=r"e|ma|allora|ok",
         these=r"questi cicli|quei cicli|questo ciclo|questo apparecchio|suoi?|sua|sue",
         which=r"qual[ei] apparecchio?|ogni apparecchio|per apparecchio",
+        compares=r"confront\w*|(?:piu|meno) (?:di|che|del\w*)|differenza|rispetto",
     ),
     "nl": Words(
         periods={
@@ -238,5 +244,6 @@ WORDS: dict[Language, Words] = {
         follows=r"en|maar|ok|dus",
         these=r"deze cycli|die cycli|deze cyclus|dit apparaat|zijn",
         which=r"welke? (?:apparaat|apparaten)|elk apparaat|per apparaat",
+        compares=r"vergel\w*|(?:meer|minder|hoger|lager) dan|verschil|ten opzichte",
     ),
 }

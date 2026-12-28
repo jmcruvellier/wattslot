@@ -341,6 +341,34 @@ def test_the_question_leaves_with_its_figures_for_any_provider(
     assert sent[-1][0] == "Bonjour"
 
 
+def test_past_answers_are_kept_only_to_compare(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """28/12/2026 : « octobre : 18 cycles », recopié d'une réponse d'avant malgré « au moins
+    12 » joint à la question."""
+    sent: list[int] = []
+
+    async def stream(
+        setting: Any, model: str, system: str, history: Any, text: str, *_: Any
+    ) -> AsyncIterator[dict[str, Any]]:
+        sent.append(len(history))
+        yield {"type": "delta", "text": "Oui"}
+
+    monkeypatch.setattr("wattslot.main.open_webui.stream", stream)
+    monkeypatch.setattr(
+        "wattslot.main.open_webui.load",
+        lambda _: OpenWebUISetting(url="http://192.0.2.1", api_key="x"),
+    )
+    before = [
+        {"role": "user", "content": "Combien de cycles du chauffe-eau ce mois-ci ?"},
+        {"role": "assistant", "content": "18 cycles."},
+    ]
+    for text in ("Et le mois dernier ?", "Compare avec le mois dernier", "Pourquoi ?"):
+        body = {"agent_id": "open_webui:x", "text": text, "history": before, "language": "fr"}
+        assert api.post("/api/assistant/chat/stream", json=body).status_code == 200
+    assert sent == [0, 2, 2]
+
+
 PROVIDERS = ("conversation.x", "open_webui:x")  # Home Assistant Assist, Open WebUI
 
 
@@ -439,15 +467,15 @@ def test_no_data_is_not_zero_for_any_provider(agent: str, ask: Any) -> None:
 def test_tomorrow_comes_with_its_plan(
     agent: str, ask: Any, state: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def planned(_: Any, day: date, lang: str) -> str:
-        return f"Plan du {day}, déjà calculé."
+    async def planned(_: Any, day: date, lang: str, cyclic: Any = ()) -> str:
+        return f"Plan du {day}, déjà calculé.{''.join(cyclic)}"
 
     monkeypatch.setattr("wattslot.assistant.facts.outlook", planned)
     tomorrow = datetime.now(state.raw.zone).date() + timedelta(days=1)
     before = [{"role": "user", "content": "Combien va coûter la journée ?"}]
     assert ask(agent, "et demain?", before).startswith(f"Plan du {tomorrow}, déjà calculé.")
     text = ask(agent, "Combien de cycles du chauffe-eau sont prévus aujourd'hui ?", [])
-    assert text.startswith(f"Plan du {tomorrow - timedelta(days=1)}, déjà calculé.")
+    assert text.startswith(f"Plan du {tomorrow - timedelta(days=1)}, déjà calculé.Ballon cellier")
 
 
 @pytest.mark.parametrize("agent", PROVIDERS)

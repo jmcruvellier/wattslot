@@ -299,6 +299,7 @@
   "assistant.outlook.tomorrow": "Plan van WattSlot voor morgen, {date}, al berekend:",
   "assistant.outlook.cost": "kosten van de dag {value}",
   "assistant.outlook.weather": "weer: {value}",
+  "assistant.outlook.cycles": "nog geplande cycli voor {device}: {count}",
   "assistant.outlook.devices": "geplande apparaten: {devices}",
   "assistant.outlook.no_device": "geen apparaat te starten",
   "assistant.outlook.rule": "Dit zijn verwachtingen, geen metingen. Gaat de vraag hierover, antwoord dan in een of twee zinnen met precies deze waarden; gebruik anders de tools.",

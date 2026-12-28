@@ -839,7 +839,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return message, None
         asked = f"{message.text} ({found.period})" if found.period else message.text
         text = f"{found.text}\n\n{asked}"
-        return message.model_copy(update={"text": text}), found.about
+        history = [] if found.alone else message.history
+        return message.model_copy(update={"text": text, "history": history}), found.about
 
     @app.post("/api/assistant/chat")
     async def post_assistant_chat(
@@ -916,7 +917,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 setting,
                 agent.removeprefix(open_webui.AGENT_PREFIX),
                 f"{system}\n\n{context}" if context else system,
-                message.history,
+                question.history,
                 question.text,
                 tools,
                 call,
