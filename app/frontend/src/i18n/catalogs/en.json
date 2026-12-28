@@ -2425,7 +2425,7 @@
     "later": "Running now",
     "ends": "ends {time}",
     "ends_big": "Ends {time}",
-    "cost_planned": "expected",
+    "cost_planned": "Expected today",
     "week_best": "Most sun {day}",
     "week_title": "The days ahead",
     "week_day": "Day",

@@ -81,7 +81,6 @@ export function NowScreen() {
           <Head tab="now" day={today} />
           <div className="nx-now-band">
             <InstantWeather report={report.data} />
-            <DayCost cost={report.data?.balance.cost_eur ?? null} />
             {view ? (
               <UpNext view={view} tomorrow={tomorrow.data} rows={rows} />
             ) : (
@@ -90,6 +89,7 @@ export function NowScreen() {
                 {!shell.viewLoading && shell.viewError !== 404 && <Btn onClick={shell.reloadView}>{t("next.retry")}</Btn>}
               </div>
             )}
+            <DayCost cost={report.data?.balance.cost_eur ?? null} />
           </div>
           <Moment view={view} loading={shell.viewLoading} />
           <Later rows={rows} />
@@ -120,13 +120,13 @@ function InstantWeather({ report }: { report: DayReport | undefined }) {
   return (
     <div className="nx-band-fact" data-missing={now ? undefined : ""}>
       <Glyph name={icon === "today" ? "sun" : icon} size={60} />
-      <b>{now ? [capitalized(skyLabel(t, now.condition, now.night)), temperature(now.temperature, report?.weather?.temperature_unit ?? "°C")].filter(Boolean).join(" · ") : "—"}</b>
+      <b>{now ? [capitalized(skyLabel(t, now.condition, now.night)), temperature(now.temperature, report?.weather?.temperature_unit ?? "°C").replace(" ", "\u00a0")].filter(Boolean).join("\u00a0· ") : "—"}</b>
       <small>{now ? t("next.weather_at", { time: time(now.at, language) }) : t(report ? "next.no_weather" : "next.loading")}</small>
     </div>
   );
 }
 
-/** Le coût du jour, jumeau de la météo, à côté d'elle : il ouvre le bilan. */
+/** Le coût du jour, jumeau de la météo, de l'autre côté de « À venir » : il ouvre le bilan. */
 function DayCost({ cost }: { cost: number | null }) {
   const { t } = useI18n();
   const { money } = useCurrency();

@@ -333,11 +333,15 @@ describe("nouveau design", () => {
     expect(screen.queryByText(/^Production solaire :/)).toBeNull();
   });
 
-  it("Maintenant : météo puis coût, qui ouvre le bilan, sans second coût plus bas", async () => {
+  it("Maintenant : météo, à venir, puis coût, qui ouvre le bilan, sans second coût plus bas", async () => {
     serve([WASHER], { "api/history/day": dayReport({ balance: balance({ consumption_kwh: 12, cost_eur: 2.15 }) }) });
     await open("#/today");
-    const cost = await screen.findByRole("button", { name: /2,15\s€\s*prévus/ });
-    expect([...document.querySelectorAll(".nx-now-band > *")].indexOf(cost)).toBe(1);
+    const cost = await screen.findByRole("button", { name: /2,15\s€\s*Prévus aujourd'hui/ });
+    const band = [...document.querySelectorAll(".nx-now-band > *")];
+    expect(band).toHaveLength(3);
+    expect(band[0]).toHaveClass("nx-band-fact");
+    expect(band[1]).not.toHaveClass("nx-band-fact");
+    expect(band[2]).toBe(cost);
     expect(screen.getAllByText(/2,15/)).toHaveLength(1);
     // Aucune invitation permanente : le graphique dit son geste aux seuls lecteurs d'écran.
     expect(screen.queryByText(/^Touchez/)).toBeNull();

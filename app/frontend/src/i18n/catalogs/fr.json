@@ -2425,7 +2425,7 @@
     "later": "En cours",
     "ends": "fin {time}",
     "ends_big": "Fin {time}",
-    "cost_planned": "prévus",
+    "cost_planned": "Prévus aujourd'hui",
     "week_best": "Plus de soleil {day}",
     "week_title": "Les jours à venir",
     "week_day": "Jour",

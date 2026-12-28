@@ -2425,7 +2425,7 @@
     "later": "Läuft gerade",
     "ends": "Ende {time}",
     "ends_big": "Ende {time}",
-    "cost_planned": "erwartet",
+    "cost_planned": "Heute erwartet",
     "week_best": "Am meisten Sonne: {day}",
     "week_title": "Die nächsten Tage",
     "week_day": "Tag",

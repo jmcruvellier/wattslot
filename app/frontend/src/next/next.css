@@ -1329,37 +1329,41 @@ html[data-design="next"] .nx select.nx-period-select {
   flex-direction: column;
 }
 
-/* Météo, coût du jour, puis « À venir » dans la place restante. Icônes, valeurs et textes des deux faits partagent leurs
- * rangées : ils restent alignés, même quand l'un passe à la ligne. */
+/* Météo, « À venir », coût du jour : deux côtés de même largeur, donc l'encart au milieu du panneau quel que soit le
+ * libellé de la météo. Les deux faits commencent à la même hauteur : icônes et valeurs restent alignées, même quand un
+ * texte passe à la ligne. */
 .nx-now-band {
   display: grid;
-  grid-template-columns: fit-content(28%) fit-content(18%) minmax(0, 1fr);
-  grid-template-rows: 1fr auto auto auto 1fr;
-  column-gap: var(--s4);
-  padding: var(--s4) 0 var(--s2);
+  /* Un cinquième par côté ; un peu plus quand la météo tient alors sur une ligne sans serrer les boutons de l'encart. */
+  --edge: max(20%, min(150px, 50% - 190px));
+  grid-template-columns: var(--edge) minmax(0, 1fr) var(--edge);
+  grid-template-rows: 1fr auto 1fr;
+  column-gap: var(--s3);
+  padding: var(--s3) 0;
   border-bottom: 1px solid var(--border);
 }
 
 .nx-now-band > :not(.nx-band-fact) {
   grid-row: 1 / -1;
-  grid-column: 3;
+  grid-column: 2;
+  align-self: center;
 }
 
 .nx .nx-band-fact {
   display: grid;
-  grid-row: 2 / 5;
-  grid-template-rows: subgrid;
+  grid-row: 2;
   grid-column: 1;
   row-gap: var(--s1);
   justify-items: center;
+  align-content: start;
   align-items: start;
   min-width: 0;
   color: var(--text);
   text-align: center;
 }
 
-.nx .nx-band-fact + .nx-band-fact {
-  grid-column: 2;
+.nx .nx-band-fact:last-child {
+  grid-column: 3;
 }
 
 .nx-band-fact svg {
@@ -1381,6 +1385,7 @@ html[data-design="next"] .nx select.nx-period-select {
   color: var(--text-dim);
   font-size: var(--xs);
   line-height: 1.3;
+  text-wrap: balance;
 }
 
 .nx-launch {
@@ -1771,6 +1776,47 @@ html[data-design="next"] .nx select.nx-period-select {
   font-size: var(--sm);
 }
 
+/* Entre la météo et le coût, l'encart est resserré : une carte entière à la fois, donc au milieu, les flèches dans son
+ * coin et les boutons sur toute sa largeur. */
+@media (min-width: 1181px) {
+  .nx-now-band .nx-launch:not(.nx-launch-idle),
+  .nx .nx-now-band .nx-up-track > li {
+    grid-template-columns: clamp(40px, 3vw, 52px) minmax(0, 1fr);
+    gap: var(--s2) var(--s3);
+    padding: var(--s3);
+  }
+
+  .nx-now-band .nx-launch-actions .nx-btn {
+    flex: 1 1 auto;
+    padding-inline: var(--s2);
+  }
+
+  .nx-now-band .nx-up-side {
+    top: var(--s3);
+    right: var(--s3);
+  }
+
+  .nx .nx-now-band .nx-up-track > li {
+    flex-basis: 100%;
+  }
+
+  .nx-now-band .nx-up-nav {
+    position: absolute;
+    z-index: 1;
+    top: 2px;
+    right: 2px;
+  }
+
+  .nx-now-band .nx-up-track h2 {
+    margin-right: 7.5rem;
+  }
+
+  .nx-now-band .nx-launch-idle {
+    justify-content: center;
+    text-align: center;
+  }
+}
+
 .nx-moment {
   position: relative;
   flex: 1 1 220px;
@@ -1792,9 +1838,11 @@ html[data-design="next"] .nx select.nx-period-select {
   @container (max-aspect-ratio: 1.7) {
     .nx-moment img {
       --measure: calc(var(--sz) * 6.2); /* place d'une mesure ; le toit commence sous celles du haut */
-      inset: 0 2% var(--measure);
+      /* Le faîte est à 14 % du haut de l'image : elle descend juste assez pour laisser voir « ≈ ». */
+      --roof: max(0px, (var(--sz) * 5.4 - 0.14 * (100cqh - var(--measure))) / 0.86);
+      inset: var(--roof) 2% var(--measure);
       width: 96%;
-      height: calc(100% - var(--measure));
+      height: calc(100% - var(--measure) - var(--roof));
     }
 
     .nx .nx-moment > .nx-metric:is([data-which="sun"], [data-which="home"]) {
@@ -5427,10 +5475,17 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   .nx-now-band {
     grid-template-rows: repeat(4, auto);
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: var(--s4) 0 var(--s2);
   }
 
   .nx .nx-band-fact {
     grid-row: 1 / 4;
+    grid-template-rows: subgrid;
+    align-content: normal;
+  }
+
+  .nx .nx-band-fact:last-child {
+    grid-column: 2;
   }
 
   .nx-now-band > :not(.nx-band-fact) {
