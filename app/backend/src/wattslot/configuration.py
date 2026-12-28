@@ -506,6 +506,10 @@ def follow_replaced(graph: GraphStore, before: HomeModel, home: HomeModel) -> di
 
 def load(graph: GraphStore) -> Configuration:
     """Réglages enregistrés (sans ceux par défaut : voir ``effective``)."""
+    return graph.model(GRAPH_CONFIGURATION, lambda: _load(graph))
+
+
+def _load(graph: GraphStore) -> Configuration:
     version = VERSION
     for row in graph.select(
         f"""

@@ -327,6 +327,11 @@ class Maintenance:
             self._graph.remove_graph(graph, flush=False)  # ce qui reste du graphe
             self._graph.flush()
             graphs_removed += 1
+            if period == HOUR:
+                with self._database:  # sa copie (``energy_hours.py``)
+                    self._database.execute(
+                        "DELETE FROM energy_months WHERE month <= ?", (month.isoformat(),)
+                    )
         for graph in partial:
             sensors = [
                 row["s"]

@@ -48,7 +48,7 @@ from pydantic import BaseModel
 from wattslot import history
 from wattslot.corrections import CorrectionStore, apply
 from wattslot.detection import ENERGY_ROLES, Role, slug
-from wattslot.energy_hours import EnergyHours
+from wattslot.energy_hours import EnergyHours, Saved
 from wattslot.home_assistant import ConnectionState, HomeAssistantClient, is_entity_id
 from wattslot.ingestion import Ingestor, Target
 from wattslot.ontology import BASE, HOME, VOCAB
@@ -103,6 +103,8 @@ FOLLOW_KEY = "statistics_follow"
 # conservation allongée le fait reculer : les heures entre les deux sont reprises de HA
 # (``extend_history``). Absent : installation d'avant ce repère, tenue pour à jour.
 HOURS_FROM_KEY = "history_hours_from"
+FEW = 200  # périodes lues une à une plutôt que par une requête : deux jours de quarts d'heure
+AGGREGATE_VALUES = {"energy_kwh": "energyKwh", "mean": "mean", "max": "max", "last": "last"}
 RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
 
 
@@ -333,10 +335,14 @@ def _counter(
     return Values(energy_kwh=energy), out
 
 
+def aggregate_iri(entity_id: str, period: str, start: datetime) -> str:
+    return f"{HOME}agg/{period}/{slug(entity_id)}/{int(start.timestamp())}"
+
+
 def aggregate_nquads(
     entity_id: str, target: Target, period: str, start: datetime, values: Values, graph: str
 ) -> str:
-    node = f"<{HOME}agg/{period}/{slug(entity_id)}/{int(start.timestamp())}>"
+    node = f"<{aggregate_iri(entity_id, period, start)}>"
     when = start.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     g = f"<{graph}>"
     lines = [
@@ -355,6 +361,11 @@ def aggregate_nquads(
             rounded = round(value, DECIMALS) + 0.0  # + 0.0 : pas de « -0.0 »
             lines.append(f'{node} <{VOCAB}{name}> "{rounded!r}"^^<{XSD}double> {g} .')
     return "\n".join(lines) + "\n"
+
+
+def _moment_of(nquads: str) -> datetime:
+    """Début de la période d'un agrégat, d'après son nom."""
+    return datetime.fromtimestamp(int(nquads.split(">", 1)[0].rsplit("/", 1)[1]), UTC)
 
 
 def live(targets: dict[str, Target]) -> dict[str, Target]:
@@ -377,7 +388,7 @@ class Aggregator:
         self._graph = graph
         self._database = database
         self._corrections = CorrectionStore(database)
-        self._energy_hours = EnergyHours(self._read_energy)
+        self._energy_hours = EnergyHours(self._read_energy, Saved(database))
         self._task: asyncio.Task[None] | None = None
         self._status = AggregationStatus(running=False)
         # Reprise de l'historique : agrégats en attente du chargement en masse (N-Quads, un par
@@ -789,7 +800,11 @@ class Aggregator:
                     client, entity_id, target, period, length, start, closed
                 )
                 if lines:
+                    # Un fournisseur en retard de plusieurs jours complète des jours établis.
+                    oldest = min(_moment_of(line) for line in lines)
                     await asyncio.to_thread(self._write_statistics, lines)
+                    if period == HOUR:
+                        self._energy_hours.forget(entity_id, oldest, self._raw.zone, moment)
                     written += len(lines)
                 if end is not None and (cursor is None or end > cursor):
                     cursors.setdefault(entity_id, {})[period] = end
@@ -1059,14 +1074,16 @@ class Aggregator:
     def hour_energy(self, entity_id: str, start: datetime, end: datetime) -> dict[datetime, float]:
         """Énergie de chaque heure (kWh, début en UTC), corrections comprises : comme ``read``,
         sans les autres valeurs, et sans relire les mois terminés (``energy_hours.py``)."""
-        if entity_id not in self._ingestor.targets:
+        target = self._ingestor.targets.get(entity_id)
+        if target is None:
             return {}
         row = self._database.execute(
             "SELECT (SELECT imported_at FROM history_import WHERE entity_id = ?), "
             "(SELECT value FROM app_settings WHERE key = ?)",
             (entity_id, HOURS_FROM_KEY),
         ).fetchone()
-        found = self._energy_hours.of(entity_id, start, end, self._raw.zone, tuple(row))
+        mark = (*row, target.sensor_iri)
+        found = self._energy_hours.of(entity_id, start, end, self._raw.zone, mark)
         for moment, correction in self._corrections.active(entity_id, HOUR, start, end).items():
             instant = moment.astimezone(UTC)
             if instant not in found:
@@ -1079,6 +1096,12 @@ class Aggregator:
 
     def _read_energy(self, entity_id: str, start: datetime, end: datetime) -> dict[datetime, float]:
         target = self._ingestor.targets[entity_id]
+        if (few := self._few(target, HOUR, start, end)) is not None:
+            return {
+                moment: float(values[f"{VOCAB}energyKwh"])
+                for moment, values in few
+                if f"{VOCAB}energyKwh" in values
+            }
         graphs = " UNION ".join(
             f"{{ GRAPH <{BASE}/graph/aggregates/{HOUR}/{month:%Y-%m}> {{ "
             f"?a <{SOSA}madeBySensor> <{target.sensor_iri}> ; <{VOCAB}start> ?t ; "
@@ -1091,6 +1114,27 @@ class Aggregator:
             moment = datetime.fromisoformat(row["t"]).astimezone(UTC)
             if low <= moment < high:
                 found[moment] = float(row["e"])
+        return found
+
+    def _few(
+        self, target: Target, period: str, start: datetime, end: datetime
+    ) -> list[tuple[datetime, dict[str, str]]] | None:
+        """Peu de périodes, lues par leur nom, triées : une requête parcourt tout le mois du
+        capteur, même pour une seule journée. ``None`` : trop de périodes, une requête va mieux."""
+        length = PERIODS[period]
+        if (end - start) / length > FEW:
+            return None
+        zone = self._raw.zone
+        moment = period_start(start, length, zone).astimezone(UTC)
+        if moment < start:
+            moment += length
+        found = []
+        while moment < end:
+            iri = aggregate_iri(target.entity_id, period, moment)
+            values = self._graph.values(iri, graph_iri(period, moment, zone))
+            if values.get(f"{SOSA}madeBySensor") == target.sensor_iri:
+                found.append((moment, values))
+            moment += length
         return found
 
     def read(
@@ -1106,6 +1150,27 @@ class Aggregator:
         target = self._ingestor.targets.get(entity_id)
         if target is None or period not in PERIODS:
             return []
+        if (few := self._few(target, period, start, end)) is not None:
+            return self._corrected(
+                [
+                    Aggregate(
+                        entity_id=entity_id,
+                        period=period,
+                        start=moment,
+                        **{
+                            field: float(values[f"{VOCAB}{name}"])
+                            for field, name in AGGREGATE_VALUES.items()
+                            if f"{VOCAB}{name}" in values
+                        },
+                    )
+                    for moment, values in few
+                ],
+                entity_id,
+                period,
+                start,
+                end,
+                corrected,
+            )
         zone = self._raw.zone
         pattern = (
             f"?a <{SOSA}madeBySensor> <{target.sensor_iri}> ; <{VOCAB}start> ?t . "
@@ -1135,6 +1200,17 @@ class Aggregator:
             for row in rows
         ]
         found.sort(key=lambda aggregate: aggregate.start)
+        return self._corrected(found, entity_id, period, start, end, corrected)
+
+    def _corrected(
+        self,
+        found: list[Aggregate],
+        entity_id: str,
+        period: str,
+        start: datetime,
+        end: datetime,
+        corrected: bool,
+    ) -> list[Aggregate]:
         if not corrected:
             return found
         return apply(found, self._corrections.active(entity_id, period, start, end))

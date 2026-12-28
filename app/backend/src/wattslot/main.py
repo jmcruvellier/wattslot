@@ -22,9 +22,16 @@ from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.datastructures import Headers
 from starlette.types import Scope
 
 from wattslot import (
@@ -285,10 +292,19 @@ class TemplateSummary(BaseModel):
 class InterfaceFiles(StaticFiles):
     """Interface compilée (lot 7.1) : la page d'accueil est revalidée à chaque visite, pour qu'une
     mise à jour de l'application soit vue aussitôt ; les fichiers de ``assets/``, dont le nom porte
-    l'empreinte du contenu (Vite), sont gardés un an par le navigateur."""
+    l'empreinte du contenu (Vite), sont gardés un an par le navigateur. Un fichier compressé à la
+    construction (``precompress.mjs``) est envoyé tel quel au navigateur qui l'accepte."""
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         response = await super().get_response(path, scope)
+        if isinstance(response, FileResponse) and response.status_code == 200:
+            packed = f"{response.path}.gz"
+            if await asyncio.to_thread(os.path.isfile, packed):
+                accepted = "gzip" in Headers(scope=scope).get("accept-encoding", "")
+                if accepted and "range" not in Headers(scope=scope):
+                    response = FileResponse(packed, media_type=response.media_type)
+                    response.headers["Content-Encoding"] = "gzip"
+                response.headers["Vary"] = "Accept-Encoding"
         immutable = path.replace("\\", "/").startswith("assets/")
         response.headers["Cache-Control"] = (
             "public, max-age=31536000, immutable" if immutable else "no-cache"

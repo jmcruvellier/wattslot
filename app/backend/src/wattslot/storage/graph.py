@@ -28,10 +28,14 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 from datetime import timedelta
 from pathlib import Path
+from typing import Any, TypeVar
 
 import pyoxigraph
+from pydantic import BaseModel
 
 from wattslot.storage.raw import FLUSH_TRIPLES
+
+Model = TypeVar("Model", bound=BaseModel)
 
 GRAPH_DIRNAME = "oxigraph"
 # Temps au plus entre deux flush des petites écritures (le brut garde le sien, une heure : ses
@@ -48,6 +52,20 @@ class GraphStore:
         self._unflushed = 0  # quadruplets écrits par add_nquads(deferred=True) depuis le flush
         self._flushed_at = clock()
         self._replacing = threading.Lock()
+        self._models: dict[str, tuple[int, Any]] = {}  # modèles tirés d'un graphe (``model``)
+        self._changes = 0
+
+    def model(self, graph: str, build: Callable[[], Model]) -> Model:
+        """Modèle tiré d'un petit graphe (maison, réglages), lu une fois tant qu'aucun graphe n'est
+        remplacé : une page le demandait dix fois, en dizaines de millisecondes. Chacun reçoit sa
+        copie. Les agrégats ajoutés ne changent aucun de ces graphes."""
+        changes = self._changes
+        kept = self._models.get(graph)
+        if kept is None or kept[0] != changes:
+            kept = (changes, build())
+            self._models[graph] = kept
+        found: Model = kept[1].model_copy(deep=True)
+        return found
 
     def quad_count(self) -> int:
         return len(self._store)
@@ -60,6 +78,7 @@ class GraphStore:
             self._store.load(
                 turtle, format=pyoxigraph.RdfFormat.TURTLE, base_iri=base_iri, to_graph=node
             )
+            self._changes += 1
             self._store.flush()
 
     def turtle(self, graph: str) -> bytes:
@@ -82,6 +101,7 @@ class GraphStore:
             self._store.extend(
                 pyoxigraph.Quad(t.subject, t.predicate, t.object, node) for t in triples
             )
+            self._changes += 1
             self._store.flush()
 
     def add_nquads(self, nquads: str, deferred: bool = False) -> None:
@@ -113,10 +133,19 @@ class GraphStore:
         for solution in solutions:
             yield {name: solution[name].value for name in names if solution[name] is not None}
 
+    def values(self, subject: str, graph: str) -> dict[str, str]:
+        """Propriétés d'un nœud connu, valeurs en texte : sans requête, quelques microsecondes. Pour
+        peu de nœuds dont l'IRI se calcule ; une seule valeur par propriété."""
+        found = self._store.quads_for_pattern(
+            pyoxigraph.NamedNode(subject), None, None, pyoxigraph.NamedNode(graph)
+        )
+        return {q.predicate.value: q.object.value for q in found if hasattr(q.object, "value")}
+
     def update(self, sparql: str, flush: bool = True) -> None:
         """Mise à jour SPARQL (une transaction : à garder petite), suivie d'un ``flush`` ;
         ``flush=False`` : série de mises à jour, à l'appelant d'appeler ``flush`` à la fin."""
         self._store.update(sparql)
+        self._changes += 1
         if flush:
             self._store.flush()
 
@@ -128,6 +157,7 @@ class GraphStore:
         millions de triplets est à vider d'abord par petits lots (règles de mémoire).
         ``flush=False`` : série de retraits, à l'appelant d'appeler ``flush`` à la fin."""
         self._store.remove_graph(pyoxigraph.NamedNode(graph))
+        self._changes += 1
         if flush:
             self._store.flush()
 
