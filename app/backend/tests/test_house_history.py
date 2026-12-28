@@ -547,7 +547,7 @@ def test_the_report_and_the_timeline_agree_on_the_cycles() -> None:
 
         row = Fake(device="washer", kind="cycle", actual=list(bars))
         status = Fake(device="washer", appliance="washer", running=running)
-        return Fake(timeline=Fake(rows=[row], statuses=[status]))
+        return Fake(kind="yesterday", timeline=Fake(rows=[row], statuses=[status]))
 
     home = house(GRID, WASHER)
     first = Bar(start_hour=13.0, end_hour=15.25, energy_kwh=0.94)

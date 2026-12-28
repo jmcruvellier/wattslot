@@ -6,13 +6,13 @@ import { clock, kwh, percent, power, wholeHour } from "../plan/format";
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
 import type { BatteryCurve, Bar, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
-import { shiftDay, type Balance, type CycleRecord, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
+import { shiftDay, type Balance, type CycleRecord, type LatestCycle, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
 import { keyOf, kindOf, type House } from "./home";
 import type { Line, LinePoint, Reading } from "./plotMath";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
-export type SegState = "done" | "running" | "planned" | "confirmed" | "ended" | "missed" | "proposed" | "programmed"; // ended : « Fait », sans cycle mesuré ; confirmed : « C'est lancé », pas encore détecté ; les deux derniers : charge complète
+export type SegState = "done" | "running" | "waiting" | "planned" | "confirmed" | "ended" | "missed" | "proposed" | "programmed"; // ended : « Fait », sans cycle mesuré ; confirmed : « C'est lancé », pas encore détecté ; les deux derniers : charge complète
 
 export interface Seg {
   start: number;
@@ -28,7 +28,7 @@ export interface Seg {
   quiet?: boolean; // morceau d'un bloc coupé par un autre : l'énergie est écrite sur le plus long
 }
 
-export type RowState = "running" | "confirmed" | "planned" | "late" | "done" | "missed" | "none";
+export type RowState = "running" | "waiting" | "confirmed" | "planned" | "late" | "done" | "missed" | "none";
 
 export interface DayRow {
   id: string;
@@ -84,6 +84,10 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], confirmed: Readon
     if (actual && status) {
       used.add(actual);
       const length = bar.end_hour - bar.start_hour;
+      if (status.waiting && status.still_w == null) {
+        segs.push(seg(actual, now === null ? "done" : "waiting", { cycle: bar.cycle ?? row.device }));
+        continue;
+      }
       // En cours : la fin prévue est le départ réel et la durée annoncée.
       const end = status.running ? Math.max(actual.end_hour, actual.start_hour + length) : actual.end_hour;
       segs.push(
@@ -103,7 +107,7 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], confirmed: Readon
     // Réveils de veille : une activité sans énergie à écrire n'est pas un passage.
     // En marche sans avoir été prévu : sa fin n'est pas connue, elle n'est pas annoncée.
     const running = now !== null && Boolean(bar.running);
-    if (!used.has(bar) && (running || bar.energy_kwh >= 0.05)) segs.push(seg(bar, running ? "running" : "done", { cycle: null, since: bar.since_hour }));
+    if (!used.has(bar) && (running || bar.energy_kwh >= 0.05)) segs.push(seg(bar, running ? (bar.waiting ? "waiting" : "running") : "done", { cycle: null, since: bar.since_hour }));
   }
   // Fin du cycle de la veille, tant que rien de mesuré ne la remplace.
   if (row.actual.length === 0) for (const bar of row.planned) if (bar.carried) segs.push(seg(bar, "planned"));
@@ -179,7 +183,7 @@ export function cycleState(rows: DayRow[], cycle: string): RowState | null {
   const row = rows.find((item) => item.device === cycle.replace(/ #\d+$/, ""));
   if (!row) return null;
   const found = row.segs.find((item) => item.cycle === cycle)?.state;
-  return found === "running" || found === "confirmed" || found === "done" || found === "missed" ? found : found === "ended" ? "done" : row.segs.length > 1 && found ? "planned" : row.state;
+  return found === "running" || found === "waiting" || found === "confirmed" || found === "done" || found === "missed" ? found : found === "ended" ? "done" : row.segs.length > 1 && found ? "planned" : row.state;
 }
 
 /** « 10h à 13h » ; une fin après minuit dit « demain ». */
@@ -215,6 +219,9 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
       when: t("next.running_until", { time: clock(running.end * 60, language) }),
     };
   }
+  // Il ne consomme plus, mais une reprise continuerait le même cycle : ni « en marche » ni « terminé ».
+  const waiting = segs.find((item) => item.state === "waiting");
+  if (waiting) return { ...row, state: "waiting", start: waiting.since ?? waiting.start, end: waiting.end, when: t("next.cycle_stopped", { time: clock(waiting.end * 60, language) }) };
   const said = segs.find((item) => item.state === "confirmed");
   if (said) {
     const at = starts.find((item) => item.device === said.cycle)?.at_min ?? 0;
@@ -399,11 +406,13 @@ export function sum(...values: (number | null)[]): number | null {
 
 export function segLabel(item: Seg, t: T): string {
   if (item.text) return item.text;
+  // Sous 1 kWh, un cycle au centième, comme sur sa fiche : 0,48 y devenait « 0,5 ».
+  const digits = item.sign === 0 && item.kwh < 0.995 ? 2 : 1;
   const sign = item.sign > 0 ? "+" : item.sign < 0 ? "−" : "";
   if (item.state === "running" && item.total !== null) {
-    return t("next.kwh_of", { done: kwh(item.kwh, 1), total: kwh(item.total, 1) });
+    return t("next.kwh_of", { done: kwh(item.kwh, digits), total: kwh(item.total, 1) });
   }
-  return `${sign}${kwh(item.kwh, 1)} kWh`;
+  return `${sign}${kwh(item.kwh, digits)} kWh`;
 }
 
 /** Valeurs d'une heure du jour, pour la lecture au doigt. */
@@ -580,6 +589,23 @@ function nextMonth(month: string): string {
 /** Dessin d'un cycle et de sa plage habituelle, du départ à l'arrêt (heures depuis le départ). Les
  * quarts d'heure mesurés gardent leur valeur. Au repos : la puissance relevée juste avant et juste
  * après ; sans relevé, un raccord en pointillé vers la veille connue, sinon zéro. */
+/** Le cycle en cours, tel que le graphique et les tableaux montrent un cycle ; aucun sans départ connu. */
+export function currentCycle(latest: LatestCycle | null | undefined): CycleRecord | null {
+  if (!latest?.start || latest.minutes === null || latest.energy_kwh === null || !latest.watts?.length) return null;
+  return {
+    start: latest.start,
+    end: latest.end ?? new Date(new Date(latest.start).getTime() + latest.minutes * 60_000).toISOString(),
+    minutes: latest.minutes,
+    energy_kwh: latest.energy_kwh,
+    mean_w: latest.mean_w ?? 0,
+    unusual: null,
+    verdict: null,
+    watts: latest.watts,
+    before_w: latest.before_w ?? null,
+    current: latest.state,
+  };
+}
+
 export function cycleShape(cycle: CycleRecord, usual: Usual | null): { points: LinePoint[]; band: { x: number; low: number; high: number }[] | undefined } {
   const end = cycle.minutes / 60;
   const [before, after] = [cycle.before_w ?? null, cycle.after_w ?? null];
@@ -589,7 +615,8 @@ export function cycleShape(cycle: CycleRecord, usual: Usual | null): { points: L
     { x: 0, y: rest, measured: before !== null },
     // Dernier quart d'heure entamé : sa moyenne est au milieu de sa partie en marche.
     ...cycle.watts.map((watts, i) => ({ x: Math.min((i + 0.5) / 4, (i / 4 + end) / 2), y: watts, measured: true })),
-    { x: end, y: after ?? rest, measured: after !== null },
+    // En marche : la courbe s'arrête à la dernière mesure, sans retomber ni se prolonger.
+    cycle.current === "running" ? { x: end, y: cycle.watts.at(-1) ?? rest, measured: true } : { x: end, y: after ?? rest, measured: after !== null },
     ...(after === null ? [] : [{ x: end + 0.25, y: after, measured: true }]),
   ];
   const last = usual?.high_w.length ?? 0;

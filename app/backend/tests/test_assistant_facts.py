@@ -696,3 +696,23 @@ def test_two_appliances_of_a_kind_are_both_answered() -> None:
     assert said(CLOCK, text, twins, TODAY, "fr").devices == ("dryer", "dryer2")
     text = "Combien de cycles du sèche-linge bas hier ?"
     assert said(CLOCK, text, twins, TODAY, "fr").devices == ("dryer2",)
+
+
+def test_a_stopped_cycle_is_counted_neither_running_nor_done() -> None:
+    from types import SimpleNamespace as Fake
+
+    from wattslot.assistant import facts
+    from wattslot.views.timeline import Bar
+
+    def said(*bars: Bar) -> str | None:
+        row = Fake(device="Lave-linge", kind="cycle", actual=list(bars))
+        timeline = Fake(rows=[row], statuses=[])
+        view = Fake(timeline=timeline, confirmed_starts=[])
+        return facts._today_cycles(view, "Lave-linge", "fr")
+
+    done = Bar(start_hour=8, end_hour=9, energy_kwh=0.9)
+    running = Bar(start_hour=12, end_hour=12.2, energy_kwh=0.0, running=True)
+    waiting = Bar(start_hour=12, end_hour=13, energy_kwh=0.5, running=True, waiting=True)
+    first, second = said(done, running), said(done, waiting)
+    assert first is not None and "fin à confirmer" not in first
+    assert second is not None and second.endswith("arrêtés mais fin à confirmer 1")

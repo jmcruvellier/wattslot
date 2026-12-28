@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { power, setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, shareText, sum, trend } from "./model";
+import { costOf, coverageOf, cycleState, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, segLabel, shareText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -40,6 +40,15 @@ describe("lignes d'un jour", () => {
     expect(shown({ running: true })).toMatchObject({ state: "running", start: 12, end: null, when: "next.running_since 12h" });
     expect(shown({ running: true, start_hour: 0, since_hour: 22 })).toMatchObject({ start: 22, when: "next.running_since 22h" });
     expect(shown({})).toMatchObject({ state: "done", end: 13 });
+  });
+
+  it("arrêté, fin à confirmer : ni en marche ni terminé, avec l'heure de son arrêt", () => {
+    const [found] = dayRows(dayReport(), view([row({ actual: [bar(12, 13, 0.48, { running: true, waiting: true })] })]), house(), 13.2, "fr", t);
+    expect(found).toMatchObject({ state: "waiting", start: 12, end: 13, when: "next.cycle_stopped 13h" });
+    expect(found.segs).toHaveLength(1);
+    expect(cycleState([found], "Voiture")).toBe("waiting");
+    // Au centième sous 1 kWh, comme sur sa fiche.
+    expect(segLabel(found.segs[0], t)).toMatch(/^0[.,]48 kWh$/);
   });
 
   it("un départ prévu et passé sans mesure est dit manqué, jamais fait", () => {
@@ -285,6 +294,11 @@ describe("« Fait »", () => {
 
   it("mesuré et arrêté : terminé, comme un cycle vu", () => {
     expect(cycle({ status: "on_time", actual_start_min: 600, ended_min: 700 }, seen(false)).state).toBe("done");
+  });
+
+  it("arrêté après son départ demandé : la fin prévue n'est plus annoncée", () => {
+    const row = cycle({ status: "on_time", actual_start_min: 600, running: true, waiting: true, actual_end_min: 690 }, seen(true));
+    expect([row.state, row.start, row.end, row.when]).toEqual(["waiting", 10, 11.5, "next.cycle_stopped 11h30"]);
   });
 
   it("consomme encore : reste en marche, et le dit", () => {

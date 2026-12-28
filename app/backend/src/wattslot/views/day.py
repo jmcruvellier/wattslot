@@ -284,6 +284,8 @@ class DayView(BaseModel):
     # Aujourd'hui (lot 6b.3) : le moment et le prochain appareil à lancer, ajoutés par les routes.
     now: Now | None = None
     next_action: NextAction | None = None
+    # Tous les appareils encore à lancer aujourd'hui, ``next_action`` en tête.
+    upcoming: list[NextAction] = []
     # Sans prochaine action : pourquoi (tout est lancé, annulé, rien de prévu aujourd'hui).
     idle_reason: IdleReason | None = None
     # Départs confirmés (« C'est lancé ») que les mesures ne montrent pas encore : on peut

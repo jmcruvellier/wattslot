@@ -132,7 +132,7 @@ The conversation card of the **Assistant** screen suggests questions, by theme, 
 
 ## The assistant panel
 
-**Assistant** opens a panel on any screen; the button is at the top, next to “Updated”. On a wide window (from 1430 px), the panel sits beside the page, which narrows to make room; on a smaller one it covers part of it. It knows which screen, day or device you are looking at; this context, sent with the main figures of that screen, is written above the question and can be removed.
+**Assistant** opens a panel on any screen; the button is at the top, between “Data up to date” and “Settings”. On a wide window (from 1430 px), the panel sits beside the page, which narrows to make room; on a smaller one it covers part of it. It knows which screen, day or device you are looking at; this context, sent with the main figures of that screen, is written above the question and can be removed.
 
 - **It only reads.** From this panel, it files no request and changes no setting; use **Run a device** for a request. A Home Assistant agent also keeps the rights you gave it in Home Assistant.
 - **With Open WebUI**, the answer appears as it is written and can be stopped. **With a Home Assistant agent**, it arrives in one piece, and closing the wait does not stop the agent.

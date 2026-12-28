@@ -8,8 +8,8 @@ import { useI18n } from "../i18n/I18nProvider";
 import { BatteryList } from "../plan/BatteryList";
 import { cancelTask, restoreTask } from "../plan/cancelled";
 import { cycleLabels } from "../plan/cycleLabel";
-import { clock, kwh, longDate, percent, power, time, wholeHour } from "../plan/format";
-import { FullChargeCard, PlanFullChargePanel } from "../plan/fullCharge";
+import { clock, kwh, longDate, percent, time, wholeHour } from "../plan/format";
+import { PlanFullChargePanel } from "../plan/fullCharge";
 import OtherStarts from "../plan/OtherStarts";
 import PhasesCard from "../plan/PhasesCard";
 import { capitalized } from "../plan/sky";
@@ -17,10 +17,11 @@ import { startChoices } from "../plan/startChoices";
 import type { CardLine } from "../plan/types";
 import { stillDrawing, useStarts, waitingFor, withdrawStart } from "../plan/declared";
 import RequestsSection from "../start/RequestsSection";
-import type { AlertItem } from "./alerts";
 import { shiftDay, useApi, useDay, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
+import { readingNote, useNow, watts as wattsOf, type LiveNow } from "./instant";
+import { WithNow } from "./WithNow";
 import { ownNow, partsOf, wholeNow } from "./installation";
 import { BatteryPhases } from "./Compare";
 import { COLORS, dayLines, dayTotals, hourReading, houseSoc, offPeak, STACK } from "./model";
@@ -123,6 +124,7 @@ function DayRequests() {
           started={started}
           running={(view?.timeline.statuses ?? []).filter((status) => status.running).map((status) => status.device)}
           still={stillDrawing(view)}
+          unsure={(view?.timeline.statuses ?? []).filter((status) => status.waiting && status.still_w == null).map((status) => status.device)}
           waits={waitingFor(view)}
         />
       </div>
@@ -159,8 +161,8 @@ function ChargePanel({ day }: { day: string }) {
 
 function AlertsPanel() {
   const { t } = useI18n();
-  const { alerts, view, reloadView, today } = useShell();
-  const { go, navigate } = usePanel();
+  const { alerts } = useShell();
+  const { go } = usePanel();
   return (
     <div className="nx-alerts">
       <header className="nx-pane-head">
@@ -168,57 +170,15 @@ function AlertsPanel() {
       </header>
       {alerts.length === 0 && <Message title={t("next.alert.none")} />}
       <ul className="nx-list">
-        {alerts.map((item) =>
-          item.charge ? (
-            <li key={item.id} className="nx-former">
-              <FullChargeCard
-                advice={view?.full_charge ?? null}
-                option={item.charge}
-                today={today}
-                onNavigate={(target) => (target === "#/planning" ? go({ view: "week" }) : navigate(target))}
-                onChanged={reloadView}
-              />
-            </li>
-          ) : (
-            <AlertRow key={item.id} item={item} onChanged={reloadView} />
-          ),
-        )}
+        {alerts.map(({ id, tone, text, route }) => (
+          <li key={id} className="nx-alert-item" data-tone={tone}>
+            <Glyph name={tone === "warning" ? "alert" : "info"} size={22} />
+            <span>{text}</span>
+            {route && <Btn onClick={() => go(route)}>{t("next.alert.see")}</Btn>}
+          </li>
+        ))}
       </ul>
     </div>
-  );
-}
-
-function AlertRow({ item, onChanged }: { item: AlertItem; onChanged: () => void }) {
-  const { t } = useI18n();
-  const { go } = usePanel();
-  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
-  const { action, route } = item;
-  return (
-    <li className="nx-alert-item" data-tone={item.tone}>
-      <Glyph name={item.tone === "warning" ? "alert" : "info"} size={22} />
-      <span>
-        {item.text}
-        {state === "failed" && <small role="alert">{t("next.failed")}</small>}
-      </span>
-      {action && (
-        <Btn
-          disabled={state === "busy"}
-          onClick={() => {
-            setState("busy");
-            action.run().then(
-              () => {
-                setState("idle");
-                onChanged();
-              },
-              () => setState("failed"),
-            );
-          }}
-        >
-          {action.label}
-        </Btn>
-      )}
-      {route && !action && <Btn onClick={() => go(route)}>{t("next.alert.see")}</Btn>}
-    </li>
   );
 }
 
@@ -327,10 +287,9 @@ const GLYPHS: Record<Which, GlyphName> = { sun: "sun", home: "house", battery: "
 /** Soleil, maison, batterie ou réseau, dans leur ensemble : aujourd'hui (mesuré, prévu, écart),
  * jour par jour, et chacune des installations s'il y en a plusieurs. */
 export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: DeviceTab | null; onTab?: (tab: DeviceTab) => void }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const [own, setOwn] = useState<DeviceTab>("today");
   const { go } = usePanel();
-  const { view } = useShell();
   const house = useHouse();
   const parts = which === "home" ? [] : partsOf(house, which);
   const many = parts.length > 1;
@@ -341,12 +300,16 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
     { key: "months", label: t("next.period.month") },
   ];
   const tab = tabs.find((item) => item.key === (given === undefined ? own : given))?.key ?? "today";
-  const now = which === "home" ? null : wholeNow(which, view, t);
+  const state = (live: LiveNow | null) => {
+    if (which === "home") return live?.consumption_w != null ? wattsOf(live.consumption_w, live.instant?.readings?.home) : t(live?.instant?.unsettled ? "next.instant.unsettled" : "next.no_reading");
+    const now = wholeNow(which, live, language, t);
+    return [now.value, now.state].filter(Boolean).join(", ");
+  };
   return (
     <FileFrame
       icon={<Glyph name={GLYPHS[which]} size={36} />}
       title={name}
-      state={now ? [now.value, now.state].filter(Boolean).join(", ") : view?.now?.consumption_w != null ? power(view.now.consumption_w) : t("next.no_reading")}
+      state={<WithNow>{state}</WithNow>}
       tabs={tabs}
       value={tab}
       onChange={onTab ?? setOwn}
@@ -375,12 +338,13 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
 
 /** Une installation parmi plusieurs : sa valeur du moment et son énergie du jour, à elle seule. */
 function Part({ device }: { device: HomeDevice }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const { go } = usePanel();
-  const { view, devices } = useShell();
+  const { devices } = useShell();
+  const { now } = useNow();
   const house = useHouse();
   const { data } = useApi<DeviceHistory>(`api/history/devices/${encodeURIComponent(device.key)}`, 5 * 60_000);
-  const { value, state } = ownNow(device, house, view, devices, t);
+  const { value, state } = ownNow(device, house, now, devices, language, t);
   const known = (data?.today ?? []).map((item) => item.energy_kwh).filter((item): item is number => item !== null);
   const today = known.length > 0 ? t("next.measured_today", { kwh: kwh(known.reduce((sum, item) => sum + item, 0)) }) : null;
   return (
@@ -422,53 +386,55 @@ export function EnergyToday({ which }: { which: Which }) {
     const size = Math.round((value / first - 1) * 100);
     return t("next.gap", { percent: `${size < 0 ? "−" : size > 0 ? "+" : ""}${percent(Math.abs(size))}` });
   };
-  const now = view?.now ?? null;
-  const watts = (value: number | null | undefined) => (value == null ? "—" : power(value));
-  const span = now?.since && now.until ? t("next.mean_of", { start: time(now.since, language), end: time(now.until, language) }) : undefined;
-  const level = houseSoc(now);
   const ticks = [0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }));
-  const facts = {
-    sun: [
-      { label: t("next.right_now"), value: watts(now?.production_w), help: span },
-      { label: t("next.produced_so_far"), value: energy(measured((hour) => hour.production_kwh)) },
-      { label: t("next.expected_today"), value: energy(balance.production_kwh), help: gap("production") },
-      { label: t("next.first_forecast"), value: energy(card("production")?.estimated_kwh) },
-      { label: t("next.self_consumed"), value: balance.self_consumption_percent === null ? "—" : `${percent(balance.self_consumption_percent)} %` },
-      { label: t("next.sent"), value: energy(balance.export_kwh) },
-    ],
-    home: [
-      { label: t("next.right_now"), value: watts(now?.consumption_w), help: span },
-      { label: t("next.consumed_so_far"), value: energy(measured((hour) => hour.consumption_kwh)) },
-      { label: t("next.expected_today"), value: energy(balance.consumption_kwh), help: gap("consumption") },
-      { label: t("next.first_forecast"), value: energy(card("consumption")?.estimated_kwh) },
-      { label: t("next.autonomy"), value: balance.autonomy_percent === null ? "—" : `${percent(balance.autonomy_percent)} %` },
-    ],
-    battery: [
-      { label: t("next.right_now"), value: level === null ? "—" : `${percent(level)} %`, help: now?.battery_w ? t(now.battery_w > 0 ? "next.state.charging" : "next.state.discharging", { power: power(now.battery_w) }) : undefined },
-      { label: t("next.soc_end"), value: `${percent(totals.soc)} %` },
-      { label: t("next.line.charge"), value: energy(balance.charge_kwh) },
-      { label: t("next.line.discharge"), value: energy(balance.discharge_kwh) },
-      ...(view?.departure
-        ? [
-            {
-              label: t("next.soc_midnight"),
-              value: `${percent(view.departure.soc_percent)} %`,
-              help: view.departure.expected_percent !== null ? t("next.expected_percent", { percent: percent(view.departure.expected_percent) }) : undefined,
-            },
-          ]
-        : []),
-      ...(view?.departure?.full_charge?.days != null
-        ? [{ label: t("next.last_full"), value: t("next.days_ago", { count: view.departure.full_charge.days }) }]
-        : []),
-    ],
-    grid: [
-      { label: t("next.right_now"), value: watts(now?.grid_w), help: now?.grid_w ? t(now.grid_w > 0 ? "next.state.buying" : "next.state.selling") : undefined },
-      { label: t("next.bought"), value: energy(balance.import_kwh) },
-      { label: t("next.of_which_off_peak"), value: energy(balance.grid_off_peak_kwh) },
-      ...(data.solar ? [{ label: t("next.sent"), value: energy(balance.export_kwh) }] : []),
-      { label: t("next.first_forecast"), value: energy(card("grid_import")?.estimated_kwh) },
-    ],
-  }[which];
+  const factsOf = (now: LiveNow | null) => {
+    const reading = now?.instant?.readings?.[which];
+    const watts = (value: number | null | undefined) => (value == null ? "—" : wattsOf(value, reading));
+    const span = now?.instant ? readingNote(reading, language, t) : now?.since && now.until ? t("next.mean_of", { start: time(now.since, language), end: time(now.until, language) }) : undefined;
+    const level = houseSoc(now);
+    return {
+      sun: [
+        { label: t("next.right_now"), value: watts(now?.production_w), help: span },
+        { label: t("next.produced_so_far"), value: energy(measured((hour) => hour.production_kwh)) },
+        { label: t("next.expected_today"), value: energy(balance.production_kwh), help: gap("production") },
+        { label: t("next.first_forecast"), value: energy(card("production")?.estimated_kwh) },
+        { label: t("next.self_consumed"), value: balance.self_consumption_percent === null ? "—" : `${percent(balance.self_consumption_percent)} %` },
+        { label: t("next.sent"), value: energy(balance.export_kwh) },
+      ],
+      home: [
+        { label: t("next.right_now"), value: watts(now?.consumption_w), help: span },
+        { label: t("next.consumed_so_far"), value: energy(measured((hour) => hour.consumption_kwh)) },
+        { label: t("next.expected_today"), value: energy(balance.consumption_kwh), help: gap("consumption") },
+        { label: t("next.first_forecast"), value: energy(card("consumption")?.estimated_kwh) },
+        { label: t("next.autonomy"), value: balance.autonomy_percent === null ? "—" : `${percent(balance.autonomy_percent)} %` },
+      ],
+      battery: [
+        { label: t("next.right_now"), value: level === null ? "—" : `${percent(level)} %`, help: now?.battery_w ? t(now.battery_w > 0 ? "next.state.charging" : "next.state.discharging", { power: wattsOf(now.battery_w, reading) }) : span },
+        { label: t("next.soc_end"), value: `${percent(totals.soc)} %` },
+        { label: t("next.line.charge"), value: energy(balance.charge_kwh) },
+        { label: t("next.line.discharge"), value: energy(balance.discharge_kwh) },
+        ...(view?.departure
+          ? [
+              {
+                label: t("next.soc_midnight"),
+                value: `${percent(view.departure.soc_percent)} %`,
+                help: view.departure.expected_percent !== null ? t("next.expected_percent", { percent: percent(view.departure.expected_percent) }) : undefined,
+              },
+            ]
+          : []),
+        ...(view?.departure?.full_charge?.days != null
+          ? [{ label: t("next.last_full"), value: t("next.days_ago", { count: view.departure.full_charge.days }) }]
+          : []),
+      ],
+      grid: [
+        { label: t("next.right_now"), value: watts(now?.grid_w), help: now?.grid_w ? [t(now.grid_w > 0 ? "next.state.buying" : "next.state.selling"), now.instant && span].filter(Boolean).join(", ") : span },
+        { label: t("next.bought"), value: energy(balance.import_kwh) },
+        { label: t("next.of_which_off_peak"), value: energy(balance.grid_off_peak_kwh) },
+        ...(data.solar ? [{ label: t("next.sent"), value: energy(balance.export_kwh) }] : []),
+        { label: t("next.first_forecast"), value: energy(card("grid_import")?.estimated_kwh) },
+      ],
+    }[which];
+  };
   return (
     <div className="nx-consumption">
       {which === "grid" ? (
@@ -517,8 +483,8 @@ export function EnergyToday({ which }: { which: Which }) {
       ) : (
         <Message title={t("next.no_measure_day")} />
       )}
-      <Facts items={facts} />
-      {which === "battery" && (now?.batteries?.length ?? 0) > 1 && <BatteryList batteries={now?.batteries ?? []} />}
+      <WithNow>{(now) => <Facts items={factsOf(now)} />}</WithNow>
+      {which === "battery" && <WithNow>{(now) => (now?.batteries?.length ?? 0) > 1 && <BatteryList batteries={now?.batteries ?? []} />}</WithNow>}
       {which === "battery" && view && <BatteryPhases view={view} />}
       {which === "grid" && view && <PhasesCard view={view} />}
     </div>

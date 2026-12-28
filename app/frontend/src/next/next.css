@@ -796,22 +796,28 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 }
 
 .nx-top nav a[data-section="settings"] {
-  order: 4;
+  order: 5;
 }
 
 @media (min-width: 900px) {
-  /* Une seule rangée : « Mis à jour » se place entre « Faire tourner » et « Réglages ». */
+  /* Une seule rangée ; à droite, dans l'ordre : fraîcheur, Assistant, Réglages, séparés pareil. */
   .nx-top {
-    gap: var(--s5);
+    --between: var(--s5);
+    gap: var(--between);
   }
 
   .nx-top nav {
     display: contents;
   }
 
+  .nx-top .nx-sync-button {
+    padding-inline: var(--s2);
+  }
+
+  .nx-top nav .nx-ask-button::before,
   .nx-top nav a[data-section="settings"]::before {
     position: absolute;
-    inset: 22% auto 22% calc(-0.5 * clamp(4px, 1.7vw, 36px));
+    inset: 22% auto 22% calc(-0.5 * var(--between));
     border-left: 1px solid var(--border);
     content: "";
   }
@@ -875,15 +881,49 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
 }
 
-.nx-sync-menu p:not([role]) {
+.nx-sync-menu dl {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+}
+
+.nx-sync-menu dl > div {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--s3);
 }
 
-.nx-sync-menu span {
+.nx-sync-menu dt {
+  color: var(--text-dim);
+}
+
+.nx-sync-menu dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.nx-sync-menu div[data-late] dd {
+  color: var(--nx-alert);
+}
+
+.nx-sync-actions {
   display: grid;
+  gap: var(--s2);
+}
+
+.nx-sync-result:empty {
+  display: none;
+}
+
+.nx-sync-result[data-ok="true"] {
+  color: var(--nx-sync-ink);
+}
+
+.nx-sync-result[data-ok="false"] {
+  color: var(--nx-alert-ink);
 }
 
 .nx .nx-sync-status {
@@ -1142,7 +1182,8 @@ html[data-design="next"] .nx select.nx-period-select {
   border-bottom: 1px solid var(--border);
 }
 
-.nx-list > li > .nx-b,
+/* La ligne entière se touche ; un bouton posé dans une ligne garde sa largeur, à droite. */
+.nx-list > li > .nx-b:not(.nx-btn, .nx-link),
 .nx-note-row,
 .nx-alert-item {
   display: flex;
@@ -1420,7 +1461,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 /* Départs confirmés, sous l'appareil suivant. */
-.nx .nx-launch ul.nx-launch-said {
+.nx :is(.nx-launch, .nx-up) ul.nx-launch-said {
   display: grid;
   grid-column: 1 / -1;
   gap: var(--s2);
@@ -1449,9 +1490,247 @@ html[data-design="next"] .nx select.nx-period-select {
   grid-column: 1 / -1;
 }
 
+/* ---- À venir : le détail et la liste, ou une carte par événement ---- */
+.nx-up {
+  position: relative;
+  min-width: 0;
+}
+
+.nx-up-main {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-content: start;
+  align-items: center;
+  gap: inherit;
+}
+
+.nx-up-frame[data-many] {
+  position: relative;
+}
+
+/* La liste tient dans la hauteur du détail, au-dessus des boutons : au-delà, elle défile. */
+.nx-up-frame[data-many] > .nx-up-main {
+  --side: clamp(168px, 41%, 260px);
+}
+
+.nx-up-frame[data-many] .nx-launch-text {
+  min-height: calc(var(--row) * 3.6 - var(--s2));
+  align-content: center;
+  margin-right: calc(var(--side) + var(--s3));
+}
+
+.nx-up-frame[data-many] {
+  --row: calc(var(--sz) * 1.65);
+}
+
+.nx-up-side {
+  position: absolute;
+  top: var(--s4);
+  right: var(--s4);
+  width: calc((100% - 2 * var(--s4)) * 0.41);
+  min-width: 168px;
+  max-width: 260px;
+  padding-left: var(--s2);
+  border-left: 1px solid var(--border);
+}
+
+.nx .nx-up-list {
+  position: relative;
+  max-height: calc(var(--row) * 3.6); /* une demi-ligne dit qu'il y en a d'autres */
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.nx .nx-up-list button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: var(--row);
+  padding: 0 var(--s2);
+  border-radius: 5px;
+  font-size: var(--sm);
+  text-align: left;
+}
+
+.nx-up-part {
+  padding: 1px var(--s2);
+  color: var(--text-dim);
+  font-size: var(--xs);
+  line-height: 1.2;
+}
+
+.nx-up-list b {
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nx .nx-up-list small {
+  color: var(--text-dim);
+  font-size: var(--xs);
+  white-space: nowrap;
+}
+
+.nx .nx-up-list button[aria-current] {
+  background: color-mix(in srgb, var(--nx-accent) 16%, transparent);
+}
+
+.nx .nx-up-list button[aria-current] small {
+  color: var(--text);
+}
+
+.nx .nx-up-list button[data-late] :is(svg, small) {
+  color: var(--nx-alert);
+}
+
+.nx .nx-up-facts {
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx .nx-launch-time[data-optional] {
+  color: var(--text);
+}
+
+.nx-up-options {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.nx .nx-up-options button {
+  min-height: 34px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: var(--sm);
+}
+
+.nx .nx-up-options button[aria-pressed="true"] {
+  border-color: var(--nx-accent);
+  background: color-mix(in srgb, var(--nx-accent) 16%, transparent);
+}
+
+/* L'événement montré a disparu : dit sur le bord du cadre, sans rien déplacer. */
+.nx .nx-up-gone {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--sz) * -0.75);
+  left: var(--s4);
+  padding: 0 var(--s2);
+  background: var(--bg);
+  color: var(--nx-accent);
+  font-size: var(--xs);
+  line-height: 1.5;
+}
+
+.nx-launch[data-fresh] {
+  animation: nx-up-fresh 1.5s ease-out;
+}
+
+@keyframes nx-up-fresh {
+  from {
+    border-color: var(--nx-accent);
+    box-shadow: 0 0 0 1px var(--nx-accent);
+  }
+}
+
+.nx .nx-up-track {
+  display: flex;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.nx .nx-up-track > li {
+  flex: 0 0 91%;
+  grid-template-rows: 1fr;
+  align-items: stretch;
+  scroll-snap-align: start;
+  padding: var(--s3);
+}
+
+.nx-up-track .nx-up-main {
+  align-content: space-between;
+}
+
+.nx-up-track > li:not([data-current]) .nx-up-main {
+  opacity: 0.6;
+}
+
+.nx-up-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--text-dim);
+  font-size: var(--sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.nx .nx-up-nav button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  color: var(--text);
+}
+
+.nx .nx-up-nav button:disabled {
+  opacity: 0.3;
+}
+
+.nx-up-deck {
+  position: relative;
+}
+
+.nx .nx-up-urgent {
+  position: absolute;
+  top: calc(var(--sz) * -0.75);
+  left: var(--s3);
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 0 var(--s2);
+  background: var(--bg);
+  color: var(--nx-alert);
+  font-size: var(--sm);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* Assez grand pour le doigt, sans grandir à l'écran. */
+.nx .nx-up-urgent::after {
+  position: absolute;
+  inset: -14px 0 -10px;
+  content: "";
+}
+
+.nx .nx-up-deck:has(.nx-up-urgent) > .nx-up-gone {
+  top: auto;
+  bottom: calc(var(--sz) * -0.75);
+}
+
+.nx-up-carousel + .nx-launch-said {
+  margin-top: var(--s2);
+}
+
 /* Rien à lancer : une ligne, sans cadre. */
 .nx-launch-idle {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
   padding: 0;
@@ -1904,12 +2183,14 @@ html[data-design="next"] .nx select.nx-period-select {
   text-decoration: line-through;
 }
 
-.nx-series[aria-pressed="false"] > i {
+:is(.nx-series[aria-pressed="false"], [data-off]) > i {
   opacity: 0.35;
 }
 
 .nx-series[aria-pressed="false"],
-.nx-series[aria-pressed="false"] em {
+.nx-series[aria-pressed="false"] em,
+:is(.nx-keys, .nx-legend) [data-off],
+.nx-legend [data-off] em {
   color: color-mix(in srgb, var(--text-dim) 72%, var(--bg));
 }
 
@@ -1996,7 +2277,7 @@ html[data-design="next"] .nx select.nx-period-select {
   text-align: right;
 }
 
-.nx-row-name span[data-state="running"] {
+.nx-row-name span:is([data-state="running"], [data-state="waiting"]) {
   color: var(--text);
 }
 
@@ -2052,6 +2333,13 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-seg[data-state="running"] {
   background: color-mix(in srgb, var(--tone) 35%, var(--bg));
+}
+
+/* Il ne consomme plus, sa fin est à confirmer : rempli comme un cycle vu, sans bord de fin. */
+.nx-seg[data-state="waiting"] {
+  border-right: 2px dashed var(--tone);
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .nx-seg[data-state="running"] > i {
@@ -2957,7 +3245,7 @@ html[data-design="next"] .nx select.nx-period-select {
   color: color-mix(in srgb, var(--text) 55%, var(--bg));
 }
 
-.nx-week-devices > span:is([data-state="running"], [data-state="confirmed"]) small::before {
+.nx-week-devices > span:is([data-state="running"], [data-state="waiting"], [data-state="confirmed"]) small::before {
   display: inline-block;
   width: 7px;
   height: 7px;
@@ -3164,12 +3452,12 @@ html[data-design="next"] .nx select.nx-period-select {
   background: var(--nx-accent);
 }
 
-.nx-card small[data-tone="confirmed"]::before {
+.nx-card small:is([data-tone="confirmed"], [data-tone="waiting"])::before {
   border: 1.5px solid var(--nx-accent);
   background: none;
 }
 
-.nx-card small:is([data-tone="running"], [data-tone="confirmed"]) {
+.nx-card small:is([data-tone="running"], [data-tone="waiting"], [data-tone="confirmed"]) {
   color: var(--nx-accent);
   font-weight: 650;
 }
@@ -3229,7 +3517,7 @@ html[data-design="next"] .nx select.nx-period-select {
   background: none;
 }
 
-.nx-card-day i[data-state="running"] {
+.nx-card-day i:is([data-state="running"], [data-state="waiting"]) {
   background: var(--nx-accent);
 }
 
@@ -3271,7 +3559,7 @@ html[data-design="next"] .nx select.nx-period-select {
   border-color: var(--nx-line-strong);
 }
 
-.nx .nx-card[data-state="running"] {
+.nx .nx-card:is([data-state="running"], [data-state="waiting"]) {
   border-color: color-mix(in srgb, var(--nx-accent) 45%, var(--border));
 }
 
@@ -3631,6 +3919,10 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-cycle-flag {
   display: inline-flex;
+}
+
+.nx-cycle-flag[data-current] {
+  color: var(--nx-accent);
 }
 
 .nx-day-sum {
@@ -5133,7 +5425,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
  * suffisent, et les nombres se posent sur le coin du nom. */
 @media (max-width: 1120px) and (min-width: 900px) {
   .nx-top {
-    gap: var(--s3);
+    --between: var(--s3);
   }
 
   .nx-top nav > a > svg,
@@ -5292,6 +5584,35 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     width: 26px;
   }
 
+  /* Les flèches et la position, à droite de la météo : aucune ligne de plus. */
+  .nx-now-band {
+    position: relative;
+  }
+
+  .nx-up:has(> .nx-up-carousel) {
+    position: static;
+  }
+
+  .nx-up-nav {
+    position: absolute;
+    top: var(--s4);
+    right: 0;
+  }
+
+  .nx-now-band:has(.nx-up-nav) > .nx-weather-now {
+    min-height: 44px;
+    padding-right: 124px;
+  }
+
+  .nx .nx-up-nav button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .nx .nx-up-options button {
+    min-height: 44px;
+  }
+
   .nx-launch-actions .nx-btn {
     flex: 1 1 auto;
     padding-inline: var(--s1);
@@ -5307,6 +5628,14 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     inset: 4% 11% 24%; /* au-dessus de « Batterie » et « Réseau » */
     width: 78%;
     height: 72%;
+  }
+
+  /* Téléphone : « ≈ 1,2 kW » tient à droite du toit ; à gauche, le toit commence plus bas. */
+  @media (max-width: 560px) {
+    .nx-moment img {
+      left: 9%;
+      width: 65%;
+    }
   }
 
   .nx .nx-metric {
@@ -5799,9 +6128,9 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
 }
 
 /* ---- Assistant ---- */
-/* Dans le groupe de droite, avant « Mis à jour », au style des autres écrans. */
+/* Dans le groupe de droite, entre la fraîcheur et Réglages, au style des autres écrans. */
 .nx-top nav .nx-ask-button {
-  order: 3;
+  order: 4;
 }
 
 .nx-top nav .nx-ask-button[aria-expanded="true"] {
@@ -6281,6 +6610,12 @@ html:has(.nx-ask[data-large]) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .nx-launch[data-fresh] {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
   .nx-ask-wait > i {
     animation: none;
   }
@@ -6649,4 +6984,15 @@ html:has(.nx-ask[data-large]) {
   .nx-ask-form {
     padding-block: 0 4px;
   }
+}
+
+/* L'âge des mesures : une ligne discrète, commune aux quatre, sous la maison. */
+.nx-age {
+  flex: none;
+  padding-bottom: var(--s1);
+  color: var(--text-dim);
+  font-size: var(--sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
 }

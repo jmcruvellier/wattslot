@@ -23,19 +23,20 @@ BEFORE = TODAY - timedelta(days=1)
 
 
 class Day:
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, asleep: bool = True) -> None:
         self.raw, self.reader = RawStores(folder, "Europe/Paris"), QuarterReader()
         self.database = open_database(folder)
         self.journal = CycleJournal(self.database, self.raw, self.reader)
         self.counter = 50.0
         self._power(BEFORE, [(local(BEFORE, 12), 0.0)])  # la veille : la première du brut
-        self._power(TODAY, [(local(TODAY, 0, 1), 0.0)])
+        if asleep:  # sinon, déjà en marche à minuit
+            self._power(TODAY, [(local(TODAY, 0, 1), 0.0)])
 
     def _power(self, day: date, points: list[tuple[datetime, float]]) -> None:
         iri = sensor_iri("washer", POWER)
         self.raw.write([Reading(POWER, iri, watts, moment) for moment, watts in points])
 
-    def run(self, start: datetime, minutes: int, watts: float = 600.0) -> None:
+    def run(self, start: datetime, minutes: int, watts: float = 600.0, steps: bool = True) -> None:
         """Marche à puissance constante, puis l'arrêt ; le compteur suit."""
         moments = [start + timedelta(minutes=m) for m in range(minutes)]
         end = start + timedelta(minutes=minutes)
@@ -43,8 +44,8 @@ class Day:
         iri, kwh = sensor_iri("washer", ENERGY), watts * minutes / 60_000
         self.raw.write(
             [
-                Reading(ENERGY, iri, self.counter, start),
-                Reading(ENERGY, iri, self.counter + kwh, end),
+                Reading(ENERGY, iri, self.counter + kwh * m / minutes, start + timedelta(minutes=m))
+                for m in (range(minutes + 1) if steps else (0, minutes))
             ]
         )
         self.counter += kwh

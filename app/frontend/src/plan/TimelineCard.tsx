@@ -220,6 +220,7 @@ export default function TimelineCard({
       own.find((one) => one.running) ?? [...own].reverse().find((one) => one.actual_start_min !== null) ?? own[0];
     if (row.kind === "cycle" && status) {
       if (status.still_w != null) return t("starts.still", { power: power(status.still_w) });
+      if (status.waiting) return t("next.row.waiting");
       if (status.running) return t("plan.timeline.state.running");
       if (status.actual_start_min !== null)
         return t("plan.timeline.state.started", { time: hour(status.actual_start_min / 60, lang) });
@@ -229,7 +230,8 @@ export default function TimelineCard({
         ? t("plan.timeline.state.no_cycle")
         : t("plan.timeline.state.planned", { time: hour(status.planned_start_min / 60, lang) });
     }
-    if (row.kind === "cycle" && row.actual.some((bar) => bar.running)) return t("plan.timeline.state.running");
+    const active = row.kind === "cycle" ? row.actual.find((bar) => bar.running) : undefined;
+    if (active) return t(active.waiting ? "next.row.waiting" : "plan.timeline.state.running");
     const measured = row.actual.length > 0;
     const items = measured ? row.actual : row.planned;
     if (items.length === 0) return null;

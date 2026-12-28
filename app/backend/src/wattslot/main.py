@@ -35,9 +35,11 @@ from wattslot import (
     connection,
     currency,
     exchange,
+    freshness,
     home_model,
     house_history,
     installation,
+    instant,
     memory,
     notifications,
     profiles,
@@ -191,14 +193,6 @@ class Health(BaseModel):
     # Fuseau de la maison (celui de HA), pour que l'interface affiche les heures du plan dans
     # ce fuseau et non dans celui du navigateur ; ``None`` tant que HA n'a pas été lu.
     time_zone: str | None = None
-
-
-class LastRun(BaseModel):
-    """Dernière exécution du calcul et dernier relevé réel (boutons de la barre de titre)."""
-
-    computed_at: datetime | None = None  # dernier calcul du plan du jour
-    manual: bool = False  # calcul lancé à la main plutôt que par le planificateur
-    actual_updated_at: datetime | None = None  # dernier relevé des données réelles
 
 
 class HealthCheckFilter(logging.Filter):
@@ -708,6 +702,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.mcp = mcp_server
     app.include_router(assistant_prompts.router)
     app.include_router(reminders_routes)
+    app.include_router(instant.router)
+    app.include_router(freshness.router)
     app.include_router(battery_control_routes)
     app.include_router(published_sensors.router)
     app.include_router(quality_routes)
@@ -1458,7 +1454,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             configuration=configuration.load(state.graph),
             data_dir=settings.data_dir,
         )
+        asked = datetime.now(UTC)
         async with state.planning_lock:
+            if (done := _run_since(state, asked)) is not None:
+                return done
             try:
                 now = datetime.now(UTC)
                 report = await run(context, now, manual=True)
@@ -1468,6 +1467,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ) from exc
         _record_manual(state, now, report)
         return report
+
+    def _run_since(state: Any, asked: datetime) -> RunReport | None:
+        """Calcul commencé après cette demande, pendant qu'elle attendait son tour (deux
+        navigateurs, ou l'échéance automatique) : il a déjà tout lu, inutile de recommencer. Un
+        calcul commencé avant ne compte pas : il peut ignorer un réglage changé entre-temps."""
+        scheduler: PlanningScheduler | None = getattr(state, "scheduler", None)
+        if scheduler is None:
+            return None
+        status = scheduler.status()
+        if status.last_success_at is None or status.last_success_at < asked:
+            return None
+        return None if status.last_error_code else status.last_report
 
     def _record_manual(state: Any, now: datetime, report: RunReport) -> None:
         """Calcul réussi lancé à la main : l'état de l'application le compte comme un calcul
@@ -1484,8 +1495,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if state.aggregator is None:
             raise HTTPException(status_code=503, detail="Agrégation inactive")
         model = home_model.load(state.graph)
-        now = datetime.now(UTC)
+        asked = datetime.now(UTC)
         async with state.planning_lock:
+            # Relu pendant l'attente (calcul, relecture automatique, autre navigateur) : la même
+            # réponse, sans relire.
+            kept = PlanStore(state.database).load("today")
+            read_at = freshness.last_run(kept).actual_updated_at
+            if kept is not None and read_at is not None and read_at >= asked:
+                return kept.content.get("donnees_reelles_cache") or {}
+            now = datetime.now(UTC)
             found = await asyncio.to_thread(
                 refresh_actual,
                 model,
@@ -1581,32 +1599,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return scheduler.status()
 
     @app.get("/api/planning/last-run")
-    def planning_last_run(request: Request) -> LastRun:
-        """Dernier calcul du plan du jour (heure, à la main ou automatique) et dernier relevé
-        des données réelles, pour les boutons de la barre de titre de l'interface. Le calcul
-        vient de la trace gardée dans le plan (``derniere_execution``), comme les vues : le
-        bouton « Rafraîchir » réenregistre le plan sans recalculer, et ne doit pas rajeunir
-        l'heure du dernier calcul."""
-        plan = PlanStore(request.app.state.database).load("today")
-        if plan is None:
-            return LastRun()
-        execution = (plan.content or {}).get("derniere_execution") or {}
-        stamp = execution.get("heure_iso")
-        try:
-            computed = datetime.fromisoformat(stamp) if isinstance(stamp, str) else plan.computed_at
-        except ValueError:
-            computed = plan.computed_at
-        actual = (plan.content or {}).get("donnees_reelles_cache") or {}
-        read = actual.get("heure_maj_iso")
-        try:
-            read_at = datetime.fromisoformat(read) if isinstance(read, str) else None
-        except ValueError:
-            read_at = None
-        return LastRun(
-            computed_at=computed,
-            manual=bool(execution.get("manuel")) if "manuel" in execution else plan.manual,
-            actual_updated_at=read_at,
-        )
+    def planning_last_run(request: Request) -> freshness.LastRun:
+        """Dernier calcul du plan du jour (heure, à la main ou automatique) et dernière relecture
+        des données réelles, pour les boutons de l'ancienne interface."""
+        return freshness.last_run(PlanStore(request.app.state.database).load("today"))
 
     @app.get("/api/planning/plan")
     def planning_plan(

@@ -21,12 +21,12 @@ export interface PlotProps {
   domain: [number, number];
   lines?: Line[];
   columns?: Column[];
-  hidden?: ReadonlySet<string>; // séries masquées depuis la légende : ni dessinées, ni lues, ni comptées dans l'échelle
-  band?: { x: number; low: number; high: number }[]; // plage habituelle
+  hidden?: ReadonlySet<string>; // séries masquées depuis la légende : ni dessinées ni lues ; les échelles et la place restent celles de toutes
+  band?: { x: number; low: number; high: number }[]; // plage habituelle, masquée par la série « usual »
   shades?: [number, number][]; // heures creuses
   shadeLabel?: string;
   gaps?: { from: number; to: number; partial: boolean }[]; // sans mesure, ou mesuré en partie
-  marks?: { x: number; label: string }[]; // repères verticaux nommés
+  marks?: { x: number; label: string; key?: string }[]; // repères verticaux nommés ; masqués avec leur série
   bounds?: number[]; // limites de jours
   now?: number | null;
   ticks: { x: number; label: string; short?: string }[]; // axe horizontal ; le nom court quand la place manque
@@ -84,7 +84,7 @@ export default function Plot({
   shades = [],
   shadeLabel,
   gaps = [],
-  marks = [],
+  marks: noted = [],
   bounds = [],
   now = null,
   ticks,
@@ -106,27 +106,29 @@ export default function Plot({
   const pressed = useRef<{ x: number; y: number } | null>(null);
   const lines = every.filter((line) => !hidden.has(line.key));
   const columns = hidden.size === 0 ? all : all.map((column) => ({ ...column, parts: column.parts.filter((part) => !hidden.has(part.key)) }));
-  const right = lines.some((line) => line.right && !line.dots);
-  // Une série masquée garde la place de son axe : les autres ne bougent pas de côté.
-  const wide = every.some((line) => line.right && !line.dots);
+  const marks = noted.filter((mark) => mark.key === undefined || !hidden.has(mark.key));
+  // Masquer ne change que le dessin : axes, graduations et place sont ceux de toutes les séries.
+  // Sinon les autres courbes changeaient d'amplitude sans que leurs valeurs aient changé.
+  const right = every.some((line) => line.right && !line.dots);
   const counted = every.find((line) => line.dots);
   const named = shadeLabel !== undefined && shades.length > 0;
   const { zoom } = size;
-  const padT = (gutters || named ? HEAD : marks.length > 0 ? 24 : 14) * zoom;
+  const padT = (gutters || named ? HEAD : noted.length > 0 ? 24 : 14) * zoom;
   const padB = hideTicks ? 1 : FOOT * zoom;
   const height = Math.max(0, size.height - padT - padB);
-  const left = lines.filter((line) => !line.right).flatMap((line) => line.points.map((point) => point.y ?? 0));
-  const up = columns.map((column) => column.parts.reduce((sum, part) => sum + Math.max(0, part.value), 0));
-  const down = columns.map((column) => column.parts.reduce((sum, part) => sum + Math.min(0, part.value), 0));
-  const high = Math.max(min, ...left, ...up, ...(band ?? []).map((item) => item.high));
-  const low = Math.min(0, ...down, ...left);
+  const left = every.filter((line) => !line.right).flatMap((line) => line.points.map((point) => point.y ?? 0));
+  const above = (list: Column[]) => list.map((column) => column.parts.reduce((sum, part) => sum + Math.max(0, part.value), 0));
+  const below = (list: Column[]) => list.map((column) => column.parts.reduce((sum, part) => sum + Math.min(0, part.value), 0));
+  const [up, down] = [above(columns), below(columns)]; // hauteurs dessinées
+  const high = Math.max(min, ...left, ...above(all), ...(band ?? []).map((item) => item.high));
+  const low = Math.min(0, ...below(all), ...left);
   const step = niceStep(high - low, Math.max(2, Math.min(tight ? 7 : 5, Math.floor(height / 42 / zoom))));
   const top = tight ? high * 1.04 : Math.ceil(high / step - 1e-6) * step;
   const bottom = tight ? low * 1.04 : Math.floor(low / step + 1e-6) * step;
   const longest = `${kwh(Math.max(top, -bottom), step % 1 === 0 ? 0 : 1)} ${unit}`.length;
   const rows = Math.max(1, Math.round((top - bottom) / step));
   const counts = counted && countAxis(Math.max(0, ...counted.points.map((point) => point.y ?? 0)), rows);
-  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 6.8 + 8) * zoom, wide ? 50 * zoom : counts ? (String(counts.top).length * 6.8 + 14) * zoom : 8];
+  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 6.8 + 8) * zoom, right ? 50 * zoom : counts ? (String(counts.top).length * 6.8 + 14) * zoom : 8];
   const width = Math.max(0, size.width - padL - padR);
   const sx = (x: number) => padL + ((x - domain[0]) / (domain[1] - domain[0] || 1)) * width;
   const sy = (y: number) => padT + (1 - (y - bottom) / (top - bottom || 1)) * height;
@@ -142,6 +144,18 @@ export default function Plot({
     const free = (left: number) => badge === null || left > badge + BADGE * zoom || left + wide < badge - BADGE * zoom;
     const left = x1 - x0 < wide ? undefined : [x0, x1 - wide].find(free);
     return named && left !== undefined ? [{ key: from, left }] : [];
+  });
+  // Noms des repères, centrés ; deux voisins s'écartent au lieu de se recouvrir.
+  const room = (label: string) => (label.length * SHADE_CHAR * zoom) / 2;
+  const sorted = [...marks].sort((a, b) => a.x - b.x);
+  const markAt = new Map(sorted.map((mark) => [mark, Math.min(size.width - room(mark.label), Math.max(padL + room(mark.label), sx(mark.x)))]));
+  sorted.slice(1).forEach((mark, i) => {
+    const before = sorted[i];
+    const least = room(before.label) + room(mark.label) + 10 * zoom;
+    const [a, b] = [markAt.get(before) ?? 0, markAt.get(mark) ?? 0];
+    if (b - a >= least) return;
+    const start = Math.max(room(before.label), Math.min(size.width - room(mark.label) - least, (a + b - least) / 2));
+    markAt.set(before, start).set(mark, start + least);
   });
   const levels: number[] = [];
   for (let value = Math.ceil(bottom / step - 1e-6) * step; value <= top + step / 1000; value += step) levels.push(Math.abs(value) < 1e-9 ? 0 : value);
@@ -235,7 +249,7 @@ export default function Plot({
           {bounds.map((x) => (
             <line key={x} className="nx-bound" x1={sx(x)} x2={sx(x)} y1={padT} y2={padT + height} />
           ))}
-          {band && band.length > 1 && <path className="nx-band" d={envelope(band, sx, sy)} />}
+          {band && band.length > 1 && !hidden.has("usual") && <path className="nx-band" d={envelope(band, sx, sy)} />}
           {columns.map((column, index) => {
             let [above, below] = [0, 0];
             // Presque rien n'est pas rien : une colonne non nulle fait au moins 2,5 px.
@@ -313,7 +327,7 @@ export default function Plot({
                 {value === 100 && !gutters && " %"}
               </span>
             ))}
-          {lines.some((line) => line.dots) && counts?.levels.map((value) => (
+          {counts?.levels.map((value) => (
             <span key={value} className="nx-axis nx-axis-count" style={{ top: sc(value), left: padL + width + 6 }}>
               {value}
             </span>
@@ -334,7 +348,7 @@ export default function Plot({
             </span>
           ))}
           {marks.map((mark) => (
-            <span key={mark.x} className="nx-axis nx-mark-label" style={{ top: 9 * zoom, left: Math.min(size.width - 40, Math.max(padL + 34, sx(mark.x))) }}>
+            <span key={mark.x} className="nx-axis nx-mark-label" style={{ top: 9 * zoom, left: markAt.get(mark) }}>
               {mark.label}
             </span>
           ))}

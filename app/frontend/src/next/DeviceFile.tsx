@@ -2,23 +2,25 @@
 // réglages, selon ce qu'il est. Chaque valeur vient de ses propres capteurs ; ce qui n'est connu
 // que pour l'ensemble des panneaux ou des batteries reste dans la fiche de l'ensemble.
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { deleteRequest, postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, zoned } from "../i18n/homeTime";
-import { duration, kwh, longDate, percent, time, wholeHour } from "../plan/format";
+import { clock, duration, kwh, longDate, percent, power, time, wholeHour } from "../plan/format";
 import { capitalized } from "../plan/sky";
 import { useFocus } from "./assistant/context";
 import { GapKeys } from "./coverage";
-import { useApi, useNowMinute, type CycleRecord, type DayReport, type DaySum, type DeviceHistory, type LatestCycle, type NoteKind, type Usual } from "./data";
+import { useApi, useNowMinute, type CycleRecord, type DayReport, type DaySum, type DeviceHistory, type LatestAnswer, type LatestCycle, type NoteKind, type Usual } from "./data";
 import { shortDay } from "./units";
 import { DeviceEditor } from "./editors";
 import { kindOf, settingsOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
+import { ownPower, readingNote, type LiveNow } from "./instant";
+import { WithNow } from "./WithNow";
 import { groupKey, ownNow, partsOf, sourceOf, type Source } from "./installation";
-import { COLORS, costOf, cycleShape, gapsOf, periodCells, STACK, type DayRow } from "./model";
+import { COLORS, costOf, currentCycle, cycleShape, gapsOf, periodCells, STACK, type DayRow } from "./model";
 import { usePanel } from "./panel";
 import { EnergyMonth, EnergyToday } from "./PanelView";
 import Plot from "./Plot";
@@ -47,14 +49,10 @@ const OWN_SIDES: Record<Source, { label: string; color: string }[]> = {
 export function DeviceFile({ device: key, tab, row, state }: { device: string; tab: DeviceTab | null; row: DayRow | undefined; state: string }) {
   const { language, t } = useI18n();
   const house = useHouse();
-  const { view, devices } = useShell();
+  const { devices } = useShell();
   const { go } = usePanel();
   const device = house.devices.find((item) => item.key === key);
-  // Un cycle attendu : relu chaque minute, il paraît de lui-même.
-  const [awaited, setAwaited] = useState(false);
-  const { data, loading, reload } = useApi<DeviceHistory>(`api/history/devices/${encodeURIComponent(key)}`, awaited ? 60_000 : 5 * 60_000);
-  const latest = Boolean(data?.latest);
-  if (latest !== awaited) setAwaited(latest);
+  const { data, loading, reload } = useHistory(key, row?.state === "running" || row?.state === "waiting");
   if (!device) return <Message title={t(house.ready ? "next.device_unknown" : "next.loading")} />;
   const which = sourceOf(device);
   const alone = which !== null && partsOf(house, which).length === 1; // l'ensemble, c'est elle
@@ -72,10 +70,17 @@ export function DeviceFile({ device: key, tab, row, state }: { device: string; t
     { key: "settings", label: t("next.nav.settings") },
   ];
   const shown = tabs.find((item) => item.key === tab)?.key ?? tabs[0].key;
-  const now = which ? ownNow(device, house, view, devices, t) : null;
   // Arrêté sans que sa fin soit établie : ni « en cours jusqu'à… », ni terminé.
   const stopped = data?.latest?.state === "pending" && data.latest.end ? t("next.cycle_stopped", { time: time(data.latest.end, language) }) : null;
   const when = stopped ?? (row?.state !== "none" ? row?.when : null);
+  const said = (now: LiveNow | null) => {
+    if (which) {
+      const { value, state: doing } = ownNow(device, house, now, devices, language, t);
+      return [value, doing].filter(Boolean).join(", ");
+    }
+    const draws = ownPower(now, key);
+    return [when ? t("next.today_when", { when }) : state, draws !== null && t("next.instant.draws", { power: power(draws) })].filter(Boolean).join(" · ");
+  };
   const wait = (
     <Message title={t(loading ? "next.loading" : "next.unavailable")}>{!loading && <Btn onClick={reload}>{t("next.retry")}</Btn>}</Message>
   );
@@ -85,8 +90,8 @@ export function DeviceFile({ device: key, tab, row, state }: { device: string; t
     if (alone && which && shown === "months") return <EnergyMonth which={which} />;
     if (!data) return wait;
     if (shown === "today") return <OwnToday history={data} which={which} />;
-    if (shown === "check") return <CheckTab history={data} onChanged={reload} />;
-    if (shown === "cycles") return <CyclesTab history={data} />;
+    if (shown === "check") return <CheckTab history={data} end={row?.state === "running" ? row.end : null} onChanged={reload} />;
+    if (shown === "cycles") return <CyclesTab history={data} end={row?.state === "running" ? row.end : null} />;
     if (shown === "months") return <MonthsTab history={data} />;
     return <NotesTab history={data} language={language} onChanged={reload} />;
   };
@@ -94,7 +99,7 @@ export function DeviceFile({ device: key, tab, row, state }: { device: string; t
     <FileFrame
       icon={<DeviceGlyph kind={kindOf(house, key)} size={36} />}
       title={device.name}
-      state={now ? [now.value, now.state].filter(Boolean).join(", ") : when ? t("next.today_when", { when }) : state}
+      state={<WithNow>{(now) => said(now)}</WithNow>}
       up={which && !alone ? { label: t(`next.all_${which}`), onClick: () => go({ view: "devices", device: groupKey(which), tab: null }) } : undefined}
       tabs={tabs}
       value={shown}
@@ -105,11 +110,29 @@ export function DeviceFile({ device: key, tab, row, state }: { device: string; t
   );
 }
 
+/** L'historique d'un appareil. Son cycle en cours est relu seul, chaque minute ; le reste, quand ce
+ * cycle a rejoint l'historique. */
+function useHistory(key: string, active: boolean) {
+  const url = `api/history/devices/${encodeURIComponent(key)}`;
+  const { data, loading, reload } = useApi<DeviceHistory>(url, 5 * 60_000);
+  const { data: live } = useApi<LatestAnswer>(data && (active || data.latest) ? `${url}/latest` : null, 60_000);
+  const [last, setLast] = useState<LatestCycle | null>(null);
+  // Fini, mais l'historique affiché ne l'a pas encore : le dernier état reste à l'écran d'ici là.
+  const behind = live?.last_start != null && data !== undefined && data.cycles[0]?.start !== live.last_start && !data.cycles.some((item) => item.start === live.last_start);
+  const missing = behind ? live.last_start : null;
+  useEffect(() => {
+    if (missing !== null) reload();
+  }, [missing, reload]);
+  if (live?.latest && live.latest !== last) setLast(live.latest);
+  const latest = live === undefined ? data?.latest : (live.latest ?? (behind ? last : null));
+  return { data: data && { ...data, latest: latest ?? null }, loading, reload };
+}
+
 /** Aujourd'hui, heure par heure, d'après les seuls capteurs de l'équipement. */
 function OwnToday({ history, which }: { history: DeviceHistory; which: Source | null }) {
   const { language, t } = useI18n();
   const house = useHouse();
-  const { view, devices } = useShell();
+  const { devices } = useShell();
   const minute = useNowMinute();
   const hours = history.today ?? [];
   const series = useSeries();
@@ -124,12 +147,24 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
   const known = hours.some((item) => item.energy_kwh !== null || item.returned_kwh !== null);
   const levels = hours.filter((item) => item.soc_percent !== null);
   const device = house.devices.find((item) => item.key === history.key);
-  const now = which && device ? ownNow(device, house, view, devices, t) : null;
-  const summary = devices.data?.find((item) => item.key === history.key);
-  const [since, until] = which === "sun" ? [summary?.power_from, summary?.power_until] : [view?.now?.since, view?.now?.until];
-  const battery = view?.now?.batteries?.find((item) => item.key === history.key);
   const last = hours.at(-1)?.hour;
   const ticks = [0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }));
+  const factsOf = (live: LiveNow | null) => {
+    const now = which && device ? ownNow(device, house, live, devices, language, t) : null;
+    const summary = devices.data?.find((item) => item.key === history.key);
+    const [since, until] = which === "sun" ? [summary?.power_from, summary?.power_until] : [live?.since, live?.until];
+    const battery = live?.batteries?.find((item) => item.key === history.key);
+    const reading = live?.instant?.devices?.[history.key]?.reading ?? (which ? live?.instant?.readings?.[which] : undefined);
+    const own = ownPower(live, history.key);
+    return [
+      now && { label: t("next.right_now"), value: now.value ?? "—", help: now.value === null || which === "battery" ? now.state : live?.instant ? readingNote(reading, language, t) : since && until ? t("next.mean_of", { start: time(since, language), end: time(until, language) }) : undefined },
+      !which && own !== null && { label: t("next.right_now"), value: power(own) },
+      battery !== undefined && { label: t("next.stored"), value: energy(battery.stored_kwh, 1) },
+      ...(back
+        ? sides.map((side, index) => ({ label: t(side.label), value: energy(total(index === 0 ? "energy_kwh" : "returned_kwh"), 1) }))
+        : [{ label: t(which === "sun" ? "next.produced_so_far" : which ? "next.bought" : "next.consumed_so_far"), value: energy(total("energy_kwh")), help: last !== undefined ? t("next.until", { time: wholeHour(last + 1, language) }) : undefined }]),
+    ];
+  };
   const stops = Array.from({ length: 24 }, (_, hour) => hour + 0.5);
   const title = (hour: number) => `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)}`;
   return (
@@ -199,15 +234,7 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
       ) : (
         <Message title={t("next.no_measure_day")} />
       )}
-      <Facts
-        items={[
-          now && { label: t("next.right_now"), value: now.value ?? "—", help: now.value === null ? now.state : which === "battery" ? now.state : since && until ? t("next.mean_of", { start: time(since, language), end: time(until, language) }) : undefined },
-          battery !== undefined && { label: t("next.stored"), value: energy(battery.stored_kwh, 1) },
-          ...(back
-            ? sides.map((side, index) => ({ label: t(side.label), value: energy(total(index === 0 ? "energy_kwh" : "returned_kwh"), 1) }))
-            : [{ label: t(which === "sun" ? "next.produced_so_far" : which ? "next.bought" : "next.consumed_so_far"), value: energy(total("energy_kwh")), help: last !== undefined ? t("next.until", { time: wholeHour(last + 1, language) }) : undefined }]),
-        ]}
-      />
+      <WithNow>{(live) => <Facts items={factsOf(live)} />}</WithNow>
       {which && <p className="nx-note">{t(`next.only_whole_${which}`)}</p>}
     </div>
   );
@@ -249,8 +276,8 @@ function CycleChart({ cycles: all, chosen, usual }: { cycles: CycleRecord[]; cho
   const point = (index: number) => (index + 0.5) * QUARTER;
   const every = hours > 6 ? 2 : hours > 2 ? 1 : 0.5;
   const ticks = Array.from({ length: Math.floor(hours / every) + 1 }, (_, i) => ({ x: i * every, label: i === 0 ? "0" : duration(Math.round(i * every * 60), language) }));
-  const usually = usual !== null && !series.hidden.has("usual");
-  const long = usually && (chosen.hourly || cycles.some((item) => Math.abs(usual.minutes - item.minutes) > 5));
+  const current = cycles.find((item) => item.current);
+  const long = usual !== null && (chosen.hourly || cycles.some((item) => Math.abs(usual.minutes - item.minutes) > 5));
   return (
     <>
       <div className="nx-keys">
@@ -278,10 +305,14 @@ function CycleChart({ cycles: all, chosen, usual }: { cycles: CycleRecord[]; cho
         tight={cycles.length > 1}
         ticks={ticks}
         hidden={series.hidden}
-        band={usually ? cycleShape(cycles[0] ?? chosen, usual).band : undefined}
+        band={usual ? cycleShape(cycles[0] ?? chosen, usual).band : undefined}
         // La courbe choisie est dessinée en dernier, par-dessus les autres.
         lines={[...lines.filter((line) => line.weight !== "strong"), ...lines.filter((line) => line.weight === "strong")]}
-        marks={long ? [{ x: usual.minutes / 60, label: t("next.usual_length", { length: duration(usual.minutes, language) }) }] : []}
+        marks={[
+          // Dernière mesure d'un cycle en cours : rien n'est tracé au-delà.
+          ...(current ? [{ key: current.start, x: current.minutes / 60, label: duration(current.minutes, language) }] : []),
+          ...(long ? [{ key: "usual", x: usual.minutes / 60, label: t("next.usual_length", { length: duration(usual.minutes, language) }) }] : []),
+        ]}
         stops={Array.from({ length: steps }, (_, i) => point(i))}
         read={(x) => {
           const i = Math.floor(x / QUARTER);
@@ -307,6 +338,17 @@ const lasting = (cycle: CycleRecord, language: Parameters<typeof duration>[1], t
 function CycleFacts({ cycle, usual }: { cycle: CycleRecord; usual: Usual | null }) {
   const { language, t } = useI18n();
   const usually = (value: string) => (usual ? t("next.usually", { value }) : undefined);
+  const whole = (value: string) => t("next.cycle_now_whole", { value });
+  if (cycle.current)
+    return (
+      <Facts
+        items={[
+          { label: t("next.cycle_now_elapsed"), value: duration(cycle.minutes, language), help: usual ? whole(duration(usual.minutes, language)) : undefined },
+          { label: t("next.cycle_now_energy"), value: `${kwh(cycle.energy_kwh, 2)} kWh`, help: usual ? whole(`${kwh(usual.energy_kwh, 2)} kWh`) : undefined },
+          { label: t("next.cycle_now_mean"), value: `${kwh(cycle.mean_w, 0)} W`, help: usual ? usually(`${kwh(usual.mean_w, 0)} W`) : undefined },
+        ]}
+      />
+    );
   return (
     <Facts
       items={[
@@ -315,6 +357,27 @@ function CycleFacts({ cycle, usual }: { cycle: CycleRecord; usual: Usual | null 
         { label: t("next.mean_power"), value: cycle.hourly ? "—" : `${kwh(cycle.mean_w, 0)} W`, help: usual ? usually(`${kwh(usual.mean_w, 0)} W`) : undefined },
       ]}
     />
+  );
+}
+
+/** Ce qu'on sait du cycle en cours : ni « semblable aux précédents », ni inhabituel avant sa fin. */
+function CurrentLine({ latest, end }: { latest: LatestCycle; end: number | null }) {
+  const { language, t } = useI18n();
+  const cut = latest.unheard_since ? t("next.cycle_now_cut", { time: time(latest.unheard_since, language) }) : null;
+  const text =
+    latest.state === "pending"
+      ? t("next.cycle_now_stopped", { time: latest.end ? time(latest.end, language) : "—" })
+      : end !== null
+        ? t("next.cycle_now_until", { time: clock(end * 60, language) })
+        : t("next.cycle_now");
+  return (
+    <p className="nx-fine nx-cycle-state nx-latest" role="status">
+      <Glyph name={cut || latest.state === "pending" ? "info" : "run"} size={18} />
+      <span>
+        <b>{text}</b>
+        {cut && `, ${cut}`}
+      </span>
+    </p>
   );
 }
 
@@ -352,13 +415,17 @@ function NoCycle({ latest }: { latest: LatestCycle | null | undefined }) {
 }
 
 /** Le cycle inhabituel à juger, ou le dernier : l'application compare, l'utilisateur décide. */
-function CheckTab({ history, onChanged }: { history: DeviceHistory; onChanged: () => void }) {
+function CheckTab({ history, end, onChanged }: { history: DeviceHistory; end: number | null; onChanged: () => void }) {
   const { language, t } = useI18n();
   const { devices } = useShell();
-  const { alert } = history;
+  const now = currentCycle(history.latest);
+  // En marche, son cycle d'abord ; celui à juger reste à un clic.
+  const [judging, setJudging] = useState(false);
+  const alert = now && !judging ? null : history.alert;
+  const running = now !== null && alert === null ? now : null;
   // Un cycle connu à l'heure près ne se compare pas aux autres.
-  const cycle = alert?.cycle ?? history.cycles.find((item) => !item.hourly) ?? history.cycles[0];
-  useFocus(history.key, cycle?.start);
+  const cycle = running ?? alert?.cycle ?? history.cycles.find((item) => !item.hourly) ?? history.cycles[0];
+  useFocus(history.key, running ? undefined : cycle?.start);
   const usual = alert?.usual ?? history.usual;
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   const [asking, setAsking] = useState<NoteKind | null>(null);
@@ -379,8 +446,16 @@ function CheckTab({ history, onChanged }: { history: DeviceHistory; onChanged: (
   };
   return (
     <div className="nx-check">
-      <LatestLine latest={history.latest} />
-      {history.latest && !alert && (
+      {running && history.latest ? <CurrentLine latest={history.latest} end={end} /> : <LatestLine latest={history.latest} />}
+      {running && history.alert && (
+        <p className="nx-fine nx-cycle-state" data-alert>
+          <Glyph name="alert" size={18} />
+          <Plain className="nx-link" onClick={() => setJudging(true)}>
+            {t("next.cycle_to_check", { date: new Date(history.alert.cycle.start).toLocaleDateString(language, zoned({ day: "numeric", month: "long" })) })}
+          </Plain>
+        </p>
+      )}
+      {history.latest && !running && !alert && (
         <h3>{t("next.cycle_last", { date: new Date(cycle.start).toLocaleDateString(language, zoned({ day: "numeric", month: "long" })) })}</h3>
       )}
       {alert ? (
@@ -441,7 +516,7 @@ function CheckTab({ history, onChanged }: { history: DeviceHistory; onChanged: (
           )}
           {state === "failed" && <p role="alert">{t("next.failed")}</p>}
         </section>
-      ) : (
+      ) : running ? null : (
         <p className="nx-fine">
           <Glyph name="check" size={20} />
           {cycle.hourly ? t("next.cycle_hourly") : usual ? t("next.as_usual", { count: usual.cycles }) : t("next.not_enough_cycles")}
@@ -459,11 +534,13 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
   const { language, t } = useI18n();
   const day = homeDay(new Date(cycles[0].start));
   const { data } = useApi<DayReport>(`api/history/day/${day}?lang=${language}`, 5 * 60_000);
-  const energy = cycles.reduce((sum, item) => sum + item.energy_kwh, 0);
+  // Un cycle en cours a sa ligne, pas sa part du total : ses valeurs changent encore.
+  const over = cycles.filter((item) => !item.current);
+  const energy = over.reduce((sum, item) => sum + item.energy_kwh, 0);
   // Le reste du compteur ce jour-là, s'il compte les mêmes cycles et qu'aucun ne déborde sur le
   // lendemain : sinon il n'est pas connu, et rien n'est écrit.
   const total = data?.day === day ? data.devices?.find((item) => item.key === device) : undefined;
-  const whole = cycles.every((item) => homeDay(new Date(item.end)) === day);
+  const whole = over.length === cycles.length && cycles.every((item) => homeDay(new Date(item.end)) === day);
   const outside = whole && total?.cycles === cycles.length && total.energy_kwh != null ? total.energy_kwh - energy : 0;
   const flag = (item: CycleRecord) => (item.unusual ? t(`next.cycle_flag.${item.unusual}`) : item.uncertain ? t("next.cycle_doubt") : null);
   return (
@@ -491,6 +568,12 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
                       <span className="nx-sr">{flag(item)}</span>
                     </span>
                   )}
+                  {item.current && (
+                    <span className="nx-cycle-flag" data-current title={t(item.current === "running" ? "next.cycle_now" : "next.row.waiting")}>
+                      <Glyph name={item.current === "running" ? "run" : "info"} size={16} />
+                      <span className="nx-sr">{t(item.current === "running" ? "next.cycle_now" : "next.row.waiting")}</span>
+                    </span>
+                  )}
                 </button>
               </th>
               <td>{time(item.start, language)}</td>
@@ -511,7 +594,7 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
         </tbody>
       </table>
       <p className="nx-day-sum">
-        <span>{t("next.day_cycles", { count: cycles.length, energy: `${kwh(energy, 2)} kWh` })}</span>
+        {over.length > 1 && <span>{t("next.day_cycles", { count: over.length, energy: `${kwh(energy, 2)} kWh` })}</span>}
         {outside >= 0.005 && <span>{t("next.day_outside", { energy: `${kwh(outside, 2)} kWh` })}</span>}
       </p>
     </div>
@@ -520,7 +603,7 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
 
 const CYCLES_SHOWN = 30;
 
-function CyclesTab({ history }: { history: DeviceHistory }) {
+function CyclesTab({ history, end }: { history: DeviceHistory; end: number | null }) {
   const { language, t } = useI18n();
   // Un cycle est reconnu à son instant de départ : deux cycles du même jour restent distincts, et
   // le choix tient quand un nouveau cycle arrive en tête.
@@ -540,17 +623,20 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
       break;
     }
   }, [start]);
-  const index = Math.max(0, cycles.findIndex((item) => item.start === start));
-  useFocus(history.key, cycles[index]?.start);
-  if (cycles.length === 0) return <NoCycle latest={history.latest} />;
-  const cycle = cycles[index];
+  // Le cycle en cours se choisit comme les autres, sans entrer dans l'histogramme ni l'habitude.
+  const now = currentCycle(history.latest);
+  const all = now ? [now, ...cycles] : cycles;
+  const index = Math.max(0, all.findIndex((item) => item.start === start));
+  useFocus(history.key, all[index]?.current ? undefined : all[index]?.start);
+  if (all.length === 0) return <NoCycle latest={history.latest} />;
+  const cycle = all[index];
   // Sur le plus récent, la page suit les nouveaux ; sur un autre, elle y reste.
-  const choose = (item: CycleRecord | undefined) => item && setStart(item === cycles[0] ? null : item.start);
+  const choose = (item: CycleRecord | undefined) => item && setStart(item === all[0] ? null : item.start);
   const day = homeDay(new Date(cycle.start));
-  const together = cycles.filter((item) => homeDay(new Date(item.start)) === day).reverse();
+  const together = all.filter((item) => homeDay(new Date(item.start)) === day).reverse();
   const name = (item: CycleRecord) => `${capitalized(new Date(item.start).toLocaleDateString(language, zoned({ weekday: "short", day: "numeric", month: "short" })))}, ${time(item.start, language)}`;
   // Trente cycles à la fois, dont celui choisi, du plus ancien au plus récent.
-  const page = Math.floor(index / CYCLES_SHOWN);
+  const page = Math.floor(Math.max(0, cycles.indexOf(cycle)) / CYCLES_SHOWN);
   const shown = cycles.slice(page * CYCLES_SHOWN, (page + 1) * CYCLES_SHOWN).reverse();
   // Place gardée pour les textes d'un cycle reconstitué : rien ne bouge quand on en choisit un.
   const rebuilt = cycles.some((item) => item.hourly);
@@ -558,15 +644,16 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
   const lengths = t(page === 0 ? "next.cycle_lengths" : "next.cycle_lengths_older", { count: shown.length });
   return (
     <div className="nx-cycles">
-      <LatestLine latest={history.latest} />
+      {!now && <LatestLine latest={history.latest} />}
       <PeriodNav
         label={name(cycle)}
-        previous={index < cycles.length - 1 ? () => choose(cycles[index + 1]) : null}
-        next={index > 0 ? () => choose(cycles[index - 1]) : null}
-        options={{ value: cycle.start, items: cycles.map((item) => ({ value: item.start, label: name(item) })), onChange: (value) => choose(cycles.find((item) => item.start === value)) }}
+        previous={index < all.length - 1 ? () => choose(all[index + 1]) : null}
+        next={index > 0 ? () => choose(all[index - 1]) : null}
+        options={{ value: cycle.start, items: all.map((item) => ({ value: item.start, label: name(item) })), onChange: (value) => choose(all.find((item) => item.start === value)) }}
       />
       {/* À plusieurs cycles, le tableau le dit ligne par ligne ; sauf l'absence de courbe. */}
-      {(together.length === 1 || cycle.hourly) && (
+      {cycle.current && history.latest && <CurrentLine latest={history.latest} end={end} />}
+      {!cycle.current && (together.length === 1 || cycle.hourly) && (
         <p className="nx-fine nx-cycle-state" data-alert={(cycle.unusual !== null && !cycle.hourly) || undefined}>
           <Glyph name={cycle.hourly ? "info" : cycle.unusual || cycle.uncertain ? "alert" : "check"} size={18} />
           <span className="nx-room" data-room={rebuilt ? without : undefined}>
@@ -631,7 +718,7 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
               parts: [{ key: "length", color: item.unusual ? "var(--nx-alert)" : "var(--nx-stack-battery)", value: item.minutes / 60, outline: item.hourly, doubt: item.uncertain && !item.hourly }],
             }))}
             stops={shown.map((_, i) => i + 0.5)}
-            picked={shown.indexOf(cycle) + 0.5}
+            picked={cycle.current ? null : shown.indexOf(cycle) + 0.5}
             onPick={(x) => {
               held.current = bars.current?.getBoundingClientRect().top ?? null;
               choose(shown[Math.floor(x)]);
@@ -710,7 +797,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
       )}
       {/* « Au moins » est un état de la même courbe ; il ne la masque que s'il la nomme seul. */}
       {counted && counts.some((item) => item.y !== null && !item.measured) && (
-        <SeriesKey id="cycles" name={t("next.cycles_axis")} series={series} alone={sure}>
+        <SeriesKey id="cycles" name={t("next.cycles_axis")} series={series} state={sure}>
           <i data-count="least" />
           {t(sure ? "next.cycles_least" : "next.cycles_least_axis")}
         </SeriesKey>

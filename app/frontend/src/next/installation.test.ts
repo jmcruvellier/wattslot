@@ -1,0 +1,35 @@
+// Une mesure nulle, absente ou trop ancienne ne se disent pas de la même façon (28/12/2026).
+
+import { describe, expect, it } from "vitest";
+
+import { TODAY } from "../plan/testViews";
+import type { Now } from "../plan/types";
+import { wholeNow } from "./installation";
+
+const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
+const seen = (values: Partial<Now>) => ({ ...TODAY.now, batteries: [], last_at: null, ...values }) as Now;
+const said = (which: "sun" | "battery" | "grid", values: Partial<Now>) => wholeNow(which, seen(values), "fr", t);
+
+describe("valeur du moment", () => {
+  it("zéro mesuré : au repos", () => {
+    expect(said("battery", { battery_w: 0, soc_percent: 60 }).state).toBe("next.state.idle");
+    expect(said("grid", { grid_w: 0 }).state).toBe("next.state.grid_idle");
+    expect(said("sun", { production_w: 0 }).state).toBe("next.state.sun_off");
+  });
+
+  it("pas de mesure : jamais au repos", () => {
+    expect(said("battery", { battery_w: null, soc_percent: 60 })).toEqual({ value: "60 %", state: "next.state.unknown_flow" });
+    for (const [which, key] of [["battery", "battery_w"], ["grid", "grid_w"], ["sun", "production_w"]] as const)
+      expect(said(which, { [key]: null, soc_percent: null })).toEqual({ value: null, state: "next.no_reading" });
+  });
+
+  it("mesures trop anciennes : l'heure du dernier relevé", () => {
+    const last_at = "2026-06-10T10:42:00+02:00";
+    expect(said("grid", { grid_w: null, last_at }).state).toMatch(/^next.no_reading_since .*42/);
+    expect(said("battery", { battery_w: null, soc_percent: 60, last_at }).state).toMatch(/^next.no_reading_since/);
+  });
+
+  it("une puissance sans niveau se dit quand même", () => {
+    expect(said("battery", { battery_w: 900, soc_percent: null }).state).toContain("next.state.charging");
+  });
+});

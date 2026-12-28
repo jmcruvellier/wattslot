@@ -10,7 +10,9 @@
 
 - **New interface**
   - Three screens: **Schedule** (now, the day, the week), **Report** (day, month, year) and **Devices**, on a phone, a tablet or a computer.
-  - **Settings** on one page, with a search field. **Updated at**, at the top of the screen, gives the age of the figures and computes the plan again.
+  - **Settings** on one page, with a search field. **Data up to date**, at the top of the screen, gives the age of the measurements, the weather and the plan, refreshes the data or computes the plan again.
+  - The powers of the home are read again every 10 seconds, with their age; an average is marked **≈**.
+  - **Coming up** gathers what remains today and in the night that follows.
   - The [guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/classic-screens.md#where-to-find-it-in-the-new-interface) says where each thing has moved.
 
 - **Reports**
@@ -55,7 +57,9 @@
 
 - **Nouvelle interface**
   - Trois écrans : **Planning** (maintenant, la journée, la semaine), **Bilan** (jour, mois, année) et **Appareils**, sur téléphone, tablette ou ordinateur.
-  - Les **Réglages** sur une page, avec un champ de recherche. **Mis à jour à**, en haut de l'écran, donne l'âge des chiffres et relance le calcul du plan.
+  - Les **Réglages** sur une page, avec un champ de recherche. **Données à jour**, en haut de l'écran, donne l'âge des mesures, de la météo et du planning, rafraîchit les données ou recalcule le planning.
+  - Les puissances de la maison sont relues toutes les 10 secondes, avec leur âge ; une moyenne est signalée par **≈**.
+  - **À venir** rassemble ce qui reste aujourd'hui et dans la nuit qui suit.
   - Le [guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/classic-screens.md#où-le-trouver-dans-la-nouvelle-interface) dit où chaque chose est passée.
 
 - **Bilans**

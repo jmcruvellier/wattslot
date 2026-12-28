@@ -4,7 +4,7 @@
 
 ## Start with App status
 
-**Settings › Status** (or the coloured dot beside **Updated at**) lists what is wrong, by severity: **Blocks the plan**, **Less accurate plan**, **To watch**. Each problem says what to do and has a **Go there** link. **Check again** re-runs the checks. Their number shows on **Settings** in the menu.
+**Settings › Status** (or the coloured dot beside **Data up to date**) lists what is wrong, by severity: **Blocks the plan**, **Less accurate plan**, **To watch**. Each problem says what to do and has a **Go there** link. **Check again** re-runs the checks. Their number shows on **Settings** in the menu.
 
 The **Resources** section shows the processor (average over 15 minutes and peak, as a share of one core), the memory (with its peak, and either the container limit or the machine memory), the space used on the disk that holds the app's data, the size of that data (measured every 10 minutes) and, on Linux, what the app wrote to disk over the last 24 hours (database, history and its compactions: useful to watch the wear of an SD card or an SSD). Each line opens on its curve over the last 24 hours, one point a minute, kept across restarts; hover over it to read a value. A dashed red line marks the alert threshold: the alert goes off when the curve rises above it. For the disk, it is the first of its two alerts to be reached (disk nearly full, room for a backup); on the data curve, it is the size the data could reach before that alert, if nothing else filled the disk. The processor has none yet. The memory limit is the container's when it sets one; otherwise it is the memory of the machine, shared with everything else running on it. An hourly summary of these resources is also kept for 30 days, and the last 7 days go into the report below.
 
@@ -20,7 +20,7 @@ The **Resources** section shows the processor (average over 15 minutes and peak,
 | No new hour of a statistic since a date | The integration that provides this statistic has published nothing for more than two days: check it in Home Assistant |
 | Home Assistant refused to send the sensor readings | No live measurement reaches WattSlot. Open **Settings › Home Assistant** and check the connection; if the error persists, attach the report to a bug report |
 | No history in Home Assistant for some sensors | Home Assistant returned no statistics for these sensors (named with their device): the plan starts from their live measurements only. Check their `state_class` in **Developer tools › States**; WattSlot asks again at start-up and then every day |
-| No plan could be computed for more than 2 hours | Look at the other problems, or **Compute** from **Updated at**, at the top of the screen |
+| No plan could be computed for more than 2 hours | Look at the other problems, or **Recompute the plan** from **Data up to date**, at the top of the screen |
 | Your home has panels but no export sensor on the grid connection | The surplus sent to the grid is counted as consumption, and the plan underestimates the sun available. If your meter measures the energy returned to the grid, add that sensor in the sheet of the grid connection (**Devices**); if your installation never exports, there is nothing to do |
 | The plan is not computed phase by phase (three-phase homes) | The message says what is missing: an import sensor for each phase on the grid connection, the phase of a solar installation or a battery, or a few more days of history. See [Your home and its rules](your-home.md#three-phase-homes) |
 | A battery is not counted in the computation | Its charge level cannot be read in Home Assistant: check its charge level sensor in its sheet, and the device or its integration in Home Assistant |
@@ -59,7 +59,7 @@ Other hypervisors have the same setting (for example *host-passthrough* with lib
 
 **The plan changes during the day.** It is recomputed every hour with the latest measurements and forecast: a cloudier morning moves an appliance to the afternoon. When the panels produce less (or more) than forecast since the morning, the rest of the day's forecast is scaled by the same ratio, so the plan no longer counts on sun that is not coming. Appliances already started are kept. An appliance with a power sensor that has not started half an hour after its announced time is placed again later, instead of being counted as started; without a sensor, the recommendation is assumed to have been followed. A start time already announced is only left for a clear gain (about a tenth of what the cycle costs): the plan does not move an appliance for a few cents, and its explanation says when a time was kept.
 
-**The measured values are empty for the first hours.** On a new installation, today's measurements start when WattSlot starts; the history import fills the past days. Measured data is refreshed every 15 minutes, or with **Refresh actual data**.
+**The measured values are empty for the first hours.** On a new installation, today's measurements start when WattSlot starts; the history import fills the past days. Measured data is refreshed every 15 minutes, or with **Refresh the data**.
 
 **The production forecast is far from what I measured.** Forecasts are better from an integration in the Energy dashboard (Solcast, Forecast.Solar) than from described panels. The **Off plan** notification warns you when the gap passes 25 %.
 

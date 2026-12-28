@@ -17,6 +17,7 @@ from wattslot import (
     configuration,
     full_charge_dismissed,
     home_model,
+    house_history,
     notifications,
     quality,
     reminders,
@@ -24,7 +25,7 @@ from wattslot import (
 from wattslot.corrections import CorrectionStore
 from wattslot.languages import language_of
 from wattslot.objective_settings import Preset
-from wattslot.planning import cancelled, choices, declared, ended, weather
+from wattslot.planning import cancelled, choices, declared, ended, live, weather
 from wattslot.planning.engine import Objective
 from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice
 from wattslot.planning.journal import CycleJournal, cycle_appliances, separated_actual
@@ -39,7 +40,7 @@ from wattslot.views.now import (
     confirmed_starts,
     idle_reason,
     measure_now,
-    next_action,
+    upcoming_actions,
     with_waits,
 )
 from wattslot.views.sky import sky_of
@@ -271,6 +272,22 @@ def later_day(state: Any, kind: LaterKind) -> tuple[date, dict[str, Any]] | None
     return None
 
 
+def _live(
+    state: Any,
+    content: dict[str, Any],
+    day: date,
+    moment: datetime,
+    ends: list[ended.End],
+) -> dict[str, Any]:
+    """Plan d'aujourd'hui, ses cycles relus jusqu'au dernier relevé de la maison, au plus une fois
+    par minute : l'instant de la fiche de l'appareil (``house_history.cycle_logs``)."""
+    until = live.heard_until(state, moment)
+    if until is None or not live.is_today(until, day, state.raw.zone):
+        return content
+    found = house_history.live_cycles(state, day, until, ended.moments(ends))
+    return live.with_cycles(content, found)
+
+
 async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | None:
     """Vue d'un jour, ``None`` sans plan (aussi pour le serveur MCP, lot 6.1)."""
     if kind in LATER_KINDS:
@@ -298,6 +315,8 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
     moment = datetime.now(UTC)
     ends = ended.load(state.database, plan.day) if kind == "today" else []
     drawing = ended.drawing_of(state, moment)
+    if kind == "today":
+        content = await asyncio.to_thread(_live, state, content, plan.day, moment, ends)
     content = ended.settled(content, ends, drawing)
     today_estimate = None
     if kind == "tomorrow":
@@ -347,27 +366,30 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
     timeline = ended.marked(view.timeline, planning, ends, launches, drawing, context)
     timeline = with_waits(timeline, moment, context)
     view = view.model_copy(update={"timeline": timeline})
-    action = next_action(view.timeline, explanations, moment, context, details, launched)
+    actions = upcoming_actions(view.timeline, explanations, moment, context, details, launched)
     dropped = cancelled.load(state.database, plan.day)
     confirmed = confirmed_starts(view.timeline, launches, context)
-    if action is not None:
-        action = action.model_copy(
-            update={
-                "request": choices.request_of(planning, action.device),
-                "reminder": action.device in reminders.pending(state.database, plan.day),
-                "can_remind": notifications.load(state.database).service_of("device_now")
-                is not None,
-            }
-        )
+    if actions:
+        reminded = reminders.pending(state.database, plan.day)
+        can_remind = notifications.load(state.database).service_of("device_now") is not None
+        actions = [
+            action.model_copy(
+                update={
+                    "request": choices.request_of(planning, action.device),
+                    "reminder": action.device in reminded,
+                    "can_remind": can_remind,
+                }
+            )
+            for action in actions
+        ]
     return view.model_copy(
         update={
             "now": await asyncio.to_thread(
                 measure_now, state, moment, context, language, bool(view.phases)
             ),
-            "next_action": action,
-            "idle_reason": (
-                idle_reason(view.timeline, launched, dropped) if action is None else None
-            ),
+            "next_action": actions[0] if actions else None,
+            "upcoming": actions,
+            "idle_reason": (None if actions else idle_reason(view.timeline, launched, dropped)),
             "confirmed_starts": confirmed,
             "declared_launches": [start.device for start in confirmed],
             # Planifications annulées pour aujourd'hui, rétablies depuis la frise.

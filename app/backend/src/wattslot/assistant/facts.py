@@ -280,19 +280,25 @@ def _today_cycles(view: Any, name: str, lang: Language) -> str | None:
     if view is None:
         return None
     statuses = [s for s in view.timeline.statuses if (s.appliance or s.device) == name]
-    bars = sum(
-        len([b for b in row.actual if b.energy_kwh >= house_history.SHOWN_KWH])
+    bars = [
+        bar
         for row in view.timeline.rows
         if row.device == name and row.kind == "cycle"
-    )
-    running = sum(s.running for s in statuses)
+        for bar in row.actual
+        if bar.running or bar.energy_kwh >= house_history.SHOWN_KWH
+    ]
+    # Lancé sans demande compris : il n'a pas de bilan, sa barre le dit en marche.
+    waiting = sum(bar.waiting for bar in bars)
+    running = sum(bar.running for bar in bars) - waiting
     said = {start.device for start in view.confirmed_starts}
     planned = sum(
         s.status == "planned" and s.device not in said and s.ended_min is None for s in statuses
     )
     text = str(catalog(lang)["assistant.facts.today_cycles"]).format(
-        done=max(0, bars - running), running=running, planned=planned
+        done=len(bars) - running - waiting, running=running, planned=planned
     )
+    if waiting:
+        text += str(catalog(lang)["assistant.facts.today_waiting"]).format(count=waiting)
     confirmed = sum(s.device in said for s in statuses)
     if confirmed:
         more = str(catalog(lang)["assistant.facts.today_confirmed"])

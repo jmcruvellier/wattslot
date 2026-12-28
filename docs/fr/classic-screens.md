@@ -13,7 +13,7 @@ Cette page décrit l'interface des versions 1.0.x. Depuis la version 1.1.0, Watt
 | **Planning › Semaine** | **Planning › Semaine** |
 | **Courbes** | les courbes de **Planning** et de **Bilan › Le détail** |
 | **Demander un appareil**, **Mes demandes** | **Faire tourner** |
-| **Calculer**, **Rafraîchir**, la pastille d'état | **Mis à jour à**, en haut de l'écran |
+| **Calculer**, **Rafraîchir**, la pastille d'état | **Données à jour**, en haut de l'écran |
 | **Ma maison › L'essentiel** | **Réglages** : Contrat, Priorité, Raccordement, Votre maison |
 | **Ma maison › Appareils** | **Appareils** ; règles dans **Réglages › Règles d'un appareil** |
 | **Ma maison › Données** | **Réglages › Données** |

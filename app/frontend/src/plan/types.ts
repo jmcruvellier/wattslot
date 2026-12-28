@@ -150,6 +150,8 @@ export interface DeviceStatus {
   actual_start_min: number | null;
   actual_kwh: number | null;
   running: boolean;
+  waiting?: boolean; // il ne consomme plus, sa fin est à confirmer (``running`` reste vrai)
+  actual_end_min?: number | null; // son arrêt, alors
   energy_gap_percent: number | null;
   shift_min: number | null;
   // « Fait » : fin confirmée par l'utilisateur (minutes depuis minuit), et la puissance que
@@ -171,6 +173,7 @@ export interface CarriedOver {
   end_min: number;
   energy_kwh: number;
   running: boolean;
+  waiting?: boolean;
   since_min?: number | null; // départ la veille, minutes depuis minuit de la veille
   whole_kwh?: number | null; // énergie du cycle entier, veille comprise
 }
@@ -183,6 +186,7 @@ export interface Bar {
   action: "charge" | "discharge" | null;
   mode: string | null;
   running?: boolean; // barre mesurée d'un appareil encore en marche
+  waiting?: boolean; // il ne consomme plus, sa fin est à confirmer
   carried?: boolean; // fin d'un cycle commencé la veille avant minuit : rien à lancer
   // Vue Aujourd'hui, barre mesurée de la suite d'un cycle commencé la veille : son départ la
   // veille (heure d'horloge) et l'énergie du cycle entier, pour l'infobulle.
@@ -316,6 +320,7 @@ export interface PhaseGap {
 export interface Now {
   since: string | null;
   until: string | null;
+  last_at?: string | null; // puissances absentes car trop anciennes : dernier relevé
   production_w: number | null;
   consumption_w: number | null;
   battery_w: number | null; // positive en charge, négative en décharge
@@ -395,6 +400,7 @@ export interface DayView {
   cards: Cards | null;
   now?: Now | null; // Aujourd'hui seulement
   next_action?: NextAction | null;
+  upcoming?: NextAction[]; // tous ceux du jour encore à lancer, `next_action` en tête
   // Sans prochaine action : pourquoi (tout est lancé, annulé, rien de prévu aujourd'hui).
   idle_reason?: "all_started" | "cancelled" | "nothing_planned" | null;
   // Départs confirmés (« C'est lancé ») que les mesures ne montrent pas encore.

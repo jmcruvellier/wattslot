@@ -165,6 +165,25 @@ def test_a_silent_sensor_does_not_contradict(house: House) -> None:
     assert not house.washer()["running"]
 
 
+def test_a_stopped_cycle_is_neither_running_nor_over(house: House) -> None:
+    """Il ne consomme plus, sa fin n'est pas établie : l'écran et l'assistant le disent."""
+    assert not house.washer()["waiting"]
+    house.segment["fin_a_confirmer"] = True
+    house.keep()
+    washer = house.washer()
+    assert (
+        washer["running"]
+        and washer["waiting"]
+        and washer["actual_end_min"] == washer["actual_start_min"] + 1
+    )
+    said = house.ask("explain_device", {"device": "Lave-linge"})
+    assert "reste à confirmer" in said["status"]
+    # « Fait » tranche : terminé, sans attendre.
+    house.done()
+    washer = house.washer()
+    assert not washer["running"] and not washer["waiting"] and washer["ended_min"] is not None
+
+
 def test_the_assistant_says_the_confirmed_end(house: House) -> None:
     house.done()
     said = house.ask("explain_device", {"device": "Lave-linge"})["status"]

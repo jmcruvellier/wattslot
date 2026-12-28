@@ -32,6 +32,7 @@ from wattslot.views.display import Context
 from wattslot.views.timeline import DeviceStatus, Timeline
 
 DRAWN = "equipements_reels_horaire"
+RUNNING = ("en_cours", "fin_a_confirmer")
 # Au-delà, un relevé ne dit plus le moment (capteur muet) : il ne contredit pas l'utilisateur.
 FRESH = timedelta(hours=2)
 
@@ -119,7 +120,7 @@ def settled(content: Mapping[str, Any], ends: Iterable[End], drawing: Drawing) -
         if not any(_covered(s, at) for s in segments) or drawing(name) is not None:
             continue
         drawn[name] = [
-            {k: v for k, v in s.items() if k != "en_cours"} if _covered(s, at) else s
+            {k: v for k, v in s.items() if k not in RUNNING} if _covered(s, at) else s
             for s in segments
         ]
     return {**content, "donnees_reelles_cache": {**actual, DRAWN: drawn}}

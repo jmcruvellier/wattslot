@@ -32,6 +32,7 @@ from wattslot.views.now import (
     next_action,
     phase_gap,
     sentence,
+    upcoming_actions,
 )
 from wattslot.views.timeline import Timeline
 
@@ -406,6 +407,24 @@ def test_next_action_skips_a_device_declared_launched() -> None:
     assert next_action(timeline, {}, NOON, CONTEXT, declared=both) is None
 
 
+def test_upcoming_lists_every_start_left_in_their_order() -> None:
+    """« À venir » : tous les départs du jour, le prochain en tête ; ni ce qui tourne ou a tourné,
+    ni ce qui est déclaré lancé, ni une durée à placer."""
+    timeline = _timeline(
+        ("Lave-vaisselle", "planned", 1320, 1400),
+        ("Lave-linge", "planned", 700, 780),
+        ("Sèche-linge", "planned", 900, 1000),
+        ("Lave-vaisselle", "on_time", 600, 700),
+        ("Piscine", "planned", 800, 900),
+    )
+    found = upcoming_actions(timeline, {}, NOON, CONTEXT)
+    starts = [(a.device, a.start_min, a.late) for a in found if a.device != "Sèche-linge"]
+    assert starts == [("Lave-linge", 700, True), ("Lave-vaisselle", 1320, False)]
+    assert found[0] == next_action(timeline, {}, NOON, CONTEXT)
+    rest = upcoming_actions(timeline, {}, NOON, CONTEXT, declared={"Lave-linge"})
+    assert "Lave-linge" not in [a.device for a in rest]
+
+
 def test_a_confirmed_start_stays_open_until_its_cycle_is_seen() -> None:
     timeline = _timeline(
         ("Lave-vaisselle", "on_time", 600, 700),  # cycle reconnu : plus rien à reprendre
@@ -467,7 +486,12 @@ def test_the_next_action_carries_its_request(tmp_path: Path) -> None:
         PlanStore(open_database(tmp_path / "data")).save(
             "today", today["date_cible"], today, 1.0, False
         )
-        found = client.get("/api/views/today").json()["next_action"]
+        view = client.get("/api/views/today").json()
+        found = view["next_action"]
+        assert view["upcoming"][:1] == ([] if found is None else [found])
+        # Chaque départ porte sa propre demande.
+        requests = [start["request"] for start in view["upcoming"]]
+        assert None not in requests and len(set(requests)) == len(requests)
         if found is None:  # le soir, plus rien à lancer dans ce plan
             return
         said = client.post(
@@ -551,3 +575,50 @@ def test_a_plan_asked_by_phase_but_computed_on_the_total_says_what_is_missing() 
     assert gap(separate) == ("devices", {"devices": "Batterie du garage"})
     # Maison en monophasé : jamais.
     assert gap(HomeModel(devices=[grid(()), battery(Phase.L2)])) is None
+
+
+# --- Mesure nulle, absente ou ancienne (28/12/2026) ---------------------------------------------
+
+
+def _read(tmp_path: Path, **energies: float) -> Any:
+    until = datetime(2026, 10, 15, 10, 0, tzinfo=UTC)
+    aggregator = QuarterAggregator(until, {f"sensor.{k}": v for k, v in energies.items()})
+    state = SimpleNamespace(aggregator=aggregator, ingestor=_ingestor(64.4), graph=_home(tmp_path))
+    return measure_now(state, NOON, CONTEXT, "fr")
+
+
+def test_a_measured_zero_is_a_value(tmp_path: Path) -> None:
+    now = _read(tmp_path, pv=0.0, charge=0.0, discharge=0.0, **{"import": 0.1, "export": 0.0})
+    assert (now.battery_w, now.production_w, now.grid_w) == (0, 0, 400)
+    assert now.consumption_w == 400 and now.last_at is None
+
+
+@pytest.mark.parametrize("known", [{}, {"charge": 0.0}, {"discharge": 0.0}])
+def test_an_unread_battery_is_not_at_rest(tmp_path: Path, known: dict[str, float]) -> None:
+    """Compteur pas encore relu (redémarrage) : « au repos » n'était pas mesuré."""
+    now = _read(tmp_path, pv=0.45, **known, **{"import": 0.1, "export": 0.0})
+    assert now.battery_w is None and now.grid_w == 400 and now.production_w == 1800
+    assert now.consumption_w is None  # la maison dépend de la batterie : pas de total inventé
+    assert now.soc_percent == 64
+
+
+def test_one_side_enough_to_see_a_movement(tmp_path: Path) -> None:
+    now = _read(tmp_path, pv=0.45, discharge=0.05, **{"import": 0.1, "export": 0.0})
+    assert (now.battery_w, now.consumption_w) == (-200, 2400)
+
+
+def test_an_unread_production_leaves_the_house_unknown(tmp_path: Path) -> None:
+    now = _read(tmp_path, charge=0.0, discharge=0.0, **{"import": 0.1, "export": 0.0})
+    assert now.production_w is None and now.consumption_w is None and now.battery_w == 0
+
+
+def test_old_measures_give_their_last_moment(tmp_path: Path) -> None:
+    last = NOON - timedelta(hours=2)
+    entities = [SimpleNamespace(role=Role.STATE_OF_CHARGE, last_value=50.0, last_time=last)]
+    state = SimpleNamespace(
+        aggregator=QuarterAggregator(NOON - timedelta(hours=2), {"sensor.pv": 0.45}),
+        ingestor=SimpleNamespace(status=lambda: SimpleNamespace(entities=entities)),
+        graph=_home(tmp_path),
+    )
+    now = measure_now(state, NOON, CONTEXT, "fr")
+    assert now.production_w is None and now.battery_w is None and now.last_at == last

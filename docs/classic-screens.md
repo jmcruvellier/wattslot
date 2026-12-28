@@ -13,7 +13,7 @@ This page describes the interface of versions 1.0.x. Since version 1.1.0, WattSl
 | **Planning › Week** | **Schedule › Week** |
 | **Charts** | the curves of **Schedule** and **Report › The detail** |
 | **Request an appliance**, **My requests** | **Run a device** |
-| **Compute**, **Refresh**, the status dot | **Updated at**, at the top of the screen |
+| **Compute**, **Refresh**, the status dot | **Data up to date**, at the top of the screen |
 | **My home › Essentials** | **Settings**: Contract, Priority, Grid connection, Your home |
 | **My home › Devices** | **Devices**; rules under **Settings › Rules of a device** |
 | **My home › Data** | **Settings › Data** |

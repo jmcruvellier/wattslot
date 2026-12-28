@@ -258,6 +258,8 @@ function deviceLine(status: DeviceStatus, name: string, t: Translate, lang: Lang
   const running =
     status.still_w != null
       ? `, ${t("starts.still", { power: power(status.still_w) })}`
+      : status.waiting
+        ? `, ${t("next.row.waiting")}`
       : status.running
         ? `, ${t("plan.banner.equip.running")}`
         : "";
@@ -308,11 +310,16 @@ function EquipmentPill({ timeline, future }: { timeline: Timeline; future: boole
   const byStart = [...timeline.statuses].sort(
     (a, b) => a.planned_start_min - b.planned_start_min || rank(a) - rank(b),
   );
+  // Lancé sans avoir été prévu : encore en marche, ou arrêté et à confirmer.
+  const active = (device: string) => {
+    const bar = timeline.rows.find((row) => row.device === device)?.actual.find((item) => item.running);
+    return bar ? `, ${t(bar.waiting ? "next.row.waiting" : "plan.banner.equip.running")}` : "";
+  };
   const judged: [string, string, string][] = [
     ...byStart.map((status) => deviceLine(status, labels.get(status.device) ?? status.device, t, language)),
     ...timeline.unplanned.map((u): [string, string, string] => [
       u.device,
-      t("plan.banner.rows.unplanned", { time: clock(u.start_min, language) }),
+      t("plan.banner.rows.unplanned", { time: clock(u.start_min, language) }) + active(u.device),
       `${kwh(u.energy_kwh)} kWh`,
     ]),
   ];

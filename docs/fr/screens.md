@@ -9,7 +9,7 @@ L'ancienne interface reste disponible quelque temps : **Réglages › Affichage 
 Trois choses sont toujours à portée :
 
 - **Faire tourner** demande un appareil (dès que possible, tel jour, avant telle heure) et montre **Mes demandes**, jour par jour ou toutes ensemble.
-- **Mis à jour à 14h30** donne l'âge des chiffres ; touchez-le pour **calculer** de nouveau le plan ou **rafraîchir** les mesures. Une pastille de couleur signale un problème, avec un lien pour y aller.
+- **Données à jour**, en haut, dit si les chiffres sont fiables ; une couleur et d'autres mots signalent un problème. Touchez-le pour voir quatre âges distincts (mesures instantanées, mesures historiques, météo, planning) et deux actions : **Rafraîchir les données** relit les mesures déjà reçues, **Recalculer le planning** calcule un nouveau plan. Rafraîchir ne change jamais le plan.
 - **Assistant** ouvre l'assistant à côté de l'écran que vous regardez : voir [Assistant](assistant.md).
 
 ## Planning
@@ -19,9 +19,9 @@ Trois choses sont toujours à portée :
 ![Maintenant, sur un ordinateur](../images/fr/now-desktop-light.png)
 
 - **Le temps** au dernier relevé, si une entité météo est choisie.
-- **Le prochain appareil à lancer**, son heure et la raison de cette heure. **C'est lancé** indique que vous l'avez fait (voir [Quand vous dites « C'est lancé »](#quand-vous-dites--cest-lancé-)) ; **Autre heure** montre les autres départs possibles, laisse choisir une heure ou annuler pour aujourd'hui ; **Me le rappeler** envoie une notification au bon moment.
-- **La maison en ce moment** : soleil, maison, batterie et réseau. Touchez l'un d'eux pour son détail.
-- **En cours et ensuite** : ce qui tourne, ce qui vient après, et le coût prévu aujourd'hui.
+- **À venir** : ce qui reste aujourd'hui et dans la nuit qui suit, dont les appareils à lancer et la charge complète de la batterie à décider. Choisissez-en un pour voir son heure et la raison de cette heure. **C'est lancé** indique que vous l'avez fait (voir [Quand vous dites « C'est lancé »](#quand-vous-dites--cest-lancé-)) ; **Autre heure** montre les autres départs possibles, laisse choisir une heure ou annuler pour aujourd'hui ; **Me le rappeler** envoie une notification au bon moment.
+- **La maison en ce moment** : soleil, maison, batterie et réseau, relus toutes les 10 secondes. La ligne sous la maison donne l'âge du dernier relevé. **≈** signale une moyenne : sans capteur de puissance, WattSlot déduit la puissance du compteur d'énergie, sur 15 minutes au plus. Pour voir la puissance elle-même, déclarez-la pour le réseau et la batterie dans le tableau Énergie de Home Assistant. Touchez l'un d'eux pour son détail.
+- **En cours** : ce qui tourne ou attend la confirmation de sa fin, et le coût prévu aujourd'hui. Une ligne n'apparaît dessous que si quelque chose est à vérifier.
 - **Le fil de la journée** : le temps, les courbes du jour (trait plein : mesuré ; pointillé : prévu ; les bandes grises sont les heures creuses) et une ligne par appareil. Touchez une heure ou un appareil pour son détail.
 
 ![Maintenant, sur un téléphone](../images/fr/now-phone-dark.png)

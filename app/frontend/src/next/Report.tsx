@@ -183,7 +183,7 @@ function DayCosts({ report }: { report: DayReport }) {
           </SeriesKey>
         )}
         {report.when === "today" && (
-          <span className="nx-key-planned">
+          <span className="nx-key-planned" data-off={[...(two ? ["low", "high"] : ["high"]), ...(income ? ["sold"] : [])].every((key) => series.hidden.has(key)) || undefined}>
             <i />
             {t("next.planned")}
           </span>
@@ -313,7 +313,7 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
           </SeriesKey>
         ))}
         {slots.some((slot) => slot.faded) && slots.some((slot) => !slot.faded) && (
-          <span className="nx-key-planned">
+          <span className="nx-key-planned" data-off={drawn.every((part) => series.hidden.has(part.key)) || undefined}>
             <i />
             {t("next.planned")}
           </span>

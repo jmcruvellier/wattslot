@@ -302,6 +302,14 @@ async def get_day_plan(state: Any, day: Day = "today") -> dict[str, Any]:
             found["confirmed_finished"] = [
                 {"device": status.device, "status": _ended_text(status, lang)} for status in done
             ]
+        unsure = [
+            {"device": row.device, "status": _waiting_text(bar.end_hour, lang)}
+            for row in view.timeline.rows
+            for bar in row.actual
+            if bar.waiting
+        ]
+        if unsure:
+            found["end_to_confirm"] = unsure
         if view.next_action is None:
             later = await _next_planned(state, view.day)
             if later is not None:
@@ -322,6 +330,11 @@ def _confirmed_text(at_min: int, lang: str) -> str:
     """« C'est lancé » sans cycle vu : ni « prévu », ni « en marche »."""
     text = catalog(lang)["assistant.status.confirmed"]
     return str(text).format(time=clock(at_min / 60))
+
+
+def _waiting_text(end_hour: float, lang: str) -> str:
+    """Il ne consomme plus, sa fin n'est pas établie : ni « en marche », ni « terminé »."""
+    return str(catalog(lang)["assistant.status.waiting"]).format(time=clock(end_hour))
 
 
 def _ended_text(status: DeviceStatus, lang: str) -> str:
@@ -383,7 +396,10 @@ async def explain_device(state: Any, device: str, day: Day = "today") -> dict[st
         if row.actual:
             found["actual"] = _bars(row.actual)
     said = next((s for s in view.confirmed_starts if s.device == name), None)
-    if said is not None:
+    unsure = next((b for b in row.actual if b.waiting), None) if row is not None else None
+    if unsure is not None:
+        found["status"] = _waiting_text(unsure.end_hour, language(state))
+    elif said is not None:
         found["status"] = _confirmed_text(said.at_min, language(state))
     elif status is not None:
         found["status"] = (

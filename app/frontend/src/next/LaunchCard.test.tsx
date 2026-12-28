@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setHomeTimeZone } from "../i18n/homeTime";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { forgetStarts } from "../plan/declared";
+import { RUN_EVENT } from "../plan/planView";
 import { TODAY, WEEK } from "../plan/testViews";
 import type { NextAction } from "../plan/types";
 import { forgetReads } from "./data";
@@ -66,12 +67,15 @@ const launch = (where: HTMLElement) => within(where).getByRole("button", { name:
 
 describe("« C'est lancé »", () => {
   beforeEach(() => {
+    // L'heure seule est fixée : « à venir » en dépend.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-17T10:05:00Z") });
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR"]);
     setHomeTimeZone("Europe/Paris");
     window.location.hash = "";
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     forgetStarts();
     forgetReads();
     setHomeTimeZone(undefined);
@@ -155,5 +159,160 @@ describe("« C'est lancé »", () => {
     await waitFor(() => expect(yes).toBeEnabled(), { timeout: 3000 });
     fireEvent.click(yes);
     await waitFor(() => expect(sent).toEqual(["POST app-2"]));
+  });
+
+  // ---- « À venir » : plusieurs événements
+
+  /** Le serveur dit tous les départs restants ; `state` change comme après un calcul. */
+  const several = (state: { upcoming: NextAction[]; charge?: object | null; fail?: number; delay?: number }) => {
+    const sent: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if ((init?.method ?? "GET") !== "GET") {
+          const body = init?.body ? JSON.parse(String(init.body)) : {};
+          sent.push(`${url} ${body.request ?? body.kind ?? ""}`.trim());
+          if (state.delay) await new Promise((resolve) => setTimeout(resolve, state.delay));
+          if (state.fail) return Response.json({ detail: "x" }, { status: state.fail });
+          if (url.endsWith("launched")) state.upcoming = state.upcoming.filter((item) => item.request !== body.request);
+          if (url.includes("battery-control")) state.charge = null;
+          return Response.json({}, { status: 201 });
+        }
+        if (url.startsWith("api/views/today"))
+          return Response.json({ ...TODAY, upcoming: state.upcoming, next_action: state.upcoming[0] ?? null, idle_reason: state.upcoming.length ? null : "all_started", full_charge: state.charge ?? null, timeline: { ...TODAY.timeline, rows: [], statuses: [] } });
+        if (url.startsWith("api/battery-control")) return Response.json({ script: null, programmed: null });
+        if (url.startsWith("api/views/week")) return Response.json(WEEK);
+        if (url.startsWith("api/health")) return Response.json({ version: "1.1.0", mode: "standalone", read_only: false, connections: {} });
+        if (url.startsWith("api/home/entities")) return Response.json([]);
+        if (url.startsWith("api/home")) return Response.json({ devices: [], types: [], supply: null });
+        return new Response("{}", { status: 404 });
+      }),
+    );
+    return sent;
+  };
+  const THREE = () => [action("Lave-linge", "app-1"), action("Sèche-linge", "app-2", { start_min: 900 }), action("Four", "app-3", { start_min: 1000 })];
+  const pick = async (name: string) => fireEvent.click(await within(await screen.findByRole("list", { name: "À venir" })).findByRole("button", { name: new RegExp(name) }));
+  const recompute = () => fireEvent(window, new Event(RUN_EVENT));
+
+  it("choisir un événement montre son détail ; un double clic y confirme sa demande et elle seule", async () => {
+    const sent = several({ upcoming: THREE(), delay: 50 });
+    show();
+    await card("Lave-linge");
+    await pick("Sèche-linge");
+    const button = launch(await card("Sèche-linge"));
+    expect(button).toBeEnabled(); // choisi par l'utilisateur : rien à attendre
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(await screen.findByText("Sèche-linge n'est plus à venir")).toBeInTheDocument();
+    const next = launch(await card("Four")); // le suivant dans la liste, pas le premier
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    expect(sent).toEqual(["api/planning/launched app-2"]);
+  });
+
+  it("un nouveau calcul garde l'événement choisi ; sa demande annulée, le suivant est dit", async () => {
+    const state = { upcoming: THREE() };
+    several(state);
+    show();
+    await card("Lave-linge");
+    await pick("Sèche-linge");
+    state.upcoming = [action("Lave-linge", "app-1", { late: true }), action("Four", "app-3", { start_min: 850 }), action("Sèche-linge", "app-2", { start_min: 1100 })];
+    recompute();
+    await waitFor(() => expect(screen.getByText("À lancer à 18h20")).toBeInTheDocument());
+    expect(await card("Sèche-linge")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Lave-linge.*En retard/ })).toBeInTheDocument();
+    state.upcoming = state.upcoming.slice(0, 2);
+    recompute();
+    expect(await screen.findByText("Sèche-linge n'est plus à venir")).toBeInTheDocument();
+    expect(await card("Four")).toBeInTheDocument();
+  });
+
+  it("erreur du serveur : l'événement reste, et se confirme de nouveau", async () => {
+    const state = { upcoming: THREE(), fail: 500 as number | undefined };
+    const sent = several(state);
+    show();
+    await card("Lave-linge");
+    await pick("Four");
+    fireEvent.click(launch(await card("Four")));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Four");
+    const again = launch(await card("Four"));
+    expect(again).toBeEnabled();
+    state.fail = undefined;
+    fireEvent.click(again);
+    await waitFor(() => expect(sent.filter((item) => item.includes("launched"))).toEqual(["api/planning/launched app-3", "api/planning/launched app-3"]));
+  });
+
+  it("charge complète : une proposition, ses variantes au choix, puis « rien » quand elle est traitée", async () => {
+    const tomorrow = new Date(`${TODAY.day}T12:00:00Z`);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const day = tomorrow.toISOString().slice(0, 10);
+    const one = (kind: string, from_hour: number, to_hour: number) => ({ kind, day, from_hour, to_hour, cost_eur: 0.2, max_percent: 100 });
+    const sent = several({ upcoming: [], charge: { due: day, status: "variant", day: null, options: [one("hold", 5, 10), one("grid", 2, 6)] } });
+    show();
+    const where = await card("Charge complète");
+    expect(where).toHaveTextContent("Facultative");
+    expect(screen.queryByText("Rien de prévu pour les prochaines heures")).toBeNull();
+    fireEvent.click(within(where).getByRole("button", { name: "Réseau, 2h à 6h" }));
+    const confirm = await within(where).findByRole("button", { name: "Confirmer" });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    expect(await screen.findByText("Rien de prévu pour les prochaines heures")).toBeInTheDocument();
+    expect(sent).toEqual(["api/battery-control/program grid", "api/planning/run"]);
+  });
+
+  it("cadre étroit : une carte par événement, les boutons de la seule carte montrée, l'urgence toujours dite", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(350);
+    several({ upcoming: [action("Lave-linge", "app-1", { late: true }), ...THREE().slice(1)] });
+    show();
+    const first = await card("Lave-linge");
+    expect(first).toHaveAttribute("data-current");
+    expect(screen.getByText("1 / 3")).toBeInTheDocument();
+    expect(screen.queryByText("Lave-linge : à lancer dès maintenant")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Suivant" }).at(-1) as HTMLElement);
+    expect(await screen.findByText("2 / 3")).toBeInTheDocument();
+    expect(first.querySelector(".nx-up-main")).toHaveAttribute("inert");
+    fireEvent.click(screen.getByRole("button", { name: "Lave-linge : à lancer dès maintenant" }));
+    expect(await screen.findByText("1 / 3")).toBeInTheDocument();
+  });
+
+  it("annulé pour aujourd'hui : se défait dans « À venir », sans ligne « À vérifier »", async () => {
+    const sent: string[] = [];
+    let cancelled = ["Lave-linge"];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (init?.method && init.method !== "GET") {
+          sent.push(`${init.method} ${url.split("?")[0]}`);
+          cancelled = [];
+          return Response.json({ errors: [] });
+        }
+        if (url.startsWith("api/views/today")) return Response.json({ ...TODAY, notices: [], next_action: null, idle_reason: "cancelled", timeline: { ...TODAY.timeline, cancelled } });
+        if (url.startsWith("api/health")) return Response.json({ version: "1.1.0", mode: "standalone", read_only: false, connections: {} });
+        if (url.startsWith("api/home/entities")) return Response.json([]);
+        if (url.startsWith("api/home")) return Response.json({ devices: [], types: [], supply: null });
+        return new Response("{}", { status: 404 });
+      }),
+    );
+    render(
+      <I18nProvider>
+        <NextApp />
+      </I18nProvider>,
+    );
+    expect(await screen.findByText("Lave-linge : annulé pour aujourd'hui.")).toBeInTheDocument();
+    expect(document.querySelector(".nx-alert-line")).toBeNull();
+    const restore = screen.getByRole("button", { name: "Rétablir" });
+    await waitFor(() => expect(restore).toBeEnabled());
+    fireEvent.click(restore);
+    await waitFor(() => expect(screen.queryByText("Lave-linge : annulé pour aujourd'hui.")).toBeNull());
+    expect(sent.length).toBeGreaterThan(0);
   });
 });

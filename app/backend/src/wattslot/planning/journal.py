@@ -238,7 +238,11 @@ class DayUnderWay:
     done: tuple[Cycle, ...] = ()
     latest: Cycle | None = None  # en marche, ou arrêté et à confirmer : bornes provisoires
     state: Literal["running", "pending"] = "pending"
-    since_yesterday: bool = False  # déjà en marche à minuit : son départ n'est pas là
+    since_yesterday: bool = False  # déjà en marche à minuit : parti la veille
+    until: datetime | None = None  # instant jusqu'où la maison a été mesurée
+    # Énergie de ``latest`` d'après sa seule puissance, pour sa courbe : un compteur qui n'avance
+    # que par paliers est en retard sur un cycle en cours, et l'aplatirait.
+    power_kwh: float | None = None
 
 
 class CycleJournal:
@@ -494,7 +498,18 @@ class CycleJournal:
             return DayUnderWay()
         since_yesterday = power[0][1] >= rules.threshold_w  # comme ``measure_cycles``
         latest = activity[-1]
+        latest = replace(
+            latest,
+            shape=cycle_shape(power, latest.start, latest.end),
+            pauses=pauses_of(power, latest, rules.threshold_w),
+        )
         alone = since_yesterday and len(activity) == 1
+        power_kwh = latest.energy_kwh
+        if alone:
+            latest, whole = self._across_midnight(appliance, latest, low, now)
+            power_kwh = latest.energy_kwh
+            if whole:
+                latest = apply_counter([latest], whole)[0]
         found = self._measure(appliance, power, counter, low, now)
         habit = self.habits(appliance)(now) if found else None
         cycles = [
@@ -506,16 +521,40 @@ class CycleJournal:
             if habit is None and not alone:
                 habit = self.habits(appliance)(now)
             if habit is not None and not alone:  # la charge en cours, pas celle qui la précède
-                shape = cycle_shape(power, latest.start, latest.end)
-                pauses = pauses_of(power, latest, rules.threshold_w)
-                whole = replace(latest, shape=shape, pauses=pauses)
-                latest = separate(whole, habit).cycles[-1]
-            running = apply_counter([latest], counter)[0] if counter else latest
-            return DayUnderWay(tuple(cycles), running, "running", alone)
+                latest = separate(latest, habit).cycles[-1]
+                power_kwh = latest.energy_kwh
+            running = latest
+            if counter and not alone:  # parti la veille : déjà lu au compteur
+                running = apply_counter([latest], counter)[0]
+            return DayUnderWay(tuple(cycles), running, "running", alone, now, power_kwh)
         if _confirmed(latest, ended) or now - latest.end > timedelta(minutes=rules.merge_min):
-            return DayUnderWay(tuple(cycles), latest if alone else None, "pending", alone)
+            return DayUnderWay(tuple(cycles), latest if alone else None, "pending", alone, now)
         waiting = latest if alone or not cycles else cycles.pop()
-        return DayUnderWay(tuple(cycles), waiting, "pending", alone)
+        return DayUnderWay(tuple(cycles), waiting, "pending", alone, now)
+
+    def _across_midnight(
+        self, appliance: Appliance, latest: Cycle, low: datetime, now: datetime
+    ) -> tuple[Cycle, list[tuple[datetime, float]]]:
+        """Le cycle déjà en marche à minuit (``low``), depuis son vrai départ la veille, et les
+        relevés de son compteur : pour le montrer entier, jamais pour l'inscrire. Tel quel si la
+        veille n'est plus gardée."""
+        rules = RULES.get(appliance.kind, DEFAULT_RULES)
+        counters = [iri for _, iri in appliance.counter[:1]]
+        read = self._raw.readings_of(
+            [iri for _, iri in appliance.power] + counters, low - timedelta(days=1), now
+        )
+        power = sorted(point for _, iri in appliance.power for point in read[iri])
+        activity = activity_segments(power, now, rules.threshold_w, rules.merge_min, PARASITIC_KWH)
+        whole = next((c for c in activity if c.start < low and c.end >= latest.end), None)
+        if whole is None:
+            return latest, []
+        counter = [point for iri in counters for point in read[iri]]
+        whole = replace(
+            whole,
+            shape=cycle_shape(power, whole.start, whole.end),
+            pauses=pauses_of(power, whole, rules.threshold_w),
+        )
+        return whole, counter
 
     def profile(self, appliance: Appliance, today: date) -> Profile:
         """Profil de cycle sur les 30 derniers jours complets (journal complété au besoin)."""
@@ -679,10 +718,15 @@ def real_cycles(
         if cycles and appliance.counter:
             _, counter = _raw_observations(raw, appliance, midnight - timedelta(days=1), now)
             cycles = apply_counter(cycles, counter)
+        stopped = bool(cycles) and not cycles[-1].running
         cycles = _paused_as_running(cycles, now, rules.merge_min, (ended or {}).get(appliance.name))
         found[appliance.name] = tuple(
             Segment(
-                c.start.astimezone(zone), c.end.astimezone(zone), round(c.energy_kwh, 3), c.running
+                c.start.astimezone(zone),
+                c.end.astimezone(zone),
+                round(c.energy_kwh, 3),
+                c.running,
+                stopped and c.running,
             )
             for c in cycles
         )

@@ -40,6 +40,7 @@ from wattslot.home_model import LINES, HomeDevice, HomeModel, counted_sensors, s
 from wattslot.planning.appliances import DEFAULT_RULES, RULES, SHORT_GAP_MIN, Observation
 from wattslot.planning.inputs import V1_POOL
 from wattslot.planning.journal import CycleJournal, appliances, real_cycles
+from wattslot.planning.live import as_drawn
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.plan import POOL
 from wattslot.runtime_settings import MEASURED_SPEED
@@ -543,15 +544,7 @@ def actual_day(
         return before[-1:] + today
 
     equipment: dict[str, list[dict[str, Any]]] = {
-        name: [
-            {
-                "debut_iso": s.start.astimezone(zone).isoformat(),
-                "fin_iso": s.end.astimezone(zone).isoformat(),
-                "energie_kwh": s.energy_kwh,
-                **({"en_cours": True} if s.running else {}),
-            }
-            for s in segments
-        ]
+        name: as_drawn(segments, zone)
         for name, segments in real_cycles(
             model, raw, until, configuration, day, declared, journal, ended
         ).items()

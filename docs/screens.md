@@ -9,7 +9,7 @@ The previous interface is still there for a while: **Settings › Display › In
 Three things are always at hand:
 
 - **Run a device** asks for an appliance (as soon as possible, on a day, before an hour) and shows **My requests**, day by day or all together.
-- **Updated at 14:30** tells how old the figures are; tap it to **compute** the plan again or **refresh** the measurements. A coloured dot shows a problem, with a link to it.
+- **Data up to date**, at the top, says whether the figures can be trusted; a colour and other words show a problem. Tap it for four separate ages (live measurements, history, weather, plan) and two actions: **Refresh the data** reads again the measurements already received, **Recompute the plan** computes a new plan. Refreshing never changes the plan.
 - **Assistant** opens the assistant beside the screen you are looking at: see [Assistant](assistant.md).
 
 ## Schedule
@@ -19,9 +19,9 @@ Three things are always at hand:
 ![Now, on a computer](images/en/now-desktop-light.png)
 
 - **The weather** at the last reading, if a weather entity is chosen.
-- **The next appliance to start**, its time and why this time. **It's started** tells the app you did it (see [When you say it's started](#when-you-say-its-started)); **Another time** shows the other possible starts, lets you pick an hour or cancel for today; **Remind me** sends a notification at the right time.
-- **The home right now**: sun, home, battery and grid. Tap one for its detail.
-- **Now and next**: what is running, what comes after, and the cost expected today.
+- **Coming up**: what remains today and in the night that follows, up to the appliances to start and a full charge of the battery to decide on. Pick one to see its time and why this time. **It's started** tells the app you did it (see [When you say it's started](#when-you-say-its-started)); **Another time** shows the other possible starts, lets you pick an hour or cancel for today; **Remind me** sends a notification at the right time.
+- **The home right now**: sun, home, battery and grid, read again every 10 seconds. The line under the house gives the age of the last reading. **≈** marks an average: without a power sensor, WattSlot works the power out of the energy meter, over up to 15 minutes. To see the power itself, declare it for the grid and the battery in Home Assistant's Energy dashboard. Tap one for its detail.
+- **Running now**: what is running or waiting for its end to be confirmed, and the cost expected today. A line below it appears only when something needs checking.
 - **The day as it unfolds**: the weather, the curves of the day (solid: measured; dashed: forecast; the grey bands are the off-peak hours) and one line per appliance. Tap an hour or an appliance for its detail.
 
 ![Now, on a phone](images/en/now-phone-dark.png)

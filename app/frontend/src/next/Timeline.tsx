@@ -98,6 +98,8 @@ export function Legend({ lines, series, hint = false, note }: { lines: Line[]; s
   const { t } = useI18n();
   const planned = lines.some((line) => line.points.some((point) => !point.measured && point.y !== null));
   const measured = lines.some((line) => line.points.some((point) => point.measured && point.y !== null));
+  // Un trait qu'aucune courbe visible ne porte : expliqué, mais estompé.
+  const off = (kind: boolean) => !lines.some((line) => !series.hidden.has(line.key) && line.points.some((point) => point.measured === kind && point.y !== null)) || undefined;
   return (
     <div className="nx-legend">
       {lines.map((line) => (
@@ -107,13 +109,13 @@ export function Legend({ lines, series, hint = false, note }: { lines: Line[]; s
         </SeriesKey>
       ))}
       {measured && (
-        <span className="nx-legend-state">
+        <span className="nx-legend-state" data-off={off(true)}>
           <i />
           <em>{t("next.measured")}</em>
         </span>
       )}
       {planned && (
-        <span className="nx-legend-state" data-dashed>
+        <span className="nx-legend-state" data-dashed data-off={off(false)}>
           <i />
           <em>{t("next.planned")}</em>
         </span>

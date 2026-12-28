@@ -70,6 +70,7 @@ export default function PlanScreen() {
       started={load.status === "day" && tab === "today" ? startedDevices(load.view) : startedToday}
       running={load.status === "day" && tab === "today" ? load.view.timeline.statuses.filter((status) => status.running).map((status) => status.device) : []}
       still={load.status === "day" && tab === "today" ? stillDrawing(load.view) : undefined}
+      unsure={load.status === "day" && tab === "today" ? load.view.timeline.statuses.filter((status) => status.waiting && status.still_w == null).map((status) => status.device) : undefined}
       waits={load.status === "day" && tab === "today" ? waitingFor(load.view) : undefined}
     />
   );

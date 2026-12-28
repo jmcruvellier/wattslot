@@ -42,13 +42,22 @@ export function useApi<T>(url: string | null, every = 60_000): Read<T> {
           setState({ url, data: cache.get(url), error: status });
         });
     void read();
-    const timer = every > 0 ? window.setInterval(() => void read(), every) : null;
+    // Page cachée (autre onglet, téléphone éteint) : rien n'est demandé ; relu au retour.
+    let missed = false;
+    const tick = () => {
+      missed = document.hidden;
+      if (!missed) void read();
+    };
+    const timer = every > 0 ? window.setInterval(tick, every) : null;
+    const onShown = () => missed && tick();
+    document.addEventListener("visibilitychange", onShown);
     const onRun = () => void read();
     window.addEventListener(RUN_EVENT, onRun);
     return () => {
       controller.abort();
       if (timer !== null) window.clearInterval(timer);
       window.removeEventListener(RUN_EVENT, onRun);
+      document.removeEventListener("visibilitychange", onShown);
     };
   }, [url, every, count]);
   const own = state !== null && state.url === url ? state : null;
@@ -209,7 +218,8 @@ export interface DayReport {
   carbon?: boolean; // une entité donne l'intensité carbone du réseau
   device_hours?: Record<string, Record<string, number>>; // énergie mesurée de chaque heure
   weather?: DayWeather | null;
-  devices: DeviceEnergy[];
+  devices: DeviceEnergy[]; // jusqu'à la dernière heure close
+  devices_now?: Record<string, number>; // aujourd'hui, appareils à cycles : jusqu'au dernier relevé
   unmeasured: Unmeasured | null;
   planned_costs: Record<string, number>;
   rows: PastRow[];
@@ -247,6 +257,7 @@ export interface CycleRecord {
   split?: boolean; // une des charges d'une activité qui en enchaînait plusieurs
   uncertain?: boolean; // peut-être plusieurs charges : hors des cycles habituels
   hourly?: boolean; // reconstruit sur les heures : bornes à l'heure près, pas de courbe
+  current?: LatestCycle["state"]; // pas encore fini : valeurs provisoires, hors des statistiques
 }
 
 export interface Usual {
@@ -324,6 +335,16 @@ export interface LatestCycle {
   end: string | null;
   minutes: number | null;
   energy_kwh: number | null;
+  mean_w?: number | null;
+  watts?: number[]; // chaque quart d'heure écoulé
+  before_w?: number | null;
+  unheard_since?: string | null; // mesures interrompues depuis
+}
+
+/** Le cycle en cours seul, relu chaque minute par la fiche ouverte. */
+export interface LatestAnswer {
+  latest: LatestCycle | null;
+  last_start: string | null; // dernier cycle fini : s'il change, l'historique est à relire
 }
 
 export interface DeviceHistory {

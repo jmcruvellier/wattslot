@@ -287,23 +287,15 @@ export function FullChargeCard({
   );
 }
 
-/** Carte « Charge complète » de Planning (17/12/2026) : l'option proposée pour le jour affiché,
- * à confirmer (le calcul la compte alors, ce jour-là et les suivants), puis à annuler ; comme
- * « Mes demandes ». Avec un script de la batterie, confirmer la programme ; sans, elle est notée
- * à régler dans l'application de la batterie. Un nouveau calcul suit, puis la vue est relue. */
-export function PlanFullChargePanel({ view, onChanged }: { view: DayView; onChanged: () => void }) {
-  const { language, t } = useI18n();
-  const texts = useOptionTexts();
+/** Confirmer, ignorer ou annuler une option de charge complète. Rien n'est envoyé à la batterie sans
+ * un script choisi par l'utilisateur : sans lui, l'option est notée, à régler dans l'application de
+ * la batterie. Confirmer ou annuler change le plan : nouveau calcul ; ignorer ne change que l'avis. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useFullChargeActions(onChanged: () => void) {
+  const { t } = useI18n();
   const [control, reload] = useControl();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const programmed = view.full_charge_programmed?.day === view.day ? view.full_charge_programmed : null;
-  const options = programmed
-    ? [programmed]
-    : actions(view.full_charge).filter((one) => one.day === view.day && one.from_hour != null && one.to_hour != null);
-  if (options.length === 0) return null;
-  const byHand = view.full_charge_by_hand === true;
-  // Confirmer ou annuler change le plan : nouveau calcul ; ignorer ne change que l'avis.
   const act = async (run: () => Promise<unknown>, recompute = true) => {
     setError(null);
     setBusy(true);
@@ -318,6 +310,31 @@ export function PlanFullChargePanel({ view, onChanged }: { view: DayView; onChan
     setBusy(false);
     reload();
   };
+  return {
+    ready: control !== null, // sans réponse du serveur : la carte recommande seulement
+    busy,
+    error,
+    confirm: (option: FullChargeOption) =>
+      act(() => postJson("api/battery-control/program", { kind: option.kind, day: option.day, ...(control?.script ? {} : { manual: true }) })),
+    dismiss: (option: FullChargeOption) => act(() => postJson("api/battery-control/dismiss", { kind: option.kind, day: option.day }), false),
+    cancel: () => act(() => deleteRequest("api/battery-control/program")),
+  };
+}
+
+/** Carte « Charge complète » de Planning (17/12/2026) : l'option proposée pour le jour affiché,
+ * à confirmer (le calcul la compte alors, ce jour-là et les suivants), puis à annuler ; comme
+ * « Mes demandes ». Avec un script de la batterie, confirmer la programme ; sans, elle est notée
+ * à régler dans l'application de la batterie. Un nouveau calcul suit, puis la vue est relue. */
+export function PlanFullChargePanel({ view, onChanged }: { view: DayView; onChanged: () => void }) {
+  const { language, t } = useI18n();
+  const texts = useOptionTexts();
+  const { ready, busy, error, confirm, dismiss, cancel } = useFullChargeActions(onChanged);
+  const programmed = view.full_charge_programmed?.day === view.day ? view.full_charge_programmed : null;
+  const options = programmed
+    ? [programmed]
+    : actions(view.full_charge).filter((one) => one.day === view.day && one.from_hour != null && one.to_hour != null);
+  if (options.length === 0) return null;
+  const byHand = view.full_charge_by_hand === true;
   return (
     <Panel title={t("plan.full_charge.title")} className="plan-full-charge">
       <ul className="requests-list">
@@ -340,33 +357,23 @@ export function PlanFullChargePanel({ view, onChanged }: { view: DayView; onChan
               <span className="requests-state">{facts.join(" · ")}</span>
               <span className="requests-actions">
                 {programmed ? (
-                  <button type="button" disabled={busy} onClick={() => void act(() => deleteRequest("api/battery-control/program"))}>
+                  <button type="button" disabled={busy} onClick={() => void cancel()}>
                     {t("plan.full_charge.panel.cancel")}
                   </button>
                 ) : (
-                  control && (
+                  ready && (
                     <>
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() =>
-                        void act(() => postJson("api/battery-control/dismiss", { kind: option.kind, day: option.day }), false)
-                      }
+                      onClick={() => void dismiss(option)}
                     >
                       {t("plan.full_charge.panel.dismiss")}
                     </button>
                     <Button
                       variant="primary"
                       disabled={busy}
-                      onClick={() =>
-                        void act(() =>
-                          postJson("api/battery-control/program", {
-                            kind: option.kind,
-                            day: option.day,
-                            ...(control.script ? {} : { manual: true }),
-                          }),
-                        )
-                      }
+                      onClick={() => void confirm(option)}
                     >
                       {t("plan.full_charge.panel.confirm")}
                     </Button>

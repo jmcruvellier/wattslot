@@ -84,6 +84,7 @@ export default function RequestsSection({
   computedAt = null,
   started = [],
   running = [],
+  unsure = [],
   still = NONE,
   waits = NONE,
 }: {
@@ -97,6 +98,7 @@ export default function RequestsSection({
   // demande « marqué comme lancé »).
   started?: string[];
   running?: string[]; // parmi eux, ceux qui tournent encore
+  unsure?: string[]; // parmi eux, ceux qui ne consomment plus, leur fin à confirmer
   still?: Record<string, number>; // dits « Fait » mais qui consomment encore : leur puissance (W)
   waits?: Record<string, string>; // cycles qui attendent la fin d'un autre : confirmés après question
 }) {
@@ -230,6 +232,7 @@ export default function RequestsSection({
   // pas donnée) ; sous Semaine, le jour où elle tourne.
   const state = (request: UserRequest) => {
     const week = shownDay === undefined;
+    if (request.cycle && unsure.includes(request.cycle)) return t("next.row.waiting");
     if (request.cycle && running.includes(request.cycle)) return t("next.row.running");
     if (request.cycle && started.includes(request.cycle)) return t("next.row.done");
     if (request.launched_on) {

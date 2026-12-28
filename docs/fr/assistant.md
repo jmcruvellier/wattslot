@@ -132,7 +132,7 @@ La carte de discussion de l'écran **Assistant** propose des questions, par thè
 
 ## Le volet Assistant
 
-**Assistant** ouvre un volet sur n'importe quel écran ; le bouton est en haut, à côté de « Mis à jour ». Dans une fenêtre large (dès 1430 px), le volet se place à côté de la page, qui se resserre ; dans une plus petite, il en recouvre une partie. Il sait quel écran, quel jour ou quel appareil vous regardez ; ce contexte, envoyé avec les principaux chiffres de l'écran, est écrit au-dessus de la question et peut être retiré.
+**Assistant** ouvre un volet sur n'importe quel écran ; le bouton est en haut, entre « Données à jour » et « Réglages ». Dans une fenêtre large (dès 1430 px), le volet se place à côté de la page, qui se resserre ; dans une plus petite, il en recouvre une partie. Il sait quel écran, quel jour ou quel appareil vous regardez ; ce contexte, envoyé avec les principaux chiffres de l'écran, est écrit au-dessus de la question et peut être retiré.
 
 - **Il lit seulement.** Depuis ce volet, il ne dépose aucune demande et ne change aucun réglage ; pour une demande, utilisez **Faire tourner**. Un agent de Home Assistant garde par ailleurs les droits que vous lui avez donnés dans Home Assistant.
 - **Avec Open WebUI**, la réponse s'affiche au fil de son écriture et peut être arrêtée. **Avec un agent de Home Assistant**, elle arrive d'un seul coup, et cesser d'attendre n'arrête pas l'agent.
