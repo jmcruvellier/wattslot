@@ -18,7 +18,7 @@ Trois choses sont toujours à portée :
 
 ![Maintenant, sur un ordinateur](../images/fr/now-desktop-light.png)
 
-- **Le temps** au dernier relevé, si une entité météo est choisie, et à côté **le coût** prévu aujourd'hui : touchez-le pour son détail.
+- **Le temps** au dernier relevé, si une entité météo est choisie, et **le coût** prévu aujourd'hui : touchez-le pour son détail.
 - **À venir** : ce qui reste aujourd'hui et dans la nuit qui suit, dont les appareils à lancer et la charge complète de la batterie à décider. Choisissez-en un pour voir son heure et la raison de cette heure. **C'est lancé** indique que vous l'avez fait (voir [Quand vous dites « C'est lancé »](#quand-vous-dites--cest-lancé-)) ; **Autre heure** montre les autres départs possibles, laisse choisir une heure ou annuler pour aujourd'hui ; **Me le rappeler** envoie une notification au bon moment.
 - **La maison en ce moment** : soleil, maison, batterie et réseau, relus toutes les 10 secondes. La ligne sous la maison donne l'âge du dernier relevé. **≈** signale une moyenne : sans capteur de puissance, WattSlot déduit la puissance du compteur d'énergie, sur 15 minutes au plus. Pour voir la puissance elle-même, déclarez-la pour le réseau et la batterie dans le tableau Énergie de Home Assistant. Touchez l'un d'eux pour son détail.
 - **En cours** : ce qui tourne ou attend la confirmation de sa fin.

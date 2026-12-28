@@ -18,7 +18,7 @@ Three things are always at hand:
 
 ![Now, on a computer](images/en/now-desktop-light.png)
 
-- **The weather** at the last reading, if a weather entity is chosen, and beside it **the cost** expected today: tap it for its detail.
+- **The weather** at the last reading, if a weather entity is chosen, and **the cost** expected today: tap it for its detail.
 - **Coming up**: what remains today and in the night that follows, up to the appliances to start and a full charge of the battery to decide on. Pick one to see its time and why this time. **It's started** tells the app you did it (see [When you say it's started](#when-you-say-its-started)); **Another time** shows the other possible starts, lets you pick an hour or cancel for today; **Remind me** sends a notification at the right time.
 - **The home right now**: sun, home, battery and grid, read again every 10 seconds. The line under the house gives the age of the last reading. **≈** marks an average: without a power sensor, WattSlot works the power out of the energy meter, over up to 15 minutes. To see the power itself, declare it for the grid and the battery in Home Assistant's Energy dashboard. Tap one for its detail.
 - **Running now**: what is running or waiting for its end to be confirmed.
