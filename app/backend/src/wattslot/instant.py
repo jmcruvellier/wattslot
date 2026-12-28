@@ -20,8 +20,10 @@ périmée. Une puissance nulle reste une mesure ; une puissance non nulle qui n'
 """
 
 import asyncio
+import json
 import logging
 import math
+import sqlite3
 from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -53,6 +55,8 @@ ZERO_W = 1.0
 # Sens d'un capteur de puissance : avances de compteur concordantes pour en changer, et au plus
 # retenues (un sens établi résiste à quelques avances contraires).
 DIRECTION_PROOFS, DIRECTION_MEMORY = 2, 4
+# Capteurs reconnus de sens inverse (liste JSON dans ``app_settings``).
+DIRECTIONS_KEY = "inverted_power_sensors"
 ABSURD_W = 43_000.0  # au-delà d'un raccordement domestique : compteur remplacé ou faux saut
 
 IN, OUT = 1, -1
@@ -304,12 +308,41 @@ class Directions:
     Une avance de compteur ne prouve un sens que si la puissance n'a pas changé de signe pendant
     toute sa durée, qu'elle explique l'énergie comptée, et que l'autre compteur n'a pas bougé.
     Sans preuve, le sens déclaré est gardé. Les valeurs ne sont jamais corrigées, et rien n'est
-    déduit de l'équilibre de la maison."""
+    déduit de l'équilibre de la maison.
 
-    def __init__(self) -> None:
-        self._scores: dict[str, int] = {}
+    Le sens reconnu est retenu dans la base, sans quoi l'erreur reviendrait à chaque démarrage le
+    temps de nouvelles preuves. Celles-ci peuvent le contredire, comme en marche."""
+
+    def __init__(self, database: sqlite3.Connection | None = None) -> None:
+        self._database = database
         self._seen: dict[str, datetime] = {}  # dernière avance déjà comptée
-        self._inverted: set[str] = set()
+        self._inverted = self._load()
+        self._scores = dict.fromkeys(self._inverted, -DIRECTION_PROOFS)
+
+    def _load(self) -> set[str]:
+        if self._database is None:
+            return set()
+        try:
+            row = self._database.execute(
+                "SELECT value FROM app_settings WHERE key = ?", (DIRECTIONS_KEY,)
+            ).fetchone()
+            return set(json.loads(row[0])) if row else set()
+        except (sqlite3.Error, ValueError):
+            logger.exception("Sens des capteurs de puissance illisible")
+            return set()
+
+    def _save(self) -> None:
+        if self._database is None:
+            return
+        try:
+            with self._database:
+                self._database.execute(
+                    "INSERT INTO app_settings VALUES (?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (DIRECTIONS_KEY, json.dumps(sorted(self._inverted))),
+                )
+        except sqlite3.Error:
+            logger.exception("Sens des capteurs de puissance impossible à retenir")
 
     def corrected(
         self, recent: Recent, home: HomeModel, rates: Mapping[str, tuple[Rate, ...]]
@@ -350,9 +383,11 @@ class Directions:
             self._scores[entity_id] = score
             if score <= -DIRECTION_PROOFS and entity_id not in self._inverted:
                 self._inverted.add(entity_id)
+                self._save()
                 logger.info("Puissance de sens inverse de ses compteurs : %s", entity_id)
-            elif score >= DIRECTION_PROOFS:
+            elif score >= DIRECTION_PROOFS and entity_id in self._inverted:
                 self._inverted.discard(entity_id)
+                self._save()
 
 
 def _agrees(

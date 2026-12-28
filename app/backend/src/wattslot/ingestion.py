@@ -286,7 +286,7 @@ class Ingestor:
         self.model = HomeModel()
         self.recent = Recent()
         self.rates: dict[str, tuple[Rate, ...]] = {}
-        self.directions = Directions()
+        self.directions = Directions(database)
 
     async def start(self, model: HomeModel) -> None:
         self._client.on_connected(self._on_connected)

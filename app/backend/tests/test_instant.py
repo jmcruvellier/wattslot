@@ -18,7 +18,16 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import HomeSnapshot
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor, sensor_iri
 from wattslot.ingestion import Ingestor
-from wattslot.instant import Directions, Instant, Rate, Recent, measure, rates_of
+from wattslot.instant import (
+    DIRECTIONS_KEY,
+    Directions,
+    Instant,
+    Rate,
+    Recent,
+    measure,
+    rates_of,
+)
+from wattslot.storage.database import open_database
 from wattslot.storage.raw import RawStores, Reading
 
 NOW = datetime(2026, 12, 28, 12, 0, tzinfo=UTC)
@@ -502,6 +511,28 @@ def test_a_step_is_counted_once_and_one_is_not_enough() -> None:
         assert directions.corrected(recent, HOME, BATTERY_RATE) == BATTERY_RATE
     recent.note("sensor.discharged", 5.04, ago(92))
     assert directions.corrected(recent, HOME, BATTERY_RATE)["battery"][0].sign == 1
+
+
+def test_the_direction_survives_a_restart_and_can_still_change(tmp_path: Path) -> None:
+    database = open_database(tmp_path)
+    resting = Recent()
+    resting.note("sensor.battery_power", -284, ago(5))
+    assert _battery_w(resting, Directions(database)) == 284  # le sens déclaré, sans preuve
+    _battery_w(_powered(-284, out=280), Directions(database))
+
+    restarted = Directions(database)
+    assert _battery_w(resting, restarted) == -284
+
+    # Capteur remis dans le sens attendu : ses compteurs finissent par contredire la mémoire.
+    assert (_battery_w(_powered(284, out=280), restarted) or 0) < -250
+    assert _battery_w(resting, Directions(database)) == 284
+
+
+def test_an_unreadable_direction_does_not_stop_the_start(tmp_path: Path) -> None:
+    database = open_database(tmp_path)
+    with database:
+        database.execute("INSERT INTO app_settings VALUES (?, ?)", (DIRECTIONS_KEY, "[…"))
+    assert _battery_w(_powered(-284, out=280), Directions(database)) is not None
 
 
 def test_the_grid_follows_its_counters_too() -> None:
