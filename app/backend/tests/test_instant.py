@@ -659,3 +659,44 @@ def test_sun_battery_and_grid_all_come_after_the_connection(tmp_path: Path) -> N
     assert {name: reading.minutes for name, reading in found.readings.items()} == dict.fromkeys(
         ("sun", "battery", "grid", "home")
     )
+
+
+def test_a_change_of_the_energy_dashboard_is_followed_at_the_next_reading(tmp_path: Path) -> None:
+    """Capteur de puissance remplacé dans le tableau Énergie : « Vérifier à nouveau » suffit, sans
+    redémarrer WattSlot. L'ancien n'est plus lu."""
+    subscriptions = Subscriptions()
+    now = datetime.now(UTC).timestamp()
+    responses = default_responses()
+    unit = {"unit_of_measurement": "W"}
+    responses["get_states"] = [
+        {"entity_id": f"sensor.{name}", "state": value, "attributes": unit, "lc": now}
+        for name, value in (("grid_power", "250"), ("other_power", "700"))
+    ]
+    dashboard = {"energy_sources": [{"type": "grid", "stat_rate": "sensor.grid_power"}]}
+    responses["energy/get_prefs"] = dashboard
+    home = HomeModel(devices=[GRID])
+
+    async def scenario() -> list[int | None]:
+        async with running_client(fake_home_assistant(responses, subscriptions)) as client:
+            ingestor = Ingestor(client, RawStores(tmp_path))
+            await ingestor.start(home)
+
+            async def heard(name: str) -> int | None:
+                async with asyncio.timeout(5):
+                    while ingestor.recent.last(name) is None:
+                        await asyncio.sleep(0.01)
+                moment = datetime.now(UTC)
+                return measure(ingestor.recent, home, ingestor.rates, moment, True).grid_w
+
+            found = [await heard("sensor.grid_power")]
+            other = {"type": "grid", "stat_rate": "sensor.other_power"}
+            responses["energy/get_prefs"] = {"energy_sources": [other]}
+            await client.refresh_snapshot()
+            found.append(await heard("sensor.other_power"))
+            responses["energy/get_prefs"] = {"energy_sources": [{"type": "grid"}]}
+            await client.refresh_snapshot()
+            assert ingestor.rates == {}
+            await ingestor.stop()
+            return found
+
+    assert asyncio.run(scenario()) == [250, 700]

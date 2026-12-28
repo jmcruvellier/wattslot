@@ -305,6 +305,7 @@ class Ingestor:
 
     async def start(self, model: HomeModel) -> None:
         self._client.on_connected(self._on_connected)
+        self._client.on_energy_changed(self._follow_rates)
         self._writer = asyncio.create_task(self._write_loop())
         await self.reload(model)
         if self._client.status.state is ConnectionState.CONNECTED:

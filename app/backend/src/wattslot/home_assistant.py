@@ -187,6 +187,7 @@ class HomeAssistantClient:
         self._subscriptions: dict[str, _Subscription] = {}
         self._events: dict[int, EventCallback] = {}
         self._on_connected_callbacks: list[ConnectedCallback] = []
+        self._on_energy_callbacks: list[ConnectedCallback] = []
         # Sessions ouvertes depuis le démarrage : distingue une reconnexion dont les rappels de
         # connexion n'ont pas encore tourné (ingestion : trou pas encore comblé).
         self.sessions = 0
@@ -295,6 +296,11 @@ class HomeAssistantClient:
         """Appelé après chaque connexion, une fois l'instantané lu et les abonnements rétablis."""
         self._on_connected_callbacks.append(callback)
 
+    def on_energy_changed(self, callback: ConnectedCallback) -> None:
+        """Appelé quand une relecture de l'instantané, connexion ouverte, trouve un autre tableau
+        Énergie (Home Assistant n'annonce pas ses changements)."""
+        self._on_energy_callbacks.append(callback)
+
     async def subscribe(
         self, name: str, command: str, callback: EventCallback, **params: Any
     ) -> None:
@@ -352,6 +358,7 @@ class HomeAssistantClient:
                 raise
             energy = None
         currency.note_home_assistant((config or {}).get("currency"))
+        before = self.snapshot.energy_preferences
         self.snapshot = HomeSnapshot(
             config=config or {},
             energy_preferences=energy,
@@ -359,6 +366,10 @@ class HomeAssistantClient:
             entities={e["entity_id"]: e for e in entities or []},
             devices={d["id"]: d for d in devices or []},
         )
+        # À la connexion, ``on_connected`` s'en charge, une fois les abonnements rétablis.
+        if energy != before and self.status.state is ConnectionState.CONNECTED:
+            for callback in self._on_energy_callbacks:
+                await callback()
         return self.snapshot
 
     async def _session(self, websocket: WebSocket) -> None:
