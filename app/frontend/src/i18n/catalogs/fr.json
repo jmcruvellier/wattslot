@@ -2331,7 +2331,8 @@
       "of_which": ", dont {parts}",
       "direct": "{value} consommés en direct",
       "battery": "{value} vers la batterie",
-      "grid": "{value} vers le réseau"
+      "grid": "{value} vers le réseau",
+      "how": "Seule la production est mesurée : sa répartition est calculée d'après les autres compteurs."
     },
     "solar_production": "Production solaire",
     "consumption": "Consommation",
@@ -2362,7 +2363,6 @@
     "no_reading": "aucun relevé",
     "no_reading_since": "aucun relevé depuis {time}",
     "thread": "Le fil de la journée",
-    "thread_help": "Mesures et prévisions",
     "weather_at": "Au dernier relevé · {time}",
     "quality": {
       "sunny": "Beau soleil",
@@ -2419,7 +2419,8 @@
       "grid_idle": "à l'équilibre",
       "buying": "achetés",
       "selling": "envoyés",
-      "unknown_flow": "puissance non mesurée"
+      "unknown_flow": "puissance non mesurée",
+      "sun_low": "production négligeable"
     },
     "later": "En cours",
     "ends": "fin {time}",
@@ -2476,7 +2477,7 @@
     "autonomy_help": "Part de la consommation couverte par le soleil et la batterie",
     "sent": "Envoyé au réseau",
     "hour_by_hour": "Heure par heure",
-    "devices_so_far": "Mesuré depuis minuit. Coût aux prix de chaque heure, soleil compris.",
+    "devices_so_far": "Mesuré depuis minuit.",
     "devices_planned": "Prévu par le calcul.",
     "devices_cost": "Coût aux prix de chaque heure, soleil compris.",
     "cycles_one": "{count} cycle",
@@ -2503,8 +2504,6 @@
     "day_hourly": "Cycles reconstitués d'après les heures du compteur : horaires à l'heure près.",
     "day_cycles_unknown": "Cycles inconnus ce jour-là, faute de mesures : {devices}.",
     "solar_share": "{percent} % solaire",
-    "forecast_future": "Ce que le calcul attend de cette journée.",
-    "forecast_compare": "La première prévision du jour, face à ce qui se passe.",
     "forecast_not_kept": "La prévision de ce jour n'est plus gardée. Elle l'est pour hier et pour aujourd'hui.",
     "quantity": "Grandeur",
     "first_forecast": "Première prévision",
@@ -2534,13 +2533,8 @@
     "cost_by_day": "Coût de chaque jour",
     "cost_by_month": "Coût de chaque mois",
     "alert": {
-      "title": "À voir",
-      "none": "Rien à signaler.",
-      "others": "et {count} de plus",
-      "see": "Voir",
       "restore": "Rétablir",
       "cancelled": "{device} : annulé pour aujourd'hui.",
-      "unusual": "{device} : cycle inhabituel",
       "count": "{count} appareil(s) à regarder"
     },
     "start_planned": "Départ prévu",
@@ -2695,7 +2689,8 @@
       "no_ha": "Home Assistant n'est pas connecté : rien de nouveau à lire.",
       "no_forecast": "Pas de prévision solaire : le planning précédent reste affiché.",
       "no_answer": "WattSlot ne répond pas. Réessayez dans un instant.",
-      "read_only": "Version d'essai : rien n'est envoyé à Home Assistant."
+      "read_only": "Version d'essai : rien n'est envoyé à Home Assistant.",
+      "stale": "Rafraîchissement impossible"
     },
     "set": {
       "search": "Chercher un réglage",
@@ -2720,27 +2715,6 @@
         "tools": "Outils avancés",
         "help": "Aide et soutien",
         "news": "Nouveautés"
-      },
-      "intro": {
-        "tariff": "Recopiez ce qui est écrit sur votre facture.",
-        "objective": "Ce que le calcul cherche d'abord.",
-        "supply": "Une ou trois phases, et la puissance de votre compteur.",
-        "home": "Ce qui produit, stocke et relie votre maison.",
-        "solar": "Orientation, pente et puissance.",
-        "battery": "Capacité, réserve et charge sur le réseau.",
-        "rules": "Choisissez un appareil : ses règles sont dans sa fiche.",
-        "add": "Parmi ceux que Home Assistant connaît, ou à la main.",
-        "notifications": "Ce que WattSlot vous envoie, et quand.",
-        "assistant": "À la voix dans Home Assistant, ou ici.",
-        "display": "Interface, langue et couleurs de cet appareil.",
-        "status": "Ce qui fonctionne, et ce qui demande un regard.",
-        "data": "Mesures lues, trous et corrections.",
-        "calculation": "Quand le plan se calcule, et avec quoi.",
-        "connection": "L'adresse et l'accès à votre Home Assistant.",
-        "backup": "Exporter vos réglages, ou en reprendre.",
-        "tools": "Pour partir d'un modèle ou voir la maison en graphe.",
-        "help": "Dire ce qui marche ou gêne, voir les nouveautés, comprendre un mot.",
-        "news": "Ce que chaque version vous apporte."
       },
       "words": {
         "tariff": "tarif prix heures creuses Tempo EJP abonnement",
@@ -2798,7 +2772,8 @@
         "subscription": "Abonnement et puissance",
         "resale": "Revente du surplus"
       },
-      "panels_help": "Ces panneaux servent à calculer une prévision avec Open-Meteo, seulement si le tableau Énergie de Home Assistant n’en donne pas. Décrivez un champ par orientation (un pan de toit, une pergola…) : sa puissance crête figure sur la facture ou le contrat de l’installateur."
+      "panels_help": "Ces panneaux servent à calculer une prévision avec Open-Meteo, seulement si le tableau Énergie de Home Assistant n’en donne pas. Décrivez un champ par orientation (un pan de toit, une pergola…) : sa puissance crête figure sur la facture ou le contrat de l’installateur.",
+      "graph_help": "Utiliser le graphe"
     },
     "unmeasured": "Non mesuré",
     "no_weather": "Météo non disponible",
@@ -2868,7 +2843,7 @@
     "stored": "Énergie gardée",
     "until": "jusqu'à {time}",
     "partial_lower": "en partie",
-    "no_measure_lower": "pas de mesure",
+    "no_measure_lower": "sans mesure",
     "mean_of": "moyenne de {start} à {end}",
     "leave": {
       "title": "Des modifications ne sont pas enregistrées",
@@ -3192,8 +3167,7 @@
         }
       },
       "computed": "Chiffres de WattSlot",
-      "by": "{from} · {name}",
-      "welcome_help": "WattSlot joint ce que vous regardez : {what}. Choisissez une question ou écrivez la vôtre."
+      "by": "{from} · {name}"
     },
     "why_ask": "Demander à l'assistant",
     "why_ask_question": "Pourquoi ce plan ?",
@@ -3220,7 +3194,6 @@
       "cost_measured": "Coût mesuré jusqu'à {time}",
       "cost_estimated": "Coût estimé en fin de journée",
       "consumption": "Consommation : {measured} mesurés jusqu'à {time}, {estimated} estimés à minuit.",
-      "only": "Heures mesurées seulement, sans prévision.",
       "only_subscription": "Heures mesurées seulement, sans prévision ; l'abonnement compte pour la journée entière."
     },
     "open": {
@@ -3228,7 +3201,12 @@
       "until": "mesuré jusqu'au {date} à {time}",
       "none": "aucune heure mesurée",
       "period": "Période en cours, mesurée jusqu'au {date} à {time}."
-    }
+    },
+    "day_estimate": "estimé sur la journée : {value}",
+    "day_basis": "Énergies mesurées jusqu'à {time} ; l'estimation porte sur la journée entière.",
+    "first_read": "Première lecture de l'historique : {percent} %",
+    "first_read_once": "Les mois passés sont lus une seule fois, puis gardés.",
+    "help_about": "Aide : {what}"
   },
   "news": {
     "close": "Fermer",

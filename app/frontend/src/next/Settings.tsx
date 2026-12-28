@@ -3,6 +3,7 @@
 
 import { lazy, Suspense, useEffect, useState } from "react";
 
+import Help from "../common/Help";
 import { HomeAssistantStatus, UpdateBanner, UpdateNotice, type Health } from "../nav/about";
 import { checkTitle, useMcpCheck } from "../assistant/mcp";
 import Glossary from "../common/Glossary";
@@ -10,7 +11,7 @@ import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatNumber, LANGUAGE_NAMES } from "../i18n/translate";
 import { tariffText } from "../home/summaryText";
-import { problemsText } from "../nav/status";
+import { problemsText, toLookAt } from "../nav/status";
 import { useUpdateState } from "../nav/updates";
 import { time as clockTime } from "../plan/format";
 import { SETTINGS_EVENT } from "../settings/changed";
@@ -69,6 +70,13 @@ const ICONS: Record<SettingsPage, GlyphName> = {
   tools: "wrench",
   help: "info",
   news: "history",
+};
+
+/** Ce qu'une page demande de savoir avant d'y toucher, à la demande. */
+const HELP: Partial<Record<SettingsPage, string>> = {
+  notifications: "settings.notification.help",
+  display: "settings.appearance.help",
+  assistant: "assistant.intro",
 };
 
 const KINDS = ["recommendation", "week", "device_now", "plan_gap", "battery_full", "forecast_drop", "full_charge", "resources"] as const;
@@ -140,10 +148,13 @@ export function SettingsScreenNext({ page, health, returned }: { page: SettingsP
   const { go } = usePanel();
   const summaries = useSummaries(health);
   const [query, setQuery] = useState("");
-  const shown: SettingsPage = page ?? "tariff";
+  const { status } = useShell();
+  const problems = toLookAt(status);
+  // Venu de la pastille : l'État d'abord, tant qu'il a quelque chose à dire à l'arrivée.
+  const [first] = useState<SettingsPage>(() => (problems.length > 0 ? "status" : "tariff"));
+  const shown: SettingsPage = page ?? first;
   const current = PARENT[shown] ?? shown;
   const titled = shown === "news" ? shown : current; // sa page à elle, pas une partie de la maison
-  const { status } = useShell();
   const worst = status && status.problems.length > 0 ? (status.level === "ok" ? "watch" : status.level) : undefined;
   const wanted = plainText(query.trim());
   const matches = (item: SettingsPage) =>
@@ -158,6 +169,13 @@ export function SettingsScreenNext({ page, health, returned }: { page: SettingsP
         <div className="nx-settings">
           <h1>{t("next.nav.settings")}</h1>
           <input className="nx-search" type="search" value={query} placeholder={t("next.set.search")} aria-label={t("next.set.search")} onChange={(event) => setQuery(event.target.value)} />
+          {problems.length > 0 && wanted === "" && (
+            <Plain className="nx-set-problems" onClick={() => go({ view: "settings", page: "status" })}>
+              <Glyph name="alert" size={20} />
+              <b>{problemsText(problems, t)}</b>
+              <Glyph name="chevron-right" size={18} />
+            </Plain>
+          )}
           {found.length === 0 && <Message title={t("next.set.nothing")} />}
           <div className="nx-groups" data-all={wanted === ""}>
             {found.map((item) => (
@@ -183,8 +201,10 @@ export function SettingsScreenNext({ page, health, returned }: { page: SettingsP
             <header className="nx-set-head">
               <Glyph name={ICONS[titled]} size={28} />
               <div>
-                <h2>{t(`next.set.pages.${titled}`)}</h2>
-                <small>{t(`next.set.intro.${titled}`)}</small>
+                <h2>
+                  {t(`next.set.pages.${titled}`)}
+                  {HELP[titled] && <>{"\u00a0"}<Help text={t(HELP[titled])} about={t(`next.set.pages.${titled}`)} /></>}
+                </h2>
               </div>
             </header>
             <Suspense fallback={<Message title={t("next.loading")} />}>
@@ -322,7 +342,7 @@ function HomePage({ part }: { part: "solar" | "battery" | null }) {
           key: "battery",
           icon: "battery",
           name: t("next.set.pages.battery"),
-          value: [batteries.length > 1 ? String(batteries.length) : "", capacity > 0 ? `${number(capacity)} kWh` : ""].filter(Boolean).join(" · ") || t("next.set.intro.battery"),
+          value: [batteries.length > 1 ? String(batteries.length) : "", capacity > 0 ? `${number(capacity)} kWh` : ""].filter(Boolean).join(" · ") || "—",
           page: "battery",
         }
       : { key: "add-battery", icon: "battery", name: t("next.set.add_battery"), value: t("next.set.add_battery_help"), page: "add" },

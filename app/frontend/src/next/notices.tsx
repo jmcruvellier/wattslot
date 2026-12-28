@@ -5,17 +5,27 @@ import { useI18n } from "../i18n/I18nProvider";
 import { percent, wholeHour } from "../plan/format";
 import { sunWindow } from "../plan/agendaEntries";
 import { actions, useOptionTexts } from "../plan/fullCharge";
-import type { DayView, FullChargeOption, Notice } from "../plan/types";
+import type { DayView, FullChargeOption } from "../plan/types";
+import type { PlanAlert } from "./alerts";
 import type { DayReport } from "./data";
 import { Glyph } from "./icons";
 import { dayTotals, type DayRow } from "./model";
+import { usePanel } from "./panel";
+import { Plain } from "./ui";
 
 /** Avertissements d'un jour : le premier en entier, les autres au clic. */
-export function DayNotices({ notices }: { notices: Notice[] }) {
+export function DayNotices({ notices }: { notices: PlanAlert[] }) {
   const { t } = useI18n();
+  const { go } = usePanel();
   if (notices.length === 0) return null;
   const ordered = [...notices].sort((a, b) => Number(a.info) - Number(b.info));
-  const line = (notice: Notice) => (
+  const link = ({ route }: PlanAlert) =>
+    route?.view === "settings" && route.page && (
+      <Plain className="nx-link" onClick={() => go(route)}>
+        {t(`next.set.pages.${route.page}`)} <Glyph name="chevron-right" size={16} />
+      </Plain>
+    );
+  const line = (notice: PlanAlert) => (
     <>
       <Glyph name={notice.info ? "info" : "alert"} size={18} />
       <span>{notice.text}</span>
@@ -25,6 +35,7 @@ export function DayNotices({ notices }: { notices: Notice[] }) {
     return (
       <p className="nx-day-notice" data-tone={ordered[0].info ? "info" : "warning"}>
         {line(ordered[0])}
+        {link(ordered[0])}
       </p>
     );
   }
@@ -36,9 +47,11 @@ export function DayNotices({ notices }: { notices: Notice[] }) {
         <Glyph name="down" size={16} />
       </summary>
       <ul>
+        {ordered[0].route && <li className="nx-day-notice">{link(ordered[0])}</li>}
         {ordered.slice(1).map((notice, index) => (
           <li key={`${notice.code}-${index}`} className="nx-day-notice" data-tone={notice.info ? "info" : "warning"}>
             {line(notice)}
+            {link(notice)}
           </li>
         ))}
       </ul>

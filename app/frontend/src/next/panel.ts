@@ -11,7 +11,6 @@ export type Which = "sun" | "home" | "battery" | "grid";
 export type Panel =
   | { kind: "energy"; which: Which }
   | { kind: "run" } // demander un appareil, et les demandes en cours
-  | { kind: "alerts" }
   | { kind: "start"; cycle: string; day: string } // autres départs d'un cycle
   | { kind: "hour"; day: string; hour: number } // ce qui s'est passé dans une heure
   | { kind: "why"; day: string } // les raisons du plan d'un jour

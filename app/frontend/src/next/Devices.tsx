@@ -117,7 +117,7 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
           ) : span === "month" ? (
             waiting ?? <div className="nx-devices-pane">
               <Total devices={energies(placed)} />
-              <EnergyList devices={sorted(energies(placed), "energy", language)} note={t("next.devices_cost")} chosen={chosen} onOpen={open} marked={alertOf} />
+              <EnergyList devices={sorted(energies(placed), "energy", language)} chosen={chosen} onOpen={open} marked={alertOf} />
             </div>
           ) : (
             <div className="nx-cards" data-many={placed.length > 6}>
@@ -305,7 +305,7 @@ function Followed({ devices, chosen, onOpen, marked }: { devices: DeviceEnergy[]
         </select>
       </div>
       <Total devices={shown} />
-      {shown.length === 0 ? <Message title={t("next.none_found", { text: search.trim() })} /> : <EnergyList devices={shown} note={t("next.devices_cost")} chosen={chosen} onOpen={onOpen} marked={marked} />}
+      {shown.length === 0 ? <Message title={t("next.none_found", { text: search.trim() })} /> : <EnergyList devices={shown} chosen={chosen} onOpen={onOpen} marked={marked} />}
     </div>
   );
 }

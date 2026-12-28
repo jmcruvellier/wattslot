@@ -2331,7 +2331,8 @@
       "of_which": ", de los cuales {parts}",
       "direct": "{value} consumidos directamente",
       "battery": "{value} a la batería",
-      "grid": "{value} a la red"
+      "grid": "{value} a la red",
+      "how": "Solo se mide la producción: su reparto se calcula a partir de los demás contadores."
     },
     "solar_production": "Producción solar",
     "consumption": "Consumo",
@@ -2362,7 +2363,6 @@
     "no_reading": "sin lectura",
     "no_reading_since": "sin lectura desde las {time}",
     "thread": "El hilo del día",
-    "thread_help": "Mediciones y previsiones",
     "weather_at": "Última lectura · {time}",
     "quality": {
       "sunny": "Soleado",
@@ -2419,7 +2419,8 @@
       "grid_idle": "en equilibrio",
       "buying": "comprados",
       "selling": "enviados",
-      "unknown_flow": "potencia sin medir"
+      "unknown_flow": "potencia sin medir",
+      "sun_low": "producción insignificante"
     },
     "later": "En curso",
     "ends": "fin {time}",
@@ -2476,7 +2477,7 @@
     "autonomy_help": "Parte del consumo cubierta por el sol y la batería",
     "sent": "Enviado a la red",
     "hour_by_hour": "Hora por hora",
-    "devices_so_far": "Medido desde medianoche. Coste al precio de cada hora, sol incluido.",
+    "devices_so_far": "Medido desde medianoche.",
     "devices_planned": "Previsto por el cálculo.",
     "devices_cost": "Coste al precio de cada hora, sol incluido.",
     "cycles_one": "{count} ciclo",
@@ -2503,8 +2504,6 @@
     "day_hourly": "Ciclos reconstruidos con las horas del contador: horario con precisión de una hora.",
     "day_cycles_unknown": "Ciclos desconocidos ese día por falta de medidas: {devices}.",
     "solar_share": "{percent} % solar",
-    "forecast_future": "Lo que el cálculo espera de este día.",
-    "forecast_compare": "La primera previsión del día, frente a lo que ocurre.",
     "forecast_not_kept": "La previsión de este día ya no se conserva. Sí la de ayer y la de hoy.",
     "quantity": "Magnitud",
     "first_forecast": "Primera previsión",
@@ -2534,13 +2533,8 @@
     "cost_by_day": "Coste de cada día",
     "cost_by_month": "Coste de cada mes",
     "alert": {
-      "title": "Para revisar",
-      "none": "Nada que señalar.",
-      "others": "y {count} más",
-      "see": "Ver",
       "restore": "Restablecer",
       "cancelled": "{device}: cancelado por hoy.",
-      "unusual": "{device}: ciclo inusual",
       "count": "{count} aparato(s) por revisar"
     },
     "start_planned": "Inicio previsto",
@@ -2695,7 +2689,8 @@
       "no_ha": "Home Assistant no está conectado: nada nuevo que leer.",
       "no_forecast": "Sin previsión solar: se mantiene el plan anterior.",
       "no_answer": "WattSlot no responde. Vuelva a intentarlo en un momento.",
-      "read_only": "Versión de prueba: no se envía nada a Home Assistant."
+      "read_only": "Versión de prueba: no se envía nada a Home Assistant.",
+      "stale": "No se pudo actualizar"
     },
     "set": {
       "search": "Buscar un ajuste",
@@ -2720,27 +2715,6 @@
         "tools": "Herramientas avanzadas",
         "help": "Ayuda y apoyo",
         "news": "Novedades"
-      },
-      "intro": {
-        "tariff": "Copie lo que figura en su factura.",
-        "objective": "Lo que el cálculo busca primero.",
-        "supply": "Una o tres fases, y la potencia de su contador.",
-        "home": "Lo que produce, almacena y conecta su casa.",
-        "solar": "Orientación, inclinación y potencia.",
-        "battery": "Capacidad, reserva y carga desde la red.",
-        "rules": "Elija un aparato: sus reglas están en su ficha.",
-        "add": "Entre los que Home Assistant conoce, o a mano.",
-        "notifications": "Lo que WattSlot le envía, y cuándo.",
-        "assistant": "Por voz en Home Assistant, o aquí.",
-        "display": "Interfaz, idioma y colores de este dispositivo.",
-        "status": "Lo que funciona y lo que hay que revisar.",
-        "data": "Mediciones leídas, huecos y correcciones.",
-        "calculation": "Cuándo se calcula el plan, y con qué.",
-        "connection": "La dirección y el acceso a su Home Assistant.",
-        "backup": "Exportar sus ajustes, o recuperar otros.",
-        "tools": "Para partir de un modelo o ver la casa en grafo.",
-        "help": "Decir qué funciona o molesta, ver las novedades, entender una palabra.",
-        "news": "Lo que le aporta cada versión."
       },
       "words": {
         "tariff": "tarifa precio valle cuota",
@@ -2798,7 +2772,8 @@
         "subscription": "Abono y potencia",
         "resale": "Venta del excedente"
       },
-      "panels_help": "Estos paneles sirven para calcular una previsión con Open-Meteo, solo si el panel Energía de Home Assistant no ofrece ninguna. Describa un campo por orientación (una vertiente del tejado, una pérgola…): su potencia pico figura en la factura o el contrato del instalador."
+      "panels_help": "Estos paneles sirven para calcular una previsión con Open-Meteo, solo si el panel Energía de Home Assistant no ofrece ninguna. Describa un campo por orientación (una vertiente del tejado, una pérgola…): su potencia pico figura en la factura o el contrato del instalador.",
+      "graph_help": "Usar el grafo"
     },
     "unmeasured": "Sin medir",
     "no_weather": "Tiempo no disponible",
@@ -3192,8 +3167,7 @@
         }
       },
       "computed": "Cifras de WattSlot",
-      "by": "{from} · {name}",
-      "welcome_help": "WattSlot adjunta lo que está viendo: {what}. Elija una pregunta o escriba la suya."
+      "by": "{from} · {name}"
     },
     "why_ask": "Preguntar al asistente",
     "why_ask_question": "¿Por qué este plan?",
@@ -3220,7 +3194,6 @@
       "cost_measured": "Coste medido hasta las {time}",
       "cost_estimated": "Coste estimado al final del día",
       "consumption": "Consumo: {measured} medidos hasta las {time}, {estimated} estimados a medianoche.",
-      "only": "Solo horas medidas, sin previsión.",
       "only_subscription": "Solo horas medidas, sin previsión; el término fijo cuenta para todo el día."
     },
     "open": {
@@ -3228,7 +3201,12 @@
       "until": "medido hasta el {date} a las {time}",
       "none": "ninguna hora medida todavía",
       "period": "Período en curso, medido hasta el {date} a las {time}."
-    }
+    },
+    "day_estimate": "estimado para el día: {value}",
+    "day_basis": "Energía medida hasta las {time}; la estimación abarca todo el día.",
+    "first_read": "Primera lectura del historial: {percent} %",
+    "first_read_once": "Los meses pasados se leen una sola vez y se conservan.",
+    "help_about": "Ayuda: {what}"
   },
   "news": {
     "close": "Cerrar",

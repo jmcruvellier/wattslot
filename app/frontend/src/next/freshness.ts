@@ -19,16 +19,18 @@ export interface Freshness {
 export interface FreshnessRead {
   data: Freshness | undefined;
   unreachable: boolean; // WattSlot ne répond pas : ce qui est à l'écran date d'avant
+  stale?: boolean; // il répond, mais le plan affiché n'a pas pu être relu
 }
 
-export function useFreshness(): FreshnessRead {
+export function useFreshness(stale: boolean): FreshnessRead {
   const { data, error } = useApi<Freshness>("api/freshness", 30_000);
-  return { data, unreachable: error !== null };
+  return { data, unreachable: error !== null, stale };
 }
 
 /** Ce qui manque le plus passe devant : sans mesures, le reste ne vaut plus grand-chose. */
-export function freshnessKey({ data, unreachable }: FreshnessRead): string {
+export function freshnessKey({ data, unreachable, stale }: FreshnessRead): string {
   if (unreachable) return "next.sync.unreachable";
+  if (stale) return "next.sync.stale";
   if (!data) return "next.loading";
   if (data.instant.late) return data.connected ? "next.sync.old_measures" : "next.sync.disconnected";
   if (data.plan.at === null) return "next.sync.never";

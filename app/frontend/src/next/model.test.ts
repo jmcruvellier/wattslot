@@ -56,14 +56,16 @@ describe("lignes d'un jour", () => {
     expect(found.segs[0].state).toBe("missed");
   });
 
-  it("la décharge au milieu d'une charge reste visible, et l'énergie ne s'écrit qu'une fois", () => {
+  it("la décharge au milieu d'une charge reste visible, et son énergie n'est pas comptée deux fois", () => {
     const [found] = dayRows(dayReport(), view([BATTERY]), house(), 14.5, "fr", t);
     const charge = found.segs.filter((item) => item.sign === 1 && item.state === "done");
     expect(charge.map((item) => [item.start, item.end])).toEqual([
       [8, 10],
       [11, 14],
     ]);
-    expect(charge.filter((item) => !item.quiet)).toHaveLength(1);
+    const whole = BATTERY.actual.find((item) => item.action === "charge")?.energy_kwh ?? 0;
+    expect(charge.reduce((all, item) => all + item.kwh, 0)).toBeCloseTo(whole, 6);
+    expect(charge[0].kwh).toBeLessThan(charge[1].kwh);
     // Ce qui reste à venir seulement : la demi-heure d'après maintenant.
     expect(found.segs.find((item) => item.state === "planned")).toMatchObject({ start: 14.5, end: 15, kwh: 0.5 });
   });

@@ -2,33 +2,43 @@ import { describe, expect, it } from "vitest";
 
 import { TODAY } from "../plan/testViews";
 import type { DayView } from "../plan/types";
-import { alertsOf } from "./alerts";
+import type { Problem } from "../diagnostic/ProblemsSection";
+import { planAlerts, planProblems } from "./alerts";
 
 const t = (key: string) => key;
-const alerts = (view: Partial<DayView>, more: Partial<Parameters<typeof alertsOf>[0]> = {}) =>
-  alertsOf({ view: { ...TODAY, notices: [], ...view } as DayView, stale: false, devices: [], status: "ok", language: "fr", t, ...more }).map((item) => item.id);
+const codes = (view: Partial<DayView>) => planAlerts({ ...TODAY, notices: [], ...view } as DayView, "fr", t).map((item) => item.code);
 
-describe("« À vérifier » : les vrais problèmes seulement", () => {
-  it("rien quand rien ne demande d'attention", () => {
-    expect(alerts({})).toEqual([]);
+describe("ce qui touche le plan du jour", () => {
+  it("rien quand rien ne demande d'attention, ou sans plan", () => {
+    expect(codes({})).toEqual([]);
+    expect(planAlerts(undefined, "fr", t)).toEqual([]);
   });
 
-  it("ni charge complète, ni tâche annulée ou reportée : elles se lisent ailleurs", () => {
+  it("ni charge complète ni tâche annulée : elles sont dans « À venir »", () => {
     const option = { kind: "grid", day: TODAY.day } as unknown as DayView["full_charge_programmed"];
-    expect(
-      alerts({
-        full_charge_programmed: option,
-        timeline: { ...TODAY.timeline, cancelled: ["Lave-linge"] },
-        notices: [{ code: "reporte", info: true, text: "Reporté" }],
-      }),
-    ).toEqual([]);
+    expect(codes({ full_charge_programmed: option, timeline: { ...TODAY.timeline, cancelled: ["Lave-linge"] } })).toEqual([]);
   });
 
-  it("avertissement du plan, vue périmée, état de l'application, cycle inhabituel", () => {
-    const found = alerts(
-      { notices: [{ code: "x", info: false, text: "Attention" }] },
-      { stale: true, status: "degraded", devices: [{ key: "washer", name: "Lave-linge", alert: {} }] as never },
+  it("avertissements du calcul, heure écartée avec son réglage, plan provisoire", () => {
+    const view = { ...TODAY, notices: [{ code: "x", info: false, text: "Attention" }], discarded_hours: [11], history_pending: 3 } as unknown as DayView;
+    expect(planAlerts(view, "fr", t)).toMatchObject([
+      { code: "x", info: false, text: "Attention" },
+      { code: "discarded", info: false, route: { view: "settings", page: "data" } },
+      { code: "provisional", info: true },
+    ]);
+  });
+});
+
+describe("problèmes connus dits aussi sous Maintenant", () => {
+  const problem = (code: string, severity: Problem["severity"]): Problem => ({ code, severity, params: {}, target: null, doc: null });
+
+  it("ceux qui arrêtent ou faussent le plan, pas les autres", () => {
+    const found = planProblems(
+      [problem("no_forecast", "blocking"), problem("plan_stale", "degraded"), problem("battery_not_counted", "degraded"), problem("sensor_missing", "degraded"), problem("disk_low", "watch")],
+      "fr",
+      t,
     );
-    expect(found).toEqual(["stale", "status", "device-washer", "notice-x-0"]);
+    expect(found.map((item) => item.code)).toEqual(["no_forecast", "plan_stale", "battery_not_counted"]);
+    expect(found[0]).toMatchObject({ text: "problems.code.no_forecast", route: { view: "settings", page: "status" } });
   });
 });

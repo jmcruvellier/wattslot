@@ -45,11 +45,15 @@ function flowState(flow: number | null, level: number | null, now: LiveNow | nul
   return t(level !== null && level >= 99.5 ? "next.state.full" : "next.state.idle");
 }
 
+/** Jusqu'à 20 W, des panneaux ne produisent rien d'utile ; mais « 2 W, ne produit pas » se
+ * contredisait. Le zéro est celui de la valeur écrite, au watt. */
+const sunState = (watts: number) => (watts > 20 ? "next.state.producing" : Math.round(watts) > 0 ? "next.state.sun_low" : "next.state.sun_off");
+
 /** Toute la production, toutes les batteries, ou le réseau. */
 export function wholeNow(which: Source, now: LiveNow | null, language: Language, t: T): Moment {
   const reading = now?.instant?.readings?.[which];
   const none = { value: null, state: unread(now, language, t) };
-  if (which === "sun") return now?.production_w == null ? none : { value: watts(now.production_w, reading), state: said(t(now.production_w > 20 ? "next.state.producing" : "next.state.sun_off"), reading, language, t) };
+  if (which === "sun") return now?.production_w == null ? none : { value: watts(now.production_w, reading), state: said(t(sunState(now.production_w)), reading, language, t) };
   if (which === "grid") return now?.grid_w == null ? none : { value: watts(now.grid_w, reading), state: said(t(gridState(now.grid_w)), reading, language, t) };
   const level = houseSoc(now);
   const flow = now?.battery_w ?? null;
@@ -67,12 +71,12 @@ export function ownNow(device: HomeDevice, house: House, now: LiveNow | null, su
   if (which && partsOf(house, which).length === 1) return wholeNow(which, now, language, t);
   if (which === "sun") {
     const own = now?.instant?.devices?.[device.key];
-    if (own) return { value: watts(own.power_w, own.reading), state: said(t(own.power_w > 20 ? "next.state.producing" : "next.state.sun_off"), own.reading, language, t) };
+    if (own) return { value: watts(own.power_w, own.reading), state: said(t(sunState(own.power_w)), own.reading, language, t) };
     if (now?.instant) return { value: null, state: unread(now, language, t) };
     // Pas encore lu : ce n'est pas « aucun relevé ».
     if (!summaries.data) return { value: null, state: t(summaries.loading ? "next.loading" : "next.unavailable") };
     const mean = summaries.data.find((item) => item.key === device.key)?.power_w ?? null;
-    if (mean !== null) return { value: power(mean), state: t(mean > 20 ? "next.state.producing" : "next.state.sun_off") };
+    if (mean !== null) return { value: power(mean), state: t(sunState(mean)) };
   } else if (which === "battery") {
     const own = now?.batteries?.find((item) => item.key === device.key);
     const reading = now?.instant?.batteries?.find((item) => item.key === device.key)?.reading;

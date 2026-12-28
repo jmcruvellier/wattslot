@@ -70,7 +70,7 @@ export default function AppearanceSection() {
       </SettingList>
 
       <ThemePicker value={theme} onChange={setTheme} />
-      <p className="settings-note">{t("settings.appearance.help")}</p>
+      {!next && <p className="settings-note">{t("settings.appearance.help")}</p>}
 
       {!next && (
         <>

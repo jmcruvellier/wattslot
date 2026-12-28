@@ -1,69 +1,43 @@
-// Les vrais problèmes, réunis en une ligne sous Maintenant et détaillés à droite. Une action à faire
-// ou proposée (départ, charge complète, annulation à défaire) est dans « À venir », et là
-// seulement ; la mise en route et les nouvelles versions sont dans Réglages.
+// Ce qui touche directement le plan du jour, dit en toutes lettres sous Maintenant et dans Journée :
+// avertissements du calcul, heure écartée des courbes, plan encore provisoire. Le reste a déjà sa
+// place : problèmes techniques dans Réglages › État (et leur nombre sur Réglages), cycle inhabituel
+// sur Appareils, lecture impossible dans l'en-tête, actions proposées dans « À venir ».
 
+import type { Problem } from "../diagnostic/ProblemsSection";
+import { problemMessage } from "../diagnostic/problemMessage";
 import { wholeHour } from "../plan/format";
-import type { DayView } from "../plan/types";
-import type { StatusLevel } from "../nav/status";
+import type { DayView, Notice } from "../plan/types";
 import type { Language } from "../i18n/translate";
-import type { DeviceSummary } from "./data";
 import type { NextRoute } from "./routes";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
-export interface AlertItem {
-  id: string;
-  tone: "warning" | "info";
-  text: string;
+export interface PlanAlert extends Notice {
   route?: NextRoute; // où le régler
 }
 
-export function alertsOf({
-  view,
-  stale,
-  devices,
-  status,
-  language,
-  t,
-}: {
-  view: DayView | undefined;
-  stale: boolean;
-  devices: DeviceSummary[] | undefined;
-  status: StatusLevel | null;
-  language: Language;
-  t: T;
-}): AlertItem[] {
-  const items: AlertItem[] = [];
-  if (stale) items.push({ id: "stale", tone: "warning", text: t("today.stale") });
-  if (status === "blocking" || status === "degraded") {
-    items.push({ id: "status", tone: "warning", text: t(`nav.status_${status}`), route: { view: "settings", page: "status" } });
+export function planAlerts(view: DayView | undefined, language: Language, t: T): PlanAlert[] {
+  if (!view) return [];
+  const items: PlanAlert[] = [...view.notices];
+  if (view.discarded_hours?.length) {
+    items.push({
+      code: "discarded",
+      info: false,
+      text: t("plan.discarded", { hours: view.discarded_hours.map((hour) => wholeHour(hour, language)).join(", ") }),
+      route: { view: "settings", page: "data" },
+    });
   }
-  for (const device of devices ?? []) {
-    if (device.alert) {
-      items.push({
-        id: `device-${device.key}`,
-        tone: "warning",
-        text: t("next.alert.unusual", { device: device.name }),
-        route: { view: "devices", device: device.key, tab: "check" },
-      });
-    }
-  }
-  if (view) {
-    for (const [index, notice] of view.notices.entries()) {
-      if (notice.info) continue; // une tâche reportée n'est pas un problème : elle se lit dans Journée
-      items.push({ id: `notice-${notice.code}-${index}`, tone: "warning", text: notice.text });
-    }
-    if (view.discarded_hours?.length) {
-      items.push({
-        id: "discarded",
-        tone: "warning",
-        text: t("plan.discarded", { hours: view.discarded_hours.map((hour) => wholeHour(hour, language)).join(", ") }),
-        route: { view: "settings", page: "data" },
-      });
-    }
-    if (view.history_pending) {
-      items.push({ id: "provisional", tone: "info", text: t("plan.provisional", { count: view.history_pending }) });
-    }
-  }
+  if (view.history_pending) items.push({ code: "provisional", info: true, text: t("plan.provisional", { count: view.history_pending }) });
   return items;
+}
+
+// Un problème « Bloque le plan » arrête le calcul ; ces deux autres le faussent dès maintenant.
+const PLAN_CODES = new Set(["plan_stale", "battery_not_counted"]);
+
+/** Problèmes connus qui arrêtent ou faussent le plan : dits aussi sous Maintenant, avec leur texte
+ * exact et l'accès à Réglages › État. Les autres se comptent sur Réglages, sans autre bandeau. */
+export function planProblems(problems: Problem[], language: Language, t: T): PlanAlert[] {
+  return problems
+    .filter((problem) => problem.severity === "blocking" || PLAN_CODES.has(problem.code))
+    .map((problem) => ({ code: problem.code, info: false, text: problemMessage(problem, language, t), route: { view: "settings", page: "status" } }));
 }

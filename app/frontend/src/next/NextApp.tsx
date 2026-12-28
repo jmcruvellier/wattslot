@@ -17,7 +17,6 @@ import { UpdateContext, useUpdate } from "../nav/updates";
 import { CardsContext } from "../ui/cards";
 import StartNotice from "../plan/StartNotice";
 import StartScreen, { type Setup } from "../start/StartScreen";
-import { alertsOf } from "./alerts";
 import { FocusContext, screenOf, type Focus } from "./assistant/context";
 import { AssistantProvider, useAssistantState } from "./assistant/useAssistant";
 import { useApi, useTodayView, type DeviceSummary } from "./data";
@@ -85,9 +84,9 @@ export default function NextApp() {
   const setup = useApi<Setup>("api/setup", 60_000);
   const update = useUpdate(health?.version ?? null);
   const status = useStatus();
-  const freshness = useFreshness();
   const { today, ...view } = useTodayView();
-  const stale = view.data !== undefined && view.error !== null; // vue gardée d'une lecture d'avant
+  // Vue gardée d'une lecture d'avant : l'en-tête ne la dit pas à jour.
+  const freshness = useFreshness(view.data !== undefined && view.error !== null);
   const devices = useApi<DeviceSummary[]>("api/history/devices?days=30", 5 * 60_000);
 
   // Une adresse changée (lien, retour du navigateur) referme le panneau ouvert sur l'écran d'avant.
@@ -141,7 +140,6 @@ export default function NextApp() {
     freshness,
     status,
     readOnly: health?.read_only ?? false,
-    alerts: alertsOf({ view: view.data, stale, devices: devices.data, status: status?.level ?? null, language, t }),
   };
   const [focus, setFocus] = useState<Focus | null>(null); // cycle affiché dans une fiche
   const assistant = useAssistantState(screenOf(route, panel, focus, today, house, language, t), shell.readOnly);
@@ -198,7 +196,7 @@ export default function NextApp() {
                         <b title={t("next.alert.count", { count: unusual })}>{unusual}</b>
                       )}
                       {link.section === "settings" && problems.length > 0 && (
-                        <b title={problemsText(problems, t)}>{problems.length}</b>
+                        <b data-level={status?.level} title={problemsText(problems, t)}>{problems.length}</b>
                       )}
                     </a>
                   ))}

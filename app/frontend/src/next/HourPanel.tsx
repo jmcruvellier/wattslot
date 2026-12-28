@@ -2,6 +2,7 @@
 // venait, puis chaque équipement, prévu et mesuré, avec ses horaires à la minute. Même contenu que
 // le détail d'une heure de la frise classique (plan/hourDetail.ts).
 
+import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { clock, kwh, longDate, percent, wholeHour } from "../plan/format";
@@ -72,7 +73,9 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
             ]}
           />
           )}
-          <h3>{t("next.nav.devices")}</h3>
+          <h3>
+            {t("next.nav.devices")}{"\u00a0"}<Help text={t(item.measured ? "next.hour_whole" : "next.hour_whole_planned")} about={t("next.nav.devices")} />
+          </h3>
           <Devices lines={hourDetails(timeline, hour, data.when === "today" ? minute / 60 : null, t)} timeline={timeline} own={(key) => (item.measured ? data.device_hours?.[key]?.[hour] : undefined)} />
         </>
       )}
@@ -137,7 +140,6 @@ function Devices({ lines, timeline, own }: { lines: Detail[]; timeline: Partial<
   const house = useHouse();
   const text = (bar: Bar) =>
     `${clock((bar.since_hour ?? bar.start_hour) * 60, language)}${bar.since_hour != null ? ` (${t("next.eve")})` : ""} – ${clock(bar.end_hour * 60, language)}, ${kwh(bar.whole_kwh ?? bar.energy_kwh)} kWh`;
-  const known = lines.some((line) => own(keyOf(house, line.device) ?? "") !== undefined);
   if (lines.length === 0) return <p className="nx-note">{t("plan.timeline.detail.none")}</p>;
   return (
     <>
@@ -183,7 +185,6 @@ function Devices({ lines, timeline, own }: { lines: Detail[]; timeline: Partial<
           );
         })}
       </ul>
-      <p className="nx-note">{t(known ? "next.hour_whole" : "next.hour_whole_planned")}</p>
     </>
   );
 }

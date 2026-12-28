@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 
+import { useCards } from "../ui/cards";
 import { putJson } from "../api";
 import { useHomeFeatures } from "../home/features";
 import { useI18n } from "../i18n/I18nProvider";
@@ -156,6 +157,7 @@ export default function NotificationSettingsSection({
   onSaved?: () => void; // réglages enregistrés par un essai
 }) {
   const { language, t } = useI18n();
+  const cards = useCards();
   const features = useHomeFeatures();
   const [freeService, setFreeService] = useState("");
   const [tests, setTests] = useState<Partial<Record<NotificationKind, Test>>>({});
@@ -229,7 +231,7 @@ export default function NotificationSettingsSection({
 
   return (
     <>
-      <p className="settings-note settings-intro">{t("settings.notification.help")}</p>
+      {!cards && <p className="settings-note settings-intro">{t("settings.notification.help")}</p>}
 
       <h3 className="home-summary-heading">{t("settings.notification.sending_title")}</h3>
       <SettingList>

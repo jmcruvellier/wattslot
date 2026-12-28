@@ -2331,7 +2331,8 @@
       "of_which": ", waarvan {parts}",
       "direct": "{value} direct verbruikt",
       "battery": "{value} naar de batterij",
-      "grid": "{value} naar het net"
+      "grid": "{value} naar het net",
+      "how": "Alleen de productie wordt gemeten: de verdeling is berekend uit de andere meters."
     },
     "solar_production": "Zonneproductie",
     "consumption": "Verbruik",
@@ -2362,7 +2363,6 @@
     "no_reading": "geen meting",
     "no_reading_since": "geen meting sinds {time}",
     "thread": "Het verloop van de dag",
-    "thread_help": "Metingen en voorspellingen",
     "weather_at": "Laatste meting · {time}",
     "quality": {
       "sunny": "Zonnig",
@@ -2419,7 +2419,8 @@
       "grid_idle": "in evenwicht",
       "buying": "afgenomen",
       "selling": "teruggeleverd",
-      "unknown_flow": "vermogen niet gemeten"
+      "unknown_flow": "vermogen niet gemeten",
+      "sun_low": "verwaarloosbare opwek"
     },
     "later": "Nu bezig",
     "ends": "einde {time}",
@@ -2476,7 +2477,7 @@
     "autonomy_help": "Deel van het verbruik gedekt door zon en batterij",
     "sent": "Aan het net geleverd",
     "hour_by_hour": "Uur per uur",
-    "devices_so_far": "Gemeten sinds middernacht. Kosten tegen de prijs van elk uur, zon inbegrepen.",
+    "devices_so_far": "Gemeten sinds middernacht.",
     "devices_planned": "Gepland door de berekening.",
     "devices_cost": "Kosten tegen de prijs van elk uur, zon inbegrepen.",
     "cycles_one": "{count} beurt",
@@ -2503,8 +2504,6 @@
     "day_hourly": "Beurten gereconstrueerd uit de uren van de meter: tijden op het uur nauwkeurig.",
     "day_cycles_unknown": "Beurten die dag onbekend, bij gebrek aan metingen: {devices}.",
     "solar_share": "{percent}% zon",
-    "forecast_future": "Wat de berekening van deze dag verwacht.",
-    "forecast_compare": "De eerste voorspelling van de dag, naast wat er gebeurt.",
     "forecast_not_kept": "De voorspelling van deze dag wordt niet meer bewaard, wel die van gisteren en vandaag.",
     "quantity": "Grootheid",
     "first_forecast": "Eerste voorspelling",
@@ -2534,13 +2533,8 @@
     "cost_by_day": "Kosten per dag",
     "cost_by_month": "Kosten per maand",
     "alert": {
-      "title": "Te bekijken",
-      "none": "Niets te melden.",
-      "others": "en nog {count}",
-      "see": "Bekijken",
       "restore": "Herstellen",
       "cancelled": "{device}: geannuleerd voor vandaag.",
-      "unusual": "{device}: ongewone beurt",
       "count": "{count} apparaat/apparaten te bekijken"
     },
     "start_planned": "Geplande start",
@@ -2695,7 +2689,8 @@
       "no_ha": "Home Assistant is niet verbonden: niets nieuws te lezen.",
       "no_forecast": "Geen zonverwachting: de vorige planning blijft zichtbaar.",
       "no_answer": "WattSlot reageert niet. Probeer het zo opnieuw.",
-      "read_only": "Proefversie: er wordt niets naar Home Assistant gestuurd."
+      "read_only": "Proefversie: er wordt niets naar Home Assistant gestuurd.",
+      "stale": "Vernieuwen mislukt"
     },
     "set": {
       "search": "Zoek een instelling",
@@ -2720,27 +2715,6 @@
         "tools": "Geavanceerde hulpmiddelen",
         "help": "Hulp en steun",
         "news": "Nieuw"
-      },
-      "intro": {
-        "tariff": "Neem over wat op uw factuur staat.",
-        "objective": "Wat de berekening eerst nastreeft.",
-        "supply": "Een of drie fasen, en het vermogen van uw meter.",
-        "home": "Wat uw huis opwekt, opslaat en verbindt.",
-        "solar": "Richting, helling en vermogen.",
-        "battery": "Capaciteit, reserve en laden van het net.",
-        "rules": "Kies een apparaat: de regels staan op zijn fiche.",
-        "add": "Uit wat Home Assistant kent, of met de hand.",
-        "notifications": "Wat WattSlot u stuurt, en wanneer.",
-        "assistant": "Met uw stem in Home Assistant, of hier.",
-        "display": "Interface, taal en kleuren op dit toestel.",
-        "status": "Wat werkt, en wat aandacht vraagt.",
-        "data": "Gelezen metingen, gaten en correcties.",
-        "calculation": "Wanneer het plan wordt berekend, en waarmee.",
-        "connection": "Het adres van uw Home Assistant en de toegang.",
-        "backup": "Uw instellingen exporteren of overnemen.",
-        "tools": "Om van een sjabloon te vertrekken of het huis als graaf te zien.",
-        "help": "Zeg wat werkt of stoort, bekijk wat nieuw is, zoek een woord op.",
-        "news": "Wat elke versie u brengt."
       },
       "words": {
         "tariff": "tarief prijs daluren",
@@ -2798,7 +2772,8 @@
         "subscription": "Abonnement en vermogen",
         "resale": "Verkoop van het overschot"
       },
-      "panels_help": "Deze panelen dienen om een voorspelling met Open-Meteo te berekenen, alleen als het Energie-dashboard van Home Assistant er geen geeft. Beschrijf één veld per oriëntatie (een dakvlak, een pergola…): het piekvermogen staat op de factuur of het contract van de installateur."
+      "panels_help": "Deze panelen dienen om een voorspelling met Open-Meteo te berekenen, alleen als het Energie-dashboard van Home Assistant er geen geeft. Beschrijf één veld per oriëntatie (een dakvlak, een pergola…): het piekvermogen staat op de factuur of het contract van de installateur.",
+      "graph_help": "De graaf gebruiken"
     },
     "unmeasured": "Niet gemeten",
     "no_weather": "Weer niet beschikbaar",
@@ -3192,8 +3167,7 @@
         }
       },
       "computed": "Cijfers van WattSlot",
-      "by": "{from} · {name}",
-      "welcome_help": "WattSlot voegt toe wat u bekijkt: {what}. Kies een vraag of schrijf uw eigen vraag."
+      "by": "{from} · {name}"
     },
     "why_ask": "Aan de assistent vragen",
     "why_ask_question": "Waarom dit plan?",
@@ -3220,7 +3194,6 @@
       "cost_measured": "Kosten gemeten tot {time}",
       "cost_estimated": "Geschatte kosten aan het einde van de dag",
       "consumption": "Verbruik: {measured} gemeten tot {time}, {estimated} geschat om middernacht.",
-      "only": "Alleen gemeten uren, zonder prognose.",
       "only_subscription": "Alleen gemeten uren, zonder prognose; het vastrecht telt voor de hele dag."
     },
     "open": {
@@ -3228,7 +3201,12 @@
       "until": "gemeten tot {date} om {time}",
       "none": "nog geen uur gemeten",
       "period": "Lopende periode, gemeten tot {date} om {time}."
-    }
+    },
+    "day_estimate": "geschat voor de dag: {value}",
+    "day_basis": "Energie gemeten tot {time}; de schatting geldt voor de hele dag.",
+    "first_read": "Eerste keer geschiedenis lezen: {percent}%",
+    "first_read_once": "Voorbije maanden worden één keer gelezen en daarna bewaard.",
+    "help_about": "Hulp: {what}"
   },
   "news": {
     "close": "Sluiten",

@@ -14,6 +14,8 @@
   - The powers of the home are read again every 10 seconds, with their age; an average is marked **≈**. A battery whose power sensor has its sign reversed is recognised from its own meters.
   - The curves of the day are solid up to the last reading, no longer up to the last full hour.
   - **Coming up** gathers what remains today and in the night that follows.
+  - A problem that touches the plan is said in full under the house; the others are counted on **Settings** and listed in **Settings › Status**.
+  - The current weather follows Home Assistant without waiting for the next calculation.
   - The [guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/classic-screens.md#where-to-find-it-in-the-new-interface) says where each thing has moved.
 
 - **Reports**
@@ -25,6 +27,7 @@
 - **Appliances**
   - A page for each appliance: its last cycle against its usual ones, its cycles day by day, its months, and a log for your notes.
   - Cycles no longer disappear when the history of a sensor is imported again. Days already lost are rebuilt from the hourly energy, and shown as rebuilt: their times are to the hour, without a curve.
+  - An appliance whose sensor is unavailable is shown as not measured, no longer as zero.
   - Two loads in a row are told apart when the appliance's habits allow it.
 
 - **Assistant**
@@ -64,6 +67,8 @@
   - Les puissances de la maison sont relues toutes les 10 secondes, avec leur âge ; une moyenne est signalée par **≈**. Une batterie dont le capteur de puissance a le signe inversé est reconnue d'après ses propres compteurs.
   - Les courbes du jour sont en trait plein jusqu'au dernier relevé, et non plus jusqu'à la dernière heure pleine.
   - **À venir** rassemble ce qui reste aujourd'hui et dans la nuit qui suit.
+  - Un problème qui touche le plan est dit en toutes lettres sous la maison ; les autres sont comptés sur **Réglages** et détaillés dans **Réglages › État**.
+  - La météo actuelle suit Home Assistant sans attendre le calcul suivant.
   - Le [guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/classic-screens.md#où-le-trouver-dans-la-nouvelle-interface) dit où chaque chose est passée.
 
 - **Bilans**
@@ -75,6 +80,7 @@
 - **Appareils**
   - Une fiche par appareil : son dernier cycle face à ses cycles habituels, ses cycles jour par jour, ses mois, et un carnet pour vos notes.
   - Les cycles ne disparaissent plus quand l'historique d'un capteur est repris. Les journées déjà perdues sont reconstituées d'après l'énergie de chaque heure, et le disent : leurs heures sont à l'heure près, sans courbe.
+  - Un appareil dont le capteur est indisponible est dit sans mesure, et non plus à zéro.
   - Deux lessives de suite sont distinguées quand les habitudes de l'appareil le permettent.
 
 - **Assistant**

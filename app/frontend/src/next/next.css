@@ -773,6 +773,11 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   color: var(--nx-accent);
 }
 
+.nx-top nav a > b[data-level="blocking"] {
+  background: var(--danger);
+  color: var(--bg);
+}
+
 .nx-top nav a > b {
   display: grid;
   place-items: center;
@@ -1178,14 +1183,18 @@ html[data-design="next"] .nx select.nx-period-select {
   font-weight: 400;
 }
 
+.nx-first-read {
+  width: min(280px, 100%);
+  accent-color: var(--accent);
+}
+
 .nx-list > li {
   border-bottom: 1px solid var(--border);
 }
 
 /* La ligne entière se touche ; un bouton posé dans une ligne garde sa largeur, à droite. */
 .nx-list > li > .nx-b:not(.nx-btn, .nx-link),
-.nx-note-row,
-.nx-alert-item {
+.nx-note-row {
   display: flex;
   align-items: center;
   gap: var(--s3);
@@ -1204,8 +1213,8 @@ html[data-design="next"] .nx select.nx-period-select {
   box-shadow: inset 3px 0 var(--nx-accent);
 }
 
-.nx-list > li > :is(.nx-b, .nx-note-row, .nx-alert-item) > span,
-.nx-list > li:is(.nx-note-row, .nx-alert-item) > span {
+.nx-list > li > :is(.nx-b, .nx-note-row) > span,
+.nx-list > li.nx-note-row > span {
   display: grid;
   flex: 1;
   min-width: 0;
@@ -1222,6 +1231,11 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-list strong {
   white-space: nowrap;
+}
+
+.nx-list strong > small {
+  margin-left: 0.35em;
+  font-weight: 450;
 }
 
 .nx-list .nx-empty {
@@ -1315,48 +1329,58 @@ html[data-design="next"] .nx select.nx-period-select {
   flex-direction: column;
 }
 
+/* Météo, coût du jour, puis « À venir » dans la place restante. Icônes, valeurs et textes des deux faits partagent leurs
+ * rangées : ils restent alignés, même quand l'un passe à la ligne. */
 .nx-now-band {
   display: grid;
-  grid-template-columns: fit-content(40%) minmax(0, 2fr);
-  align-items: stretch;
-  gap: var(--s4);
+  grid-template-columns: fit-content(28%) fit-content(18%) minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto auto 1fr;
+  column-gap: var(--s4);
   padding: var(--s4) 0 var(--s2);
   border-bottom: 1px solid var(--border);
 }
 
-.nx-weather-now {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  min-width: 0;
-  border-right: 1px solid transparent; /* l'encart voisin a sa bordure : pas de trait de plus */
-  padding-right: var(--s2);
+.nx-now-band > :not(.nx-band-fact) {
+  grid-row: 1 / -1;
+  grid-column: 3;
 }
 
-.nx-weather-now svg {
+.nx .nx-band-fact {
+  display: grid;
+  grid-row: 2 / 5;
+  grid-template-rows: subgrid;
+  grid-column: 1;
+  row-gap: var(--s1);
+  justify-items: center;
+  align-items: start;
+  min-width: 0;
+  color: var(--text);
+  text-align: center;
+}
+
+.nx .nx-band-fact + .nx-band-fact {
+  grid-column: 2;
+}
+
+.nx-band-fact svg {
   color: var(--nx-sun);
 }
 
-.nx-weather-now[data-missing] svg {
+.nx-band-fact[data-missing] svg {
   color: var(--text-dim);
 }
 
-.nx-weather-now div {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.nx-weather-now b {
+.nx-band-fact b {
   font-size: var(--lg);
   font-weight: 650;
   line-height: 1.15;
   text-wrap: balance;
 }
 
-.nx-weather-now small {
+.nx .nx-band-fact small {
   color: var(--text-dim);
   font-size: var(--xs);
+  line-height: 1.3;
 }
 
 .nx-launch {
@@ -1930,75 +1954,6 @@ html[data-design="next"] .nx select.nx-period-select {
   text-decoration: underline;
 }
 
-.nx .nx-later-cost {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  margin-left: auto;
-}
-
-.nx-later-cost svg {
-  color: var(--nx-accent);
-}
-
-.nx-later-cost span {
-  display: grid;
-  justify-items: end;
-  line-height: 1.2;
-}
-
-.nx-later-cost b {
-  font-size: var(--lg);
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-/* Rien en cours : le coût du jour seul, sur une ligne. */
-.nx-later[data-empty="true"] .nx-later-row {
-  min-height: 0;
-}
-
-.nx .nx-later[data-empty="true"] .nx-later-cost {
-  gap: var(--s2);
-  min-height: 32px;
-  margin-left: 0;
-}
-
-.nx-later[data-empty="true"] .nx-later-cost span {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s1);
-}
-
-.nx .nx-alert-line {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  width: 100%;
-  min-height: 48px;
-  border-block: 1px solid var(--border);
-}
-
-.nx-alert-line > svg:first-child {
-  color: var(--nx-alert);
-}
-
-.nx-alert-line[data-tone="info"] > svg:first-child {
-  color: var(--nx-accent);
-}
-
-.nx-alert-line > span {
-  flex: 1;
-  min-width: 0;
-  font-weight: 550;
-}
-
-.nx-alert-line > b {
-  color: var(--text-dim);
-  font-weight: 450;
-  white-space: nowrap;
-}
-
 /* ---- Fil du jour ---- */
 .nx-thread,
 .nx-day,
@@ -2102,22 +2057,14 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-timeline-overlay > i {
   position: absolute;
   inset-block: 0;
-  z-index: 2;
+  z-index: 0;
   border-left: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
 }
 
-/* Noms au-dessus des blocs : leur fond cache les lignes des heures, pas celle de l'heure courante,
- * d'un seul trait du haut des courbes au bas de la frise ; le texte se lit par-dessus. */
+/* Lignes des heures et heure courante : d'un seul trait du haut des courbes au bas de la frise,
+ * en-têtes compris. Les premières passent derrière les blocs, et le texte par-dessus tout. */
 .nx-timeline .nx-row-name {
   position: relative;
-}
-
-.nx-timeline .nx-row-name::before {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  background: var(--bg);
-  content: "";
 }
 
 .nx-timeline .nx-row-name > * {
@@ -2347,7 +2294,7 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-seg[data-state="planned"] {
   border: 1.5px dashed var(--tone);
-  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  background: color-mix(in srgb, var(--tone) 12%, var(--bg));
 }
 
 /* Départ confirmé, pas encore détecté : cerné d'un trait plein, sans être rempli comme un cycle vu. */
@@ -2358,7 +2305,7 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-seg[data-state="missed"] {
   border: 1.5px dashed var(--nx-alert);
-  background: none;
+  background: var(--bg);
 }
 
 .nx-seg[data-state="running"] {
@@ -4226,14 +4173,6 @@ html[data-design="next"] .nx .nx-notes form :is(input, select) {
   font-size: var(--sm);
 }
 
-.nx-alert-item > svg {
-  color: var(--nx-alert);
-}
-
-.nx-alert-item[data-tone="info"] > svg {
-  color: var(--nx-accent);
-}
-
 /* ---- Éditeurs repris de l'ancien design ---- */
 .nx-former .expert-form ul {
   padding-left: 0;
@@ -5483,6 +5422,29 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   }
 }
 
+@media (max-width: 1180px) {
+  /* Météo et coût côte à côte, puis « À venir » sur toute la largeur. */
+  .nx-now-band {
+    grid-template-rows: repeat(4, auto);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nx .nx-band-fact {
+    grid-row: 1 / 4;
+  }
+
+  .nx-now-band > :not(.nx-band-fact) {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    margin-top: var(--s3);
+  }
+
+  /* Les flèches ont déjà leur rangée. */
+  .nx-now-band > .nx-up:has(.nx-up-nav) {
+    margin-top: 0;
+  }
+}
+
 @media (max-width: 1180px) and (min-width: 900px) {
   /* Le détail passe à la ligne plutôt que de couper le nom de l'équipement. */
   .nx-list.nx-energy-list > li > .nx-b {
@@ -5496,14 +5458,6 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   .nx-brand {
     margin-right: 0;
     font-size: calc(var(--sz) * 1.2);
-  }
-
-  .nx-now-band {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .nx-weather-now {
-    border-right: 0;
   }
 
   .nx-moment img {
@@ -5670,38 +5624,9 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     min-height: 44px;
   }
 
-  .nx-now-band {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .nx-weather-now {
-    padding-bottom: var(--s2);
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .nx-weather-now svg {
-    width: 26px;
-  }
-
-  /* Les flèches et la position, à droite de la météo : aucune ligne de plus. */
-  .nx-now-band {
-    position: relative;
-  }
-
-  .nx-up:has(> .nx-up-carousel) {
-    position: static;
-  }
-
   .nx-up-nav {
-    position: absolute;
-    top: var(--s4);
-    right: 0;
-  }
-
-  .nx-now-band:has(.nx-up-nav) > .nx-weather-now {
-    min-height: 44px;
-    padding-right: 124px;
+    margin-left: auto;
+    width: max-content;
   }
 
   .nx .nx-up-nav button {
@@ -5732,6 +5657,11 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
 
   /* Téléphone : « ≈ 1,2 kW » tient à droite du toit ; à gauche, le toit commence plus bas. */
   @media (max-width: 560px) {
+    .nx-band-fact svg {
+      width: 48px;
+      height: 48px;
+    }
+
     .nx-moment img {
       left: 9%;
       width: 65%;
@@ -5776,10 +5706,6 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     flex: 1 1 40%;
     gap: var(--s2);
     margin-right: var(--s2);
-  }
-
-  .nx .nx-later-cost {
-    min-height: 44px;
   }
 
   .nx {
@@ -6083,12 +6009,12 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
    ni l'autre n'a la teinte pleine de ce qui est mesuré. */
 .nx-seg[data-state="proposed"] {
   border: 1.5px dotted var(--tone);
-  background: none;
+  background: var(--bg);
 }
 
 .nx-seg[data-state="programmed"] {
   border: 1.5px solid var(--tone);
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone) 22%, transparent) 0 4px, transparent 4px 9px);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone) 22%, var(--bg)) 0 4px, var(--bg) 4px 9px);
 }
 
 .nx-week-devices > .nx-week-marks {
@@ -7095,4 +7021,115 @@ html:has(.nx-ask[data-large]) {
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   text-align: center;
+}
+
+/* ---- Aide contextuelle : un « i » de 16 px, touchable sur 32 ---- */
+.nx .nx-help {
+  position: relative;
+  display: inline-block;
+}
+
+/* Sans libellé, le « i » n'a pas de ligne de base : posé au milieu des lettres. */
+.nx .nx-help:has(> button > svg:first-child) {
+  vertical-align: -3px;
+}
+
+.nx .nx-help > button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  color: var(--text-dim);
+  font: inherit;
+  line-height: inherit;
+}
+
+.nx .nx-help > button::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+.nx .nx-help > button:is(:hover, [aria-expanded="true"]) {
+  color: var(--text);
+}
+
+.nx .nx-help svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.nx .nx-help-text {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--nx-line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--sm);
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.4;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.nx .nx-help-text[data-above] {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+/* Ordinateur : la période et ce que compte le bilan se lisent déjà dans le volet voisin. */
+@media (min-width: 900px) {
+  .nx-split[data-view="report"] .nx-summary > .nx-pane-head-stacked > small {
+    display: none;
+  }
+}
+
+/* Sous la maison : ce qui touche le plan du jour, seulement quand il y a quelque chose à dire. */
+.nx-now > :is(.nx-day-notice, .nx-day-notices) {
+  flex: none;
+  padding-block: var(--s2);
+  border-top: 1px solid var(--border);
+}
+
+.nx-day-notice > .nx-link {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Téléphone : « État » est en bas de la liste des Réglages ; ses problèmes s'ouvrent d'en haut.
+   Sur un ordinateur, la page État est déjà ouverte à côté. */
+.nx .nx-set-problems {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 48px;
+}
+
+.nx-set-problems > svg:first-child {
+  color: var(--warning);
+}
+
+.nx-set-problems > b {
+  flex: 1;
+  text-align: start;
+}
+
+@media (min-width: 900px) {
+  .nx .nx-set-problems {
+    display: none;
+  }
 }

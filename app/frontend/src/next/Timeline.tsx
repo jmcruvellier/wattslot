@@ -70,7 +70,7 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
   const series = useSeries();
   return (
     <div ref={measure} className="nx-curves" style={{ "--before": `${before}px`, "--after": `${after}px` } as CSSProperties}>
-      <Legend lines={lines} series={series} hint={pick.onPick !== undefined} />
+      <Legend lines={lines} series={series} />
       <div ref={text} className="nx-timeline-head">
         <Weather weather={report.weather} dashes={report.when !== "past"} step={step} end={!level} />
       </div>
@@ -89,12 +89,13 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
         stops={HOURS.map((hour) => hour + 0.5)}
         read={(x) => hourReading(report, x, lines, language, t)}
         {...pick}
+        pickHint={t("next.hour_hint")}
       />
     </div>
   );
 }
 
-export function Legend({ lines, series, hint = false, note }: { lines: Line[]; series: Series; hint?: boolean; note?: string | false }) {
+export function Legend({ lines, series, note }: { lines: Line[]; series: Series; note?: string | false }) {
   const { t } = useI18n();
   const planned = lines.some((line) => line.points.some((point) => !point.measured && point.y !== null));
   const measured = lines.some((line) => line.points.some((point) => point.measured && point.y !== null));
@@ -121,7 +122,6 @@ export function Legend({ lines, series, hint = false, note }: { lines: Line[]; s
         </span>
       )}
       {note && <small className="nx-legend-note">{note}</small>}
-      {hint && <small>{t("next.hour_hint")}</small>}
     </div>
   );
 }
@@ -154,7 +154,7 @@ export default function Timeline({
   const without = level && rows.some((row) => row.charge && row.segs.some((item) => item.state === "proposed"));
   return (
     <div ref={measure} className="nx-timeline" style={style}>
-      <Legend lines={lines} series={series} hint={pick.onPick !== undefined} note={without && t("next.charge.curves_without")} />
+      <Legend lines={lines} series={series} note={without && t("next.charge.curves_without")} />
       <div className="nx-timeline-head">
         <Weather weather={report?.weather} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} />
       </div>
@@ -186,6 +186,7 @@ export default function Timeline({
             read={(x) => hourReading(report, x, lines, language, t)}
             overlay
             {...pick}
+        pickHint={t("next.hour_hint")}
           />
         </div>
         <ul className="nx-rows">

@@ -142,7 +142,7 @@ describe("nouveau design", () => {
     await waitFor(() => expect(names()).toEqual(["Four", "Pompe", "Télévision", "Lampe"]));
     const line = (name: string) => screen.getByText(name).closest("li")!;
     expect(line("Télévision")).toHaveTextContent("0,0 kWh");
-    expect(line("Lampe")).toHaveTextContent("pas de mesure");
+    expect(line("Lampe")).toHaveTextContent("sans mesure—");
     await user.selectOptions(screen.getByRole("combobox", { name: "Trier" }), "cost");
     expect(names().slice(0, 2)).toEqual(["Pompe", "Four"]);
     await user.type(screen.getByRole("searchbox"), "tele");
@@ -284,11 +284,46 @@ describe("nouveau design", () => {
     expect(within(chart).getByRole("status")).toHaveTextContent(/20h – 21h.*À venir/);
   });
 
+  it("panneaux d'aujourd'hui : le mesuré d'abord, l'estimation du jour dite comme telle", async () => {
+    const report = dayReport({
+      hours: Array.from({ length: 24 }, (_, hour) => reportHour(hour, { measured: hour < 16 })),
+      measured_until: 16,
+      balance: balance({ import_kwh: 10.1, grid_off_peak_kwh: 8, export_kwh: 0.4, charge_kwh: 3.4, discharge_kwh: 2.9 }),
+      measured: { until: "2026-06-10T14:00:00Z", balance: balance({ hours: 16, import_kwh: 7.3, grid_off_peak_kwh: 6, export_kwh: 0, charge_kwh: 2.2, discharge_kwh: 0.79 }), costs: null },
+    });
+    serve([WASHER, SOLAR, BATTERY], { "api/history/day": report });
+    await open("#/today");
+    const user = userEvent.setup();
+    const fact = (label: string) => screen.getAllByText(label, { selector: ".nx-facts dt" })[0].closest("div")!;
+    const moment = () => within(screen.getByRole("group", { name: "La maison en ce moment" }));
+    await user.click(await moment().findByRole("button", { name: /Réseau/ }));
+    await screen.findByText("Acheté", { selector: ".nx-facts dt" });
+    expect(fact("Acheté")).toHaveTextContent("Acheté7,3 kWhestimé sur la journée : 10,1 kWh");
+    expect(fact("Dont heures creuses")).toHaveTextContent(/6,0 kWhestimé sur la journée : 8,0 kWh/);
+    expect(screen.getByText("Énergies mesurées jusqu'à 16h ; l'estimation porte sur la journée entière.")).toBeInTheDocument();
+    await user.click(moment().getByRole("button", { name: /Batterie/ }));
+    await screen.findByText("Chargé", { selector: ".nx-facts dt" });
+    expect(fact("Chargé")).toHaveTextContent(/2,2 kWhestimé sur la journée : 3,4 kWh/);
+    expect(fact("Déchargé")).toHaveTextContent(/estimé sur la journée : 2,9 kWh/);
+  });
+
+  it("première lecture d'une année : l'écran dit où elle en est", async () => {
+    serve([WASHER], { "api/history/period/year": new Promise(() => {}), "api/history/progress": { done: 102, total: 408 } });
+    await open("#/report/year/2024-01-01"); // une année qu'aucun autre test n'a lue
+    // Quelques secondes de patience d'abord : une lecture ordinaire ne montre rien.
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(await screen.findByText("Première lecture de l'historique : 25 %", {}, { timeout: 6000 })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("value", "102");
+  }, 10_000);
+
   it("Bilan : la production et où elle est allée, sous la maison", async () => {
     const day = (values: Parameters<typeof balance>[0]) => ({ "api/history/day": dayReport({ day: "2026-06-09", when: "past", measured_until: null, balance: balance({ consumption_kwh: 9, cost_eur: 1, ...values }) }) });
     serve([WASHER, SOLAR, BATTERY], day({ production_kwh: 6.162, solar_kwh: 3.912, solar_charge_kwh: 2.2, solar_export_kwh: 0.05 }));
     const { unmount } = await open("#/report/day/2026-06-09");
     expect(await screen.findByText(/^Production solaire :/)).toHaveTextContent("Production solaire : 6,2 kWh, dont 3,9 kWh consommés en direct, 2,2 kWh vers la batterie et 0,1 kWh vers le réseau.");
+    // La répartition est calculée, pas mesurée : dit à la demande.
+    fireEvent.click(screen.getByRole("button", { name: "Aide : Production solaire" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Seule la production est mesurée : sa répartition est calculée d'après les autres compteurs.");
     unmount();
 
     // Sans panneaux, ou sans production : rien à répartir.
@@ -296,6 +331,19 @@ describe("nouveau design", () => {
     await open("#/report/day/2026-06-09");
     await screen.findAllByText(/9,0 kWh/);
     expect(screen.queryByText(/^Production solaire :/)).toBeNull();
+  });
+
+  it("Maintenant : météo puis coût, qui ouvre le bilan, sans second coût plus bas", async () => {
+    serve([WASHER], { "api/history/day": dayReport({ balance: balance({ consumption_kwh: 12, cost_eur: 2.15 }) }) });
+    await open("#/today");
+    const cost = await screen.findByRole("button", { name: /2,15\s€\s*prévus/ });
+    expect([...document.querySelectorAll(".nx-now-band > *")].indexOf(cost)).toBe(1);
+    expect(screen.getAllByText(/2,15/)).toHaveLength(1);
+    // Aucune invitation permanente : le graphique dit son geste aux seuls lecteurs d'écran.
+    expect(screen.queryByText(/^Touchez/)).toBeNull();
+    expect(document.querySelector('.nx-plot[aria-description^="Touchez"]')).not.toBeNull();
+    fireEvent.click(cost);
+    expect(window.location.hash).toBe("#/report/day");
   });
 
   it("Bilan d'un jour passé : mesuré, sans choix à faire", async () => {
@@ -345,7 +393,7 @@ describe("nouveau design", () => {
     expect(within(pane).getByText("Achat pour la batterie")).toBeInTheDocument();
     expect(within(pane).getByText("Envoi au réseau, sous zéro")).toBeInTheDocument();
     expect(pane).toHaveTextContent(/Consommation estimée12,0 kWh/);
-    expect(pane).toHaveTextContent(/Autonomie estimée—/);
+    expect(pane).toHaveTextContent(/Autonomie estimée —/);
     // Le niveau de la batterie, dit une seule fois.
     expect(pane).toHaveTextContent(/Batterie50 % → —de 0h à 24h, prévu/);
     expect(pane).not.toHaveTextContent("€");
@@ -361,7 +409,7 @@ describe("nouveau design", () => {
     await open();
     expect(await screen.findByText("Rien de prévu pour les prochaines heures")).toBeInTheDocument();
     expect(screen.queryByText("Rien d'autre de prévu aujourd'hui.")).toBeNull();
-    expect(document.querySelector(".nx-weather-now")).toHaveTextContent("—Météo non disponible");
+    expect(document.querySelector(".nx-band-fact")).toHaveTextContent("—Météo non disponible");
   });
 
   it("une heure de la journée s'ouvre d'un clic, d'un toucher bref ou au clavier ; glisser ne fait que lire", async () => {
@@ -1108,6 +1156,39 @@ describe("nouveau design", () => {
     serve([WASHER, SOLAR, BATTERY], { "api/diagnostic/problems": [problem("blocking", true)] });
     await open();
     expect(document.querySelector('a[data-section="settings"] b')).toBeNull();
+  });
+
+  describe("anomalies sous Maintenant", () => {
+    const problem = (code: string, severity: string) => ({ code, severity, params: {}, target: null, doc: null });
+    const notices = () => document.querySelectorAll(".nx-now > .nx-day-notice, .nx-now > .nx-day-notices");
+    const badge = () => document.querySelector('a[data-section="settings"] b');
+
+    it("aucune : ni ligne ni pastille", async () => {
+      serve([WASHER, SOLAR, BATTERY], { "api/diagnostic/problems": [], "api/views/today": { ...TODAY, notices: [] } });
+      await open();
+      expect(notices()).toHaveLength(0);
+      expect(badge()).toBeNull();
+    });
+
+    it("mineures : la pastille seule, et elle mène à l'État", async () => {
+      serve([WASHER, SOLAR, BATTERY], { "api/diagnostic/problems": [problem("disk_low", "watch"), problem("no_statistics", "degraded")], "api/views/today": { ...TODAY, notices: [] } });
+      await open();
+      await waitFor(() => expect(badge()).toHaveTextContent("2"));
+      expect(notices()).toHaveLength(0);
+      expect(screen.queryByText("À vérifier")).toBeNull();
+      await userEvent.setup().click(document.querySelector('a[data-section="settings"]')!);
+      await waitFor(() => expect(document.querySelectorAll(".nx-set-page .problem")).toHaveLength(2));
+    });
+
+    it("critique : la cause exacte sous Maintenant, avec l'accès à l'État", async () => {
+      serve([WASHER, SOLAR, BATTERY], { "api/diagnostic/problems": [problem("no_forecast", "blocking"), problem("disk_low", "watch")], "api/views/today": { ...TODAY, notices: [] } });
+      await open();
+      expect(await screen.findByText("Aucune prévision solaire : pas de plan possible.")).toBeInTheDocument();
+      expect(notices()).toHaveLength(1);
+      expect(badge()).toHaveAttribute("data-level", "blocking");
+      await userEvent.setup().click(within(notices()[0] as HTMLElement).getByRole("button", { name: "État" }));
+      expect(window.location.hash).toBe("#/settings/status");
+    });
   });
 
   it("serveur sans réponse : l'écran le dit, sans valeur", async () => {

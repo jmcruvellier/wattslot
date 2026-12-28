@@ -308,7 +308,7 @@ describe("« C'est lancé »", () => {
       </I18nProvider>,
     );
     expect(await screen.findByText("Lave-linge : annulé pour aujourd'hui.")).toBeInTheDocument();
-    expect(document.querySelector(".nx-alert-line")).toBeNull();
+    expect(document.querySelector(".nx-now > .nx-day-notice")).toBeNull();
     const restore = screen.getByRole("button", { name: "Rétablir" });
     await waitFor(() => expect(restore).toBeEnabled());
     fireEvent.click(restore);

@@ -26,7 +26,6 @@ export interface Seg {
   carried: boolean; // suite d'un cycle commencé la veille
   since?: number | null; // départ la veille, en heure d'horloge
   text?: string; // à la place de l'énergie
-  quiet?: boolean; // morceau d'un bloc coupé par un autre : l'énergie est écrite sur le plus long
 }
 
 export type RowState = "running" | "waiting" | "confirmed" | "planned" | "late" | "done" | "missed" | "none";
@@ -130,7 +129,8 @@ function flowSegs(row: TimelineRow, now: number | null): Seg[] {
 }
 
 /** Une décharge au milieu d'une longue charge (ou l'inverse) coupe le bloc qui la contient : les
- * deux se voient, et l'énergie de l'ensemble s'écrit sur le plus long morceau. */
+ * deux se voient. Le serveur coupe déjà le mesuré, chaque morceau avec l'énergie de son compteur ;
+ * reste un plan gardé d'avant : l'énergie y est partagée au prorata du temps, jamais répétée. */
 function apart(segs: Seg[]): Seg[] {
   return segs.flatMap((outer) => {
     const holes = segs
@@ -144,8 +144,8 @@ function apart(segs: Seg[]): Seg[] {
       if (end - from > EPS) pieces.push({ ...outer, start: from, end });
       if (hole && hole.start === end) from = hole.end;
     }
-    const longest = pieces.reduce((best, item) => (item.end - item.start > best.end - best.start ? item : best), pieces[0]);
-    return pieces.map((item) => (item === longest ? item : { ...item, quiet: true }));
+    const length = pieces.reduce((all, item) => all + item.end - item.start, 0);
+    return pieces.map((item) => ({ ...item, kwh: (outer.kwh * (item.end - item.start)) / length }));
   });
 }
 
@@ -155,11 +155,10 @@ function apart(segs: Seg[]): Seg[] {
 export function labelSides(segs: Seg[], width: number, t: T, char = 6.8, now: number | null = null): ("in" | "right" | "left" | null)[] {
   const x = (hour: number) => (Math.max(0, Math.min(24, hour)) / 24) * width;
   let busy = 0; // bord droit de ce qui est déjà écrit
-  const sides: ("in" | "right" | "left" | null)[] = segs.map((item, index) => {
+  return segs.map((item, index) => {
     const [from, to] = [x(item.start), Math.max(x(item.end), x(item.start) + 2)];
     const previous = Math.max(busy, index > 0 ? x(segs[index - 1].end) : 0);
     busy = Math.max(busy, to);
-    if (item.quiet) return null;
     const size = segLabel(item, t).length * char;
     if (to - from >= size + 6) return "in";
     const limit = index + 1 < segs.length ? x(segs[index + 1].start) : width;
@@ -171,15 +170,6 @@ export function labelSides(segs: Seg[], width: number, t: T, char = 6.8, now: nu
     }
     return left ? "left" : null;
   });
-  // Bloc coupé, trop étroit pour son énergie : elle s'écrit à gauche du premier morceau.
-  segs.forEach((item, index) => {
-    if (item.quiet || sides[index] !== null) return;
-    const first = segs.findIndex((other) => other.quiet && other.sign === item.sign && other.kwh === item.kwh && other.state === item.state);
-    if (first < 0 || first > index) return;
-    const free = first > 0 ? x(segs[first - 1].end) : 0;
-    if (x(segs[first].start) - segLabel(item, t).length * char - 12 >= free) sides[first] = "left";
-  });
-  return sides;
 }
 
 /** État d'un cycle du jour (« Sèche-linge #2 » compris), sinon celui de son appareil. */

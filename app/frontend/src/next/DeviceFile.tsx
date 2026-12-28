@@ -4,6 +4,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import Help from "../common/Help";
 import { deleteRequest, postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
@@ -712,7 +713,6 @@ function CyclesTab({ history, end }: { history: DeviceHistory; end: number | nul
                 )}
               </div>
             )}
-            <span className="nx-note">{t("next.cycle_hint")}</span>
           </div>
           <Plot
             label={lengths}
@@ -731,6 +731,7 @@ function CyclesTab({ history, end }: { history: DeviceHistory; end: number | nul
             }))}
             stops={shown.map((_, i) => i + 0.5)}
             picked={cycle.current ? null : shown.indexOf(cycle) + 0.5}
+            pickHint={t("next.cycle_hint")}
             onPick={(x) => {
               held.current = bars.current?.getBoundingClientRect().top ?? null;
               choose(shown[Math.floor(x)]);
@@ -924,7 +925,11 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
             </table>
           </div>
           <div className="nx-months-notes">
-            {partial && <p className="nx-note">{t("next.cost_partial")} </p>}
+            {partial && (
+              <p className="nx-note">
+                <Help label={t("next.tab.cost")} about={t("next.tab.cost")} text={t("next.cost_partial")} />
+              </p>
+            )}
             {cells.some((cell) => cell.sum?.cycles_at_least) && <p className="nx-note">{t("next.cycles_note")} </p>}
             {!which && !priced && <p className="nx-note">{t("next.cost_none")}</p>}
           </div>

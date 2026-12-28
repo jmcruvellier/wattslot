@@ -17,6 +17,13 @@ describe("valeur du moment", () => {
     expect(said("sun", { production_w: 0 }).state).toBe("next.state.sun_off");
   });
 
+  it("quelques watts : production négligeable, sans se contredire", () => {
+    expect(said("sun", { production_w: 2 }).state).toBe("next.state.sun_low");
+    expect(said("sun", { production_w: 20 }).state).toBe("next.state.sun_low");
+    expect(said("sun", { production_w: 21 }).state).toBe("next.state.producing");
+    expect(said("sun", { production_w: 0.3 }).state).toBe("next.state.sun_off"); // écrit « 0 W »
+  });
+
   it("pas de mesure : jamais au repos", () => {
     expect(said("battery", { battery_w: null, soc_percent: 60 })).toEqual({ value: "60 %", state: "next.state.unknown_flow" });
     for (const [which, key] of [["battery", "battery_w"], ["grid", "grid_w"], ["sun", "production_w"]] as const)

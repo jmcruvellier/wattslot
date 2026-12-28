@@ -5,6 +5,7 @@
 
 import { useState, type CSSProperties } from "react";
 
+import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
@@ -14,6 +15,7 @@ import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
 import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
 import { GapKeys } from "./coverage";
+import HistoryWait from "./HistoryWait";
 import { EnergyList } from "./EnergyList";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
@@ -98,6 +100,8 @@ function SolarLine({ balance }: { balance: Balance }) {
     <p className="nx-solar-line">
       {t("next.solar_line.total", { total: energyText(total) })}
       {parts.length > 0 && t("next.solar_line.of_which", { parts: new Intl.ListFormat(language).format(parts.map(([key, value]) => t(`next.solar_line.${key}`, { value: energyText(value ?? null) }))) })}.
+      {/* Seule la production a son compteur : ce qui va à la batterie en est ce qui reste. */}
+      {parts.length > 0 && <>{"\u00a0"}<Help text={t("next.solar_line.how")} about={t("next.solar_production")} /></>}
     </p>
   );
 }
@@ -385,10 +389,10 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
           </span>
         )}
         <GapKeys states={states} open={slots.some((slot) => slot.open !== undefined && slot.total !== null)} />
-        {pick?.onPick && <small>{t("next.hour_hint")}</small>}
       </div>
       <Plot
         label={t("next.energy_chart")}
+        pickHint={t("next.hour_hint")}
         unit="kWh"
         domain={domain}
         ticks={ticks}
@@ -443,14 +447,15 @@ function EnergyTotals({ balance, own, total, autonomy }: { balance: Balance; own
       </p>
       {own && (
         <p className="nx-energy-autonomy">
-          <span>{autonomy}</span>
+          <span>
+            {autonomy}{"\u00a0"}<Help text={t("next.autonomy_help")} about={autonomy} />
+          </span>
           <b>{balance.autonomy_percent === null ? "—" : `${percent(balance.autonomy_percent)} %`}</b>
           {balance.autonomy_percent !== null && (
             <i>
               <u style={{ width: `${balance.autonomy_percent}%` }} />
             </i>
           )}
-          <small>{t("next.autonomy_help")}</small>
         </p>
       )}
     </div>
@@ -487,7 +492,7 @@ function ConsumptionPane({ report }: { report: DayReport }) {
   const known = hours.some((item) => item.consumption_kwh !== null || item.import_kwh !== null);
   const suffix = only ? "_measured" : when === "past" ? "" : when === "today" ? "_estimated" : "_planned";
   const note = [
-    when === "past" ? balance.hours_missing === 0 && t("next.all_measured") : when === "future" ? t("next.all_planned") : only ? t("next.basis.only") : t("next.measured_until", { time }),
+    when === "past" ? balance.hours_missing === 0 && t("next.all_measured") : when === "future" ? t("next.all_planned") : only ? `${t("next.measured")} ${t("next.until", { time })}.` : t("next.measured_until", { time }),
     balance.hours_missing > 0 && t("next.hours_missing", { count: balance.hours_missing }),
   ];
   return (
@@ -536,7 +541,7 @@ function ConsumptionPane({ report }: { report: DayReport }) {
             : []
         }
       />
-      <p className="nx-note">{note.filter(Boolean).join(" ")}</p>
+      {note.some(Boolean) && <p className="nx-note">{note.filter(Boolean).join(" ")}</p>}
     </div>
   );
 }
@@ -690,10 +695,11 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
         <dl className="nx-trust">
           {view.forecast_quality && (
             <div>
-              <dt>{t("next.confidence")}</dt>
+              <dt>
+                {t("next.confidence")}{"\u00a0"}<Help text={t("next.confidence_help")} about={t("next.confidence")} />
+              </dt>
               <dd>
                 <QualityBadge quality={view.forecast_quality} confidence />
-                <small>{t("next.confidence_help")}</small>
               </dd>
             </div>
           )}
@@ -702,7 +708,6 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
       </section>
       <section>
       <h3>{t("next.forecast_numbers")}</h3>
-      <p className="nx-note">{t(report.when === "future" ? "next.forecast_future" : "next.forecast_compare")}</p>
       {report.when !== "future" && compared.length > 0 ? (
         <table className="nx-table">
           <thead>
@@ -807,7 +812,7 @@ function useDayFootnote(report: DayReport | undefined, now: number | null): stri
   const before = useApi<DayReport>(report?.when === "today" ? `api/history/day/${shiftDay(today, -1)}?lang=${language}` : null, 0);
   if (!report) return "";
   if (report.when === "future") return t("next.all_planned");
-  if (report.basis) return t((report.balance.subscription_eur ?? 0) > 0 ? "next.basis.only_subscription" : "next.basis.only");
+  if (report.basis) return (report.balance.subscription_eur ?? 0) > 0 ? t("next.basis.only_subscription") : "";
   if (report.when === "past") return report.balance.hours_missing === 0 ? t("next.all_measured") : "";
   const parts: string[] = [];
   const [cost, former] = [report.balance.cost_eur, before.data?.balance.cost_eur ?? null];
@@ -815,7 +820,8 @@ function useDayFootnote(report: DayReport | undefined, now: number | null): stri
     const gap = cost - former;
     parts.push(t(gap <= 0 ? "next.less_than_yesterday" : "next.more_than_yesterday", { amount: money(Math.abs(gap), { digits: 2 }) }));
   }
-  const until = report.measured_until ?? now;
+  // Dit au-dessus du coût dès qu'une heure est mesurée (``DayCostHead``).
+  const until = report.measured ? null : (report.measured_until ?? now);
   if (until !== null) parts.push(t("next.measured_until", { time: wholeHour(Math.floor(until), language) }));
   return parts.join(" ");
 }
@@ -828,7 +834,7 @@ function DayTabContent({ tab, whole, report, view, footnote }: { tab: DayTab; wh
   if (tab === "cost") return <CostPane balance={report.balance} solar={report.solar} battery={report.battery} footnote={footnote} day={report} head={<DayCostHead report={whole} measured={report.basis === "measured"} />} />;
   if (tab === "consumption") return <ConsumptionPane report={report} />;
   if (tab === "devices") {
-    return <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={(report.measured ?? report).balance.consumption_kwh} note={t(report.when === "today" ? "next.devices_so_far" : report.when === "future" ? "next.devices_planned" : "next.devices_cost")} />;
+    return <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={(report.measured ?? report).balance.consumption_kwh} note={report.when === "today" ? t("next.devices_so_far") : report.when === "future" ? t("next.devices_planned") : undefined} />;
   }
   // Une prévision porte sur le jour entier : elle ne se compare pas à une partie du jour.
   return <ForecastPane report={whole} view={view} />;
@@ -1037,7 +1043,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
           {report ? (
             <CostPane balance={report.balance} solar={report.solar} battery={report.battery} footnote={footnote()} coverage={coverage} />
           ) : (
-            <Message title={t(read.loading ? "next.loading" : "next.unavailable")} />
+            <HistoryWait period={period} start={shown} loading={read.loading} />
           )}
           <PhoneMore onOpen={() => setPhone(true)} />
         </div>

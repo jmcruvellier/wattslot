@@ -35,6 +35,7 @@ export interface PlotProps {
   gutters?: [number, number]; // place des graduations de chaque côté, donnée par la frise
   overlay?: boolean; // l'heure courante est dessinée par la frise
   onPick?: (x: number) => void; // clic ou toucher bref : le détail de la tranche
+  pickHint?: string; // ce que ce clic ouvre, dit aux lecteurs d'écran
   picked?: number | null; // tranche dont le détail est ouvert
   read: (x: number) => Reading | null;
   stops: number[]; // positions lues au doigt et au clavier
@@ -93,6 +94,7 @@ export default function Plot({
   gutters,
   overlay = false,
   onPick,
+  pickHint,
   picked = null,
   read,
   stops,
@@ -213,6 +215,7 @@ export default function Plot({
       className="nx-plot"
       role="group"
       aria-label={label}
+      aria-description={onPick && pickHint}
       tabIndex={0}
       data-pick={onPick ? "" : undefined}
       onPointerDown={press}

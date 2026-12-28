@@ -18,6 +18,7 @@ import type { CardLine } from "../plan/types";
 import { stillDrawing, useStarts, waitingFor, withdrawStart } from "../plan/declared";
 import RequestsSection from "../start/RequestsSection";
 import { shiftDay, useApi, useDay, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
+import HistoryWait from "./HistoryWait";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
 import { readingNote, useNow, watts as wattsOf, type LiveNow } from "./instant";
@@ -48,8 +49,6 @@ export default function PanelView({ panel }: { panel: Panel }) {
       return <EnergyFile key={panel.which} which={panel.which} />;
     case "run":
       return <RunPanel />;
-    case "alerts":
-      return <AlertsPanel />;
     case "start":
       return <StartPanel key={`${panel.cycle}-${panel.day}`} cycle={panel.cycle} day={panel.day} />;
     case "hour":
@@ -155,29 +154,6 @@ function ChargePanel({ day }: { day: string }) {
       ) : (
         <Message title={t(report.loading || view.loading ? "next.loading" : "next.charge.nothing")} />
       )}
-    </div>
-  );
-}
-
-function AlertsPanel() {
-  const { t } = useI18n();
-  const { alerts } = useShell();
-  const { go } = usePanel();
-  return (
-    <div className="nx-alerts">
-      <header className="nx-pane-head">
-        <h2>{t("next.alert.title")}</h2>
-      </header>
-      {alerts.length === 0 && <Message title={t("next.alert.none")} />}
-      <ul className="nx-list">
-        {alerts.map(({ id, tone, text, route }) => (
-          <li key={id} className="nx-alert-item" data-tone={tone}>
-            <Glyph name={tone === "warning" ? "alert" : "info"} size={22} />
-            <span>{text}</span>
-            {route && <Btn onClick={() => go(route)}>{t("next.alert.see")}</Btn>}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -379,6 +355,13 @@ export function EnergyToday({ which }: { which: Which }) {
   };
   const { balance } = data;
   const totals = dayTotals(data);
+  // Les heures closes seules, et à côté le jour entier, dit estimé : comme le bilan du jour.
+  const closed = data.measured?.balance;
+  const both = (label: string, pick: (from: PeriodReport["balance"]) => number | null | undefined, text: (value: number | null) => string = energy) => {
+    const whole = text(pick(balance) ?? null);
+    return closed ? { label, value: text(pick(closed) ?? null), help: whole === "—" ? undefined : t("next.day_estimate", { value: whole }) } : { label, value: whole };
+  };
+  const share = (value: number | null) => (value === null ? "—" : `${percent(value)} %`);
   // L'écart porte sur les deux chiffres écrits ici : la première prévision et le bilan du jour.
   const gap = (key: CardLine["key"]) => {
     const [first, value] = [card(key)?.estimated_kwh ?? null, totals[key]];
@@ -398,21 +381,21 @@ export function EnergyToday({ which }: { which: Which }) {
         { label: t("next.produced_so_far"), value: energy(measured((hour) => hour.production_kwh)) },
         { label: t("next.expected_today"), value: energy(balance.production_kwh), help: gap("production") },
         { label: t("next.first_forecast"), value: energy(card("production")?.estimated_kwh) },
-        { label: t("next.self_consumed"), value: balance.self_consumption_percent === null ? "—" : `${percent(balance.self_consumption_percent)} %` },
-        { label: t("next.sent"), value: energy(balance.export_kwh) },
+        both(t("next.self_consumed"), (from) => from.self_consumption_percent, share),
+        both(t("next.sent"), (from) => from.export_kwh),
       ],
       home: [
         { label: t("next.right_now"), value: watts(now?.consumption_w), help: span },
         { label: t("next.consumed_so_far"), value: energy(measured((hour) => hour.consumption_kwh)) },
         { label: t("next.expected_today"), value: energy(balance.consumption_kwh), help: gap("consumption") },
         { label: t("next.first_forecast"), value: energy(card("consumption")?.estimated_kwh) },
-        { label: t("next.autonomy"), value: balance.autonomy_percent === null ? "—" : `${percent(balance.autonomy_percent)} %` },
+        both(t("next.autonomy"), (from) => from.autonomy_percent, share),
       ],
       battery: [
         { label: t("next.right_now"), value: level === null ? "—" : `${percent(level)} %`, help: now?.battery_w ? t(now.battery_w > 0 ? "next.state.charging" : "next.state.discharging", { power: wattsOf(now.battery_w, reading) }) : span },
         { label: t("next.soc_end"), value: `${percent(totals.soc)} %` },
-        { label: t("next.line.charge"), value: energy(balance.charge_kwh) },
-        { label: t("next.line.discharge"), value: energy(balance.discharge_kwh) },
+        both(t("next.line.charge"), (from) => from.charge_kwh),
+        both(t("next.line.discharge"), (from) => from.discharge_kwh),
         ...(view?.departure
           ? [
               {
@@ -428,9 +411,9 @@ export function EnergyToday({ which }: { which: Which }) {
       ],
       grid: [
         { label: t("next.right_now"), value: watts(now?.grid_w), help: now?.grid_w ? [t(now.grid_w > 0 ? "next.state.buying" : "next.state.selling"), now.instant && span].filter(Boolean).join(", ") : span },
-        { label: t("next.bought"), value: energy(balance.import_kwh) },
-        { label: t("next.of_which_off_peak"), value: energy(balance.grid_off_peak_kwh) },
-        ...(data.solar ? [{ label: t("next.sent"), value: energy(balance.export_kwh) }] : []),
+        both(t("next.bought"), (from) => from.import_kwh),
+        both(t("next.of_which_off_peak"), (from) => from.grid_off_peak_kwh),
+        ...(data.solar ? [both(t("next.sent"), (from) => from.export_kwh)] : []),
         { label: t("next.first_forecast"), value: energy(card("grid_import")?.estimated_kwh) },
       ],
     }[which];
@@ -484,6 +467,11 @@ export function EnergyToday({ which }: { which: Which }) {
         <Message title={t("next.no_measure_day")} />
       )}
       <WithNow>{(now) => <Facts items={factsOf(now)} />}</WithNow>
+      {closed && (
+        <p className="nx-note">
+          {data.measured_until === 0 ? t("next.all_planned") : data.measured_until === 24 ? t("next.all_measured") : t("next.day_basis", { time: wholeHour(data.measured_until ?? 0, language) })}
+        </p>
+      )}
       {which === "battery" && <WithNow>{(now) => (now?.batteries?.length ?? 0) > 1 && <BatteryList batteries={now?.batteries ?? []} />}</WithNow>}
       {which === "battery" && view && <BatteryPhases view={view} report={data} />}
       {which === "grid" && view && <PhasesCard view={view} />}
@@ -566,7 +554,7 @@ export function EnergyMonth({ which }: { which: Which }) {
           <CoverageNote report={data} />
         </>
       ) : (
-        <Message title={t(loading ? "next.loading" : "next.unavailable")} />
+        <HistoryWait period="month" start={start} loading={loading} />
       )}
     </div>
   );

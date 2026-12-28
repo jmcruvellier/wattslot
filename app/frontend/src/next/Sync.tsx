@@ -66,9 +66,9 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
     setRunning(null);
   };
 
-  const { data, unreachable } = freshness;
+  const { data, unreachable, stale } = freshness;
   const state = freshnessKey(freshness);
-  const late = unreachable || (data !== undefined && state !== "next.sync.fresh");
+  const late = unreachable || stale || (data !== undefined && state !== "next.sync.fresh");
   const at = (value: string | null | undefined) => (value ? time(value, language) : "—");
   const rows: { key: string; value: string; late?: boolean }[] = [
     { key: "instant", value: data?.instant.at ? agoText(data.moment, data.instant.at, language, t) : "—", late: data?.instant.late },
@@ -94,6 +94,7 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
       </Plain>
       {open && (
         <div className="nx-sync-menu">
+          {stale && !unreachable && <p className="nx-note">{t("today.stale")}</p>}
           <dl>
             {rows.map((row) => (
               <div key={row.key} data-late={row.late && !unreachable ? "" : undefined}>

@@ -18,10 +18,11 @@ Three things are always at hand:
 
 ![Now, on a computer](images/en/now-desktop-light.png)
 
-- **The weather** at the last reading, if a weather entity is chosen.
+- **The weather** at the last reading, if a weather entity is chosen, and beside it **the cost** expected today: tap it for its detail.
 - **Coming up**: what remains today and in the night that follows, up to the appliances to start and a full charge of the battery to decide on. Pick one to see its time and why this time. **It's started** tells the app you did it (see [When you say it's started](#when-you-say-its-started)); **Another time** shows the other possible starts, lets you pick an hour or cancel for today; **Remind me** sends a notification at the right time.
 - **The home right now**: sun, home, battery and grid, read again every 10 seconds. The line under the house gives the age of the last reading. **≈** marks an average: without a power sensor, WattSlot works the power out of the energy meter, over up to 15 minutes. To see the power itself, declare it for the grid and the battery in Home Assistant's Energy dashboard. Tap one for its detail.
-- **Running now**: what is running or waiting for its end to be confirmed, and the cost expected today. A line below it appears only when something needs checking.
+- **Running now**: what is running or waiting for its end to be confirmed.
+- **What affects the plan**: a line under the house, only when there is something to say. It gives the cause: a warning of the calculation, a measurement set aside, a problem that stops the plan. The other problems of the app are counted on **Settings** in the menu and listed in **Settings › Status**.
 - **The day as it unfolds**: the weather, the curves of the day (solid: measured; dashed: forecast; the grey bands are the off-peak hours) and one line per appliance. Each curve is solid up to the last reading of its sensors, even in the middle of an hour; totals and costs count full hours only. Tap an hour or an appliance for its detail.
 
 ![Now, on a phone](images/en/now-phone-dark.png)
@@ -53,6 +54,8 @@ The days ahead: the weather, the sun expected, the appliances to start and the h
 ![Week](images/en/week-desktop-light.png)
 
 ## Reading the charts
+
+An **ⓘ** beside a title opens a short explanation: tap it, or point at it.
 
 Tap the name of a curve or of a colour, above a chart, to hide it; tap again to bring it back. The scale of the chart does not move, and the figures under your finger leave out what is hidden. Tap an hour to open its detail: for the hour in progress, what is measured so far stands beside the forecast for the whole hour. *Measured* and *Forecast* are not curves of their own: they explain the lines, and stay.
 

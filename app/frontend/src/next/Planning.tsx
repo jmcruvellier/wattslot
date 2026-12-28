@@ -11,6 +11,8 @@ import { capitalized, skyIcon, skyLabel, temperature, temperatureRange } from ".
 import type { DayView, Notice, WeekDay } from "../plan/types";
 import plain from "./assets/house-plain.webp";
 import solar from "./assets/house-solar.webp";
+import { toLookAt } from "../nav/status";
+import { planAlerts, planProblems } from "./alerts";
 import { shiftDay, useApi, useDay, useNowMinute, useWeekView, type DayReport } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
@@ -79,6 +81,7 @@ export function NowScreen() {
           <Head tab="now" day={today} />
           <div className="nx-now-band">
             <InstantWeather report={report.data} />
+            <DayCost cost={report.data?.balance.cost_eur ?? null} />
             {view ? (
               <UpNext view={view} tomorrow={tomorrow.data} rows={rows} />
             ) : (
@@ -89,15 +92,14 @@ export function NowScreen() {
             )}
           </div>
           <Moment view={view} loading={shell.viewLoading} />
-          <Later rows={rows} cost={report.data?.balance.cost_eur ?? null} />
-          <AlertLine />
+          <Later rows={rows} />
+          <NowNotices view={view} />
         </div>
       }
       right={
         <div className="nx-thread">
           <header className="nx-pane-head">
             <h2>{t("next.thread")}</h2>
-            <span>{t("next.thread_help")}</span>
           </header>
           {report.data || (view && !report.loading) ? (
             <Timeline report={report.data} view={view} rows={[...rows, ...charge]} now={minute / 60} />
@@ -116,13 +118,25 @@ function InstantWeather({ report }: { report: DayReport | undefined }) {
   // Le dernier relevé seulement, avec son heure : une prévision ne le remplace pas.
   const icon = now ? skyIcon(now.condition, now.night) : "cloud";
   return (
-    <div className="nx-weather-now" data-missing={now ? undefined : ""}>
-      <Glyph name={icon === "today" ? "sun" : icon} size={40} />
-      <div>
-        <b>{now ? [capitalized(skyLabel(t, now.condition, now.night)), temperature(now.temperature, report?.weather?.temperature_unit ?? "°C")].filter(Boolean).join(" · ") : "—"}</b>
-        <small>{now ? t("next.weather_at", { time: time(now.at, language) }) : t(report ? "next.no_weather" : "next.loading")}</small>
-      </div>
+    <div className="nx-band-fact" data-missing={now ? undefined : ""}>
+      <Glyph name={icon === "today" ? "sun" : icon} size={60} />
+      <b>{now ? [capitalized(skyLabel(t, now.condition, now.night)), temperature(now.temperature, report?.weather?.temperature_unit ?? "°C")].filter(Boolean).join(" · ") : "—"}</b>
+      <small>{now ? t("next.weather_at", { time: time(now.at, language) }) : t(report ? "next.no_weather" : "next.loading")}</small>
     </div>
+  );
+}
+
+/** Le coût du jour, jumeau de la météo, à côté d'elle : il ouvre le bilan. */
+function DayCost({ cost }: { cost: number | null }) {
+  const { t } = useI18n();
+  const { money } = useCurrency();
+  const { go } = usePanel();
+  return (
+    <Plain className="nx-band-fact" data-missing={cost === null ? "" : undefined} onClick={() => go({ view: "report", period: "day", start: null })}>
+      <Glyph name="coins" size={60} />
+      <b>{cost === null ? "—" : money(cost, { digits: 2 })}</b>
+      <small>{t("next.cost_planned")}</small>
+    </Plain>
   );
 }
 
@@ -216,9 +230,8 @@ function Moment({ view, loading: reading }: { view: DayView | undefined; loading
 const LATER = 3;
 
 /** Ce qui tourne en ce moment, et le coût du jour ; ce qui vient ensuite est dans « À venir ». */
-function Later({ rows, cost }: { rows: DayRow[]; cost: number | null }) {
+function Later({ rows }: { rows: DayRow[] }) {
   const { language, t } = useI18n();
-  const { money } = useCurrency();
   const { go } = usePanel();
   const minute = useNowMinute();
   const { now } = useNow();
@@ -226,10 +239,11 @@ function Later({ rows, cost }: { rows: DayRow[]; cost: number | null }) {
     .filter((row) => row.type !== "battery" && row.key !== null)
     .filter((row) => row.state === "running" || row.state === "waiting")
     .sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+  // Sans rien à lancer ni en cours, le haut de l'écran l'a déjà dit.
+  if (waiting.length === 0) return null;
   return (
-    <div className="nx-later" data-empty={waiting.length === 0}>
-      {/* Sans rien à lancer ni en cours, le haut de l'écran l'a déjà dit. */}
-      {waiting.length > 0 && <h2>{t("next.later")}</h2>}
+    <div className="nx-later">
+      <h2>{t("next.later")}</h2>
       <div className="nx-later-row">
         {waiting.slice(0, LATER).map((row) => {
           const running = row.state === "running";
@@ -258,33 +272,17 @@ function Later({ rows, cost }: { rows: DayRow[]; cost: number | null }) {
             {t("next.more", { count: waiting.length - LATER })}
           </Plain>
         )}
-        <Plain className="nx-later-cost" onClick={() => go({ view: "report", period: "day", start: null })}>
-          <Glyph name="coins" size={30} />
-          <span>
-            <b>{cost === null ? "—" : money(cost, { digits: 2 })}</b>
-            <small>{t("next.cost_planned")}</small>
-          </span>
-        </Plain>
       </div>
     </div>
   );
 }
 
-function AlertLine() {
-  const { t } = useI18n();
-  const { alerts } = useShell();
-  const { open, go } = usePanel();
-  if (alerts.length === 0) return null;
-  const [first, ...others] = alerts;
-  const alone = others.length === 0 && first.route ? first.route : null;
-  return (
-    <Plain className="nx-alert-line" data-tone={first.tone} onClick={() => (alone ? go(alone) : open({ kind: "alerts" }))}>
-      <Glyph name={first.tone === "warning" ? "alert" : "info"} size={22} />
-      <span>{first.text}</span>
-      {others.length > 0 && <b>{t("next.alert.others", { count: others.length })}</b>}
-      <Glyph name="chevron-right" size={18} />
-    </Plain>
-  );
+/** Ce qui touche le plan du jour ; une tâche reportée n'est pas un problème : elle se lit dans Journée. */
+function NowNotices({ view }: { view: DayView | undefined }) {
+  const { language, t } = useI18n();
+  const { status } = useShell();
+  const plan = planAlerts(view, language, t).filter((notice) => !notice.info || notice.code === "provisional");
+  return <DayNotices notices={[...planProblems(toLookAt(status), language, t), ...plan]} />;
 }
 
 // ------------------------------------------------------------------- Journée
@@ -347,7 +345,7 @@ function PastCycles({ report }: { report: DayReport }) {
 }
 
 function DayIntro({ day, report, view }: { day: string; report: DayReport; view: DayView | undefined }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const { open } = usePanel();
   return (
     <div className="nx-day-intro">
@@ -360,7 +358,7 @@ function DayIntro({ day, report, view }: { day: string; report: DayReport; view:
           </Plain>
         )}
       </div>
-      {view && <DayNotices notices={view.notices} />}
+      {view && <DayNotices notices={planAlerts(view, language, t)} />}
     </div>
   );
 }
@@ -685,7 +683,7 @@ function WeekDetail({ day }: { day: string }) {
         <WeatherStrip report={report.data} />
         <SunText view={shown} />
       </div>
-      {shown && <DayNotices notices={shown.notices} />}
+      {shown && <DayNotices notices={planAlerts(shown, language, t)} />}
       {empty && <Message title={t("next.no_plan")} />}
       {report.loading && <Message title={t("next.loading")} />}
       {report.data && !empty && <Timeline report={report.data} view={shown} rows={[...rows, ...charge]} now={now} cost={cost} />}

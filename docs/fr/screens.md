@@ -18,10 +18,11 @@ Trois choses sont toujours à portée :
 
 ![Maintenant, sur un ordinateur](../images/fr/now-desktop-light.png)
 
-- **Le temps** au dernier relevé, si une entité météo est choisie.
+- **Le temps** au dernier relevé, si une entité météo est choisie, et à côté **le coût** prévu aujourd'hui : touchez-le pour son détail.
 - **À venir** : ce qui reste aujourd'hui et dans la nuit qui suit, dont les appareils à lancer et la charge complète de la batterie à décider. Choisissez-en un pour voir son heure et la raison de cette heure. **C'est lancé** indique que vous l'avez fait (voir [Quand vous dites « C'est lancé »](#quand-vous-dites--cest-lancé-)) ; **Autre heure** montre les autres départs possibles, laisse choisir une heure ou annuler pour aujourd'hui ; **Me le rappeler** envoie une notification au bon moment.
 - **La maison en ce moment** : soleil, maison, batterie et réseau, relus toutes les 10 secondes. La ligne sous la maison donne l'âge du dernier relevé. **≈** signale une moyenne : sans capteur de puissance, WattSlot déduit la puissance du compteur d'énergie, sur 15 minutes au plus. Pour voir la puissance elle-même, déclarez-la pour le réseau et la batterie dans le tableau Énergie de Home Assistant. Touchez l'un d'eux pour son détail.
-- **En cours** : ce qui tourne ou attend la confirmation de sa fin, et le coût prévu aujourd'hui. Une ligne n'apparaît dessous que si quelque chose est à vérifier.
+- **En cours** : ce qui tourne ou attend la confirmation de sa fin.
+- **Ce qui touche le plan** : une ligne sous la maison, seulement quand il y a quelque chose à dire. Elle donne la cause : un avertissement du calcul, une mesure écartée, un problème qui arrête le plan. Les autres problèmes de l'application sont comptés sur **Réglages**, dans le menu, et détaillés dans **Réglages › État**.
 - **Le fil de la journée** : le temps, les courbes du jour (trait plein : mesuré ; pointillé : prévu ; les bandes grises sont les heures creuses) et une ligne par appareil. Chaque courbe est en trait plein jusqu'au dernier relevé de ses capteurs, même au milieu d'une heure ; les totaux et les coûts ne comptent que les heures pleines. Touchez une heure ou un appareil pour son détail.
 
 ![Maintenant, sur un téléphone](../images/fr/now-phone-dark.png)
@@ -53,6 +54,8 @@ Les jours à venir : le temps, le soleil attendu, les appareils à lancer et le 
 ![Semaine](../images/fr/week-desktop-light.png)
 
 ## Lire les graphiques
+
+Un **ⓘ** à côté d'un titre ouvre une courte explication : touchez-le, ou survolez-le.
 
 Touchez le nom d'une courbe ou d'une couleur, au-dessus d'un graphique, pour la masquer ; touchez-le de nouveau pour la remettre. L'échelle du graphique ne bouge pas, et les chiffres sous votre doigt laissent de côté ce qui est masqué. Touchez une heure pour ouvrir son détail : pour l'heure en cours, ce qui est déjà mesuré est à côté de la prévision pour l'heure entière. *Mesuré* et *Prévu* ne sont pas des courbes à part : ils expliquent les traits, et restent.
 
