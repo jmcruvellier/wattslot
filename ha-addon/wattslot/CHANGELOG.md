@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0
+
+- Cycle lancé en avance : plus « prévu » à son ancienne heure (#503)
+- Frise : la minute entamée, comme « lancé à » (#504)
+- Serveur: Bump the python group in /app/backend with 5 updates (#505)
+- Interface: Bump the npm group in /app/frontend with 5 updates (#506)
+- Interface: Bump es-toolkit from 1.52.0 to 1.54.0 in /app/frontend (#507)
+- Nouveau design « Synthèse », au choix dans Réglages › Affichage (#508)
+- Nouveau design, lot 6 : cycles enchaînés, précision constatée et finitions (#509)
+- Nouveau design, lot 7 : harmonisation, parité avec la 1.0.4, volet Assistant et stabilisation (#510)
+- Nouveau design, lot 8 : cycles conservés, Assistant fiable sur les chiffres, retouches graphiques (#511)
+- Refonte, lot 9 : historique des appareils et limite entre mesuré et prévu (#514)
+
 ## 1.0.4
 
 | 🎄 ❄️ 🎁 ⛄ 🎄 ❄️ 🎁 ⛄ 🎄 ❄️ 🎁 ⛄ 🎄 |

@@ -6,7 +6,9 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
 // Dépôt public (phase 7) : seul endroit où il est nommé.
-export const RELEASES_URL = "https://api.github.com/repos/jmcruvellier/wattslot/releases/latest";
+const REPOSITORY = "jmcruvellier/wattslot";
+export const RELEASES_URL = `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
+export const releaseNotesUrl = (version: string) => `https://github.com/${REPOSITORY}/releases/tag/v${version}`;
 export const UPDATE_CHECK_MS = 60 * 60 * 1000;
 // Relecture du résultat gardé (par exemple celui d'un autre onglet) ; GitHub n'est appelé que si
 // la dernière vérification a plus d'une heure.

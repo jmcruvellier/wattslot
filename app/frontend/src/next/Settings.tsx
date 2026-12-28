@@ -3,7 +3,7 @@
 
 import { lazy, Suspense, useEffect, useState } from "react";
 
-import { HomeAssistantStatus, UpdateBanner, UpdateNotice, type Health } from "../App";
+import { HomeAssistantStatus, UpdateBanner, UpdateNotice, type Health } from "../nav/about";
 import { checkTitle, useMcpCheck } from "../assistant/mcp";
 import Glossary from "../common/Glossary";
 import { useCurrency } from "../i18n/currency";
@@ -34,6 +34,7 @@ const DiagnosticScreen = lazy(() => import("../diagnostic/DiagnosticScreen"));
 const ExchangeSection = lazy(() => import("../home/ExchangeSection"));
 const HomeGraph = lazy(() => import("../home/HomeGraph"));
 const LibraryScreen = lazy(() => import("../library/LibraryScreen"));
+const NewsList = lazy(() => import("../news/NewsList"));
 const SettingsScreen = lazy(() => import("../settings/SettingsScreen"));
 const TemplateSection = lazy(() => import("../home/TemplateSection"));
 
@@ -46,8 +47,8 @@ const FAMILIES: { key: string; pages: SettingsPage[] }[] = [
   { key: "system", pages: ["status", "data", "calculation", "connection", "backup"] },
   { key: "other", pages: ["tools", "help"] },
 ];
-// Pages ouvertes depuis « Votre maison », sans ligne à elles dans la liste.
-const PARENT: Partial<Record<SettingsPage, SettingsPage>> = { solar: "home", battery: "home" };
+// Pages ouvertes depuis « Votre maison » ou « Aide et soutien », sans ligne à elles dans la liste.
+const PARENT: Partial<Record<SettingsPage, SettingsPage>> = { solar: "home", battery: "home", news: "help" };
 const ICONS: Record<SettingsPage, GlyphName> = {
   tariff: "coins",
   objective: "target",
@@ -67,6 +68,7 @@ const ICONS: Record<SettingsPage, GlyphName> = {
   backup: "save",
   tools: "wrench",
   help: "info",
+  news: "history",
 };
 
 const KINDS = ["recommendation", "week", "device_now", "plan_gap", "battery_full", "forecast_drop", "full_charge", "resources"] as const;
@@ -140,6 +142,7 @@ export function SettingsScreenNext({ page, health, returned }: { page: SettingsP
   const [query, setQuery] = useState("");
   const shown: SettingsPage = page ?? "tariff";
   const current = PARENT[shown] ?? shown;
+  const titled = shown === "news" ? shown : current; // sa page à elle, pas une partie de la maison
   const { status } = useShell();
   const worst = status && status.problems.length > 0 ? (status.level === "ok" ? "watch" : status.level) : undefined;
   const wanted = plainText(query.trim());
@@ -176,12 +179,12 @@ export function SettingsScreenNext({ page, health, returned }: { page: SettingsP
         </div>
       }
       right={
-          <div className="nx-set-page" data-page={current} key={current}>
+          <div className="nx-set-page" data-page={titled} key={titled}>
             <header className="nx-set-head">
-              <Glyph name={ICONS[current]} size={28} />
+              <Glyph name={ICONS[titled]} size={28} />
               <div>
-                <h2>{t(`next.set.pages.${current}`)}</h2>
-                <small>{t(`next.set.intro.${current}`)}</small>
+                <h2>{t(`next.set.pages.${titled}`)}</h2>
+                <small>{t(`next.set.intro.${titled}`)}</small>
               </div>
             </header>
             <Suspense fallback={<Message title={t("next.loading")} />}>
@@ -234,20 +237,53 @@ function Page({ page, health, returned }: { page: SettingsPage; health: Health |
     case "tools":
       return <ToolsPage />;
     case "help":
-      return (
-        <div className="nx-former">
-          <BetaCards />
-          <Glossary />
-        </div>
-      );
+      return <HelpPage health={health} />;
+    case "news":
+      return <NewsPage health={health} />;
   }
 }
 
-function LinkRow({ kind, name, help, onClick }: { kind?: string | null; name: string; help?: string; onClick: () => void }) {
+function HelpPage({ health }: { health: Health | undefined }) {
+  const { t } = useI18n();
+  const { go } = usePanel();
+  return (
+    <>
+      <ul className="nx-list nx-list-wide">
+        <LinkRow
+          icon={ICONS.news}
+          name={t("next.set.pages.news")}
+          help={health ? t("health.version", { version: health.version }) : undefined}
+          onClick={() => go({ view: "settings", page: "news" })}
+        />
+      </ul>
+      <div className="nx-former">
+        <BetaCards />
+        <Glossary />
+      </div>
+    </>
+  );
+}
+
+function NewsPage({ health }: { health: Health | undefined }) {
+  const { t } = useI18n();
+  const { go } = usePanel();
+  return (
+    <>
+      <Plain className="nx-back nx-news-back" onClick={() => go({ view: "settings", page: "help" })}>
+        <Glyph name="chevron-left" size={18} />
+        {t("next.set.pages.help")}
+      </Plain>
+      <NewsList version={health?.version ?? null} />
+    </>
+  );
+}
+
+function LinkRow({ kind, icon, name, help, onClick }: { kind?: string | null; icon?: GlyphName; name: string; help?: string; onClick: () => void }) {
   return (
     <li>
       <Plain onClick={onClick}>
         {kind !== undefined && <DeviceGlyph kind={kind} size={26} />}
+        {icon && <Glyph name={icon} size={26} />}
         <span>
           <b>{name}</b>
           {help && <small>{help}</small>}

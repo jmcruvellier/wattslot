@@ -5,12 +5,13 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 
 import "./next.css";
 
-import type { Health } from "../App";
+import type { Health } from "../nav/about";
 import { returnedFromHomeAssistant } from "../connection/address";
 import { reveal } from "../common/reveal";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Configuration } from "../home/configuration";
 import type { HomeModel } from "../home/types";
+import News from "../news/News";
 import { problemsText, toLookAt, useStatus } from "../nav/status";
 import { UpdateContext, useUpdate } from "../nav/updates";
 import { useLastRun } from "../plan/PlanActions";
@@ -237,6 +238,7 @@ export default function NextApp() {
                   <AssistantPanel />
                 </Suspense>
               )}
+              {health && <News health={health} onAll={() => navigate("#/settings/news")} />}
               {dialog}
             </div>
             </FocusContext.Provider>

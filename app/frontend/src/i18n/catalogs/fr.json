@@ -68,7 +68,8 @@
     "display": "Langue et affichage",
     "calculation": "Calcul et données",
     "voice": "Assistant vocal",
-    "status_setup": "Mise en route"
+    "status_setup": "Mise en route",
+    "news": "Nouveautés"
   },
   "setup": {
     "loading": "Lecture de la mise en route…",
@@ -853,11 +854,11 @@
       "region_title": "Langue et devise",
       "charts_title": "Graphiques",
       "language_help": "Celle de l'interface, sur cet appareil",
-      "design": "Design",
-      "design_help": "Gardé sur cet appareil. Vos réglages et vos données ne changent pas.",
+      "design": "Interface",
+      "design_help": "Gardé sur cet appareil. Vos réglages et vos données ne changent pas. L'ancienne interface sera retirée dans une prochaine version.",
       "designs": {
-        "classic": "Actuel (1.0.4)",
-        "next": "Nouveau"
+        "next": "Nouvelle interface (recommandée)",
+        "classic": "Ancienne interface"
       }
     },
     "currency": {
@@ -2622,7 +2623,8 @@
         "connection": "Home Assistant",
         "backup": "Sauvegarde",
         "tools": "Outils avancés",
-        "help": "Aide et soutien"
+        "help": "Aide et soutien",
+        "news": "Nouveautés"
       },
       "intro": {
         "tariff": "Recopiez ce qui est écrit sur votre facture.",
@@ -2635,14 +2637,15 @@
         "add": "Parmi ceux que Home Assistant connaît, ou à la main.",
         "notifications": "Ce que WattSlot vous envoie, et quand.",
         "assistant": "À la voix dans Home Assistant, ou ici.",
-        "display": "Design, langue et couleurs de cet appareil.",
+        "display": "Interface, langue et couleurs de cet appareil.",
         "status": "Ce qui fonctionne, et ce qui demande un regard.",
         "data": "Mesures lues, trous et corrections.",
         "calculation": "Quand le plan se calcule, et avec quoi.",
         "connection": "L'adresse et l'accès à votre Home Assistant.",
         "backup": "Exporter vos réglages, ou en reprendre.",
         "tools": "Pour partir d'un modèle ou voir la maison en graphe.",
-        "help": "Dire ce qui marche ou gêne, comprendre un mot."
+        "help": "Dire ce qui marche ou gêne, voir les nouveautés, comprendre un mot.",
+        "news": "Ce que chaque version vous apporte."
       },
       "words": {
         "tariff": "tarif prix heures creuses Tempo EJP abonnement",
@@ -2662,7 +2665,7 @@
         "connection": "connexion adresse jeton",
         "backup": "exporter importer partager",
         "tools": "modèle graphe bibliothèque ontologie",
-        "help": "avis bug don lexique"
+        "help": "avis bug don lexique nouveautés"
       },
       "with_both": "Avec panneaux et batterie",
       "with_solar": "Avec panneaux photovoltaïques",
@@ -3103,5 +3106,52 @@
     "forecast_numbers": "La journée en chiffres",
     "forecast_plan": "Ce que dit le plan",
     "week_today_note": "Aujourd'hui : mesuré jusqu'à {time}, prévu ensuite, comme dans le bilan."
+  },
+  "news": {
+    "close": "Fermer",
+    "discover": "Découvrez WattSlot {version}",
+    "version": "Version {version}",
+    "current": "(la vôtre)",
+    "continue": "Continuer",
+    "all": "Voir toutes les nouveautés",
+    "details": "Notes détaillées sur GitHub",
+    "releases": {
+      "v1_1_0": {
+        "interface": {
+          "title": "Une interface entièrement repensée",
+          "text": "Plus lisible, plus homogène et mieux adaptée à votre ordinateur, tablette ou smartphone."
+        },
+        "energy": {
+          "title": "Comprenez mieux votre énergie",
+          "text": "Nouveaux graphiques, bilans enrichis et prévisions plus faciles à consulter."
+        },
+        "devices": {
+          "title": "Découvrez les habitudes de vos appareils",
+          "text": "Comparez vos cycles, leur durée et leur consommation avec vos usages habituels."
+        },
+        "assistant": {
+          "title": "Un Assistant toujours accessible",
+          "text": "Posez vos questions depuis n'importe quel écran et obtenez des réponses s'appuyant sur vos données. À relier d'abord dans Réglages › Assistant."
+        },
+        "kept": "Vos réglages et votre historique sont conservés.",
+        "former": "L'ancienne interface reste disponible quelque temps dans Réglages › Affichage.",
+        "action": "Découvrir le nouveau WattSlot"
+      },
+      "v1_0_4": {
+        "summary": "Météo prise en compte, chauffe-eau thermodynamiques et aide à la charge complète de la batterie en hiver."
+      },
+      "v1_0_3": {
+        "summary": "Demandes et rappels corrigés, et notifications possibles par un script de Home Assistant."
+      },
+      "v1_0_2": {
+        "summary": "Le départ que vous vous apprêtez à suivre est tenu, et le plan du jour peut s'afficher dans Home Assistant."
+      },
+      "v1_0_1": {
+        "summary": "Premiers défauts signalés corrigés, et plan calculé environ cinq fois plus vite."
+      },
+      "v1_0_0": {
+        "summary": "Première version stable : écrans allégés, plusieurs cycles par jour et heure limite pour une demande."
+      }
+    }
   }
 }

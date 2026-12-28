@@ -12,12 +12,13 @@ export const SUBPAGES = {
   // Écrans experts de Ma maison (lot 6b.5).
   home: ["templates", "backup", "graph", "library"],
   // Sous-pages des Réglages (lot 6b.6), ouvertes depuis leur liste.
-  settings: ["notifications", "voice", "display", "calculation", "status", "connection", "library"],
+  settings: ["notifications", "voice", "display", "calculation", "status", "connection", "news", "library"],
 } as const satisfies Partial<Record<Section, readonly string[]>>;
 export type Subpage =
   | "library"
   | "status"
   | "connection"
+  | "news"
   | "templates"
   | "backup"
   | "graph"

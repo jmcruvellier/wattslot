@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 
 import { reveal } from "./common/reveal";
 import { returnedFromHomeAssistant } from "./connection/address";
-import { connectionError } from "./connection/service";
 import PlanScreen from "./plan/PlanScreen";
 import PlanActions, { CurvesCustomizeButton } from "./plan/PlanActions";
 import StartScreen from "./start/StartScreen";
@@ -10,25 +9,13 @@ import { useI18n } from "./i18n/I18nProvider";
 import MainMenu from "./nav/MainMenu";
 import { useMenuCollapsed } from "./nav/menu";
 import { DEFAULT_ROUTE, resolveTarget, routeHash, SUBPAGES, useRoute, type Route } from "./nav/routes";
+import News from "./news/News";
 import StatusPill from "./nav/StatusPill";
 import { useStatusLevel } from "./nav/status";
-import { type LatestRelease, UpdateContext, useUpdate, type UpdateState } from "./nav/updates";
+import { HomeAssistantStatus, UpdateBanner, UpdateNotice, type Health } from "./nav/about";
+import { UpdateContext, useUpdate } from "./nav/updates";
 import Icon from "./ui/Icon";
 import { SettingList } from "./ui/SettingRow";
-
-export interface HomeAssistantHealth {
-  state: "not_configured" | "connecting" | "connected" | "error";
-  version: string | null;
-  error: string | null;
-  error_code: string | null;
-}
-
-export interface Health {
-  version: string;
-  mode: "addon" | "standalone";
-  read_only?: boolean; // version d'essai : rien n'est envoyé à Home Assistant
-  connections: { home_assistant: HomeAssistantHealth };
-}
 
 type HealthState =
   | { status: "loading" }
@@ -44,6 +31,7 @@ const CurvesScreen = lazy(() => import("./plan/CurvesScreen"));
 const DiagnosticScreen = lazy(() => import("./diagnostic/DiagnosticScreen"));
 const HomeScreen = lazy(() => import("./home/HomeScreen"));
 import type { HomePage } from "./home/HomeScreen";
+const NewsList = lazy(() => import("./news/NewsList"));
 const LibraryScreen = lazy(() => import("./library/LibraryScreen"));
 const SettingsScreen = lazy(() => import("./settings/SettingsScreen"));
 import type { SettingsPage } from "./settings/SettingsScreen";
@@ -175,6 +163,7 @@ export default function App() {
                 <SettingsScreen page={(route.sub ?? "main") as SettingsPage} />
               )}
             {route.section === "assistant" && <AssistantScreen />}
+            {route.sub === "news" && <NewsList version={state.status === "ok" ? state.health.version : null} />}
             {route.sub === "connection" && <ConnectionScreen returned={returned} />}
             {route.sub === "status" && (
               <>
@@ -210,35 +199,11 @@ export default function App() {
             )}
           </Suspense>
         </main>
+        {state.status === "ok" && (
+          <News health={state.health} onAll={() => setRoute({ section: "settings", sub: "news" })} />
+        )}
       </div>
     </UpdateContext.Provider>
-  );
-}
-
-/** Ligne « nouvelle version » du détail technique d'État de l'application (lot 7.1) ; rien tant
- * que la vérification n'a pas répondu. */
-export function UpdateNotice({ update }: { update: UpdateState }) {
-  const { t } = useI18n();
-  if (update.status === "unknown") return null;
-  if (update.status === "unavailable") return <span className="ui-row-help">{t("updates.unavailable")}</span>;
-  if (update.status === "current") return <span className="ui-row-help">{t("updates.current")}</span>;
-  return <span className="ui-row-help update-row">{t("updates.available", { version: update.latest.version })}</span>;
-}
-
-/** Encadré en tête d'État de l'application quand une version plus récente existe (lot 7.1). */
-export function UpdateBanner({ latest, mode }: { latest: LatestRelease; mode: Health["mode"] }) {
-  const { t } = useI18n();
-  return (
-    <div className="card update-banner" role="status">
-      <p>
-        <strong>{t("updates.available", { version: latest.version })}</strong>{" "}
-        <a href={latest.url} target="_blank" rel="noreferrer">
-          {t("updates.notes")}
-        </a>
-      </p>
-      <p>{t(mode === "addon" ? "updates.addon" : "updates.standalone")}</p>
-      {mode === "standalone" && <code className="update-command">docker compose pull && docker compose up -d</code>}
-    </div>
   );
 }
 
@@ -276,23 +241,5 @@ function MoreLinks({ section }: { section: keyof typeof SUBPAGES }) {
         ))}
       </SettingList>
     </nav>
-  );
-}
-
-export function HomeAssistantStatus({ status }: { status: HomeAssistantHealth }) {
-  const { t } = useI18n();
-  return (
-    <div className="ui-setting-row">
-      <span>
-        <span className="ui-row-label">{t("health.home_assistant")}</span>
-        {status.version && <span className="ui-row-help">{t("health.home_assistant_version", { version: status.version })}</span>}
-        {status.state === "error" && status.error_code && (
-          <span className="ui-row-help">{t("health.home_assistant_error", { error: connectionError(t, status.error_code) })}</span>
-        )}
-      </span>
-      <span className="settings-pill" data-state={status.state === "connected" ? "loaded" : status.state === "error" ? "error" : "not_loaded"}>
-        {t(`connection.${status.state}`)}
-      </span>
-    </div>
   );
 }

@@ -1,0 +1,213 @@
+/* « Quoi de neuf ? » et la page Nouveautés, dans les deux interfaces : couleurs de la nouvelle
+   (--nx-…), sinon celles du thème de l'ancienne. */
+.news-dialog {
+  width: min(35rem, calc(100vw - 2rem));
+  max-height: min(46rem, calc(100dvh - 2rem));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--nx-line-strong, var(--border));
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.news-dialog[open] {
+  display: flex;
+}
+
+.news-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.news-window {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.news-body {
+  flex: 1;
+  min-height: 0;
+  padding: 1.75rem 1.75rem 1.25rem;
+  overflow-y: auto;
+}
+
+.news-body header {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.news-body h2 {
+  margin: 0;
+  padding: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  outline: none;
+  text-wrap: balance;
+}
+
+.news-body section {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--nx-line, var(--border));
+}
+
+.news-body h3 {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+}
+
+.news-items {
+  display: grid;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.news-items li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.news-items svg {
+  color: var(--nx-primary, var(--accent));
+}
+
+.news-items b {
+  display: block;
+  line-height: 1.35;
+}
+
+.news-items p,
+.news-notes p,
+.news-summary {
+  margin: 0.2rem 0 0;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+.news-notes {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--nx-line, var(--border));
+  font-size: 0.9rem;
+}
+
+.news-window footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1.25rem;
+  padding: 1rem 1.75rem 1.25rem;
+  border-top: 1px solid var(--nx-line, var(--border));
+}
+
+.news-window button {
+  min-height: 44px;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.news-window .news-primary {
+  padding: 0.6rem 1.25rem;
+  border-radius: 8px;
+  background: var(--nx-primary, var(--accent));
+  color: var(--nx-on-primary, var(--accent-text));
+  font-weight: 700;
+}
+
+.news-window .news-link {
+  padding: 0.5rem;
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.news-window .news-close {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-dim);
+}
+
+.news-window button:focus-visible {
+  outline: 2px solid var(--nx-primary, var(--accent));
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .news-body {
+    padding: 1.5rem 1.1rem 1rem;
+  }
+
+  .news-window footer {
+    flex-direction: column;
+    padding: 0.75rem 1.1rem;
+  }
+
+  .news-window .news-primary {
+    align-self: stretch;
+  }
+}
+
+.news-list {
+  max-width: 44rem;
+}
+
+.news-list section {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--nx-line, var(--border));
+}
+
+.news-list section:first-child {
+  padding-top: 0.25rem;
+}
+
+.news-list section:last-child {
+  border-bottom: 0;
+}
+
+.news-list h2 {
+  margin: 0;
+  padding: 0;
+  font-size: 1.15rem;
+}
+
+.news-list h2 small {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.news-list time {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+}
+
+.news-list .news-items {
+  margin-top: 1rem;
+}
+
+.news-list a {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.35rem 0;
+}

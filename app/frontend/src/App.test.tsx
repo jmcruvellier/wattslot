@@ -2,7 +2,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import App, { type Health } from "./App";
+import App from "./App";
+import type { Health } from "./nav/about";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { RELEASES_URL } from "./nav/updates";
 import { TODAY } from "./plan/testViews";

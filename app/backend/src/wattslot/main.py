@@ -37,6 +37,7 @@ from wattslot import (
     exchange,
     home_model,
     house_history,
+    installation,
     memory,
     notifications,
     profiles,
@@ -184,6 +185,7 @@ class Health(BaseModel):
     version: str
     mode: RunMode
     read_only: bool = False  # version d'essai : rien n'est envoyé à Home Assistant
+    first_version: str | None = None  # version de l'installation ; None : d'avant la 1.1.0
     connections: Connections
     # Fuseau de la maison (celui de HA), pour que l'interface affiche les heures du plan dans
     # ce fuseau et non dans celui du navigateur ; ``None`` tant que HA n'a pas été lu.
@@ -549,7 +551,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         backup.restore_snapshot(settings.data_dir)  # après une restauration de HA
+        new = installation.is_new(settings.data_dir)
         database = open_database(settings.data_dir)
+        if new:
+            installation.record_first_version(database)
         currency.use_saved(currency.load(database).code)
         if options is not None:
             retention = addon_options.apply_retention(database, options)
@@ -751,6 +756,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             version=__version__,
             mode=settings.mode,
             read_only=settings.read_only,
+            first_version=installation.first_version(request.app.state.database),
             connections=Connections(home_assistant=ha),
             time_zone=time_zone or None,
         )

@@ -68,7 +68,8 @@
     "display": "Language and display",
     "calculation": "Calculation and data",
     "voice": "Voice assistant",
-    "status_setup": "Getting started"
+    "status_setup": "Getting started",
+    "news": "What's new"
   },
   "setup": {
     "loading": "Reading the setup…",
@@ -853,11 +854,11 @@
       "region_title": "Language and currency",
       "charts_title": "Charts",
       "language_help": "The interface language, on this device",
-      "design": "Design",
-      "design_help": "Kept on this device. Your settings and data do not change.",
+      "design": "Interface",
+      "design_help": "Kept on this device. Your settings and data do not change. The previous interface will be removed in a future version.",
       "designs": {
-        "classic": "Current (1.0.4)",
-        "next": "New"
+        "next": "New interface (recommended)",
+        "classic": "Previous interface"
       }
     },
     "currency": {
@@ -2622,7 +2623,8 @@
         "connection": "Home Assistant",
         "backup": "Backup",
         "tools": "Advanced tools",
-        "help": "Help and support"
+        "help": "Help and support",
+        "news": "What's new"
       },
       "intro": {
         "tariff": "Copy what is written on your bill.",
@@ -2635,14 +2637,15 @@
         "add": "From those Home Assistant knows, or by hand.",
         "notifications": "What WattSlot sends you, and when.",
         "assistant": "By voice in Home Assistant, or here.",
-        "display": "Design, language and colours on this device.",
+        "display": "Interface, language and colours on this device.",
         "status": "What works, and what needs a look.",
         "data": "Measurements read, gaps and corrections.",
         "calculation": "When the plan is calculated, and from what.",
         "connection": "The address of your Home Assistant and access to it.",
         "backup": "Export your settings, or restore some.",
         "tools": "To start from a template or see the home as a graph.",
-        "help": "Say what works or gets in the way, look up a word."
+        "help": "Say what works or gets in the way, see what's new, look up a word.",
+        "news": "What each version brings you."
       },
       "words": {
         "tariff": "tariff price off-peak standing charge",
@@ -2662,7 +2665,7 @@
         "connection": "connection address token",
         "backup": "export import share",
         "tools": "template graph library ontology",
-        "help": "feedback bug donation glossary"
+        "help": "feedback bug donation glossary news"
       },
       "with_both": "With panels and battery",
       "with_solar": "With solar panels",
@@ -3103,5 +3106,52 @@
     "forecast_numbers": "The day in figures",
     "forecast_plan": "What the plan says",
     "week_today_note": "Today: measured until {time}, then planned, as in the report."
+  },
+  "news": {
+    "close": "Close",
+    "discover": "Discover WattSlot {version}",
+    "version": "Version {version}",
+    "current": "(yours)",
+    "continue": "Continue",
+    "all": "See everything that's new",
+    "details": "Detailed notes on GitHub",
+    "releases": {
+      "v1_1_0": {
+        "interface": {
+          "title": "A completely redesigned interface",
+          "text": "Clearer, more consistent and better suited to your computer, tablet or phone."
+        },
+        "energy": {
+          "title": "Understand your energy better",
+          "text": "New charts, richer reports and forecasts that are easier to read."
+        },
+        "devices": {
+          "title": "Discover your appliances' habits",
+          "text": "Compare your cycles, their duration and their energy use with what is usual for you."
+        },
+        "assistant": {
+          "title": "An Assistant always at hand",
+          "text": "Ask your questions from any screen and get answers based on your data. Connect it first in Settings › Assistant."
+        },
+        "kept": "Your settings and your history are kept.",
+        "former": "The previous interface stays available for a while in Settings › Display.",
+        "action": "Discover the new WattSlot"
+      },
+      "v1_0_4": {
+        "summary": "Weather taken into account, heat pump water heaters, and help for a full battery charge in winter."
+      },
+      "v1_0_3": {
+        "summary": "Requests and reminders fixed, and notifications through a Home Assistant script."
+      },
+      "v1_0_2": {
+        "summary": "The start you are about to follow is kept, and the day's plan can be shown in Home Assistant."
+      },
+      "v1_0_1": {
+        "summary": "First reported problems fixed, and a plan computed about five times faster."
+      },
+      "v1_0_0": {
+        "summary": "First stable release: lighter screens, several cycles a day and a time limit for a request."
+      }
+    }
   }
 }

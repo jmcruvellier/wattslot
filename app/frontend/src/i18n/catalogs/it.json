@@ -68,7 +68,8 @@
     "display": "Lingua e visualizzazione",
     "calculation": "Calcolo e dati",
     "voice": "Assistente vocale",
-    "status_setup": "Configurazione iniziale"
+    "status_setup": "Configurazione iniziale",
+    "news": "Novità"
   },
   "setup": {
     "loading": "Lettura della configurazione iniziale…",
@@ -853,11 +854,11 @@
       "region_title": "Lingua e valuta",
       "charts_title": "Grafici",
       "language_help": "Quella dell'interfaccia, su questo dispositivo",
-      "design": "Design",
-      "design_help": "Salvato su questo dispositivo. Impostazioni e dati non cambiano.",
+      "design": "Interfaccia",
+      "design_help": "Salvato su questo dispositivo. Impostazioni e dati non cambiano. L'interfaccia precedente sarà rimossa in una prossima versione.",
       "designs": {
-        "classic": "Attuale (1.0.4)",
-        "next": "Nuovo"
+        "next": "Nuova interfaccia (consigliata)",
+        "classic": "Interfaccia precedente"
       }
     },
     "currency": {
@@ -2622,7 +2623,8 @@
         "connection": "Home Assistant",
         "backup": "Backup",
         "tools": "Strumenti avanzati",
-        "help": "Aiuto e sostegno"
+        "help": "Aiuto e sostegno",
+        "news": "Novità"
       },
       "intro": {
         "tariff": "Riporti ciò che è scritto sulla bolletta.",
@@ -2635,14 +2637,15 @@
         "add": "Tra quelli noti a Home Assistant, o a mano.",
         "notifications": "Cosa le invia WattSlot, e quando.",
         "assistant": "A voce in Home Assistant, o qui.",
-        "display": "Design, lingua e colori di questo dispositivo.",
+        "display": "Interfaccia, lingua e colori di questo dispositivo.",
         "status": "Ciò che funziona e ciò che va guardato.",
         "data": "Misure lette, vuoti e correzioni.",
         "calculation": "Quando si calcola il piano, e con cosa.",
         "connection": "L'indirizzo e l'accesso al suo Home Assistant.",
         "backup": "Esportare le impostazioni, o riprenderne.",
         "tools": "Per partire da un modello o vedere la casa come grafo.",
-        "help": "Dire cosa funziona o disturba, capire una parola."
+        "help": "Dire cosa funziona o disturba, vedere le novità, capire una parola.",
+        "news": "Cosa le porta ogni versione."
       },
       "words": {
         "tariff": "tariffa prezzo fuori punta abbonamento",
@@ -2662,7 +2665,7 @@
         "connection": "connessione indirizzo token",
         "backup": "esportare importare condividere",
         "tools": "modello grafo libreria ontologia",
-        "help": "riscontro errore donazione glossario"
+        "help": "riscontro errore donazione glossario novità"
       },
       "with_both": "Con pannelli e batteria",
       "with_solar": "Con pannelli fotovoltaici",
@@ -3103,5 +3106,52 @@
     "forecast_numbers": "La giornata in cifre",
     "forecast_plan": "Che cosa dice il piano",
     "week_today_note": "Oggi: misurato fino alle {time}, poi previsto, come nel bilancio."
+  },
+  "news": {
+    "close": "Chiudere",
+    "discover": "Scopra WattSlot {version}",
+    "version": "Versione {version}",
+    "current": "(la sua)",
+    "continue": "Continuare",
+    "all": "Vedere tutte le novità",
+    "details": "Note dettagliate su GitHub",
+    "releases": {
+      "v1_1_0": {
+        "interface": {
+          "title": "Un'interfaccia completamente ripensata",
+          "text": "Più leggibile, più omogenea e più adatta al suo computer, tablet o smartphone."
+        },
+        "energy": {
+          "title": "Capisca meglio la sua energia",
+          "text": "Nuovi grafici, bilanci più ricchi e previsioni più facili da consultare."
+        },
+        "devices": {
+          "title": "Scopra le abitudini dei suoi apparecchi",
+          "text": "Confronti i cicli, la loro durata e il loro consumo con i suoi usi abituali."
+        },
+        "assistant": {
+          "title": "Un Assistente sempre accessibile",
+          "text": "Faccia le sue domande da qualsiasi schermata e ottenga risposte basate sui suoi dati. Da collegare prima in Impostazioni › Assistente."
+        },
+        "kept": "Le sue impostazioni e il suo storico sono conservati.",
+        "former": "L'interfaccia precedente resta disponibile per qualche tempo in Impostazioni › Aspetto.",
+        "action": "Scoprire il nuovo WattSlot"
+      },
+      "v1_0_4": {
+        "summary": "Meteo preso in considerazione, scaldacqua a pompa di calore e aiuto per la carica completa della batteria in inverno."
+      },
+      "v1_0_3": {
+        "summary": "Richieste e promemoria corretti, e notifiche possibili tramite uno script di Home Assistant."
+      },
+      "v1_0_2": {
+        "summary": "L'avvio che sta per seguire è mantenuto, e il piano del giorno può apparire in Home Assistant."
+      },
+      "v1_0_1": {
+        "summary": "Primi difetti segnalati corretti, e piano calcolato circa cinque volte più velocemente."
+      },
+      "v1_0_0": {
+        "summary": "Prima versione stabile: schermate alleggerite, più cicli al giorno e ora limite per una richiesta."
+      }
+    }
   }
 }

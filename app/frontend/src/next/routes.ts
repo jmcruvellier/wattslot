@@ -24,6 +24,7 @@ export const SETTINGS_PAGES = [
   "backup",
   "tools",
   "help",
+  "news",
 ] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
@@ -72,6 +73,7 @@ const FORMER: Record<string, SettingsPage> = {
   calculation: "calculation",
   status: "status",
   connection: "connection",
+  news: "news",
 };
 
 export function parseNext(hash: string): NextRoute | null {

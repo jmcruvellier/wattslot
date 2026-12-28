@@ -32,6 +32,7 @@ def test_health_without_home_assistant(tmp_path: Path) -> None:
         "version": __version__,
         "mode": "standalone",
         "read_only": False,
+        "first_version": __version__,
         "connections": {
             "home_assistant": {
                 "state": "not_configured",

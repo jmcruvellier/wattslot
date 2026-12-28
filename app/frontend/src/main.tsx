@@ -5,7 +5,6 @@ import "@fontsource-variable/manrope";
 import "./theme/themes.css";
 import "./styles.css";
 
-import App from "./App";
 import { CurrencyProvider } from "./i18n/currency";
 import { loadHomeTimeZone } from "./i18n/homeTime";
 import { I18nProvider } from "./i18n/I18nProvider";
@@ -25,25 +24,22 @@ await Promise.all([
   loadHomeTimeZone(),
 ]);
 
-// Nouveau design, chargé seulement par les appareils qui l'ont choisi (src/next/design.ts).
+// Seule l'interface choisie est chargée (src/next/design.ts).
 const design = readDesign();
 document.documentElement.dataset.design = design;
 const NextApp = lazy(() => import("./next/NextApp"));
+const App = lazy(() => import("./App"));
 
 createRoot(root).render(
   <StrictMode>
     <I18nProvider>
       <CurrencyProvider>
-        {design === "next" ? (
-          // Ses styles arrivent avec lui : le logo se centre ici sans eux.
-          <Suspense
-            fallback={<img src="favicon.svg" alt="WattSlot" width={72} height={72} style={{ position: "fixed", inset: 0, margin: "auto" }} />}
-          >
-            <NextApp />
-          </Suspense>
-        ) : (
-          <App />
-        )}
+        {/* Les styles arrivent avec l'interface : le logo se centre ici sans eux. */}
+        <Suspense
+          fallback={<img src="favicon.svg" alt="WattSlot" width={72} height={72} style={{ position: "fixed", inset: 0, margin: "auto" }} />}
+        >
+          {design === "next" ? <NextApp /> : <App />}
+        </Suspense>
       </CurrencyProvider>
     </I18nProvider>
   </StrictMode>,

@@ -19,7 +19,7 @@ import { ApiError, getJson, putJson } from "../api";
 import NumberInput from "../common/NumberInput";
 import { zoned } from "../i18n/homeTime";
 import { useI18n } from "../i18n/I18nProvider";
-import type { Health } from "../App";
+import type { Health } from "../nav/about";
 import AppearanceSection from "./AppearanceSection";
 import { settingsChanged } from "./changed";
 import SettingsHome from "./SettingsHome";

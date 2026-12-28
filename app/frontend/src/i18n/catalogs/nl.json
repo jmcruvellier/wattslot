@@ -68,7 +68,8 @@
     "display": "Taal en weergave",
     "calculation": "Berekening en gegevens",
     "voice": "Spraakassistent",
-    "status_setup": "Eerste stappen"
+    "status_setup": "Eerste stappen",
+    "news": "Nieuw"
   },
   "setup": {
     "loading": "Inrichting wordt gelezen…",
@@ -853,11 +854,11 @@
       "region_title": "Taal en valuta",
       "charts_title": "Grafieken",
       "language_help": "Die van de interface, op dit apparaat",
-      "design": "Ontwerp",
-      "design_help": "Bewaard op dit toestel. Uw instellingen en gegevens veranderen niet.",
+      "design": "Interface",
+      "design_help": "Bewaard op dit toestel. Uw instellingen en gegevens veranderen niet. De vorige interface verdwijnt in een volgende versie.",
       "designs": {
-        "classic": "Huidig (1.0.4)",
-        "next": "Nieuw"
+        "next": "Nieuwe interface (aanbevolen)",
+        "classic": "Vorige interface"
       }
     },
     "currency": {
@@ -2622,7 +2623,8 @@
         "connection": "Home Assistant",
         "backup": "Back-up",
         "tools": "Geavanceerde hulpmiddelen",
-        "help": "Hulp en steun"
+        "help": "Hulp en steun",
+        "news": "Nieuw"
       },
       "intro": {
         "tariff": "Neem over wat op uw factuur staat.",
@@ -2635,14 +2637,15 @@
         "add": "Uit wat Home Assistant kent, of met de hand.",
         "notifications": "Wat WattSlot u stuurt, en wanneer.",
         "assistant": "Met uw stem in Home Assistant, of hier.",
-        "display": "Ontwerp, taal en kleuren op dit toestel.",
+        "display": "Interface, taal en kleuren op dit toestel.",
         "status": "Wat werkt, en wat aandacht vraagt.",
         "data": "Gelezen metingen, gaten en correcties.",
         "calculation": "Wanneer het plan wordt berekend, en waarmee.",
         "connection": "Het adres van uw Home Assistant en de toegang.",
         "backup": "Uw instellingen exporteren of overnemen.",
         "tools": "Om van een sjabloon te vertrekken of het huis als graaf te zien.",
-        "help": "Zeg wat werkt of stoort, zoek een woord op."
+        "help": "Zeg wat werkt of stoort, bekijk wat nieuw is, zoek een woord op.",
+        "news": "Wat elke versie u brengt."
       },
       "words": {
         "tariff": "tarief prijs daluren",
@@ -2662,7 +2665,7 @@
         "connection": "verbinding adres token",
         "backup": "exporteren importeren delen",
         "tools": "sjabloon graaf bibliotheek ontologie",
-        "help": "feedback fout gift woordenlijst"
+        "help": "feedback fout gift woordenlijst nieuw"
       },
       "with_both": "Met panelen en batterij",
       "with_solar": "Met zonnepanelen",
@@ -3103,5 +3106,52 @@
     "forecast_numbers": "De dag in cijfers",
     "forecast_plan": "Wat het plan zegt",
     "week_today_note": "Vandaag: gemeten tot {time}, daarna gepland, zoals in de balans."
+  },
+  "news": {
+    "close": "Sluiten",
+    "discover": "Ontdek WattSlot {version}",
+    "version": "Versie {version}",
+    "current": "(de uwe)",
+    "continue": "Doorgaan",
+    "all": "Alles wat nieuw is bekijken",
+    "details": "Uitgebreide notities op GitHub",
+    "releases": {
+      "v1_1_0": {
+        "interface": {
+          "title": "Een volledig herziene interface",
+          "text": "Duidelijker, eenvormiger en beter afgestemd op uw computer, tablet of smartphone."
+        },
+        "energy": {
+          "title": "Begrijp uw energie beter",
+          "text": "Nieuwe grafieken, rijkere overzichten en prognoses die makkelijker te lezen zijn."
+        },
+        "devices": {
+          "title": "Ontdek de gewoonten van uw apparaten",
+          "text": "Vergelijk uw beurten, hun duur en hun verbruik met uw gebruikelijke gebruik."
+        },
+        "assistant": {
+          "title": "Een Assistent altijd bij de hand",
+          "text": "Stel uw vragen vanaf elk scherm en krijg antwoorden op basis van uw gegevens. Koppel hem eerst in Instellingen › Assistent."
+        },
+        "kept": "Uw instellingen en uw geschiedenis blijven bewaard.",
+        "former": "De vorige interface blijft nog een tijd beschikbaar in Instellingen › Weergave.",
+        "action": "Het nieuwe WattSlot ontdekken"
+      },
+      "v1_0_4": {
+        "summary": "Rekening met het weer, warmtepompboilers en hulp bij het volledig laden van de batterij in de winter."
+      },
+      "v1_0_3": {
+        "summary": "Aanvragen en herinneringen verbeterd, en meldingen mogelijk via een script van Home Assistant."
+      },
+      "v1_0_2": {
+        "summary": "De start die u gaat volgen blijft staan, en het dagplan kan in Home Assistant verschijnen."
+      },
+      "v1_0_1": {
+        "summary": "Eerste gemelde fouten verholpen, en het plan wordt ongeveer vijf keer sneller berekend."
+      },
+      "v1_0_0": {
+        "summary": "Eerste stabiele versie: lichtere schermen, meerdere beurten per dag en een tijdslimiet voor een aanvraag."
+      }
+    }
   }
 }
