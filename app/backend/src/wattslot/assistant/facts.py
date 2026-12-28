@@ -286,10 +286,16 @@ def _today_cycles(view: Any, name: str, lang: Language) -> str | None:
         if row.device == name and row.kind == "cycle"
     )
     running = sum(s.running for s in statuses)
-    planned = sum(s.status == "planned" for s in statuses)
-    return str(catalog(lang)["assistant.facts.today_cycles"]).format(
+    said = {start.device for start in view.confirmed_starts}
+    planned = sum(s.status == "planned" and s.device not in said for s in statuses)
+    text = str(catalog(lang)["assistant.facts.today_cycles"]).format(
         done=max(0, bars - running), running=running, planned=planned
     )
+    confirmed = sum(s.device in said for s in statuses)
+    if confirmed:
+        more = str(catalog(lang)["assistant.facts.today_confirmed"])
+        text += more.format(count=confirmed)
+    return text
 
 
 def _device(

@@ -196,7 +196,7 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
   const file = () =>
     row.charge ? open({ kind: "charge", day }) : row.key ? go({ view: "devices", device: row.key, tab: null }) : open({ kind: "energy", which: "battery" });
   const act = (item: Seg) => {
-    if (row.type === "cycle" && item.cycle && (item.state === "planned" || item.state === "missed") && !item.carried) {
+    if (row.type === "cycle" && item.cycle && (item.state === "planned" || item.state === "confirmed" || item.state === "missed") && !item.carried) {
       open({ kind: "start", cycle: item.cycle, day });
     } else if (row.type === "cycle" || row.charge) file();
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom

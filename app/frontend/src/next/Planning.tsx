@@ -6,7 +6,7 @@ import { useState, type CSSProperties } from "react";
 import { postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { declareLaunched } from "../plan/declared";
+import { confirmStart, keyOfStart, type StartTarget, useSettled, useStarts, withdrawStart } from "../plan/declared";
 import { clock, longDate, percent, time } from "../plan/format";
 import { FullChargeNotice, PlanFullChargePanel } from "../plan/fullCharge";
 import { shortReason } from "../plan/shortReason";
@@ -18,24 +18,23 @@ import { shiftDay, useDay, useNowMinute, useWeekView, type DayReport } from "./d
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { ChargeForecast, DayNotices, optionsOf, SunText, useChargeRows } from "./notices";
-import { dayRows, houseSoc, power, type DayRow } from "./model";
+import { cycleState, dayRows, houseSoc, power, type DayRow, type RowState } from "./model";
 import { usePanel, type Which } from "./panel";
 import { DaySummary } from "./Report";
 import { useShell } from "./shell";
 import Timeline from "./Timeline";
-import { Btn, Message, PeriodNav, Plain, Split, Tabs } from "./ui";
+import { Btn, Message, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
+import { DayNav } from "./PeriodPicker";
+import { dayName } from "./periods";
 import { asReported, weekDays, WeekCurves, WeekTable } from "./WeekMore";
-
-function shortDay(day: string, language: string): string {
-  return capitalized(new Date(`${day}T12:00:00`).toLocaleDateString(language, { weekday: "long", day: "numeric", month: "long" }));
-}
 
 function Head({ tab, day, title }: { tab: "now" | "day" | "week"; day: string; title?: string }) {
   const { language, t } = useI18n();
   const { go } = usePanel();
   const { today } = useShell();
   const last = shiftDay(today, 6);
+  const { report } = useDay(title ? null : day); // premier jour gardé
   const open = (next: string) => go({ view: "day", date: next === today ? null : next });
   return (
     <>
@@ -43,12 +42,7 @@ function Head({ tab, day, title }: { tab: "now" | "day" | "week"; day: string; t
         <h1 className="nx-week-title">{title}</h1>
       ) : (
         <h1 className="nx-day-title">
-          <PeriodNav
-            label={shortDay(day, language)}
-            previous={() => open(shiftDay(day, -1))}
-            next={day < last ? () => open(shiftDay(day, 1)) : null}
-            date={{ value: day, max: last, onChange: open }}
-          />
+          <DayNav label={dayName(day, today, language)} day={day} since={report.data?.since} last={last} onChange={open} />
         </h1>
       )}
       <Tabs
@@ -140,8 +134,15 @@ function LaunchCard({ view, rows }: { view: DayView; rows: DayRow[] }) {
   const [error, setError] = useState<string | null>(null);
   const [reminded, setReminded] = useState<string | null>(null);
   const action: NextAction | null = view.next_action ?? null;
+  const target: StartTarget | null = action && { cycle: action.device, request: action.request, name: action.device };
+  const key = target ? keyOfStart(target) : "";
+  const settled = useSettled(key);
+  const starts = useStarts();
+  const [asked, setAsked] = useState<string | null>(null); // confirmation demandée : l'appareil d'avant n'a pas fini
+  const asking = asked === key;
+  const askedReady = useSettled(asking ? key : "");
 
-  if (!action) {
+  if (!action || !target) {
     const none = house.ready && !rows.some((row) => row.type !== "battery") && !house.configuration?.devices.some((d) => d.planned && d.behavior === "CycleBehavior");
     const reason = none ? "no_appliance" : (view.idle_reason ?? "none");
     return (
@@ -160,6 +161,7 @@ function LaunchCard({ view, rows }: { view: DayView; rows: DayRow[] }) {
         ) : (
           <Btn onClick={() => open({ kind: "run" })}>{t("next.nav.run")}</Btn>
         )}
+        <ConfirmedStarts view={view} />
       </div>
     );
   }
@@ -180,6 +182,9 @@ function LaunchCard({ view, rows }: { view: DayView; rows: DayRow[] }) {
   const late = action.late ?? false;
   const start = clock(action.start_min, language);
   const reason = shortReason(view.explanations.find((item) => item.device === action.device)?.explanation, t);
+  // Le bouton attend la réponse, puis la relecture ; et un appareil qui vient de prendre la place
+  // d'un autre ne se confirme pas aussitôt.
+  const locked = busy || starts.busy !== null || starts.said === key || !settled;
   const reminder = action.reminder || reminded === action.device;
   const before = rows.find((row) => row.device === (action.waits_for ?? own?.follows)?.replace(/ #\d+$/, ""));
   return (
@@ -194,8 +199,13 @@ function LaunchCard({ view, rows }: { view: DayView; rows: DayRow[] }) {
         </Plain>
       </div>
       <div className="nx-launch-actions">
-        <Btn primary disabled={busy} onClick={() => void act(() => declareLaunched(action.device), "today.next.launched_failed")}>
-          {t("today.next.launched")}
+        <Btn
+          primary
+          aria-busy={starts.busy === key}
+          disabled={locked || asking}
+          onClick={() => (action.waits_for ? setAsked(key) : void confirmStart(target))}
+        >
+          {t(starts.busy === key ? "starts.sending" : "today.next.launched")}
         </Btn>
         <Btn onClick={() => open({ kind: "start", cycle: action.device, day: view.day })}>{t("today.next.other_time")}</Btn>
         {action.can_remind && (
@@ -213,8 +223,49 @@ function LaunchCard({ view, rows }: { view: DayView; rows: DayRow[] }) {
           </Btn>
         )}
       </div>
+      {asking && (
+        <div className="nx-launch-ask" role="group" aria-label={t("today.next.launched")}>
+          <p>{t("starts.waits", { before: action.waits_for ?? "", device: action.device })}</p>
+          <Btn
+            primary
+            disabled={locked || !askedReady}
+            onClick={() => {
+              setAsked(null);
+              void confirmStart(target);
+            }}
+          >
+            {t("starts.waits_yes")}
+          </Btn>
+          <Btn onClick={() => setAsked(null)}>{t("starts.waits_no")}</Btn>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
+      <ConfirmedStarts view={view} />
     </div>
+  );
+}
+
+/** Départs confirmés que les mesures ne montrent pas encore : ils restent sous les yeux, et se
+ * reprennent. */
+function ConfirmedStarts({ view }: { view: DayView }) {
+  const { language, t } = useI18n();
+  const starts = useStarts();
+  const list = view.confirmed_starts ?? [];
+  const settled = useSettled(list.map((item) => item.device).join("|"));
+  if (list.length === 0) return null;
+  return (
+    <ul className="nx-launch-said">
+      {list.map((item) => (
+        <li key={item.device}>
+          <span>
+            <b>{item.device}</b> {t("starts.state_at", { time: clock(item.at_min, language) })}
+          </span>
+          <Btn disabled={!settled || starts.busy !== null} onClick={() => void withdrawStart({ cycle: item.device, request: item.request, name: item.device })}>
+            {t("starts.withdraw")}
+          </Btn>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -227,7 +278,9 @@ function Dependency({ row, waiting }: { row: DayRow; waiting: boolean }) {
     ? t("next.before.done", { device: row.name })
     : row.state === "running" && end
       ? t("next.before.running", { device: row.name, time: end })
-      : row.state === "planned" && end
+      : row.state === "confirmed"
+        ? t("next.before.confirmed", { device: row.name })
+        : row.state === "planned" && end
         ? t("next.before.planned", { device: row.name, time: end })
         : t("next.before.waiting", { device: row.name });
   return (
@@ -482,7 +535,7 @@ interface WeekLine {
   sky: { condition: string | null } | null;
   quality: WeekDay["weather"];
   soc: number | null;
-  devices: { name: string; start: number; done: boolean }[] | null; // null : pas encore lus
+  devices: { name: string; start: number; state: RowState | null }[] | null; // null : pas encore lus
   noPlan?: boolean; // le calcul n'a pas atteint ce jour : ni plan, ni départ à y chercher
   notices?: Notice[];
   charge?: "proposed" | "programmed" | null; // charge complète ce jour-là
@@ -525,7 +578,7 @@ export function WeekScreen() {
         ? null
         : rows
             .filter((row) => row.type !== "battery" && row.state === "done" && row.start !== null)
-            .map((row) => ({ name: row.device, start: (row.start ?? 0) * 60, done: true })),
+            .map((row) => ({ name: row.device, start: (row.start ?? 0) * 60, state: "done" as const })),
     });
   }
   const todayRows = dayRows(today.report.data, today.view.data, house, minute / 60, language, t);
@@ -544,7 +597,7 @@ export function WeekScreen() {
       devices: day.devices.map((item) => ({
         name: item.device,
         start: item.start_min,
-        done: current && todayRows.find((row) => row.device === item.device.replace(/ #\d+$/, ""))?.state === "done",
+        state: current ? cycleState(todayRows, item.device) : null,
       })),
       notices: day.notices,
       charge: options.length === 0 ? null : options[0].programmed ? "programmed" : "proposed",
@@ -642,10 +695,16 @@ export function WeekScreen() {
                           </small>
                         )}
                         {line.devices?.map((item) => (
-                          <span key={`${item.name}-${item.start}`} data-done={item.done} title={item.name}>
+                          <span
+                            key={`${item.name}-${item.start}`}
+                            data-state={item.state ?? undefined}
+                            title={item.state ? `${item.name}, ${t(`next.row.${item.state}`)}` : item.name}
+                          >
                             <DeviceGlyph kind={kindByName(house, item.name)} size={24} />
                             <small>
-                              <em className="nx-sr">{item.name} </em>
+                              <em className="nx-sr">
+                                {item.name} {item.state && `${t(`next.row.${item.state}`)} `}
+                              </em>
                               {clock(item.start, language)}
                             </small>
                           </span>

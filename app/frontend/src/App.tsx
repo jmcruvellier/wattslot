@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { reveal } from "./common/reveal";
 import { returnedFromHomeAssistant } from "./connection/address";
 import PlanScreen from "./plan/PlanScreen";
+import StartNotice from "./plan/StartNotice";
 import PlanActions, { CurvesCustomizeButton } from "./plan/PlanActions";
 import StartScreen from "./start/StartScreen";
 import { useI18n } from "./i18n/I18nProvider";
@@ -202,6 +203,7 @@ export default function App() {
         {state.status === "ok" && (
           <News health={state.health} onAll={() => setRoute({ section: "settings", sub: "news" })} />
         )}
+        <StartNotice />
       </div>
     </UpdateContext.Provider>
   );

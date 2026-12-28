@@ -27,7 +27,7 @@ type Span = "today" | "month";
 type Sort = "energy" | "cost" | "name";
 
 /** À regarder, en marche ou à lancer d'abord ; ce qui n'a rien de prévu à la fin. */
-const RANK: Record<DayRow["state"], number> = { running: 1, late: 2, missed: 3, planned: 4, done: 5, none: 6 };
+const RANK: Record<DayRow["state"], number> = { running: 1, late: 2, missed: 3, confirmed: 4, planned: 5, done: 6, none: 7 };
 
 export function DevicesScreen({ device, tab }: { device: string | null; tab: DeviceTab | null }) {
   const { language, t } = useI18n();

@@ -192,6 +192,7 @@ export interface PastRow {
 
 export interface DayReport {
   day: string;
+  since?: string | null; // premier jour dont des heures sont gardées
   when: "past" | "today" | "future";
   view: DayKind | null;
   solar: boolean;

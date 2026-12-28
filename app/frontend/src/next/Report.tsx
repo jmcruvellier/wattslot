@@ -8,7 +8,7 @@ import { useState, type CSSProperties } from "react";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
-import { clock, longDate, percent, wholeHour } from "../plan/format";
+import { clock, percent, wholeHour } from "../plan/format";
 import { QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
@@ -28,7 +28,9 @@ import { DayCurves } from "./Timeline";
 import Markdown from "./assistant/Markdown";
 import { co2Fact, co2Text } from "./co2";
 import { BatteryPhases, CompareChart } from "./Compare";
-import { Btn, Facts, Message, PeriodNav, Plain, Split, Tabs } from "./ui";
+import { CoverageNote, DayNav, PeriodPicker } from "./PeriodPicker";
+import { dayName, periodName, periodStart, useFirstPeriod } from "./periods";
+import { Btn, Facts, Message, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
 
 /** La consommation par source, en maison à étages : chaque étage donne son énergie et sa part. */
@@ -820,7 +822,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
   const shown = view.data?.day === day ? view.data : undefined;
   const footnote = useDayFootnote(report.data, minute / 60);
   const open = (next: string) => go({ view: "report", period: "day", start: next === today ? null : next });
-  const name = day === today ? t("plan.tabs.today") : day === shiftDay(today, -1) ? t("plan.tabs.yesterday") : capitalized(longDate(day, language));
+  const name = day === today ? t("plan.tabs.today") : day === shiftDay(today, -1) ? t("plan.tabs.yesterday") : dayName(day, today, language);
   return (
     <Split
       name="report"
@@ -829,12 +831,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
       left={
         <div className="nx-report">
           {tabs}
-          <PeriodNav
-            label={name}
-            previous={() => open(shiftDay(day, -1))}
-            next={day < today ? () => open(shiftDay(day, 1)) : null}
-            date={{ value: day, max: today, onChange: open }}
-          />
+          <DayNav label={name} day={day} since={report.data?.since} last={today} onChange={open} />
           <WeatherStrip report={report.data} />
           {report.data ? (
             <CostPane balance={report.data.balance} solar={report.data.solar} battery={report.data.battery} footnote={footnote} />
@@ -880,16 +877,6 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
   );
 }
 
-/** Mois ou année du calendrier autour de ``day``. */
-function periodStart(period: "month" | "year", day: string): string {
-  return period === "month" ? `${day.slice(0, 7)}-01` : `${day.slice(0, 4)}-01-01`;
-}
-
-function shiftPeriod(period: "month" | "year", start: string, count: number): string {
-  const [year, month] = start.split("-").map(Number);
-  return new Date(period === "month" ? Date.UTC(year, month - 1 + count, 1) : Date.UTC(year + count, 0, 1)).toISOString().slice(0, 10);
-}
-
 function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs: React.ReactNode; start: string | null }) {
   const { language, t } = useI18n();
   const { money, symbol } = useCurrency();
@@ -901,12 +888,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
   const shown = start ? periodStart(period, start) : current;
   const read = useApi<PeriodReport>(`api/history/period/${period}?start=${shown}`, 5 * 60_000);
   const report = read.data;
-  const name = (value: string) =>
-    period === "year" ? value.slice(0, 4) : capitalized(new Date(`${value}T12:00:00`).toLocaleDateString(language, { month: "long", year: "numeric" }));
-  const first = report?.since ? periodStart(period, report.since) : shown;
-  const items: { value: string; label: string }[] = [];
-  for (let value = current; value >= (first < shown ? first : shown) && items.length < 60; value = shiftPeriod(period, value, -1)) items.push({ value, label: name(value) });
-  if (!items.some((item) => item.value === shown)) items.push({ value: shown, label: name(shown) });
+  const first = useFirstPeriod(period, report, shown);
   const open = (next: string) => go({ view: "report", period, start: next === current ? null : next });
   const buckets = report?.buckets ?? [];
   const bucketName = (value: string) =>
@@ -926,15 +908,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
     return { value, from: index, to: index + 1, title: bucketName(value), balance, state, hours };
   });
   const states = new Set(cells.map((cell) => cell.state));
-  const longDay = (value: string) => new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString(language, { day: "numeric", month: "long" });
-  const missing = report?.balance.hours_missing ?? 0;
-  const coverage = report && (
-    <p className="nx-coverage" data-gaps={missing > 0 || !report.measured_from}>
-      {report.measured_from && report.measured_to
-        ? t(missing > 0 ? "next.covered_gaps" : "next.covered", { start: longDay(report.measured_from), end: longDay(report.measured_to), count: missing })
-        : t("next.covered_none")}
-    </p>
-  );
+  const coverage = report && <CoverageNote report={report} />;
   const footnote = () => {
     // Deux mois se comparent seulement s'ils sont mesurés et chiffrés en entier.
     if (!report || period === "year" || shown === current || shown === first || report.balance.cost_eur === null) return "";
@@ -952,12 +926,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
       left={
         <div className="nx-report">
           {tabs}
-          <PeriodNav
-            label={name(shown)}
-            previous={shown > first ? () => open(shiftPeriod(period, shown, -1)) : null}
-            next={shown < current ? () => open(shiftPeriod(period, shown, 1)) : null}
-            options={{ value: shown, items, onChange: open }}
-          />
+          <PeriodPicker period={period} shown={shown} first={first} today={today} onChange={open} />
           {report ? (
             <CostPane balance={report.balance} solar={report.solar} battery={report.battery} footnote={footnote()} coverage={coverage} />
           ) : (
@@ -970,7 +939,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
         <div className="nx-summary">
           <header className="nx-pane-head nx-pane-head-stacked">
             <h2>{t("next.the_detail")}</h2>
-            <small>{name(shown)}</small>
+            <small>{periodName(period, shown, language)}</small>
           </header>
           <Tabs
             label={t("next.the_detail")}

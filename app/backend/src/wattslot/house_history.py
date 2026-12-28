@@ -812,6 +812,7 @@ class PastRow(BaseModel):
 
 class DayReport(BaseModel):
     day: date
+    since: date | None = None  # premier mois dont des heures sont gardées
     when: Literal["past", "today", "future"]
     view: Kind | None = None  # vue du plan de ce jour, s'il est encore gardé
     solar: bool
@@ -1157,6 +1158,7 @@ def day_report(
         counts = {**counts, **_drawn_cycles(view, house, until)}
     report = DayReport(
         day=day,
+        since=first_month(state),
         when=when,
         view=view.kind if view is not None else None,
         solar=house.solar,

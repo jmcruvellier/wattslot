@@ -321,8 +321,15 @@ export interface Now {
   sentence: string | null;
 }
 
+export interface ConfirmedStart {
+  device: string; // identité du cycle
+  request?: string | null;
+  at_min: number; // heure de la confirmation, en minutes depuis minuit
+}
+
 export interface NextAction {
-  // Équipement dont ce cycle attend la fin (« démarre après ») : pas de « C'est lancé ».
+  request?: string | null; // uid de sa demande, renvoyé par « C'est lancé »
+  // Équipement dont ce cycle attend la fin (« démarre après ») : « C'est lancé » le demande.
   waits_for?: string | null;
   device: string;
   start_min: number;
@@ -384,7 +391,9 @@ export interface DayView {
   next_action?: NextAction | null;
   // Sans prochaine action : pourquoi (tout est lancé, annulé, rien de prévu aujourd'hui).
   idle_reason?: "all_started" | "cancelled" | "nothing_planned" | null;
-  declared_launches?: string[]; // « C'est lancé » sur lequel on peut encore revenir
+  // Départs confirmés (« C'est lancé ») que les mesures ne montrent pas encore.
+  confirmed_starts?: ConfirmedStart[];
+  declared_launches?: string[]; // leurs cycles seulement
 }
 
 export type QualityLevel = "good" | "fair" | "poor";

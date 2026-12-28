@@ -630,7 +630,7 @@
     "no_device": "Geen enkel apparaat in je huis kan op aanvraag starten.",
     "sheet_done": "Aanvraag opgeslagen: de volgende berekening plant hem op het beste moment.",
     "sheet_close": "Klaar",
-    "state_declared": "gemarkeerd als gestart",
+    "state_declared": "start bevestigd",
     "planned_on": "gepland {day}",
     "by_day": "uiterlijk {day}",
     "not_placed": "nog niet ingepland",
@@ -648,6 +648,22 @@
     "asked_on": "gevraagd {day}",
     "edit": "Wijzigen",
     "edit_title": "Aanvraag wijzigen"
+  },
+  "starts": {
+    "confirmed": "Start bevestigd: {device}",
+    "withdrawn": "Bevestiging ongedaan gemaakt: {device} moet weer worden gestart",
+    "failed": "De start kon niet worden bevestigd: {device}. Controleer de getoonde status en probeer het opnieuw.",
+    "changed": "Er is niets bevestigd: het verzoek {device} staat niet meer in het plan van vandaag.",
+    "undo_failed": "De bevestiging kon niet ongedaan worden gemaakt: {device}. Probeer het opnieuw.",
+    "undo": "Ongedaan maken",
+    "close": "Sluiten",
+    "sending": "Bevestigen…",
+    "state_at": "start bevestigd om {time}, nog niet gedetecteerd",
+    "withdraw": "Start ongedaan maken",
+    "cancel_request": "Verzoek annuleren",
+    "waits": "{before} is nog niet klaar. Is {device} echt gestart?",
+    "waits_yes": "Ja, gestart",
+    "waits_no": "Nee"
   },
   "settings": {
     "loading": "Instellingen worden gelezen…",
@@ -1949,11 +1965,9 @@
       "slot_late": "De geplande start om {start} is voorbij: start zo snel mogelijk.",
       "now": "nu",
       "launched": "Is gestart",
-      "launched_failed": "De start kon niet worden opgeslagen.",
       "waits_for": "Te starten zodra {device} klaar is.",
-      "declared": "{device}: gemarkeerd als gestart.",
-      "undo": "Nog niet gestart",
-      "undo_failed": "Het ongedaan maken is mislukt.",
+      "declared": "{device}: start bevestigd.",
+      "undo": "Start ongedaan maken",
       "remind": "Herinner me",
       "reminder_set": "Herinnering gepland",
       "remind_failed": "De herinnering kon niet worden opgeslagen.",
@@ -2345,7 +2359,8 @@
       "done": "{device}: klaar",
       "running": "{device}: eindigt om {time}",
       "planned": "Na {device}, verwacht klaar om {time}",
-      "waiting": "Wacht op het einde van {device}"
+      "waiting": "Wacht op het einde van {device}",
+      "confirmed": "{device}: start bevestigd"
     },
     "moment": "Het huis op dit moment",
     "state": {
@@ -2512,6 +2527,7 @@
     "row": {
       "none": "niets gepland",
       "planned": "gepland",
+      "confirmed": "start bevestigd",
       "running": "bezig",
       "done": "klaar",
       "late": "te starten",

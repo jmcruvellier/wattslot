@@ -16,6 +16,7 @@ import { problemsText, toLookAt, useStatus } from "../nav/status";
 import { UpdateContext, useUpdate } from "../nav/updates";
 import { useLastRun } from "../plan/PlanActions";
 import { CardsContext } from "../ui/cards";
+import StartNotice from "../plan/StartNotice";
 import StartScreen, { type Setup } from "../start/StartScreen";
 import { alertsOf } from "./alerts";
 import { FocusContext, screenOf, type Focus } from "./assistant/context";
@@ -239,6 +240,7 @@ export default function NextApp() {
                 </Suspense>
               )}
               {health && <News health={health} onAll={() => navigate("#/settings/news")} />}
+              <StartNotice />
               {dialog}
             </div>
             </FocusContext.Provider>

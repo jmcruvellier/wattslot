@@ -101,6 +101,57 @@ def test_the_route_ties_the_declaration_to_the_request_of_the_cycle(tmp_path: Pa
     assert declared.load(database, today) == {"Lave-linge"}  # hors du plan : sans demande
 
 
+def _api(tmp_path: Path, planning: list[dict[str, object]]) -> FastAPI:
+    app = FastAPI()
+    app.include_router(declared.router)
+    app.state.database = open_database(tmp_path)
+    app.state.raw = SimpleNamespace(zone=ZoneInfo("Europe/Paris"))
+    today = datetime.now(UTC).astimezone(ZoneInfo("Europe/Paris")).date()
+    PlanStore(app.state.database).save("today", today, {"planning": planning}, 0.1, False)
+    return app
+
+
+def test_a_confirmation_is_worth_for_the_request_shown_only(tmp_path: Path) -> None:
+    """28/12/2026 : un double clic confirmait le lave-linge, puis le sèche-linge venu à sa place.
+    Répétée, une confirmation ne change rien ; sa demande partie, elle est refusée."""
+    url = "/api/planning/launched"
+    app = _api(
+        tmp_path,
+        [
+            {"equipement": "Lave-linge", "demande": "app-1"},
+            {"equipement": "Sèche-linge", "demande": "app-2"},
+            {"equipement": "Sèche-linge", "rang": 2, "demande": "app-3"},
+        ],
+    )
+    with TestClient(app) as api:
+        first = api.post(url, json={"device": "Lave-linge", "request": "app-1"})
+        again = api.post(url, json={"device": "Lave-linge", "request": "app-1"})
+        assert (first.status_code, again.status_code) == (201, 200)
+        assert again.json() == first.json()  # même instant
+        assert [said["device"] for said in api.get(url).json()] == ["Lave-linge"]
+
+        # Le nom ne suffit pas : la demande dit de quel cycle il s'agit.
+        second = api.post(url, json={"device": "Sèche-linge", "request": "app-3"})
+        assert second.json()["device"] == "Sèche-linge #2"
+
+        gone = api.post(url, json={"device": "Lave-linge", "request": "app-9"})
+        assert (gone.status_code, gone.json()["detail"]) == (409, "request_not_planned")
+        assert len(api.get(url).json()) == 2
+
+
+def test_withdrawing_a_confirmation_only_touches_its_own_request(tmp_path: Path) -> None:
+    url = "/api/planning/launched"
+    app = _api(tmp_path, [{"equipement": "Sèche-linge", "demande": "app-2"}])
+    with TestClient(app) as api:
+        api.post(url, json={"device": "Sèche-linge", "request": "app-2"})
+        assert api.delete(f"{url}/Sèche-linge?uid=app-1").status_code == 404
+        assert len(api.get(url).json()) == 1
+        assert api.delete(f"{url}/Sèche-linge?uid=app-2").status_code == 204
+        assert api.get(url).json() == []
+        # Confirmée de nouveau : un autre instant, la même demande.
+        assert api.post(url, json={"device": "x", "request": "app-2"}).status_code == 201
+
+
 def test_routes(tmp_path: Path) -> None:
     app = FastAPI()
     app.include_router(declared.router)
@@ -109,7 +160,9 @@ def test_routes(tmp_path: Path) -> None:
     with TestClient(app) as api:
         assert api.get("/api/planning/launched").json() == []
         assert api.post("/api/planning/launched", json={"device": "Lave-linge"}).status_code == 201
-        assert api.get("/api/planning/launched").json() == [{"device": "Lave-linge"}]
+        assert api.get("/api/planning/launched").json() == [
+            {"device": "Lave-linge", "request": None}
+        ]
         assert api.delete("/api/planning/launched/Lave-linge").status_code == 204
         assert api.delete("/api/planning/launched/Lave-linge").status_code == 404
         assert api.get("/api/planning/launched").json() == []

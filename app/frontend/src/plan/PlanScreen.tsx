@@ -67,6 +67,7 @@ export default function PlanScreen() {
       today={tab === "today"}
       computedAt={load.status === "day" || load.status === "week" ? load.view.computed_at : null}
       started={load.status === "day" && tab === "today" ? startedDevices(load.view) : startedToday}
+      running={load.status === "day" && tab === "today" ? load.view.timeline.statuses.filter((status) => status.running).map((status) => status.device) : []}
     />
   );
 

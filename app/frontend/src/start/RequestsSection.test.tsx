@@ -1,8 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
+import { forgetStarts } from "../plan/declared";
 import RequestsSection, { type UserRequest } from "./RequestsSection";
 import { REQUESTS_EVENT } from "./pendingLatest";
 
@@ -52,6 +53,7 @@ describe("RequestsSection", () => {
   });
 
   afterEach(() => {
+    forgetStarts();
     vi.restoreAllMocks();
   });
 
@@ -97,7 +99,7 @@ describe("RequestsSection", () => {
 
     expect(calls.some((call) => call.url === "api/requests/1/done" && call.method === "POST")).toBe(true);
     expect(calls.some((call) => call.url === "api/requests/1" && call.method === "DELETE")).toBe(true);
-    expect(screen.getByText("Lave-linge : fait").closest("details")?.open).toBe(false);
+    expect(screen.getByText("Lave-linge : terminé").closest("details")?.open).toBe(false);
   });
 
   it("numérote les demandes en cours d'un équipement qui a plusieurs cycles dans le plan du jour", async () => {
@@ -146,7 +148,7 @@ describe("RequestsSection", () => {
     );
 
     const row = (await screen.findByText("Lave-linge")).closest("li") as HTMLElement;
-    expect(row.querySelector(".requests-state")).toHaveTextContent("fait");
+    expect(row.querySelector(".requests-state")).toHaveTextContent("terminé");
     // Une annulation n'est pas une demande faite ; une demande close la veille reste à la veille.
     expect(screen.queryByText("Lave-vaisselle")).toBeNull();
     expect(screen.queryByText("Sèche-linge")).toBeNull();
@@ -194,10 +196,47 @@ describe("RequestsSection", () => {
     await user.click(await screen.findByRole("button", { name: "C'est lancé" }));
 
     const call = calls.find((c) => c.url === "api/planning/launched");
-    expect(call).toMatchObject({ method: "POST", body: { device: "Lave-vaisselle #2" } });
+    expect(call).toMatchObject({ method: "POST", body: { device: "Lave-vaisselle #2", request: "app-1" } });
     // Un cycle après le premier : sa déclaration change le plan, le calcul est relancé.
     expect(calls.some((c) => c.url === "api/planning/run" && c.method === "POST")).toBe(true);
-    expect(screen.getByText("marqué comme lancé")).toBeInTheDocument();
+    expect(screen.getByText("départ confirmé")).toBeInTheDocument();
+  });
+
+  it("annule la confirmation seule, sans toucher à la demande", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi(DEVICES, [
+      { ...OPEN, id: 7, cycle: "Lave-vaisselle", declared: true, declared_at: "2026-10-18T08:02:00Z" },
+    ]);
+    renderSection();
+    const row = (await screen.findByText("Lave-vaisselle")).closest("li") as HTMLElement;
+    expect(row).toHaveTextContent(/départ confirmé à \d+h02, pas encore détecté/);
+    expect(within(row).getByRole("button", { name: "Annuler la demande" })).toBeInTheDocument();
+    await waitFor(() => expect(within(row).getByRole("button", { name: "Annuler le départ" })).toBeEnabled(), { timeout: 3000 });
+    await user.click(within(row).getByRole("button", { name: "Annuler le départ" }));
+    const sent = calls.filter((c) => c.method !== "GET");
+    expect(sent.map((c) => `${c.method} ${c.url}`)).toEqual(["DELETE api/planning/launched/Lave-vaisselle?uid=app-7"]);
+  });
+
+  it("après « C'est lancé », le bouton venu sous le doigt ne répond pas au second clic", async () => {
+    const user = userEvent.setup();
+    let declared = false;
+    const sent: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method !== "GET") sent.push(`${method} ${url}`);
+      if (url === "api/planning/launched") declared = true;
+      if (url.startsWith("api/requests/devices")) return Response.json(DEVICES);
+      return Response.json(url.startsWith("api/requests") ? [{ ...OPEN, id: 7, cycle: "Lave-vaisselle", declared }] : {});
+    });
+    renderSection();
+    await user.click(await screen.findByRole("button", { name: "C'est lancé" }));
+    const row = (await screen.findByRole("button", { name: "Annuler le départ" })).closest("li") as HTMLElement;
+    for (const button of within(row).getAllByRole("button")) {
+      expect(button).toBeDisabled();
+      await user.click(button);
+    }
+    expect(sent).toEqual(["POST api/planning/launched"]);
   });
 
   it("sous un jour à venir : une demande s'annule, mais ne peut pas avoir été faite ni lancée", async () => {
@@ -264,7 +303,7 @@ describe("RequestsSection", () => {
     );
 
     const row = (await screen.findByText("Lave-linge")).closest("li") as HTMLElement;
-    expect(row).toHaveTextContent("Lave-lingefait");
+    expect(row).toHaveTextContent("Lave-lingeterminé");
     expect(within(row).queryByRole("button")).toBeNull();
     expect(screen.queryByText("Lave-vaisselle")).toBeNull(); // demande d'un autre jour
   });
@@ -342,7 +381,7 @@ describe("RequestsSection", () => {
     expect(await screen.findByText("Aucune demande ce jour-là.")).toBeInTheDocument();
   });
 
-  it("dit « lancé » dès que les mesures voient le cycle, sans attendre le calcul", async () => {
+  it("dit « terminé » dès que les mesures voient le cycle, sans attendre le calcul", async () => {
     // 23/11/2026 : la tuile disait « lancé à 0h02, en cours », la demande « marqué comme lancé ».
     mockApi(DEVICES, [{ ...OPEN, cycle: "Lave-vaisselle", declared: true }]);
     render(
@@ -352,8 +391,8 @@ describe("RequestsSection", () => {
     );
 
     const row = (await screen.findByText("Lave-vaisselle")).closest("li") as HTMLElement;
-    expect(row.querySelector(".requests-state")).toHaveTextContent("lancé");
-    expect(row).not.toHaveTextContent("marqué comme lancé");
+    expect(row.querySelector(".requests-state")).toHaveTextContent("terminé");
+    expect(within(row).queryByRole("button", { name: "Annuler le départ" })).toBeNull();
     expect(within(row).queryByRole("button", { name: "C'est lancé" })).toBeNull();
   });
 

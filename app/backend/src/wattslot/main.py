@@ -1799,11 +1799,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         next_planning = later.content.get("planning", []) if later and later.day == tomorrow else []
         assigned = {uid: previous.day for uid, previous in store.assignments(today).items()}
         dated = user_requests.with_days(user_requests.recent(database, now), assigned, today)
-        return user_requests.with_cycles(
-            user_requests.with_starts_of(dated, tomorrow, next_planning),
-            planning,
-            declared.load(database, today),
+        launches = {launch.device: launch.at for launch in declared.launches(database, today)}
+        found = user_requests.with_cycles(
+            user_requests.with_starts_of(dated, tomorrow, next_planning), planning, set(launches)
         )
+        return [
+            asked.model_copy(update={"declared_at": launches[asked.cycle]})
+            if asked.declared and asked.cycle
+            else asked
+            for asked in found
+        ]
 
     @app.post("/api/requests")
     def post_request(request: Request, asked: NewRequest) -> user_requests.UserRequest:

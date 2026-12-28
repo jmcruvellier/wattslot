@@ -52,7 +52,7 @@ import OtherStarts from "./OtherStarts";
 import HourTiles from "./HourTiles";
 import { hourDetails, type Lane } from "./hourDetail";
 import { cancelTask, restoreTask } from "./cancelled";
-import { withdrawLaunched } from "./declared";
+import { withdrawStart } from "./declared";
 import type { StartChoice } from "./startChoices";
 import { useProposals } from "./fullCharge";
 import type { FullChargeOption } from "./types";
@@ -655,7 +655,7 @@ export default function TimelineCard({
               <Button
                 icon="refresh"
                 disabled={cancelling === "running"}
-                onClick={() => void run(() => withdrawLaunched(picked.device))}
+                onClick={() => void run(() => withdrawStart({ cycle: picked.device }))}
               >
                 {t("today.next.undo")}
               </Button>

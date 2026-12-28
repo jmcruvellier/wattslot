@@ -15,6 +15,7 @@ import PhasesCard from "../plan/PhasesCard";
 import { capitalized } from "../plan/sky";
 import { startChoices } from "../plan/startChoices";
 import type { CardLine } from "../plan/types";
+import { useStarts, withdrawStart } from "../plan/declared";
 import RequestsSection from "../start/RequestsSection";
 import type { AlertItem } from "./alerts";
 import { shiftDay, useApi, useDay, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
@@ -28,7 +29,9 @@ import Plot, { type Column } from "./Plot";
 import { DaySummary } from "./Report";
 import type { DeviceTab } from "./routes";
 import { useShell } from "./shell";
-import { Btn, Facts, FileFrame, Inline, Message, PeriodNav, Plain } from "./ui";
+import { CoverageNote, PeriodPicker } from "./PeriodPicker";
+import { periodName, periodStart, shiftPeriod, useFirstPeriod } from "./periods";
+import { Btn, Facts, FileFrame, Inline, Message, Plain } from "./ui";
 import { energyText } from "./units";
 
 const HourPanel = lazy(() => import("./HourPanel"));
@@ -116,6 +119,7 @@ function DayRequests() {
           future={day === null || day > today}
           computedAt={view?.computed_at ?? null}
           started={started}
+          running={(view?.timeline.statuses ?? []).filter((status) => status.running).map((status) => status.device)}
         />
       </div>
     </>
@@ -221,6 +225,7 @@ function StartPanel({ cycle, day }: { cycle: string; day: string }) {
   const { open, go } = usePanel();
   const house = useHouse();
   const minute = useNowMinute();
+  const starts = useStarts();
   const { report, view } = useDay(day);
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   const plan = view.data?.day === day ? view.data : undefined;
@@ -233,6 +238,7 @@ function StartPanel({ cycle, day }: { cycle: string; day: string }) {
   const choice = startChoices(plan)[cycle] ?? { alternatives: [], chosen: false };
   const explained = plan.explanations.find((item) => item.device === cycle);
   const cancelled = plan.timeline.cancelled?.includes(cycle) ?? false;
+  const said = plan.confirmed_starts?.find((item) => item.device === cycle);
   const changed = () => {
     reloadView();
     view.reload();
@@ -269,8 +275,16 @@ function StartPanel({ cycle, day }: { cycle: string; day: string }) {
           <p>{explained.text}</p>
         </>
       )}
-      <h3>{t("next.other_starts")}</h3>
-      <div className="nx-former">
+      {said && (
+        <div className="nx-start-said">
+          <p>{capitalized(t("starts.state_at", { time: clock(said.at_min, language) }))}</p>
+          <Btn disabled={starts.busy !== null} onClick={() => void withdrawStart({ cycle, request: said.request, name: label })}>
+            {t("starts.withdraw")}
+          </Btn>
+        </div>
+      )}
+      {!said && <h3>{t("next.other_starts")}</h3>}
+      {!said && <div className="nx-former">
         <OtherStarts
           device={cycle}
           alternatives={choice.alternatives}
@@ -279,8 +293,8 @@ function StartPanel({ cycle, day }: { cycle: string; day: string }) {
           day={day === today ? undefined : day}
           freeFrom={day === today ? minute : -1}
         />
-      </div>
-      {day === today && (
+      </div>}
+      {day === today && !said && (
         <p>
           <Btn disabled={state === "busy"} onClick={() => act(() => (cancelled ? restoreTask(cycle) : cancelTask(cycle)))}>
             {t(cancelled ? "next.alert.restore" : "today.next.cancel")}
@@ -524,15 +538,11 @@ export function EnergyMonth({ which }: { which: Which }) {
   const { language, t } = useI18n();
   const { today } = useShell();
   const house = useHouse();
-  const current = `${today.slice(0, 7)}-01`;
-  const [start, setStart] = useState(current);
+  const [start, setStart] = useState(() => periodStart("month", today));
   const { data, loading } = useApi<PeriodReport>(`api/history/period/month?start=${start}`, 5 * 60_000);
-  const name = capitalized(new Date(`${start}T12:00:00`).toLocaleDateString(language, { month: "long", year: "numeric" }));
-  const move = (count: number) => {
-    const [year, month] = start.split("-").map(Number);
-    return new Date(Date.UTC(year, month - 1 + count, 1)).toISOString().slice(0, 10);
-  };
-  const size = Number(shiftDay(move(1), -1).slice(8, 10));
+  const first = useFirstPeriod("month", data, start);
+  const name = periodName("month", start, language);
+  const size = Number(shiftDay(shiftPeriod("month", start, 1), -1).slice(8, 10));
   const sides = SIDES[which].filter((side) => side.key !== "export_kwh" || house.solar);
   const buckets = data?.buckets ?? [];
   const slot = (day: string) => Number(day.slice(8, 10)) - 1;
@@ -543,12 +553,7 @@ export function EnergyMonth({ which }: { which: Which }) {
   }));
   return (
     <div className="nx-consumption">
-      <PeriodNav
-        label={name}
-        previous={!data?.since || move(-1) >= `${data.since.slice(0, 7)}-01` ? () => setStart(move(-1)) : null}
-        next={start < current ? () => setStart(move(1)) : null}
-        options={{ value: start, items: [{ value: start, label: name }], onChange: setStart }}
-      />
+      <PeriodPicker period="month" shown={start} first={first} today={today} onChange={setStart} />
       {sides.length > 1 && (
         <div className="nx-keys">
           {sides.map((side) => (
@@ -586,6 +591,7 @@ export function EnergyMonth({ which }: { which: Which }) {
               return { label: t(side.label), value: energyText(value) };
             })}
           />
+          <CoverageNote report={data} />
         </>
       ) : (
         <Message title={t(loading ? "next.loading" : "next.unavailable")} />

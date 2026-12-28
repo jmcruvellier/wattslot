@@ -41,7 +41,7 @@ from wattslot.views.display import (
     phase_hours,
     recalculated_production,
 )
-from wattslot.views.now import IdleReason, NextAction, Now
+from wattslot.views.now import ConfirmedStart, IdleReason, NextAction, Now
 from wattslot.views.timeline import Timeline, build_timeline
 
 # Jours de l'horizon après demain (J+2 à J+6) : affichés comme Demain, prévision seulement.
@@ -286,7 +286,9 @@ class DayView(BaseModel):
     next_action: NextAction | None = None
     # Sans prochaine action : pourquoi (tout est lancé, annulé, rien de prévu aujourd'hui).
     idle_reason: IdleReason | None = None
-    # « C'est lancé » sur lequel on peut encore revenir (cycle pas reconnu dans les mesures).
+    # Départs confirmés (« C'est lancé ») que les mesures ne montrent pas encore : on peut
+    # revenir dessus. ``declared_launches`` : leurs cycles seulement (ancienne interface).
+    confirmed_starts: list[ConfirmedStart] = []
     declared_launches: list[str] = []
 
 

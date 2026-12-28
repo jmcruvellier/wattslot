@@ -24,7 +24,7 @@ from wattslot import (
 from wattslot.corrections import CorrectionStore
 from wattslot.languages import language_of
 from wattslot.objective_settings import Preset
-from wattslot.planning import cancelled, declared, weather
+from wattslot.planning import cancelled, choices, declared, weather
 from wattslot.planning.engine import Objective
 from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice
 from wattslot.planning.journal import CycleJournal, cycle_appliances, separated_actual
@@ -35,7 +35,7 @@ from wattslot.planning.store import PlanStore
 from wattslot.tariff import off_peak_ranges
 from wattslot.views.day import LATER_KINDS, DayView, Kind, LaterKind, build_day
 from wattslot.views.display import Context, recalculated_production
-from wattslot.views.now import declared_pending, idle_reason, measure_now, next_action
+from wattslot.views.now import confirmed_starts, idle_reason, measure_now, next_action
 from wattslot.views.sky import sky_of
 from wattslot.views.timeline import running_at_midnight, split_carried
 from wattslot.views.week import WeekView, build_week
@@ -332,12 +332,15 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
     view = _with_sky(state, view, moment)  # avec le temps de l'heure en cours
     explanations = {e.device: e.text for e in view.explanations}
     details = {e.device: e.explanation for e in view.explanations}
-    launched = declared.load(state.database, plan.day)
+    launches = declared.launches(state.database, plan.day)
+    launched = {launch.device for launch in launches}
     action = next_action(view.timeline, explanations, moment, context, details, launched)
     dropped = cancelled.load(state.database, plan.day)
+    confirmed = confirmed_starts(view.timeline, launches, context)
     if action is not None:
         action = action.model_copy(
             update={
+                "request": choices.request_of(content.get("planning", []), action.device),
                 "reminder": action.device in reminders.pending(state.database, plan.day),
                 "can_remind": notifications.load(state.database).service_of("device_now")
                 is not None,
@@ -352,7 +355,8 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
             "idle_reason": (
                 idle_reason(view.timeline, launched, dropped) if action is None else None
             ),
-            "declared_launches": declared_pending(view.timeline, moment, context, launched),
+            "confirmed_starts": confirmed,
+            "declared_launches": [start.device for start in confirmed],
             # Planifications annulées pour aujourd'hui, rétablies depuis la frise.
             "timeline": view.timeline.model_copy(update={"cancelled": sorted(dropped)}),
         }

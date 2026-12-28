@@ -22,6 +22,7 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import ConnectionState
 from wattslot.home_model import LINES, Phase, Supply
 from wattslot.languages import LANGUAGES, number
+from wattslot.planning import declared
 from wattslot.planning.explain import catalog
 from wattslot.planning.journal import cycle_appliances
 from wattslot.planning.tariff_sources import needs_states, tariff_context
@@ -291,6 +292,11 @@ async def get_day_plan(state: Any, day: Day = "today") -> dict[str, Any]:
     if day == "today":
         # Une phrase plutôt qu'une valeur vide : les modèles recopiaient le champ « null ».
         found["next_appliance"] = _next_action(view, lang) or catalog(lang)["assistant.no_next"]
+        if view.confirmed_starts:
+            found["confirmed_not_detected"] = [
+                {"device": start.device, "status": _confirmed_text(start.at_min, lang)}
+                for start in view.confirmed_starts
+            ]
         if view.next_action is None:
             later = await _next_planned(state, view.day)
             if later is not None:
@@ -305,6 +311,12 @@ def _status_text(status: str, shift_min: int | None, lang: str) -> str:
         key = "late" if shift_min > 0 else "early"
         return texts[f"assistant.status.{key}"].format(minutes=abs(shift_min))
     return texts[f"assistant.status.{'on_time' if status == 'shifted' else status}"]
+
+
+def _confirmed_text(at_min: int, lang: str) -> str:
+    """« C'est lancé » sans cycle vu : ni « prévu », ni « en marche »."""
+    text = catalog(lang)["assistant.status.confirmed"]
+    return str(text).format(time=clock(at_min / 60))
 
 
 ControlMode = Literal["recommendation_only"]
@@ -358,7 +370,10 @@ async def explain_device(state: Any, device: str, day: Day = "today") -> dict[st
         found["planned"] = _bars(row.planned)
         if row.actual:
             found["actual"] = _bars(row.actual)
-    if status is not None:
+    said = next((s for s in view.confirmed_starts if s.device == name), None)
+    if said is not None:
+        found["status"] = _confirmed_text(said.at_min, language(state))
+    elif status is not None:
         found["status"] = _status_text(status.status, status.shift_min, language(state))
     if explanation:
         found["why"] = explanation
@@ -1406,6 +1421,14 @@ def get_requests(state: Any) -> dict[str, Any]:
     texts = catalog(lang)
     today = today_of(state)
     found = user_requests.recent(state.database, datetime.now(UTC))
+    said = {launch.request: launch.at for launch in declared.launches(state.database, today)}
+
+    def confirmed(r: user_requests.UserRequest) -> dict[str, str]:
+        at = said.get(f"{user_requests.UID_PREFIX}{r.id}")
+        if at is None or r.launched_on or r.status is not user_requests.Status.OPEN:
+            return {}
+        local = at.astimezone(state.raw.zone)
+        return {"status": _confirmed_text(local.hour * 60 + local.minute, lang)}
 
     def described(r: user_requests.UserRequest) -> dict[str, Any]:
         return {
@@ -1423,6 +1446,7 @@ def get_requests(state: Any) -> dict[str, Any]:
                 if r.finish_hour is not None
                 else {}
             ),
+            **confirmed(r),
             **({"launched_on": _when(r.launched_on, today, lang)} if r.launched_on else {}),
         }
 

@@ -195,8 +195,8 @@ describe("PlanScreen", () => {
     await user.click(await screen.findByRole("tab", { name: "Semaine" }));
 
     const panel = (await screen.findByRole("heading", { name: "Mes demandes" })).closest("section") as HTMLElement;
-    await waitFor(() => expect(panel.querySelector(".requests-state")).toHaveTextContent(/^lancé$/));
-    expect(panel).not.toHaveTextContent("marqué comme lancé");
+    await waitFor(() => expect(panel.querySelector(".requests-state")).toHaveTextContent(/^(en marche|terminé)$/));
+    expect(panel).not.toHaveTextContent("départ confirmé");
   });
 
   it("rouvre la dernière vue ouverte dans ce navigateur", async () => {

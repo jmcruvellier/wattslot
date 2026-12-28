@@ -2,7 +2,6 @@
 // l'ancien écran Aujourd'hui montrait en encadrés séparés, plus les cycles inhabituels.
 
 import { restoreTask } from "../plan/cancelled";
-import { withdrawLaunched } from "../plan/declared";
 import { wholeHour } from "../plan/format";
 import { tonight } from "../plan/fullCharge";
 import type { DayView, FullChargeOption } from "../plan/types";
@@ -73,14 +72,6 @@ export function alertsOf({
     }
     if (view.history_pending) {
       items.push({ id: "provisional", tone: "info", text: t("plan.provisional", { count: view.history_pending }) });
-    }
-    for (const device of view.declared_launches ?? []) {
-      items.push({
-        id: `launched-${device}`,
-        tone: "info",
-        text: t("today.next.declared", { device }),
-        action: { label: t("today.next.undo"), run: () => withdrawLaunched(device) },
-      });
     }
     for (const device of view.timeline.cancelled ?? []) {
       items.push({

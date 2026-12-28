@@ -18,6 +18,7 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor, Phase, Supply
 from wattslot.languages import LANGUAGES
 from wattslot.main import create_app
+from wattslot.planning.declared import Launch
 from wattslot.planning.plan import Alternative, Explanation, Reason
 from wattslot.planning.store import PlanStore
 from wattslot.storage.database import open_database
@@ -25,7 +26,7 @@ from wattslot.storage.graph import GraphStore
 from wattslot.views.display import Context
 from wattslot.views.now import (
     TEXTS,
-    declared_pending,
+    confirmed_starts,
     idle_reason,
     measure_now,
     next_action,
@@ -329,6 +330,7 @@ def _timeline(*statuses: tuple[str, str, int, int]) -> Timeline:
             "rows": [
                 {"device": "Lave-linge", "kind": "cycle", "planned": [], "actual": []},
                 {"device": "Lave-vaisselle", "kind": "cycle", "planned": [], "actual": []},
+                {"device": "Sèche-linge", "kind": "cycle", "planned": [], "actual": []},
                 {"device": "Piscine", "kind": "runtime", "planned": [], "actual": []},
             ],
             "empty": None,
@@ -404,17 +406,25 @@ def test_next_action_skips_a_device_declared_launched() -> None:
     assert next_action(timeline, {}, NOON, CONTEXT, declared=both) is None
 
 
-def test_a_declared_launch_can_be_withdrawn_until_its_cycle_is_seen() -> None:
+def test_a_confirmed_start_stays_open_until_its_cycle_is_seen() -> None:
     timeline = _timeline(
         ("Lave-vaisselle", "on_time", 600, 700),  # cycle reconnu : plus rien à reprendre
         ("Lave-linge", "planned", 780, 900),
+        ("Sèche-linge", "no_cycle", 500, 600),  # plage finie sans rien voir : encore à reprendre
         ("Piscine", "planned", 700, 900),  # pas un cycle
     )
-    said = {"Lave-vaisselle", "Lave-linge", "Piscine"}
-    assert declared_pending(timeline, NOON, CONTEXT, said) == ["Lave-linge"]
-    assert declared_pending(timeline, NOON, CONTEXT, set()) == []
-    late = datetime(2026, 10, 15, 14, 0, tzinfo=UTC)  # 16 h, plage finie
-    assert declared_pending(timeline, late, CONTEXT, said) == []
+    said = [
+        Launch(device=device, request=f"app-{rank}", at=NOON)
+        for rank, device in enumerate(("Lave-vaisselle", "Lave-linge", "Sèche-linge", "Piscine"))
+    ]
+    found = confirmed_starts(timeline, said, CONTEXT)
+    assert [(start.device, start.request) for start in found] == [
+        ("Lave-linge", "app-1"),
+        ("Sèche-linge", "app-2"),
+    ]
+    local = NOON.astimezone(CONTEXT.zone)
+    assert found[0].at_min == local.hour * 60 + local.minute
+    assert confirmed_starts(timeline, [], CONTEXT) == []
 
 
 def test_idle_reason_says_why_nothing_is_to_start() -> None:
@@ -445,6 +455,28 @@ def test_a_declared_launch_reaches_the_today_view(tmp_path: Path) -> None:
             assert created.status_code == 201
         found = client.get("/api/views/today").json()
     assert found["next_action"] is None
+    assert [start["device"] for start in found["confirmed_starts"]] == found["declared_launches"]
+
+
+def test_the_next_action_carries_its_request(tmp_path: Path) -> None:
+    """« C'est lancé » renvoie la demande que l'écran montrait."""
+    today = {**state_of(state_named("tomorrow_laundry")), "date_cible": date.today()}
+    for rank, item in enumerate(today["planning"]):
+        item["demande"] = f"app-{rank}"
+    with TestClient(create_app(_settings(tmp_path))) as client:
+        PlanStore(open_database(tmp_path / "data")).save(
+            "today", today["date_cible"], today, 1.0, False
+        )
+        found = client.get("/api/views/today").json()["next_action"]
+        if found is None:  # le soir, plus rien à lancer dans ce plan
+            return
+        said = client.post(
+            "/api/planning/launched", json={"device": found["device"], "request": found["request"]}
+        )
+        after = client.get("/api/views/today").json()
+    assert said.json()["request"] == found["request"]
+    assert after["next_action"] is None or after["next_action"]["request"] != found["request"]
+    assert found["device"] in [start["device"] for start in after["confirmed_starts"]]
 
 
 def test_today_view_carries_now_and_next_action_other_days_do_not(tmp_path: Path) -> None:

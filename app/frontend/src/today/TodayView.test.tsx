@@ -9,6 +9,8 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import { RUN_EVENT, TAB_KEY } from "../plan/planView";
 import { TODAY } from "../plan/testViews";
 import type { DayView, NextAction, Now } from "../plan/types";
+import { forgetStarts } from "../plan/declared";
+import StartNotice from "../plan/StartNotice";
 import TodayView from "./TodayView";
 
 const NOW: Now = {
@@ -78,6 +80,7 @@ function mockApi(view: DayView | null, features: object | null = null) {
 function renderView() {
   return render(
     <I18nProvider>
+      <StartNotice />
       <TodayView />
     </I18nProvider>,
   );
@@ -90,6 +93,7 @@ describe("TodayView", () => {
   });
 
   afterEach(() => {
+    forgetStarts();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -189,7 +193,8 @@ describe("TodayView", () => {
       const url = String(input);
       if (url.startsWith("api/views/today")) {
         const next_action = [ACTION, NEXT].find((action) => !launched.includes(action.device)) ?? null;
-        return Response.json({ ...TODAY, now: NOW, next_action, declared_launches: [...launched] });
+        const confirmed_starts = launched.map((device) => ({ device, request: null, at_min: 602 }));
+        return Response.json({ ...TODAY, now: NOW, next_action, confirmed_starts });
       }
       if (url.startsWith("api/planning/launched/") && init?.method === "DELETE") {
         launched.splice(launched.indexOf(decodeURIComponent(url.split("/").pop() ?? "")), 1);
@@ -208,11 +213,12 @@ describe("TodayView", () => {
     await userEvent.click(screen.getByRole("button", { name: "C'est lancé" }));
     expect(await screen.findByRole("heading", { name: "Lancez Lave-vaisselle" })).toBeInTheDocument();
     expect(launched).toEqual(["Lave-linge"]);
-    // Le retour en arrière est replié sous « Autre heure » : la carte montre l'appareil suivant seul.
-    expect(screen.queryByText(/Lave-linge : marqué comme lancé\./)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Autre heure" }));
-    expect(screen.getByText(/Lave-linge : marqué comme lancé\./)).toBeInTheDocument();
+    // Le départ confirmé reste écrit, sans attendre d'être détecté.
+    expect(screen.getByText(/Lave-linge : départ confirmé à 10h02, pas encore détecté/)).toBeInTheDocument();
+    // 28/12/2026 : le second clic d'un double clic tombait sur l'appareil suivant.
+    expect(screen.getByRole("button", { name: "C'est lancé" })).toBeDisabled();
 
+    await waitFor(() => expect(screen.getByRole("button", { name: "C'est lancé" })).toBeEnabled(), { timeout: 3000 });
     await userEvent.click(screen.getByRole("button", { name: "C'est lancé" }));
     expect(await screen.findByRole("heading", { name: "Rien à lancer d'ici ce soir" })).toBeInTheDocument();
     expect(launched).toEqual(["Lave-linge", "Lave-vaisselle"]);
@@ -220,20 +226,21 @@ describe("TodayView", () => {
     expect(window.localStorage.length).toBe(0);
     expect(fetchMock).toHaveBeenCalled();
 
-    // Clic par erreur : « Pas encore lancé » rend l'appareil à la prochaine action.
-    expect(screen.getByText(/Lave-linge : marqué comme lancé\./)).toBeInTheDocument();
-    await userEvent.click(screen.getAllByRole("button", { name: "Pas encore lancé" })[0]);
+    // Clic par erreur : « Annuler le départ » rend l'appareil à la prochaine action.
+    const undo = () => screen.getAllByRole("button", { name: "Annuler le départ" })[0];
+    await waitFor(() => expect(undo()).toBeEnabled(), { timeout: 3000 });
+    await userEvent.click(undo());
     expect(await screen.findByRole("heading", { name: "Lancez Lave-linge" })).toBeInTheDocument();
     expect(launched).toEqual(["Lave-vaisselle"]);
-    expect(screen.getByText(/Lave-vaisselle : marqué comme lancé\./)).toBeInTheDocument();
+    expect(screen.getByText(/Lave-vaisselle : départ confirmé/)).toBeInTheDocument();
   });
 
   it("dit quand le retour en arrière n'a pas abouti", async () => {
-    mockApi({ ...TODAY, now: NOW, next_action: null, declared_launches: ["Lave-linge"] }); // DELETE : 404
+    mockApi({ ...TODAY, now: NOW, next_action: null, confirmed_starts: [{ device: "Lave-linge", at_min: 602 }] }); // DELETE : 404
     renderView();
-    await userEvent.click(await screen.findByRole("button", { name: "Pas encore lancé" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Le retour en arrière n'a pas abouti.");
-    expect(screen.getByText(/Lave-linge : marqué comme lancé\./)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Annuler le départ" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("La confirmation n'a pas pu être annulée : Lave-linge.");
+    expect(screen.getByText(/Lave-linge : départ confirmé/)).toBeInTheDocument();
   });
 
   it("propose « C'est lancé » pour un cycle qui attend la fin d'un autre, avec le rappel de l'ordre", async () => {
@@ -244,14 +251,16 @@ describe("TodayView", () => {
     renderView();
     expect(await screen.findByRole("heading", { name: "Lancez Sèche-linge" })).toBeInTheDocument();
     expect(screen.getByText("À lancer après la fin de Lave-linge.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "C'est lancé" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "C'est lancé" }));
+    expect(screen.getByText(/Lave-linge n'est pas terminé\. Sèche-linge est vraiment lancé \?/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Oui, c'est lancé" })).toBeDisabled(); // pas au double clic
   });
 
   it("dit quand « C'est lancé » n'a pas pu être enregistré, et garde l'action", async () => {
     mockApi({ ...TODAY, now: NOW, next_action: ACTION }); // la route du lancement répond 404
     renderView();
     await userEvent.click(await screen.findByRole("button", { name: "C'est lancé" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Le lancement n'a pas pu être enregistré.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Le départ n'a pas pu être confirmé : Lave-linge.");
     expect(screen.getByRole("heading", { name: "Lancez Lave-linge" })).toBeInTheDocument();
   });
 

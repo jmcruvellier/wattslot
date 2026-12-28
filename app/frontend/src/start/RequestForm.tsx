@@ -6,6 +6,7 @@
 import { useState } from "react";
 
 import { postJson } from "../api";
+import { homeDay } from "../i18n/homeTime";
 import { useI18n } from "../i18n/I18nProvider";
 import { hour } from "../plan/format";
 import Button from "../ui/Button";
@@ -132,7 +133,7 @@ export default function RequestForm({
         </label>
         <label>
           <span>{t("requests.latest")}</span>
-          <input type="date" value={latest} onChange={(event) => setLatest(event.target.value)} />
+          <input type="date" value={latest} min={homeDay()} onChange={(event) => setLatest(event.target.value)} />
         </label>
       </div>
       <div className="request-form-when">

@@ -11,7 +11,7 @@ La prochaine action est le prochain appareil à cycle encore à venir dans le pl
 son explication (« Pourquoi ce plan »).
 """
 
-from collections.abc import Mapping, Set
+from collections.abc import Mapping, Sequence, Set
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -22,6 +22,7 @@ from wattslot.aggregation import PERIODS, QUARTER
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import Phase
 from wattslot.languages import Language
+from wattslot.planning.declared import Launch
 from wattslot.planning.plan import Explanation
 from wattslot.views.display import Context
 from wattslot.views.timeline import DeviceStatus, Timeline
@@ -107,6 +108,8 @@ class OtherStart(BaseModel):
 
 class NextAction(BaseModel):
     device: str
+    # Uid de sa demande : « C'est lancé » la renvoie, et ne vaut que pour elle.
+    request: str | None = None
     start_min: int  # minutes depuis minuit, heure locale
     end_min: int
     explanation: str | None = None
@@ -349,14 +352,40 @@ def _to_start(timeline: Timeline, now_min: int) -> list[DeviceStatus]:
     ]
 
 
-def declared_pending(
-    timeline: Timeline, moment: datetime, context: Context, declared: Set[str]
-) -> list[str]:
-    """Appareils déclarés lancés (« C'est lancé ») sur lesquels on peut encore revenir : leur
-    cycle n'est pas reconnu dans les mesures, et leur plage n'est pas finie."""
-    local = moment.astimezone(context.zone)
-    pending = _to_start(timeline, local.hour * 60 + local.minute)
-    return sorted({status.device for status in pending if status.device in declared})
+class ConfirmedStart(BaseModel):
+    """Départ confirmé par l'utilisateur, pas encore détecté par les mesures."""
+
+    device: str  # identité du cycle
+    request: str | None = None  # uid de sa demande
+    at_min: int  # heure de la confirmation, minutes depuis minuit
+
+
+def confirmed_starts(
+    timeline: Timeline, launches: Sequence[Launch], context: Context
+) -> list[ConfirmedStart]:
+    """Départs confirmés (« C'est lancé ») dont le cycle n'est pas reconnu dans les mesures : on
+    peut encore revenir dessus, même leur plage finie (elle passée, un départ confirmé par
+    erreur ne se reprenait plus, 28/12/2026)."""
+    cycles = {row.device for row in timeline.rows if row.kind == "cycle"}
+    unseen = {
+        status.device
+        for status in timeline.statuses
+        if (status.appliance or status.device) in cycles
+        and status.status in ("planned", "no_cycle")
+        and not status.running
+    }
+    found = []
+    for launch in launches:
+        if launch.device in unseen:
+            local = launch.at.astimezone(context.zone)
+            found.append(
+                ConfirmedStart(
+                    device=launch.device,
+                    request=launch.request,
+                    at_min=local.hour * 60 + local.minute,
+                )
+            )
+    return found
 
 
 IdleReason = Literal["all_started", "cancelled", "nothing_planned"]

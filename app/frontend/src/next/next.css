@@ -426,6 +426,13 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   accent-color: var(--nx-accent);
 }
 
+/* Menu dessiné par le navigateur (téléphone, écran tactile, navigateur sans « base-select ») :
+   sans couleurs à elles, ses lignes prenaient un gris clair sur un thème sombre. */
+.nx :is(option, optgroup) {
+  background-color: var(--surface);
+  color: var(--text);
+}
+
 /* Le menu ouvert prend les couleurs du thème là où le navigateur le permet. Au doigt, celui du
    téléphone est plus commode : il reste le sien. */
 @media (hover: hover) and (pointer: fine) {
@@ -1074,7 +1081,7 @@ html[data-design="next"] .nx select.nx-period-select {
   min-height: 40px;
   padding: 0 var(--s6) 0 var(--s2);
   border-color: transparent;
-  background-color: transparent;
+  background-color: var(--bg); /* transparent, le menu du navigateur s'ouvrait en gris clair sur un thème sombre */
   background-position: right 6px center;
   font-weight: 600;
 }
@@ -1397,6 +1404,45 @@ html[data-design="next"] .nx select.nx-period-select {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--s2);
+}
+
+.nx-launch-ask {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+.nx-launch-ask p {
+  flex: 1 1 100%;
+}
+
+/* Départs confirmés, sous l'appareil suivant. */
+.nx .nx-launch ul.nx-launch-said {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--s2);
+  width: 100%;
+  margin: 0;
+  padding: var(--s3) 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  font-size: var(--sm);
+}
+
+.nx-launch-said li,
+.nx-start-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.nx-launch-said li > span {
+  flex: 1 1 12em;
 }
 
 .nx-launch > [role="alert"] {
@@ -1957,6 +2003,12 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-seg[data-state="planned"] {
   border: 1.5px dashed var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+}
+
+/* Départ confirmé, pas encore détecté : cerné d'un trait plein, sans être rempli comme un cycle vu. */
+.nx-seg[data-state="confirmed"] {
+  border: 1.5px solid var(--tone);
   background: color-mix(in srgb, var(--tone) 12%, transparent);
 }
 
@@ -2868,8 +2920,22 @@ html[data-design="next"] .nx select.nx-period-select {
   line-height: 1.15;
 }
 
-.nx-week-devices > span[data-done="true"] {
+.nx-week-devices > span[data-state="done"] {
   color: color-mix(in srgb, var(--text) 55%, var(--bg));
+}
+
+.nx-week-devices > span:is([data-state="running"], [data-state="confirmed"]) small::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border: 1.5px solid var(--nx-accent);
+  border-radius: 50%;
+  content: "";
+}
+
+.nx-week-devices > span[data-state="running"] small::before {
+  background: var(--nx-accent);
 }
 
 .nx-level {
@@ -3065,7 +3131,12 @@ html[data-design="next"] .nx select.nx-period-select {
   background: var(--nx-accent);
 }
 
-.nx-card small[data-tone="running"] {
+.nx-card small[data-tone="confirmed"]::before {
+  border: 1.5px solid var(--nx-accent);
+  background: none;
+}
+
+.nx-card small:is([data-tone="running"], [data-tone="confirmed"]) {
   color: var(--nx-accent);
   font-weight: 650;
 }
@@ -3117,6 +3188,11 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-card-day i[data-state="planned"] {
   border: 1.5px solid var(--nx-stack-battery);
+  background: none;
+}
+
+.nx-card-day i[data-state="confirmed"] {
+  border: 1.5px solid var(--nx-accent);
   background: none;
 }
 

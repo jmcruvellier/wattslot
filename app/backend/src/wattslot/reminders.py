@@ -123,9 +123,10 @@ async def send_due(
     to_send, launched = await asyncio.to_thread(
         due, plan.content, waiting, local, zone, settings.language
     )
-    # Lancement déclaré (« C'est lancé ») : rappel fermé sans envoi, comme pour un cycle reconnu.
+    # Lancement déclaré (« C'est lancé ») : rien n'est envoyé, mais le rappel reste posé ; la
+    # confirmation annulée, il vaut de nouveau. Il se ferme quand le cycle est reconnu.
     said = declared.load(database, local.date())
-    for device in {*launched, *(said & waiting)}:
+    for device in launched:
         _close(database, device, local.date(), now)
     to_send = [found for found in to_send if found.device not in said]
     day = str(plan.content.get("date_cible"))

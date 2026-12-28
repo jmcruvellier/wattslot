@@ -302,6 +302,27 @@ def test_no_appliance_left_today_is_a_sentence(api: TestClient) -> None:
         assert plan["next_appliance"] == "Plus aucun appareil à lancer aujourd'hui."
 
 
+def test_a_confirmed_start_is_neither_planned_nor_running(tmp_path: Path) -> None:
+    """« C'est lancé » sans cycle vu : l'Assistant le dit comme les écrans, sans l'annoncer en
+    marche (28/12/2026)."""
+    today = {**state_of(state_named("tomorrow_laundry")), "date_cible": date.today()}
+    for rank, item in enumerate(today["planning"]):
+        item["demande"] = f"app-{rank}"
+    with TestClient(create_app(_settings(tmp_path))) as client:
+        PlanStore(open_database(tmp_path / "data")).save(
+            "today", today["date_cible"], today, 1.0, False
+        )
+        sent = client.post(
+            "/api/planning/launched", json={"device": "Sèche-linge", "request": None}
+        )
+        assert sent.status_code == 201
+        plan = _call(client, "get_day_plan", {"day": "today"})
+        found = _call(client, "explain_device", {"device": "Sèche-linge"})
+    said = [item["status"] for item in plan["confirmed_not_detected"]]
+    assert len(said) == 1 and "pas encore détecté" in said[0]
+    assert found["status"] == said[0]
+
+
 def test_explain_device_finds_it_without_accents_or_dashes(api: TestClient) -> None:
     found = _call(api, "explain_device", {"device": "seche linge"})
     assert found["device"] == "Sèche-linge"

@@ -422,7 +422,7 @@ describe("frise des équipements", () => {
     expect(within(sheet).getByRole("button", { name: "Annuler le lancement" })).toBeInTheDocument();
   });
 
-  it("un appareil déclaré lancé ne change plus de départ : seulement « Pas encore lancé »", async () => {
+  it("un appareil déclaré lancé ne change plus de départ : seulement « Annuler le départ »", async () => {
     // 23/11/2026 : chauffe-eau marqué « C'est lancé », et la feuille proposait encore d'autres
     // départs et « Annuler le lancement ».
     vi.setSystemTime(new Date("2026-10-17T09:00:00"));
@@ -437,12 +437,12 @@ describe("frise des équipements", () => {
 
     await user.click(screen.getByRole("button", { name: "Prévu 10h → 11h : Sèche-linge, 1,00 kWh" }));
     const sheet = screen.getByRole("dialog");
-    expect(within(sheet).getByText(/Sèche-linge : marqué comme lancé/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/Sèche-linge : départ confirmé/)).toBeInTheDocument();
     expect(within(sheet).queryByText("Autres départs possibles :")).toBeNull();
     expect(within(sheet).queryByLabelText("Autre heure de départ :")).toBeNull();
     expect(within(sheet).queryByRole("button", { name: "Annuler le lancement" })).toBeNull();
 
-    await user.click(within(sheet).getByRole("button", { name: "Pas encore lancé" }));
+    await user.click(within(sheet).getByRole("button", { name: "Annuler le départ" }));
     expect(calls.some((call) => call.method === "DELETE" && call.url.startsWith("api/planning/launched/"))).toBe(true);
     await vi.waitFor(() => expect(onChanged).toHaveBeenCalled());
   });

@@ -10,6 +10,7 @@ from wattslot.planning.assemble import to_v1
 from wattslot.planning.assignment import launched_keys, launched_uids
 from wattslot.planning.cancelled import without_cancelled
 from wattslot.planning.cycles import Segment
+from wattslot.planning.declared import Launch
 from wattslot.planning.engine import plan_day
 from wattslot.planning.inputs import FrozenCycle, PlanningInput, TaskRequest, from_v1
 from wattslot.planning.merge import merge_plans
@@ -19,7 +20,7 @@ from wattslot.planning.problem import from_input
 from wattslot.planning.reference import ident, task_key
 from wattslot.views.banners import explanations
 from wattslot.views.display import Context
-from wattslot.views.now import declared_pending, next_action
+from wattslot.views.now import confirmed_starts, next_action
 from wattslot.views.timeline import build_timeline
 
 HEATER = "Chauffe-eau"
@@ -330,4 +331,7 @@ def test_views_name_each_cycle() -> None:
     assert (
         next_action(timeline, texts, moment, context, declared={HEATER, "Chauffe-eau #2"}) is None
     )
-    assert declared_pending(timeline, moment, context, {"Chauffe-eau #2"}) == ["Chauffe-eau #2"]
+    said = [Launch(device="Chauffe-eau #2", at=moment)]
+    assert [start.device for start in confirmed_starts(timeline, said, context)] == [
+        "Chauffe-eau #2"
+    ]
