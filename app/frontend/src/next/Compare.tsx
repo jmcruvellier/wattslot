@@ -4,13 +4,14 @@
 import { useState } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
-import { percent, wholeHour } from "../plan/format";
+import { clock, percent, wholeHour } from "../plan/format";
 import type { BatteryCurve, DayView } from "../plan/types";
-import type { DayReport, FirstForecast, ReportHour } from "./data";
+import type { DayReport, FirstForecast, OpenLevel, ReportHour } from "./data";
 import { COLORS } from "./model";
+import { levelPoints, meanPoints, openMean, openNet, openOf } from "./openHours";
 import type { Which } from "./panel";
 import Plot from "./Plot";
-import type { Line } from "./plotMath";
+import type { Line, LinePoint } from "./plotMath";
 import { useSeries } from "./series";
 import { SeriesKey } from "./SeriesKey";
 import { Tabs } from "./ui";
@@ -55,12 +56,26 @@ export function CompareChart({ report }: { report: DayReport }) {
   const measured = new Map(report.hours.filter((item) => item.measured).map((item) => [item.hour, MEASURED[which](item)]));
   const color = COLORS[which];
   const shift = level ? 1 : 0.5; // niveau de la batterie : à la fin de l'heure
+  const openAt = (hour: number) => openOf(report, report.hours.find((item) => item.hour === hour));
+  // L'heure entamée : une moyenne, à la même échelle que les énergies des heures d'à côté.
+  const seen = (hour: number): LinePoint[] => {
+    const point: LinePoint = { x: hour + shift, y: measured.get(hour) ?? null, measured: true, span: [hour, hour + 1] };
+    const open = openAt(hour);
+    if (level) return levelPoints({ ...point, measured: point.y !== null }, open?.soc);
+    return meanPoints(point, which === "grid" ? openNet(open) : openMean(open, which === "sun" ? "production" : "consumption"));
+  };
   const lines: Line[] = [
     { key: "forecast", label: t("next.first_forecast"), color, unit: "", points: HOURS.map((hour) => ({ x: hour + shift, y: forecastAt(first, which, hour), measured: false })) },
-    { key: "measured", label: t("next.measured"), color, unit: "", weight: "strong", points: HOURS.map((hour) => ({ x: hour + shift, y: measured.get(hour) ?? null, measured: true })) },
+    { key: "measured", label: t("next.measured"), color, unit: "", weight: "strong", points: HOURS.flatMap((hour) => seen(hour)) },
   ];
   const known = lines[0].points.some((point) => point.y !== null);
   const text = (value: number | null | undefined) => (value == null ? "—" : level ? `${percent(value)} %` : energyText(value, 2));
+  const soFar = (hour: number) => {
+    const open = openAt(hour);
+    const own = level ? open?.soc : which === "grid" ? openNet(open) : openMean(open, which === "sun" ? "production" : "consumption");
+    if (!own || measured.get(hour) != null) return null;
+    return `${text("percent" in own ? own.percent : own.kwh)} (${t("next.until", { time: clock(own.until * 60, language) })})`;
+  };
   const gap = (hour: number) => {
     const [before, after] = [forecastAt(first, which, hour), measured.get(hour) ?? null];
     if (before === null || after === null) return "—";
@@ -96,7 +111,7 @@ export function CompareChart({ report }: { report: DayReport }) {
                 title: `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)}`,
                 rows: [
                   { label: t("next.first_forecast"), value: text(forecastAt(first, which, hour)) },
-                  { label: t("next.measured"), value: text(measured.get(hour)) },
+                  { label: t("next.measured"), value: soFar(hour) ?? text(measured.get(hour)) },
                   { label: t("next.gap_column"), value: gap(hour) },
                 ],
               };
@@ -115,12 +130,26 @@ export function CompareChart({ report }: { report: DayReport }) {
   );
 }
 
+type Levels = BatteryCurve & { now: OpenLevel | null };
+
+const openHour = (now: OpenLevel | null) => (now ? Math.ceil(now.until) - 1 : null);
+
+/** Niveaux mesurés d'une courbe, sans attendre le prochain calcul : ceux que le plan garde datent
+ * du dernier, et son niveau de l'heure entamée se plaçait à la fin de celle-ci. */
+export function withLevels(curve: BatteryCurve, report: DayReport | undefined): Levels {
+  const found = report?.battery_levels?.find((one) => (one.key ?? null) === curve.key && (curve.key !== null || one.phase === curve.phase));
+  if (!found) return { ...curve, now: null };
+  const now = found.now ?? null;
+  const last = openHour(now);
+  return { ...curve, now, actual: HOURS.map((hour) => found.hours[hour] ?? (last === null || hour < last ? (curve.actual[hour] ?? null) : null)) };
+}
+
 /** Niveau de chaque groupe de batteries (plan par phase), mesuré puis prévu ; sans groupes, celui
  * de chaque batterie, mesuré seulement : le plan n'en prévoit pas. */
-export function BatteryPhases({ view }: { view: DayView }) {
+export function BatteryPhases({ view, report }: { view: DayView; report: DayReport | undefined }) {
   const { language, t } = useI18n();
   const series = useSeries();
-  const all = view.battery_curves ?? [];
+  const all = (view.battery_curves ?? []).map((curve) => withLevels(curve, report?.day === view.day ? report : undefined));
   const some = (curve: BatteryCurve) => curve.actual.some((level) => level !== null) || (curve.planned ?? []).some((level) => level !== null);
   const groups = all.filter((curve) => curve.key === null && some(curve));
   const singles = all.filter((curve) => curve.key !== null && some(curve));
@@ -134,7 +163,7 @@ export function BatteryPhases({ view }: { view: DayView }) {
     unit: "%",
     points: [
       { x: 0, y: curve.midnight_percent, measured: true },
-      ...HOURS.map((hour) => ({ x: hour + 1, y: curve.actual[hour] ?? curve.planned?.[hour] ?? null, measured: curve.actual[hour] != null })),
+      ...HOURS.flatMap((hour) => levelPoints({ x: hour + 1, y: curve.actual[hour] ?? curve.planned?.[hour] ?? null, measured: curve.actual[hour] != null, span: [hour, hour + 1] }, hour === openHour(curve.now) ? curve.now : null)),
     ],
   }));
   const title = t(groups.length > 1 ? "next.battery_phases" : "next.battery_each");
@@ -162,9 +191,12 @@ export function BatteryPhases({ view }: { view: DayView }) {
           const hour = Math.min(23, Math.floor(x));
           return {
             title: t("next.battery_at", { time: wholeHour(hour + 1, language) }),
-            rows: lines.map((line) => {
-              const point = line.points[hour + 1];
-              return { key: line.key, label: line.label, value: point.y === null ? "—" : `${percent(point.y)} % · ${t(point.measured ? "next.measured" : "next.planned")}`, color: line.color };
+            rows: lines.map((line, index) => {
+              const curve = curves[index];
+              const open = hour === openHour(curve.now) ? curve.now : null;
+              const value = curve.actual[hour] ?? curve.planned?.[hour] ?? null;
+              const state = open ? `${t("next.measured")} ${t("next.until", { time: clock(open.until * 60, language) })}` : t(curve.actual[hour] != null ? "next.measured" : "next.planned");
+              return { key: line.key, label: line.label, value: value === null && !open ? "—" : `${percent(open?.percent ?? value)} % · ${state}`, color: line.color };
             }),
           };
         }}

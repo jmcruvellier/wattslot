@@ -8,6 +8,7 @@ import { capitalized } from "../plan/sky";
 import type { WeekDay, WeekView } from "../plan/types";
 import type { DayReport } from "./data";
 import { COLORS, dayTotals } from "./model";
+import { hourState, hourValue, levelPoints, meanPoints, openMean, openOf } from "./openHours";
 import Plot from "./Plot";
 import type { Line, LinePoint } from "./plotMath";
 import { useSeries } from "./series";
@@ -35,14 +36,17 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
     const index = Math.min(days.length - 1, Math.floor(x / 24));
     const key = `${days[index]} ${Math.floor(x) % 24}`;
     const [own, plan] = [measured.get(key), planned.get(key)];
-    if (own) return { measured: own.measured, sun: own.production_kwh, home: own.consumption_kwh, battery: own.soc_percent };
-    return plan ? { measured: false, sun: plan.production_kwh, home: plan.consumption_kwh, battery: plan.soc_percent } : null;
+    const open = openOf(today, own);
+    if (own) return { open, measured: own.measured, sun: own.production_kwh, home: own.consumption_kwh, battery: own.soc_percent };
+    return plan ? { open: undefined, measured: false, sun: plan.production_kwh, home: plan.consumption_kwh, battery: plan.soc_percent } : null;
   };
   const hours = Array.from({ length: days.length * 24 }, (_, hour) => hour);
   const points = (key: "sun" | "home" | "battery", shift: number): LinePoint[] =>
-    hours.map((hour) => {
+    hours.flatMap((hour) => {
       const item = at(hour);
-      return { x: hour + shift, y: item?.[key] ?? null, measured: item?.measured ?? false, span: [hour, hour + 1] };
+      const start = hour - (hour % 24);
+      const point: LinePoint = { x: hour + shift, y: item?.[key] ?? null, measured: item?.measured ?? false, span: [hour, hour + 1] };
+      return key === "battery" ? levelPoints(point, item?.open?.soc, start) : meanPoints(point, openMean(item?.open, key === "sun" ? "production" : "consumption"), start);
     });
   const lines: Line[] = [
     ...(solar ? [{ key: "sun", label: t("next.solar_production"), color: COLORS.sun, unit: "kW", area: true, points: points("sun", 0.5) }] : []),
@@ -81,10 +85,12 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
           const title = `${dayName(day, language)}, ${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)}`;
           if (!item) return { title, rows: [{ label: t("next.no_plan"), value: "" }] };
           return {
-            title: `${title} · ${t(item.measured ? "next.measured" : "next.planned")}`,
+            title: `${title} · ${hourState(item, item.open, language, t)}`,
             rows: lines.map((line) => {
               const value = item[line.key as "sun" | "home" | "battery"];
-              return { key: line.key, label: line.label, value: line.key === "battery" ? `${percent(value)} %` : energyText(value, 2), color: line.color };
+              const own = item.open?.[({ sun: "production", home: "consumption", battery: "soc" } as const)[line.key as "sun" | "home" | "battery"]];
+              const text = (one: number | null) => (line.key === "battery" ? `${percent(one)} %` : energyText(one, 2));
+              return { key: line.key, label: line.label, value: hourValue(value, own, hour, !!item.open, text, t), color: line.color };
             }),
           };
         }}

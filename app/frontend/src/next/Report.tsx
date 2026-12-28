@@ -694,7 +694,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
         </section>
       )}
       <PhasesCard view={view} />
-      <BatteryPhases view={view} />
+      <BatteryPhases view={view} report={report} />
     </div>
   );
 }

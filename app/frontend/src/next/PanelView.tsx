@@ -485,7 +485,7 @@ export function EnergyToday({ which }: { which: Which }) {
       )}
       <WithNow>{(now) => <Facts items={factsOf(now)} />}</WithNow>
       {which === "battery" && <WithNow>{(now) => (now?.batteries?.length ?? 0) > 1 && <BatteryList batteries={now?.batteries ?? []} />}</WithNow>}
-      {which === "battery" && view && <BatteryPhases view={view} />}
+      {which === "battery" && view && <BatteryPhases view={view} report={data} />}
       {which === "grid" && view && <PhasesCard view={view} />}
     </div>
   );

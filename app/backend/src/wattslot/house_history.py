@@ -41,6 +41,14 @@ from wattslot.day_prices import recorded_prices
 from wattslot.day_weather import DayWeather
 from wattslot.detection import ENERGY_ROLES, DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel
+from wattslot.open_hours import (
+    BatteryLevels,
+    OpenHour,
+    OpenLevel,
+    Sensors,
+    battery_groups,
+    open_hours,
+)
 from wattslot.planning import declared, ended, forecast_accuracy, live, weather
 from wattslot.planning.appliances import Cycle, significant
 from wattslot.planning.forecast_accuracy import FirstForecast, ForecastAccuracy, MeasuredHour
@@ -804,6 +812,49 @@ def devices_until(state: Any, house: House, limit: datetime, now: datetime) -> d
     return found
 
 
+def measured_since(
+    state: Any, house: House, start: datetime, limit: datetime, end: datetime, now: datetime
+) -> tuple[list[OpenHour], list[BatteryLevels]]:
+    """Heures ouvertes du jour ``[start, end)``, de la fin des heures closes (``limit``) au dernier
+    relevé, et niveaux de chaque batterie quand la maison en a plusieurs : le plan ne les relit
+    qu'à chaque calcul. Une lecture par minute au plus, quel que soit le nombre d'écrans."""
+    ingestor = getattr(state, "ingestor", None)
+    if ingestor is None or (heard := ingestor.recent.heard()) is None:
+        return [], []
+    until = min(now, heard, end)
+
+    def build() -> tuple[list[OpenHour], list[BatteryLevels]]:
+        sensors = Sensors.read(
+            state.raw, ingestor.recent, house.home, limit, now, ingestor.position
+        )
+        if sensors is None:
+            return [], []
+        hours = open_hours(sensors, house.home, limit, until, house.zone, house.limit_kwh)
+        batteries = []
+        for key, phase, devices in battery_groups(house.home, house.saved):
+            own = replace(house, home=HomeModel(devices=devices))
+            closed = own.levels(start, limit)
+            levels = {m.astimezone(house.zone).hour: v for m, v in sorted(closed.items())}
+            last = None
+            begin = limit
+            while begin < until:
+                found = sensors.levels(devices, begin, begin + timedelta(hours=1))
+                hour = begin.astimezone(house.zone).hour
+                if found is not None:
+                    at = hour + (found[1] - begin) / timedelta(hours=1)
+                    last = OpenLevel(percent=found[0], until=round(at, 4))
+                    if at >= hour + 1:
+                        levels[hour] = found[0]
+                begin += timedelta(hours=1)
+            batteries.append(BatteryLevels(key=key, phase=phase, hours=levels, now=last))
+        return hours, batteries
+
+    minute = heard.replace(second=0, microsecond=0)
+    key = ("open", limit, minute, house.home.model_dump_json(), house.saved.model_dump_json())
+    found: tuple[list[OpenHour], list[BatteryLevels]] = _cached(state, key, build)
+    return found
+
+
 def _counts(state: Any, house: House, first: date, last: date) -> dict[str, CycleSum]:
     """Cycles de chaque équipement ; absent si le journal ne sait rien de la période."""
     today = datetime.now(UTC).astimezone(house.zone).date()
@@ -915,6 +966,10 @@ class DayReport(BaseModel):
     battery: bool
     hours: list[ReportHour]
     measured_until: int | None = None  # aujourd'hui : première heure prévue
+    # Ce qui est déjà mesuré des heures pas encore closes : pour les courbes seulement, les totaux
+    # et les coûts ne comptent que les heures closes (``open_hours``).
+    open_hours: list[OpenHour] = []
+    battery_levels: list[BatteryLevels] = []  # plusieurs batteries : niveaux de chaque courbe
     soc_start_percent: float | None = None  # batterie à minuit
     soc_start_measured: bool = True  # faux : départ du plan (jour à venir)
     soc_max_percent: float | None = None  # le plus haut du jour, relevé puis prévu
@@ -1289,6 +1344,18 @@ def day_report(
         if when == "past" and view is None
         else [],
     )
+    # Hier aussi, tant que sa dernière heure n'est pas agrégée : la minute d'après minuit.
+    since = (
+        limit
+        if when == "today"
+        else measured_end(state, raw, now)
+        if view and when == "past"
+        else None
+    )
+    if since is not None and since < end:
+        report.open_hours, report.battery_levels = measured_since(
+            state, house, start, max(start, since), end, now
+        )
     if when == "today":
         closed = {device.key: device.energy_kwh or 0.0 for device in report.devices}
         report.devices_now = {

@@ -8,6 +8,7 @@ import { rowLabel } from "../plan/batteryLabel";
 import type { BatteryCurve, Bar, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
 import { shiftDay, type Balance, type CycleRecord, type LatestCycle, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
 import { keyOf, kindOf, type House } from "./home";
+import { hourState, hourValue, levelPoints, meanPoints, openMean, openNet, openOf } from "./openHours";
 import type { Line, LinePoint, Reading } from "./plotMath";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
@@ -357,18 +358,19 @@ export const COLORS = {
 /** Puissance moyenne d'une heure, au milieu de l'heure ; niveau de la batterie, à sa fin. */
 export function dayLines(report: DayReport | undefined, house: { solar: boolean; battery: boolean }, t: T): Line[] {
   if (!report) return [];
-  const mid = (value: (hour: ReportHour) => number | null): LinePoint[] => {
-    const points = report.hours.map((item): LinePoint => {
+  const mid = (key: "production" | "consumption", value: (hour: ReportHour) => number | null): LinePoint[] => {
+    const points = report.hours.flatMap((item): LinePoint[] => {
       const kwh = value(item);
-      return { x: item.hour + 0.5, y: kwh === null ? null : kwh / (item.span ?? 1), measured: item.measured, span: [item.hour, item.hour + 1] };
+      const point: LinePoint = { x: item.hour + 0.5, y: kwh === null ? null : kwh / (item.span ?? 1), measured: item.measured, span: [item.hour, item.hour + 1] };
+      return meanPoints(point, openMean(openOf(report, item), key));
     });
     // La courbe touche les bords du jour : la première et la dernière heure connues s'y prolongent.
     const [first, last] = [points[0], points[points.length - 1]];
-    return first && last ? [{ ...first, x: 0 }, ...points, { ...last, x: 24 }] : points;
+    return first && last ? [...(first.x > 0 ? [{ ...first, x: 0 }] : []), ...points, { ...last, x: 24 }] : points;
   };
   const lines: Line[] = [];
-  if (house.solar) lines.push({ key: "sun", label: t("next.solar_production"), color: COLORS.sun, unit: "kW", area: true, points: mid((h) => h.production_kwh) });
-  lines.push({ key: "home", label: t("next.consumption"), color: COLORS.home, unit: "kW", points: mid((h) => h.consumption_kwh) });
+  if (house.solar) lines.push({ key: "sun", label: t("next.solar_production"), color: COLORS.sun, unit: "kW", area: true, points: mid("production", (h) => h.production_kwh) });
+  lines.push({ key: "home", label: t("next.consumption"), color: COLORS.home, unit: "kW", points: mid("consumption", (h) => h.consumption_kwh) });
   if (house.battery) {
     lines.push({
       key: "battery",
@@ -378,7 +380,7 @@ export function dayLines(report: DayReport | undefined, house: { solar: boolean;
       right: true,
       points: [
         { x: 0, y: report.soc_start_percent, measured: report.when !== "future" && report.soc_start_measured !== false },
-        ...report.hours.map((item): LinePoint => ({ x: item.hour + 1, y: item.soc_percent, measured: item.measured, span: [item.hour, item.hour + 1] })),
+        ...report.hours.flatMap((item) => levelPoints({ x: item.hour + 1, y: item.soc_percent, measured: item.measured, span: [item.hour, item.hour + 1] }, openOf(report, item)?.soc)),
       ],
     });
   }
@@ -416,28 +418,26 @@ export function segLabel(item: Seg, t: T): string {
 }
 
 /** Valeurs d'une heure du jour, pour la lecture au doigt. */
-export function hourReading(report: DayReport | undefined, x: number, lines: Line[], language: Parameters<typeof clock>[1], t: (key: string) => string): Reading | null {
+export function hourReading(report: DayReport | undefined, x: number, lines: Line[], language: Parameters<typeof clock>[1], t: T): Reading | null {
   const hour = Math.min(23, Math.floor(x));
   const item = report?.hours.find((one) => one.hour === hour);
   if (!item) return null;
+  const open = openOf(report, item);
+  const energy = (value: number | null) => `${kwh(value, 2)} kWh`;
   const has = (key: string) => lines.find((line) => line.key === key);
   const rows: Reading["rows"] = [];
   const [sun, home, battery] = [has("sun"), has("home"), has("battery")];
-  if (sun) rows.push({ key: "sun", label: t("next.sun"), value: `${kwh(item.production_kwh, 2)} kWh`, color: sun.color });
-  if (home) rows.push({ key: "home", label: t("next.house"), value: `${kwh(item.consumption_kwh, 2)} kWh`, color: home.color });
-  if (battery) rows.push({ key: "battery", label: t("next.battery"), value: `${percent(item.soc_percent)} %`, color: battery.color });
-  rows.push({ label: t("next.grid"), value: gridText(item.import_kwh, item.export_kwh), color: "var(--nx-big-grid)" });
+  if (sun) rows.push({ key: "sun", label: t("next.sun"), value: hourValue(item.production_kwh, open?.production, hour, !!open, energy, t), color: sun.color });
+  if (home) rows.push({ key: "home", label: t("next.house"), value: hourValue(item.consumption_kwh, open?.consumption, hour, !!open, energy, t), color: home.color });
+  if (battery) rows.push({ key: "battery", label: t("next.battery"), value: hourValue(item.soc_percent, open?.soc, hour, !!open, (value) => `${percent(value)} %`, t), color: battery.color });
+  rows.push({ label: t("next.grid"), value: hourValue(net(item.import_kwh, item.export_kwh), openNet(open), hour, !!open, energy, t).replace(/-/g, "−"), color: "var(--nx-big-grid)" });
   return {
-    title: `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)} · ${t(item.measured ? "next.measured" : "next.planned")}`,
+    title: `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)} · ${hourState(item, open, language, t)}`,
     rows,
   };
 }
 
-function gridText(bought: number | null, sold: number | null): string {
-  if (bought === null && sold === null) return "—";
-  const net = (bought ?? 0) - (sold ?? 0);
-  return `${net < 0 ? "−" : ""}${kwh(Math.abs(net), 2)} kWh`;
-}
+const net = (bought: number | null, sold: number | null) => (bought === null && sold === null ? null : (bought ?? 0) - (sold ?? 0));
 
 export const STACK = {
   solar: "var(--nx-stack-solar)",

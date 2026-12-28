@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { deleteRequest, postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { homeDay, zoned } from "../i18n/homeTime";
+import { homeDay, hourOfDay, zoned } from "../i18n/homeTime";
 import { clock, duration, kwh, longDate, percent, power, time, wholeHour } from "../plan/format";
 import { capitalized } from "../plan/sky";
 import { useFocus } from "./assistant/context";
@@ -166,27 +166,39 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
     ];
   };
   const stops = Array.from({ length: 24 }, (_, hour) => hour + 0.5);
+  // Dernier niveau reçu, à son heure : les heures closes seules s'arrêtaient jusqu'à une heure avant.
+  const latest = (live: LiveNow | null) => {
+    const instant = live?.instant;
+    const level = instant?.batteries?.find((item) => item.key === history.key)?.soc_percent;
+    const x = instant?.heard_at && homeDay(new Date(instant.heard_at)) === homeDay() ? hourOfDay(new Date(instant.heard_at)) : null;
+    const end = (levels.at(-1)?.hour ?? -2) + 1;
+    return level == null || x === null || x <= end || x - end > 2 ? [] : [{ x, y: level, measured: true }];
+  };
   const title = (hour: number) => `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)}`;
   return (
     <div className="nx-consumption">
       {levels.length > 0 && (
         <>
           <h3>{t("next.battery_percent")}</h3>
-          <Plot
-            label={t("next.battery_percent")}
-            unit="%"
-            domain={[0, 24]}
-            min={100}
-            ticks={ticks}
-            now={minute / 60}
-            lines={[{ key: "soc", label: t("next.battery_percent"), color: COLORS.battery, unit: "%", points: levels.map((item) => ({ x: item.hour + 1, y: item.soc_percent, measured: true })) }]}
-            stops={stops}
-            read={(x) => {
-              const hour = Math.min(23, Math.floor(x));
-              const level = at(hour)?.soc_percent;
-              return { title: title(hour), rows: [{ label: t("next.battery"), value: level == null ? "—" : `${percent(level)} %`, color: COLORS.battery }] };
-            }}
-          />
+          <WithNow>
+            {(live) => (
+              <Plot
+                label={t("next.battery_percent")}
+                unit="%"
+                domain={[0, 24]}
+                min={100}
+                ticks={ticks}
+                now={minute / 60}
+                lines={[{ key: "soc", label: t("next.battery_percent"), color: COLORS.battery, unit: "%", points: [...levels.map((item) => ({ x: item.hour + 1, y: item.soc_percent, measured: true })), ...latest(live)] }]}
+                stops={stops}
+                read={(x) => {
+                  const hour = Math.min(23, Math.floor(x));
+                  const level = at(hour)?.soc_percent ?? latest(live).find((point) => Math.floor(point.x) === hour)?.y;
+                  return { title: title(hour), rows: [{ label: t("next.battery"), value: level == null ? "—" : `${percent(level)} %`, color: COLORS.battery }] };
+                }}
+              />
+            )}
+          </WithNow>
         </>
       )}
       <h3>{t("next.own_hours")}</h3>

@@ -153,6 +153,37 @@ export interface ReportHour {
   span?: number; // heures réelles réunies : 2 pour celle du passage à l'heure d'hiver
 }
 
+/** Part mesurée d'une heure pas encore close ; ``at`` et ``until`` en heures du jour. */
+export interface OpenMean {
+  kwh: number; // depuis le début de l'heure
+  kw: number; // puissance moyenne, posée à ``at``
+  at: number;
+  last_kw: number; // dernier quart d'heure, posé à ``until``
+  until: number;
+}
+
+export interface OpenLevel {
+  percent: number;
+  until: number;
+}
+
+export interface OpenHour {
+  hour: number;
+  production?: OpenMean | null;
+  consumption?: OpenMean | null;
+  bought?: OpenMean | null;
+  sold?: OpenMean | null;
+  soc?: OpenLevel | null;
+}
+
+/** Niveaux d'une batterie, ou d'un groupe (``phase`` seule), plus récents que ceux du plan. */
+export interface BatteryLevels {
+  key: string | null;
+  phase: number | null;
+  hours: Record<string, number>; // heures closes, à leur fin
+  now: OpenLevel | null;
+}
+
 export interface CostBand {
   kind: "single" | "off_peak" | "peak" | "level" | "dynamic";
   price_eur_kwh: number | null;
@@ -207,6 +238,8 @@ export interface DayReport {
   battery: boolean;
   hours: ReportHour[];
   measured_until: number | null;
+  open_hours?: OpenHour[]; // pour les courbes : les totaux ne comptent que les heures closes
+  battery_levels?: BatteryLevels[];
   soc_start_percent: number | null;
   soc_start_measured?: boolean; // faux : niveau que le plan suppose à minuit
   soc_max_percent?: number | null; // le plus haut du jour, relevé puis prévu

@@ -1329,7 +1329,7 @@ html[data-design="next"] .nx select.nx-period-select {
   align-items: center;
   gap: var(--s3);
   min-width: 0;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid transparent; /* l'encart voisin a sa bordure : pas de trait de plus */
   padding-right: var(--s2);
 }
 
