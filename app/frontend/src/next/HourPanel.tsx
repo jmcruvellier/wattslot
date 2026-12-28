@@ -8,10 +8,11 @@ import { clock, kwh, longDate, percent, wholeHour } from "../plan/format";
 import { hourDetails, type Detail } from "../plan/hourDetail";
 import { capitalized, skyLabel, temperature } from "../plan/sky";
 import type { Bar, Timeline } from "../plan/types";
-import { useDay, useNowMinute, weatherAt } from "./data";
+import { useDay, useNowMinute, weatherAt, type DayReport, type OpenHour, type ReportHour } from "./data";
 import { keyOf, kindOf, useHouse } from "./home";
 import { DeviceGlyph } from "./icons";
 import { usePanel } from "./panel";
+import { hourState, openMean, openOf } from "./openHours";
 import { Facts, Message, PeriodNav, Plain } from "./ui";
 import { energyText } from "./units";
 
@@ -30,6 +31,7 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
   const timeline: Pick<Timeline, "rows"> & Partial<Timeline> = plan ?? { rows: (data?.rows ?? []).map((row) => ({ ...row, planned: [] })) };
   const sky = weatherAt(data?.weather, hour);
   const energy = (value: number | null | undefined) => energyText(value ?? null, 2);
+  const started = openOf(data, item);
   const twoPrices = new Set(data?.hours.map((one) => one.price_eur_kwh)).size === 2;
   return (
     <div className="nx-hour">
@@ -49,13 +51,16 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
         <>
           <p className="nx-note">
             {[
-              t(item.measured ? "next.measured" : "next.planned"),
+              hourState(item, started, language, t),
               item.price_eur_kwh !== null && `${twoPrices ? `${t(item.off_peak ? "next.source.off_peak" : "next.source.peak")}, ` : ""}${money(item.price_eur_kwh, { digits: 4 })}/kWh`,
               sky && [capitalized(skyLabel(t, sky.condition, sky.night)), temperature(sky.temperature, data.weather?.temperature_unit ?? "°C"), sky.past && sky.source === "forecast" && `(${t("next.weather_forecast")})`].filter(Boolean).join(" "),
             ]
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {started ? (
+            <OpenHourTable report={data} item={item} open={started} />
+          ) : (
           <Facts
             items={[
               { label: t("next.consumption"), value: energy(item.consumption_kwh) },
@@ -66,11 +71,63 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
               data.battery && { label: t("next.battery_at", { time: wholeHour(hour + 1, language) }), value: item.soc_percent === null ? "—" : `${percent(item.soc_percent)} %` },
             ]}
           />
+          )}
           <h3>{t("next.nav.devices")}</h3>
           <Devices lines={hourDetails(timeline, hour, data.when === "today" ? minute / 60 : null, t)} timeline={timeline} own={(key) => (item.measured ? data.device_hours?.[key]?.[hour] : undefined)} />
         </>
       )}
     </div>
+  );
+}
+
+/** L'heure entamée : ce qui est déjà mesuré, à côté de ce que le plan prévoit pour l'heure entière.
+ * Deux colonnes, jamais une somme : une énergie partielle ne se compare pas à celle d'une heure. */
+function OpenHourTable({ report, item, open }: { report: DayReport; item: ReportHour; open: OpenHour }) {
+  const { language, t } = useI18n();
+  const { money } = useCurrency();
+  const energy = (value: number | null | undefined) => energyText(value ?? null, 2);
+  const level = (value: number | null | undefined) => (value == null ? "—" : `${percent(value)} %`);
+  const mean = (key: Parameters<typeof openMean>[1]) => energy(openMean(open, key)?.kwh);
+  const sold = open.sold?.kwh ?? 0;
+  const rows: (false | [string, string, string, string?])[] = [
+    report.solar && [t("next.solar_production"), mean("production"), energy(item.production_kwh)],
+    [t("next.consumption"), mean("consumption"), energy(item.consumption_kwh)],
+    report.solar && [t("next.source.solar"), "—", energy(item.solar_kwh)],
+    report.battery && [t("next.from_battery"), "—", energy(item.battery_kwh)],
+    [t("next.bought_grid"), mean("bought"), energy(item.import_kwh), item.cost_eur == null ? undefined : money(item.cost_eur, { digits: 2 })],
+    (sold >= 0.005 || (item.export_kwh ?? 0) >= 0.005) && [t("next.sent"), mean("sold"), energy(item.export_kwh)],
+    report.battery && [t("next.battery_level"), level(open.soc?.percent), level(item.soc_percent)],
+  ];
+  return (
+    <>
+      <table className="nx-table nx-open-hour">
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">{hourState(item, open, language, t)}</th>
+            <th scope="col">{t("next.hour_planned_whole")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(
+            (row) =>
+              row && (
+                <tr key={row[0]}>
+                  <th scope="row">{row[0]}</th>
+                  <td>
+                    <b>{row[1]}</b>
+                  </td>
+                  <td>
+                    {row[2]}
+                    {row[3] && <small>{row[3]}</small>}
+                  </td>
+                </tr>
+              ),
+          )}
+        </tbody>
+      </table>
+      <p className="nx-note">{t("next.hour_open_note")}</p>
+    </>
   );
 }
 

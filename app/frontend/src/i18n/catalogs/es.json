@@ -3203,6 +3203,24 @@
       "unsettled": "las medidas no concuerdan",
       "draws": "{power} en este momento",
       "read": "Leído {when}"
+    },
+    "hour_planned_whole": "Previsto, hora completa",
+    "hour_open_note": "Hora en curso: la energía medida llega hasta la última lectura, la previsión abarca la hora completa.",
+    "total_consumption_measured": "Consumo medido",
+    "basis": {
+      "label": "Qué cuenta este balance",
+      "estimated": "Fin del día estimado",
+      "cost_measured": "Coste medido hasta las {time}",
+      "cost_estimated": "Coste estimado al final del día",
+      "consumption": "Consumo: {measured} medidos hasta las {time}, {estimated} estimados a medianoche.",
+      "only": "Solo horas medidas, sin previsión.",
+      "only_subscription": "Solo horas medidas, sin previsión; el término fijo cuenta para todo el día."
+    },
+    "open": {
+      "now": "En curso",
+      "until": "medido hasta el {date} a las {time}",
+      "none": "ninguna hora medida todavía",
+      "period": "Período en curso, medido hasta el {date} a las {time}."
     }
   },
   "news": {

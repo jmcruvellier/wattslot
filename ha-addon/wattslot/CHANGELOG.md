@@ -11,13 +11,15 @@
 - **New interface**
   - Three screens: **Schedule** (now, the day, the week), **Report** (day, month, year) and **Devices**, on a phone, a tablet or a computer.
   - **Settings** on one page, with a search field. **Data up to date**, at the top of the screen, gives the age of the measurements, the weather and the plan, refreshes the data or computes the plan again.
-  - The powers of the home are read again every 10 seconds, with their age; an average is marked **≈**.
+  - The powers of the home are read again every 10 seconds, with their age; an average is marked **≈**. A battery whose power sensor has its sign reversed is recognised from its own meters.
   - The curves of the day are solid up to the last reading, no longer up to the last full hour.
   - **Coming up** gathers what remains today and in the night that follows.
   - The [guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/classic-screens.md#where-to-find-it-in-the-new-interface) says where each thing has moved.
 
 - **Reports**
   - What a day, a month or a year cost, compared with the same consumption without the sun and the battery, and where the energy came from.
+  - Today: the measured hours only, or the estimated end of the day, at your choice. Months and years count measurements only, and mark the day or month in progress.
+  - Reports open much faster, above all just after a restart.
   - The forecast against what happened, hour by hour, and how accurate it was. Hours without measurements are counted and shown, never filled in silence.
 
 - **Appliances**
@@ -59,13 +61,15 @@
 - **Nouvelle interface**
   - Trois écrans : **Planning** (maintenant, la journée, la semaine), **Bilan** (jour, mois, année) et **Appareils**, sur téléphone, tablette ou ordinateur.
   - Les **Réglages** sur une page, avec un champ de recherche. **Données à jour**, en haut de l'écran, donne l'âge des mesures, de la météo et du planning, rafraîchit les données ou recalcule le planning.
-  - Les puissances de la maison sont relues toutes les 10 secondes, avec leur âge ; une moyenne est signalée par **≈**.
+  - Les puissances de la maison sont relues toutes les 10 secondes, avec leur âge ; une moyenne est signalée par **≈**. Une batterie dont le capteur de puissance a le signe inversé est reconnue d'après ses propres compteurs.
   - Les courbes du jour sont en trait plein jusqu'au dernier relevé, et non plus jusqu'à la dernière heure pleine.
   - **À venir** rassemble ce qui reste aujourd'hui et dans la nuit qui suit.
   - Le [guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/classic-screens.md#où-le-trouver-dans-la-nouvelle-interface) dit où chaque chose est passée.
 
 - **Bilans**
   - Ce qu'ont coûté un jour, un mois ou une année, face à la même consommation sans le soleil ni la batterie, et d'où venait l'énergie.
+  - Aujourd'hui : les heures mesurées seules, ou la fin de journée estimée, à votre choix. Les mois et les années ne comptent que des mesures, et signalent le jour ou le mois en cours.
+  - Les bilans s'ouvrent bien plus vite, surtout juste après un redémarrage.
   - La prévision face à ce qui s'est passé, heure par heure, et sa précision. Les heures sans mesure sont comptées et montrées, jamais comblées sans le dire.
 
 - **Appareils**

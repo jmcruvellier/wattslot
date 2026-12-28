@@ -3203,6 +3203,24 @@
       "unsettled": "metingen kloppen niet met elkaar",
       "draws": "{power} op dit moment",
       "read": "Gemeten {when}"
+    },
+    "hour_planned_whole": "Gepland, heel uur",
+    "hour_open_note": "Lopend uur: de gemeten energie stopt bij de laatste meting, de prognose geldt voor het hele uur.",
+    "total_consumption_measured": "Gemeten verbruik",
+    "basis": {
+      "label": "Wat dit overzicht telt",
+      "estimated": "Geschat einde van de dag",
+      "cost_measured": "Kosten gemeten tot {time}",
+      "cost_estimated": "Geschatte kosten aan het einde van de dag",
+      "consumption": "Verbruik: {measured} gemeten tot {time}, {estimated} geschat om middernacht.",
+      "only": "Alleen gemeten uren, zonder prognose.",
+      "only_subscription": "Alleen gemeten uren, zonder prognose; het vastrecht telt voor de hele dag."
+    },
+    "open": {
+      "now": "Lopend",
+      "until": "gemeten tot {date} om {time}",
+      "none": "nog geen uur gemeten",
+      "period": "Lopende periode, gemeten tot {date} om {time}."
     }
   },
   "news": {

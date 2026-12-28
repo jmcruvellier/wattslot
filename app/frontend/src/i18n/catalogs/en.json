@@ -3203,6 +3203,24 @@
       "unsettled": "measurements do not agree",
       "draws": "{power} right now",
       "read": "Read {when}"
+    },
+    "hour_planned_whole": "Planned, whole hour",
+    "hour_open_note": "Hour in progress: the measured energy stops at the last reading, the forecast covers the whole hour.",
+    "total_consumption_measured": "Measured consumption",
+    "basis": {
+      "label": "What this report counts",
+      "estimated": "Estimated end of day",
+      "cost_measured": "Cost measured until {time}",
+      "cost_estimated": "Estimated cost at the end of the day",
+      "consumption": "Consumption: {measured} measured until {time}, {estimated} estimated at midnight.",
+      "only": "Measured hours only, no forecast.",
+      "only_subscription": "Measured hours only, no forecast; the standing charge counts for the whole day."
+    },
+    "open": {
+      "now": "In progress",
+      "until": "measured until {date} at {time}",
+      "none": "no hour measured yet",
+      "period": "Period in progress, measured until {date} at {time}."
     }
   },
   "news": {

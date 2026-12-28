@@ -54,7 +54,7 @@ The days ahead: the weather, the sun expected, the appliances to start and the h
 
 ## Reading the charts
 
-Tap the name of a curve or of a colour, above a chart, to hide it; tap again to bring it back. The scale of the chart does not move, and the figures under your finger leave out what is hidden. *Measured* and *Forecast* are not curves of their own: they explain the lines, and stay.
+Tap the name of a curve or of a colour, above a chart, to hide it; tap again to bring it back. The scale of the chart does not move, and the figures under your finger leave out what is hidden. Tap an hour to open its detail: for the hour in progress, what is measured so far stands beside the forecast for the whole hour. *Measured* and *Forecast* are not curves of their own: they explain the lines, and stay.
 
 ## Report
 
@@ -63,6 +63,8 @@ What a **day**, a **month** or a **year** cost, against what it would have cost 
 ![Report of a day](images/en/report-desktop-light.png)
 
 - **The detail** has a tab for consumption, the curve, the cost, the devices, and the forecast against what happened.
+- Today's report counts the measured hours, then the forecast until midnight: this is the **Estimated end of day**. **Measured** keeps the measured hours only, in every tab except the forecast; it then gives the same figures as today's bar in the month.
+- A month and a year count measurements only. The day or month **in progress** has a dashed outline, and says until when it is measured; hatching is for missing measurements.
 - **How it is calculated** gives the prices and the hours behind the figures.
 - What is not measured is written as such: hours without measurements are left out of the totals and counted, never estimated in silence.
 - A day keeps its measurements for as long as the hourly history (15 months by default).

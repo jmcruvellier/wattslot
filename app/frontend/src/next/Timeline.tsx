@@ -209,7 +209,7 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
     } else if (row.type === "cycle" || row.charge) file();
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };
-  const sides = labelSides(row.segs, width, t, char);
+  const sides = labelSides(row.segs, width, t, char, now);
   // Un bloc trop court pour son énergie la donne au survol, au clavier et au toucher.
   const [read, setRead] = useState<number | null>(null);
   const shown = read === null ? undefined : row.segs[read];
@@ -246,7 +246,11 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
               {item.state === "running" && now !== null && (
                 <i style={{ width: `${Math.max(0, Math.min(1, (now - item.start) / (item.end - item.start))) * 100}%` }} />
               )}
-              {sides[index] && <span data-side={sides[index]}>{label}</span>}
+              {sides[index] && (
+                <span data-side={sides[index]}>
+                  <em>{label}</em>
+                </span>
+              )}
             </Plain>
           );
         })}

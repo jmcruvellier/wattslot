@@ -230,6 +230,13 @@ export interface PastRow {
   actual: DayView["timeline"]["rows"][number]["actual"];
 }
 
+/** Le jour en cours sans sa prévision. */
+export interface SoFar {
+  until: string | null; // fin de la dernière heure comptée
+  balance: Balance;
+  costs: DayCosts | null;
+}
+
 export interface DayReport {
   day: string;
   when: "past" | "today" | "future";
@@ -238,6 +245,8 @@ export interface DayReport {
   battery: boolean;
   hours: ReportHour[];
   measured_until: number | null;
+  measured?: SoFar | null; // aujourd'hui : les heures closes seules, comme dans le mois
+  basis?: "measured"; // réduit à ce qui est mesuré (``measuredOnly``)
   open_hours?: OpenHour[]; // pour les courbes : les totaux ne comptent que les heures closes
   battery_levels?: BatteryLevels[];
   soc_start_percent: number | null;
@@ -431,10 +440,23 @@ export function clockHours(hours: ReportHour[]): ReportHour[] {
 export function useDay(day: string | null): { report: Read<DayReport>; view: Read<DayView> } {
   const { language } = useI18n();
   const report = useApi<DayReport>(day ? `api/history/day/${day}?lang=${language}` : null);
-  const kind = report.data?.view ?? null;
+  // Vue demandée en même temps que le bilan : aujourd'hui et demain se reconnaissent à leur date.
+  // Le bilan, une fois là, a le dernier mot.
+  const today = homeDay();
+  const likely = day === today ? "today" : day === shiftDay(today, 1) ? "tomorrow" : null;
+  const kind = report.data ? (report.data.view ?? null) : likely;
   const view = useApi<DayView>(kind ? `api/views/${kind}?lang=${language}` : null);
   const data = useMemo(() => report.data && { ...report.data, hours: clockHours(report.data.hours) }, [report.data]);
   return { report: { ...report, data }, view };
+}
+
+/** Le bilan du jour en cours, réduit à ses heures mesurées ; les autres restent à venir. Un jour
+ * passé ou à venir ne change pas. */
+export function measuredOnly(report: DayReport): DayReport {
+  if (!report.measured) return report;
+  const { balance, costs } = report.measured;
+  const none = { production_kwh: null, consumption_kwh: null, solar_kwh: null, battery_kwh: null, grid_kwh: null, grid_charge_kwh: null, import_kwh: null, export_kwh: null, soc_percent: null, cost_eur: null, income_eur: null };
+  return { ...report, basis: "measured", balance, costs, hours: report.hours.map((item) => (item.measured ? item : { ...item, ...none })) };
 }
 
 /** Minute courante, à l'heure de la maison, avancée toutes les 30 s. */

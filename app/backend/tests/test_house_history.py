@@ -139,7 +139,7 @@ def test_an_unknown_day_price_is_never_replaced() -> None:
     assert found.grid_unpriced_kwh == 2.0
     assert found.cost_eur is None
     cost, _ = house_history.device_cost(
-        {at(12).astimezone(UTC): 1.0}, {at(12).astimezone(UTC): flows[0]}, unknown
+        {at(12).astimezone(UTC): 1.0}, house_history.shares_of(flows, unknown)
     )
     assert cost is None
 
@@ -592,3 +592,99 @@ def test_the_rest_around_a_cycle_is_read_and_changes_nothing_else() -> None:
     # Un autre cycle juste avant n'est pas du repos non plus.
     busy = _measured(house(plug), quarter(12, 45, 1200))
     assert house_history.with_rest(busy, plug, [record]) == [record]
+
+
+def _two_months() -> House:
+    """Batterie chargée surtout au réseau le 2 mai, puis au soleil : ce qu'elle garde dépend de
+    ce qui l'a remplie bien avant le jour lu."""
+    battery = HomeDevice(
+        key="battery",
+        kind=DeviceKind.BATTERY,
+        name="battery",
+        capacity_kwh=10.0,
+        sensors=[
+            HomeSensor(entity_id="sensor.in", role=Role.ENERGY_CHARGED),
+            HomeSensor(entity_id="sensor.out", role=Role.ENERGY_DISCHARGED),
+        ],
+    )
+    found = []
+    for index in range(40):
+        day = datetime(2026, 5, 2, tzinfo=PARIS) + timedelta(days=index)
+        first = index == 0
+        for hour, entity, kwh in (
+            (3, "sensor.grid", 9.0 if first else 0.5),
+            (3, "sensor.in", 8.0 if first else 0.4),
+            (3, "sensor.out", 0.0),
+            (12, "sensor.solar", 3.0),
+            (12, "sensor.grid", 0.0),
+            (12, "sensor.in", 0.5),
+            (12, "sensor.out", 0.0),
+            (20, "sensor.grid", 0.3),
+            (20, "sensor.in", 0.0),
+            (20, "sensor.out", 0.6),
+        ):
+            start = day.replace(hour=hour)
+            found.append(Aggregate(entity_id=entity, period=HOUR, start=start, energy_kwh=kwh))
+    return _measured(house(SOLAR, GRID, battery), *found)
+
+
+def test_a_day_a_month_and_a_year_read_the_same_hours_the_same_way() -> None:
+    """L'autonomie du 21 décembre valait un point de plus dans le bilan du jour que dans celui du
+    mois : la batterie se suivait depuis le début de chaque période (28/12/2026)."""
+    home = _two_months()
+
+    def lines(first: date, last: date) -> dict[datetime, tuple[Any, ...]]:
+        flows = home.flows(*house_history.day_bounds(first, last, PARIS))
+        return {
+            f.start: (f.consumption, f.solar, f.battery, f.battery_grid, f.grid)
+            for f in flows
+            if f.consumption is not None
+        }
+
+    year = lines(date(2026, 1, 1), date(2026, 12, 31))
+    month = lines(date(2026, 5, 1), date(2026, 5, 31))
+    single: dict[datetime, tuple[Any, ...]] = {}
+    for index in range(31):
+        day = date(2026, 5, 1) + timedelta(days=index)
+        single |= lines(day, day)
+
+    assert any(battery_grid > 0.01 for *_, battery_grid, _ in month.values())
+    assert single == month
+    assert {moment: value for moment, value in year.items() if moment.month == 5} == month
+
+
+def test_the_day_under_way_counts_its_measured_hours_as_the_month_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.test_views_day import state_of
+    from tests.v1_oracle import STATES
+
+    day = date(2026, 6, 5)
+    now = datetime(2026, 6, 5, 15, 40, tzinfo=PARIS)
+    closed = datetime(2026, 6, 5, 15, tzinfo=PARIS)
+    monkeypatch.setattr(house_history, "measured_end", lambda *_: closed)
+    monkeypatch.setattr(house_history, "first_month", lambda _: date(2026, 5, 1))
+    monkeypatch.setattr(house_history, "measured_since", lambda *_: ([], []))
+    monkeypatch.setattr(house_history, "devices_until", lambda *_: {})
+    monkeypatch.setattr(house_history, "_counts", lambda *_: {})
+    monkeypatch.setattr(house_history, "cycle_logs", lambda *_: {})
+    home = _two_months()
+    view = _timeline_view(next(iter(map(state_of, STATES))))
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        state = cast(Any, api.app).state
+        report = house_history.day_report(state, home, day, view, now)
+        month = house_history.period_report(state, home, "month", day, now)
+        past = house_history.day_report(state, home, day - timedelta(days=1), None, now)
+
+    buckets = {bucket.start: bucket.balance for bucket in month.buckets}
+    measured = report.measured
+    assert measured is not None and measured.until == datetime(2026, 6, 5, 13, tzinfo=PARIS)
+    # Le mois ne compte que des mesures ; le jour les donne à part de sa prévision jusqu'à minuit.
+    assert measured.balance.model_dump(exclude={"hours_missing"}) == (
+        buckets[day].model_dump(exclude={"hours_missing"})
+    )
+    assert report.balance.hours_planned == 9
+    total, so_far = report.balance.consumption_kwh, buckets[day].consumption_kwh
+    assert total is not None and so_far is not None and total > so_far
+    assert past.measured is None
+    assert past.balance == buckets[past.day]

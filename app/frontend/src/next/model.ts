@@ -150,8 +150,9 @@ function apart(segs: Seg[]): Seg[] {
 }
 
 /** Place de l'énergie de chaque bloc : dedans, à droite, à gauche, ou nulle part si elle
- * recouvrait un autre bloc ou une autre étiquette. ``char`` : largeur moyenne d'un caractère. */
-export function labelSides(segs: Seg[], width: number, t: T, char = 6.8): ("in" | "right" | "left" | null)[] {
+ * recouvrait un autre bloc ou une autre étiquette. ``char`` : largeur moyenne d'un caractère ;
+ * ``now`` : trait de l'heure courante, évité si l'autre côté est libre. */
+export function labelSides(segs: Seg[], width: number, t: T, char = 6.8, now: number | null = null): ("in" | "right" | "left" | null)[] {
   const x = (hour: number) => (Math.max(0, Math.min(24, hour)) / 24) * width;
   let busy = 0; // bord droit de ce qui est déjà écrit
   const sides: ("in" | "right" | "left" | null)[] = segs.map((item, index) => {
@@ -162,11 +163,13 @@ export function labelSides(segs: Seg[], width: number, t: T, char = 6.8): ("in" 
     const size = segLabel(item, t).length * char;
     if (to - from >= size + 6) return "in";
     const limit = index + 1 < segs.length ? x(segs[index + 1].start) : width;
-    if (to + size + 12 <= limit) {
+    const left = from - size - 12 >= previous;
+    const crossed = now !== null && x(now) > to && x(now) < to + size + 12;
+    if (to + size + 12 <= limit && !(crossed && left)) {
       busy = to + size + 12;
       return "right";
     }
-    return from - size - 12 >= previous ? "left" : null;
+    return left ? "left" : null;
   });
   // Bloc coupé, trop étroit pour son énergie : elle s'écrit à gauche du premier morceau.
   segs.forEach((item, index) => {

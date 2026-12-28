@@ -12,7 +12,7 @@ import { clock, percent, wholeHour } from "../plan/format";
 import { QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
-import { shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
+import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
 import { GapKeys } from "./coverage";
 import { EnergyList } from "./EnergyList";
 import { useHouse } from "./home";
@@ -30,7 +30,7 @@ import { DayCurves } from "./Timeline";
 import Markdown from "./assistant/Markdown";
 import { co2Fact, co2Text } from "./co2";
 import { BatteryPhases, CompareChart } from "./Compare";
-import { CoverageNote, DayNav, PeriodPicker } from "./PeriodPicker";
+import { CoverageNote, DayNav, lastMeasure, PeriodPicker } from "./PeriodPicker";
 import { dayName, periodName, periodStart, useFirstPeriod } from "./periods";
 import { Btn, Facts, Message, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
@@ -82,7 +82,7 @@ export function StackedHouse({ balance }: { balance: Balance }) {
 }
 
 /** Coût, ce qu'il aurait été sans soleil ni batterie, et comment on le calcule. */
-function CostPane({ balance, solar, battery, footnote, coverage, day }: { balance: Balance; solar: boolean; battery: boolean; footnote: string; coverage?: React.ReactNode; day?: DayReport }) {
+function CostPane({ balance, solar, battery, footnote, coverage, day, head }: { balance: Balance; solar: boolean; battery: boolean; footnote: string; coverage?: React.ReactNode; day?: DayReport; head?: React.ReactNode }) {
   const { t } = useI18n();
   const { money } = useCurrency();
   const [how, setHow] = useState(false);
@@ -94,6 +94,7 @@ function CostPane({ balance, solar, battery, footnote, coverage, day }: { balanc
   return (
     <div className="nx-cost">
       {coverage}
+      {head}
       <p className="nx-cost-value">
         <strong>{euro(balance.cost_eur)}</strong>
         {own && saved !== null && <small>{t("next.instead_of", { amount: euro(balance.reference_cost_eur) })}</small>}
@@ -147,6 +148,48 @@ function CostPane({ balance, solar, battery, footnote, coverage, day }: { balanc
   );
 }
 
+/** Ce que compte le bilan du jour en cours. */
+type Basis = "measured" | "estimated";
+
+/** Aujourd'hui : mesuré seul, ou estimé jusqu'à minuit. Tout le bilan suit ce choix. */
+function BasisTabs({ report, basis, onChange }: { report: DayReport | undefined; basis: Basis; onChange: (basis: Basis) => void }) {
+  const { t } = useI18n();
+  if (!report?.measured) return null;
+  return (
+    <Tabs
+      compact
+      label={t("next.basis.label")}
+      value={basis}
+      onChange={onChange}
+      tabs={[
+        { key: "measured", label: t("next.measured") },
+        { key: "estimated", label: t("next.basis.estimated") },
+      ]}
+    />
+  );
+}
+
+/** Heure jusqu'où le jour en cours est compté. */
+function useMeasuredTime(report: DayReport | undefined): string {
+  const { language } = useI18n();
+  return wholeHour(report?.measured_until ?? 0, language);
+}
+
+/** Au-dessus du coût d'aujourd'hui : ce qu'il compte, et la consommation des deux façons. */
+function DayCostHead({ report, measured }: { report: DayReport; measured: boolean }) {
+  const { t } = useI18n();
+  const time = useMeasuredTime(report);
+  if (!report.measured) return null;
+  return (
+    <div className="nx-cost-basis">
+      <b>{measured ? t("next.basis.cost_measured", { time }) : t("next.basis.cost_estimated")}</b>
+      <small>
+        {t("next.basis.consumption", { time, measured: energyText(report.measured.balance.consumption_kwh), estimated: energyText(report.balance.consumption_kwh) })}
+      </small>
+    </div>
+  );
+}
+
 /** Coût de chaque heure au compteur, puis le coût du jour poste par poste. L'abonnement ne se
  * répartit pas entre les heures : il est dans les postes seulement. */
 function DayCosts({ report }: { report: DayReport }) {
@@ -182,7 +225,7 @@ function DayCosts({ report }: { report: DayReport }) {
             {t("next.sold_below")}
           </SeriesKey>
         )}
-        {report.when === "today" && (
+        {report.when === "today" && !report.basis && (
           <span className="nx-key-planned" data-off={[...(two ? ["low", "high"] : ["high"]), ...(income ? ["sold"] : [])].every((key) => series.hidden.has(key)) || undefined}>
             <i />
             {t("next.planned")}
@@ -198,7 +241,7 @@ function DayCosts({ report }: { report: DayReport }) {
         min={0.05}
         hidden={series.hidden}
         tight
-        gaps={hours.filter((item) => item.cost_eur == null).map((item) => ({ from: item.hour, to: item.hour + 1, partial: false }))}
+        gaps={hours.filter((item) => item.cost_eur == null && (item.measured || !report.basis)).map((item) => ({ from: item.hour, to: item.hour + 1, partial: false }))}
         columns={hours.map((item) => ({
           from: item.hour,
           to: item.hour + 1,
@@ -212,7 +255,7 @@ function DayCosts({ report }: { report: DayReport }) {
           const item = hours.find((one) => one.hour === Math.floor(x));
           if (!item) return null;
           const title = `${wholeHour(item.hour, language)} – ${wholeHour(item.hour + 1, language)} · ${t(item.measured ? "next.measured" : "next.planned")}`;
-          if (item.cost_eur == null) return { title, rows: [{ label: t("next.cost_unknown"), value: "" }] };
+          if (item.cost_eur == null) return { title, rows: [{ label: t(report.basis && !item.measured ? "next.to_come" : "next.cost_unknown"), value: "" }] };
           return {
             title,
             rows: [
@@ -272,6 +315,7 @@ interface Slot {
   title: string;
   state: Coverage;
   faded?: boolean; // prévu
+  open?: string; // période en cours : dernière mesure
   hours?: { count: number; total: number }; // période mesurée en partie
   total: number | null;
   solar: number | null;
@@ -318,7 +362,7 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
             {t("next.planned")}
           </span>
         )}
-        <GapKeys states={states} />
+        <GapKeys states={states} open={slots.some((slot) => slot.open !== undefined && slot.total !== null)} />
         {pick?.onPick && <small>{t("next.hour_hint")}</small>}
       </div>
       <Plot
@@ -336,11 +380,13 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
           from: slot.from,
           to: slot.to,
           faded: slot.faded,
+          open: slot.open !== undefined,
           parts: drawn.map((part) => ({ key: part.key, color: part.color, value: (slot[part.key] ?? 0) * (part.below ? -1 : 1), outline: part.below })),
         }))}
         read={(x) => {
           const slot = slots.find((item) => x >= item.from && x < item.to);
           if (!slot) return null;
+          if (slot.open !== undefined && slot.total === null) return { title: slot.title, rows: openRow(slot, t) };
           if (slot.state === "missing" || slot.state === "future") return { title: slot.title, rows: [{ label: t(slot.state === "missing" ? "next.gap_missing" : "next.to_come"), value: "" }] };
           return {
             title: slot.title,
@@ -348,6 +394,7 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
               ...(whole ? [{ label: t("next.house"), value: energy(slot.total) }] : []),
               ...parts.map((part) => ({ key: part.key, label: part.below ? t("next.sent") : part.label, value: energy(slot[part.key]), color: part.color })),
               ...hoursRow(slot, t),
+              ...openRow(slot, t),
             ],
           };
         }}
@@ -355,6 +402,9 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
     </>
   );
 }
+
+const openRow = (slot: Pick<Slot, "open">, t: (key: string, values?: Record<string, string | number>) => string) =>
+  slot.open === undefined ? [] : [{ label: t("next.open.now"), value: slot.open || t("next.open.none") }];
 
 const hoursRow = (slot: Pick<Slot, "hours">, t: (key: string, values?: Record<string, string | number>) => string) =>
   slot.hours ? [{ label: t("next.hours_measured"), value: t("next.hours_of", slot.hours) }] : [];
@@ -408,17 +458,19 @@ function ConsumptionPane({ report }: { report: DayReport }) {
   const { balance, hours, when, solar, battery } = report;
   const pick = useHourPick(report);
   const first = report.soc_start_percent;
-  const last = hours.at(-1)?.soc_percent ?? null;
+  const only = report.basis === "measured";
+  const time = useMeasuredTime(report);
+  const last = (only ? hours.filter((item) => item.measured) : hours).at(-1)?.soc_percent ?? null;
   const share = (value: number | null) => (value === null ? "—" : `${percent(value)} %`);
   const known = hours.some((item) => item.consumption_kwh !== null || item.import_kwh !== null);
-  const suffix = when === "past" ? "" : when === "today" ? "_estimated" : "_planned";
+  const suffix = only ? "_measured" : when === "past" ? "" : when === "today" ? "_estimated" : "_planned";
   const note = [
-    when === "past" ? balance.hours_missing === 0 && t("next.all_measured") : when === "future" ? t("next.all_planned") : t("next.measured_until", { time: wholeHour(report.measured_until ?? 0, language) }),
+    when === "past" ? balance.hours_missing === 0 && t("next.all_measured") : when === "future" ? t("next.all_planned") : only ? t("next.basis.only") : t("next.measured_until", { time }),
     balance.hours_missing > 0 && t("next.hours_missing", { count: balance.hours_missing }),
   ];
   return (
     <div className="nx-consumption nx-day-energy">
-      <EnergyTotals balance={balance} own={solar || battery} total={t(`next.total_consumption${suffix}`)} autonomy={t(`next.day_autonomy${suffix}`)} />
+      <EnergyTotals balance={balance} own={solar || battery} total={t(`next.total_consumption${suffix}`)} autonomy={t(`next.day_autonomy${only ? "" : suffix}`)} />
       {known ? (
         <EnergyChart
           solar={solar}
@@ -431,7 +483,7 @@ function ConsumptionPane({ report }: { report: DayReport }) {
             to: item.hour + 1,
             title: `${wholeHour(item.hour, language)} – ${wholeHour(item.hour + 1, language)} · ${t(item.measured ? "next.measured" : "next.planned")}`,
             state: item.consumption_kwh === null ? (item.measured ? "missing" : "future") : "full",
-            faded: !item.measured,
+            faded: !item.measured && !only,
             total: item.consumption_kwh,
             solar: item.solar_kwh,
             battery: item.battery_kwh,
@@ -456,7 +508,7 @@ function ConsumptionPane({ report }: { report: DayReport }) {
                 {
                   label: t("next.battery_level"),
                   value: `${share(first)} → ${share(last)}`,
-                  help: t(when === "past" ? "next.battery_span" : "next.battery_span_planned", { start: wholeHour(0, language), end: wholeHour(24, language) }),
+                  help: t(when === "past" || only ? "next.battery_span" : "next.battery_span_planned", { start: wholeHour(0, language), end: only ? time : wholeHour(24, language) }),
                 },
               ]
             : []
@@ -733,6 +785,7 @@ function useDayFootnote(report: DayReport | undefined, now: number | null): stri
   const before = useApi<DayReport>(report?.when === "today" ? `api/history/day/${shiftDay(today, -1)}?lang=${language}` : null, 0);
   if (!report) return "";
   if (report.when === "future") return t("next.all_planned");
+  if (report.basis) return t((report.balance.subscription_eur ?? 0) > 0 ? "next.basis.only_subscription" : "next.basis.only");
   if (report.when === "past") return report.balance.hours_missing === 0 ? t("next.all_measured") : "";
   const parts: string[] = [];
   const [cost, former] = [report.balance.cost_eur, before.data?.balance.cost_eur ?? null];
@@ -747,14 +800,24 @@ function useDayFootnote(report: DayReport | undefined, now: number | null): stri
 
 type DayTab = "cost" | "consumption" | "devices" | "forecast";
 
-function DayTabContent({ tab, report, view, footnote }: { tab: DayTab; report: DayReport; view: DayView | undefined; footnote: string }) {
+/** ``whole`` : le jour entier, prévision comprise ; ``report`` : ce que le bilan en compte. */
+function DayTabContent({ tab, whole, report, view, footnote }: { tab: DayTab; whole: DayReport; report: DayReport; view: DayView | undefined; footnote: string }) {
   const { t } = useI18n();
-  if (tab === "cost") return <CostPane balance={report.balance} solar={report.solar} battery={report.battery} footnote={footnote} day={report} />;
+  if (tab === "cost") return <CostPane balance={report.balance} solar={report.solar} battery={report.battery} footnote={footnote} day={report} head={<DayCostHead report={whole} measured={report.basis === "measured"} />} />;
   if (tab === "consumption") return <ConsumptionPane report={report} />;
   if (tab === "devices") {
-    return <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={report.balance.consumption_kwh} note={t(report.when === "today" ? "next.devices_so_far" : report.when === "future" ? "next.devices_planned" : "next.devices_cost")} />;
+    return <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={(report.measured ?? report).balance.consumption_kwh} note={t(report.when === "today" ? "next.devices_so_far" : report.when === "future" ? "next.devices_planned" : "next.devices_cost")} />;
   }
-  return <ForecastPane report={report} view={view} />;
+  // Une prévision porte sur le jour entier : elle ne se compare pas à une partie du jour.
+  return <ForecastPane report={whole} view={view} />;
+}
+
+/** Ce que compte le bilan : par défaut la journée entière aujourd'hui, les mesures un jour passé. */
+function useBasis(day: string, report: DayReport | undefined): { basis: Basis; choose: (basis: Basis) => void; counted: DayReport | undefined } {
+  const [chosen, setChosen] = useState<{ day: string; basis: Basis } | null>(null);
+  const basis = chosen?.day === day ? chosen.basis : "estimated";
+  const counted = report && basis === "measured" ? measuredOnly(report) : report;
+  return { basis, choose: (next) => setChosen({ day, basis: next }), counted };
 }
 
 /** Bilan d'un jour, à droite de Journée (et plein écran sur téléphone). */
@@ -763,7 +826,8 @@ export function DaySummary({ day, heading }: { day: string; heading: string }) {
   const minute = useNowMinute();
   const [tab, setTab] = useState<DayTab>("cost");
   const { report, view } = useDay(day);
-  const footnote = useDayFootnote(report.data, minute / 60);
+  const { basis, choose, counted } = useBasis(day, report.data);
+  const footnote = useDayFootnote(counted, minute / 60);
   const future = report.data?.when === "future";
   return (
     <div className="nx-summary">
@@ -781,9 +845,10 @@ export function DaySummary({ day, heading }: { day: string; heading: string }) {
           { key: "forecast", label: t("next.tab.forecast") },
         ]}
       />
-      {report.data ? (
+      {report.data && counted ? (
         <div className="nx-tab-body">
-          <DayTabContent tab={tab} report={report.data} view={view.data?.day === day ? view.data : undefined} footnote={footnote} />
+          {(tab === "cost" || tab === "consumption") && <BasisTabs report={report.data} basis={basis} onChange={choose} />}
+          <DayTabContent tab={tab} whole={report.data} report={counted} view={view.data?.day === day ? view.data : undefined} footnote={footnote} />
         </div>
       ) : (
         <Message title={t(report.loading ? "next.loading" : "next.unavailable")} />
@@ -832,7 +897,9 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
   const [phone, setPhone] = useState(false);
   const { report, view } = useDay(day);
   const shown = view.data?.day === day ? view.data : undefined;
-  const footnote = useDayFootnote(report.data, minute / 60);
+  const { basis, choose, counted } = useBasis(day, report.data);
+  const footnote = useDayFootnote(counted, minute / 60);
+  const time = useMeasuredTime(report.data);
   const open = (next: string) => go({ view: "report", period: "day", start: next === today ? null : next });
   const name = day === today ? t("plan.tabs.today") : day === shiftDay(today, -1) ? t("plan.tabs.yesterday") : dayName(day, today, language);
   return (
@@ -845,8 +912,9 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
           {tabs}
           <DayNav label={name} day={day} last={today} onChange={open} />
           <WeatherStrip report={report.data} />
-          {report.data ? (
-            <CostPane balance={report.data.balance} solar={report.data.solar} battery={report.data.battery} footnote={footnote} />
+          <BasisTabs report={report.data} basis={basis} onChange={choose} />
+          {report.data && counted ? (
+            <CostPane balance={counted.balance} solar={counted.solar} battery={counted.battery} footnote={footnote} head={<DayCostHead report={report.data} measured={basis === "measured"} />} />
           ) : (
             <Message title={t(report.loading ? "next.loading" : "next.unavailable")} />
           )}
@@ -857,7 +925,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
         <div className="nx-summary">
           <header className="nx-pane-head nx-pane-head-stacked">
             <h2>{t("next.the_detail")}</h2>
-            <small>{name}</small>
+            <small>{[name, report.data?.measured && tab !== "forecast" && (basis === "measured" ? `${t("next.measured")} ${t("next.until", { time })}` : t("next.basis.estimated"))].filter(Boolean).join(" · ")}</small>
           </header>
           <Tabs
             label={t("next.the_detail")}
@@ -871,16 +939,16 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
               { key: "forecast", label: t("next.tab.forecast") },
             ]}
           />
-          {report.data && (
+          {report.data && counted && (
             <div className="nx-tab-body">
               {tab === "curve" && (
                 <div className="nx-consumption">
                   <h3>{t("next.hour_by_hour")}</h3>
-                  <DayCurves report={report.data} now={day === today ? minute / 60 : null} label={t("next.hour_by_hour")} />
+                  <DayCurves report={counted} now={day === today ? minute / 60 : null} label={t("next.hour_by_hour")} />
                 </div>
               )}
-              {tab === "cost" && <DayCosts report={report.data} />}
-              {tab !== "curve" && tab !== "cost" && <DayTabContent tab={tab} report={report.data} view={shown} footnote={footnote} />}
+              {tab === "cost" && <DayCosts report={counted} />}
+              {tab !== "curve" && tab !== "cost" && <DayTabContent tab={tab} whole={report.data} report={counted} view={shown} footnote={footnote} />}
             </div>
           )}
         </div>
@@ -915,9 +983,14 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
   const cells = Array.from({ length: size }, (_, index) => {
     const value = period === "month" ? `${shown.slice(0, 8)}${String(index + 1).padStart(2, "0")}` : `${shown.slice(0, 4)}-${String(index + 1).padStart(2, "0")}-01`;
     const balance = buckets.find((bucket) => bucket.start === value)?.balance;
-    const state = coverageOf(value, balance, today, report?.measured_from);
+    // Jour ou mois en cours : pas fini, ce qui n'est pas « mesuré en partie ». Avant sa première
+    // heure close, il n'a encore rien, et rien ne lui manque.
+    const now = value === (period === "month" ? today : periodStart("month", today));
+    const begun = balance !== undefined && balance.hours + balance.hours_missing > 0;
+    const state = now && !begun ? "future" : coverageOf(value, balance, today, report?.measured_from);
+    const open = !now || !report ? undefined : begun && report.measured_to ? t("next.open.until", lastMeasure(report.measured_to, language)) : "";
     const hours = balance && state === "partial" ? { count: balance.hours, total: balance.hours + balance.hours_missing } : undefined;
-    return { value, from: index, to: index + 1, title: bucketName(value), balance, state, hours };
+    return { value, from: index, to: index + 1, title: bucketName(value), balance, state, hours, open };
   });
   const states = new Set(cells.map((cell) => cell.state));
   const coverage = report && <CoverageNote report={report} />;
@@ -989,9 +1062,9 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
               {tab === "cost" && (
                 <div className="nx-consumption nx-day-energy nx-costs">
                   <h3>{t(period === "month" ? "next.cost_by_day" : "next.cost_by_month")}</h3>
-                  {(states.has("missing") || states.has("partial")) && (
+                  {(states.has("missing") || states.has("partial") || cells.some((cell) => cell.open)) && (
                     <div className="nx-keys">
-                      <GapKeys states={states} />
+                      <GapKeys states={states} open={cells.some((cell) => cell.open)} />
                     </div>
                   )}
                   <Plot
@@ -1001,11 +1074,12 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
                     ticks={ticks}
                     stops={cells.map((cell) => cell.from + 0.5)}
                     gaps={gapsOf(cells)}
-                    columns={cells.map(({ from, to, balance }) => ({ from, to, parts: [{ key: "cost", color: COLORS.grid, value: balance?.cost_eur ?? 0 }] }))}
+                    columns={cells.map(({ from, to, balance, open: under }) => ({ from, to, open: under !== undefined, parts: [{ key: "cost", color: COLORS.grid, value: balance?.cost_eur ?? 0 }] }))}
                     min={0.5}
                     read={(x) => {
                       const cell = cells[Math.floor(x)];
                       if (!cell) return null;
+                      if (cell.open !== undefined && !cell.balance?.hours) return { title: cell.title, rows: openRow(cell, t) };
                       if (!cell.balance || cell.state === "missing" || cell.state === "future") {
                         return { title: cell.title, rows: [{ label: t(cell.state === "future" ? "next.to_come" : "next.gap_missing"), value: "" }] };
                       }

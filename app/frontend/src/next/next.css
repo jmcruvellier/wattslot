@@ -2095,7 +2095,6 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-timeline-overlay {
   position: absolute;
   inset: 0 var(--after) 0 var(--before);
-  z-index: 2;
   font-size: var(--xs);
   pointer-events: none;
 }
@@ -2103,19 +2102,33 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-timeline-overlay > i {
   position: absolute;
   inset-block: 0;
+  z-index: 2;
   border-left: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
 }
 
-/* Noms au-dessus des blocs : les lignes des heures passent derrière. */
+/* Noms au-dessus des blocs : leur fond cache les lignes des heures, pas celle de l'heure courante,
+ * d'un seul trait du haut des courbes au bas de la frise ; le texte se lit par-dessus. */
 .nx-timeline .nx-row-name {
   position: relative;
+}
+
+.nx-timeline .nx-row-name::before {
+  position: absolute;
+  inset: 0;
   z-index: 3;
   background: var(--bg);
+  content: "";
+}
+
+.nx-timeline .nx-row-name > * {
+  position: relative;
+  z-index: 5;
 }
 
 .nx-timeline-overlay > b {
   position: absolute;
   inset-block: 0;
+  z-index: 4;
   border-left: 2px solid var(--nx-accent);
   transform: translateX(-1px);
 }
@@ -2389,7 +2402,7 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-seg > span {
   position: absolute;
   top: 50%;
-  z-index: 3;
+  z-index: 5;
   font-size: var(--sm);
   font-weight: 550;
   transform: translateY(-50%);
@@ -2401,10 +2414,33 @@ html[data-design="next"] .nx select.nx-period-select {
   transform: translate(-50%, -50%);
 }
 
-/* À côté du bloc : sur fond uni, l'heure courante passe derrière. */
+/* À côté du bloc : le fond cache les lignes des heures, pas celle de l'heure courante, qui passe
+ * derrière le texte sans s'interrompre. Sans transform ni z-index : le fond et le texte se placent
+ * chacun à leur niveau. */
 .nx-seg > span:is([data-side="right"], [data-side="left"]) {
+  inset-block: 0;
+  z-index: auto;
+  display: grid;
+  align-items: center;
   padding-inline: var(--s1);
+  transform: none;
+}
+
+.nx-seg > span:is([data-side="right"], [data-side="left"])::before {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
   background: var(--bg);
+  content: "";
+}
+
+.nx-seg > span:is([data-side="right"], [data-side="left"]) > em {
+  position: relative;
+  z-index: 5;
+}
+
+.nx-seg em {
+  font-style: normal;
 }
 
 .nx-seg > span[data-side="right"] {
@@ -2557,6 +2593,14 @@ html[data-design="next"] .nx select.nx-period-select {
   stroke-width: 2;
 }
 
+/* Jour ou mois en cours : un contour ouvert à l'avenir, sans les hachures d'une mesure absente. */
+.nx-open {
+  fill: none;
+  stroke: var(--nx-accent);
+  stroke-dasharray: 3 2.5;
+  stroke-width: 1.4;
+}
+
 .nx-chosen[data-near] {
   stroke-dasharray: 3 2.5;
   stroke-width: 1.2;
@@ -2693,6 +2737,10 @@ html[data-design="next"] .nx select.nx-period-select {
   background: repeating-linear-gradient(45deg, var(--nx-line-strong) 0 1.5px, transparent 1.5px 4px);
 }
 
+.nx-keys .nx-key-open i {
+  border: 1.4px dashed var(--nx-accent);
+}
+
 .nx-keys .nx-key-gap[data-partial] i {
   opacity: 0.55;
 }
@@ -2741,6 +2789,21 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx h3 {
   font-size: var(--lg);
+}
+
+/* Aujourd'hui : ce que compte le coût, avant lui. */
+.nx-cost-basis {
+  display: grid;
+  gap: 2px;
+}
+
+/* Le choix « Mesuré » ou « estimé » se détache de ce qui l'entoure. */
+:is(.nx-report, .nx-tab-body) > .nx-switch {
+  margin-block: var(--s2) var(--s3);
+}
+
+.nx-cost-basis small {
+  color: var(--text-dim);
 }
 
 .nx-cost-value {
@@ -2927,6 +2990,19 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-cost-table td {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Heure entamée : le mesuré, puis la prévision de l'heure entière, plus discrète. */
+.nx-open-hour :is(thead th, td) {
+  text-align: right;
+}
+
+.nx-open-hour td:last-child {
+  color: var(--text-dim);
+}
+
+.nx-open-hour td small {
+  display: block;
 }
 
 /* Écran bas : le tableau se resserre un peu, pour finir sans défiler. */

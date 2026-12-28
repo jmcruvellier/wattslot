@@ -54,7 +54,7 @@ Les jours à venir : le temps, le soleil attendu, les appareils à lancer et le 
 
 ## Lire les graphiques
 
-Touchez le nom d'une courbe ou d'une couleur, au-dessus d'un graphique, pour la masquer ; touchez-le de nouveau pour la remettre. L'échelle du graphique ne bouge pas, et les chiffres sous votre doigt laissent de côté ce qui est masqué. *Mesuré* et *Prévu* ne sont pas des courbes à part : ils expliquent les traits, et restent.
+Touchez le nom d'une courbe ou d'une couleur, au-dessus d'un graphique, pour la masquer ; touchez-le de nouveau pour la remettre. L'échelle du graphique ne bouge pas, et les chiffres sous votre doigt laissent de côté ce qui est masqué. Touchez une heure pour ouvrir son détail : pour l'heure en cours, ce qui est déjà mesuré est à côté de la prévision pour l'heure entière. *Mesuré* et *Prévu* ne sont pas des courbes à part : ils expliquent les traits, et restent.
 
 ## Bilan
 
@@ -63,6 +63,8 @@ Ce qu'ont coûté une **journée**, un **mois** ou une **année**, face à ce qu
 ![Bilan d'une journée](../images/fr/report-desktop-light.png)
 
 - **Le détail** a un onglet pour la consommation, la courbe, le coût, les appareils, et la prévision face à ce qui s'est passé.
+- Le bilan d'aujourd'hui compte les heures mesurées, puis la prévision jusqu'à minuit : c'est la **Fin de journée estimée**. **Mesuré** ne garde que les heures mesurées, dans tous les onglets sauf la prévision ; il donne alors les mêmes chiffres que la colonne du jour dans le mois.
+- Un mois et une année ne comptent que des mesures. Le jour ou le mois **en cours** a un contour en pointillé, et dit jusqu'à quand il est mesuré ; les hachures sont pour les mesures absentes.
 - **Comment c'est calculé** donne les prix et les heures derrière les chiffres.
 - Ce qui n'est pas mesuré est écrit comme tel : les heures sans mesure sont absentes des totaux et comptées, jamais estimées sans le dire.
 - Une journée garde ses mesures aussi longtemps que l'historique horaire (15 mois par défaut).

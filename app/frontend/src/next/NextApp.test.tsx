@@ -228,9 +228,12 @@ describe("nouveau design", () => {
     };
     serve([WASHER, SOLAR, BATTERY], { "api/history/period/year": year, "api/views/today": { ...TODAY, day: "2026-06-10" } });
     await open("#/report/year");
-    expect(await screen.findByText("Maison mesurée du 11 mai au 10 juin ; 3000 h sans mesure sur la période, absentes des totaux.")).toBeInTheDocument();
+    expect(await screen.findByText("Maison mesurée du 11 mai au 10 juin ; 3000 h sans mesure sur la période, absentes des totaux. Période en cours, mesurée jusqu'au 10 juin à 14h.")).toBeInTheDocument();
     const chart = await screen.findByRole("group", { name: "Consommation et échanges réseau" });
     expect(document.querySelectorAll(".nx-summary .nx-plot")).toHaveLength(1);
+    // Le mois en cours a son propre signe, distinct de « mesuré en partie ».
+    const keys = document.querySelector(".nx-summary .nx-keys")!;
+    expect(keys).toHaveTextContent(/Mesuré en partie.*En cours/);
     const user = userEvent.setup();
     chart.focus();
     const reading = async (month: number) => {
@@ -240,7 +243,7 @@ describe("nouveau design", () => {
     expect(await reading(1)).toHaveTextContent(/janvier.*Sans mesure/); // pas de mois du tout
     expect(await reading(4)).toHaveTextContent(/avril.*Sans mesure/);
     expect(await reading(5)).toHaveTextContent(/mai.*Maison 150,0 kWh.*Achat pour la batterie 5,00 kWh.*Heures mesurées 480 sur 744/);
-    expect(await reading(6)).toHaveTextContent(/juin.*Maison 0,00 kWh/); // zéro mesuré
+    expect(await reading(6)).toHaveTextContent(/juin.*Maison 0,00 kWh.*En cours mesuré jusqu'au 10 juin à 14h/); // zéro mesuré
     expect(await reading(7)).toHaveTextContent(/juillet.*À venir/);
 
     await user.click(screen.getByRole("tab", { name: "Appareils" }));
@@ -250,6 +253,68 @@ describe("nouveau design", () => {
     expect(share).toHaveTextContent(/La liste compte aussi 170,0 kWh/);
     expect(screen.getByRole("button", { name: /Lave-linge/ })).toHaveTextContent(/300,0 kWhcycles inconnus12,00 €sur 50 %/);
     expect(screen.getByRole("button", { name: /Four/ })).toHaveTextContent(/20,0 kWhnon chiffré/);
+  });
+
+  it("Bilan d'aujourd'hui : mesuré seul ou estimé à minuit, dit près du coût et suivi partout", async () => {
+    const hours = Array.from({ length: 24 }, (_, hour) => reportHour(hour, { measured: hour < 16, soc_percent: hour < 16 ? 40 : 80, cost_eur: 0.1 }));
+    const report = dayReport({
+      hours,
+      measured_until: 16,
+      balance: balance({ consumption_kwh: 15.6, cost_eur: 2.15 }),
+      measured: { until: "2026-06-10T14:00:00Z", balance: balance({ hours: 16, consumption_kwh: 11.2, cost_eur: 1.69, subscription_eur: 0.4 }), costs: null },
+    });
+    serve([WASHER, SOLAR, BATTERY], { "api/history/day": report });
+    await open("#/report/day");
+    const user = userEvent.setup();
+    const left = (await screen.findByText("Coût estimé en fin de journée")).closest(".nx-cost")!;
+    expect(left).toHaveTextContent(/Consommation : 11,2 kWh mesurés jusqu'à 16h, 15,6 kWh estimés à minuit\./);
+    expect(left).toHaveTextContent("2,15 €");
+    const energy = () => document.querySelector(".nx-day-energy")!;
+    expect(energy()).toHaveTextContent(/Consommation estimée15,6 kWh/);
+
+    await user.click(screen.getByRole("tab", { name: "Mesuré" }));
+    expect(left).toHaveTextContent(/Coût mesuré jusqu'à 16h.*1,69 €/);
+    expect(left).toHaveTextContent(/l'abonnement compte pour la journée entière/);
+    expect(energy()).toHaveTextContent(/Consommation mesurée11,2 kWh/);
+    expect(energy()).toHaveTextContent(/→ 40 %de 0h à 16h/);
+    expect(energy()).not.toHaveTextContent("Prévu");
+    const chart = screen.getByRole("group", { name: "Consommation et échanges réseau" });
+    chart.focus();
+    await user.keyboard("{ArrowRight}".repeat(21));
+    expect(within(chart).getByRole("status")).toHaveTextContent(/20h – 21h.*À venir/);
+  });
+
+  it("Bilan d'un jour passé : mesuré, sans choix à faire", async () => {
+    serve([WASHER], { "api/history/day": dayReport({ day: "2026-06-09", when: "past", measured_until: null, balance: balance({ consumption_kwh: 9, cost_eur: 1 }) }) });
+    await open("#/report/day/2026-06-09");
+    await screen.findAllByText(/9,0 kWh/);
+    expect(screen.queryByRole("tab", { name: "Fin de journée estimée" })).toBeNull();
+    expect(screen.queryByText("Coût estimé en fin de journée")).toBeNull();
+  });
+
+  it("Détail de l'heure en cours : le mesuré à côté de la prévision de l'heure entière", async () => {
+    const hours = Array.from({ length: 24 }, (_, hour) =>
+      reportHour(hour, { measured: hour < 15, production_kwh: 0.33, consumption_kwh: 0.36, import_kwh: 0, solar_kwh: 0.3, battery_kwh: 0.06, soc_percent: 40 }),
+    );
+    const mean = (kwh: number) => ({ kwh, kw: kwh, at: 15.3, last_kw: kwh, until: 15 + 41 / 60 });
+    const open_hours = [{ hour: 15, production: mean(0.2), consumption: mean(0.29), bought: mean(0.01), sold: null, soc: null }];
+    serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ hours, open_hours }) });
+    await open("#/report/day");
+    const user = userEvent.setup();
+    const chart = await screen.findByRole("group", { name: "Consommation et échanges réseau" });
+    chart.focus();
+    await user.keyboard("{ArrowRight}".repeat(16) + "{Enter}");
+    const pane = (await screen.findByRole("heading", { name: "Détail de l'heure" })).closest(".nx-hour")! as HTMLElement;
+    const table = await within(pane).findByRole("table");
+    expect(within(table).getAllByRole("columnheader").map((item) => item.textContent)).toEqual(["Mesuré jusqu'à 15h41", "Prévu, heure entière"]);
+    const row = (name: string) => within(within(table).getByRole("rowheader", { name }).closest("tr")!).getAllByRole("cell").map((item) => item.textContent);
+    expect(row("Production solaire")).toEqual(["0,20 kWh", "0,33 kWh"]);
+    expect(row("Consommation")).toEqual(["0,29 kWh", "0,36 kWh"]);
+    expect(row("Acheté au réseau")).toEqual(["0,01 kWh", "0,00 kWh"]);
+    expect(row("Batterie")).toEqual(["—", "40 %"]); // pas de relevé : rien n'est inventé
+    // Une heure close garde sa seule valeur.
+    await user.click(within(pane).getByRole("button", { name: /Précédent/ }));
+    expect(within(pane).queryByRole("table")).toBeNull();
   });
 
   it("Bilan de la journée : un seul graphique, la charge achetée à part, sans coût", async () => {

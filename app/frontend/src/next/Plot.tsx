@@ -12,6 +12,7 @@ export interface Column {
   to: number;
   parts: { key: string; color: string; value: number; outline?: boolean; doubt?: boolean }[]; // négative : sous zéro ; contour seul : hors de la maison, ou reconstitué ; ``doubt`` : à vérifier
   faded?: boolean; // prévu
+  open?: boolean; // période en cours
   chosen?: boolean | "near"; // contour autour de la colonne, sa couleur inchangée ; « near » : liée à celle choisie
 }
 
@@ -261,6 +262,9 @@ export default function Plot({
               <g key={column.from} opacity={column.faded ? 0.5 : 1}>
                 {column.chosen && (
                   <rect className="nx-chosen" data-near={column.chosen === "near" || undefined} x={sx(column.from) + gap / 2 - 1} width={sx(column.to) - sx(column.from) - gap + 2} y={crown - 3} height={sy(down[index] * deep) - crown + 5} rx={3} />
+                )}
+                {column.open && (up[index] > 0 || down[index] < 0) && (
+                  <rect className="nx-open" x={sx(column.from) + gap / 2} width={sx(column.to) - sx(column.from) - gap} y={crown - 4} height={sy(down[index] * deep) - crown + 5} rx={2} />
                 )}
                 {column.parts.map((part) => {
                   if (part.value === 0) return null;
