@@ -7,6 +7,10 @@ module n'en dépend pas : il reconnaît l'appareil et la période de la question
 la conversation, puis de l'écran regardé), lit les mêmes rapports que les écrans
 (``house_history``) et écrit le résultat en toutes lettres devant la question, pour n'importe quel
 fournisseur. Rien de reconnu : rien n'est joint, les outils restent là.
+
+Constaté le 28/12/2026 : à « Et le mois dernier ? », un petit modèle imitait les dates de sa
+réponse précédente, puis altérait les chiffres (16 cycles pour 14). Un mois entier est donc nommé
+(« novembre 2026 »), redit après la question, et seuls les chiffres demandés sont joints.
 """
 
 import re
@@ -77,6 +81,7 @@ class About(BaseModel):
 class Found:
     text: str
     about: About | None  # ``None`` : la page garde ses questions habituelles
+    period: str | None = None  # redite après la question : « le mois dernier » reste ambigu
 
 
 def _has(pattern: str, text: str) -> bool:
@@ -263,7 +268,7 @@ def _device(
     texts = catalog(lang)
     found: list[str] = []
     cyclic = energy.key in span.cycles
-    if cyclic:
+    if cyclic and topics & {"cycles", "duration"}:
         tally = span.cycles[energy.key]
         if tally.days:
             found.append(cycles_text(tally, lang, sentence=True))
@@ -283,10 +288,16 @@ def _device(
         elif "duration" in topics:
             why = "mean_rebuilt" if tally.rebuilt else "mean_unknown"
             found.append(texts[f"assistant.facts.{why}"])
+    if not topics & {"energy", "cost"}:
+        return found
     if energy.energy_kwh is None:
         found.append(texts["assistant.facts.energy_unknown"])
         return found
-    found.append(texts["assistant.facts.energy"].format(value=energy_text(energy.energy_kwh, lang)))
+    if "energy" in topics:
+        value = energy_text(energy.energy_kwh, lang)
+        found.append(texts["assistant.facts.energy"].format(value=value))
+    if "cost" not in topics:
+        return found
     if energy.cost_eur is not None:
         cost = currency.amount(energy.cost_eur, lang)
         found.append(texts["assistant.facts.cost"].format(value=cost))
@@ -304,6 +315,17 @@ def _device(
 
 def period_text(span: house_history.SpanReport, zone: Any, lang: Language) -> str:
     texts = catalog(lang)
+    whole = span.with_today or span.last == house_history.month_end(span.first)
+    if (
+        span.first.day == 1
+        and span.first < span.last
+        and whole
+        and (span.last <= house_history.month_end(span.first))
+    ):
+        name = date_catalog(lang)["date"][f"mois_{span.first.month}"]
+        name = name.lower() if lang == "fr" else name  # le catalogue sert aussi en tête de date
+        month = texts["assistant.facts.month"].format(month=name, year=span.first.year)
+        return str(month + (texts["assistant.facts.month_now"] if span.with_today else ""))
     if span.first == span.last:
         text = long_date(span.first, lang)
     else:
@@ -340,7 +362,8 @@ async def facts(
         today,
         lang,
         says_today=own.span == (today, today),
-        planned_figure=own.other and bool(own.topics & {"cost", "energy"}) and not own.devices,
+        planned_figure=own.other
+        and ("cycles" in own.topics or (bool(own.topics & {"cost", "energy"}) and not own.devices)),
     )
     if day is not None and (ahead := await outlook(state, day, lang)):
         return Found(ahead, None)
@@ -400,4 +423,4 @@ async def facts(
             else span.balance.cost_eur is not None
         ),
     )
-    return Found(" ".join([*lines, texts["assistant.facts.rule"]]), about)
+    return Found(" ".join([*lines, texts["assistant.facts.rule"]]), about, period)

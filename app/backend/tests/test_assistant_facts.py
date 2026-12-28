@@ -171,8 +171,13 @@ def test_a_whole_month_gives_the_figures_of_its_report(state: Any) -> None:
 
     text = _facts(state, f"Combien a coûté le chauffe-eau en {first:%Y-%m} ?")
     assert shown.energy_kwh is not None and shown.cost_eur is not None
-    assert f"énergie mesurée {shown.energy_kwh:.2f}".replace(".", ",") in text
     assert f"{shown.cost_eur:.2f}".replace(".", ",") in text
+    # Rien que ce qui est demandé, et le mois nommé d'un mot.
+    assert "énergie mesurée" not in text and "cycles terminés" not in text
+    month = date_catalog("fr")["date"][f"mois_{first.month}"].lower()
+    assert f", {month} {first.year}, " in text
+    text = _facts(state, f"Combien a consommé le chauffe-eau en {first:%Y-%m} ?")
+    assert f"énergie mesurée {shown.energy_kwh:.2f}".replace(".", ",") in text
 
 
 def test_a_day_gives_the_figures_of_its_report(state: Any) -> None:
@@ -193,8 +198,8 @@ def test_which_appliance_used_the_most(state: Any) -> None:
 
 def test_an_unknown_month_is_not_zero(state: Any) -> None:
     text = _facts(state, "Combien de cycles du sèche-linge le mois dernier ?")
-    # Sans mesure du tout, l'énergie l'est aussi.
-    assert "inconnu sur cette période" in text and "énergie inconnue" in text
+    assert "inconnu sur cette période" in text
+    assert "énergie inconnue" in _facts(state, "Combien a coûté le sèche-linge le mois dernier ?")
 
 
 def test_what_the_tools_answer_better_is_left_to_them(state: Any) -> None:
@@ -331,7 +336,7 @@ def test_the_question_leaves_with_its_figures_for_any_provider(
         assert first["type"] == "about" and first["devices"] == ["heater"] and first["cycles"]
     (home, context), (webui, system) = sent
     assert home == webui and context is None and system is not None
-    assert home.startswith("Chiffres de WattSlot") and home.endswith("\n\nEt le mois dernier ?")
+    assert home.startswith("Chiffres de WattSlot") and "\n\nEt le mois dernier ? (" in home
     api.post("/api/assistant/chat/stream", json={**body, "text": "Bonjour", "history": []})
     assert sent[-1][0] == "Bonjour"
 
@@ -404,19 +409,20 @@ def test_rebuilt_cycles_are_never_said_measured(agent: str, ask: Any, state: Any
 @pytest.mark.parametrize("agent", PROVIDERS)
 def test_a_conversation_keeps_its_appliance_month_after_month(agent: str, ask: Any) -> None:
     history: list[dict[str, str]] = []
+    first, _ = _month(1)
+    month = date_catalog("fr")["date"][f"mois_{first.month}"].lower()
     for question, expected in (
         ("Combien de cycles du chauffe-eau ce mois-ci ?", "Ballon cellier : "),
         ("Et le mois dernier ?", "Ballon cellier : cycles terminés : "),
-        ("Combien ces cycles m'ont-ils coûté ?", "coût de son électricité achetée"),
+        ("Combien ces cycles m'ont-ils coûté ?", "coût total de l'électricité achetée pour lui"),
     ):
         text = ask(agent, question, history)
-        assert expected in text and text.endswith(question), question
+        assert expected in text and question in text, question
         assert "Ne les recalcule pas" in text and "ce n'est pas" not in text.split(question)[-1]
         history.append({"role": "user", "content": question})
         history.append({"role": "assistant", "content": "Oui"})
-    first, _ = _month(1)
-    month = date_catalog("fr")["date"][f"mois_{first.month}"]
-    assert month in text  # le coût est celui du mois dernier, pas de celui en cours
+        if history[2:]:  # le mois dernier, redit après la question ; pas celui en cours
+            assert text.endswith(f"{question} ({month} {first.year})")
 
 
 @pytest.mark.parametrize("agent", PROVIDERS)
@@ -440,6 +446,8 @@ def test_tomorrow_comes_with_its_plan(
     tomorrow = datetime.now(state.raw.zone).date() + timedelta(days=1)
     before = [{"role": "user", "content": "Combien va coûter la journée ?"}]
     assert ask(agent, "et demain?", before).startswith(f"Plan du {tomorrow}, déjà calculé.")
+    text = ask(agent, "Combien de cycles du chauffe-eau sont prévus aujourd'hui ?", [])
+    assert text.startswith(f"Plan du {tomorrow - timedelta(days=1)}, déjà calculé.")
 
 
 @pytest.mark.parametrize("agent", PROVIDERS)

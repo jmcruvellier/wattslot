@@ -837,7 +837,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         if found is None:
             return message, None
-        text = f"{found.text}\n\n{message.text}"
+        asked = f"{message.text} ({found.period})" if found.period else message.text
+        text = f"{found.text}\n\n{asked}"
         return message.model_copy(update={"text": text}), found.about
 
     @app.post("/api/assistant/chat")
