@@ -35,6 +35,13 @@ describe("lignes d'un jour", () => {
     expect(found.when).not.toContain("25");
   });
 
+  it("lancé sans avoir été prévu : en marche depuis son départ, sans fin inventée, puis terminé", () => {
+    const shown = (values: Partial<Bar>, now = 14.5) => dayRows(dayReport(), view([row({ actual: [bar(12, 13, 0.4, values)] })]), house(), now, "fr", t)[0];
+    expect(shown({ running: true })).toMatchObject({ state: "running", start: 12, end: null, when: "next.running_since 12h" });
+    expect(shown({ running: true, start_hour: 0, since_hour: 22 })).toMatchObject({ start: 22, when: "next.running_since 22h" });
+    expect(shown({})).toMatchObject({ state: "done", end: 13 });
+  });
+
   it("un départ prévu et passé sans mesure est dit manqué, jamais fait", () => {
     const [found] = dayRows(dayReport(), view([row({ planned: [bar(9, 11, 1)] })]), house(), 14.5, "fr", t);
     expect(found.segs[0].state).toBe("missed");

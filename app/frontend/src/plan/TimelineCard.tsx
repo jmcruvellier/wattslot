@@ -229,6 +229,7 @@ export default function TimelineCard({
         ? t("plan.timeline.state.no_cycle")
         : t("plan.timeline.state.planned", { time: hour(status.planned_start_min / 60, lang) });
     }
+    if (row.kind === "cycle" && row.actual.some((bar) => bar.running)) return t("plan.timeline.state.running");
     const measured = row.actual.length > 0;
     const items = measured ? row.actual : row.planned;
     if (items.length === 0) return null;

@@ -430,6 +430,7 @@ def waits_for(timeline: Timeline, status: DeviceStatus, now_min: int) -> str | N
     aussi, et la carte disait « Tout est lancé » (constaté le 21/11/2026)."""
     appliance = status.appliance or status.device
     running = {s.appliance or s.device for s in timeline.statuses if s.running}
+    running |= {row.device for row in timeline.rows if any(bar.running for bar in row.actual)}
     for link in timeline.links:
         if (
             link.target == appliance

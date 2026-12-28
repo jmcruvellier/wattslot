@@ -51,6 +51,9 @@ class Bar(BaseModel):
     # Barre prévue d'un cycle déjà lancé : elle montre le créneau annoncé avant le lancement,
     # qui peut être loin du réel ; ni à venir, ni à déplacer.
     launched: bool = False
+    # Barre mesurée d'un appareil encore en marche. Lancé sans avoir été prévu, il n'a pas de
+    # ``DeviceStatus`` : l'écran le disait terminé (constaté le 28/12/2026).
+    running: bool = False
 
 
 class BatteryTrack(BaseModel):
@@ -327,6 +330,7 @@ def _actual_bars(segments: Sequence[Mapping[str, Any]], context: Context) -> lis
                 energy_kwh=round(segment.get("energie_kwh", 0.0), 3),
                 action=action,  # type: ignore[arg-type]
                 mode=_shown_mode(segment.get("mode")),
+                running=bool(segment.get("en_cours")),
             )
         )
     return bars
@@ -506,6 +510,7 @@ def _joined(
         end_hour=max(bar.end_hour for bar in parts),
         energy_kwh=energy,
         since_hour=since,
+        running=any(bar.running for bar in parts),
         whole_kwh=round((head.get("energie_kwh") or 0) + energy, 3),
     )
     row.actual = [merged, *(bar for bar in row.actual if bar.start_hour not in starts)]

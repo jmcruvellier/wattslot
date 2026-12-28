@@ -279,6 +279,8 @@ function Dependency({ row, waiting }: { row: DayRow; waiting: boolean }) {
       ? t("starts.before_still", { device: row.name, power: power(row.still) })
     : row.state === "running" && end
       ? t("next.before.running", { device: row.name, time: end })
+      : row.state === "running"
+        ? `${row.name}\u00a0: ${row.when}`
       : row.state === "confirmed"
         ? t("next.before.confirmed", { device: row.name })
         : row.state === "planned" && end
@@ -409,11 +411,11 @@ function Later({ rows, next, cost }: { rows: DayRow[]; next: NextAction | null; 
                   {row.still != null
                     ? t("starts.still", { power: power(row.still) })
                     : running
-                    ? t("next.ends", { time: clock((row.end ?? 0) * 60, language) })
+                    ? row.end === null ? row.when : t("next.ends", { time: clock(row.end * 60, language) })
                     : clock((row.start ?? 0) * 60, language)}
                 </small>
               </span>
-              {running && <i className="nx-ring" style={{ ["--share" as string]: `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%` }} />}
+              {running && row.end !== null && <i className="nx-ring" style={{ ["--share" as string]: `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%` }} />}
             </Plain>
           );
         })}

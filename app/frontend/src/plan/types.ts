@@ -182,6 +182,7 @@ export interface Bar {
   hourly?: boolean; // cycle ancien reconstruit sur les heures : bornes à l'heure près
   action: "charge" | "discharge" | null;
   mode: string | null;
+  running?: boolean; // barre mesurée d'un appareil encore en marche
   carried?: boolean; // fin d'un cycle commencé la veille avant minuit : rien à lancer
   // Vue Aujourd'hui, barre mesurée de la suite d'un cycle commencé la veille : son départ la
   // veille (heure d'horloge) et l'énergie du cycle entier, pour l'infobulle.

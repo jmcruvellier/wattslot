@@ -196,6 +196,23 @@ def test_rows_show_actual_bars_and_hide_empty_appliances() -> None:
     assert timeline.rows[2].planned == [] and timeline.rows[2].actual[0].energy_kwh == 1.0
 
 
+def test_an_appliance_started_unplanned_is_still_running() -> None:
+    """28/12/2026 : un sèche-linge lancé sans demande, en marche, était dit terminé."""
+    actual = {
+        "heure_maj_iso": iso(13),
+        "equipements_reels_horaire": {
+            "Lave-linge": [segment(iso(10), iso(11), 0.5)],
+            "Sèche-linge": [{**segment(iso(12), iso(13), 0.4), "en_cours": True}],
+        },
+    }
+    context = Context(zone=PARIS, appliances=("Lave-linge", "Sèche-linge"))
+    timeline = build_timeline({"planning": []}, actual, 13.0, 0.0, 1.0, context)
+    assert {row.device: row.actual[0].running for row in timeline.rows} == {
+        "Lave-linge": False,
+        "Sèche-linge": True,
+    }
+
+
 def test_the_measured_speed_of_a_runtime_is_not_shown_as_a_mode() -> None:
     """21/11/2026 : une filtration sans vitesse réglée n'a qu'une vitesse, nommée « normal »
     par le calcul. La frise disait « mode normal », un mode que l'utilisateur ne connaît pas."""

@@ -23,6 +23,7 @@ export interface Seg {
   sign: 1 | -1 | 0; // batterie : charge, décharge
   cycle: string | null; // identité du cycle, pour ses actions
   carried: boolean; // suite d'un cycle commencé la veille
+  since?: number | null; // départ la veille, en heure d'horloge
   text?: string; // à la place de l'énergie
   quiet?: boolean; // morceau d'un bloc coupé par un autre : l'énergie est écrite sur le plus long
 }
@@ -100,7 +101,9 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], confirmed: Readon
   }
   for (const bar of row.actual) {
     // Réveils de veille : une activité sans énergie à écrire n'est pas un passage.
-    if (!used.has(bar) && bar.energy_kwh >= 0.05) segs.push(seg(bar, "done", { cycle: null }));
+    // En marche sans avoir été prévu : sa fin n'est pas connue, elle n'est pas annoncée.
+    const running = now !== null && Boolean(bar.running);
+    if (!used.has(bar) && (running || bar.energy_kwh >= 0.05)) segs.push(seg(bar, running ? "running" : "done", { cycle: null, since: bar.since_hour }));
   }
   // Fin du cycle de la veille, tant que rien de mesuré ne la remplace.
   if (row.actual.length === 0) for (const bar of row.planned) if (bar.carried) segs.push(seg(bar, "planned"));
@@ -200,6 +203,10 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
         still: status.still_w,
         when: t("starts.still_said", { time: clock(status.ended_min ?? 0, language), power: power(status.still_w) }),
       };
+    if (running.cycle === null) {
+      const start = running.since ?? running.start;
+      return { ...row, state: "running", start, end: null, when: t("next.running_since", { time: clock(start * 60, language) }) };
+    }
     return {
       ...row,
       state: "running",

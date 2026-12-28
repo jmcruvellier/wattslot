@@ -2319,6 +2319,7 @@
     "span": "{start} a {end}",
     "span_next_day": "{start} a {end} de mañana",
     "running_until": "en marcha hasta las {time}",
+    "running_since": "en marcha desde las {time}",
     "more": "{count} más",
     "not_started": "previsto a las {time}, sin iniciar",
     "late_since": "por iniciar desde las {time}",

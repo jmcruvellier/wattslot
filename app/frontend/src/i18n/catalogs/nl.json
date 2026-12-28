@@ -2319,6 +2319,7 @@
     "span": "{start} tot {end}",
     "span_next_day": "{start} tot {end} morgen",
     "running_until": "bezig tot {time}",
+    "running_since": "bezig sinds {time}",
     "more": "nog {count}",
     "not_started": "gepland om {time}, niet gestart",
     "late_since": "te starten sinds {time}",

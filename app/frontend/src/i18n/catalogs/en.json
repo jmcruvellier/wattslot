@@ -2319,6 +2319,7 @@
     "span": "{start} to {end}",
     "span_next_day": "{start} to {end} tomorrow",
     "running_until": "running until {time}",
+    "running_since": "running since {time}",
     "more": "{count} more",
     "not_started": "planned at {time}, not started",
     "late_since": "to start since {time}",
