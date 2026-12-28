@@ -2326,6 +2326,13 @@
     "full_at": "llena a las {time}",
     "before_midnight": "{cost} antes de medianoche",
     "highest_at": "máximo {percent} % a las {time}",
+    "solar_line": {
+      "total": "Producción solar: {total}",
+      "of_which": ", de los cuales {parts}",
+      "direct": "{value} consumidos directamente",
+      "battery": "{value} a la batería",
+      "grid": "{value} a la red"
+    },
     "solar_production": "Producción solar",
     "consumption": "Consumo",
     "battery_percent": "Batería (%)",

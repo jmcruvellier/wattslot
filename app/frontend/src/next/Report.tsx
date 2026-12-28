@@ -81,6 +81,27 @@ export function StackedHouse({ balance }: { balance: Balance }) {
   );
 }
 
+/** Ce que les panneaux ont produit, et où c'est allé : la maison dessinée ne montre que ce qu'elle
+ * a consommé, le soleil en direct n'est donc pas toute la production. */
+function SolarLine({ balance }: { balance: Balance }) {
+  const { t, language } = useI18n();
+  const total = balance.production_kwh;
+  if (total === null || total < 0.05) return null;
+  const parts = (
+    [
+      ["direct", balance.solar_kwh],
+      ["battery", balance.solar_charge_kwh],
+      ["grid", balance.solar_export_kwh],
+    ] as const
+  ).filter(([, value]) => (value ?? 0) >= 0.05);
+  return (
+    <p className="nx-solar-line">
+      {t("next.solar_line.total", { total: energyText(total) })}
+      {parts.length > 0 && t("next.solar_line.of_which", { parts: new Intl.ListFormat(language).format(parts.map(([key, value]) => t(`next.solar_line.${key}`, { value: energyText(value ?? null) }))) })}.
+    </p>
+  );
+}
+
 /** Coût, ce qu'il aurait été sans soleil ni batterie, et comment on le calcule. */
 function CostPane({ balance, solar, battery, footnote, coverage, day, head }: { balance: Balance; solar: boolean; battery: boolean; footnote: string; coverage?: React.ReactNode; day?: DayReport; head?: React.ReactNode }) {
   const { t } = useI18n();
@@ -135,6 +156,7 @@ function CostPane({ balance, solar, battery, footnote, coverage, day, head }: { 
       ) : (
         <>
           <StackedHouse balance={balance} />
+          <SolarLine balance={balance} />
           {day && <DayCosts report={day} />}
         </>
       )}

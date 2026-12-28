@@ -2326,6 +2326,13 @@
     "full_at": "full at {time}",
     "before_midnight": "{cost} before midnight",
     "highest_at": "peak of {percent}% at {time}",
+    "solar_line": {
+      "total": "Solar production: {total}",
+      "of_which": ", of which {parts}",
+      "direct": "{value} used directly",
+      "battery": "{value} to the battery",
+      "grid": "{value} to the grid"
+    },
     "solar_production": "Solar production",
     "consumption": "Consumption",
     "battery_percent": "Battery (%)",

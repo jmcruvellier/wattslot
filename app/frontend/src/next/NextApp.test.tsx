@@ -284,6 +284,20 @@ describe("nouveau design", () => {
     expect(within(chart).getByRole("status")).toHaveTextContent(/20h – 21h.*À venir/);
   });
 
+  it("Bilan : la production et où elle est allée, sous la maison", async () => {
+    const day = (values: Parameters<typeof balance>[0]) => ({ "api/history/day": dayReport({ day: "2026-06-09", when: "past", measured_until: null, balance: balance({ consumption_kwh: 9, cost_eur: 1, ...values }) }) });
+    serve([WASHER, SOLAR, BATTERY], day({ production_kwh: 6.162, solar_kwh: 3.912, solar_charge_kwh: 2.2, solar_export_kwh: 0.05 }));
+    const { unmount } = await open("#/report/day/2026-06-09");
+    expect(await screen.findByText(/^Production solaire :/)).toHaveTextContent("Production solaire : 6,2 kWh, dont 3,9 kWh consommés en direct, 2,2 kWh vers la batterie et 0,1 kWh vers le réseau.");
+    unmount();
+
+    // Sans panneaux, ou sans production : rien à répartir.
+    serve([WASHER], day({ grid_peak_kwh: 9 }));
+    await open("#/report/day/2026-06-09");
+    await screen.findAllByText(/9,0 kWh/);
+    expect(screen.queryByText(/^Production solaire :/)).toBeNull();
+  });
+
   it("Bilan d'un jour passé : mesuré, sans choix à faire", async () => {
     serve([WASHER], { "api/history/day": dayReport({ day: "2026-06-09", when: "past", measured_until: null, balance: balance({ consumption_kwh: 9, cost_eur: 1 }) }) });
     await open("#/report/day/2026-06-09");

@@ -82,6 +82,9 @@ export interface Balance {
   production_kwh: number | null;
   import_kwh: number | null;
   export_kwh: number | null;
+  // Où est allée la production, avec solar_kwh.
+  solar_charge_kwh?: number | null;
+  solar_export_kwh?: number | null;
   charge_kwh: number | null;
   grid_charge_kwh?: number | null; // dont achetée au réseau, hors de la consommation
   discharge_kwh: number | null;

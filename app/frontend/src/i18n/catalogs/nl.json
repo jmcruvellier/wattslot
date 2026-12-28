@@ -2326,6 +2326,13 @@
     "full_at": "vol om {time}",
     "before_midnight": "{cost} vóór middernacht",
     "highest_at": "hoogstens {percent}% om {time}",
+    "solar_line": {
+      "total": "Zonneproductie: {total}",
+      "of_which": ", waarvan {parts}",
+      "direct": "{value} direct verbruikt",
+      "battery": "{value} naar de batterij",
+      "grid": "{value} naar het net"
+    },
     "solar_production": "Zonneproductie",
     "consumption": "Verbruik",
     "battery_percent": "Batterij (%)",

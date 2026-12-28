@@ -2860,6 +2860,13 @@ html[data-design="next"] .nx select.nx-period-select {
   margin-block: var(--s3);
 }
 
+.nx-solar-line {
+  padding-bottom: var(--s2);
+  color: var(--text-dim);
+  font-size: var(--sm);
+  text-wrap: pretty;
+}
+
 /* Seule dans son volet (Bilan), elle prend toute la hauteur qu'il lui laisse. */
 @media (min-width: 900px) {
   .nx-report .nx-cost > .nx-stack {

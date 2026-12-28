@@ -63,6 +63,7 @@ What a **day**, a **month** or a **year** cost, against what it would have cost 
 ![Report of a day](images/en/report-desktop-light.png)
 
 - **The detail** has a tab for consumption, the curve, the cost, the devices, and the forecast against what happened.
+- Under the house, **Solar production** says how much the panels produced and where it went: used directly, to the battery, to the grid. The house itself shows what the home consumed, so *Direct solar* is only part of the production.
 - Today's report counts the measured hours, then the forecast until midnight: this is the **Estimated end of day**. **Measured** keeps the measured hours only, in every tab except the forecast; it then gives the same figures as today's bar in the month.
 - A month and a year count measurements only. The day or month **in progress** has a dashed outline, and says until when it is measured; hatching is for missing measurements.
 - **How it is calculated** gives the prices and the hours behind the figures.

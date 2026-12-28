@@ -430,6 +430,9 @@ class Balance(BaseModel):
     production_kwh: float | None = None
     import_kwh: float | None = None  # au compteur, charge de la batterie comprise
     export_kwh: float | None = None
+    # Où est allée la production, avec ``solar_kwh`` : leur somme fait ``production_kwh``.
+    solar_charge_kwh: float | None = None  # gardée par la batterie
+    solar_export_kwh: float | None = None  # envoyée au réseau sans passer par la batterie
     charge_kwh: float | None = None
     grid_charge_kwh: float | None = None  # dont achetée au réseau, hors de la consommation
     discharge_kwh: float | None = None
@@ -528,6 +531,12 @@ def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) 
     if house.solar:
         found.production_kwh = _round(production)
         found.export_kwh = _round(totals["export"])
+        found.solar_export_kwh = _round(totals["own_export"])
+        if house.batteries:
+            # Le reste, plutôt que le compteur de charge : les arrondis des compteurs n'y laissent
+            # pas un total différent de la production.
+            kept = production - totals["solar"] - totals["own_export"]
+            found.solar_charge_kwh = _round(max(0.0, kept))
         if production > 0.01:
             found.self_consumption_percent = round(
                 100 * (production - totals["own_export"]) / production, 1

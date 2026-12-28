@@ -115,6 +115,27 @@ def test_balance_splits_prices_and_compares_without_solar() -> None:
     # Deux notions distinctes : couvert par le soleil, et soleil gardé sur place.
     assert found.autonomy_percent == 40.0
     assert found.self_consumption_percent == pytest.approx(66.7)
+    assert (found.solar_export_kwh, found.solar_charge_kwh) == (1.0, None)  # pas de batterie
+
+
+def test_the_production_is_shared_without_remainder() -> None:
+    """« Soleil en direct » n'est pas toute la production : le reste est dit aussi."""
+    home = _two_months()
+    flows = home.flows(*house_history.day_bounds(date(2026, 5, 1), date(2026, 5, 31), PARIS))
+    found = balance(flows, home)
+    assert found.production_kwh == 90.0  # trente jours à 3 kWh
+    shares = (found.solar_kwh, found.solar_charge_kwh, found.solar_export_kwh)
+    assert shares == (75.0, 15.0, 0.0)
+
+    # Rendu au réseau par la batterie le soir : pas de la production envoyée.
+    flows = [
+        Flow(at(12), production=3.0, imported=0.0, exported=1.0, charged=1.5, discharged=0.0),
+        Flow(at(20), production=0.0, imported=0.0, exported=0.4, charged=0.0, discharged=1.0),
+    ]
+    attribute(flows, 10.0, solar=True, battery=True)
+    found = balance(flows, home)
+    assert found.export_kwh == 1.4
+    assert (found.solar_kwh, found.solar_charge_kwh, found.solar_export_kwh) == (0.5, 1.5, 1.0)
 
 
 def test_a_house_without_solar_nor_battery_has_no_solar_figure() -> None:
