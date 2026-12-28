@@ -812,7 +812,6 @@ class PastRow(BaseModel):
 
 class DayReport(BaseModel):
     day: date
-    since: date | None = None  # premier mois dont des heures sont gardées
     when: Literal["past", "today", "future"]
     view: Kind | None = None  # vue du plan de ce jour, s'il est encore gardé
     solar: bool
@@ -1158,7 +1157,6 @@ def day_report(
         counts = {**counts, **_drawn_cycles(view, house, until)}
     report = DayReport(
         day=day,
-        since=first_month(state),
         when=when,
         view=view.kind if view is not None else None,
         solar=house.solar,
@@ -1419,6 +1417,17 @@ def span_report(state: Any, house: House, first: date, last: date, now: datetime
     key = ("span", first, last, today, done, setup, len(house.home.devices))
     found: SpanReport = _cached(state, key, build)
     return found
+
+
+class HistoryStart(BaseModel):
+    since: date | None = None  # premier mois dont des heures sont gardées
+
+
+@router.get("/api/history/first")
+def first_route(request: Request) -> HistoryStart:
+    """Début de l'historique, lu à part : les listes de mois l'attendaient avec tout un bilan,
+    jusqu'à 15 s à la première lecture (28/12/2026)."""
+    return HistoryStart(since=first_month(request.app.state))
 
 
 @router.get("/api/history/period/{period}")

@@ -540,7 +540,7 @@ export function EnergyMonth({ which }: { which: Which }) {
   const house = useHouse();
   const [start, setStart] = useState(() => periodStart("month", today));
   const { data, loading } = useApi<PeriodReport>(`api/history/period/month?start=${start}`, 5 * 60_000);
-  const first = useFirstPeriod("month", data, start);
+  const first = useFirstPeriod("month", start);
   const name = periodName("month", start, language);
   const size = Number(shiftDay(shiftPeriod("month", start, 1), -1).slice(8, 10));
   const sides = SIDES[which].filter((side) => side.key !== "export_kwh" || house.solar);

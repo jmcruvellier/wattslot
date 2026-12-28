@@ -420,6 +420,14 @@ def test_cycles_are_unknown_without_any_measure(tmp_path: Path) -> None:
             assert house_history._counts(state, home, today - timedelta(days=days), today) == {}
 
 
+def test_the_first_month_is_read_apart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Les listes de mois n'attendent ni un bilan ni Home Assistant."""
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        assert api.get("/api/history/first").json() == {"since": None}
+        monkeypatch.setattr(house_history, "first_month", lambda _state: date(2025, 9, 1))
+        assert api.get("/api/history/first").json() == {"since": "2025-09-01"}
+
+
 def test_history_needs_home_assistant(tmp_path: Path) -> None:
     with TestClient(create_app(_settings(tmp_path))) as api:
         for path in (

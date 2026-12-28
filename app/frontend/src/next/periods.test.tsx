@@ -17,13 +17,15 @@ const kinds = [
   ["battery", "Battery", "Batterie maison"],
 ] as const;
 
-function serve() {
+function serve(slow = false) {
   const asked: string[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url === "api/history/first") return Response.json({ since: FIRST });
       if (url.startsWith("api/history/period/")) {
+        if (slow) return new Promise<Response>(() => {});
         const start = url.split("start=")[1];
         asked.push(start);
         const empty = start === shiftPeriod("month", CURRENT, -3);
@@ -79,6 +81,18 @@ describe("périodes", () => {
   it("l'année est dite pour un jour d'une autre année", () => {
     expect(dayName("2026-06-10", "2026-12-28", "fr")).toBe("Mercredi 10 juin");
     expect(dayName("2025-06-10", "2026-12-28", "fr")).toBe("Mardi 10 juin 2025");
+  });
+
+  it("la liste est entière sans attendre le bilan du mois", async () => {
+    serve(true);
+    window.location.hash = "#/home/device/@grid/months";
+    render(
+      <I18nProvider>
+        <NextApp />
+      </I18nProvider>,
+    );
+    await waitFor(() => expect(within(screen.getByRole("combobox", { name: "Choisir une période" })).getAllByRole("option")).toHaveLength(16));
+    expect(screen.getByRole("button", { name: "Précédent" })).toBeEnabled();
   });
 
   it.each(["solar", "battery", "@grid"])("%s : tous les mois gardés, en accès direct", async (which) => {

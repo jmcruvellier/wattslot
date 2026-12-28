@@ -831,7 +831,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
       left={
         <div className="nx-report">
           {tabs}
-          <DayNav label={name} day={day} since={report.data?.since} last={today} onChange={open} />
+          <DayNav label={name} day={day} last={today} onChange={open} />
           <WeatherStrip report={report.data} />
           {report.data ? (
             <CostPane balance={report.data.balance} solar={report.data.solar} battery={report.data.battery} footnote={footnote} />
@@ -888,7 +888,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
   const shown = start ? periodStart(period, start) : current;
   const read = useApi<PeriodReport>(`api/history/period/${period}?start=${shown}`, 5 * 60_000);
   const report = read.data;
-  const first = useFirstPeriod(period, report, shown);
+  const first = useFirstPeriod(period, shown);
   const open = (next: string) => go({ view: "report", period, start: next === current ? null : next });
   const buckets = report?.buckets ?? [];
   const bucketName = (value: string) =>

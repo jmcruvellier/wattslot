@@ -1,12 +1,10 @@
 // Mois et années : un seul choix de période pour le Bilan et les fiches de Soleil, Batterie et
 // Réseau. La liste va de la période en cours à la première dont des heures sont gardées.
 
-import { useState } from "react";
-
 import type { Language } from "../i18n/translate";
 import { longDate } from "../plan/format";
 import { capitalized } from "../plan/sky";
-import type { PeriodReport } from "./data";
+import { useApi } from "./data";
 
 export type Period = "month" | "year";
 
@@ -33,14 +31,15 @@ export function periodsOf(period: Period, first: string, shown: string, current:
   return found;
 }
 
-/** Première période consultable. Gardée pendant la lecture d'une autre période : la liste se
- * vidait, et la flèche s'éteignait, le temps de la réponse. */
-export function useFirstPeriod(period: Period, report: PeriodReport | undefined, shown: string): string {
-  const [known, setKnown] = useState<string | null>(null);
-  const since = report?.since ?? null;
-  if (since !== null && since !== known) setKnown(since);
-  const from = since ?? known;
-  return from ? periodStart(period, from) : shown;
+/** Premier mois gardé, lu à part du bilan : la liste est entière sans attendre les mesures. */
+export function useFirstDay(): string | null {
+  return useApi<{ since: string | null }>("api/history/first", 60 * 60_000).data?.since ?? null;
+}
+
+/** Première période consultable ; celle affichée tant qu'elle n'est pas connue. */
+export function useFirstPeriod(period: Period, shown: string): string {
+  const since = useFirstDay();
+  return since ? periodStart(period, since) : shown;
 }
 
 /** « Mercredi 10 juin », avec l'année dès qu'elle n'est pas celle en cours. */

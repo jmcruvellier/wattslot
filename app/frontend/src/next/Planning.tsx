@@ -34,7 +34,6 @@ function Head({ tab, day, title }: { tab: "now" | "day" | "week"; day: string; t
   const { go } = usePanel();
   const { today } = useShell();
   const last = shiftDay(today, 6);
-  const { report } = useDay(title ? null : day); // premier jour gardé
   const open = (next: string) => go({ view: "day", date: next === today ? null : next });
   return (
     <>
@@ -42,7 +41,7 @@ function Head({ tab, day, title }: { tab: "now" | "day" | "week"; day: string; t
         <h1 className="nx-week-title">{title}</h1>
       ) : (
         <h1 className="nx-day-title">
-          <DayNav label={dayName(day, today, language)} day={day} since={report.data?.since} last={last} onChange={open} />
+          <DayNav label={dayName(day, today, language)} day={day} last={last} onChange={open} />
         </h1>
       )}
       <Tabs
