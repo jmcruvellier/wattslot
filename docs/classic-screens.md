@@ -2,7 +2,7 @@
 
 *[Version française](fr/classic-screens.md) · [User guide](README.md) · [The new interface](screens.md)*
 
-This page describes the interface of versions 1.0.x. Since version 1.1.0, WattSlot opens with the [new interface](screens.md). To come back to this one, in each browser: **Settings › Display › Interface › Previous interface**; to leave it: **Settings › Language and display › Interface**. Both read the same data and the same settings: switching loses nothing. The previous interface gets corrections but no new feature, and is planned to be removed in a later version. If something keeps you on it, please [tell us](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml).
+This page describes the interface of versions 1.0.x. Since version 1.1.0, WattSlot opens with the [new interface](screens.md). To come back to this one, in each browser: **Settings › Display › Interface › Previous interface**; to leave it: **Settings › Language and display › Interface**. Both read the same data and the same settings: switching loses nothing. The previous interface gets corrections but no new feature, and stays available in every 1.1.x version. Its removal is considered for version 1.2.0, depending on your feedback. If something keeps you on it, please [tell us](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml).
 
 ## Where to find it in the new interface
 
@@ -23,6 +23,15 @@ This page describes the interface of versions 1.0.x. Since version 1.1.0, WattSl
 | **Settings › Language and display** | **Settings › Display** |
 | **Settings › App status** | **Settings › Status** |
 | **Settings › Voice assistant** | **Settings › Assistant** |
+
+## What only this interface does
+
+**Charts › Customize** has no equivalent in the new interface. It is kept in your installation, for every browser, and lets you:
+
+- choose the order of the cards and hide some, separately for **Yesterday**, **Today**, **Tomorrow** (and the following days) and **Week**: summary, appliance schedule, battery charge, grid, energy, indicators and explanations for a day; production, consumption, battery and days for the week;
+- highlight one indicator of the plan, and hide those you do not follow. One of them, *Energy through the battery*, is shown only here.
+
+In the new interface, the order is the same for everyone. Hiding a curve is done by tapping its name, for the time of a visit. If you rely on **Customize**, please [tell us](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml) which cards you hide or move, and why.
 
 ## The six sections
 

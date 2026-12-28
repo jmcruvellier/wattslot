@@ -2,7 +2,7 @@
    (--nx-…), sinon celles du thème de l'ancienne. */
 .news-dialog {
   width: min(35rem, calc(100vw - 2rem));
-  max-height: min(46rem, calc(100dvh - 2rem));
+  max-height: min(46rem, calc(100dvh - 1.5rem));
   margin: auto;
   padding: 0;
   overflow: hidden;
@@ -31,15 +31,15 @@
 .news-body {
   flex: 1;
   min-height: 0;
-  padding: 1.75rem 1.75rem 1.25rem;
+  padding: 1.25rem 1.75rem 1rem;
   overflow-y: auto;
 }
 
 .news-body header {
   display: grid;
   justify-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
+  gap: 0.5rem;
+  margin-bottom: 1.1rem;
   text-align: center;
 }
 
@@ -65,7 +65,7 @@
 
 .news-items {
   display: grid;
-  gap: 1.1rem;
+  gap: 0.8rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -89,14 +89,14 @@
 .news-items p,
 .news-notes p,
 .news-summary {
-  margin: 0.2rem 0 0;
+  margin: 0.1rem 0 0;
   color: var(--text-dim);
-  line-height: 1.5;
+  line-height: 1.42;
 }
 
 .news-notes {
-  margin-top: 1.25rem;
-  padding-top: 1rem;
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--nx-line, var(--border));
   font-size: 0.9rem;
 }
@@ -107,7 +107,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem 1.25rem;
-  padding: 1rem 1.75rem 1.25rem;
+  padding: 0.65rem 1.75rem 0.75rem;
   border-top: 1px solid var(--nx-line, var(--border));
 }
 

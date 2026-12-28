@@ -2,7 +2,7 @@
 
 *[English version](../classic-screens.md) · [Guide d'utilisation](README.md) · [La nouvelle interface](screens.md)*
 
-Cette page décrit l'interface des versions 1.0.x. Depuis la version 1.1.0, WattSlot s'ouvre avec la [nouvelle interface](screens.md). Pour revenir à celle-ci, dans chaque navigateur : **Réglages › Affichage › Interface › Ancienne interface** ; pour la quitter : **Réglages › Langue et affichage › Interface**. Les deux lisent les mêmes données et les mêmes réglages : passer de l'une à l'autre ne perd rien. L'ancienne interface reçoit des corrections mais aucune nouveauté, et doit disparaître dans une version suivante. Si quelque chose vous y retient, [dites-le-nous](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml).
+Cette page décrit l'interface des versions 1.0.x. Depuis la version 1.1.0, WattSlot s'ouvre avec la [nouvelle interface](screens.md). Pour revenir à celle-ci, dans chaque navigateur : **Réglages › Affichage › Interface › Ancienne interface** ; pour la quitter : **Réglages › Langue et affichage › Interface**. Les deux lisent les mêmes données et les mêmes réglages : passer de l'une à l'autre ne perd rien. L'ancienne interface reçoit des corrections mais aucune nouveauté, et reste disponible dans toutes les versions 1.1.x. Son retrait est envisagé pour la version 1.2.0, selon vos retours. Si quelque chose vous y retient, [dites-le-nous](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml).
 
 ## Où le trouver dans la nouvelle interface
 
@@ -23,6 +23,15 @@ Cette page décrit l'interface des versions 1.0.x. Depuis la version 1.1.0, Watt
 | **Réglages › Langue et affichage** | **Réglages › Affichage** |
 | **Réglages › État de l'application** | **Réglages › État** |
 | **Réglages › Assistant vocal** | **Réglages › Assistant** |
+
+## Ce que seule cette interface sait faire
+
+**Courbes › Personnaliser** n'a pas d'équivalent dans la nouvelle interface. Ce réglage est gardé dans votre installation, pour tous les navigateurs, et permet de :
+
+- choisir l'ordre des cartes et en masquer, séparément pour **Hier**, **Aujourd'hui**, **Demain** (et les jours suivants) et **Semaine** : synthèse, planning des équipements, charge de la batterie, réseau, énergie, indicateurs et explications pour un jour ; production, consommation, batterie et jours pour la semaine ;
+- mettre en avant un indicateur du plan, et masquer ceux que vous ne suivez pas. L'un d'eux, *Énergie passée par la batterie*, n'est affiché qu'ici.
+
+Dans la nouvelle interface, l'ordre est le même pour tous. Masquer une courbe se fait en touchant son nom, le temps d'une visite. Si vous tenez à **Personnaliser**, [dites-nous](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml) quelles cartes vous masquez ou déplacez, et pourquoi.
 
 ## Les six sections
 

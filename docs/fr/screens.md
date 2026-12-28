@@ -34,6 +34,12 @@ Si vous avez touché par erreur, **Annuler le départ** retire la confirmation, 
 
 Tous les écrans emploient les mêmes mots : *prévu*, *départ confirmé* (vous l'avez dit), *en marche* (les mesures le montrent), *terminé*. Si un appareil en suit un autre qui n'a pas fini, WattSlot demande avant de confirmer.
 
+### Quand vous dites « Fait »
+
+**Fait**, dans **Faire tourner › Mes demandes**, clôt la demande et dit à l'application que l'appareil a fini. WattSlot n'attend alors plus : d'ordinaire, il laisse passer une pause du programme avant de le dire terminé (20 à 30 minutes selon l'appareil). Tous les écrans suivent aussitôt, et un appareil qui démarre après celui-ci ne pose plus sa question.
+
+**Fait** ne change aucune mesure : la durée, l'énergie et les statistiques du cycle restent celles du compteur. Rien n'est envoyé à l'appareil. S'il consomme encore, un message le dit et il reste affiché en marche ; il est terminé quand les mesures le disent.
+
 ### Journée
 
 La même journée en entier, pour hier, aujourd'hui, demain ou tout jour du calendrier : les courbes d'un côté, le bilan de la journée de l'autre. **Pourquoi ce plan ?** explique les choix du calcul et la fiabilité de la prévision.
@@ -45,6 +51,10 @@ La même journée en entier, pour hier, aujourd'hui, demain ou tout jour du cale
 Les jours à venir : le temps, le soleil attendu, les appareils à lancer et le plus haut niveau de la batterie. **Courbes** et **Tableau** montrent la même semaine autrement. Le jour touché s'ouvre à côté de la liste.
 
 ![Semaine](../images/fr/week-desktop-light.png)
+
+## Lire les graphiques
+
+Touchez le nom d'une courbe ou d'une couleur, au-dessus d'un graphique, pour la masquer ; touchez-le de nouveau pour la remettre. L'échelle du graphique ne bouge pas, et les chiffres sous votre doigt laissent de côté ce qui est masqué. *Mesuré* et *Prévu* ne sont pas des courbes à part : ils expliquent les traits, et restent.
 
 ## Bilan
 
@@ -67,6 +77,7 @@ Touchez un appareil pour ouvrir sa fiche :
 
 - **Normal ?** compare son dernier cycle à ses cycles habituels : forme, durée, énergie et puissance.
 - **Cycles** liste les cycles, par jour. Un **cycle détaillé** a sa courbe mesurée. Un **cycle reconstitué** vient de l'historique horaire : ses heures sont à l'heure près et il n'a pas de courbe.
+- Un cycle qui vient de s'arrêter y est dès que sa fin est certaine : environ une demi-heure après la chute de puissance, aussitôt si vous avez dit **Fait**. D'ici là, **Normal ?** et **Cycles** disent *Analyse en attente de finalisation*, avec des chiffres provisoires, et la page se met à jour d'elle-même.
 - **Mois** donne l'énergie, le coût et le nombre de cycles de chaque mois et des derniers jours. `≥` veut dire *au moins* : une partie des mesures manque. Un mois sans cycle connu le dit, au lieu d'afficher zéro.
 - **Carnet** garde ce dont vous voulez vous souvenir : une réparation, un nettoyage, un cycle inhabituel.
 - **Réglages** contient ses règles (voir [Votre maison et ses règles](your-home.md)), ses capteurs, son nom et son type.

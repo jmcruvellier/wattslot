@@ -34,6 +34,12 @@ If you tapped by mistake, **Undo the start** takes back the confirmation, on thi
 
 Every screen uses the same words: *planned*, *start confirmed* (you said so), *running* (the measurements show it), *finished*. If an appliance follows another one that has not finished, WattSlot asks before confirming.
 
+### When you say it's done
+
+**Done**, in **Run a device › My requests**, closes the request and tells the app the appliance has finished. WattSlot then stops waiting: normally it lets a pause of the programme go by before calling it over (20 to 30 minutes, depending on the appliance). Every screen follows at once, and an appliance that starts after this one no longer asks its question.
+
+**Done** changes no measurement: the length, the energy and the statistics of the cycle stay those the meter gives. It sends nothing to the appliance. If the appliance still draws power, a message says so and it stays shown as running; it is finished when the measurements say so.
+
 ### Day
 
 The same day in full, for yesterday, today, tomorrow or any day of the calendar: the curves on one side, the report of the day on the other. **Why this plan?** explains the choices of the calculation and how reliable the forecast is.
@@ -45,6 +51,10 @@ The same day in full, for yesterday, today, tomorrow or any day of the calendar:
 The days ahead: the weather, the sun expected, the appliances to start and the highest level of the battery. **Curves** and **Table** show the same week in other forms. The day you tap opens beside the list.
 
 ![Week](images/en/week-desktop-light.png)
+
+## Reading the charts
+
+Tap the name of a curve or of a colour, above a chart, to hide it; tap again to bring it back. The scale of the chart does not move, and the figures under your finger leave out what is hidden. *Measured* and *Forecast* are not curves of their own: they explain the lines, and stay.
 
 ## Report
 
@@ -67,6 +77,7 @@ Tap an appliance to open its page:
 
 - **Normal?** compares its last cycle with its usual ones: shape, length, energy and power.
 - **Cycles** lists the cycles, by day. A **detailed cycle** has its measured curve. A **rebuilt cycle** comes from the hourly history: its times are to the hour and it has no curve.
+- A cycle that has just stopped is there as soon as its end is certain: about half an hour after the power drops, at once if you said **Done**. Until then, **Normal?** and **Cycles** say *Analysis waiting to be finalised*, with provisional figures, and the page updates by itself.
 - **Month** gives the energy, the cost and the number of cycles of each month and of the last days. `≥` means *at least*: part of the measurements is missing. A month with no known cycle says so, instead of showing zero.
 - **Log** keeps what you want to remember: a repair, a cleaning, an unusual cycle.
 - **Settings** holds its rules (see [Your home and its rules](your-home.md)), its sensors, its name and its type.

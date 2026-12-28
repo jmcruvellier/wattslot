@@ -47,7 +47,7 @@ export default function NewsDialog({ releases, onClose, onAll }: { releases: New
         </button>
         <div className="news-body">
           <header>
-            <img src="favicon.svg" alt="" width={56} height={56} />
+            <img src="favicon.svg" alt="" width={48} height={48} />
             <h2 id={id} ref={heading} tabIndex={-1}>
               {t("news.discover", { version: latest.version })}
             </h2>
