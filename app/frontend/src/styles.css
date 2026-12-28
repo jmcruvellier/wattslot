@@ -3245,6 +3245,7 @@ button.week-line {
 }
 
 .requests-ask {
+  scroll-margin-block: 5rem; /* sous elle, la barre du téléphone */
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;

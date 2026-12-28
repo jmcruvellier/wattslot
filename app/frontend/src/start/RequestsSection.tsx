@@ -69,6 +69,9 @@ function localDay(moment: Date): string {
 
 const NONE: Record<string, never> = {};
 
+/** La question d'une ligne basse s'ouvrait sous le bord de l'écran. */
+const intoView = (node: HTMLElement | null) => node?.scrollIntoView?.({ block: "nearest" });
+
 type Load =
   | { status: "loading" }
   | { status: "error" }
@@ -344,7 +347,7 @@ export default function RequestsSection({
                   </button>
               </span>
               {asking === request.id && request.cycle && waits[request.cycle] && !request.declared && (
-                <div className="requests-ask" role="group" aria-label={t("requests.mark_launched")}>
+                <div className="requests-ask" ref={intoView} role="group" aria-label={t("requests.mark_launched")}>
                   <p>{t("starts.waits", { before: waits[request.cycle], device: cycleName(request) })}</p>
                   <button
                     type="button"
