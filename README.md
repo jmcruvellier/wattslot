@@ -23,10 +23,13 @@
 
 <p align="center">
   <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/en/now-phone-dark.png">
+    <source media="(max-width: 600px)" srcset="docs/images/en/now-phone-light.png">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/now-desktop-dark.png">
     <img src="docs/images/en/now-desktop-light.png" alt="Now, on a computer" width="74%">
   </picture>
   <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/spacer.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/now-phone-dark.png">
     <img src="docs/images/en/now-phone-light.png" alt="Now, on a phone" width="21.3%">
   </picture>
@@ -34,7 +37,7 @@
 
 ## New in 1.1.0
 
-- **A completely redesigned interface**: **Schedule**, **Report** and **Devices**, on a phone, a tablet or a computer. The powers of your home are read again every 10 seconds.
+- **A completely redesigned interface**: **Schedule**, **Report** and **Devices**, on a phone, a tablet or a computer. The powers of your home are read again every 10 seconds; how fresh they are still depends on how often your Home Assistant sensors report.
 - **Richer reports**: what a day, a month or a year cost, and where the energy came from. They open much faster.
 - **The habits of each appliance**: its last cycle against its usual ones, its history, and a log for your notes.
 - **An assistant within reach**: a panel on every screen. When you ask only for figures, WattSlot answers itself, without the language model.
@@ -48,8 +51,14 @@ Nothing to do when updating: your settings, your history and your plan are kept.
 | **Report**, on a phone | <img src="docs/images/en/report-phone-light.png" alt="Report of a day on a phone, light theme" width="150"> | <img src="docs/images/en/report-phone-dark.png" alt="Report of a day on a phone, dark theme" width="150"> |
 
 <p align="center">
-  <img src="docs/images/en/device-desktop-light.png" alt="A washing machine and its usual cycle" width="49%">
-  <img src="docs/images/en/week-desktop-light.png" alt="The week ahead" width="49%">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/en/device-phone-light.png">
+    <img src="docs/images/en/device-desktop-light.png" alt="A washing machine and its usual cycle" width="49%">
+  </picture>
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/en/week-phone-light.png">
+    <img src="docs/images/en/week-desktop-light.png" alt="The week ahead" width="49%">
+  </picture>
 </p>
 
 *These pictures show a demonstration home, not a real one.*
@@ -108,6 +117,8 @@ WattSlot is used every day on its author's home and in other users' homes. Your 
 Updates arrive like any other app: leave the backup offered by Home Assistant ticked, so that you can [go back to the previous version](docs/installation.md#going-back-to-the-previous-version).
 
 ### Standalone (Docker)
+
+In `HA_URL`, put the address you open your Home Assistant at. Its name and port depend on your installation: `homeassistant.local:8123` below is only a common example.
 
 ```bash
 docker run -d --name wattslot --restart unless-stopped \

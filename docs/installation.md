@@ -59,6 +59,8 @@ WattSlot is back as it was at the time of the backup. What it recorded since is 
 
 ## Standalone (Docker)
 
+In `HA_URL`, put the address of your Home Assistant **as you open it in a browser**. Its name and port depend on your installation: `homeassistant.local:8123` is only a common example. If your browser shows no port, leave it out.
+
 ```bash
 docker run -d --name wattslot --restart unless-stopped \
   -p 8100:8100 -v wattslot-data:/data \
@@ -136,7 +138,7 @@ The Home Assistant app keeps running as root, under its AppArmor profile.
 
 | Variable | Meaning |
 |---|---|
-| `HA_URL` | Your Home Assistant's address, as you open it in a browser |
+| `HA_URL` | Your Home Assistant's address, as you open it in a browser, with its port if there is one |
 | `HA_TOKEN` | Long-lived access token (optional with the sign-in page) |
 | `HA_TOKEN_FILE` | Or the path of a file containing the token (Docker secret) |
 | `WATTSLOT_DATA_DIR` | Data folder, `/data` in the image |

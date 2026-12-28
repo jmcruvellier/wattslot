@@ -6,12 +6,12 @@
 
 **WattSlot 1.1.0 has a completely redesigned interface, richer reports, the habits of each appliance, and an assistant within reach.**
 
-**Nothing to do when updating.** Your settings, your history and your plan are kept, and the calculation of the plan does not change. WattSlot opens with the new interface; the previous one stays available for a while in **Settings › Display › Interface**, in each browser.
+**Nothing to do when updating.** Your settings, your history and your plan are kept, and the optimisation engine is unchanged. WattSlot opens with the new interface; the previous one stays available for a while in **Settings › Display › Interface**, in each browser.
 
 - **New interface**
   - Three screens: **Schedule** (now, the day, the week), **Report** (day, month, year) and **Devices**, on a phone, a tablet or a computer.
   - **Settings** on one page, with a search field. **Data up to date**, at the top of the screen, gives the age of the measurements, the weather and the plan, refreshes the data or computes the plan again.
-  - The powers of the home are read again every 10 seconds, with their age; an average is marked **≈**. A battery whose power sensor has its sign reversed is recognised from its own meters.
+  - The powers of the home are read again every 10 seconds, with their age; how fresh they are depends on how often your Home Assistant sensors report; an average is marked **≈**. A battery whose power sensor has its sign reversed is recognised from its own meters.
   - The curves of the day are solid up to the last reading, no longer up to the last full hour.
   - **Coming up** gathers what remains today and in the night that follows.
   - A problem that touches the plan is said in full under the house; the others are counted on **Settings** and listed in **Settings › Status**.
@@ -54,7 +54,7 @@
 
 - Weather, forecast accuracy and the carbon footprint of past hours are recorded from this update on: earlier days do not have them.
 - Loads told apart can slightly change what is usual for an appliance, and its alerts.
-- The first report after the update can take up to about a minute with a long history; the next ones are immediate.
+- The first report after the update can take a minute or more, depending on your hardware and the length of your history; the next ones open much faster.
 - The previous interface stays available in every 1.1.x version.
 - Three-phase homes are still experimental.
 - To go back to 1.0.4, restore the backup made by the update: see [the guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/installation.md#going-back-to-the-previous-version). The [known limits](https://github.com/jmcruvellier/wattslot/blob/main/docs/troubleshooting.md#known-limits-of-version-110) are in the guide too.
@@ -63,12 +63,12 @@
 
 **WattSlot 1.1.0 a une interface entièrement repensée, des bilans plus riches, les habitudes de chaque appareil et un assistant à portée de main.**
 
-**Rien à faire à la mise à jour.** Vos réglages, votre historique et votre plan sont conservés, et le calcul du plan ne change pas. WattSlot s'ouvre avec la nouvelle interface ; l'ancienne reste disponible quelque temps dans **Réglages › Affichage › Interface**, dans chaque navigateur.
+**Rien à faire à la mise à jour.** Vos réglages, votre historique et votre plan sont conservés, et le moteur d'optimisation reste inchangé. WattSlot s'ouvre avec la nouvelle interface ; l'ancienne reste disponible quelque temps dans **Réglages › Affichage › Interface**, dans chaque navigateur.
 
 - **Nouvelle interface**
   - Trois écrans : **Planning** (maintenant, la journée, la semaine), **Bilan** (jour, mois, année) et **Appareils**, sur téléphone, tablette ou ordinateur.
   - Les **Réglages** sur une page, avec un champ de recherche. **Données à jour**, en haut de l'écran, donne l'âge des mesures, de la météo et du planning, rafraîchit les données ou recalcule le planning.
-  - Les puissances de la maison sont relues toutes les 10 secondes, avec leur âge ; une moyenne est signalée par **≈**. Une batterie dont le capteur de puissance a le signe inversé est reconnue d'après ses propres compteurs.
+  - Les puissances de la maison sont relues toutes les 10 secondes, avec leur âge ; leur fraîcheur dépend de la fréquence d'envoi de vos capteurs Home Assistant ; une moyenne est signalée par **≈**. Une batterie dont le capteur de puissance a le signe inversé est reconnue d'après ses propres compteurs.
   - Les courbes du jour sont en trait plein jusqu'au dernier relevé, et non plus jusqu'à la dernière heure pleine.
   - **À venir** rassemble ce qui reste aujourd'hui et dans la nuit qui suit.
   - Un problème qui touche le plan est dit en toutes lettres sous la maison ; les autres sont comptés sur **Réglages** et détaillés dans **Réglages › État**.
@@ -111,7 +111,7 @@
 
 - Le temps, la précision de la prévision et l'empreinte carbone des heures passées sont gardés à partir de cette mise à jour : les jours d'avant ne les ont pas.
 - Les lessives distinguées peuvent changer un peu l'habitude d'un appareil et ses alertes.
-- Le premier bilan après la mise à jour peut prendre jusqu'à une minute environ avec un long historique ; les suivants sont immédiats.
+- Le premier bilan après la mise à jour peut prendre une minute ou davantage, selon votre matériel et la quantité d'historique ; les suivants s'affichent beaucoup plus rapidement.
 - L'ancienne interface reste disponible dans toutes les versions 1.1.x.
 - Le triphasé est encore expérimental.
 - Pour revenir à la 1.0.4, restaurez la sauvegarde faite par la mise à jour : voir [le guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/installation.md#revenir-à-la-version-précédente). Les [limites connues](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/troubleshooting.md#limites-connues-de-la-version-110) y sont aussi.

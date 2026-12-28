@@ -55,7 +55,7 @@ Les autres hyperviseurs ont le même réglage (par exemple *host-passthrough* av
 - **C'est fini ne s'annule pas.** **C'est lancé** s'annule, tant que l'appareil n'a pas été vu en marche.
 - **Les heures sans mesure** sont comptées et laissées hors des totaux, mais WattSlot ne dit pas si c'est le capteur, Home Assistant ou lui-même qui était arrêté.
 - **Le temps, la précision de la prévision et l'empreinte carbone** des heures passées commencent à la mise à jour en 1.1.0.
-- **Le premier bilan après la mise à jour** peut être plus long, jusqu'à une minute environ avec un long historique : WattSlot additionne les mois passés une fois pour toutes.
+- **Le premier bilan après la mise à jour** peut prendre une minute ou davantage, selon votre matériel et la longueur de votre historique : WattSlot additionne les mois passés une fois pour toutes.
 - **Sur un écran étroit**, le trait de l'heure peut croiser un chiffre de la frise.
 - **L'assistant** dépend de son modèle de langage. Un petit modèle local peut mettre une à deux minutes, ou mal expliquer un choix ; vérifiez à l'écran. Les réponses marquées *Chiffres de WattSlot* ne viennent pas du modèle.
 - **Personnaliser**, pour les cartes de Courbes, n'existe que dans l'[ancienne interface](classic-screens.md#ce-que-seule-cette-interface-sait-faire).

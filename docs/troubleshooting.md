@@ -55,7 +55,7 @@ Other hypervisors have the same setting (for example *host-passthrough* with lib
 - **Done cannot be undone.** **It's started** can, until the appliance is seen running.
 - **Hours without measurements** are counted and left out of the totals, but WattSlot does not say whether the sensor, Home Assistant or WattSlot itself was stopped.
 - **The weather, the forecast accuracy and the carbon footprint** of past hours start with the update to 1.1.0.
-- **The first report after the update** can take longer, up to about a minute with a long history: WattSlot adds up the past months once and for all.
+- **The first report after the update** can take a minute or more, depending on your hardware and the length of your history: WattSlot adds up the past months once and for all.
 - **On a narrow screen**, the line of the current time can cross a figure of the timeline.
 - **The assistant** depends on its language model. A small local model can take a minute or two, or explain a choice badly; check on the screen. The answers marked *Figures from WattSlot* do not come from the model.
 - **Customize**, for the cards of Charts, exists only in the [previous interface](classic-screens.md#what-only-this-interface-does).

@@ -59,6 +59,8 @@ WattSlot revient tel qu'il était au moment de la sauvegarde. Ce qu'il a enregis
 
 ## En mode autonome (Docker)
 
+Dans `HA_URL`, mettez l'adresse de votre Home Assistant **telle que vous l'ouvrez dans un navigateur**. Son nom et son port dépendent de votre installation : `homeassistant.local:8123` n'est qu'un exemple courant. Si votre navigateur n'affiche pas de port, n'en mettez pas.
+
 ```bash
 docker run -d --name wattslot --restart unless-stopped \
   -p 8100:8100 -v wattslot-data:/data \
@@ -136,7 +138,7 @@ L'application de Home Assistant reste en root, sous son profil AppArmor.
 
 | Variable | Rôle |
 |---|---|
-| `HA_URL` | L'adresse de votre Home Assistant, telle que vous l'ouvrez dans un navigateur |
+| `HA_URL` | L'adresse de votre Home Assistant, telle que vous l'ouvrez dans un navigateur, avec son port s'il y en a un |
 | `HA_TOKEN` | Jeton d'accès longue durée (facultatif avec la page de connexion) |
 | `HA_TOKEN_FILE` | Ou le chemin d'un fichier qui contient le jeton (secret Docker) |
 | `WATTSLOT_DATA_DIR` | Dossier des données, `/data` dans l'image |

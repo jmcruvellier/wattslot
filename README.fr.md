@@ -23,10 +23,13 @@
 
 <p align="center">
   <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/fr/now-phone-dark.png">
+    <source media="(max-width: 600px)" srcset="docs/images/fr/now-phone-light.png">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/fr/now-desktop-dark.png">
     <img src="docs/images/fr/now-desktop-light.png" alt="Maintenant, sur un ordinateur" width="74%">
   </picture>
   <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/spacer.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/fr/now-phone-dark.png">
     <img src="docs/images/fr/now-phone-light.png" alt="Maintenant, sur un téléphone" width="21.3%">
   </picture>
@@ -34,7 +37,7 @@
 
 ## Nouveau dans la 1.1.0
 
-- **Une interface entièrement repensée** : **Planning**, **Bilan** et **Appareils**, sur téléphone, tablette ou ordinateur. Les puissances de la maison sont relues toutes les 10 secondes.
+- **Une interface entièrement repensée** : **Planning**, **Bilan** et **Appareils**, sur téléphone, tablette ou ordinateur. Les puissances de la maison sont relues toutes les 10 secondes ; leur fraîcheur dépend toutefois de la fréquence à laquelle vos capteurs Home Assistant envoient leurs mesures.
 - **Des bilans plus riches** : ce qu'ont coûté un jour, un mois ou une année, et d'où venait l'énergie. Ils s'ouvrent bien plus vite.
 - **Les habitudes de chaque appareil** : son dernier cycle face à ses cycles habituels, son historique, et un carnet pour vos notes.
 - **Un assistant à portée de main** : un volet sur tous les écrans. Quand vous ne demandez que des chiffres, WattSlot répond lui-même, sans le modèle de langage.
@@ -48,8 +51,14 @@ Rien à faire à la mise à jour : vos réglages, votre historique et votre plan
 | **Bilan**, sur un téléphone | <img src="docs/images/fr/report-phone-light.png" alt="Bilan d'une journée sur un téléphone, thème clair" width="150"> | <img src="docs/images/fr/report-phone-dark.png" alt="Bilan d'une journée sur un téléphone, thème sombre" width="150"> |
 
 <p align="center">
-  <img src="docs/images/fr/device-desktop-light.png" alt="Un lave-linge et son cycle habituel" width="49%">
-  <img src="docs/images/fr/week-desktop-light.png" alt="La semaine à venir" width="49%">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/fr/device-phone-light.png">
+    <img src="docs/images/fr/device-desktop-light.png" alt="Un lave-linge et son cycle habituel" width="49%">
+  </picture>
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/fr/week-phone-light.png">
+    <img src="docs/images/fr/week-desktop-light.png" alt="La semaine à venir" width="49%">
+  </picture>
 </p>
 
 *Ces images montrent une maison de démonstration, pas une vraie maison.*
@@ -108,6 +117,8 @@ WattSlot sert tous les jours dans la maison de son auteur et chez d'autres utili
 Les mises à jour arrivent comme pour toute application : laissez cochée la **sauvegarde avant la mise à jour**, pour pouvoir [revenir à la version précédente](docs/fr/installation.md#revenir-à-la-version-précédente).
 
 ### En mode autonome (Docker)
+
+Dans `HA_URL`, mettez l'adresse à laquelle vous ouvrez votre Home Assistant. Son nom et son port dépendent de votre installation : `homeassistant.local:8123`, ci-dessous, n'est qu'un exemple courant.
 
 ```bash
 docker run -d --name wattslot --restart unless-stopped \
