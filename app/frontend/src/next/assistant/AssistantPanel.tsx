@@ -199,6 +199,33 @@ function useVisibleHeight(): CSSProperties {
 
 const isPhone = () => window.matchMedia?.("(max-width: 899px)").matches ?? false;
 
+/** Fournisseur et modèle sur une ligne. Un nom trop long finit par « … » : le survol, le clavier et
+ * le toucher le montrent entier. */
+function Engine({ state, children }: { state: "ready" | "loading" | "off"; children: string }) {
+  const line = useRef<HTMLElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const node = line.current;
+    if (!node) return;
+    const read = () => setCut(node.scrollWidth > node.clientWidth);
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(read);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [children]);
+  return (
+    <small className="nx-ask-engine-name" data-state={state} data-cut={cut || undefined} tabIndex={cut ? 0 : undefined}>
+      <span ref={line}>{children}</span>
+      {cut && (
+        <span className="nx-ask-engine-full" aria-hidden="true">
+          {children}
+        </span>
+      )}
+    </small>
+  );
+}
+
 export default function AssistantPanel() {
   const { t } = useI18n();
   const assistant = useAssistant();
@@ -227,14 +254,24 @@ export default function AssistantPanel() {
     };
   }, [setOpen]);
 
+  // La page dessous ne défile plus (feuille de style) et se retrouve où on l'a laissée, sauf si l'on
+  // est parti sur un autre écran depuis le volet.
+  useEffect(() => {
+    const { scrollY } = window;
+    const { hash } = window.location;
+    return () => {
+      if (window.location.hash === hash && window.scrollY !== scrollY) window.scrollTo({ top: scrollY, behavior: "instant" });
+    };
+  }, []);
+
   // Au clavier : l'ouverture mène à la question, la fermeture rend la main au bouton d'avant. Sur
   // téléphone, le clavier ne s'ouvre pas de lui-même par-dessus les questions proposées.
   useEffect(() => {
     const before = document.activeElement;
-    if (isPhone()) title.current?.focus();
-    else input.current?.focus();
+    if (isPhone()) title.current?.focus({ preventScroll: true });
+    else input.current?.focus({ preventScroll: true });
     return () => {
-      if (before instanceof HTMLElement && before.isConnected) before.focus();
+      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
     };
   }, []);
 
@@ -291,9 +328,9 @@ export default function AssistantPanel() {
           <h2 ref={title} tabIndex={-1}>
             {t("next.ask.title")}
           </h2>
-          <small data-state={trouble === null ? "ready" : trouble === "loading" ? "loading" : "off"} title={state}>
+          <Engine state={trouble === null ? "ready" : trouble === "loading" ? "loading" : "off"}>
             {trouble === null ? state : t(trouble === "loading" ? "next.ask.state.loading" : "next.ask.state.off")}
-          </small>
+          </Engine>
         </div>
         <Plain className="nx-ask-icon" aria-label={t("next.ask.history")} title={t("next.ask.history")} aria-pressed={history} onClick={() => setHistory(!history)}>
           <Glyph name="history" size={20} />

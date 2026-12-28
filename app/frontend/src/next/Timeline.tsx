@@ -151,7 +151,7 @@ export default function Timeline({
       <div className="nx-timeline-head">
         <Weather weather={report?.weather} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} />
       </div>
-      <div className="nx-timeline-body">
+      <div className="nx-timeline-body" style={{ "--rows": Math.max(1, rows.length) } as CSSProperties}>
         <div key={Math.round(size.width / 40)} ref={text} className="nx-timeline-overlay" aria-hidden="true">
           {[6, 12, 18].map((hour) => (
             <i key={hour} style={{ left: pct(hour) }} />

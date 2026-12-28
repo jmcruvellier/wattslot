@@ -587,7 +587,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
   const partial = cells.some((cell) => cell.sum && costOf(cell.sum).cost !== null && costOf(cell.sum).share < 1);
   const every = Math.max(1, Math.ceil(cells.length / 6));
   // Une veille de 0,02 kWh n'est pas zéro.
-  const energy = (value: number | null | undefined) => (value == null ? "—" : `${value < 10 ? kwh(value) : kwh(value, 1)} kWh`);
+  const energy = (value: number | null | undefined) => (value == null ? "—" : `${value < 10 ? kwh(value) : kwh(value, 1)}\u00a0kWh`);
   const slots = cells.map((cell, i) => ({ from: i, to: i + 1, state: cell.state }));
   const states = new Set(cells.map((cell) => cell.state));
   return (
@@ -678,7 +678,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
                       {returned && <td>{energy(sum?.returned_kwh)}</td>}
                       {cycles && (
                         <td>
-                          {since(sum) && <small>{since(sum)} </small>}
+                          {since(sum) && <small className="nx-since">{since(sum)} </small>}
                           {sum && sum.cycles === null && start !== today ? <small>{t("next.cycles_unknown_short")}</small> : count(sum)}
                         </td>
                       )}

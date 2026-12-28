@@ -2443,6 +2443,13 @@ html[data-design="next"] .nx select.nx-period-select {
   white-space: nowrap;
 }
 
+/* Écran bas : le tableau se resserre un peu, pour finir sans défiler. */
+@media (min-width: 900px) and (max-height: 800px) {
+  .nx-cost-table :is(th, td) {
+    padding-block: 2px;
+  }
+}
+
 .nx-cost-table [data-part] :is(th, td) {
   color: var(--text-dim);
   font-size: var(--sm);
@@ -4731,13 +4738,37 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     scrollbar-width: thin;
   }
 
+  /* Une période par ligne : seule la mention « connus depuis » passe à la ligne, là où elle paraît. */
+  .nx-months .nx-table :is(th, td) {
+    white-space: nowrap;
+  }
+
+  .nx-months .nx-table .nx-since {
+    white-space: normal;
+  }
+
+  /* Écran bas et longue liste : des lignes un peu plus serrées, au même corps de texte. */
+  @media (max-height: 1000px) {
+    .nx-months .nx-table:has(tbody > :nth-child(6)) :is(th, td) {
+      padding-block: 4px;
+    }
+  }
+
+  /* Le graphique cède d'abord sa hauteur, jusqu'à 130 px : tableau et notes tiennent sans défiler. */
+  .nx-file:has(> .nx-tab-body > .nx-months),
+  .nx-file > .nx-tab-body:has(> .nx-months),
+  .nx-tab-body > .nx-months {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
   /* Un mois ou un an tient entier ; trente jours défilent sous leur graphique, qui garde le reste. */
   .nx-months > .nx-table-scroll:has(tbody > :nth-child(14)) {
     max-height: 34vh;
   }
 
   .nx-months > .nx-plot {
-    flex: 1 0 clamp(150px, 22vh, 560px);
+    flex: 1 100 clamp(150px, 22vh, 560px);
   }
 
   .nx-months > .nx-table-scroll thead th {
@@ -5494,6 +5525,40 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   }
 }
 
+/* À côté de lui, un graphique ne monte pas à plus d'une fois et demie sa largeur. La place rendue
+ * va aux lignes de la frise, d'autant plus hautes qu'elles sont peu nombreuses. */
+@media (min-width: 1430px) {
+  .nx:has(> .nx-ask:not([data-large])) {
+    --beside: calc(100vw - clamp(420px, 31vw, 480px));
+    --plot-most: calc((var(--beside) * 0.48 - 2 * var(--edge)) * 1.45);
+  }
+
+  .nx:has(> .nx-ask:not([data-large])) .nx-timeline-body {
+    --row-top: max(var(--sz) * 5.4, min(var(--sz) * 9, var(--sz) * 16 / var(--rows)));
+    max-height: calc(var(--plot-most) + var(--rows) * var(--row-top));
+  }
+
+  .nx:has(> .nx-ask:not([data-large])) .nx-timeline-curves {
+    flex-grow: 1000; /* les courbes d'abord, jusqu'à leur limite, puis les lignes */
+  }
+
+  .nx:has(> .nx-ask:not([data-large])) .nx-rows {
+    flex: 1 0 auto;
+  }
+
+  .nx:has(> .nx-ask:not([data-large])) .nx-track {
+    flex: 1 0 var(--block);
+    max-height: calc(var(--block) * 2);
+  }
+}
+
+/* Écran haut : les deux volets de la page à égalité, pour des courbes plus larges. */
+@media (min-width: 1430px) and (min-height: 1100px) and (max-width: 1919px) {
+  .nx:has(> .nx-ask:not([data-large])) .nx-split:not([data-view="settings"]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
 /* À côté de lui, la page a la place d'un petit écran : les noms d'onglets se partagent la
  * largeur sans se toucher, et la maison laisse voir ses mesures. */
 @media (min-width: 1430px) and (max-width: 1700px) {
@@ -5517,6 +5582,17 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
       width: 52%;
       height: 64%;
     }
+  }
+}
+
+/* Il couvre tout : la page dessous ne défile plus, et garde sa position. */
+html:has(.nx-ask[data-large]) {
+  overflow: hidden;
+}
+
+@media (max-width: 899px) {
+  html:has(.nx-ask) {
+    overflow: hidden;
   }
 }
 
@@ -5572,11 +5648,45 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
 .nx-ask-head small {
   display: block;
   color: var(--text-dim);
-  overflow-wrap: anywhere;
+}
+
+/* Fournisseur et modèle : une seule ligne, le nom entier sous la ligne quand il est coupé. */
+.nx .nx-ask-engine-name {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+}
+
+.nx-ask-engine-name > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nx-ask-engine-full {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 2;
+  width: max-content;
+  max-width: min(360px, 78vw);
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--nx-line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: break-word;
+  visibility: hidden;
+}
+
+.nx-ask-engine-name:is(:hover, :focus) > .nx-ask-engine-full {
+  visibility: visible;
 }
 
 .nx-ask-head small::before {
-  display: inline-block;
+  flex: none;
   margin-right: var(--s1);
   width: 8px;
   height: 8px;
@@ -6215,5 +6325,16 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   .nx .nx-ask-context > span > button {
     width: 44px;
     height: 44px;
+  }
+}
+
+/* Téléphone couché, clavier ouvert : l'en-tête et la saisie gardent leur place entière. */
+@media (max-width: 899px) and (max-height: 300px) {
+  .nx-ask-log {
+    padding-block: var(--s1);
+  }
+
+  .nx-ask-form {
+    padding-block: 0 4px;
   }
 }
