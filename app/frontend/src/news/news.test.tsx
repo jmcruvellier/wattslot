@@ -132,8 +132,9 @@ describe("page Nouveautés", () => {
     );
     const titles = await screen.findAllByRole("heading", { level: 2 });
     expect(titles.map((item) => item.textContent)).toEqual(["Version 1.1.0 (la vôtre)", ...NEWS.slice(1).map((item) => `Version ${item.version}`)]);
-    const links = screen.getAllByRole("link");
-    expect(links[0].getAttribute("href")).toMatch(/releases\/tag\/v1\.0\.4$/);
+    // Une version sans date n'est pas publiée : ses notes n'existent pas encore.
+    const tags = screen.getAllByRole("link").map((link) => link.getAttribute("href")?.split("/releases/tag/")[1]);
+    expect(tags).toEqual(NEWS.filter((item) => item.date).map((item) => `v${item.version}`));
   });
 
   it("chaque texte existe dans chaque langue", () => {
