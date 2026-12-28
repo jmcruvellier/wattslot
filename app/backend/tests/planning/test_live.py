@@ -60,6 +60,19 @@ def test_a_running_cycle_is_the_same_everywhere(day: Day) -> None:
     assert shown.unheard_since is None
 
 
+@pytest.mark.parametrize("steps", [True, False])
+def test_the_curve_does_not_fall_when_a_quarter_begins(day: Day, steps: bool) -> None:
+    """28/12/2026 : à puissance constante, la courbe tombait à chaque quart d'heure entamé, puis
+    remontait minute après minute."""
+    day.run(local(TODAY, 10), 90, steps=steps)
+    for minute in range(2, 50):
+        shown = file(day, 10, minute)
+        assert shown is not None and shown.state == "running", minute
+        assert shown.watts == pytest.approx([600] * len(shown.watts), abs=2), minute
+        whole, begun = divmod(minute, 15)
+        assert len(shown.watts) == max(1, whole + (begun >= 5)), minute
+
+
 def test_a_slow_counter_does_not_flatten_the_curve(day: Day) -> None:
     """Compteur sans nouvelle valeur depuis le départ : la courbe suit la puissance mesurée, et
     l'énergie reste celle du compteur, partout la même."""

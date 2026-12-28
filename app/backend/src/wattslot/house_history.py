@@ -1885,7 +1885,8 @@ class LatestCycle(BaseModel):
     minutes: int | None = None
     energy_kwh: float | None = None
     mean_w: int | None = None
-    watts: list[int] = []  # puissance moyenne de chaque quart d'heure écoulé
+    # Puissance moyenne de chaque quart d'heure ; en marche, celui qui commence attend cinq minutes.
+    watts: list[int] = []
     before_w: int | None = None  # au repos, juste avant : pour le dessin, comme un cycle fini
     # Maison muette depuis ce relevé : la courbe s'arrête là, rien n'est prolongé.
     unheard_since: datetime | None = None
@@ -1914,7 +1915,7 @@ def latest_cycle(
         minutes=round(now.latest.minutes),
         energy_kwh=_round(now.latest.energy_kwh),
         mean_w=round(_mean_w(now.latest)),
-        watts=cycle_watts(
+        watts=(running_watts if now.state == "running" else cycle_watts)(
             now.latest if now.power_kwh is None else replace(now.latest, energy_kwh=now.power_kwh)
         ),
         unheard_since=(
@@ -1970,6 +1971,9 @@ def _mean_w(cycle: Cycle) -> float:
     return cycle.energy_kwh * 60_000 / cycle.minutes if cycle.minutes > 0 else 0.0
 
 
+SURE_MINUTES = 5.0  # en dessous, la moyenne d'un quart d'heure entamé n'est pas sûre
+
+
 def cycle_watts(cycle: Cycle) -> list[int]:
     """Puissance moyenne de chaque quart d'heure du cycle, d'après sa forme gardée au journal ;
     le dernier quart d'heure est ramené à sa partie en marche."""
@@ -1978,8 +1982,18 @@ def cycle_watts(cycle: Cycle) -> list[int]:
         length = min(15.0, cycle.minutes - 15 * index)
         if length <= 0:
             break
-        watts.append(round(part * cycle.energy_kwh * 60_000 / max(length, 5.0)))
+        watts.append(round(part * cycle.energy_kwh * 60_000 / max(length, SURE_MINUTES)))
     return watts
+
+
+def running_watts(cycle: Cycle) -> list[int]:
+    """Puissances d'un cycle en marche. Constaté le 28/12/2026 : l'énergie d'un quart d'heure
+    à peine entamé, divisée par cinq minutes, faisait tomber la courbe à 150 W pour 700 W mesurés,
+    puis remonter. Il attend donc d'avoir cinq minutes ; le premier vaut sa moyenne réelle."""
+    watts = cycle_watts(cycle)
+    if not watts or cycle.minutes - 15 * (len(watts) - 1) >= SURE_MINUTES:
+        return watts
+    return watts[:-1] or [round(_mean_w(cycle))]
 
 
 def _quantile(values: Sequence[float], share: float) -> float:
