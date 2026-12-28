@@ -47,6 +47,19 @@ Sous Proxmox :
 
 Les autres hyperviseurs ont le même réglage (par exemple *host-passthrough* avec libvirt / virt-manager). Il profite aussi à Home Assistant et aux autres applications.
 
+## Limites connues de la version 1.1.0
+
+- **WattSlot recommande seulement.** Il ne lance aucun appareil et ne pilote pas la batterie, sauf par le [script expérimental](battery.md#appliquer-une-option-par-un-script-expérimental) si vous en réglez un.
+- **Le triphasé est expérimental** : vérifié sur des maisons simulées, encore très peu dans de vraies maisons. Voir [Maison en triphasé](your-home.md#maisons-en-triphasé).
+- **Une moyenne n'est pas une puissance.** Sans capteur de puissance, **≈** signale une moyenne sur 15 minutes au plus : elle suit un changement avec du retard.
+- **C'est fini ne s'annule pas.** **C'est lancé** s'annule, tant que l'appareil n'a pas été vu en marche.
+- **Les heures sans mesure** sont comptées et laissées hors des totaux, mais WattSlot ne dit pas si c'est le capteur, Home Assistant ou lui-même qui était arrêté.
+- **Le temps, la précision de la prévision et l'empreinte carbone** des heures passées commencent à la mise à jour en 1.1.0.
+- **Le premier bilan après la mise à jour** peut être plus long, jusqu'à une minute environ avec un long historique : WattSlot additionne les mois passés une fois pour toutes.
+- **Sur un écran étroit**, le trait de l'heure peut croiser un chiffre de la frise.
+- **L'assistant** dépend de son modèle de langage. Un petit modèle local peut mettre une à deux minutes, ou mal expliquer un choix ; vérifiez à l'écran. Les réponses marquées *Chiffres de WattSlot* ne viennent pas du modèle.
+- **Personnaliser**, pour les cartes de Courbes, n'existe que dans l'[ancienne interface](classic-screens.md#ce-que-seule-cette-interface-sait-faire).
+
 ## Signaler un problème
 
 1. **Réglages › État › Préparer un rapport** : un fichier qui décrit l'état de l'application, **sans nom d'équipement, ni identifiant de capteur, ni position**. L'aperçu montre tout ce qu'il contient, dont les calculs des sept derniers jours : pour chacun, l'heure annoncée de chaque appareil, et si elle a été gardée, déplacée, reconnue lancée ou replacée.

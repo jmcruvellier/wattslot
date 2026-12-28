@@ -4,7 +4,7 @@ WattSlot plans when to run your household appliances and how to use your home ba
 
 **Full user guide**: [in English](https://github.com/jmcruvellier/wattslot/blob/main/docs/README.md) · [en français](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/README.md) (installation, first steps, screens, tariffs, battery, notifications, voice assistant, troubleshooting, privacy).
 
-Keep Home Assistant's automatic backup before updates.
+Keep Home Assistant's automatic backup before updates: it is the way to [go back to the previous version](https://github.com/jmcruvellier/wattslot/blob/main/docs/installation.md#going-back-to-the-previous-version).
 
 ## Requirements
 
@@ -28,15 +28,17 @@ The add-on connects to Home Assistant by itself: no token or address to enter.
 ## Using the app
 
 - **First steps**: until setup is complete, the app guides you in four screens: connection, the appliances found in Home Assistant's Energy dashboard, your electricity contract, then your first plan.
-- **Today**: what is happening right now, the next appliance to start (with "It's started" and "Remind me"), and the day ahead.
-- **Planning**: yesterday, today, tomorrow and the week as an agenda; detailed charts are one click away.
-- **My home**: your home in plain sentences, in four tabs (Essentials, Devices, Data, Advanced); each line opens its setting, each device its sheet (rules, sensors, name and type). Expert screens (templates, backup, graph, library) are in "Advanced".
-- **Assistant** and **Settings**: your requests, the voice assistant, notifications, language and theme.
-- **Themes**: "Automatic" follows the light or dark setting of your phone, browser or computer; five themes are available in Settings › Language and display. The choice is kept on each device.
+- **Schedule**: **Now** (your home right now, the next appliance to start, with "It's started" and "Remind me", and the day ahead), **Day** and **Week**.
+- **Report**: what a day, a month or a year cost, and where the energy came from.
+- **Devices**: each appliance, its cycles against its usual ones, its months, its log and its rules.
+- **Settings**: your contract, your home, notifications, language, five themes, the state of the app and the backup, on one page with a search field.
+- **Run a device** files a request; **Data up to date** gives the age of the data and recomputes the plan; **Assistant** opens beside any screen.
+
+The interface of versions 1.0.x stays available in every 1.1.x version: **Settings › Display › Interface**, in each browser.
 
 ## Voice assistant
 
-Ask Home Assistant's Assist about your plan, with the language model you already use in Home Assistant (Ollama on your network, or an online service). Open **Settings › Voice assistant** in the add-on: it gives the address to enter in the **Model Context Protocol** integration, the settings for the conversation agent and a prompt to paste. The assistant reads the plan; the only thing it does on its own is file a request, after confirming it with you.
+Ask Home Assistant's Assist about your plan, with the language model you already use in Home Assistant (Ollama on your network, or an online service). Open **Settings › Assistant** in the add-on: it gives the address to enter in the **Model Context Protocol** integration, the settings for the conversation agent and a prompt to paste. The assistant reads the plan; the only thing it does on its own is file a request, after confirming it with you.
 
 ## Configuration
 
@@ -84,7 +86,7 @@ It never starts an appliance, never controls your battery and never changes anot
 
 ## Help
 
-Something wrong? Open **Settings › App status** in the app: it explains each problem and how to fix it, and prepares an anonymised report to attach to a [bug report](https://github.com/jmcruvellier/wattslot/issues/new/choose). See also [Troubleshooting and FAQ](https://github.com/jmcruvellier/wattslot/blob/main/docs/troubleshooting.md).
+Something wrong? Open **Settings › Status** in the app: it explains each problem and how to fix it, and prepares an anonymised report to attach to a [bug report](https://github.com/jmcruvellier/wattslot/issues/new/choose). See also [Troubleshooting and FAQ](https://github.com/jmcruvellier/wattslot/blob/main/docs/troubleshooting.md).
 
 ## Support the project
 

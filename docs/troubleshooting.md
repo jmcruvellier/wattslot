@@ -47,6 +47,19 @@ On Proxmox:
 
 Other hypervisors have the same setting (for example *host-passthrough* with libvirt / virt-manager). It also benefits Home Assistant and the other apps.
 
+## Known limits of version 1.1.0
+
+- **WattSlot recommends only.** It starts no appliance and does not control the battery, apart from the [experimental script](battery.md#applying-an-option-with-a-script-experimental) if you set one up.
+- **Three-phase homes are experimental**: checked on simulated homes, hardly yet on real ones. See [Three-phase homes](your-home.md#three-phase-homes).
+- **An average is not a power.** Without a power sensor, **≈** marks an average over up to 15 minutes: it follows a change late.
+- **Done cannot be undone.** **It's started** can, until the appliance is seen running.
+- **Hours without measurements** are counted and left out of the totals, but WattSlot does not say whether the sensor, Home Assistant or WattSlot itself was stopped.
+- **The weather, the forecast accuracy and the carbon footprint** of past hours start with the update to 1.1.0.
+- **The first report after the update** can take longer, up to about a minute with a long history: WattSlot adds up the past months once and for all.
+- **On a narrow screen**, the line of the current time can cross a figure of the timeline.
+- **The assistant** depends on its language model. A small local model can take a minute or two, or explain a choice badly; check on the screen. The answers marked *Figures from WattSlot* do not come from the model.
+- **Customize**, for the cards of Charts, exists only in the [previous interface](classic-screens.md#what-only-this-interface-does).
+
 ## Reporting a bug
 
 1. **Settings › Status › Prepare a report**: a file describing the state of the app, **without device names, sensor identifiers or location**. The preview shows everything it contains, including the planning runs of the last seven days: for each run, the start time announced for each appliance and whether it was kept, moved, recognised as started or placed again.

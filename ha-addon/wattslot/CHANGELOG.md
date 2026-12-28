@@ -54,6 +54,10 @@
 
 - Weather, forecast accuracy and the carbon footprint of past hours are recorded from this update on: earlier days do not have them.
 - Loads told apart can slightly change what is usual for an appliance, and its alerts.
+- The first report after the update can take up to about a minute with a long history; the next ones are immediate.
+- The previous interface stays available in every 1.1.x version.
+- Three-phase homes are still experimental.
+- To go back to 1.0.4, restore the backup made by the update: see [the guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/installation.md#going-back-to-the-previous-version). The [known limits](https://github.com/jmcruvellier/wattslot/blob/main/docs/troubleshooting.md#known-limits-of-version-110) are in the guide too.
 
 ### Français
 
@@ -107,6 +111,10 @@
 
 - Le temps, la précision de la prévision et l'empreinte carbone des heures passées sont gardés à partir de cette mise à jour : les jours d'avant ne les ont pas.
 - Les lessives distinguées peuvent changer un peu l'habitude d'un appareil et ses alertes.
+- Le premier bilan après la mise à jour peut prendre jusqu'à une minute environ avec un long historique ; les suivants sont immédiats.
+- L'ancienne interface reste disponible dans toutes les versions 1.1.x.
+- Le triphasé est encore expérimental.
+- Pour revenir à la 1.0.4, restaurez la sauvegarde faite par la mise à jour : voir [le guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/installation.md#revenir-à-la-version-précédente). Les [limites connues](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/troubleshooting.md#limites-connues-de-la-version-110) y sont aussi.
 
 ## 1.0.4
 

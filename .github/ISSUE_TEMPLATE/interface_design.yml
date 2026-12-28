@@ -12,12 +12,13 @@ body:
     attributes:
       label: Screen concerned
       options:
-        - Today
-        - Planning
-        - Charts
-        - My home
+        - Schedule
+        - Report
+        - Devices
+        - Run a device, or My requests
         - Assistant
         - Settings
+        - The previous interface (1.0.x)
         - Several screens, or the whole app
         - Other (say which below)
     validations:
@@ -55,11 +56,11 @@ body:
     id: theme
     attributes:
       label: Theme and language
-      description: Shown in Settings → Language and display.
+      description: Shown in Settings → Display.
       placeholder: "Graphite, English"
   - type: input
     id: version
     attributes:
       label: WattSlot version
-      description: Shown in Settings → App status.
+      description: Shown in Settings → Status.
       placeholder: "1.0.0"

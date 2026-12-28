@@ -4,7 +4,7 @@ Thank you for your interest! Bug reports, ideas, translations and code are all w
 
 ## Before you start
 
-- **Bugs and ideas**: open an [issue](https://github.com/jmcruvellier/wattslot/issues/new/choose) first. For a bug, attach the anonymised report from **Settings → App status → Prepare a report**.
+- **Bugs and ideas**: open an [issue](https://github.com/jmcruvellier/wattslot/issues/new/choose) first. For a bug, attach the anonymised report from **Settings → Status → Prepare a report**.
 - **Larger changes**: describe them in an issue before writing code, so we can agree on the approach.
 - **Languages**: issues and pull requests in English or French. The code's comments and commit messages are in French today; English comments in your changes are fine.
 
