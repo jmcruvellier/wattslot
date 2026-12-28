@@ -114,6 +114,7 @@ export interface SkyHour {
   hour: number;
   condition: string | null; // état de HA : « sunny », « rainy », « clear-night »…
   temperature: number | null;
+  night?: boolean | null; // soleil couché ; absent sans la position de la maison
 }
 
 export interface SkyDay {

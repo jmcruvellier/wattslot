@@ -28,6 +28,7 @@ from wattslot.planning import cancelled, declared, weather
 from wattslot.planning.engine import Objective
 from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice
 from wattslot.planning.journal import CycleJournal, cycle_appliances, separated_actual
+from wattslot.planning.open_meteo import position
 from wattslot.planning.runner import programmed_by_hand, programmed_option
 from wattslot.planning.sources import has_production, load_settings
 from wattslot.planning.store import PlanStore
@@ -186,7 +187,11 @@ async def week_view_of(state: Any, lang: str = "fr") -> WeekView | None:
     forecast = weather.stored(today.content) if today is not None else None
     if forecast is None:
         return view
-    days = [d.model_copy(update={"sky": sky_of(forecast, d.day, context.zone)}) for d in view.days]
+    where = position(getattr(state, "home_assistant", None))
+    days = [
+        d.model_copy(update={"sky": sky_of(forecast, d.day, context.zone, position=where)})
+        for d in view.days
+    ]
     return view.model_copy(update={"days": days})
 
 
@@ -224,7 +229,8 @@ def _with_sky(state: Any, view: DayView, now: datetime | None = None) -> DayView
         )
     today = store.load("today")
     forecast = weather.stored(today.content) if today is not None else None
-    sky = sky_of(forecast, view.day, house_context(state, view.day).zone, now)
+    zone = house_context(state, view.day).zone
+    sky = sky_of(forecast, view.day, zone, now, position(getattr(state, "home_assistant", None)))
     if sky is None:
         return view
     return view.model_copy(update={"weather": view.weather.model_copy(update={"sky": sky})})

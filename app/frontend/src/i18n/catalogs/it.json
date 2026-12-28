@@ -578,6 +578,7 @@
       "sunny": "soleggiato",
       "clear-night": "notte serena",
       "partlycloudy": "parzialmente nuvoloso",
+      "partlycloudy-night": "parzialmente nuvoloso",
       "cloudy": "nuvoloso",
       "fog": "nebbia",
       "rainy": "pioggia",

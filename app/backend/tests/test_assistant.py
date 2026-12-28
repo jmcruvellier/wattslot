@@ -1240,9 +1240,9 @@ def test_every_sky_condition_has_words_in_every_language() -> None:
     from wattslot.planning.explain import catalog
 
     conditions = [
-        "sunny", "clear-night", "partlycloudy", "cloudy", "fog", "rainy", "pouring", "hail",
-        "snowy", "snowy-rainy", "lightning", "lightning-rainy", "windy", "windy-variant",
-        "exceptional",
+        "sunny", "clear-night", "partlycloudy", "partlycloudy-night", "cloudy", "fog",
+        "rainy", "pouring", "hail", "snowy", "snowy-rainy", "lightning", "lightning-rainy",
+        "windy", "windy-variant", "exceptional",
     ]  # fmt: skip
     for lang in LANGUAGES:
         texts = catalog(lang)

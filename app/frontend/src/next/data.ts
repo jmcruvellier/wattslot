@@ -177,9 +177,9 @@ export interface DayWeather {
   temperature_min: number | null;
   temperature_max: number | null;
   temperature_unit: string;
-  hours: { hour: number; condition: string | null; temperature: number | null; source: "observed" | "forecast"; past: boolean }[];
+  hours: { hour: number; condition: string | null; temperature: number | null; source: "observed" | "forecast"; past: boolean; night?: boolean | null }[];
   midnight?: DayWeather["hours"][number] | null; // fin du jour : 0 h du lendemain
-  now: { condition: string | null; temperature: number | null; at: string } | null;
+  now: { condition: string | null; temperature: number | null; at: string; night?: boolean | null } | null;
 }
 
 export interface PastRow {

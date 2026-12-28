@@ -30,10 +30,10 @@ function Weather({ weather, dashes, step, end }: { weather: DayWeather | null | 
     <div className="nx-weather" data-sky={full ? "full" : dashes ? "none" : undefined}>
       {[...HOURS, 24].filter((h) => h % step === 0).map((hour) => {
         const item = weatherAt(weather, hour);
-        const icon = item?.condition ? skyIcon(item.condition) : null;
+        const icon = item?.condition ? skyIcon(item.condition, item.night) : null;
         // Une heure passée sans relevé garde la dernière prévision reçue : elle se dit.
         const old = item !== null && item.past && item.source === "forecast";
-        const title = item ? [capitalized(skyLabel(t, item.condition)), old && t("next.weather_forecast")].filter(Boolean).join(", ") : t("next.no_weather");
+        const title = item ? [capitalized(skyLabel(t, item.condition, item.night)), old && t("next.weather_forecast")].filter(Boolean).join(", ") : t("next.no_weather");
         return (
           <span key={hour} style={{ left: pct(hour) }} data-edge={hour === 24 && end ? "end" : undefined} data-empty={hour === 24 && !item} data-old={old || undefined} title={title}>
             {full && (icon ? <Glyph name={icon === "today" ? "sun" : icon} size={20} /> : <i />)}

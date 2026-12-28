@@ -119,12 +119,12 @@ function InstantWeather({ report }: { report: DayReport | undefined }) {
   const { language, t } = useI18n();
   const now = report?.weather?.now ?? null;
   // Le dernier relevé seulement, avec son heure : une prévision ne le remplace pas.
-  const icon = now ? skyIcon(now.condition) : "cloud";
+  const icon = now ? skyIcon(now.condition, now.night) : "cloud";
   return (
     <div className="nx-weather-now" data-missing={now ? undefined : ""}>
       <Glyph name={icon === "today" ? "sun" : icon} size={40} />
       <div>
-        <b>{now ? [capitalized(skyLabel(t, now.condition)), temperature(now.temperature, report?.weather?.temperature_unit ?? "°C")].filter(Boolean).join(" · ") : "—"}</b>
+        <b>{now ? [capitalized(skyLabel(t, now.condition, now.night)), temperature(now.temperature, report?.weather?.temperature_unit ?? "°C")].filter(Boolean).join(" · ") : "—"}</b>
         <small>{now ? t("next.weather_at", { time: time(now.at, language) }) : t(report ? "next.no_weather" : "next.loading")}</small>
       </div>
     </div>

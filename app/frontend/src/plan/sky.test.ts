@@ -30,6 +30,14 @@ describe("temps de l'entité météo de HA (issue 454)", () => {
     expect(skyIcon("clear-night")).toBe("moon");
   });
 
+  it("les éclaircies de nuit ont une lune, sans autre changement", () => {
+    expect([skyIcon("partlycloudy", true), skyLabel(t, "partlycloudy", true)]).toEqual(["cloud-moon", "passages nuageux"]);
+    for (const night of [false, null, undefined]) {
+      expect([skyIcon("partlycloudy", night), skyLabel(t, "partlycloudy", night)]).toEqual(["cloud-sun", "éclaircies"]);
+    }
+    expect([skyIcon("rainy", true), skyLabel(t, "rainy", true)]).toEqual(["cloud-rain", "pluie"]);
+  });
+
   it("un état inconnu s'affiche tel quel, sous un nuage", () => {
     expect(skyLabel(t, "brume-de-mer")).toBe("brume-de-mer");
     expect(skyIcon("brume-de-mer")).toBe("cloud");

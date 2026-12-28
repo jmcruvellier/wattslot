@@ -51,7 +51,7 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
             {[
               t(item.measured ? "next.measured" : "next.planned"),
               item.price_eur_kwh !== null && `${twoPrices ? `${t(item.off_peak ? "next.source.off_peak" : "next.source.peak")}, ` : ""}${money(item.price_eur_kwh, { digits: 4 })}/kWh`,
-              sky && [capitalized(skyLabel(t, sky.condition)), temperature(sky.temperature, data.weather?.temperature_unit ?? "°C"), sky.past && sky.source === "forecast" && `(${t("next.weather_forecast")})`].filter(Boolean).join(" "),
+              sky && [capitalized(skyLabel(t, sky.condition, sky.night)), temperature(sky.temperature, data.weather?.temperature_unit ?? "°C"), sky.past && sky.source === "forecast" && `(${t("next.weather_forecast")})`].filter(Boolean).join(" "),
             ]
               .filter(Boolean)
               .join(" · ")}

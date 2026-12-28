@@ -13,7 +13,8 @@ from datetime import date, datetime, timedelta, tzinfo
 
 from pydantic import BaseModel
 
-from wattslot.planning.weather import WeatherForecast, days_from_hours
+from wattslot.daylight import Position, matched, night_at, night_hour
+from wattslot.planning.weather import WeatherForecast, day_condition, days_from_hours
 
 MARK_HOURS = (6, 9, 12, 15, 18, 21)  # bande de la tuile « Soleil prévu »
 NIGHT_HOURS = range(21, 32)  # de 21 h au lendemain 7 h : la nuit qui suit le jour
@@ -25,6 +26,7 @@ class SkyHour(BaseModel):
     hour: int  # heure repère, ou heure en cours
     condition: str | None = None  # état de HA (« sunny », « rainy », « clear-night »…)
     temperature: float | None = None
+    night: bool | None = None  # soleil couché ; None sans la position de la maison
 
 
 class SkyDay(BaseModel):
@@ -45,12 +47,16 @@ class SkyDay(BaseModel):
     wet: list[tuple[int, int]] = []
 
 
-def _hour(forecast: WeatherForecast, moment: datetime, hour: int) -> SkyHour | None:
+def _hour(
+    forecast: WeatherForecast, moment: datetime, hour: int, night: bool | None
+) -> SkyHour | None:
     condition = forecast.condition_at(moment)
     temperature = forecast.temperature_at(moment)
     if condition is None and temperature is None:
         return None
-    return SkyHour(hour=hour, condition=condition, temperature=temperature)
+    return SkyHour(
+        hour=hour, condition=matched(condition, night), temperature=temperature, night=night
+    )
 
 
 def _wet(forecast: WeatherForecast, start: datetime) -> list[tuple[int, int]]:
@@ -68,34 +74,41 @@ def _wet(forecast: WeatherForecast, start: datetime) -> list[tuple[int, int]]:
 
 
 def sky_of(
-    forecast: WeatherForecast | None, day: date, zone: tzinfo, now: datetime | None = None
+    forecast: WeatherForecast | None,
+    day: date,
+    zone: tzinfo,
+    now: datetime | None = None,
+    position: Position | None = None,
 ) -> SkyDay | None:
     """Temps de ``day`` (heures locales de ``zone``) ; ``now`` : l'heure en cours, si c'est ce
-    jour-là. None sans prévision de ce jour."""
+    jour-là ; ``position`` : celle de la maison, pour le lever et le coucher du soleil. None sans
+    prévision de ce jour."""
     if forecast is None:
         return None
     of_day = [h for h in forecast.hours if h.at.astimezone(zone).date() == day]
-    daily = forecast.day(day) or next(iter(days_from_hours(of_day)), None)
+    daily = forecast.day(day) or next(iter(days_from_hours(of_day, position)), None)
     if daily is None:
         return None
     marks = []
     for hour in MARK_HOURS:
-        found = _hour(forecast, datetime(day.year, day.month, day.day, hour, tzinfo=zone), hour)
+        moment = datetime(day.year, day.month, day.day, hour, tzinfo=zone)
+        found = _hour(forecast, moment, hour, night_hour(moment, position))
         if found is not None:
             marks.append(found)
     start = datetime(day.year, day.month, day.day, tzinfo=zone)
     night = [
         found
         for hour in NIGHT_HOURS
-        if (found := _hour(forecast, start + timedelta(hours=hour), hour)) is not None
+        if (moment := start + timedelta(hours=hour))
+        and (found := _hour(forecast, moment, hour, night_hour(moment, position))) is not None
         and found.temperature is not None
     ]
     current = None
     if now is not None and now.astimezone(zone).date() == day:
         local = now.astimezone(zone)
-        current = _hour(forecast, local, local.hour)
+        current = _hour(forecast, local, local.hour, night_at(local, position))
     return SkyDay(
-        condition=daily.condition,
+        condition=day_condition(daily, forecast, position),
         temperature_min=daily.temperature_min,
         temperature_max=daily.temperature_max,
         precipitation=daily.precipitation or None,

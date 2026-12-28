@@ -45,6 +45,7 @@ from wattslot.planning import forecast_accuracy, weather
 from wattslot.planning.appliances import Cycle, significant
 from wattslot.planning.forecast_accuracy import FirstForecast, ForecastAccuracy, MeasuredHour
 from wattslot.planning.journal import CycleJournal, cycle_appliances
+from wattslot.planning.open_meteo import position
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.store import PlanStore
 from wattslot.tariff import Tariff, TariffContext
@@ -1210,7 +1211,8 @@ def _by_clock_hour(
 def _weather_of(state: Any, day: date, now: datetime, zone: ZoneInfo) -> DayWeather | None:
     today = PlanStore(state.database).load("today")
     forecast = weather.stored(today.content) if today is not None else None
-    return day_weather.weather_of(state.database, forecast, day, now, zone)
+    where = position(getattr(state, "home_assistant", None))
+    return day_weather.weather_of(state.database, forecast, day, now, zone, where)
 
 
 def _initial_forecast(state: Any, kind: Kind | None, day: date) -> Mapping[str, Any] | None:

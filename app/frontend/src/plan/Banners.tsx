@@ -237,9 +237,9 @@ function SkyStrip({ sky }: { sky: SkyDay }) {
       {sky.hours.map((point) => (
         <li key={point.hour}>
           <span className="dim">{hour(point.hour, language)}</span>
-          <span title={skyLabel(t, point.condition)}>
-            <Icon name={skyIcon(point.condition)} size={16} />
-            <span className="visually-hidden">{skyLabel(t, point.condition)}</span>
+          <span title={skyLabel(t, point.condition, point.night)}>
+            <Icon name={skyIcon(point.condition, point.night)} size={16} />
+            <span className="visually-hidden">{skyLabel(t, point.condition, point.night)}</span>
           </span>
           <strong>{point.temperature === null ? "—" : skyHourTemperature(point, sky.temperature_unit)}</strong>
         </li>

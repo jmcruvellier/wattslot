@@ -996,8 +996,9 @@ def _sky(sky: SkyDay | None, lang: str, hourly_of: date | None = None) -> dict[s
         return {}
     texts = catalog(lang)
 
-    def condition(code: str | None) -> str | None:
-        return texts.get(f"assistant.sky.{code}", code) if code else None
+    def condition(code: str | None, night: bool | None = None) -> str | None:
+        by_night = texts.get(f"assistant.sky.{code}-night") if night else None
+        return by_night or texts.get(f"assistant.sky.{code}", code) if code else None
 
     def degrees(value: float) -> str:
         return f"{number(value, lang, 0)}\u00a0{sky.temperature_unit}"
@@ -1028,7 +1029,7 @@ def _sky(sky: SkyDay | None, lang: str, hourly_of: date | None = None) -> dict[s
             clock(h.hour): ", ".join(
                 part
                 for part in (
-                    condition(h.condition),
+                    condition(h.condition, h.night),
                     degrees(h.temperature) if h.temperature is not None else None,
                 )
                 if part

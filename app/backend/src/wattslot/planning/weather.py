@@ -23,12 +23,16 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
+from wattslot.daylight import CLEAR_NIGHT, Position, matched, night_hour
 from wattslot.home_assistant import HomeAssistantClient
+from wattslot.planning.open_meteo import position as house_position
 
 logger = logging.getLogger(__name__)
 
 WEATHER_KEY = "meteo"  # clé du plan du jour
-DAYTIME = range(8, 20)  # heures qui donnent le temps d'une journée tirée des heures
+# Heures qui donnent le temps d'une journée tirée des heures, quand la position de la maison n'est
+# pas connue ; sinon, celles où le soleil est levé.
+DAYTIME = range(8, 20)
 MAX_GAP_H = 6  # au-delà, pas d'interpolation de la température entre deux points
 NEAREST_CONDITION_H = 3  # temps d'une heure : le point le plus proche, à 3 h près
 
@@ -156,10 +160,15 @@ def days_of(points: list[Any], zone: ZoneInfo) -> list[WeatherDay]:
     return found
 
 
-def days_from_hours(hours: list[WeatherHour]) -> list[WeatherDay]:
+def _by_day(hour: WeatherHour, position: Position | None) -> bool:
+    night = night_hour(hour.at, position)
+    return hour.at.hour in DAYTIME if night is None else not night
+
+
+def days_from_hours(hours: list[WeatherHour], position: Position | None = None) -> list[WeatherDay]:
     """Jours tirés des heures, sans prévision journalière : températures extrêmes, cumul de
-    pluie, plus forte probabilité, et le temps le plus fréquent de la journée (de 8 h à 20 h,
-    la nuit si elle seule est prévue)."""
+    pluie, plus forte probabilité, et le temps le plus fréquent des heures de jour (la nuit
+    si elle seule est prévue)."""
     by_day: dict[date, list[WeatherHour]] = {}
     for hour in hours:
         by_day.setdefault(hour.at.date(), []).append(hour)
@@ -170,8 +179,12 @@ def days_from_hours(hours: list[WeatherHour]) -> list[WeatherDay]:
         chances = [
             h.precipitation_probability for h in items if h.precipitation_probability is not None
         ]
-        daytime = [h.condition for h in items if h.condition and h.at.hour in DAYTIME]
-        conditions = daytime or [h.condition for h in items if h.condition]
+        words = [
+            (matched(h.condition, night_hour(h.at, position)), _by_day(h, position))
+            for h in items
+            if h.condition
+        ]
+        conditions = [word for word, by_day in words if by_day] or [word for word, _ in words]
         found.append(
             WeatherDay(
                 day=day,
@@ -183,6 +196,18 @@ def days_from_hours(hours: list[WeatherHour]) -> list[WeatherDay]:
             )
         )
     return found
+
+
+def day_condition(
+    daily: WeatherDay, forecast: WeatherForecast | None, position: Position | None
+) -> str | None:
+    """Temps d'une journée entière : « nuit claire » n'en est pas un, sauf quand la prévision n'a
+    plus que des heures de nuit pour ce jour-là (le soir même)."""
+    if daily.condition != CLEAR_NIGHT or position is None:
+        return daily.condition
+    hours = [h for h in forecast.hours if h.at.date() == daily.day] if forecast is not None else []
+    only_night = bool(hours) and not any(_by_day(h, position) for h in hours)
+    return matched(daily.condition, only_night)
 
 
 async def _forecast(client: HomeAssistantClient, entity_id: str, kind: str) -> list[Any]:
@@ -221,7 +246,7 @@ async def read_weather(
         temperature_unit=str(attributes.get("temperature_unit") or "°C"),
         precipitation_unit=str(attributes.get("precipitation_unit") or "mm"),
         hours=hours,
-        days=days or days_from_hours(hours),
+        days=days or days_from_hours(hours, house_position(client)),
     )
 
 

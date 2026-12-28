@@ -284,9 +284,9 @@ export default function TodayView({ onNavigate }: { onNavigate?: (target: string
                       <div className="indicator">
                         <dt>{t("plan.banner.weather_title")}</dt>
                         <dd className="sky-text">
-                          <Icon name={skyIcon(skyNow.condition)} size={16} />
+                          <Icon name={skyIcon(skyNow.condition, skyNow.night)} size={16} />
                           {[
-                            capitalized(skyLabel(t, skyNow.condition)),
+                            capitalized(skyLabel(t, skyNow.condition, skyNow.night)),
                             skyHourTemperature(skyNow, view.weather.sky?.temperature_unit ?? "°C"),
                           ]
                             .filter(Boolean)
