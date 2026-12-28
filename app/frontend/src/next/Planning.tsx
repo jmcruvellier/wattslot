@@ -13,13 +13,13 @@ import plain from "./assets/house-plain.webp";
 import solar from "./assets/house-solar.webp";
 import { toLookAt } from "../nav/status";
 import { planAlerts, planProblems } from "./alerts";
-import { shiftDay, useApi, useDay, useNowMinute, useWeekView, type DayReport } from "./data";
+import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type DayReport } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { ChargeForecast, DayNotices, optionsOf, SunText, useChargeRows } from "./notices";
 import { unread, wholeNow, type Source } from "./installation";
 import { ageText, longText, ownPower, readingNote, useNow, watts, type LiveNow } from "./instant";
-import { cycleState, dayRows, type DayRow, type RowState } from "./model";
+import { cycleState, dayRows, elapsed, type DayRow, type RowState } from "./model";
 import { usePanel, type Which } from "./panel";
 import { DaySummary } from "./Report";
 import { useShell } from "./shell";
@@ -66,10 +66,10 @@ export function NowScreen() {
   const { language, t } = useI18n();
   const house = useHouse();
   const shell = useShell();
-  const minute = useNowMinute();
   const { view, today } = shell;
+  const { hour, past } = useDayHour(today);
   const { report } = useDay(today);
-  const rows = dayRows(report.data, view, house, minute / 60, language, t);
+  const rows = dayRows(report.data, view, house, hour, language, t);
   const charge = useChargeRows(view);
   // Lue pour les départs de la nuit ; elle ne change qu'avec un calcul, qui la fait relire.
   const tomorrow = useApi<DayView>(`api/views/tomorrow?lang=${language}`, 5 * 60_000);
@@ -81,7 +81,12 @@ export function NowScreen() {
           <Head tab="now" day={today} />
           <div className="nx-now-band">
             <InstantWeather report={report.data} />
-            {view ? (
+            {view && past ? (
+              // Rien à lancer d'une journée finie.
+              <div className="nx-launch nx-launch-idle">
+                <p role="status">{t("next.plan_of_day", { date: longDate(view.day, language) })}</p>
+              </div>
+            ) : view ? (
               <UpNext view={view} tomorrow={tomorrow.data} rows={rows} />
             ) : (
               <div className="nx-launch nx-launch-idle">
@@ -102,7 +107,7 @@ export function NowScreen() {
             <h2>{t("next.thread")}</h2>
           </header>
           {report.data || (view && !report.loading) ? (
-            <Timeline report={report.data} view={view} rows={[...rows, ...charge]} now={minute / 60} />
+            <Timeline report={report.data} view={view} rows={[...rows, ...charge]} now={hour} />
           ) : (
             <Message title={t(report.loading ? "next.loading" : "next.unavailable")} />
           )}
@@ -247,7 +252,7 @@ function Later({ rows }: { rows: DayRow[] }) {
       <div className="nx-later-row">
         {waiting.slice(0, LATER).map((row) => {
           const running = row.state === "running";
-          const share = running && row.start !== null && row.end !== null ? (minute / 60 - row.start) / (row.end - row.start) : 0;
+          const share = running ? elapsed(row, minute / 60) : 0;
           return (
             <Plain key={row.id} className="nx-later-item" onClick={() => row.key && go({ view: "devices", device: row.key, tab: null })}>
               <DeviceGlyph kind={row.kind} size={32} />
@@ -263,7 +268,7 @@ function Later({ rows }: { rows: DayRow[] }) {
                     : null}
                 </small>
               </span>
-              {running && row.end !== null && <i className="nx-ring" style={{ ["--share" as string]: `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%` }} />}
+              {running && row.end !== null && <i className="nx-ring" style={{ ["--share" as string]: `${Math.round(share * 100)}%` }} />}
             </Plain>
           );
         })}
@@ -292,10 +297,10 @@ export function DayScreen({ date }: { date: string | null }) {
   const house = useHouse();
   const shell = useShell();
   const { open } = usePanel();
-  const minute = useNowMinute();
   const day = date ?? shell.today;
+  const { hour, past } = useDayHour(day);
   const { report, view } = useDay(day);
-  const now = report.data?.when === "today" || (!report.data && day === shell.today) ? minute / 60 : null;
+  const now = report.data?.when === "today" || (!report.data && day === shell.today) ? (past ? null : hour) : null;
   // Le même jour qu'à l'écran seulement : une réponse d'hier ne s'affiche pas sous demain.
   const shown = view.data?.day === day ? view.data : undefined;
   const rows = dayRows(report.data, shown, house, now, language, t);
@@ -307,6 +312,7 @@ export function DayScreen({ date }: { date: string | null }) {
       left={
         <div className="nx-day">
           <Head tab="day" day={day} />
+          {past && day === shell.view?.day && date === null && <p className="nx-note">{t("next.plan_of_day", { date: longDate(day, language) })}</p>}
           {report.loading && <Message title={t("next.loading")} />}
           {!report.data && report.error !== null && (
             <Message title={t("next.unavailable")}>

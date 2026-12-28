@@ -7,8 +7,8 @@ import { useState } from "react";
 import type { HomeDevice } from "../home/types";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, kwh, percent, power, wholeHour } from "../plan/format";
-import { useDay, useNowMinute, type DeviceEnergy } from "./data";
+import { clock, kwh, longDate, percent, power, wholeHour } from "../plan/format";
+import { useDay, useDayHour, type DeviceEnergy } from "./data";
 import { DeviceFile } from "./DeviceFile";
 import { EnergyList } from "./EnergyList";
 import { groups, kindOf, useHouse } from "./home";
@@ -35,11 +35,11 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
   const house = useHouse();
   const shell = useShell();
   const { go } = usePanel();
-  const minute = useNowMinute();
+  const { hour, past } = useDayHour(shell.today);
   const [span, setSpan] = useState<Span>("today");
   const [picked, setPicked] = useState<{ side: Side; device: string | null } | null>(null);
   const { report } = useDay(shell.today);
-  const rows = dayRows(report.data, shell.view, house, minute / 60, language, t);
+  const rows = dayRows(report.data, shell.view, house, hour, language, t);
   const summaries = shell.devices.data;
   const found = groups(house);
   const alertOf = (key: string) => (summaries?.find((item) => item.key === key)?.alert ? t("next.to_check") : null);
@@ -89,6 +89,7 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
               { key: "followed", label: t("next.followed_count", { count: found.followed.length }), mark: side === "placed" && found.followed.some((item) => alertOf(item.key)) ? t("next.to_check") : null },
             ]}
           />
+          {past && shell.view && <p className="nx-note">{t("next.plan_of_day", { date: longDate(shell.today, language) })}</p>}
           <div className="nx-devices-bar">
             <Tabs
               compact
@@ -127,6 +128,7 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
                   device={item}
                   row={rowOf(item.key)}
                   idle={idle}
+                  past={past}
                   current={item.key === chosen}
                   alert={alertOf(item.key)}
                   // Jusqu'au dernier relevé, comme son cycle en cours ; sinon les heures closes.
@@ -174,16 +176,20 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
 }
 
 /** Ce que l'appareil fait aujourd'hui. Rien de prévu ne veut pas dire rien consommé. */
-function Card({ device, row, idle, alert, energy, current, onOpen }: { device: HomeDevice; row: DayRow | undefined; idle: string; alert: string | null; energy: number | null | undefined; current: boolean; onOpen: (key: string) => void }) {
+function Card({ device, row, idle, alert, energy, past, current, onOpen }: { past: boolean; device: HomeDevice; row: DayRow | undefined; idle: string; alert: string | null; energy: number | null | undefined; current: boolean; onOpen: (key: string) => void }) {
   const { language, t } = useI18n();
   const house = useHouse();
+  const { hour } = useDayHour(useShell().today);
   const state = row && row.start !== null ? row.state : "none";
   const live = ownPower(useNow().now, device.key);
   const at = (hour: number | null) => clock((hour ?? 0) * 60, language);
   const big = state === "none" ? null : state === "waiting" ? at(row?.end ?? null) : state === "running" ? (row?.still != null ? t("starts.still", { power: power(live ?? row.still) }) : row?.end == null ? at(row?.start ?? null) : t("next.ends_big", { time: at(row.end) })) : at(row?.start ?? null);
   // En marche ou en attente de confirmation : sa puissance du moment, si son capteur la donne.
   const drawing = live !== null && row?.still == null && (state === "running" || state === "waiting") ? power(live) : null;
-  const measured = energy === undefined ? null : energy === null ? t("next.no_measure_lower") : t("next.measured_today", { kwh: kwh(energy) });
+  // Parti la veille : l'énergie du cycle entier. Celle du jour seule disait « 0,09 kWh » après deux
+  // heures de marche (29/12/2026).
+  const eve = row?.eve?.kwh != null ? t("next.measured_since_eve", { kwh: kwh(row.eve.kwh), time: at(row.eve.start) }) : null;
+  const measured = eve ?? (energy === undefined ? null : energy === null ? t("next.no_measure_lower") : past ? `${kwh(energy)} kWh` : t("next.measured_today", { kwh: kwh(energy) }));
   return (
     <Plain className="nx-card" aria-current={current} data-state={alert ? "alert" : state} onClick={() => onOpen(device.key)}>
       <DeviceGlyph kind={kindOf(house, device.key)} size={34} />
@@ -199,15 +205,14 @@ function Card({ device, row, idle, alert, energy, current, onOpen }: { device: H
         {alert ? <small className="nx-to-check">{alert}</small> : <small>{[drawing, measured].filter(Boolean).join(" · ") || "\u00a0"}</small>}
       </span>
       {/* Rien de prévu ni de fait : pas de frise vide. */}
-      {row && row.segs.length > 0 && <Day segs={row.segs} />}
+      {row && row.segs.length > 0 && <Day segs={row.segs} hour={past ? null : hour} />}
     </Plain>
   );
 }
 
 /** Sa journée de 0h à 24h : fait, en cours, prévu. */
-function Day({ segs }: { segs: Seg[] }) {
+function Day({ segs, hour: now }: { segs: Seg[]; hour: number | null }) {
   const { language } = useI18n();
-  const minute = useNowMinute();
   const at = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`;
   return (
     <span className="nx-card-day" aria-hidden="true">
@@ -215,7 +220,7 @@ function Day({ segs }: { segs: Seg[] }) {
         {segs.map((item, index) => (
           <i key={index} data-state={item.state} style={{ left: at(item.start), right: `calc(100% - ${at(item.end)})` }} />
         ))}
-        <u style={{ left: at(minute / 60) }} />
+        {now !== null && <u style={{ left: at(now) }} />}
       </span>
       {[0, 6, 12, 18, 24].map((hour) => (
         <small key={hour}>{wholeHour(hour, language)}</small>

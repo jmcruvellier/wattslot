@@ -214,7 +214,7 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
   // Un bloc trop court pour son énergie la donne au survol, au clavier et au toucher.
   const [read, setRead] = useState<number | null>(null);
   const shown = read === null ? undefined : row.segs[read];
-  const times = (item: Seg) => `${clock(item.start * 60, language)} – ${clock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`;
+  const times = (item: Seg) => `${item.since != null ? `${clock(item.since * 60, language)} (${t("next.eve")})` : clock(item.start * 60, language)} – ${clock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`;
   const middle = shown ? (Math.max(0, shown.start) + Math.min(24, shown.end)) / 2 : 0;
   return (
     <li className="nx-row" data-kind={row.kind ?? "OtherLoad"} data-sub={row.sub} data-charge={row.charge}>

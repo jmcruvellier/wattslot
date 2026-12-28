@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { power, setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, cycleState, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, segLabel, shareText, sum, trend } from "./model";
+import { costOf, coverageOf, cycleState, dayLines, dayRows, elapsed, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, segLabel, shareText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -38,8 +38,27 @@ describe("lignes d'un jour", () => {
   it("lancé sans avoir été prévu : en marche depuis son départ, sans fin inventée, puis terminé", () => {
     const shown = (values: Partial<Bar>, now = 14.5) => dayRows(dayReport(), view([row({ actual: [bar(12, 13, 0.4, values)] })]), house(), now, "fr", t)[0];
     expect(shown({ running: true })).toMatchObject({ state: "running", start: 12, end: null, when: "next.running_since 12h" });
-    expect(shown({ running: true, start_hour: 0, since_hour: 22 })).toMatchObject({ start: 22, when: "next.running_since 22h" });
+    expect(shown({ running: true, start_hour: 0, since_hour: 22 })).toMatchObject({ start: 22, when: "next.running_since_eve 22h" });
     expect(shown({})).toMatchObject({ state: "done", end: 13 });
+  });
+
+  it("parti la veille : sa fin prévue, son départ d'hier et l'énergie du cycle entier", () => {
+    // 29/12/2026, 0 h 07 : « 22h en marche, 0,09 kWh aujourd'hui », sans fin.
+    const actual = [bar(0, 0.12, 0.09, { running: true, since_hour: 22, whole_kwh: 1.42 })];
+    const shown = (now: number, bars = actual) => dayRows(dayReport(), view([row({ planned: [bar(0, 1.0833, 0.76, { carried: true })], actual: bars })]), house(), now, "fr", t)[0];
+    const found = shown(0.12);
+    expect(found).toMatchObject({ state: "running", start: 22, end: 1.0833, when: "next.running_until 1h05", eve: { start: 22, kwh: 1.42 } });
+    expect(found.segs).toMatchObject([{ start: 0, end: 1.0833, state: "running" }]);
+    expect(segLabel(found.segs[0], t)).toMatch(/^1[.,]4 kWh$/);
+    expect(elapsed(found, 0.12)).toBeCloseTo(2.12 / 3.0833, 3);
+    // Fin prévue dépassée : elle n'est plus annoncée.
+    expect(shown(1.3, [bar(0, 1.3, 0.9, { running: true, since_hour: 22, whole_kwh: 2.2 })])).toMatchObject({ end: null, when: "next.running_since_eve 22h" });
+  });
+
+  it("part écoulée d'un cycle qui passera minuit", () => {
+    const [found] = dayRows(dayReport(), view([row({ planned: [bar(22, 25, 7)] })]), house(), 14.5, "fr", t);
+    expect(elapsed(found, 23)).toBeCloseTo(1 / 3, 3);
+    expect(elapsed(found, 0.5)).toBeCloseTo(2.5 / 3, 3);
   });
 
   it("arrêté, fin à confirmer : ni en marche ni terminé, avec l'heure de son arrêt", () => {

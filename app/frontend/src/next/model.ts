@@ -25,6 +25,8 @@ export interface Seg {
   cycle: string | null; // identité du cycle, pour ses actions
   carried: boolean; // suite d'un cycle commencé la veille
   since?: number | null; // départ la veille, en heure d'horloge
+  whole?: number | null; // parti la veille : l'énergie du cycle entier
+  until?: number | null; // en marche sans demande du jour : sa fin prévue, si elle est connue
   text?: string; // à la place de l'énergie
 }
 
@@ -43,6 +45,7 @@ export interface DayRow {
   state: RowState;
   when: string; // « 10h à 13h », « en cours, jusqu'à 14h45 »
   start: number | null; // heure du départ retenu, pour l'ordre et les résumés
+  eve?: { start: number; kwh: number | null }; // cycle parti la veille : son départ, toute son énergie
   end: number | null;
   follows: string | null;
   still?: number | null; // dit « Fait » mais consomme encore : sa puissance (W)
@@ -107,7 +110,12 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], confirmed: Readon
     // Réveils de veille : une activité sans énergie à écrire n'est pas un passage.
     // En marche sans avoir été prévu : sa fin n'est pas connue, elle n'est pas annoncée.
     const running = now !== null && Boolean(bar.running);
-    if (!used.has(bar) && (running || bar.energy_kwh >= 0.05)) segs.push(seg(bar, running ? (bar.waiting ? "waiting" : "running") : "done", { cycle: null, since: bar.since_hour }));
+    if (used.has(bar) || (!running && bar.energy_kwh < 0.05)) continue;
+    const state = running ? (bar.waiting ? "waiting" : "running") : "done";
+    // Parti la veille : la fin prévue alors tient toujours, tant qu'elle n'est pas dépassée.
+    const carried = state === "running" && bar.start_hour < 0.1 ? row.planned.find((item) => item.carried) : undefined;
+    const until = carried && now !== null && carried.end_hour > Math.max(now, bar.end_hour) ? carried.end_hour : null;
+    segs.push(seg(bar, state, { end: until ?? bar.end_hour, cycle: null, since: bar.since_hour, whole: bar.whole_kwh, until }));
   }
   // Fin du cycle de la veille, tant que rien de mesuré ne la remplace.
   if (row.actual.length === 0) for (const bar of row.planned) if (bar.carried) segs.push(seg(bar, "planned"));
@@ -180,6 +188,14 @@ export function cycleState(rows: DayRow[], cycle: string): RowState | null {
   return found === "running" || found === "waiting" || found === "confirmed" || found === "done" || found === "missed" ? found : found === "ended" ? "done" : row.segs.length > 1 && found ? "planned" : row.state;
 }
 
+/** Part écoulée d'un cycle en marche. Parti la veille, ou fini le lendemain, il passe minuit. */
+export function elapsed(row: DayRow, now: number): number {
+  if (row.start === null || row.end === null) return 0;
+  const start = row.start > row.end ? row.start - 24 : row.start;
+  const at = row.end > 24 && now + 24 < row.end ? now + 24 : now;
+  return Math.max(0, Math.min(1, (at - start) / (row.end - start)));
+}
+
 /** « 10h à 13h » ; une fin après minuit dit « demain ». */
 export function span(start: number, end: number, language: Language, t: T): string {
   const params = { start: clock(start * 60, language), end: clock(end * 60, language) };
@@ -190,6 +206,8 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
   const { segs } = row;
   if (segs.length === 0) return row;
   const running = segs.find((item) => item.state === "running");
+  const active = running ?? segs.find((item) => item.state === "waiting");
+  if (active?.since != null) row = { ...row, eve: { start: active.since, kwh: active.whole ?? null } };
   if (running) {
     const status = statuses.find((item) => item.device === running.cycle);
     if (status?.still_w != null)
@@ -201,14 +219,15 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
         still: status.still_w,
         when: t("starts.still_said", { time: clock(status.ended_min ?? 0, language), power: power(status.still_w) }),
       };
-    if (running.cycle === null) {
+    if (running.cycle === null && running.until == null) {
       const start = running.since ?? running.start;
-      return { ...row, state: "running", start, end: null, when: t("next.running_since", { time: clock(start * 60, language) }) };
+      const since = running.since != null ? "next.running_since_eve" : "next.running_since";
+      return { ...row, state: "running", start, end: null, when: t(since, { time: clock(start * 60, language) }) };
     }
     return {
       ...row,
       state: "running",
-      start: running.start,
+      start: running.since ?? running.start,
       end: running.end,
       when: t("next.running_until", { time: clock(running.end * 60, language) }),
     };
@@ -402,12 +421,13 @@ export function sum(...values: (number | null)[]): number | null {
 export function segLabel(item: Seg, t: T): string {
   if (item.text) return item.text;
   // Sous 1 kWh, un cycle au centième, comme sur sa fiche : 0,48 y devenait « 0,5 ».
-  const digits = item.sign === 0 && item.kwh < 0.995 ? 2 : 1;
+  const value = item.whole ?? item.kwh; // parti la veille : le cycle entier, pas sa part d'aujourd'hui
+  const digits = item.sign === 0 && value < 0.995 ? 2 : 1;
   const sign = item.sign > 0 ? "+" : item.sign < 0 ? "−" : "";
   if (item.state === "running" && item.total !== null) {
     return t("next.kwh_of", { done: kwh(item.kwh, digits), total: kwh(item.total, 1) });
   }
-  return `${sign}${kwh(item.kwh, digits)} kWh`;
+  return `${sign}${kwh(value, digits)} kWh`;
 }
 
 /** Valeurs d'une heure du jour, pour la lecture au doigt. */

@@ -9,8 +9,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from tests.planning.test_journal import ENERGY, MODEL, TODAY, local
+from tests.planning.test_journal import ENERGY, MODEL, POWER, TODAY, local
 from tests.planning.test_under_way import BEFORE, WASHER, Day
+from wattslot.aggregation import QUARTER, Aggregate
 from wattslot.cycle_history import CycleLog, with_today
 from wattslot.home_model import sensor_iri
 from wattslot.house_history import LatestCycle, latest_cycle
@@ -188,3 +189,37 @@ def test_the_kept_plan_changes_only_by_its_cycles() -> None:
     assert found["plan"] == 3 and found["donnees_reelles_cache"]["autre"] == 1
     assert found["donnees_reelles_cache"][live.DRAWN] == {"a": [{"energie_kwh": 1}], "b": [2]}
     assert content["donnees_reelles_cache"][live.DRAWN]["a"] == [1]  # rien n'est réécrit
+
+
+@pytest.mark.parametrize("aggregated", [True, False])
+def test_a_cycle_goes_on_at_midnight_without_a_new_reading(
+    tmp_path: Path, aggregated: bool
+) -> None:
+    """29/12/2026 : parti à 22 h, « en cours » à 23 h 59, il ne l'était plus à 0 h 01. Sa puissance
+    ne changeait pas : rien n'était encore reçu du jour."""
+    day = Day(tmp_path, asleep=False)
+    power, energy = sensor_iri("washer", POWER), sensor_iri("washer", ENERGY)
+    start = local(BEFORE, 22)
+    moments = [start + timedelta(minutes=10 * n) for n in range(12)]  # jusqu'à 23 h 50
+    day.raw.write([Reading(POWER, power, 700.0, moment) for moment in moments])
+    day.raw.write([Reading(ENERGY, energy, 5 + 0.1 * n, m) for n, m in enumerate(moments)])
+    if aggregated:
+        quarter = local(TODAY, 0) - timedelta(minutes=15)
+        day.reader.data[POWER].append(
+            Aggregate(entity_id=POWER, period=QUARTER, start=quarter, mean=700.0, last=700.0)
+        )
+    shown = file(day, 0, 1)
+    assert shown is not None and shown.state == "running" and shown.start == start
+    assert shown.energy_kwh is not None and shown.energy_kwh >= 1.1
+    (bar,) = drawn(day, 0, 1)
+    assert bar["en_cours"] and datetime.fromisoformat(bar["debut_iso"]) == local(TODAY, 0)
+    # Trop ancienne, la dernière valeur ne prouve plus rien (capteur débranché).
+    assert day.at(1, 30).latest is None and drawn(day, 1, 30) == []
+
+
+def test_a_cycle_over_before_midnight_does_not_come_back(tmp_path: Path) -> None:
+    day = Day(tmp_path, asleep=False)
+    iri = sensor_iri("washer", POWER)
+    points = [(22, 0, 700.0), (23, 0, 700.0), (23, 40, 0.0)]
+    day.raw.write([Reading(POWER, iri, watts, local(BEFORE, h, m)) for h, m, watts in points])
+    assert day.at(0, 1).latest is None and drawn(day, 0, 1) == []
