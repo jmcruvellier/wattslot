@@ -84,6 +84,8 @@ class Found:
     about: About | None  # ``None`` : la page garde ses questions habituelles
     # La conversation n'y ajoute rien : sans elle, le modèle ne recopie pas ses réponses d'avant.
     alone: bool = True
+    # « Et le mois dernier ? » en toutes lettres : seule, elle n'est pas comprise.
+    question: str | None = None
     period: str | None = None  # redite après la question : « le mois dernier » reste ambigu
 
 
@@ -414,6 +416,15 @@ async def facts(
         parts.insert(0, (texts["assistant.facts.house"], found or [texts["assistant.facts.none"]]))
     if not parts:
         return None
+    question = None
+    if alone and not own.topics and not wanted.which:
+        about_whom = ", ".join(known[key].name for key in wanted.devices if key in known)
+        question = " ".join(
+            texts[f"assistant.facts.ask.{topic}"].format(
+                device=about_whom or texts["assistant.facts.house"], period=period
+            )
+            for topic in sorted(wanted.topics)
+        )
     lines = [texts["assistant.facts.head"].format(period=period)]
     lines += [f"{name} : {' ; '.join(values)}." for name, values in parts]
     since = house_history.first_month(state)
@@ -430,4 +441,4 @@ async def facts(
             else span.balance.cost_eur is not None
         ),
     )
-    return Found(" ".join([*lines, texts["assistant.facts.rule"]]), about, alone, period)
+    return Found(" ".join([*lines, texts["assistant.facts.rule"]]), about, alone, question, period)

@@ -336,7 +336,10 @@ def test_the_question_leaves_with_its_figures_for_any_provider(
         assert first["type"] == "about" and first["devices"] == ["heater"] and first["cycles"]
     (home, context), (webui, system) = sent
     assert home == webui and context is None and system is not None
-    assert home.startswith("Chiffres de WattSlot") and "\n\nEt le mois dernier ? (" in home
+    assert (
+        home.startswith("Chiffres de WattSlot")
+        and "\n\nCombien de cycles pour Ballon cellier, " in home
+    )
     api.post("/api/assistant/chat/stream", json={**body, "text": "Bonjour", "history": []})
     assert sent[-1][0] == "Bonjour"
 
@@ -445,11 +448,15 @@ def test_a_conversation_keeps_its_appliance_month_after_month(agent: str, ask: A
         ("Combien ces cycles m'ont-ils coûté ?", "coût total de l'électricité achetée pour lui"),
     ):
         text = ask(agent, question, history)
-        assert expected in text and question in text, question
-        assert "Ne les recalcule pas" in text and "ce n'est pas" not in text.split(question)[-1]
+        assert expected in text and "sans rien recalculer, convertir" in text, question
+        # Ce mot faisait dire à un modèle « réserves de batterie : 79 kWh ».
+        assert "réserves" not in text
         history.append({"role": "user", "content": question})
         history.append({"role": "assistant", "content": "Oui"})
-        if history[2:]:  # le mois dernier, redit après la question ; pas celui en cours
+        if question.startswith("Et "):  # seule, la suite ne serait pas comprise
+            whole = f"Combien de cycles pour Ballon cellier, {month} {first.year} ?"
+            assert text.endswith(f"\n\n{whole}")
+        elif history[2:]:  # le mois dernier, redit après la question ; pas celui en cours
             assert text.endswith(f"{question} ({month} {first.year})")
 
 
@@ -488,7 +495,7 @@ def test_a_power_comes_with_its_period(
     monkeypatch.setattr("wattslot.assistant.facts.flow_facts", flows)
     text = ask(agent, "Combien j'achète au réseau en ce moment ?", [])
     assert text.startswith("En moyenne de 23:00 à 23:15 : acheté au réseau 360 W.")
-    assert "W une puissance" in text
+    assert "sans rien recalculer, convertir" in text
 
 
 CATALOGS = Path(__file__).parents[2] / "frontend" / "src" / "i18n" / "catalogs"

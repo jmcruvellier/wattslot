@@ -319,5 +319,9 @@
   "assistant.facts.cost_unknown": "kosten onbekend",
   "assistant.facts.energy_unknown": "energie onbekend voor deze periode (geen meting, dit is niet nul)",
   "assistant.facts.none": "geen meting bewaard voor deze periode",
-  "assistant.facts.rule": "Antwoord met precies deze waarden, met hun periode en voorbehouden. Herbereken of vervang ze niet. Antwoord in één of twee zinnen, alleen op deze vraag. kWh is energie, W is vermogen, kosten staan apart: reken het ene niet om in het andere. Noem gereconstrueerde of geplande waarden niet gemeten en onbekende waarden niet nul."
+  "assistant.facts.ask.cycles": "Hoeveel cycli voor {device}, {period}?",
+  "assistant.facts.ask.energy": "Hoeveel energie voor {device}, {period}?",
+  "assistant.facts.ask.cost": "Welke kosten voor {device}, {period}?",
+  "assistant.facts.ask.duration": "Welke gemiddelde cyclusduur voor {device}, {period}?",
+  "assistant.facts.rule": "Antwoord in één of twee zinnen, alleen op deze vraag, met precies deze waarden, zonder iets te herberekenen, om te rekenen of toe te voegen. Noem geplande waarden niet gemeten en onbekende waarden niet nul."
 }

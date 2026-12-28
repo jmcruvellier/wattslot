@@ -837,7 +837,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         if found is None:
             return message, None
-        asked = f"{message.text} ({found.period})" if found.period else message.text
+        asked = found.question or (
+            f"{message.text} ({found.period})" if found.period else message.text
+        )
         text = f"{found.text}\n\n{asked}"
         history = [] if found.alone else message.history
         return message.model_copy(update={"text": text, "history": history}), found.about

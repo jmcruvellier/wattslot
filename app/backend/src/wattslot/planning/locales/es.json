@@ -319,5 +319,9 @@
   "assistant.facts.cost_unknown": "coste desconocido",
   "assistant.facts.energy_unknown": "energía desconocida en este periodo (sin medida, no es cero)",
   "assistant.facts.none": "ninguna medida guardada para este periodo",
-  "assistant.facts.rule": "Responde con estos valores tal cual, con su periodo y sus reservas. No los recalcules ni los sustituyas. Responde en una o dos frases, solo a esta pregunta. kWh es energía, W es potencia, el coste va aparte: no conviertas uno en otro. No llames medido a lo reconstruido o previsto, ni cero a lo desconocido."
+  "assistant.facts.ask.cycles": "¿Cuántos ciclos para {device}, {period}?",
+  "assistant.facts.ask.energy": "¿Cuánta energía para {device}, {period}?",
+  "assistant.facts.ask.cost": "¿Qué coste para {device}, {period}?",
+  "assistant.facts.ask.duration": "¿Qué duración media de un ciclo para {device}, {period}?",
+  "assistant.facts.rule": "Responde en una o dos frases, solo a esta pregunta, con estos valores tal cual, sin recalcular, convertir ni añadir nada. No llames medido a lo previsto, ni cero a lo desconocido."
 }
