@@ -149,6 +149,9 @@ async def _device(state: Any, context: ScreenContext, lang: str) -> tuple[str, l
                 **_moment(last.start, house.zone, lang),
             )
         )
+    if history.latest is not None:
+        key = f"assistant.context.fact.cycle_{history.latest.state}"
+        facts.append(texts[key].format(date=long_date(history.latest.day, lang)))
     return texts["assistant.context.device"].format(device=device.name), facts
 
 

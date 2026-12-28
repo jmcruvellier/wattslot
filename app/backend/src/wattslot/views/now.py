@@ -349,6 +349,7 @@ def _to_start(timeline: Timeline, now_min: int) -> list[DeviceStatus]:
         if (status.appliance or status.device) in cycles
         and status.status == "planned"
         and status.planned_end_min > now_min
+        and status.ended_min is None  # « Fait » : plus rien à lancer
     ]
 
 
@@ -391,6 +392,16 @@ def confirmed_starts(
 IdleReason = Literal["all_started", "cancelled", "nothing_planned"]
 
 
+def _over(timeline: Timeline, appliance: str) -> bool:
+    """Tous les cycles prévus de ``appliance`` sont finis, dont un au moins confirmé par
+    l'utilisateur sans mesure contraire : rien à attendre de lui."""
+    own = [s for s in timeline.statuses if (s.appliance or s.device) == appliance]
+    return any(s.ended_min is not None for s in own) and all(
+        not s.running and (s.ended_min is not None or s.status in ("on_time", "shifted"))
+        for s in own
+    )
+
+
 def idle_reason(timeline: Timeline, declared: Set[str], cancelled: Set[str]) -> IdleReason | None:
     """Pourquoi aucun appareil n'est à lancer (``next_action`` vide) : tout ce qui était
     prévu est lancé, vu dans les mesures ou déclaré ; la planification du jour est annulée ;
@@ -401,7 +412,9 @@ def idle_reason(timeline: Timeline, declared: Set[str], cancelled: Set[str]) -> 
     started = [
         s
         for s in planned
-        if s.status in ("on_time", "shifted") or (s.status == "planned" and s.device in declared)
+        if s.status in ("on_time", "shifted")
+        or s.ended_min is not None
+        or (s.status == "planned" and s.device in declared)
     ]
     if started:
         return "all_started"
@@ -440,6 +453,7 @@ def next_action(
             for link in timeline.links
             if link.target == appliance
             and abs(link.to_hour * 60 - first.planned_start_min) < 1
+            and not _over(timeline, link.source)
             # Fin du cycle suivi : prévue et à venir s'il n'est pas lancé ; s'il tourne, c'est
             # son dernier relevé, au plus ``RUNNING_READING_MIN`` avant maintenant.
             and (

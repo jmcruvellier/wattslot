@@ -412,10 +412,12 @@ def actual_day(
     reader: AggregateReader | None = None,
     declared: Mapping[str, datetime] | None = None,
     journal: CycleJournal | None = None,
+    ended: Mapping[str, datetime] | None = None,
 ) -> dict[str, Any]:
     """Données réelles de ``day`` jusqu'à ``until`` (fin de journée au plus), format de la v1.
     ``declared`` : lancements déclarés du jour, qui séparent deux charges enchaînées ;
-    ``journal`` : cycles d'avant, qui permettent de les reconnaître (``journal.real_cycles``).
+    ``journal`` : cycles d'avant, qui permettent de les reconnaître ; ``ended`` : fins confirmées
+    du jour, par équipement (``journal.real_cycles``).
 
     Statistiques externes (« linky:… ») : pas de brut, leurs heures viennent des agrégats repris
     de HA (``reader``), souvent la veille seulement ; une heure pas encore reçue n'entre pas dans
@@ -551,7 +553,7 @@ def actual_day(
             for s in segments
         ]
         for name, segments in real_cycles(
-            model, raw, until, configuration, day, declared, journal
+            model, raw, until, configuration, day, declared, journal, ended
         ).items()
     }
     # Durées à placer (filtration…) : celles de la configuration, sinon la piscine de la v1.

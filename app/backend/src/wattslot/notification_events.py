@@ -581,7 +581,11 @@ def device_ahead(
     return found
 
 
-def plan_gap(state: Mapping[str, Any], local: datetime, lang: str) -> list[Candidate]:
+def plan_gap(
+    state: Mapping[str, Any], local: datetime, lang: str, ended: Set[str] = frozenset()
+) -> list[Candidate]:
+    """``ended`` : cycles dont l'utilisateur a confirmé la fin (« Fait »), jamais dits en
+    retard."""
     actual = state.get("donnees_reelles_cache") or None
     if not actual:
         return []  # sans relevé, rien à comparer
@@ -602,6 +606,7 @@ def plan_gap(state: Mapping[str, Any], local: datetime, lang: str) -> list[Candi
         )
         for status in view.timeline.statuses
         if (status.appliance or status.device) in cycles
+        and status.device not in ended
         and (
             status.status == "no_cycle"
             or (status.status == "planned" and reading_min >= status.planned_start_min + LATE_MIN)

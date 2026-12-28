@@ -28,7 +28,7 @@ from wattslot import notification_events as events
 from wattslot import notifications
 from wattslot.home_assistant import ConnectionState, HomeAssistantClient
 from wattslot.languages import Language, number
-from wattslot.planning import declared
+from wattslot.planning import declared, ended
 from wattslot.planning.store import PlanStore
 from wattslot.views.day import build_day
 from wattslot.views.display import Context
@@ -125,7 +125,9 @@ async def send_due(
     )
     # Lancement déclaré (« C'est lancé ») : rien n'est envoyé, mais le rappel reste posé ; la
     # confirmation annulée, il vaut de nouveau. Il se ferme quand le cycle est reconnu.
-    said = declared.load(database, local.date())
+    # Fin confirmée (« Fait ») : plus rien à rappeler.
+    done = ended.cycles(plan.content.get("planning", []), ended.load(database, local.date()))
+    said = declared.load(database, local.date()) | done
     for device in launched:
         _close(database, device, local.date(), now)
     to_send = [found for found in to_send if found.device not in said]
@@ -166,7 +168,8 @@ async def send_ahead(
         plan = store.load(kind)
         if plan is None or plan.day != local.date() - timedelta(minutes=offset):
             continue
-        said = declared.load(database, plan.day)
+        done = ended.cycles(plan.content.get("planning", []), ended.load(database, plan.day))
+        said = declared.load(database, plan.day) | done
         found = await asyncio.to_thread(
             events.device_ahead, plan.content, local, settings.language, marks, said, offset
         )

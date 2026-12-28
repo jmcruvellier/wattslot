@@ -28,7 +28,7 @@ from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from wattslot import configuration as config
@@ -37,6 +37,7 @@ from wattslot.configuration import Configuration
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel, sensor_iri
 from wattslot.planning.appliances import (
+    DEFAULT_RULES,
     PARASITIC_KWH,
     RULES,
     Cycle,
@@ -66,6 +67,7 @@ CYCLE_KINDS = frozenset(
 )
 ALL_KINDS = frozenset(DeviceKind)
 QUARTER_STEP = timedelta(minutes=15)
+ENDED_MARGIN = timedelta(minutes=10)  # « Fait » cliqué pendant les dernières minutes d'un cycle
 HOUR_STEP = timedelta(hours=1)
 # Sources d'une journée. ``recheck`` : mesurée sur des quarts d'heure peut-être incomplets, à
 # refaire si les quarts d'heure sont encore là, gardée telle quelle sinon.
@@ -227,6 +229,16 @@ def _decode(text: str) -> list[Cycle]:
         )
         for c in json.loads(text)
     ]
+
+
+@dataclass(frozen=True)
+class DayUnderWay:
+    """Journée en cours d'un équipement : ses cycles établis, et celui qui ne l'est pas encore."""
+
+    done: tuple[Cycle, ...] = ()
+    latest: Cycle | None = None  # en marche, ou arrêté et à confirmer : bornes provisoires
+    state: Literal["running", "pending"] = "pending"
+    since_yesterday: bool = False  # déjà en marche à minuit : son départ n'est pas là
 
 
 class CycleJournal:
@@ -455,6 +467,56 @@ class CycleJournal:
                 found.append(replace(cycle, hourly=True))
         return found
 
+    def under_way(
+        self, appliance: Appliance, now: datetime, ended: datetime | None = None
+    ) -> "DayUnderWay":
+        """Cycles de la journée en cours, mesurés comme elle le sera une fois complète (mêmes
+        relevés, même règle : l'inscription de la nuit donne les mêmes). Rien n'est inscrit.
+
+        Un cycle arrêté n'est rendu qu'après la fenêtre de fusion de l'équipement : avant, une
+        reprise le continuerait. ``ended`` : fin confirmée par l'utilisateur (« Fait »), qui en
+        dispense. ``now`` : instant jusqu'où la maison a été mesurée ; pendant une coupure, rien
+        ne prouve qu'il n'a pas repris."""
+        rules = RULES.get(appliance.kind, DEFAULT_RULES)
+        zone = self._raw.zone
+        low = datetime.combine(now.astimezone(zone).date(), time(), zone)
+        counters = [iri for _, iri in appliance.counter[:1]]
+        read = self._raw.readings_of([iri for _, iri in appliance.power] + counters, low, now)
+        power = sorted(point for _, iri in appliance.power for point in read[iri])
+        counter = [point for iri in counters for point in read[iri]]
+        if not power:
+            return DayUnderWay()
+        state = self._power_before(appliance, low)
+        if state is not None:
+            power.insert(0, (low, state))
+        activity = activity_segments(power, now, rules.threshold_w, rules.merge_min, PARASITIC_KWH)
+        if not activity:
+            return DayUnderWay()
+        since_yesterday = power[0][1] >= rules.threshold_w  # comme ``measure_cycles``
+        latest = activity[-1]
+        alone = since_yesterday and len(activity) == 1
+        found = self._measure(appliance, power, counter, low, now)
+        habit = self.habits(appliance)(now) if found else None
+        cycles = [
+            load
+            for cycle in found
+            for load in (separate(cycle, habit).cycles if habit is not None else (cycle,))
+        ]
+        if latest.running:
+            if habit is None and not alone:
+                habit = self.habits(appliance)(now)
+            if habit is not None and not alone:  # la charge en cours, pas celle qui la précède
+                shape = cycle_shape(power, latest.start, latest.end)
+                pauses = pauses_of(power, latest, rules.threshold_w)
+                whole = replace(latest, shape=shape, pauses=pauses)
+                latest = separate(whole, habit).cycles[-1]
+            running = apply_counter([latest], counter)[0] if counter else latest
+            return DayUnderWay(tuple(cycles), running, "running", alone)
+        if _confirmed(latest, ended) or now - latest.end > timedelta(minutes=rules.merge_min):
+            return DayUnderWay(tuple(cycles), latest if alone else None, "pending", alone)
+        waiting = latest if alone or not cycles else cycles.pop()
+        return DayUnderWay(tuple(cycles), waiting, "pending", alone)
+
     def profile(self, appliance: Appliance, today: date) -> Profile:
         """Profil de cycle sur les 30 derniers jours complets (journal complété au besoin)."""
         days = [today - timedelta(days=k) for k in range(PROFILE_DAYS, 0, -1)]
@@ -528,11 +590,22 @@ def separated_actual(
     return {**content, "donnees_reelles_cache": {**actual, DRAWN: drawn}}
 
 
-def _paused_as_running(cycles: list[Cycle], now: datetime, merge_min: float) -> list[Cycle]:
+def _confirmed(cycle: Cycle, ended: datetime | None) -> bool:
+    """La fin confirmée est celle de ce cycle : il s'est arrêté avant elle, ou presque. Reparti
+    ensuite, il retrouve l'attente ordinaire à sa pause suivante."""
+    return ended is not None and cycle.start <= ended and cycle.end <= ended + ENDED_MARGIN
+
+
+def _paused_as_running(
+    cycles: list[Cycle], now: datetime, merge_min: float, ended: datetime | None = None
+) -> list[Cycle]:
     """Dernier cycle encore « en marche » s'il est en pause depuis moins que la fenêtre de
     fusion de l'équipement : un programme marque des pauses sous le seuil (trempage, entre deux
     phases) et une reprise serait fusionnée au même cycle. Sans cela, un relevé tombé dans une
-    pause donnait un cycle fini à l'heure du calcul."""
+    pause donnait un cycle fini à l'heure du calcul. Sa fin confirmée par l'utilisateur
+    (``ended``, « Fait »), il n'y a plus rien à attendre."""
+    if cycles and _confirmed(cycles[-1], ended):
+        return cycles
     if not cycles or cycles[-1].running or now - cycles[-1].end > timedelta(minutes=merge_min):
         return cycles
     return [*cycles[:-1], replace(cycles[-1], running=True)]
@@ -557,6 +630,7 @@ def real_cycles(
     day: date | None = None,
     declared: Mapping[str, datetime] | None = None,
     journal: CycleJournal | None = None,
+    ended: Mapping[str, datetime] | None = None,
 ) -> dict[str, tuple[Segment, ...]]:
     """Cycles réels du jour (depuis minuit, heure locale) par équipement, sur le brut : mêmes
     règles que la v1 (``donnees_reelles_du_jour``), compteur relu depuis la veille. Instants en
@@ -572,7 +646,8 @@ def real_cycles(
     20/11/2026). Rien dans les mesures ne dit qu'il y a deux charges ; le « C'est lancé » du
     second cycle le dit : l'activité est coupée à la pause mesurée juste avant
     (``appliances.split_at``). ``journal`` : l'habitude de l'équipement, qui permet de les
-    reconnaître sans déclaration (``segmentation``)."""
+    reconnaître sans déclaration (``segmentation``). ``ended`` : fins confirmées du jour, par
+    équipement (``ended.moments``) ; elles ne changent ni les bornes ni l'énergie d'un cycle."""
     zone = raw.zone
     midnight = datetime.combine(day or now.astimezone(zone).date(), time(), zone)
     found: dict[str, tuple[Segment, ...]] = {}
@@ -604,7 +679,7 @@ def real_cycles(
         if cycles and appliance.counter:
             _, counter = _raw_observations(raw, appliance, midnight - timedelta(days=1), now)
             cycles = apply_counter(cycles, counter)
-        cycles = _paused_as_running(cycles, now, rules.merge_min)
+        cycles = _paused_as_running(cycles, now, rules.merge_min, (ended or {}).get(appliance.name))
         found[appliance.name] = tuple(
             Segment(
                 c.start.astimezone(zone), c.end.astimezone(zone), round(c.energy_kwh, 3), c.running

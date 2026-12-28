@@ -7,7 +7,7 @@ import { useState } from "react";
 import type { HomeDevice } from "../home/types";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, kwh, percent, wholeHour } from "../plan/format";
+import { clock, kwh, percent, power, wholeHour } from "../plan/format";
 import { useDay, useNowMinute, type DeviceEnergy } from "./data";
 import { DeviceFile } from "./DeviceFile";
 import { EnergyList } from "./EnergyList";
@@ -177,7 +177,7 @@ function Card({ device, row, idle, alert, energy, current, onOpen }: { device: H
   const house = useHouse();
   const state = row && row.start !== null ? row.state : "none";
   const at = (hour: number | null) => clock((hour ?? 0) * 60, language);
-  const big = state === "none" ? null : state === "running" ? t("next.ends_big", { time: at(row?.end ?? null) }) : at(row?.start ?? null);
+  const big = state === "none" ? null : state === "running" ? (row?.still != null ? t("starts.still", { power: power(row.still) }) : t("next.ends_big", { time: at(row?.end ?? null) })) : at(row?.start ?? null);
   const measured = energy === undefined ? null : energy === null ? t("next.no_measure_lower") : t("next.measured_today", { kwh: kwh(energy) });
   return (
     <Plain className="nx-card" aria-current={current} data-state={alert ? "alert" : state} onClick={() => onOpen(device.key)}>

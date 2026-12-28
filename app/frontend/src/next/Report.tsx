@@ -23,6 +23,8 @@ import { WeatherStrip } from "./Planning";
 import Plot from "./Plot";
 import { useSize } from "./plotMath";
 import type { Period } from "./routes";
+import { useSeries } from "./series";
+import { SeriesKey } from "./SeriesKey";
 import { useShell } from "./shell";
 import { DayCurves } from "./Timeline";
 import Markdown from "./assistant/Markdown";
@@ -151,6 +153,7 @@ function DayCosts({ report }: { report: DayReport }) {
   const { language, t } = useI18n();
   const { money, symbol } = useCurrency();
   const pick = useHourPick(report);
+  const series = useSeries();
   const { hours, balance, costs } = report;
   if (!costs || !hours.some((item) => item.cost_eur != null)) return <p className="nx-note">{t("next.day_cost_none")}</p>;
   const euro = (value: number) => money(value, { digits: 2 });
@@ -159,21 +162,25 @@ function DayCosts({ report }: { report: DayReport }) {
   const label = (kind: string, price: number | null) =>
     kind === "off_peak" || kind === "peak" ? t(`next.source.${kind}`) : kind === "level" && price !== null ? t("next.bought_at", { price: money(price, { digits: 4 }) }) : t("next.calc.bought");
   const color = (low: boolean) => (low ? STACK.low : STACK.high);
+  const band = (low: boolean) => (low ? "low" : "high");
   return (
     <section className="nx-day-costs">
       <h3>{t("next.cost_by_hour")}</h3>
       <div className="nx-keys">
-        {(two ? [true, false] : [false]).map((low) => (
-          <span key={String(low)}>
-            <i style={{ background: color(low) }} />
-            {t(two ? (low ? "next.source.off_peak" : "next.source.peak") : "next.bought_grid")}
-          </span>
-        ))}
+        {(two ? [true, false] : [false]).map((low) => {
+          const name = t(two ? (low ? "next.source.off_peak" : "next.source.peak") : "next.bought_grid");
+          return (
+            <SeriesKey key={band(low)} id={band(low)} name={name} series={series} alone={!two && !income}>
+              <i style={{ background: color(low) }} />
+              {name}
+            </SeriesKey>
+          );
+        })}
         {income && (
-          <span data-below>
+          <SeriesKey id="sold" name={t("next.sold_below")} series={series} below>
             <i style={{ borderColor: STACK.solar }} />
             {t("next.sold_below")}
-          </span>
+          </SeriesKey>
         )}
         {report.when === "today" && (
           <span className="nx-key-planned">
@@ -189,6 +196,7 @@ function DayCosts({ report }: { report: DayReport }) {
         ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
         stops={hours.map((item) => item.hour + 0.5)}
         min={0.05}
+        hidden={series.hidden}
         tight
         gaps={hours.filter((item) => item.cost_eur == null).map((item) => ({ from: item.hour, to: item.hour + 1, partial: false }))}
         columns={hours.map((item) => ({
@@ -196,7 +204,7 @@ function DayCosts({ report }: { report: DayReport }) {
           to: item.hour + 1,
           faded: !item.measured,
           parts: [
-            { key: "bought", color: color(two && item.off_peak), value: item.cost_eur ?? 0 },
+            { key: band(two && item.off_peak), color: color(two && item.off_peak), value: item.cost_eur ?? 0 },
             { key: "sold", color: STACK.solar, value: -(item.income_eur ?? 0), outline: true },
           ],
         }))}
@@ -208,10 +216,10 @@ function DayCosts({ report }: { report: DayReport }) {
           return {
             title,
             rows: [
-              { label: t("next.tab.cost"), value: euro(item.cost_eur), color: color(two && item.off_peak) },
+              { key: band(two && item.off_peak), label: t("next.tab.cost"), value: euro(item.cost_eur), color: color(two && item.off_peak) },
               { label: t("next.bought_grid"), value: energyText(item.import_kwh, 2) },
               { label: t("next.price"), value: item.price_eur_kwh === null ? "—" : `${money(item.price_eur_kwh, { digits: 4 })}/kWh` },
-              ...(income ? [{ label: t("next.calc.sold"), value: euro(item.income_eur ?? 0), color: STACK.solar }] : []),
+              ...(income ? [{ key: "sold", label: t("next.calc.sold"), value: euro(item.income_eur ?? 0), color: STACK.solar }] : []),
             ],
           };
         }}
@@ -291,15 +299,18 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
   // Rien d'envoyé de toute la période : ni trait ni légende ; la lecture et le total le disent.
   const drawn = parts.filter((part) => !part.below || some("sold", 0.02));
   const states = new Set(slots.map((slot) => slot.state));
+  const series = useSeries();
+  // Le total de la maison ne se lit que devant toutes ses parts : sinon la colonne dirait moins que lui.
+  const whole = !["solar", "battery", "grid"].some((key) => series.hidden.has(key));
   return (
     <>
       <h3>{t("next.energy_chart")}</h3>
       <div className="nx-keys">
         {drawn.map((part) => (
-          <span key={part.key} data-below={part.below}>
+          <SeriesKey key={part.key} id={part.key} name={part.label} series={series} alone={drawn.length === 1} below={part.below}>
             <i style={part.below ? { borderColor: part.color } : { background: part.color }} />
             {part.label}
-          </span>
+          </SeriesKey>
         ))}
         {slots.some((slot) => slot.faded) && slots.some((slot) => !slot.faded) && (
           <span className="nx-key-planned">
@@ -318,6 +329,7 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
         stops={slots.map((slot) => (slot.from + slot.to) / 2)}
         min={0.5}
         tight
+        hidden={series.hidden}
         {...pick}
         gaps={gapsOf(slots)}
         columns={slots.map((slot) => ({
@@ -333,8 +345,8 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
           return {
             title: slot.title,
             rows: [
-              { label: t("next.house"), value: energy(slot.total) },
-              ...parts.map((part) => ({ label: part.below ? t("next.sent") : part.label, value: energy(slot[part.key]), color: part.color })),
+              ...(whole ? [{ label: t("next.house"), value: energy(slot.total) }] : []),
+              ...parts.map((part) => ({ key: part.key, label: part.below ? t("next.sent") : part.label, value: energy(slot[part.key]), color: part.color })),
               ...hoursRow(slot, t),
             ],
           };

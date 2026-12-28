@@ -34,7 +34,7 @@ from wattslot.views.day import DayView
 from wattslot.views.now import Now
 from wattslot.views.routes import day_view_of, objective_of, week_view_of
 from wattslot.views.sky import SkyDay, SkyHour
-from wattslot.views.timeline import Bar
+from wattslot.views.timeline import Bar, DeviceStatus
 
 if TYPE_CHECKING:
     from wattslot.house_history import SpanReport
@@ -297,6 +297,11 @@ async def get_day_plan(state: Any, day: Day = "today") -> dict[str, Any]:
                 {"device": start.device, "status": _confirmed_text(start.at_min, lang)}
                 for start in view.confirmed_starts
             ]
+        done = [s for s in view.timeline.statuses if s.ended_min is not None]
+        if done:
+            found["confirmed_finished"] = [
+                {"device": status.device, "status": _ended_text(status, lang)} for status in done
+            ]
         if view.next_action is None:
             later = await _next_planned(state, view.day)
             if later is not None:
@@ -317,6 +322,13 @@ def _confirmed_text(at_min: int, lang: str) -> str:
     """« C'est lancé » sans cycle vu : ni « prévu », ni « en marche »."""
     text = catalog(lang)["assistant.status.confirmed"]
     return str(text).format(time=clock(at_min / 60))
+
+
+def _ended_text(status: DeviceStatus, lang: str) -> str:
+    """« Fait » : la fin confirmée, et ce qui la contredit si l'appareil consomme encore."""
+    key = "ended" if status.still_w is None else "ended_still"
+    text = str(catalog(lang)[f"assistant.status.{key}"])
+    return text.format(time=clock((status.ended_min or 0) / 60), power=f"{status.still_w} W")
 
 
 ControlMode = Literal["recommendation_only"]
@@ -374,7 +386,11 @@ async def explain_device(state: Any, device: str, day: Day = "today") -> dict[st
     if said is not None:
         found["status"] = _confirmed_text(said.at_min, language(state))
     elif status is not None:
-        found["status"] = _status_text(status.status, status.shift_min, language(state))
+        found["status"] = (
+            _ended_text(status, language(state))
+            if status.ended_min is not None
+            else _status_text(status.status, status.shift_min, language(state))
+        )
     if explanation:
         found["why"] = explanation
     found["control"] = _control(state, name)

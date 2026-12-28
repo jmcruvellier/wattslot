@@ -650,6 +650,13 @@
     "edit_title": "Modificar la solicitud"
   },
   "starts": {
+    "ended": "Terminado: {device}",
+    "ended_still": "Solicitud hecha: {device}. Pero el aparato sigue consumiendo {power}: se sigue mostrando en marcha.",
+    "end_failed": "No se pudo guardar «Hecho»: {device}. Vuelva a intentarlo.",
+    "ended_unseen": "hecho a las {time}, ciclo no medido",
+    "still": "sigue consumiendo {power}",
+    "still_said": "marcado como hecho a las {time}, sigue consumiendo {power}",
+    "before_still": "{device}: sigue consumiendo {power}",
     "confirmed": "Inicio confirmado: {device}",
     "withdrawn": "Confirmación anulada: {device} vuelve a estar por iniciar",
     "failed": "No se pudo confirmar el inicio: {device}. Compruebe el estado mostrado y vuelva a intentarlo.",
@@ -872,7 +879,7 @@
       "charts_title": "Gráficos",
       "language_help": "El de la interfaz, en este dispositivo",
       "design": "Interfaz",
-      "design_help": "Se guarda en este dispositivo. Sus ajustes y datos no cambian. La interfaz anterior se retirará en una próxima versión.",
+      "design_help": "Se guarda en este dispositivo. Sus ajustes y datos no cambian. La interfaz anterior sigue disponible en todas las versiones 1.1.x.",
       "designs": {
         "next": "Nueva interfaz (recomendada)",
         "classic": "Interfaz anterior"
@@ -2295,6 +2302,8 @@
     "three_phase": "trifásica"
   },
   "next": {
+    "series_hide": "Ocultar: {name}",
+    "series_show": "Mostrar: {name}",
     "nav": {
       "planning": "Planificación",
       "report": "Balance",
@@ -2581,6 +2590,12 @@
     "cycle_usual": "Nada inusual en este ciclo.",
     "cycle": "Ciclo",
     "cycle_n": "Ciclo {n}",
+    "cycle_waiting": "Ciclo del {date} — Análisis pendiente de finalizar.",
+    "cycle_running": "Ciclo del {date} en curso.",
+    "cycle_running_since": "Ciclo del {date} en curso desde las {time}.",
+    "cycle_provisional": "Provisional: {values}",
+    "cycle_last": "Último ciclo analizado: {date}",
+    "cycle_stopped": "parado a las {time}, fin por confirmar",
     "cycle_start": "Inicio",
     "cycle_power": "Potencia med.",
     "day_cycles": "{count} ciclos, {energy} en total",

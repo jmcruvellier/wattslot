@@ -650,6 +650,13 @@
     "edit_title": "Modifier la demande"
   },
   "starts": {
+    "ended": "Terminé : {device}",
+    "ended_still": "Demande faite : {device}. Mais l'appareil consomme encore {power} : il reste affiché en marche.",
+    "end_failed": "« Fait » n'a pas pu être enregistré : {device}. Réessayez.",
+    "ended_unseen": "fait à {time}, cycle non mesuré",
+    "still": "consomme encore {power}",
+    "still_said": "dit fait à {time}, consomme encore {power}",
+    "before_still": "{device} : consomme encore {power}",
     "confirmed": "Départ confirmé : {device}",
     "withdrawn": "Confirmation annulée : {device} est de nouveau à lancer",
     "failed": "Le départ n'a pas pu être confirmé : {device}. Vérifiez l'état affiché, puis réessayez.",
@@ -872,7 +879,7 @@
       "charts_title": "Graphiques",
       "language_help": "Celle de l'interface, sur cet appareil",
       "design": "Interface",
-      "design_help": "Gardé sur cet appareil. Vos réglages et vos données ne changent pas. L'ancienne interface sera retirée dans une prochaine version.",
+      "design_help": "Gardé sur cet appareil. Vos réglages et vos données ne changent pas. L'ancienne interface reste disponible dans toutes les versions 1.1.x.",
       "designs": {
         "next": "Nouvelle interface (recommandée)",
         "classic": "Ancienne interface"
@@ -2295,6 +2302,8 @@
     "three_phase": "triphasée"
   },
   "next": {
+    "series_hide": "Masquer : {name}",
+    "series_show": "Afficher : {name}",
     "nav": {
       "planning": "Planning",
       "report": "Bilan",
@@ -2581,6 +2590,12 @@
     "cycle_usual": "Rien d'inhabituel pour ce cycle.",
     "cycle": "Cycle",
     "cycle_n": "Cycle {n}",
+    "cycle_waiting": "Cycle du {date} — Analyse en attente de finalisation.",
+    "cycle_running": "Cycle du {date} en cours.",
+    "cycle_running_since": "Cycle du {date} en cours depuis {time}.",
+    "cycle_provisional": "Provisoire : {values}",
+    "cycle_last": "Dernier cycle analysé : {date}",
+    "cycle_stopped": "arrêté à {time}, fin à confirmer",
     "cycle_start": "Départ",
     "cycle_power": "Puissance moy.",
     "day_cycles": "{count} cycles, {energy} au total",

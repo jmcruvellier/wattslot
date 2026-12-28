@@ -2,11 +2,11 @@
 // L'une ne remplace jamais l'autre : une installation sans mesure propre reste sans valeur.
 
 import type { HomeDevice } from "../home/types";
-import { percent } from "../plan/format";
+import { percent, power } from "../plan/format";
 import type { DayView } from "../plan/types";
 import type { DeviceSummary } from "./data";
 import type { House } from "./home";
-import { houseSoc, power } from "./model";
+import { houseSoc } from "./model";
 import type { Which } from "./panel";
 
 type T = (key: string, params?: Record<string, string | number>) => string;

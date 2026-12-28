@@ -21,6 +21,7 @@ export interface PlotProps {
   domain: [number, number];
   lines?: Line[];
   columns?: Column[];
+  hidden?: ReadonlySet<string>; // séries masquées depuis la légende : ni dessinées, ni lues, ni comptées dans l'échelle
   band?: { x: number; low: number; high: number }[]; // plage habituelle
   shades?: [number, number][]; // heures creuses
   shadeLabel?: string;
@@ -70,12 +71,15 @@ function Tip({ reading, ...place }: { reading: Reading; x: number; y: number; li
   );
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 export default function Plot({
   label,
   unit,
   domain,
-  lines = [],
-  columns = [],
+  lines: every = [],
+  columns: all = [],
+  hidden = NONE,
   band,
   shades = [],
   shadeLabel,
@@ -100,8 +104,12 @@ export default function Plot({
   const [at, setAt] = useState<number | null>(null);
   const [pointer, setPointer] = useState<{ y: number; touch: boolean } | null>(null);
   const pressed = useRef<{ x: number; y: number } | null>(null);
+  const lines = every.filter((line) => !hidden.has(line.key));
+  const columns = hidden.size === 0 ? all : all.map((column) => ({ ...column, parts: column.parts.filter((part) => !hidden.has(part.key)) }));
   const right = lines.some((line) => line.right && !line.dots);
-  const counted = lines.find((line) => line.dots);
+  // Une série masquée garde la place de son axe : les autres ne bougent pas de côté.
+  const wide = every.some((line) => line.right && !line.dots);
+  const counted = every.find((line) => line.dots);
   const named = shadeLabel !== undefined && shades.length > 0;
   const { zoom } = size;
   const padT = (gutters || named ? HEAD : marks.length > 0 ? 24 : 14) * zoom;
@@ -118,7 +126,7 @@ export default function Plot({
   const longest = `${kwh(Math.max(top, -bottom), step % 1 === 0 ? 0 : 1)} ${unit}`.length;
   const rows = Math.max(1, Math.round((top - bottom) / step));
   const counts = counted && countAxis(Math.max(0, ...counted.points.map((point) => point.y ?? 0)), rows);
-  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 6.8 + 8) * zoom, right ? 50 * zoom : counts ? (String(counts.top).length * 6.8 + 14) * zoom : 8];
+  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 6.8 + 8) * zoom, wide ? 50 * zoom : counts ? (String(counts.top).length * 6.8 + 14) * zoom : 8];
   const width = Math.max(0, size.width - padL - padR);
   const sx = (x: number) => padL + ((x - domain[0]) / (domain[1] - domain[0] || 1)) * width;
   const sy = (y: number) => padT + (1 - (y - bottom) / (top - bottom || 1)) * height;
@@ -176,7 +184,8 @@ export default function Plot({
     else return;
     event.preventDefault();
   };
-  const reading = at === null ? null : read(at);
+  const found = at === null ? null : read(at);
+  const reading = found && { ...found, rows: found.rows.filter((row) => row.key === undefined || !hidden.has(row.key)) };
   // Hauteur des valeurs lues : l'infobulle ne se pose pas dessus.
   const heights = at === null ? [] : lines.flatMap((line) => {
     const near = line.points.reduce<Line["points"][number] | null>((best, item) => (item.y !== null && (!best || Math.abs(item.x - at) < Math.abs(best.x - at)) ? item : best), null);
@@ -304,7 +313,7 @@ export default function Plot({
                 {value === 100 && !gutters && " %"}
               </span>
             ))}
-          {counts?.levels.map((value) => (
+          {lines.some((line) => line.dots) && counts?.levels.map((value) => (
             <span key={value} className="nx-axis nx-axis-count" style={{ top: sc(value), left: padL + width + 6 }}>
               {value}
             </span>

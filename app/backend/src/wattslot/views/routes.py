@@ -24,7 +24,7 @@ from wattslot import (
 from wattslot.corrections import CorrectionStore
 from wattslot.languages import language_of
 from wattslot.objective_settings import Preset
-from wattslot.planning import cancelled, choices, declared, weather
+from wattslot.planning import cancelled, choices, declared, ended, weather
 from wattslot.planning.engine import Objective
 from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice
 from wattslot.planning.journal import CycleJournal, cycle_appliances, separated_actual
@@ -289,6 +289,10 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
             configuration.load(state.graph),
             plan.day,
         )
+    moment = datetime.now(UTC)
+    ends = ended.load(state.database, plan.day) if kind == "today" else []
+    drawing = ended.drawing_of(state, moment)
+    content = ended.settled(content, ends, drawing)
     today_estimate = None
     if kind == "tomorrow":
         today = PlanStore(state.database).load("today")
@@ -328,19 +332,21 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
     if kind != "today":
         return _with_sky(state, view)
     # Aujourd'hui (lot 6b.3) : le moment, d'après les agrégats, et le prochain appareil à lancer.
-    moment = datetime.now(UTC)
     view = _with_sky(state, view, moment)  # avec le temps de l'heure en cours
     explanations = {e.device: e.text for e in view.explanations}
     details = {e.device: e.explanation for e in view.explanations}
     launches = declared.launches(state.database, plan.day)
     launched = {launch.device for launch in launches}
+    planning = content.get("planning", [])
+    timeline = ended.marked(view.timeline, planning, ends, launches, drawing, context)
+    view = view.model_copy(update={"timeline": timeline})
     action = next_action(view.timeline, explanations, moment, context, details, launched)
     dropped = cancelled.load(state.database, plan.day)
     confirmed = confirmed_starts(view.timeline, launches, context)
     if action is not None:
         action = action.model_copy(
             update={
-                "request": choices.request_of(content.get("planning", []), action.device),
+                "request": choices.request_of(planning, action.device),
                 "reminder": action.device in reminders.pending(state.database, plan.day),
                 "can_remind": notifications.load(state.database).service_of("device_now")
                 is not None,

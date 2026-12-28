@@ -7,7 +7,7 @@ import { postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { confirmStart, keyOfStart, type StartTarget, useSettled, useStarts, withdrawStart } from "../plan/declared";
-import { clock, longDate, percent, time } from "../plan/format";
+import { clock, longDate, percent, power, time } from "../plan/format";
 import { FullChargeNotice, PlanFullChargePanel } from "../plan/fullCharge";
 import { shortReason } from "../plan/shortReason";
 import { capitalized, skyIcon, skyLabel, temperature, temperatureRange } from "../plan/sky";
@@ -18,7 +18,7 @@ import { shiftDay, useDay, useNowMinute, useWeekView, type DayReport } from "./d
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { ChargeForecast, DayNotices, optionsOf, SunText, useChargeRows } from "./notices";
-import { cycleState, dayRows, houseSoc, power, type DayRow, type RowState } from "./model";
+import { cycleState, dayRows, houseSoc, type DayRow, type RowState } from "./model";
 import { usePanel, type Which } from "./panel";
 import { DaySummary } from "./Report";
 import { useShell } from "./shell";
@@ -275,6 +275,8 @@ function Dependency({ row, waiting }: { row: DayRow; waiting: boolean }) {
   const end = row.end === null ? null : clock(row.end * 60, language);
   const text = done
     ? t("next.before.done", { device: row.name })
+    : row.still != null
+      ? t("starts.before_still", { device: row.name, power: power(row.still) })
     : row.state === "running" && end
       ? t("next.before.running", { device: row.name, time: end })
       : row.state === "confirmed"
@@ -404,7 +406,9 @@ function Later({ rows, next, cost }: { rows: DayRow[]; next: NextAction | null; 
               <span>
                 <b>{row.name}</b>
                 <small>
-                  {running
+                  {row.still != null
+                    ? t("starts.still", { power: power(row.still) })
+                    : running
                     ? t("next.ends", { time: clock((row.end ?? 0) * 60, language) })
                     : clock((row.start ?? 0) * 60, language)}
                 </small>

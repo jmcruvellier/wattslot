@@ -45,6 +45,7 @@ from wattslot.planning import (
     capture,
     choices,
     declared,
+    ended,
     forecast_accuracy,
     forecast_quality,
     full_charge,
@@ -561,7 +562,16 @@ def _actual(ctx: Context, day: date, until: datetime, manual: bool = False) -> A
         said = declared.moments(ctx.database, day)
         journal = CycleJournal(ctx.database, ctx.raw, ctx.reader)
         return actual_day(
-            ctx.model, ctx.raw, day, until, manual, ctx.configuration, ctx.reader, said, journal
+            ctx.model,
+            ctx.raw,
+            day,
+            until,
+            manual,
+            ctx.configuration,
+            ctx.reader,
+            said,
+            journal,
+            ended.moments(ended.load(ctx.database, day)),
         )
     except Exception:
         logger.exception("Données réelles du %s illisibles", day)
@@ -612,6 +622,7 @@ def refresh_actual(
         reader=reader,
         declared=declared.moments(database, today),
         journal=CycleJournal(database, raw, reader) if reader is not None else None,
+        ended=ended.moments(ended.load(database, today)),
     )
     content = {**current.content, "donnees_reelles_cache": actual}
     store.save("today", today, content, current.seconds, current.manual)

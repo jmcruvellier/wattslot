@@ -17,12 +17,12 @@
 
 import { lazy, Suspense, useEffect, useState } from "react";
 
-import { getJson, postJson } from "../api";
+import { getJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { minuteOfDay } from "../i18n/homeTime";
 import { cycleLabels } from "../plan/cycleLabel";
-import { confirmStart, useSettled, useStarts, withdrawStart } from "../plan/declared";
-import { clock, hour } from "../plan/format";
+import { confirmEnd, confirmStart, endKey, useSettled, useStarts, withdrawStart } from "../plan/declared";
+import { clock, hour, power } from "../plan/format";
 import Panel from "../ui/Panel";
 import type { RequestDevice } from "./RequestForm";
 import { REQUESTS_EVENT } from "./pendingLatest";
@@ -67,6 +67,8 @@ function localDay(moment: Date): string {
   return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
 }
 
+const NONE: Record<string, number> = {};
+
 type Load =
   | { status: "loading" }
   | { status: "error" }
@@ -79,6 +81,7 @@ export default function RequestsSection({
   computedAt = null,
   started = [],
   running = [],
+  still = NONE,
 }: {
   future?: boolean; // jour à venir ou semaine : ni « Fait » ni « C'est lancé »
   day?: string; // jour affiché (AAAA-MM-JJ) : ses demandes seulement ; aucun : toutes
@@ -90,6 +93,7 @@ export default function RequestsSection({
   // demande « marqué comme lancé »).
   started?: string[];
   running?: string[]; // parmi eux, ceux qui tournent encore
+  still?: Record<string, number>; // dits « Fait » mais qui consomment encore : leur puissance (W)
 }) {
   const { language, t } = useI18n();
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -289,6 +293,8 @@ export default function RequestsSection({
                 <span className="requests-name">{cycleName(request)}</span>
                 <span className="requests-state">
                   {t(request.status === "done" ? "requests.state_done" : "requests.state_cancelled")}
+                  {request.status === "done" && request.cycle && still[request.cycle] !== undefined &&
+                    `, ${t("starts.still", { power: power(still[request.cycle]) })}`}
                 </span>
               </li>
             ) : (
@@ -309,8 +315,8 @@ export default function RequestsSection({
                     </button>
                   )}
                   {!future && (
-                    <button type="button" disabled={locked} onClick={() => void act(() => postJson(`api/requests/${request.id}/done`, {}))}>
-                      {t("requests.mark_done")}
+                    <button type="button" disabled={locked} onClick={() => void confirmEnd(request.id, targetOf(request))}>
+                      {t(starts.busy === endKey(request.id) ? "starts.sending" : "requests.mark_done")}
                     </button>
                   )}
                   {/* Tant que le cycle n'est pas lancé : changer la date ou l'heure de fin, dans

@@ -316,12 +316,23 @@ export interface DeviceSummary {
   priced_cost_eur?: number | null;
 }
 
+/** Cycle pas encore dans l'historique : en marche, ou arrêté sans que sa fin soit établie. */
+export interface LatestCycle {
+  state: "running" | "pending";
+  day: string;
+  start: string | null; // valeurs provisoires ; aucune quand il est parti la veille
+  end: string | null;
+  minutes: number | null;
+  energy_kwh: number | null;
+}
+
 export interface DeviceHistory {
   key: string;
   name: string;
   kind: string;
   behavior: string | null;
   cycles: CycleRecord[];
+  latest?: LatestCycle | null;
   usual: Usual | null;
   alert: Alert | null;
   today?: DeviceHour[];

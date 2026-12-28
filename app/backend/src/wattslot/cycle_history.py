@@ -14,7 +14,7 @@ Une journée absente du journal n'est pas une journée sans cycle : elle est inc
 
 from bisect import bisect_left, bisect_right
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 from wattslot.aggregation import HOUR
 from wattslot.ontology import BASE
 from wattslot.planning.appliances import CYCLE_FRACTION, MIN_CYCLE_KWH, Cycle
-from wattslot.planning.journal import HOURS, Appliance, CycleJournal
+from wattslot.planning.journal import HOURS, Appliance, CycleJournal, DayUnderWay
 
 Knowledge = Literal["complete", "partial", "unknown"]
 # Un cycle se juge à la taille de ceux de la même saison : sur quinze mois, un chauffe-eau
@@ -60,14 +60,20 @@ class CycleLog:
     cycles: tuple[Cycle, ...] = ()  # cycles montrés, du plus ancien au plus récent
     measured: tuple[Cycle, ...] = ()  # tous ceux mesurés au quart d'heure ou plus fin
     sources: Mapping[date, str] = field(default_factory=dict)
+    # Journée en cours : déjà dans ``cycles`` et ``measured`` pour ses cycles établis.
+    under_way: DayUnderWay = field(default_factory=DayUnderWay)
 
     def between(self, first: date, last: date, zone: ZoneInfo) -> list[Cycle]:
         return [c for c in self.cycles if first <= c.start.astimezone(zone).date() <= last]
 
     def tally(self, first: date, last: date, today: date, zone: ZoneInfo) -> Tally:
-        """``last`` compris ; aujourd'hui n'est pas fini, le journal ne le connaît pas encore."""
-        last = min(last, today - timedelta(days=1))
-        known = sorted(day for day in self.sources if first <= day <= last)
+        """``last`` compris ; aujourd'hui n'est pas fini : il ne compte que par ses cycles établis,
+        et n'est pas dit sans cycle tant qu'il n'en a pas."""
+        begun = first <= today <= last and any(
+            c.start.astimezone(zone).date() == today for c in self.cycles
+        )
+        last = min(last, today if begun else today - timedelta(days=1))
+        known = sorted({*(d for d in self.sources if first <= d <= last), *([today] * begun)})
         cycles = self.between(first, last, zone) if known else []
         return Tally(
             count=len(cycles),
@@ -76,7 +82,7 @@ class CycleLog:
             days=max(0, (last - first).days + 1),
             since=known[0] if known else None,
             until=known[-1] if known else None,
-            rebuilt_days=sum(self.sources[day] == HOURS for day in known),
+            rebuilt_days=sum(self.sources.get(day) == HOURS for day in known),
             rebuilt=sum(c.hourly for c in cycles),
         )
 
@@ -98,6 +104,21 @@ def shown(cycles: Sequence[Cycle]) -> tuple[Cycle, ...]:
             if cycle.energy_kwh >= max(MIN_CYCLE_KWH, biggest * share):
                 kept.append(cycle)
     return tuple(sorted(kept, key=lambda c: c.start))
+
+
+def with_today(log: CycleLog, under_way: DayUnderWay) -> CycleLog:
+    """L'historique avec les cycles établis d'aujourd'hui. Un cycle relu sur les heures cède la
+    place à celui que la journée en cours mesure."""
+    done = under_way.done
+    older = [c for c in log.cycles if not any(c.start < d.end and d.start < c.end for d in done)]
+    measured = (*log.measured, *done)
+    kept = set(shown(measured)) if done else set()
+    return replace(
+        log,
+        cycles=tuple(sorted([*older, *(d for d in done if d in kept)], key=lambda c: c.start)),
+        measured=measured,
+        under_way=under_way,
+    )
 
 
 def as_big_as(cycles: Sequence[Cycle], measured: Sequence[Cycle]) -> list[Cycle]:

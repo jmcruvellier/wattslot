@@ -1865,7 +1865,7 @@ html[data-design="next"] .nx select.nx-period-select {
   font-size: var(--sm);
 }
 
-.nx-legend span {
+.nx-legend :is(span, .nx-series) {
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -1885,6 +1885,39 @@ html[data-design="next"] .nx select.nx-period-select {
   color: var(--text-dim);
   font-style: normal;
   line-height: 1.25;
+}
+
+/* Une série se masque d'un clic : zone de toucher plus haute que le texte, sans bouger la ligne. */
+.nx-series {
+  position: relative;
+  padding: 0;
+  font: inherit;
+}
+
+.nx-series::after {
+  position: absolute;
+  inset: -0.55rem calc(var(--s4) / -2);
+  content: "";
+}
+
+.nx-series[aria-pressed="false"] {
+  text-decoration: line-through;
+}
+
+.nx-series[aria-pressed="false"] > i {
+  opacity: 0.35;
+}
+
+.nx-series[aria-pressed="false"],
+.nx-series[aria-pressed="false"] em {
+  color: color-mix(in srgb, var(--text-dim) 72%, var(--bg));
+}
+
+@media (hover: hover) {
+  .nx-series[aria-pressed="true"]:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .nx-legend-state {
@@ -2007,7 +2040,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 /* Départ confirmé, pas encore détecté : cerné d'un trait plein, sans être rempli comme un cycle vu. */
-.nx-seg[data-state="confirmed"] {
+.nx-seg:is([data-state="confirmed"], [data-state="ended"]) {
   border: 1.5px solid var(--tone);
   background: color-mix(in srgb, var(--tone) 12%, transparent);
 }
@@ -2270,7 +2303,7 @@ html[data-design="next"] .nx select.nx-period-select {
   font-size: var(--sm);
 }
 
-.nx-keys span {
+.nx-keys :is(span, .nx-series) {
   display: flex;
   align-items: center;
   gap: var(--s1);
@@ -2297,7 +2330,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 /* La courbe des cycles : un trait et son point, comme sur le graphique. */
-.nx-keys .nx-key-count i {
+.nx-keys i[data-count] {
   position: relative;
   width: 22px;
   height: 8px;
@@ -2305,7 +2338,7 @@ html[data-design="next"] .nx select.nx-period-select {
   background: linear-gradient(var(--nx-sun), var(--nx-sun)) center / 100% 2px no-repeat;
 }
 
-.nx-keys .nx-key-count i::after {
+.nx-keys i[data-count]::after {
   position: absolute;
   inset: 0 7px;
   border: 1.5px solid var(--nx-sun);
@@ -2314,11 +2347,11 @@ html[data-design="next"] .nx select.nx-period-select {
   content: "";
 }
 
-.nx-keys .nx-key-count[data-least] i {
+.nx-keys i[data-count="least"] {
   background: repeating-linear-gradient(90deg, var(--nx-sun) 0 4px, transparent 4px 6px) center / 100% 2px no-repeat;
 }
 
-.nx-keys .nx-key-count[data-least] i::after {
+.nx-keys i[data-count="least"]::after {
   background: var(--bg);
 }
 
@@ -2702,7 +2735,7 @@ html[data-design="next"] .nx select.nx-period-select {
   background: var(--nx-stack-battery);
 }
 
-.nx-keys span[data-below] i {
+.nx-keys [data-below] i {
   border: 1.5px solid;
 }
 
@@ -3191,7 +3224,7 @@ html[data-design="next"] .nx select.nx-period-select {
   background: none;
 }
 
-.nx-card-day i[data-state="confirmed"] {
+.nx-card-day i:is([data-state="confirmed"], [data-state="ended"]) {
   border: 1.5px solid var(--nx-accent);
   background: none;
 }
@@ -3462,6 +3495,16 @@ html[data-design="next"] .nx select.nx-period-select {
   margin: 0;
   color: var(--text-dim);
   font-size: var(--sm);
+}
+
+.nx-latest svg {
+  flex: none;
+  color: var(--nx-accent);
+}
+
+.nx-latest b {
+  color: var(--text);
+  font-weight: 600;
 }
 
 /* Place du plus long des textes possibles, écrit sans être vu, à toute largeur et en toute langue. */

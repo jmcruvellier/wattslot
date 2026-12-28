@@ -650,6 +650,13 @@
     "edit_title": "Anfrage ändern"
   },
   "starts": {
+    "ended": "Fertig: {device}",
+    "ended_still": "Anfrage erledigt: {device}. Das Gerät verbraucht aber noch {power}: Es wird weiter als laufend angezeigt.",
+    "end_failed": "„Erledigt“ konnte nicht gespeichert werden: {device}. Versuchen Sie es erneut.",
+    "ended_unseen": "erledigt um {time}, Zyklus nicht gemessen",
+    "still": "verbraucht noch {power}",
+    "still_said": "erledigt gemeldet um {time}, verbraucht noch {power}",
+    "before_still": "{device}: verbraucht noch {power}",
     "confirmed": "Start bestätigt: {device}",
     "withdrawn": "Bestätigung aufgehoben: {device} ist wieder zu starten",
     "failed": "Der Start konnte nicht bestätigt werden: {device}. Prüfen Sie den angezeigten Zustand und versuchen Sie es erneut.",
@@ -872,7 +879,7 @@
       "charts_title": "Diagramme",
       "language_help": "Sprache der Oberfläche, auf diesem Gerät",
       "design": "Oberfläche",
-      "design_help": "Auf diesem Gerät gespeichert. Einstellungen und Daten bleiben gleich. Die bisherige Oberfläche entfällt in einer späteren Version.",
+      "design_help": "Auf diesem Gerät gespeichert. Einstellungen und Daten bleiben gleich. Die bisherige Oberfläche bleibt in allen Versionen 1.1.x verfügbar.",
       "designs": {
         "next": "Neue Oberfläche (empfohlen)",
         "classic": "Bisherige Oberfläche"
@@ -2295,6 +2302,8 @@
     "three_phase": "dreiphasig"
   },
   "next": {
+    "series_hide": "Ausblenden: {name}",
+    "series_show": "Einblenden: {name}",
     "nav": {
       "planning": "Planung",
       "report": "Bilanz",
@@ -2581,6 +2590,12 @@
     "cycle_usual": "Nichts Ungewöhnliches bei diesem Durchlauf.",
     "cycle": "Durchlauf",
     "cycle_n": "Durchlauf {n}",
+    "cycle_waiting": "Zyklus vom {date} – Auswertung noch nicht abgeschlossen.",
+    "cycle_running": "Zyklus vom {date} läuft.",
+    "cycle_running_since": "Zyklus vom {date} läuft seit {time}.",
+    "cycle_provisional": "Vorläufig: {values}",
+    "cycle_last": "Zuletzt ausgewerteter Zyklus: {date}",
+    "cycle_stopped": "gestoppt um {time}, Ende noch zu bestätigen",
     "cycle_start": "Start",
     "cycle_power": "Ø Leistung",
     "day_cycles": "{count} Durchläufe, zusammen {energy}",

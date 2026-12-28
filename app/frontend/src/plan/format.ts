@@ -93,3 +93,9 @@ export function since(iso: string, language: Language, now: Date = new Date()): 
 export function longDate(iso: string, language: Language): string {
   return new Date(`${iso}T12:00:00`).toLocaleDateString(language, { weekday: "long", day: "numeric", month: "long" });
 }
+
+/** Watts → « 48 W » sous 1 kW, « 1,8 kW » au-delà. */
+export function power(watts: number): string {
+  const value = Math.round(Math.abs(watts));
+  return value < 1000 ? `${kwh(value, 0)} W` : `${kwh(value / 1000, 1)} kW`;
+}

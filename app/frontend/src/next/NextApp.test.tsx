@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TARIFF_TEMPLATES } from "../home/configuration";
 import { setHomeTimeZone } from "../i18n/homeTime";
 import { I18nProvider } from "../i18n/I18nProvider";
+import { RUN_EVENT } from "../plan/planView";
 import { TODAY, WEEK } from "../plan/testViews";
 import NextApp from "./NextApp";
 import { balance, dayReport, reportHour } from "./testData";
@@ -554,6 +555,47 @@ describe("nouveau design", () => {
       expect(document.querySelector(".nx-cycle-bars")).toHaveTextContent(/Cycle détaillé.*Cycle reconstitué/);
     });
 
+    const pending = { state: "pending", day: "2026-06-10", start: "2026-06-10T10:01:00+02:00", end: "2026-06-10T11:32:00+02:00", minutes: 91, energy_kwh: 0.92 };
+    const last = cycle("2026-06-05T10:00:00+02:00", 150);
+
+    it.each(["cycles", "check"])("%s : le cycle qui vient de finir est annoncé, l'ancien ne passe pas pour le dernier", async (tab) => {
+      await show(tab, { cycles: [last], latest: pending });
+      const line = (await screen.findByText("Cycle du 10 juin — Analyse en attente de finalisation.")).closest("p");
+      expect(line).toHaveTextContent("Provisoire : 10h01 – 11h32, 1h31, 0,92 kWh");
+      expect(screen.getByRole("group", { name: "Puissance du cycle" })).toBeInTheDocument(); // le précédent reste lisible
+      if (tab === "check") expect(screen.getByRole("heading", { name: "Dernier cycle analysé : 5 juin" })).toBeInTheDocument();
+    });
+
+    it("en marche, ou parti la veille : rien d'inventé", async () => {
+      await show("cycles", { latest: { state: "running", day: "2026-06-09", start: null, end: null, minutes: null, energy_kwh: null } });
+      expect((await screen.findByText("Cycle du 9 juin en cours.")).closest("p")).not.toHaveTextContent("Provisoire");
+      expect(screen.getByText("Aucun cycle mesuré pour l'instant.")).toBeInTheDocument();
+    });
+
+    it("dès qu'il est établi, il prend la place, sauf si l'on consulte un ancien", async () => {
+      const older = cycle("2026-06-03T10:00:00+02:00", 150);
+      const values: { cycles: object[]; latest: object | null } = { cycles: [last, older], latest: pending };
+      const history = { key: "washer", name: "Lave-linge", kind: "WashingMachine", behavior: "CycleBehavior", usual, alert: null, days: [], months: [], notes: [] };
+      const answer = { ...history, ...values };
+      serve([WASHER], { "api/history/devices/": answer });
+      await open("#/home/device/washer/cycles");
+      await screen.findByText(/Analyse en attente/);
+      const picked = () => (within(document.querySelector(".nx-cycles")! as HTMLElement).getByRole("combobox") as HTMLSelectElement).value;
+      expect(picked()).toBe(last.start);
+
+      const fresh = cycle("2026-06-10T10:01:00+02:00", 91);
+      Object.assign(answer, { cycles: [fresh, last, older], latest: null });
+      window.dispatchEvent(new Event(RUN_EVENT));
+      await waitFor(() => expect(picked()).toBe(fresh.start));
+      expect(screen.queryByText(/Analyse en attente/)).toBeNull();
+
+      await userEvent.click(screen.getByRole("button", { name: /précédent/i }));
+      Object.assign(answer, { cycles: [cycle("2026-06-10T14:00:00+02:00", 91), fresh, last, older] });
+      window.dispatchEvent(new Event(RUN_EVENT));
+      await waitFor(() => expect(document.querySelectorAll(".nx-cycles option")).toHaveLength(4));
+      expect(picked()).toBe(last.start);
+    });
+
     it("sans profil habituel, le cadre le dit", async () => {
       await show("cycles", { usual: null, cycles: [rebuilt("2026-06-05T10:00:00+02:00"), rebuilt("2026-06-03T10:00:00+02:00")] });
       expect(await screen.findByText("Pas encore de profil habituel : trop peu de cycles détaillés.")).toBeInTheDocument();
@@ -610,7 +652,7 @@ describe("nouveau design", () => {
       await show("months", { months: months.map((item) => ({ ...item, cycles: null })), cycles: [cycle("2026-06-05T10:00:00+02:00", 150)] });
       await userEvent.click(await screen.findByText("Par mois"));
       expect(await screen.findByRole("group", { name: "Énergie" })).toBeInTheDocument();
-      expect(document.querySelector(".nx-dot, .nx-axis-count, .nx-key-count")).toBeNull();
+      expect(document.querySelector(".nx-dot, .nx-axis-count, [data-count]")).toBeNull();
     });
   });
 

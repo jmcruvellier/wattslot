@@ -8,14 +8,14 @@ import { useI18n } from "../i18n/I18nProvider";
 import { BatteryList } from "../plan/BatteryList";
 import { cancelTask, restoreTask } from "../plan/cancelled";
 import { cycleLabels } from "../plan/cycleLabel";
-import { clock, kwh, longDate, percent, time, wholeHour } from "../plan/format";
+import { clock, kwh, longDate, percent, power, time, wholeHour } from "../plan/format";
 import { FullChargeCard, PlanFullChargePanel } from "../plan/fullCharge";
 import OtherStarts from "../plan/OtherStarts";
 import PhasesCard from "../plan/PhasesCard";
 import { capitalized } from "../plan/sky";
 import { startChoices } from "../plan/startChoices";
 import type { CardLine } from "../plan/types";
-import { useStarts, withdrawStart } from "../plan/declared";
+import { stillDrawing, useStarts, withdrawStart } from "../plan/declared";
 import RequestsSection from "../start/RequestsSection";
 import type { AlertItem } from "./alerts";
 import { shiftDay, useApi, useDay, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
@@ -23,11 +23,13 @@ import { useHouse } from "./home";
 import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
 import { ownNow, partsOf, wholeNow } from "./installation";
 import { BatteryPhases } from "./Compare";
-import { COLORS, dayLines, dayTotals, hourReading, houseSoc, offPeak, power, STACK } from "./model";
+import { COLORS, dayLines, dayTotals, hourReading, houseSoc, offPeak, STACK } from "./model";
 import { usePanel, type Panel, type Which } from "./panel";
 import Plot, { type Column } from "./Plot";
 import { DaySummary } from "./Report";
 import type { DeviceTab } from "./routes";
+import { useSeries } from "./series";
+import { SeriesKey } from "./SeriesKey";
 import { useShell } from "./shell";
 import { CoverageNote, PeriodPicker } from "./PeriodPicker";
 import { periodName, periodStart, shiftPeriod, useFirstPeriod } from "./periods";
@@ -120,6 +122,7 @@ function DayRequests() {
           computedAt={view?.computed_at ?? null}
           started={started}
           running={(view?.timeline.statuses ?? []).filter((status) => status.running).map((status) => status.device)}
+          still={stillDrawing(view)}
         />
       </div>
     </>
@@ -539,6 +542,7 @@ export function EnergyMonth({ which }: { which: Which }) {
   const { today } = useShell();
   const house = useHouse();
   const [start, setStart] = useState(() => periodStart("month", today));
+  const series = useSeries();
   const { data, loading } = useApi<PeriodReport>(`api/history/period/month?start=${start}`, 5 * 60_000);
   const first = useFirstPeriod("month", start);
   const name = periodName("month", start, language);
@@ -557,10 +561,10 @@ export function EnergyMonth({ which }: { which: Which }) {
       {sides.length > 1 && (
         <div className="nx-keys">
           {sides.map((side) => (
-            <span key={side.key}>
+            <SeriesKey key={side.key} id={side.key} name={t(side.label)} series={series}>
               <i style={{ background: side.color }} />
               {t(side.label)}
-            </span>
+            </SeriesKey>
           ))}
         </div>
       )}
@@ -571,6 +575,7 @@ export function EnergyMonth({ which }: { which: Which }) {
             unit="kWh"
             domain={[0, size]}
             columns={columns}
+            hidden={series.hidden}
             ticks={[1, 5, 10, 15, 20, 25, 30].filter((day) => day <= size).map((day) => ({ x: day - 0.5, label: String(day) }))}
             stops={columns.map((column) => column.from + 0.5)}
             read={(x) => {
@@ -580,7 +585,7 @@ export function EnergyMonth({ which }: { which: Which }) {
                 title: capitalized(longDate(bucket.start, language)),
                 rows: sides.map((side) => {
                   const value = bucket.balance[side.key];
-                  return { label: t(side.label), value: energyText(value), color: side.color };
+                  return { key: side.key, label: t(side.label), value: energyText(value), color: side.color };
                 }),
               };
             }}

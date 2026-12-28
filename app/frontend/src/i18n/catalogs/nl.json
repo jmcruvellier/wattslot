@@ -650,6 +650,13 @@
     "edit_title": "Aanvraag wijzigen"
   },
   "starts": {
+    "ended": "Klaar: {device}",
+    "ended_still": "Verzoek klaar: {device}. Maar het apparaat verbruikt nog {power}: het blijft als bezig getoond.",
+    "end_failed": "‘Klaar’ kon niet worden opgeslagen: {device}. Probeer het opnieuw.",
+    "ended_unseen": "klaar om {time}, cyclus niet gemeten",
+    "still": "verbruikt nog {power}",
+    "still_said": "klaar gemeld om {time}, verbruikt nog {power}",
+    "before_still": "{device}: verbruikt nog {power}",
     "confirmed": "Start bevestigd: {device}",
     "withdrawn": "Bevestiging ongedaan gemaakt: {device} moet weer worden gestart",
     "failed": "De start kon niet worden bevestigd: {device}. Controleer de getoonde status en probeer het opnieuw.",
@@ -872,7 +879,7 @@
       "charts_title": "Grafieken",
       "language_help": "Die van de interface, op dit apparaat",
       "design": "Interface",
-      "design_help": "Bewaard op dit toestel. Uw instellingen en gegevens veranderen niet. De vorige interface verdwijnt in een volgende versie.",
+      "design_help": "Bewaard op dit toestel. Uw instellingen en gegevens veranderen niet. De vorige interface blijft beschikbaar in alle versies 1.1.x.",
       "designs": {
         "next": "Nieuwe interface (aanbevolen)",
         "classic": "Vorige interface"
@@ -2295,6 +2302,8 @@
     "three_phase": "driefasig"
   },
   "next": {
+    "series_hide": "Verbergen: {name}",
+    "series_show": "Tonen: {name}",
     "nav": {
       "planning": "Planning",
       "report": "Overzicht",
@@ -2581,6 +2590,12 @@
     "cycle_usual": "Niets ongewoons aan deze cyclus.",
     "cycle": "Beurt",
     "cycle_n": "Beurt {n}",
+    "cycle_waiting": "Cyclus van {date} — Analyse nog niet afgerond.",
+    "cycle_running": "Cyclus van {date} loopt.",
+    "cycle_running_since": "Cyclus van {date} loopt sinds {time}.",
+    "cycle_provisional": "Voorlopig: {values}",
+    "cycle_last": "Laatst geanalyseerde cyclus: {date}",
+    "cycle_stopped": "gestopt om {time}, einde nog te bevestigen",
     "cycle_start": "Start",
     "cycle_power": "Gem. vermogen",
     "day_cycles": "{count} beurten, samen {energy}",

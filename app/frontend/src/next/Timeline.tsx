@@ -16,6 +16,8 @@ import { dayLines, hourReading, labelSides, offPeak, segLabel, type DayRow, type
 import { useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
 import { useSize, type Line } from "./plotMath";
+import { useSeries, type Series } from "./series";
+import { SeriesKey } from "./SeriesKey";
 import { Plain } from "./ui";
 
 const pct = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`;
@@ -65,9 +67,10 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
   const level = lines.some((line) => line.right);
   const { text, before, after, step } = useScale(size.width, level);
   const pick = useHourPick(report);
+  const series = useSeries();
   return (
     <div ref={measure} className="nx-curves" style={{ "--before": `${before}px`, "--after": `${after}px` } as CSSProperties}>
-      <Legend lines={lines} hint={pick.onPick !== undefined} />
+      <Legend lines={lines} series={series} hint={pick.onPick !== undefined} />
       <div ref={text} className="nx-timeline-head">
         <Weather weather={report.weather} dashes={report.when !== "past"} step={step} end={!level} />
       </div>
@@ -76,6 +79,7 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
         unit="kW"
         domain={[0, 24]}
         lines={lines}
+        hidden={series.hidden}
         shades={offPeak(report.hours)}
         shadeLabel={t("next.off_peak_short")}
         now={now}
@@ -90,17 +94,17 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
   );
 }
 
-export function Legend({ lines, hint = false, note }: { lines: Line[]; hint?: boolean; note?: string | false }) {
+export function Legend({ lines, series, hint = false, note }: { lines: Line[]; series: Series; hint?: boolean; note?: string | false }) {
   const { t } = useI18n();
   const planned = lines.some((line) => line.points.some((point) => !point.measured && point.y !== null));
   const measured = lines.some((line) => line.points.some((point) => point.measured && point.y !== null));
   return (
     <div className="nx-legend">
       {lines.map((line) => (
-        <span key={line.key} style={{ color: line.color }}>
+        <SeriesKey key={line.key} id={line.key} name={line.label} series={series} alone={lines.length === 1} style={{ color: line.color }}>
           <i />
           <em>{line.label}</em>
-        </span>
+        </SeriesKey>
       ))}
       {measured && (
         <span className="nx-legend-state">
@@ -141,13 +145,14 @@ export default function Timeline({
   // Les graduations ont leur place de chaque côté : temps, courbes et blocs gardent la même échelle.
   const { font, text, before, after, track, step } = useScale(size.width, level);
   const pick = useHourPick(report);
+  const series = useSeries();
   const shades = offPeak(report?.hours ?? []);
   const style = { "--before": `${before}px`, "--after": `${after}px`, "--count": rows.length } as CSSProperties;
   // Proposée, la charge complète n'est pas dans les courbes : cela se dit à côté d'elles.
   const without = level && rows.some((row) => row.charge && row.segs.some((item) => item.state === "proposed"));
   return (
     <div ref={measure} className="nx-timeline" style={style}>
-      <Legend lines={lines} hint={pick.onPick !== undefined} note={without && t("next.charge.curves_without")} />
+      <Legend lines={lines} series={series} hint={pick.onPick !== undefined} note={without && t("next.charge.curves_without")} />
       <div className="nx-timeline-head">
         <Weather weather={report?.weather} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} />
       </div>
@@ -168,6 +173,7 @@ export default function Timeline({
             unit="kW"
             domain={[0, 24]}
             lines={lines}
+            hidden={series.hidden}
             shades={shades}
             shadeLabel={t("next.off_peak_short")}
             now={now}

@@ -319,6 +319,16 @@ MIGRATIONS: tuple[str, ...] = (
         hours TEXT NOT NULL
     )
     """,
+    # 37 : fin d'un cycle confirmée à la main (« Fait »), gardée pour la journée
+    # (``planning/ended.py``) ; ``device`` : nom de l'équipement (28/12/2026).
+    """
+    CREATE TABLE confirmed_ends (
+        request TEXT PRIMARY KEY,
+        day TEXT NOT NULL,
+        device TEXT NOT NULL,
+        ended_at TEXT NOT NULL
+    )
+    """,
 )
 
 

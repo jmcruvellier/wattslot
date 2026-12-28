@@ -257,6 +257,34 @@ class RawStores:
                     found.append((solution["s"].value, time, float(solution["v"].value)))
         return found
 
+    def readings_of(
+        self, sensors: Iterable[str], start: datetime, end: datetime
+    ) -> dict[str, list[tuple[datetime, float]]]:
+        """Relevés de ``[start, end)`` de ces seuls capteurs (IRI), triés. Le magasin les trouve
+        par leur capteur, sans parcourir la journée de toute la maison."""
+        low, high = datetime.fromisoformat(_xsd_time(start)), datetime.fromisoformat(_xsd_time(end))
+        first, last = self.day_of(start), self.day_of(end - timedelta(microseconds=1))
+        found: dict[str, list[tuple[datetime, float]]] = {}
+        for sensor in sensors:
+            points = []
+            for day in self.days():
+                if not first <= day <= last:
+                    continue
+                with self._reading(day) as store:
+                    if store is None:  # supprimée entre-temps (conservation)
+                        continue
+                    solutions = store.query(
+                        f"SELECT ?t ?v WHERE {{ ?o <{SOSA}madeBySensor> <{sensor}> ; "
+                        f"<{SOSA}resultTime> ?t ; <{SOSA}hasSimpleResult> ?v }}"
+                    )
+                    assert isinstance(solutions, pyoxigraph.QuerySolutions)
+                    for solution in solutions:
+                        moment = datetime.fromisoformat(solution["t"].value).astimezone(UTC)
+                        if low <= moment < high:
+                            points.append((moment, float(solution["v"].value)))
+            found[sensor] = sorted(points)
+        return found
+
     def _kept_readings(self, start: datetime, end: datetime) -> list[tuple[str, datetime, float]]:
         """``readings`` d'une copie de calcul : journées lues entières une fois, puis filtrées
         sur les bornes à la milliseconde, comme le filtre de la requête."""

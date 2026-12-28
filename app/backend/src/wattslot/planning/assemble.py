@@ -34,7 +34,7 @@ from wattslot.configuration import Behavior, Configuration, DeviceSettings
 from wattslot.detection import DeviceKind, Role, classify_appliance
 from wattslot.home_assistant import HomeAssistantClient
 from wattslot.home_model import LINES, HomeDevice, HomeModel, Phase, Supply, line_shares
-from wattslot.planning import declared, past
+from wattslot.planning import declared, ended, past
 from wattslot.planning.appliances import DEFAULT_RULES, RULES
 from wattslot.planning.co2_sources import co2_context
 from wattslot.planning.inputs import (
@@ -246,7 +246,10 @@ async def build_input(
     real: dict[str, Any] = {}
     if day == today:
         said = declared.moments(database, today) if database is not None else None
-        by_device = real_cycles(model, raw, now, configuration, declared=said, journal=journal)
+        done = ended.moments(ended.load(database, today)) if database is not None else None
+        by_device = real_cycles(
+            model, raw, now, configuration, declared=said, journal=journal, ended=done
+        )
         # Activités de chaque équipement, sous son nom : aussi celles d'un équipement qui n'a
         # plus de tâche. Sans elles, une demande marquée « Fait » après son cycle ne laissait
         # plus rien dire que l'équipement avait tourné : la fusion retirait ses blocs du plan

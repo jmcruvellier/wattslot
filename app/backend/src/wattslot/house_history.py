@@ -41,7 +41,7 @@ from wattslot.day_prices import recorded_prices
 from wattslot.day_weather import DayWeather
 from wattslot.detection import ENERGY_ROLES, DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel
-from wattslot.planning import forecast_accuracy, weather
+from wattslot.planning import ended, forecast_accuracy, weather
 from wattslot.planning.appliances import Cycle, significant
 from wattslot.planning.forecast_accuracy import FirstForecast, ForecastAccuracy, MeasuredHour
 from wattslot.planning.journal import CycleJournal, cycle_appliances
@@ -63,6 +63,7 @@ ZERO_KWH = 0.0005
 SHOWN_KWH = 0.05  # en dessous, la frise ne montre pas de cycle (réveil de veille)
 RUN_KWH_PER_HOUR = 0.05  # au-dessus : un équipement sans cycle est dit en marche
 WARM_UP = timedelta(days=2)  # heures lues avant la période : origine de l'énergie de la batterie
+NIGHT_WAIT = timedelta(hours=3)  # au-delà, les heures d'un cycle de minuit sont lues ou perdues
 CACHE_S = 300.0  # bilan d'une période gardé : une année lit tous les compteurs
 HISTORY_MONTHS = 12
 USUAL_DAYS = 90  # cycles d'avant, auxquels un cycle est comparé
@@ -711,20 +712,61 @@ def cycle_logs(state: Any, house: House) -> dict[str, cycle_history.CycleLog]:
 
     names = tuple(d.key for d in house.home.devices)
     key = ("cycles", today, until, house.saved.model_dump_json(), names)
-    found: dict[str, cycle_history.CycleLog] = _cached(state, key, build)
+    past: dict[str, cycle_history.CycleLog] = _cached(state, key, build)
+    return _with_today(state, house, key, past)
+
+
+def _with_today(
+    state: Any, house: House, key: tuple[Any, ...], past: dict[str, cycle_history.CycleLog]
+) -> dict[str, cycle_history.CycleLog]:
+    """Ajoute les cycles d'aujourd'hui dès que leur fin est établie : le journal, qui n'inscrit
+    que des journées complètes, ne les donnait qu'après minuit (lave-linge fini à 11 h 32,
+    absent à 11 h 55, 28/12/2026). Lus à la demande, au plus une fois par minute, sur les seuls
+    capteurs de ces équipements ; ni calcul du plan, ni écriture, ni appel à Home Assistant."""
+    now = datetime.now(UTC)
+    ingestor = getattr(state, "ingestor", None)
+    if ingestor is not None:
+        # Maison muette (coupure) : on ne sait que jusqu'à son dernier relevé.
+        heard = [e.last_time for e in ingestor.status().entities if e.last_time is not None]
+        now = min(now, max(heard, default=now))
+    today = datetime.now(UTC).astimezone(house.zone).date()
+    if now.astimezone(house.zone).date() != today:
+        return past
+    ends = ended.moments(ended.load(state.database, today))
+
+    def build() -> dict[str, cycle_history.CycleLog]:
+        journal = CycleJournal(state.database, state.raw, house.reader)
+        return {
+            appliance.key: cycle_history.with_today(
+                past[appliance.key], journal.under_way(appliance, now, ends.get(appliance.name))
+            )
+            for appliance in cycle_appliances(house.home, house.saved)
+            if appliance.key in past
+        }
+
+    minute = now.replace(second=0, microsecond=0)
+    found: dict[str, cycle_history.CycleLog] = _cached(
+        state, ("today", *key, minute, tuple(sorted(ends.items()))), build
+    )
     return found
 
 
 def _counts(state: Any, house: House, first: date, last: date) -> dict[str, CycleSum]:
     """Cycles de chaque équipement ; absent si le journal ne sait rien de la période."""
     today = datetime.now(UTC).astimezone(house.zone).date()
+    aggregator = state.aggregator
+    until = aggregator.status().complete_until.get(HOUR) if aggregator is not None else None
     found = {}
     for key, log in cycle_logs(state, house).items():
         tally = log.tally(first, last, today, house.zone)
         if tally.known:
+            # Un cycle plus frais que les heures comptées ne se compare pas au compteur.
+            fresh = first <= today <= last and any(
+                until is None or c.end > until for c in log.under_way.done
+            )
             found[key] = CycleSum(
                 tally.count,
-                _round(tally.kwh),
+                None if fresh else _round(tally.kwh),
                 tally.at_least,
                 tally.since if tally.knowledge == "partial" else None,
             )
@@ -1543,12 +1585,48 @@ class DeviceSummary(DeviceEnergy):
     power_until: datetime | None = None
 
 
+class LatestCycle(BaseModel):
+    """Cycle qui n'est pas encore dans l'historique : en marche, ou arrêté mais pas encore sûr de
+    l'être. Ses valeurs sont provisoires, et absentes si son départ n'est pas de ce jour."""
+
+    state: Literal["running", "pending"]
+    day: date
+    start: datetime | None = None
+    end: datetime | None = None  # seulement arrêté
+    minutes: int | None = None
+    energy_kwh: float | None = None
+
+
+def latest_cycle(
+    log: cycle_history.CycleLog, zone: ZoneInfo, moment: datetime
+) -> LatestCycle | None:
+    now = log.under_way
+    if now.latest is None:
+        return None
+    start = now.latest.start.astimezone(zone)
+    if now.since_yesterday:
+        # Coupé par minuit : relu sur les heures du compteur, une fois l'heure suivante mesurée.
+        read = any(c.end > now.latest.start for c in log.cycles)
+        if now.state == "pending" and (read or moment - now.latest.end > NIGHT_WAIT):
+            return None
+        return LatestCycle(state=now.state, day=start.date() - timedelta(days=1))
+    return LatestCycle(
+        state=now.state,
+        day=start.date(),
+        start=start,
+        end=now.latest.end.astimezone(zone) if now.state == "pending" else None,
+        minutes=round(now.latest.minutes),
+        energy_kwh=_round(now.latest.energy_kwh),
+    )
+
+
 class DeviceHistory(BaseModel):
     key: str
     name: str
     kind: DeviceKind
     behavior: str | None = None
     cycles: list[CycleRecord]  # du plus récent au plus ancien
+    latest: LatestCycle | None = None  # pas encore dans ``cycles``
     usual: Usual | None = None
     alert: Alert | None = None
     today: list[DeviceHour] = []  # heures closes d'aujourd'hui, propres à cet équipement
@@ -1917,6 +1995,7 @@ def device_history(state: Any, house: House, device: HomeDevice, now: datetime) 
             key=lambda c: c.start,
             reverse=True,
         )[:MAX_CYCLES],
+        latest=latest_cycle(log, house.zone, now) if log is not None else None,
         usual=usual_of([c for c in cycles if c.start >= now - timedelta(days=USUAL_DAYS)]),
         alert=alert,
         today=device_today(house, device, today),

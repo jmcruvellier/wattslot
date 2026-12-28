@@ -650,6 +650,13 @@
     "edit_title": "Modifica la richiesta"
   },
   "starts": {
+    "ended": "Terminato: {device}",
+    "ended_still": "Richiesta fatta: {device}. Ma l'apparecchio consuma ancora {power}: resta indicato in funzione.",
+    "end_failed": "Impossibile salvare «Fatto»: {device}. Riprovi.",
+    "ended_unseen": "fatto alle {time}, ciclo non misurato",
+    "still": "consuma ancora {power}",
+    "still_said": "segnato come fatto alle {time}, consuma ancora {power}",
+    "before_still": "{device}: consuma ancora {power}",
     "confirmed": "Avvio confermato: {device}",
     "withdrawn": "Conferma annullata: {device} è di nuovo da avviare",
     "failed": "Impossibile confermare l'avvio: {device}. Controlli lo stato mostrato e riprovi.",
@@ -872,7 +879,7 @@
       "charts_title": "Grafici",
       "language_help": "Quella dell'interfaccia, su questo dispositivo",
       "design": "Interfaccia",
-      "design_help": "Salvato su questo dispositivo. Impostazioni e dati non cambiano. L'interfaccia precedente sarà rimossa in una prossima versione.",
+      "design_help": "Salvato su questo dispositivo. Impostazioni e dati non cambiano. L'interfaccia precedente resta disponibile in tutte le versioni 1.1.x.",
       "designs": {
         "next": "Nuova interfaccia (consigliata)",
         "classic": "Interfaccia precedente"
@@ -2295,6 +2302,8 @@
     "three_phase": "trifase"
   },
   "next": {
+    "series_hide": "Nascondi: {name}",
+    "series_show": "Mostra: {name}",
     "nav": {
       "planning": "Pianificazione",
       "report": "Bilancio",
@@ -2581,6 +2590,12 @@
     "cycle_usual": "Niente di insolito in questo ciclo.",
     "cycle": "Ciclo",
     "cycle_n": "Ciclo {n}",
+    "cycle_waiting": "Ciclo del {date} — Analisi in attesa di completamento.",
+    "cycle_running": "Ciclo del {date} in corso.",
+    "cycle_running_since": "Ciclo del {date} in corso dalle {time}.",
+    "cycle_provisional": "Provvisorio: {values}",
+    "cycle_last": "Ultimo ciclo analizzato: {date}",
+    "cycle_stopped": "fermo alle {time}, fine da confermare",
     "cycle_start": "Avvio",
     "cycle_power": "Potenza med.",
     "day_cycles": "{count} cicli, {energy} in totale",

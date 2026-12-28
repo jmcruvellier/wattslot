@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { setNumberLanguage } from "../plan/format";
+import { power, setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
-import type { Bar, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, power, shareText, sum, trend } from "./model";
+import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
+import { costOf, coverageOf, dayLines, dayRows, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, shareText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -256,5 +256,33 @@ describe("noms des étages", () => {
 
   it("se partagent la hauteur quand elle ne suffit pas à tous", () => {
     expect(namePlaces([99, 99, 99, 99], 40)).toEqual([12.5, 37.5, 62.5, 87.5]);
+  });
+});
+
+describe("« Fait »", () => {
+  const cycle = (extra: Partial<DeviceStatus>, actual: Bar[] = []) => {
+    const planned = [{ start_hour: 10, end_hour: 11.6, energy_kwh: 1, carried: false } as Bar];
+    const row = { device: "Lave-linge", kind: "cycle", planned, actual } as unknown as TimelineRow;
+    const status = { device: "Lave-linge", appliance: null, status: "planned", planned_start_min: 600, planned_end_min: 696, planned_kwh: 1, actual_start_min: null, actual_kwh: null, running: false, energy_gap_percent: null, shift_min: null, ...extra } as DeviceStatus;
+    const view = { ...TODAY, confirmed_starts: [], timeline: { ...TODAY.timeline, rows: [row], statuses: [status], links: [], unplanned: [] } };
+    return dayRows(undefined, view, house(), 12, "fr", t)[0];
+  };
+  const seen = (running: boolean) => [{ start_hour: 10, end_hour: 11.5, energy_kwh: 0.9, running, carried: false } as unknown as Bar];
+
+  it("jamais mesuré : terminé, sans inventer son cycle", () => {
+    const row = cycle({ ended_min: 700 });
+    expect(row.state).toBe("done");
+    expect(row.segs.map((item) => item.state)).toEqual(["ended"]);
+    expect(row.when).toContain("starts.ended_unseen");
+  });
+
+  it("mesuré et arrêté : terminé, comme un cycle vu", () => {
+    expect(cycle({ status: "on_time", actual_start_min: 600, ended_min: 700 }, seen(false)).state).toBe("done");
+  });
+
+  it("consomme encore : reste en marche, et le dit", () => {
+    const row = cycle({ status: "on_time", actual_start_min: 600, ended_min: 700, still_w: 412, running: true }, seen(true));
+    expect([row.state, row.still]).toEqual(["running", 412]);
+    expect(row.when).toContain("412 W");
   });
 });

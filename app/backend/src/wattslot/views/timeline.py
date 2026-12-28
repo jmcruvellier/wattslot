@@ -108,6 +108,10 @@ class DeviceStatus(BaseModel):
     running: bool = False
     energy_gap_percent: int | None = None  # au-delà de 10 %, cycle terminé seulement
     shift_min: int | None = None  # démarrage réel moins prévu
+    # Fin confirmée par l'utilisateur (« Fait », ``planning/ended.py``), minutes depuis minuit ; et
+    # la puissance que l'appareil consomme encore malgré elle : il est alors toujours en marche.
+    ended_min: int | None = None
+    still_w: int | None = None
 
 
 class Unplanned(BaseModel):

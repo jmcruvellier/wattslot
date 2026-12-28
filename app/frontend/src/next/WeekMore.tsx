@@ -10,6 +10,7 @@ import type { DayReport } from "./data";
 import { COLORS, dayTotals } from "./model";
 import Plot from "./Plot";
 import type { Line, LinePoint } from "./plotMath";
+import { useSeries } from "./series";
 import { Legend } from "./Timeline";
 import { Plain } from "./ui";
 import { energyText } from "./units";
@@ -55,16 +56,18 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
     if (last && last[1] === hour) last[1] = hour + 1;
     else shades.push([hour, hour + 1]);
   });
+  const series = useSeries();
   const index = today ? days.indexOf(today.day) : -1;
   const label = t("next.week_chart");
   return (
     <div className="nx-week-curves">
-      <Legend lines={lines} note={battery && !week.full_charge_programmed && actions(week.full_charge).length > 0 && t("next.charge.curves_without")} />
+      <Legend lines={lines} series={series} note={battery && !week.full_charge_programmed && actions(week.full_charge).length > 0 && t("next.charge.curves_without")} />
       <Plot
         label={label}
         unit="kW"
         domain={[0, days.length * 24]}
         lines={lines}
+        hidden={series.hidden}
         shades={shades.length < days.length * 4 ? shades : []}
         bounds={days.slice(1).map((_, i) => (i + 1) * 24)}
         now={now !== null && index >= 0 ? index * 24 + now : null}
@@ -81,7 +84,7 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
             title: `${title} · ${t(item.measured ? "next.measured" : "next.planned")}`,
             rows: lines.map((line) => {
               const value = item[line.key as "sun" | "home" | "battery"];
-              return { label: line.label, value: line.key === "battery" ? `${percent(value)} %` : energyText(value, 2), color: line.color };
+              return { key: line.key, label: line.label, value: line.key === "battery" ? `${percent(value)} %` : energyText(value, 2), color: line.color };
             }),
           };
         }}

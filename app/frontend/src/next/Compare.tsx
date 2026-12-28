@@ -11,6 +11,8 @@ import { COLORS } from "./model";
 import type { Which } from "./panel";
 import Plot from "./Plot";
 import type { Line } from "./plotMath";
+import { useSeries } from "./series";
+import { SeriesKey } from "./SeriesKey";
 import { Tabs } from "./ui";
 import { energyText } from "./units";
 
@@ -117,6 +119,7 @@ export function CompareChart({ report }: { report: DayReport }) {
  * de chaque batterie, mesuré seulement : le plan n'en prévoit pas. */
 export function BatteryPhases({ view }: { view: DayView }) {
   const { language, t } = useI18n();
+  const series = useSeries();
   const all = view.battery_curves ?? [];
   const some = (curve: BatteryCurve) => curve.actual.some((level) => level !== null) || (curve.planned ?? []).some((level) => level !== null);
   const groups = all.filter((curve) => curve.key === null && some(curve));
@@ -140,10 +143,10 @@ export function BatteryPhases({ view }: { view: DayView }) {
       <h3>{title}</h3>
       <div className="nx-legend">
         {lines.map((line) => (
-          <span key={line.key} style={{ color: line.color }}>
+          <SeriesKey key={line.key} id={line.key} name={line.label} series={series} style={{ color: line.color }}>
             <i />
             <em>{line.label}</em>
-          </span>
+          </SeriesKey>
         ))}
       </div>
       <Plot
@@ -152,6 +155,7 @@ export function BatteryPhases({ view }: { view: DayView }) {
         domain={[0, 24]}
         min={100}
         lines={lines}
+        hidden={series.hidden}
         ticks={TICKS.map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
         stops={HOURS.map((hour) => hour + 0.5)}
         read={(x) => {
@@ -160,7 +164,7 @@ export function BatteryPhases({ view }: { view: DayView }) {
             title: t("next.battery_at", { time: wholeHour(hour + 1, language) }),
             rows: lines.map((line) => {
               const point = line.points[hour + 1];
-              return { label: line.label, value: point.y === null ? "—" : `${percent(point.y)} % · ${t(point.measured ? "next.measured" : "next.planned")}`, color: line.color };
+              return { key: line.key, label: line.label, value: point.y === null ? "—" : `${percent(point.y)} % · ${t(point.measured ? "next.measured" : "next.planned")}`, color: line.color };
             }),
           };
         }}

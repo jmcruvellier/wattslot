@@ -12,7 +12,7 @@ import { duration, kwh, longDate, percent, time, wholeHour } from "../plan/forma
 import { capitalized } from "../plan/sky";
 import { useFocus } from "./assistant/context";
 import { GapKeys } from "./coverage";
-import { useApi, useNowMinute, type CycleRecord, type DayReport, type DaySum, type DeviceHistory, type NoteKind, type Usual } from "./data";
+import { useApi, useNowMinute, type CycleRecord, type DayReport, type DaySum, type DeviceHistory, type LatestCycle, type NoteKind, type Usual } from "./data";
 import { shortDay } from "./units";
 import { DeviceEditor } from "./editors";
 import { kindOf, settingsOf, useHouse } from "./home";
@@ -23,6 +23,8 @@ import { usePanel } from "./panel";
 import { EnergyMonth, EnergyToday } from "./PanelView";
 import Plot from "./Plot";
 import type { DeviceTab } from "./routes";
+import { useSeries } from "./series";
+import { SeriesKey } from "./SeriesKey";
 import { useShell } from "./shell";
 import Unsaved from "../ui/UnsavedForm";
 import { Btn, Facts, FileFrame, Message, PeriodNav, Plain, Tabs } from "./ui";
@@ -48,7 +50,11 @@ export function DeviceFile({ device: key, tab, row, state }: { device: string; t
   const { view, devices } = useShell();
   const { go } = usePanel();
   const device = house.devices.find((item) => item.key === key);
-  const { data, loading, reload } = useApi<DeviceHistory>(`api/history/devices/${encodeURIComponent(key)}`, 5 * 60_000);
+  // Un cycle attendu : relu chaque minute, il paraît de lui-même.
+  const [awaited, setAwaited] = useState(false);
+  const { data, loading, reload } = useApi<DeviceHistory>(`api/history/devices/${encodeURIComponent(key)}`, awaited ? 60_000 : 5 * 60_000);
+  const latest = Boolean(data?.latest);
+  if (latest !== awaited) setAwaited(latest);
   if (!device) return <Message title={t(house.ready ? "next.device_unknown" : "next.loading")} />;
   const which = sourceOf(device);
   const alone = which !== null && partsOf(house, which).length === 1; // l'ensemble, c'est elle
@@ -67,6 +73,9 @@ export function DeviceFile({ device: key, tab, row, state }: { device: string; t
   ];
   const shown = tabs.find((item) => item.key === tab)?.key ?? tabs[0].key;
   const now = which ? ownNow(device, house, view, devices, t) : null;
+  // Arrêté sans que sa fin soit établie : ni « en cours jusqu'à… », ni terminé.
+  const stopped = data?.latest?.state === "pending" && data.latest.end ? t("next.cycle_stopped", { time: time(data.latest.end, language) }) : null;
+  const when = stopped ?? (row?.state !== "none" ? row?.when : null);
   const wait = (
     <Message title={t(loading ? "next.loading" : "next.unavailable")}>{!loading && <Btn onClick={reload}>{t("next.retry")}</Btn>}</Message>
   );
@@ -85,7 +94,7 @@ export function DeviceFile({ device: key, tab, row, state }: { device: string; t
     <FileFrame
       icon={<DeviceGlyph kind={kindOf(house, key)} size={36} />}
       title={device.name}
-      state={now ? [now.value, now.state].filter(Boolean).join(", ") : row?.when && row.state !== "none" ? t("next.today_when", { when: row.when }) : state}
+      state={now ? [now.value, now.state].filter(Boolean).join(", ") : when ? t("next.today_when", { when }) : state}
       up={which && !alone ? { label: t(`next.all_${which}`), onClick: () => go({ view: "devices", device: groupKey(which), tab: null }) } : undefined}
       tabs={tabs}
       value={shown}
@@ -103,6 +112,7 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
   const { view, devices } = useShell();
   const minute = useNowMinute();
   const hours = history.today ?? [];
+  const series = useSeries();
   const sides = which ? OWN_SIDES[which] : [{ label: "next.consumption", color: COLORS.home }];
   const at = (hour: number) => hours.find((item) => item.hour === hour);
   const total = (pick: "energy_kwh" | "returned_kwh") => {
@@ -147,11 +157,11 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
       <h3>{t("next.own_hours")}</h3>
       {back && (
         <div className="nx-keys">
-          {sides.map((side) => (
-            <span key={side.label}>
+          {sides.map((side, i) => (
+            <SeriesKey key={side.label} id={SIDE_KEYS[i]} name={t(side.label)} series={series}>
               <i style={{ background: side.color }} />
               {t(side.label)}
-            </span>
+            </SeriesKey>
           ))}
         </div>
       )}
@@ -161,6 +171,7 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
           unit="kWh"
           domain={[0, 24]}
           min={0.1}
+          hidden={series.hidden}
           ticks={ticks}
           now={minute / 60}
           columns={hours.map((item) => ({
@@ -179,8 +190,8 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
             return {
               title: title(hour),
               rows: [
-                { label: t(sides[0].label), value: energy(item.energy_kwh), color: sides[0].color },
-                ...(back ? [{ label: t(sides[1].label), value: energy(item.returned_kwh), color: sides[1].color }] : []),
+                { key: "energy", label: t(sides[0].label), value: energy(item.energy_kwh), color: sides[0].color },
+                ...(back ? [{ key: "returned", label: t(sides[1].label), value: energy(item.returned_kwh), color: sides[1].color }] : []),
               ],
             };
           }}
@@ -205,6 +216,7 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
 const QUARTER = 0.25;
 
 const CYCLE_COLORS = 5;
+const SIDE_KEYS = ["energy", "returned"];
 /** Couleur d'un cycle parmi ceux de sa journée : elle suit son rang, pas le choix. */
 const cycleColor = (index: number) => `var(--nx-cycle-${(index % CYCLE_COLORS) + 1})`;
 
@@ -214,6 +226,7 @@ const cycleColor = (index: number) => `var(--nx-cycle-${(index % CYCLE_COLORS) +
 function CycleChart({ cycles: all, chosen, usual }: { cycles: CycleRecord[]; chosen: CycleRecord; usual: Usual | null }) {
   const { language, t } = useI18n();
   const several = all.length > 1;
+  const series = useSeries();
   const cycles = all.filter((item) => !item.hourly);
   const rank = (index: number) => all.indexOf(cycles[index]);
   const name = (index: number) => (several ? t("next.cycle_n", { n: rank(index) + 1 }) : t("next.this_cycle"));
@@ -236,21 +249,25 @@ function CycleChart({ cycles: all, chosen, usual }: { cycles: CycleRecord[]; cho
   const point = (index: number) => (index + 0.5) * QUARTER;
   const every = hours > 6 ? 2 : hours > 2 ? 1 : 0.5;
   const ticks = Array.from({ length: Math.floor(hours / every) + 1 }, (_, i) => ({ x: i * every, label: i === 0 ? "0" : duration(Math.round(i * every * 60), language) }));
-  const long = usual && (chosen.hourly || cycles.some((item) => Math.abs(usual.minutes - item.minutes) > 5));
+  const usually = usual !== null && !series.hidden.has("usual");
+  const long = usually && (chosen.hourly || cycles.some((item) => Math.abs(usual.minutes - item.minutes) > 5));
   return (
     <>
       <div className="nx-keys">
-        {lines.map((line) => (
-          <span key={line.key}>
-            <i style={{ background: line.color }} />
-            {several ? line.label : new Date(chosen.start).toLocaleDateString(language, zoned({ day: "numeric", month: "long" }))}
-          </span>
-        ))}
+        {lines.map((line) => {
+          const text = several ? line.label : new Date(chosen.start).toLocaleDateString(language, zoned({ day: "numeric", month: "long" }));
+          return (
+            <SeriesKey key={line.key} id={line.key} name={text} series={series} alone={lines.length === 1 && !usual}>
+              <i style={{ background: line.color }} />
+              {text}
+            </SeriesKey>
+          );
+        })}
         {usual && (
-          <span>
+          <SeriesKey id="usual" name={t("next.usual")} series={series} alone={lines.length === 0}>
             <i className="nx-key-band" />
             {t("next.usual")}
-          </span>
+          </SeriesKey>
         )}
       </div>
       <Plot
@@ -260,7 +277,8 @@ function CycleChart({ cycles: all, chosen, usual }: { cycles: CycleRecord[]; cho
         min={100}
         tight={cycles.length > 1}
         ticks={ticks}
-        band={cycleShape(cycles[0] ?? chosen, usual).band}
+        hidden={series.hidden}
+        band={usually ? cycleShape(cycles[0] ?? chosen, usual).band : undefined}
         // La courbe choisie est dessinée en dernier, par-dessus les autres.
         lines={[...lines.filter((line) => line.weight !== "strong"), ...lines.filter((line) => line.weight === "strong")]}
         marks={long ? [{ x: usual.minutes / 60, label: t("next.usual_length", { length: duration(usual.minutes, language) }) }] : []}
@@ -270,8 +288,8 @@ function CycleChart({ cycles: all, chosen, usual }: { cycles: CycleRecord[]; cho
           return {
             title: t("next.after", { length: duration(i * 15, language) }),
             rows: [
-              ...cycles.map((item, n) => ({ label: name(n), value: item.watts[i] === undefined ? "—" : `${kwh(item.watts[i], 0)} W`, color: lines[n].color })),
-              ...(usual?.high_w[i] !== undefined ? [{ label: t("next.usual"), value: `${kwh(usual.low_w[i], 0)} – ${kwh(usual.high_w[i], 0)} W` }] : []),
+              ...cycles.map((item, n) => ({ key: item.start, label: name(n), value: item.watts[i] === undefined ? "—" : `${kwh(item.watts[i], 0)} W`, color: lines[n].color })),
+              ...(usual?.high_w[i] !== undefined ? [{ key: "usual", label: t("next.usual"), value: `${kwh(usual.low_w[i], 0)} – ${kwh(usual.high_w[i], 0)} W` }] : []),
             ],
           };
         }}
@@ -300,6 +318,39 @@ function CycleFacts({ cycle, usual }: { cycle: CycleRecord; usual: Usual | null 
   );
 }
 
+/** Le tout dernier cycle, quand l'historique ne l'a pas encore : sans cette ligne, le précédent
+ * passerait pour le dernier. */
+function LatestLine({ latest }: { latest: LatestCycle | null | undefined }) {
+  const { language, t } = useI18n();
+  if (!latest) return null;
+  const date = new Date(`${latest.day}T12:00:00`).toLocaleDateString(language, { day: "numeric", month: "long" });
+  const values = [
+    latest.start && latest.end && `${time(latest.start, language)} – ${time(latest.end, language)}`,
+    latest.minutes !== null && duration(latest.minutes, language),
+    latest.energy_kwh !== null && `${kwh(latest.energy_kwh, 2)} kWh`,
+  ].filter(Boolean);
+  return (
+    <p className="nx-fine nx-cycle-state nx-latest" role="status">
+      <Glyph name={latest.state === "running" ? "run" : "info"} size={18} />
+      <span>
+        <b>{latest.state === "pending" ? t("next.cycle_waiting", { date }) : latest.start ? t("next.cycle_running_since", { date, time: time(latest.start, language) }) : t("next.cycle_running", { date })}</b>{" "}
+        {values.length > 0 && t("next.cycle_provisional", { values: values.join(", ") })}
+      </span>
+    </p>
+  );
+}
+
+/** Rien dans l'historique : le cycle attendu, s'il y en a un, se dit quand même. */
+function NoCycle({ latest }: { latest: LatestCycle | null | undefined }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <LatestLine latest={latest} />
+      <Message title={t("next.no_cycle_yet")} />
+    </>
+  );
+}
+
 /** Le cycle inhabituel à juger, ou le dernier : l'application compare, l'utilisateur décide. */
 function CheckTab({ history, onChanged }: { history: DeviceHistory; onChanged: () => void }) {
   const { language, t } = useI18n();
@@ -312,7 +363,7 @@ function CheckTab({ history, onChanged }: { history: DeviceHistory; onChanged: (
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   const [asking, setAsking] = useState<NoteKind | null>(null);
   const [text, setText] = useState("");
-  if (!cycle) return <Message title={t("next.no_cycle_yet")} />;
+  if (!cycle) return <NoCycle latest={history.latest} />;
   const judge = (kind: NoteKind, why: string) => {
     setState("busy");
     postJson(`api/history/devices/${encodeURIComponent(history.key)}/notes`, { kind, text: why, code: cycle.unusual, cycle_start: cycle.start }).then(
@@ -328,6 +379,10 @@ function CheckTab({ history, onChanged }: { history: DeviceHistory; onChanged: (
   };
   return (
     <div className="nx-check">
+      <LatestLine latest={history.latest} />
+      {history.latest && !alert && (
+        <h3>{t("next.cycle_last", { date: new Date(cycle.start).toLocaleDateString(language, zoned({ day: "numeric", month: "long" })) })}</h3>
+      )}
       {alert ? (
         <section className="nx-judge">
           <h3>
@@ -487,9 +542,10 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
   }, [start]);
   const index = Math.max(0, cycles.findIndex((item) => item.start === start));
   useFocus(history.key, cycles[index]?.start);
-  if (cycles.length === 0) return <Message title={t("next.no_cycle_yet")} />;
+  if (cycles.length === 0) return <NoCycle latest={history.latest} />;
   const cycle = cycles[index];
-  const choose = (item: CycleRecord | undefined) => item && setStart(item.start);
+  // Sur le plus récent, la page suit les nouveaux ; sur un autre, elle y reste.
+  const choose = (item: CycleRecord | undefined) => item && setStart(item === cycles[0] ? null : item.start);
   const day = homeDay(new Date(cycle.start));
   const together = cycles.filter((item) => homeDay(new Date(item.start)) === day).reverse();
   const name = (item: CycleRecord) => `${capitalized(new Date(item.start).toLocaleDateString(language, zoned({ weekday: "short", day: "numeric", month: "short" })))}, ${time(item.start, language)}`;
@@ -502,11 +558,12 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
   const lengths = t(page === 0 ? "next.cycle_lengths" : "next.cycle_lengths_older", { count: shown.length });
   return (
     <div className="nx-cycles">
+      <LatestLine latest={history.latest} />
       <PeriodNav
         label={name(cycle)}
         previous={index < cycles.length - 1 ? () => choose(cycles[index + 1]) : null}
         next={index > 0 ? () => choose(cycles[index - 1]) : null}
-        options={{ value: cycle.start, items: cycles.map((item) => ({ value: item.start, label: name(item) })), onChange: setStart }}
+        options={{ value: cycle.start, items: cycles.map((item) => ({ value: item.start, label: name(item) })), onChange: (value) => choose(cycles.find((item) => item.start === value)) }}
       />
       {/* À plusieurs cycles, le tableau le dit ligne par ligne ; sauf l'absence de courbe. */}
       {(together.length === 1 || cycle.hourly) && (
@@ -633,27 +690,30 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
   const energy = (value: number | null | undefined) => (value == null ? "—" : `${value < 10 ? kwh(value) : kwh(value, 1)}\u00a0kWh`);
   const slots = cells.map((cell, i) => ({ from: i, to: i + 1, state: cell.state }));
   const states = new Set(cells.map((cell) => cell.state));
+  const series = useSeries();
   const drawn = states.has("full") || states.has("partial");
+  const sure = counts.some((item) => item.y !== null && item.measured);
   const keys = (returned || counted || states.has("missing") || states.has("partial")) && (
     <div className="nx-keys">
       {(returned || counted) &&
-        (returned ? sides : sides.slice(0, 1)).map((side) => (
-          <span key={side.label}>
+        (returned ? sides : sides.slice(0, 1)).map((side, i) => (
+          <SeriesKey key={side.label} id={SIDE_KEYS[i]} name={t(side.label)} series={series}>
             <i style={{ background: side.color }} />
             {t(side.label)}
-          </span>
+          </SeriesKey>
         ))}
-      {counted && counts.some((item) => item.y !== null && item.measured) && (
-        <span className="nx-key-count">
-          <i />
+      {counted && sure && (
+        <SeriesKey id="cycles" name={t("next.cycles_axis")} series={series}>
+          <i data-count />
           {t("next.cycles_axis")}
-        </span>
+        </SeriesKey>
       )}
+      {/* « Au moins » est un état de la même courbe ; il ne la masque que s'il la nomme seul. */}
       {counted && counts.some((item) => item.y !== null && !item.measured) && (
-        <span className="nx-key-count" data-least>
-          <i />
-          {t(counts.some((item) => item.y !== null && item.measured) ? "next.cycles_least" : "next.cycles_least_axis")}
-        </span>
+        <SeriesKey id="cycles" name={t("next.cycles_axis")} series={series} alone={sure}>
+          <i data-count="least" />
+          {t(sure ? "next.cycles_least" : "next.cycles_least_axis")}
+        </SeriesKey>
       )}
       <GapKeys states={states} />
     </div>
@@ -682,6 +742,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
             unit="kWh"
             domain={[0, Math.max(6, cells.length)]} // peu de mois : des colonnes, pas des panneaux
             min={0.5}
+            hidden={series.hidden}
             gaps={gapsOf(slots)}
             lines={counted ? [{ key: "cycles", label: t("next.file.cycles"), color: "var(--nx-sun)", unit: "", points: counts, right: true, dots: true }] : []}
             ticks={cells.map((cell, i) => ({ x: i + 0.5, label: name(cell.start) })).filter((_, i) => i % every === 0)}
@@ -698,14 +759,14 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
               const cell = cells[Math.floor(x)];
               if (!cell) return null;
               const title = [capitalized(name(cell.start, true)), ongoing(cell.start) && t("next.period_ongoing")].filter(Boolean).join(", ");
-              const done = counted ? [{ label: t("next.file.cycles"), value: known(cell.sum, cell.start), color: "var(--nx-sun)" }] : [];
+              const done = counted ? [{ key: "cycles", label: t("next.file.cycles"), value: known(cell.sum, cell.start), color: "var(--nx-sun)" }] : [];
               if (!cell.sum || cell.state === "missing") return { title, rows: [{ label: t("next.gap_missing"), value: "" }, ...(cell.sum?.cycles != null ? done : [])] };
               const { cost, share } = costOf(cell.sum);
               return {
                 title,
                 rows: [
-                  { label: t(sides[0].label), value: energy(cell.sum.energy_kwh), color: sides[0].color },
-                  ...(returned ? [{ label: t(sides[1].label), value: energy(cell.sum.returned_kwh), color: sides[1].color }] : []),
+                  { key: "energy", label: t(sides[0].label), value: energy(cell.sum.energy_kwh), color: sides[0].color },
+                  ...(returned ? [{ key: "returned", label: t(sides[1].label), value: energy(cell.sum.returned_kwh), color: sides[1].color }] : []),
                   ...done,
                   ...(cost !== null
                     ? [{ label: t("next.tab.cost"), value: [money(cost, { digits: 2 }), share < 1 && t("next.cost_share", { percent: percent(Math.floor(share * 100)) })].filter(Boolean).join(" ") }]

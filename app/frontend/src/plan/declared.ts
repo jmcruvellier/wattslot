@@ -13,6 +13,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, deleteRequest, postJson } from "../api";
 import { REQUESTS_EVENT } from "../start/pendingLatest";
 import { RUN_EVENT } from "./planView";
+import type { DeviceStatus } from "./types";
 
 /** Le cycle confirmé : son identité, sa demande si l'écran la connaît, et son nom affiché. */
 export interface StartTarget {
@@ -23,8 +24,9 @@ export interface StartTarget {
 
 export interface StartNotice {
   id: number;
-  kind: "confirmed" | "withdrawn" | "failed" | "changed" | "undo_failed";
+  kind: "confirmed" | "withdrawn" | "failed" | "changed" | "undo_failed" | "ended" | "ended_still" | "end_failed";
   target: StartTarget;
+  watts?: number; // « Fait », mais l'appareil consomme encore
 }
 
 interface Starts {
@@ -48,10 +50,10 @@ function set(next: Partial<Starts>) {
   listeners.forEach((listener) => listener());
 }
 
-function show(kind: StartNotice["kind"], target: StartTarget) {
+function show(kind: StartNotice["kind"], target: StartTarget, watts?: number) {
   window.clearTimeout(hiding);
   count += 1;
-  set({ notice: { id: count, kind, target } });
+  set({ notice: { id: count, kind, target, watts } });
   hiding = window.setTimeout(() => set({ notice: null, said: null }), NOTICE_MS);
 }
 
@@ -123,6 +125,33 @@ export function confirmStart(target: StartTarget): Promise<void> {
 export function withdrawStart(target: StartTarget): Promise<void> {
   const uid = target.request ? `?uid=${encodeURIComponent(target.request)}` : "";
   return send(target, () => deleteRequest(`api/planning/launched/${encodeURIComponent(target.cycle)}${uid}`), "withdrawn", "undo_failed");
+}
+
+/** Cycles dits « Fait » dont l'appareil consomme encore, et sa puissance. */
+export function stillDrawing(view: { timeline: { statuses: DeviceStatus[] } } | undefined): Record<string, number> {
+  return Object.fromEntries((view?.timeline.statuses ?? []).flatMap((status) => (status.still_w != null ? [[status.device, status.still_w]] : [])));
+}
+
+export const endKey = (request: number): string => `end:${request}`;
+
+/** « Fait » : la demande est close et l'appareil a fini, sans attendre que la détection en soit
+ * sûre. Rien ne lui est envoyé, ses mesures ne changent pas. Le plan est recalculé ensuite : ce
+ * qui attendait sa fin peut avancer. */
+export async function confirmEnd(request: number, target: StartTarget): Promise<void> {
+  if (starts.busy !== null) return;
+  set({ busy: endKey(request), said: null });
+  try {
+    const found = await answered(postJson<{ status: string; still_w?: number | null } | null>(`api/requests/${request}/done`, {}));
+    if (found?.status === "cancelled") throw new Error("cancelled"); // annulée entre-temps, ailleurs
+    set({ busy: null });
+    if (found?.still_w != null) show("ended_still", target, found.still_w);
+    else show("ended", target);
+    if (target.cycle) void postJson("api/planning/run", {}).then(refresh, () => undefined); // sinon, le calcul de l'heure
+  } catch {
+    set({ busy: null });
+    show("end_failed", target);
+  }
+  refresh();
 }
 
 /** Faux pendant `SETTLE_MS` quand `what` vient de changer : le bouton qui a pris la place d'un

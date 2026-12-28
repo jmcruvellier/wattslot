@@ -24,7 +24,7 @@ export interface Line {
 /** Ce que montre la lecture au doigt. */
 export interface Reading {
   title: string;
-  rows: { label: string; value: string; color?: string }[];
+  rows: { key?: string; label: string; value: string; color?: string }[];
 }
 
 /** Taille d'un cadre, et l'agrandissement du texte qui s'y écrit (1 jusqu'à 15 px). */

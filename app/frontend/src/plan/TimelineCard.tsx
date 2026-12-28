@@ -35,7 +35,7 @@ import { Fragment, useCallback, useEffect, useState, type MouseEvent } from "rea
 
 import { useI18n } from "../i18n/I18nProvider";
 import { minuteOfDay } from "../i18n/homeTime";
-import { barMinute, duration as gapText, hour, kwh, slotEnd, wholeHour } from "./format";
+import { barMinute, duration as gapText, hour, kwh, power, slotEnd, wholeHour } from "./format";
 import { freeSpan } from "./timelineSpan";
 import { rowLabel } from "./batteryLabel";
 import { cycleNames } from "./cycleNames";
@@ -219,9 +219,11 @@ export default function TimelineCard({
     const status =
       own.find((one) => one.running) ?? [...own].reverse().find((one) => one.actual_start_min !== null) ?? own[0];
     if (row.kind === "cycle" && status) {
+      if (status.still_w != null) return t("starts.still", { power: power(status.still_w) });
       if (status.running) return t("plan.timeline.state.running");
       if (status.actual_start_min !== null)
         return t("plan.timeline.state.started", { time: hour(status.actual_start_min / 60, lang) });
+      if (status.ended_min != null) return t("starts.ended_unseen", { time: hour(status.ended_min / 60, lang) });
       if (declared.includes(status.device)) return t("requests.state_declared");
       return status.status === "no_cycle"
         ? t("plan.timeline.state.no_cycle")

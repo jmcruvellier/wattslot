@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
 import { forgetStarts } from "../plan/declared";
+import StartNotice from "../plan/StartNotice";
 import RequestsSection, { type UserRequest } from "./RequestsSection";
 import { REQUESTS_EVENT } from "./pendingLatest";
 
@@ -87,6 +88,53 @@ describe("RequestsSection", () => {
 
     expect(await screen.findByText("prévu dimanche 18 octobre · terminé avant 12h")).toBeInTheDocument();
     expect(screen.getByText("Lave-linge")).toBeInTheDocument();
+  });
+
+  function answersDone(done: () => Promise<Response>): string[] {
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url === "api/requests/devices") return Response.json(DEVICES);
+      if (url === "api/requests") return Response.json([{ ...OPEN, cycle: "Lave-vaisselle" }]);
+      return url.endsWith("/done") ? done() : Response.json({});
+    });
+    render(
+      <I18nProvider>
+        <RequestsSection />
+        <StartNotice />
+      </I18nProvider>,
+    );
+    return calls;
+  }
+
+  it("« Fait » : un double clic n'envoie qu'une fin, dite, puis le plan est recalculé", async () => {
+    const calls = answersDone(() => new Promise((resolve) => setTimeout(() => resolve(Response.json({ ...OPEN, status: "done", still_w: null })), 30)));
+    const button = await screen.findByRole("button", { name: "Fait" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(await screen.findByRole("button", { name: "Confirmation…" })).toBeDisabled();
+    await waitFor(() => expect(document.querySelector(".start-notice")).toHaveTextContent("Terminé : Lave-vaisselle"));
+    expect(calls.filter((call) => call.startsWith("POST"))).toEqual(["POST api/requests/1/done", "POST api/planning/run"]);
+    expect(within(document.querySelector(".start-notice") as HTMLElement).queryByRole("button", { name: "Annuler" })).toBeNull();
+  });
+
+  it("« Fait » alors que l'appareil consomme encore : la demande est faite, et l'écart est dit", async () => {
+    answersDone(async () => Response.json({ ...OPEN, status: "done", still_w: 412 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Fait" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("consomme encore 412 W");
+    expect(alert).toHaveTextContent("il reste affiché en marche");
+  });
+
+  it.each([
+    ["refusé par le serveur", async () => new Response(null, { status: 500 })],
+    ["d'une demande annulée ailleurs", async () => Response.json({ ...OPEN, status: "cancelled" })],
+  ])("« Fait » %s ne dit pas l'appareil terminé", async (_, answer) => {
+    const calls = answersDone(answer);
+    fireEvent.click(await screen.findByRole("button", { name: "Fait" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("« Fait » n'a pas pu être enregistré");
+    expect(calls).not.toContain("POST api/planning/run");
   });
 
   it("marque une demande faite ou l'annule", async () => {

@@ -152,6 +152,10 @@ export interface DeviceStatus {
   running: boolean;
   energy_gap_percent: number | null;
   shift_min: number | null;
+  // « Fait » : fin confirmée par l'utilisateur (minutes depuis minuit), et la puissance que
+  // l'appareil consomme encore malgré elle — il est alors toujours en marche.
+  ended_min?: number | null;
+  still_w?: number | null;
 }
 
 export interface Unplanned {

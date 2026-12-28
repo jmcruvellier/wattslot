@@ -650,6 +650,13 @@
     "edit_title": "Edit the request"
   },
   "starts": {
+    "ended": "Finished: {device}",
+    "ended_still": "Request done: {device}. But the appliance is still drawing {power}: it stays shown as running.",
+    "end_failed": "“Done” could not be saved: {device}. Try again.",
+    "ended_unseen": "done at {time}, cycle not measured",
+    "still": "still drawing {power}",
+    "still_said": "marked done at {time}, still drawing {power}",
+    "before_still": "{device}: still drawing {power}",
     "confirmed": "Start confirmed: {device}",
     "withdrawn": "Confirmation undone: {device} is to start again",
     "failed": "The start could not be confirmed: {device}. Check what is shown, then try again.",
@@ -872,7 +879,7 @@
       "charts_title": "Charts",
       "language_help": "The interface language, on this device",
       "design": "Interface",
-      "design_help": "Kept on this device. Your settings and data do not change. The previous interface will be removed in a future version.",
+      "design_help": "Kept on this device. Your settings and data do not change. The previous interface stays available in every 1.1.x version.",
       "designs": {
         "next": "New interface (recommended)",
         "classic": "Previous interface"
@@ -2295,6 +2302,8 @@
     "three_phase": "three-phase"
   },
   "next": {
+    "series_hide": "Hide: {name}",
+    "series_show": "Show: {name}",
     "nav": {
       "planning": "Schedule",
       "report": "Report",
@@ -2581,6 +2590,12 @@
     "cycle_usual": "Nothing unusual about this cycle.",
     "cycle": "Cycle",
     "cycle_n": "Cycle {n}",
+    "cycle_waiting": "Cycle of {date} — Analysis waiting to be finalised.",
+    "cycle_running": "Cycle of {date} running.",
+    "cycle_running_since": "Cycle of {date} running since {time}.",
+    "cycle_provisional": "Provisional: {values}",
+    "cycle_last": "Last analysed cycle: {date}",
+    "cycle_stopped": "stopped at {time}, end to be confirmed",
     "cycle_start": "Start",
     "cycle_power": "Avg power",
     "day_cycles": "{count} cycles, {energy} in total",

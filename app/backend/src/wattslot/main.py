@@ -95,6 +95,7 @@ from wattslot.ontology import migration as ontology_migration
 from wattslot.planning import (
     cancelled,
     declared,
+    ended,
     heater_air,
     heater_learning,
     journal,
@@ -370,6 +371,8 @@ async def _day_plan(state: Any) -> published_sensors.DayPlan | None:
     def status(item: Any) -> Literal["planned", "started", "done", "missed"]:
         if item.running or item.device in declared:
             return "started"
+        if item.ended_min is not None:
+            return "done"
         if item.status in ("on_time", "shifted"):
             return "done"
         return "missed" if item.status == "no_cycle" else "planned"
@@ -1834,9 +1837,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def close_request(
         request: Request, request_id: int, status: user_requests.Status
     ) -> user_requests.UserRequest:
-        found = user_requests.close(
-            request.app.state.database, request_id, status, datetime.now(UTC)
-        )
+        now = datetime.now(UTC)
+        before = user_requests.get(request.app.state.database, request_id)
+        found = user_requests.close(request.app.state.database, request_id, status, now)
         # Sa déclaration « C'est lancé » et l'annulation de sa planification ne valent pas pour
         # la demande suivante de l'appareil. Faite, l'instant déclaré reste : il sépare ses
         # cycles enchaînés dans les mesures.
@@ -1847,10 +1850,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cancelled.forget_request(request.app.state.database, uid)
         if found is None:
             raise HTTPException(status_code=404, detail="Demande inconnue")
-        return found
+        if status is not user_requests.Status.DONE or before is None:
+            return found
+        # « Fait » : l'appareil a fini, sans attendre la fin de la pause. Répété, le premier
+        # instant reste ; une demande déjà annulée n'en a pas.
+        home = home_model.load(request.app.state.graph)
+        name = next((d.name for d in home.devices if d.key == found.device), None)
+        if name is None or found.status is not user_requests.Status.DONE:
+            return found
+        if before.status is user_requests.Status.OPEN:
+            today = now.astimezone(request.app.state.raw.zone).date()
+            end = ended.End(request=uid, device=name, at=now)
+            ended.record(request.app.state.database, today, end)
+        still = ended.drawing_of(request.app.state, now)(name)
+        return found.model_copy(update={"still_w": still})
 
     @app.post("/api/requests/{request_id}/done")
     def request_done(request: Request, request_id: int) -> user_requests.UserRequest:
+        """« Fait » : clôt la demande et confirme la fin du cycle ; ``still_w`` si l'appareil
+        consomme encore. Aucune commande ne lui est envoyée."""
         return close_request(request, request_id, user_requests.Status.DONE)
 
     @app.delete("/api/requests/{request_id}")

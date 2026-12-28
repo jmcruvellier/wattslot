@@ -9,7 +9,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import type { Language } from "../i18n/translate";
 import { sunWindow } from "./agendaEntries";
 import { cycleLabels } from "./cycleLabel";
-import { clock, duration, hour, kwh, percent, time } from "./format";
+import { clock, duration, hour, kwh, percent, power, time } from "./format";
 import { useState, type ReactNode } from "react";
 
 import { actions, useOptionTexts } from "./fullCharge";
@@ -255,7 +255,13 @@ type Translate = ReturnType<typeof useI18n>["t"];
 function deviceLine(status: DeviceStatus, name: string, t: Translate, lang: Language): [string, string, string] {
   const gap = status.energy_gap_percent !== null ? ` (${signed(status.energy_gap_percent, "%")})` : "";
   const measured = status.actual_kwh === null ? "" : `${kwh(status.actual_kwh)} kWh${gap}`;
-  const running = status.running ? `, ${t("plan.banner.equip.running")}` : "";
+  const running =
+    status.still_w != null
+      ? `, ${t("starts.still", { power: power(status.still_w) })}`
+      : status.running
+        ? `, ${t("plan.banner.equip.running")}`
+        : "";
+  if (status.ended_min != null && status.actual_start_min === null) return [name, t("starts.ended_unseen", { time: clock(status.ended_min, lang) }), ""];
   switch (status.status) {
     case "on_time":
       return [name, t("plan.banner.rows.started", { time: clock(status.actual_start_min ?? 0, lang) }) + running, measured];
