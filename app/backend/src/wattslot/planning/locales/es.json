@@ -331,5 +331,6 @@
   "assistant.facts.energy_unknown": "energía desconocida en este periodo (sin medida, no es cero)",
   "assistant.facts.none": "ninguna medida guardada para este periodo",
   "assistant.facts.which": "¿Qué quiere saber: los ciclos, la energía, el coste o la duración?",
+  "assistant.facts.tariff": "Precio del kWh, {day}",
   "assistant.facts.rule": "Responde en una o dos frases, solo a esta pregunta, con estos valores tal cual, sin recalcular, convertir ni añadir nada. No llames medido a lo previsto, ni cero a lo desconocido."
 }

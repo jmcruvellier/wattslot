@@ -331,5 +331,6 @@
   "assistant.facts.energy_unknown": "energie onbekend voor deze periode (geen meting, dit is niet nul)",
   "assistant.facts.none": "geen meting bewaard voor deze periode",
   "assistant.facts.which": "Wat wilt u weten: de cycli, de energie, de kosten of de duur?",
+  "assistant.facts.tariff": "Prijs per kWh, {day}",
   "assistant.facts.rule": "Antwoord in één of twee zinnen, alleen op deze vraag, met precies deze waarden, zonder iets te herberekenen, om te rekenen of toe te voegen. Noem geplande waarden niet gemeten en onbekende waarden niet nul."
 }

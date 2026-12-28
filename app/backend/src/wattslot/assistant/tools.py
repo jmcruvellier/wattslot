@@ -1543,7 +1543,11 @@ def _price_ranges(
 async def get_tariff(state: Any, day: Literal["today", "tomorrow"] = "today") -> dict[str, Any]:
     """Prix du kWh par plage horaire, heures creuses, couleur du jour (Tempo) ; prix de revente
     quand il y en a un."""
-    lang = language(state)
+    return await tariff_of_day(state, day, language(state))
+
+
+async def tariff_of_day(state: Any, day: Literal["today", "tomorrow"], lang: str) -> dict[str, Any]:
+    """Le résultat de ``get_tariff``, dans la langue demandée (celle du volet Assistant)."""
     tariff = configuration.tariff_of(configuration.load(state.graph))
     today = today_of(state)
     wanted = today + timedelta(days=1) if day == "tomorrow" else today

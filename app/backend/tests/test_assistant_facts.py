@@ -31,7 +31,7 @@ from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
 from wattslot.languages import LANGUAGES
 from wattslot.main import create_app
 from wattslot.planning.warning_texts import catalog as date_catalog
-from wattslot.tariff import Tariff, TariffKind
+from wattslot.tariff import ColorPrices, PriceBand, Tariff, TariffKind
 
 PARIS = ZoneInfo("Europe/Paris")
 ROLES = {
@@ -741,19 +741,75 @@ BATTERY_NOW = {
 }
 
 
+OFF_PEAK = Tariff(
+    kind=TariffKind.TIME_OF_USE,
+    base_eur_kwh=0.27,
+    bands=[
+        PriceBand(start_hour=0, end_hour=6, eur_kwh=0.21),
+        PriceBand(start_hour=22, end_hour=24, eur_kwh=0.21),
+    ],
+)
+
+
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_the_contract_and_the_battery_level_are_left_to_the_tools(state: Any, lang: Any) -> None:
-    """Le coût du mois ne dit pas le prix du kWh, ni les flux le niveau de la batterie (28/12)."""
-    for text in [*CONTRACT[lang], BATTERY_NOW[lang]]:
-        assert said(CLOCK, text, DEVICES, TODAY, lang).aside, text
-        assert asyncio.run(facts(state, text, [], None, lang)) is None, text
+def test_the_battery_level_is_left_to_the_tools(state: Any, lang: Any) -> None:
+    """Les flux du moment ne disent pas le niveau de la batterie (28/12)."""
+    text = BATTERY_NOW[lang]
+    assert said(CLOCK, text, DEVICES, TODAY, lang).aside
+    assert asyncio.run(facts(state, text, [], None, lang)) is None
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_the_price_of_a_kwh_needs_no_model(
+    state: Any, lang: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Le modèle disait le coût du mois, ou inventait un prix sans appeler d'outil (28/12)."""
+    monkeypatch.setattr("wattslot.configuration.tariff_of", lambda _: OFF_PEAK)
+    for text in CONTRACT[lang]:
+        found = asyncio.run(facts(state, text, [], None, lang))
+        assert found is not None and found.answer is not None, text
+        figures = found.answer.replace(",", ".")
+        assert "0.210" in figures and "0.270" in figures, text
+        assert "22:00-00:00" in figures and "06:00-22:00" in figures, text
 
 
 @pytest.mark.parametrize("agent", PROVIDERS)
-def test_the_price_of_a_kwh_reaches_the_model_without_the_cost_of_the_month(
-    agent: str, ask: Any
+def test_the_price_of_a_kwh_is_the_same_for_any_provider(agent: str, ask: Any) -> None:
+    text = ask(agent, "Quel est le prix du kWh ?", [])
+    assert "**Prix du kWh, aujourd'hui**" in text and "0,200\u00a0€/kWh" in text
+
+
+def test_a_price_follows_its_day_and_leaves_the_rest(
+    state: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert "€" not in ask(agent, "Quel est le prix du kWh ?", [])
+    monkeypatch.setattr("wattslot.configuration.tariff_of", lambda _: OFF_PEAK)
+    line = HistoryLine(role="user", content="Quel est le prix du kWh ?")
+
+    def found(text: str, *before: HistoryLine) -> Any:
+        return asyncio.run(facts(state, text, before, None, "fr"))
+
+    assert "demain" in found("Quel sera le prix du kWh demain ?").answer
+    assert "Prix du kWh, demain" in found("Et demain ?", line).answer
+    assert "heures creuses" in found("Et en heures creuses ?", line).answer.lower()
+    # Un avis : au modèle, avec les vrais prix.
+    opinion = found("Mon tarif d'électricité est-il avantageux ?")
+    assert opinion.answer is None and "0,210" in opinion.text
+    # Un prix passé n'est pas connu ici ; une cause n'est pas un prix.
+    assert found("Quel était le prix du kWh le mois dernier ?") is None
+    assert found("Pourquoi le prix du kWh change la nuit ?") is None
+
+
+def test_a_color_not_announced_is_said_by_the_model(
+    state: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tempo = Tariff(
+        kind=TariffKind.DAY_COLOR,
+        base_eur_kwh=0.2,
+        colors=[ColorPrices(color="Bleu", base_eur_kwh=0.16)],
+    )
+    monkeypatch.setattr("wattslot.configuration.tariff_of", lambda _: tempo)
+    found = asyncio.run(facts(state, "Quel sera le prix du kWh demain ?", [], None, "fr"))
+    assert found is not None and found.answer is None and "not announced" in found.text
 
 
 def test_a_cost_or_an_energy_keeps_its_figures(state: Any) -> None:

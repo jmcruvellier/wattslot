@@ -331,5 +331,6 @@
   "assistant.facts.energy_unknown": "Energie für diesen Zeitraum unbekannt (keine Messung, das ist nicht null)",
   "assistant.facts.none": "keine Messung für diesen Zeitraum gespeichert",
   "assistant.facts.which": "Was möchten Sie wissen: die Zyklen, die Energie, die Kosten oder die Dauer?",
+  "assistant.facts.tariff": "Preis pro kWh, {day}",
   "assistant.facts.rule": "Antworte in ein oder zwei Sätzen, nur auf diese Frage, mit genau diesen Werten, ohne etwas neu zu berechnen, umzurechnen oder hinzuzufügen. Nenne Geplantes nicht gemessen und Unbekanntes nicht null."
 }
