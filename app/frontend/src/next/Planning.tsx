@@ -18,7 +18,7 @@ import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { ChargeForecast, DayNotices, optionsOf, SunText, useChargeRows } from "./notices";
 import { unread, wholeNow, type Source } from "./installation";
-import { ageText, ownPower, readingNote, useNow, watts, type LiveNow } from "./instant";
+import { ageText, longText, ownPower, readingNote, useNow, watts, type LiveNow } from "./instant";
 import { cycleState, dayRows, type DayRow, type RowState } from "./model";
 import { usePanel, type Which } from "./panel";
 import { DaySummary } from "./Report";
@@ -203,7 +203,7 @@ function Moment({ view, loading: reading }: { view: DayView | undefined; loading
   });
   return (
     <>
-    <div className="nx-moment" role="group" aria-label={t("next.moment")}>
+    <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={longText(now)}>
       <img src={hasSun ? solar : plain} width={1104} height={736} alt="" />
       {items.map((item) => (
         <Plain

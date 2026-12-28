@@ -199,3 +199,14 @@ export function ageText(now: LiveNow | null, language: Language, t: T): string |
   return spans.length > 0 ? `${age} · ${t("next.instant.legend", { count: Math.max(1, Math.round(Math.max(...spans))) })}` : age;
 }
 
+/** Textes rares qui, sur ordinateur, toucheraient le toit : « always » dans toute fenêtre (relevé
+ * ancien, mesures non concordantes), « small » dans une fenêtre étroite ou basse (production
+ * négligeable, 10 kW et plus). La maison leur laisse alors leur rangée (`next.css`). */
+export function longText(now: LiveNow | null | undefined): "always" | "small" | undefined {
+  if (!now) return undefined;
+  const readings = Object.values(now.instant?.readings ?? {});
+  if (now.last_at || now.instant?.unsettled || readings.some((reading) => reading.old)) return "always";
+  const watts = [now.production_w, now.consumption_w, now.grid_w].map((value) => Math.abs(value ?? 0));
+  const faint = now.production_w != null && now.production_w <= 20 && Math.round(now.production_w) > 0;
+  return faint || Math.max(...watts) >= 9950 ? "small" : undefined;
+}
