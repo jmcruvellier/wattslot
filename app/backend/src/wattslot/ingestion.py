@@ -30,7 +30,7 @@ from pydantic import BaseModel
 from wattslot.detection import ENERGY_ROLES, POWER_ROLES, DeviceKind, Role
 from wattslot.home_assistant import ConnectionState, HomeAssistantClient, is_entity_id
 from wattslot.home_model import HomeModel, sensor_iri
-from wattslot.instant import KEPT, Directions, Rate, Recent, rates_of
+from wattslot.instant import KEPT, Directions, Rate, Recent, rate_entities, rates_of
 from wattslot.storage.raw import RawStores, Reading
 
 logger = logging.getLogger(__name__)
@@ -297,6 +297,7 @@ class Ingestor:
         self.model = HomeModel()
         self.recent = Recent()
         self.rates: dict[str, tuple[Rate, ...]] = {}
+        self._rate_units: dict[str, str] = {}  # reçues par l'abonnement aux puissances
         self._absent: set[str] = set()  # sans valeur dans HA en ce moment
         self._weather_entity: str | None = None
         self.weather_now: WeatherReading | None = None
@@ -447,9 +448,12 @@ class Ingestor:
     async def _follow_rates(self) -> None:
         """Puissances du réseau et des batteries dites par le tableau Énergie : poussées par HA
         comme les autres, sans être conservées. Sans elles, leurs compteurs suffisent."""
-        self.rates = rates_of(self._client.snapshot, self.model)
-        wanted = sorted({rate.entity_id for own in self.rates.values() for rate in own})
-        wanted = [e for e in wanted if e not in self._targets and is_entity_id(e)]
+        self.rates = rates_of(self._client.snapshot, self.model, self._rate_units)
+        wanted = [
+            e
+            for e in rate_entities(self._client.snapshot)
+            if e not in self._targets and is_entity_id(e)
+        ]
         try:
             if wanted:
                 await self._client.subscribe(
@@ -464,6 +468,12 @@ class Ingestor:
         changes = [*(event.get("a") or {}).items()]
         changes += [(e, diff.get("+") or {}) for e, diff in (event.get("c") or {}).items()]
         for entity_id, state in changes:
+            unit = (state.get("a") or {}).get("unit_of_measurement")
+            if unit and self._rate_units.get(entity_id) != unit:
+                # Capteur arrivé après la connexion (redémarrage de Home Assistant) : sans son
+                # unité, il était laissé de côté et le compteur seul donnait la puissance.
+                self._rate_units[entity_id] = unit
+                self.rates = rates_of(self._client.snapshot, self.model, self._rate_units)
             time = _timestamp(state)
             if "s" in state and time is not None:
                 self.recent.note(entity_id, normalize(Role.POWER_CONSUMED, state["s"], "W"), time)

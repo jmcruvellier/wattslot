@@ -578,3 +578,84 @@ def test_two_screens_at_startup_both_wait_for_the_earlier_readings() -> None:
     asyncio.run(both())
     assert done == ["sensor.bought"]  # reprise une seule fois
     assert seen == [1, 1]  # et finie avant chacune des deux réponses
+
+
+@pytest.mark.parametrize("known", [False, True])
+def test_a_power_sensor_that_comes_after_the_connection_is_used(
+    tmp_path: Path, known: bool
+) -> None:
+    """Home Assistant redémarre : la batterie n'a pas d'état, ou un état sans unité, quand la
+    connexion revient. Sa puissance restait alors tirée du compteur jusqu'à la suivante."""
+    subscriptions = Subscriptions()
+    now = datetime.now(UTC).timestamp()
+    responses = default_responses()
+    states = [s for s in _states(now) if s["entity_id"] != "sensor.grid_power"]
+    if known:
+        states.append({"entity_id": "sensor.grid_power", "state": "unavailable", "attributes": {}})
+    responses["get_states"] = states
+    responses["energy/get_prefs"] = {
+        "energy_sources": [{"type": "grid", "stat_rate": "sensor.grid_power"}],
+        "device_consumption": [],
+    }
+    home = HomeModel(devices=[SUN, GRID])
+
+    async def scenario() -> int | None:
+        async with running_client(fake_home_assistant(responses, subscriptions)) as client:
+            ingestor = Ingestor(client, RawStores(tmp_path))
+            await ingestor.start(home)
+            assert ingestor.rates == {}
+            arrived = {"s": "0.4", "a": {"unit_of_measurement": "kW"}, "lc": now + 1}
+            event = {"c": {"sensor.grid_power": {"+": arrived}}}
+            await subscriptions.push(event if known else {"a": {"sensor.grid_power": arrived}})
+            async with asyncio.timeout(5):
+                while not ingestor.rates or ingestor.recent.last("sensor.grid_power") is None:
+                    await asyncio.sleep(0.01)
+            moment = datetime.now(UTC) + timedelta(seconds=2)
+            found = measure(ingestor.recent, home, ingestor.rates, moment, True)
+            await ingestor.stop()
+            return found.grid_w
+
+    assert asyncio.run(scenario()) == 400
+
+
+def test_sun_battery_and_grid_all_come_after_the_connection(tmp_path: Path) -> None:
+    """Rien n'est prêt à la connexion : les trois puissances sont quand même suivies, puis la
+    maison, qui n'a pas de capteur, se déduit d'elles sans passer par les compteurs."""
+    subscriptions = Subscriptions()
+    now = datetime.now(UTC).timestamp()
+    responses = default_responses()
+    responses["get_states"] = []
+    responses["energy/get_prefs"] = {
+        "energy_sources": [
+            {"type": "grid", "stat_rate": "sensor.grid_power"},
+            {
+                "type": "battery",
+                "stat_energy_from": "sensor.discharged",
+                "stat_rate": "sensor.battery_power",
+            },
+        ],
+        "device_consumption": [],
+    }
+
+    async def scenario() -> Instant:
+        async with running_client(fake_home_assistant(responses, subscriptions)) as client:
+            ingestor = Ingestor(client, RawStores(tmp_path))
+            await ingestor.start(HOME)
+            values = {"pv_w": "1000", "grid_power": "200", "battery_power": "300"}
+            for name, value in values.items():
+                state = {"s": value, "a": {"unit_of_measurement": "W"}, "lc": now}
+                await subscriptions.push({"a": {f"sensor.{name}": state}})
+            async with asyncio.timeout(5):
+                while any(ingestor.recent.last(f"sensor.{name}") is None for name in values):
+                    await asyncio.sleep(0.01)
+            found = measure(ingestor.recent, HOME, ingestor.rates, datetime.now(UTC), True)
+            await ingestor.stop()
+            return found
+
+    found = asyncio.run(scenario())
+
+    assert (found.production_w, found.grid_w, found.battery_w) == (1000, 200, -300)
+    assert found.consumption_w == 1500
+    assert {name: reading.minutes for name, reading in found.readings.items()} == dict.fromkeys(
+        ("sun", "battery", "grid", "home")
+    )

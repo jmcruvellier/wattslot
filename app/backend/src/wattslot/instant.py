@@ -188,9 +188,26 @@ class _Mean:
     error_w: float  # un pas de compteur sur cette durée
 
 
-def rates_of(snapshot: HomeSnapshot, home: HomeModel) -> dict[str, tuple[Rate, ...]]:
+def rate_entities(snapshot: HomeSnapshot) -> list[str]:
+    """Tous les capteurs de puissance du tableau Énergie pour le réseau et les batteries, même
+    sans état pour l'instant : au redémarrage de Home Assistant, ils arrivent après la connexion."""
+    return sorted(
+        {
+            item["stat_rate"]
+            for source in (snapshot.energy_preferences or {}).get("energy_sources") or []
+            if source.get("type") in ("grid", "battery")
+            for item in (source, *(source.get("power") or []))
+            if item.get("stat_rate")
+        }
+    )
+
+
+def rates_of(
+    snapshot: HomeSnapshot, home: HomeModel, units: Mapping[str, str] | None = None
+) -> dict[str, tuple[Rate, ...]]:
     """Capteurs de puissance du réseau et des batteries (clé d'équipement → capteurs), d'après le
-    tableau Énergie. Sens de Home Assistant : positif quand le réseau ou la batterie fournit."""
+    tableau Énergie. Sens de Home Assistant : positif quand le réseau ou la batterie fournit.
+    ``units`` : unités reçues depuis l'instantané, qui priment."""
     preferences = snapshot.energy_preferences or {}
 
     def rate(source: Mapping[str, Any], sign: int) -> list[Rate]:
@@ -198,7 +215,9 @@ def rates_of(snapshot: HomeSnapshot, home: HomeModel) -> dict[str, tuple[Rate, .
         for item in (source, *(source.get("power") or [])):
             entity_id = item.get("stat_rate")
             state = snapshot.states.get(entity_id or "") or {}
-            unit = (state.get("attributes") or {}).get("unit_of_measurement")
+            unit = (units or {}).get(entity_id or "") or (state.get("attributes") or {}).get(
+                "unit_of_measurement"
+            )
             if entity_id and unit in ("W", "kW"):
                 found.append(Rate(entity_id, sign, 1000.0 if unit == "kW" else 1.0))
         return found
