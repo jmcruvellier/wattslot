@@ -39,12 +39,12 @@ Dans **Paramètres › Applications › WattSlot › Configuration** :
 
 ### Mises à jour et sauvegardes
 
-- **Mises à jour** : Home Assistant propose **Mettre à jour** quand une nouvelle version est publiée, et fait d'abord une sauvegarde si vous laissez l'option cochée. **Réglages › État de l'application** indique aussi quand une nouvelle version existe.
+- **Mises à jour** : Home Assistant propose **Mettre à jour** quand une nouvelle version est publiée, et fait d'abord une sauvegarde si vous laissez l'option cochée. **Réglages › État** indique aussi quand une nouvelle version existe.
 - **Sauvegardes** : les sauvegardes de Home Assistant incluent WattSlot. L'application fige une copie cohérente de ses données pendant la sauvegarde, sans s'arrêter. Les relevés bruts en sont exclus (ils se reconstruisent depuis l'historique de Home Assistant après une restauration).
 
 ### Désinstaller
 
-**Paramètres › Applications › WattSlot › Désinstaller** supprime l'application **et ses données**. Faites d'abord une sauvegarde si vous pensez revenir, ou exportez votre maison (**Ma maison › Avancé › Sauvegarder ou partager**).
+**Paramètres › Applications › WattSlot › Désinstaller** supprime l'application **et ses données**. Faites d'abord une sauvegarde si vous pensez revenir, ou exportez votre maison (**Réglages › Sauvegarde**).
 
 ## En mode autonome (Docker)
 
@@ -72,7 +72,7 @@ volumes:
 
 Ouvrez ensuite `http://<hôte>:8100` :
 
-- **Réglages › Connexion à Home Assistant** (conseillé) : saisissez l'adresse de votre Home Assistant, cliquez sur **Se connecter avec Home Assistant**, confirmez sur la page de votre Home Assistant ; vous revenez connecté.
+- **Réglages › Home Assistant** (conseillé) : saisissez l'adresse de votre Home Assistant, cliquez sur **Se connecter avec Home Assistant**, confirmez sur la page de votre Home Assistant ; vous revenez connecté.
 - Ou créez un **jeton d'accès longue durée** dans Home Assistant (Profil › Sécurité) et passez-le dans `HA_TOKEN`.
 
 **Sécurité** : en mode autonome, WattSlot n'a pas de connexion propre. Gardez le port 8100 sur votre réseau local ; ne l'ouvrez jamais sur Internet. Pour le protéger des pages web ouvertes dans la maison :

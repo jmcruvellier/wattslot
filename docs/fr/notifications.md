@@ -53,12 +53,12 @@ script:
 
 **Heures de silence**, sur chaque notification : rien n'est envoyé entre deux heures (la nuit, par exemple).
 
-Une notification envoyée « à partir d'une heure » part avec le premier calcul automatique après cette heure (les calculs ont lieu chaque heure, à la minute choisie dans **Réglages › Calcul et données**). Le planning de la semaine est une prévision : au-delà de deux ou trois jours, il suit une prévision météo encore incertaine, et le plan est recalculé chaque heure. « Lancez X à 14h00 » et les rappels suivent le plan du moment.
+Une notification envoyée « à partir d'une heure » part avec le premier calcul automatique après cette heure (les calculs ont lieu chaque heure, à la minute choisie dans **Réglages › Calcul**). Le planning de la semaine est une prévision : au-delà de deux ou trois jours, il suit une prévision météo encore incertaine, et le plan est recalculé chaque heure. « Lancez X à 14h00 » et les rappels suivent le plan du moment.
 
 ## Rappels
 
-Sur **Aujourd'hui**, sous le prochain appareil à lancer, **Me le rappeler** envoie une notification au début de son créneau. Elle part sur l'appareil de **« Lancez X à 14h00 »**, ou sur l'appareil commun. Si l'appareil n'est pas lancé et qu'un calcul suivant déplace son créneau, le rappel repart à la nouvelle heure ; il prend fin quand l'appareil est lancé. Un départ déjà annoncé à son heure par « Lancez X à 14h00 » n'est pas répété.
+Dans **Planning › Maintenant**, sous le prochain appareil à lancer, **Me le rappeler** envoie une notification au début de son créneau. Elle part sur l'appareil de **« Lancez X à 14h00 »**, ou sur l'appareil commun. Si l'appareil n'est pas lancé et qu'un calcul suivant déplace son créneau, le rappel repart à la nouvelle heure ; il prend fin quand l'appareil est lancé. Un départ déjà annoncé à son heure par « Lancez X à 14h00 » n'est pas répété.
 
 ## Des demandes depuis Home Assistant
 
-Dans l'autre sens, une tâche d'une **liste de tâches** de Home Assistant (« lancer le lave-linge », avec une échéance) devient une demande : choisissez la liste dans **Réglages › Calcul et données**. L'[assistant vocal](assistant.md) peut aussi déposer des demandes.
+Dans l'autre sens, une tâche d'une **liste de tâches** de Home Assistant (« lancer le lave-linge », avec une échéance) devient une demande : choisissez la liste dans **Réglages › Calcul**. L'[assistant vocal](assistant.md) peut aussi déposer des demandes.

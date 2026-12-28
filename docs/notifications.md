@@ -53,12 +53,12 @@ script:
 
 **Quiet hours**, on each notification: nothing is sent between two hours (the night, for instance).
 
-Notifications sent "from a given hour" leave with the first automatic run after that hour (runs take place every hour, at the minute set in **Settings › Calculation and data**). This week's plan is a forecast: beyond two or three days it follows a still uncertain weather forecast, and the plan is recalculated every hour. "Start X at 14:00" and reminders follow the plan of the moment.
+Notifications sent "from a given hour" leave with the first automatic run after that hour (runs take place every hour, at the minute set in **Settings › Calculation**). This week's plan is a forecast: beyond two or three days it follows a still uncertain weather forecast, and the plan is recalculated every hour. "Start X at 14:00" and reminders follow the plan of the moment.
 
 ## Reminders
 
-On **Today**, under the next appliance to start, **Remind me** sends a notification when its slot begins. It uses the device of **“Start X at 14:00”**, or the common device. If the appliance is not started and a later run moves its slot, the reminder is sent again at the new time; it ends once the appliance is started. A start already announced at its time by “Start X at 14:00” is not repeated.
+In **Schedule › Now**, under the next appliance to start, **Remind me** sends a notification when its slot begins. It uses the device of **“Start X at 14:00”**, or the common device. If the appliance is not started and a later run moves its slot, the reminder is sent again at the new time; it ends once the appliance is started. A start already announced at its time by “Start X at 14:00” is not repeated.
 
 ## Requests from Home Assistant
 
-The other way round, a task in a Home Assistant **to-do list** ("run the washing machine", with a due date) becomes a request: choose the list in **Settings › Calculation and data**. The [voice assistant](assistant.md) can file requests too.
+The other way round, a task in a Home Assistant **to-do list** ("run the washing machine", with a due date) becomes a request: choose the list in **Settings › Calculation**. The [voice assistant](assistant.md) can file requests too.

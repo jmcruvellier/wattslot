@@ -22,9 +22,18 @@
 - **Light.** It runs as an app inside Home Assistant (an entry in the official app store is planned), or on a separate host with Docker for those who prefer.
 
 <p align="center">
-  <img src="docs/images/en/today-phone-light.png" alt="Today, on a phone" height="360">
+  <img src="docs/images/en/now-phone-light.png" alt="Now, on a phone" height="360">
   &nbsp;
-  <img src="docs/images/en/today-desktop-light.png" alt="Today, on a computer" height="360">
+  <img src="docs/images/en/now-desktop-light.png" alt="Now, on a computer" height="360">
+</p>
+
+## New in 1.1.0
+
+A completely redesigned interface, richer reports, the habits of each appliance and an assistant within reach. Your settings and your history are kept, and the previous interface stays available for a while. See [the screens](docs/screens.md) and the [changelog](ha-addon/wattslot/CHANGELOG.md).
+
+<p align="center">
+  <img src="docs/images/en/report-desktop-light.png" alt="Report of a day, on a computer" width="49%">
+  <img src="docs/images/en/devices-desktop-light.png" alt="Devices and their usual cycle, on a computer" width="49%">
 </p>
 
 ## Features
@@ -32,16 +41,17 @@
 - **Reads your home from Home Assistant**: the Energy dashboard gives the solar production, the grid, the battery and the tracked appliances; past data comes from the statistics. Nothing to type in to get started.
 - **Daily plan and seven-day horizon**: when to start each appliance, when to charge or discharge the battery, from the solar forecast and your prices (single price, off-peak hours, colour days, dynamic prices read from an entity).
 - **Your home, your rules**: appliance behaviours, time windows, recurrences, battery settings, and what to optimise (cost, self-consumption, grid draw, CO₂). Ready-made templates, backup and sharing.
-- **Made for every day**: Today, Planning, Charts, My home, Assistant, Settings. Phone first, five themes with automatic light and dark, six languages.
+- **Made for every day**: **Schedule** (now, the day, the week), **Report** (day, month, year) and **Devices**, on a phone, a tablet or a computer. Five themes with automatic light and dark, six languages.
+- **Reports you can check**: what each day, month or year cost, where the energy came from, and what each appliance used, cycle by cycle, compared with what is usual. What was not measured is said, never guessed.
 - **Requests and reminders**: ask for an appliance from the app or from Home Assistant's Assist, get notified at the right time.
 - **Data you can trust**: WattSlot checks your sensors, flags glitches and lets you correct them, so one wrong reading does not spoil the rest.
-- **Assistant (optional)**: a built-in MCP server lets Home Assistant's Assist answer questions about your plan, with the language model you already use.
+- **Assistant (optional)**: ask from any screen, with Home Assistant or Open WebUI; the figures come from WattSlot. A built-in MCP server also lets Home Assistant's Assist answer questions about your plan, with the language model you already use.
 
 ## We need you
 
 WattSlot is used every day on its author's home and in other users' homes. Your feedback decides what comes next.
 
-- **[Give feedback](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml)**: what works, what bothers you, what you did not understand. The same link is in the app, at the bottom of **Settings**.
+- **[Give feedback](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml)**: what works, what bothers you, what you did not understand. The same link is in the app, in **Settings → Help and support**.
 - **Known limits**:
   - For now, WattSlot **recommends only**: it does not start an appliance or control your battery yet. You start the appliance, or you build the automation yourself. Controlling devices directly is planned.
   - It starts from Home Assistant's **Energy dashboard**: it must be set up.
@@ -91,7 +101,7 @@ Open `http://<host>:8100` and sign in with Home Assistant from the connection pa
 ## Help and contributing
 
 - **Questions and ideas**: the [Discussions](https://github.com/jmcruvellier/wattslot/discussions), in English or French.
-- **Bugs**: [open an issue](https://github.com/jmcruvellier/wattslot/issues/new/choose) and attach the anonymised report from **Settings → App status → Prepare a report**.
+- **Bugs**: [open an issue](https://github.com/jmcruvellier/wattslot/issues/new/choose) and attach the anonymised report from **Settings → Status → Prepare a report**.
 - **Contributing** (code, translations): [CONTRIBUTING.md](CONTRIBUTING.md). **Security**: [SECURITY.md](SECURITY.md).
 
 ## Support WattSlot

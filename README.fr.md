@@ -22,9 +22,18 @@
 - **Léger.** Il tourne comme application dans Home Assistant (une publication dans la boutique officielle est prévue), ou sur un hôte séparé avec Docker pour ceux qui préfèrent.
 
 <p align="center">
-  <img src="docs/images/fr/today-phone-light.png" alt="Aujourd'hui, sur un téléphone" height="360">
+  <img src="docs/images/fr/now-phone-light.png" alt="Maintenant, sur un téléphone" height="360">
   &nbsp;
-  <img src="docs/images/fr/today-desktop-light.png" alt="Aujourd'hui, sur un ordinateur" height="360">
+  <img src="docs/images/fr/now-desktop-light.png" alt="Maintenant, sur un ordinateur" height="360">
+</p>
+
+## Nouveau dans la 1.1.0
+
+Une interface entièrement repensée, des bilans plus riches, les habitudes de chaque appareil et un assistant à portée de main. Vos réglages et votre historique sont conservés, et l'ancienne interface reste disponible quelque temps. Voir [les écrans](docs/fr/screens.md) et le [journal des versions](ha-addon/wattslot/CHANGELOG.md).
+
+<p align="center">
+  <img src="docs/images/fr/report-desktop-light.png" alt="Bilan d'une journée, sur un ordinateur" width="49%">
+  <img src="docs/images/fr/devices-desktop-light.png" alt="Les appareils et leur cycle habituel, sur un ordinateur" width="49%">
 </p>
 
 ## Fonctions
@@ -32,16 +41,17 @@
 - **Lit votre maison dans Home Assistant** : le tableau Énergie donne la production solaire, le réseau, la batterie et les appareils suivis ; l'historique vient des statistiques. Rien à saisir pour commencer.
 - **Plan du jour et horizon de sept jours** : quand lancer chaque appareil, quand charger ou décharger la batterie, d'après la prévision solaire et vos prix (prix unique, heures creuses, jours de couleur, prix dynamiques lus dans une entité).
 - **Votre maison, vos règles** : comportement des appareils, plages horaires, récurrences, réglages de la batterie, et ce qu'il faut optimiser (coût, autoconsommation, achat au réseau, CO₂). Modèles prêts à l'emploi, sauvegarde et partage.
-- **Fait pour tous les jours** : Aujourd'hui, Planning, Courbes, Ma maison, Assistant, Réglages. Pensé d'abord pour le téléphone, cinq thèmes avec clair et sombre automatiques, six langues.
+- **Fait pour tous les jours** : **Planning** (maintenant, la journée, la semaine), **Bilan** (jour, mois, année) et **Appareils**, sur téléphone, tablette ou ordinateur. Cinq thèmes avec clair et sombre automatiques, six langues.
+- **Des bilans vérifiables** : ce qu'a coûté chaque jour, mois ou année, d'où venait l'énergie, et ce qu'a consommé chaque appareil, cycle par cycle, face à ses habitudes. Ce qui n'a pas été mesuré est dit, jamais deviné.
 - **Demandes et rappels** : demandez un appareil depuis l'application ou depuis l'Assist de Home Assistant, soyez prévenu au bon moment.
 - **Des données fiables** : WattSlot vérifie vos capteurs, signale les mesures aberrantes et vous laisse les corriger, pour qu'une mauvaise mesure ne gâche pas le reste.
-- **Assistant (facultatif)** : un serveur MCP intégré permet à l'Assist de Home Assistant de répondre aux questions sur votre plan, avec le modèle de langage que vous utilisez déjà.
+- **Assistant (facultatif)** : posez vos questions depuis tous les écrans, avec Home Assistant ou Open WebUI ; les chiffres viennent de WattSlot. Un serveur MCP intégré permet aussi à l'Assist de Home Assistant de répondre aux questions sur votre plan, avec le modèle de langage que vous utilisez déjà.
 
 ## On a besoin de vous
 
 WattSlot sert tous les jours dans la maison de son auteur et chez d'autres utilisateurs. Vos retours décident de la suite.
 
-- **[Donner mon avis](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml)** : ce qui marche, ce qui gêne, ce que vous n'avez pas compris, en français ou en anglais. Le même lien est dans l'application, en bas des **Réglages**.
+- **[Donner mon avis](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml)** : ce qui marche, ce qui gêne, ce que vous n'avez pas compris, en français ou en anglais. Le même lien est dans l'application, dans **Réglages → Aide et soutien**.
 - **Limites connues** :
   - Pour l'instant, WattSlot **recommande seulement** : il ne lance pas encore d'appareil et ne pilote pas encore votre batterie. C'est vous qui lancez l'appareil, ou qui écrivez l'automatisation. Le pilotage direct des appareils est prévu.
   - Il part du **tableau Énergie** de Home Assistant : celui-ci doit être configuré.
@@ -91,7 +101,7 @@ Ouvrez `http://<hôte>:8100` et connectez-vous avec Home Assistant depuis la pag
 ## Aide et contributions
 
 - **Questions et idées** : les [Discussions](https://github.com/jmcruvellier/wattslot/discussions), en français ou en anglais.
-- **Bogues** : [ouvrez un ticket](https://github.com/jmcruvellier/wattslot/issues/new/choose) et joignez le rapport anonymisé de **Réglages → État de l'application → Préparer un rapport**.
+- **Bogues** : [ouvrez un ticket](https://github.com/jmcruvellier/wattslot/issues/new/choose) et joignez le rapport anonymisé de **Réglages → État → Préparer un rapport**.
 - **Contribuer** (code, traductions) : [CONTRIBUTING.md](CONTRIBUTING.md). **Sécurité** : [SECURITY.md](SECURITY.md).
 
 ## Soutenir WattSlot

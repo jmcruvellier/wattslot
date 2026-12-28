@@ -2,7 +2,7 @@
 
 *[English version](../your-home.md) · [Guide d'utilisation](README.md)*
 
-Tout se trouve dans **Ma maison** : les règles de chaque appareil dans l'onglet **Appareils**, votre priorité, votre contrat, votre raccordement, vos panneaux et votre batterie dans **L'essentiel**. Un modèle prêt à l'emploi règle presque tout d'un coup ; ajustez ensuite ce qui diffère chez vous.
+Les règles de chaque appareil sont sur sa fiche dans **Appareils** (onglet **Réglages**) ; votre priorité, votre contrat, votre raccordement, vos panneaux et vos batteries sont dans **Réglages**. Un modèle prêt à l'emploi règle presque tout d'un coup ; ajustez ensuite ce qui diffère chez vous.
 
 ## Ce que WattSlot fait de chaque équipement
 
@@ -24,8 +24,8 @@ Décochez **Pris en compte par le calcul** sur un équipement pour seulement le 
 
 Un cycle (lave-linge…) est placé un jour où quelque chose le demande :
 
-- **Une demande** : **Demander un appareil** (`+`), *dès que possible* ou à une date. **Date** dit le sens de cette date : *Ce jour-là* (par défaut) fait tourner le cycle ce jour-là, au meilleur moment ; *Au plus tard ce jour-là* le laisse tourner dès aujourd'hui, le meilleur jour d'ici cette date, mais pas le jour d'une demande « au plus tard » plus tôt du même appareil : des demandes étalées sur les jours suivants le restent. Avec **Terminé avant**, le cycle finit avant l'heure donnée : le jour choisi (pour une demande « au plus tard », lave-vaisselle demandé le soir, au plus tard demain et fini avant 19h : ce soir, la nuit ou demain au soleil), le jour où il tourne sinon ; si aucun créneau ne le permet, le plan place quand même le cycle et le signale. **Planning › Mes demandes** les liste.
-- **Une liste de tâches de Home Assistant** : choisissez la liste dans **Réglages › Calcul et données** ; une tâche comme « lancer le lave-linge », avec une échéance, devient une demande.
+- **Une demande** : **Demander un appareil** (`+`), *dès que possible* ou à une date. **Date** dit le sens de cette date : *Ce jour-là* (par défaut) fait tourner le cycle ce jour-là, au meilleur moment ; *Au plus tard ce jour-là* le laisse tourner dès aujourd'hui, le meilleur jour d'ici cette date, mais pas le jour d'une demande « au plus tard » plus tôt du même appareil : des demandes étalées sur les jours suivants le restent. Avec **Terminé avant**, le cycle finit avant l'heure donnée : le jour choisi (pour une demande « au plus tard », lave-vaisselle demandé le soir, au plus tard demain et fini avant 19h : ce soir, la nuit ou demain au soleil), le jour où il tourne sinon ; si aucun créneau ne le permet, le plan place quand même le cycle et le signale. **Faire tourner › Mes demandes** les liste.
+- **Une liste de tâches de Home Assistant** : choisissez la liste dans **Réglages › Calcul** ; une tâche comme « lancer le lave-linge », avec une échéance, devient une demande.
 - **Une récurrence**, dans les **Règles du cycle** de l'équipement : tous les N jours depuis le dernier cycle, certains jours de la semaine, ou une règle avancée (format iCalendar). Les tâches récurrentes de Home Assistant pour cet équipement sont alors ignorées.
 
 Autres règles du cycle :
@@ -63,7 +63,7 @@ Seulement si le tableau Énergie de Home Assistant n'a pas de prévision solaire
 
 ## Maisons en triphasé
 
-> **Expérimental.** Le triphasé a été vérifié sur des maisons simulées et commence seulement à tourner sur de vraies installations. Si quelque chose vous semble faux chez vous, [dites-le-nous](https://github.com/jmcruvellier/wattslot/issues) en joignant le rapport de **Réglages › État de l'application**.
+> **Expérimental.** Le triphasé a été vérifié sur des maisons simulées et commence seulement à tourner sur de vraies installations. Si quelque chose vous semble faux chez vous, [dites-le-nous](https://github.com/jmcruvellier/wattslot/issues) en joignant le rapport de **Réglages › État**.
 
 Les premiers pas demandent si votre maison est en **monophasé** (par défaut) ou en **triphasé** ; ensuite, cela se règle dans **L'essentiel › Mon raccordement**, et l'étape **Triphasé** de la mise en route vous mène à ce qu'il reste à régler. WattSlot lit ce que disent les noms de Home Assistant : quand un capteur ou un appareil nomme une phase (`l1`, `phase 2`, `phase a`, `channel c`…), l'appareil prend cette phase, une nouvelle maison est proposée en triphasé quand au moins deux phases différentes sont nommées, et les compteurs par phase d'un compteur triphasé sont proposés dans la fiche du réseau. Vérifiez ces propositions : un nom peut tromper. En triphasé :
 
@@ -80,7 +80,7 @@ Un appareil qui dépasse sa phase à lui seul reste placé, avec un avertissemen
 
 **Un compteur qui compte chaque phase à part.** Avec **Mon compteur additionne les trois phases** décoché, et dès que la consommation de chaque phase est mesurée, le coût est compté phase par phase : ce qu'une phase injecte ne compense plus ce qu'une autre soutire. Le plan place alors un appareil sous le surplus de sa propre phase, et le coût, l'énergie achetée et l'énergie vendue du plan sont ceux que le compteur facture. Ce qui n'est sur aucune phase (un appareil ou une installation solaire dont la phase n'est pas renseignée, une batterie qui compense le total) est réparti à parts égales entre les trois. Les courbes montrent alors, heure par heure, ce que les trois phases achètent et vendent ensemble : une heure peut avoir les deux.
 
-**Ce que vous voyez.** Quand le plan est calculé par phase (batteries qui ne compensent que leur phase, ou compteur qui compte chaque phase à part), **Planning** montre une carte **Par phase** : ce que chaque phase achète et vend au réseau sur la journée, prévu et, avec des capteurs par phase sur le raccordement au réseau, mesuré jusqu'ici. La courbe de la batterie est alors celle du plan.
+**Ce que vous voyez.** Quand le plan est calculé par phase (batteries qui ne compensent que leur phase, ou compteur qui compte chaque phase à part), le détail du réseau dans **Planning** et l'onglet **Prévu** de **Bilan** montrent une carte **Par phase** : ce que chaque phase achète et vend au réseau sur la journée, prévu et, avec des capteurs par phase sur le raccordement au réseau, mesuré jusqu'ici. La courbe de la batterie est alors celle du plan.
 
 **Installations particulières.**
 

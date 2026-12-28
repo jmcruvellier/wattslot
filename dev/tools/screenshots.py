@@ -37,7 +37,9 @@ OUTPUT = ROOT / "docs" / "images"
 LANGUAGES = ("en", "fr")
 THEMES = {"light": "ivory", "dark": "graphite"}
 DEVICES = {"phone": (390, 844), "desktop": (1440, 900)}
-NOW_MS = 1781094600000  # 10/06/2026 14:30 à Paris (``demo_home.NOW``), horloge du navigateur
+NOW_MS = (
+    1781094600000  # 10/06/2026 14:30 à Paris (``demo_home.NOW``), horloge du navigateur
+)
 TIME_ZONE = "Europe/Paris"
 
 
@@ -50,9 +52,25 @@ class Shot:
     full_page: bool = False
     # Préférences de la capture : onglet de Courbes (``plan.tab``) ou de Ma maison (``home.tab``).
     extra: tuple[tuple[str, str], ...] = ()
+    click: str = ""  # sélecteur CSS à toucher avant la capture
 
 
 SHOTS: tuple[Shot, ...] = (
+    Shot("now-desktop-light", "/today", "desktop", "light"),
+    Shot("now-desktop-dark", "/today", "desktop", "dark"),
+    Shot("now-phone-light", "/today", "phone", "light"),
+    Shot("now-phone-dark", "/today", "phone", "dark"),
+    Shot("day-desktop-light", "/planning", "desktop", "light"),
+    Shot("day-phone-light", "/planning", "phone", "light"),
+    Shot("week-desktop-light", "/week", "desktop", "light"),
+    Shot("report-desktop-light", "/report/day/2026-06-09", "desktop", "light"),
+    Shot("report-phone-light", "/report/day/2026-06-09", "phone", "light"),
+    Shot("devices-desktop-light", "/home", "desktop", "light"),
+    Shot("preferences-desktop-light", "/settings/display", "desktop", "light"),
+)
+
+# Ancienne interface : captures de ``docs/classic-screens.md``, qui partiront avec elle.
+CLASSIC: tuple[Shot, ...] = (
     Shot("today-phone-light", "/today", "phone", "light"),
     Shot("today-phone-dark", "/today", "phone", "dark"),
     Shot("today-desktop-light", "/today", "desktop", "light"),
@@ -60,9 +78,21 @@ SHOTS: tuple[Shot, ...] = (
     Shot("planning-desktop-dark", "/planning", "desktop", "dark", full_page=True),
     Shot("planning-phone-light", "/planning", "phone", "light"),
     Shot("curves-desktop-light", "/curves", "desktop", "light", full_page=True),
-    Shot("curves-week-desktop-light", "/curves", "desktop", "light", extra=(("plan.tab", "week"),)),
+    Shot(
+        "curves-week-desktop-light",
+        "/curves",
+        "desktop",
+        "light",
+        extra=(("plan.tab", "week"),),
+    ),
     Shot("home-desktop-light", "/home", "desktop", "light"),
-    Shot("home-data-desktop-light", "/home", "desktop", "light", extra=(("home.tab", "data"),)),
+    Shot(
+        "home-data-desktop-light",
+        "/home",
+        "desktop",
+        "light",
+        extra=(("home.tab", "data"),),
+    ),
     Shot("assistant-desktop-light", "/assistant", "desktop", "light"),
     Shot("settings-desktop-light", "/settings", "desktop", "light", full_page=True),
     Shot("status-desktop-light", "/settings/status", "desktop", "light"),
@@ -85,6 +115,8 @@ def storage(language: str, shot: Shot) -> dict[str, str]:
         "wattslot.language": language,
         "wattslot.theme": THEMES[shot.theme],
         "wattslot.menu": "open",
+        "wattslot.design": "classic" if shot in CLASSIC else "next",
+        "wattslot.news": "999.0.0",  # pas de fenêtre « Quoi de neuf ? » sur les captures
     }
 
 
@@ -115,7 +147,9 @@ def tool_env() -> dict[str, str]:
     return env
 
 
-def wait_until_up(app_url: str, process: subprocess.Popen[bytes], timeout_s: float = 180) -> None:
+def wait_until_up(
+    app_url: str, process: subprocess.Popen[bytes], timeout_s: float = 180
+) -> None:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline and process.poll() is None:
         try:
@@ -124,7 +158,9 @@ def wait_until_up(app_url: str, process: subprocess.Popen[bytes], timeout_s: flo
             if health["connections"]["home_assistant"]["state"] == "connected":
                 # Connecté ne suffit pas : la carte « En ce moment » d'Aujourd'hui attend le
                 # premier relevé des puissances ; sans lui, elle se replie sur le texte du plan.
-                with urllib.request.urlopen(app_url + "/api/views/today", timeout=5) as response:
+                with urllib.request.urlopen(
+                    app_url + "/api/views/today", timeout=5
+                ) as response:
                     if (json.loads(response.read()).get("now") or {}).get("sentence"):
                         return
         except (urllib.error.URLError, OSError, KeyError, ValueError):
@@ -135,7 +171,16 @@ def wait_until_up(app_url: str, process: subprocess.Popen[bytes], timeout_s: flo
 
 @contextmanager
 def demo_server(python: str, data: Path, port: int) -> Iterator[str]:
-    command = [python, "-m", "tools.demo", "serve", "--data", str(data), "--port", str(port)]
+    command = [
+        python,
+        "-m",
+        "tools.demo",
+        "serve",
+        "--data",
+        str(data),
+        "--port",
+        str(port),
+    ]
     process = subprocess.Popen(command, cwd=DEV, env=tool_env())
     app_url = f"http://127.0.0.1:{port}"
     try:
@@ -176,7 +221,9 @@ def capture(app_url: str, language: str, shots: tuple[Shot, ...]) -> list[Path]:
             )
             context.route(
                 "**/*",
-                lambda route: route.continue_() if local_url(route.request.url) else route.abort(),
+                lambda route: (
+                    route.continue_() if local_url(route.request.url) else route.abort()
+                ),
             )
             context.add_init_script(
                 "for (const [k, v] of Object.entries("
@@ -189,6 +236,9 @@ def capture(app_url: str, language: str, shots: tuple[Shot, ...]) -> list[Path]:
             page.goto(f"{app_url}/?lang={language}#{shot.route}")
             page.wait_for_load_state("networkidle")
             page.wait_for_timeout(1500)  # graphiques chargés à la demande, animations
+            if shot.click:
+                page.locator(shot.click).first.click()
+                page.wait_for_timeout(1000)
             path = output_path(language, shot)
             path.parent.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(path), full_page=shot.full_page)
@@ -200,20 +250,44 @@ def capture(app_url: str, language: str, shots: tuple[Shot, ...]) -> list[Path]:
 
 
 def generate(python: str, language: str, data: Path) -> None:
-    command = [python, "-m", "tools.demo", "generate", "--language", language, "--data", str(data)]
-    subprocess.run(command, cwd=DEV, env=tool_env(), check=True, stdout=subprocess.DEVNULL)
+    command = [
+        python,
+        "-m",
+        "tools.demo",
+        "generate",
+        "--language",
+        language,
+        "--data",
+        str(data),
+    ]
+    subprocess.run(
+        command, cwd=DEV, env=tool_env(), check=True, stdout=subprocess.DEVNULL
+    )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--python", default=server_python(), help="python du serveur")
-    parser.add_argument("--data", type=Path, default=Path(tempfile.gettempdir()) / "wattslot-demo")
+    parser.add_argument(
+        "--data", type=Path, default=Path(tempfile.gettempdir()) / "wattslot-demo"
+    )
     parser.add_argument("--port", type=int, default=8199)
     parser.add_argument("--language", choices=LANGUAGES, action="append")
-    parser.add_argument("--only", action="append", help="nom d'une capture (plusieurs possibles)")
-    parser.add_argument("--reuse", action="store_true", help="données déjà générées gardées")
+    parser.add_argument(
+        "--only", action="append", help="nom d'une capture (plusieurs possibles)"
+    )
+    parser.add_argument(
+        "--classic", action="store_true", help="captures de l'ancienne interface"
+    )
+    parser.add_argument(
+        "--reuse", action="store_true", help="données déjà générées gardées"
+    )
     args = parser.parse_args()
-    shots = tuple(s for s in SHOTS if not args.only or s.name in args.only)
+    shots = tuple(
+        s
+        for s in (CLASSIC if args.classic else SHOTS)
+        if not args.only or s.name in args.only
+    )
     for language in args.language or LANGUAGES:
         data = args.data / language
         if not (args.reuse and (data / "demo.json").is_file()):

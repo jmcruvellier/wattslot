@@ -7,7 +7,7 @@
 ## Les quatre premiers écrans
 
 1. **Reliez l'application à Home Assistant.** Comme application de Home Assistant, il n'y a rien à faire. En mode autonome, saisissez l'adresse de votre Home Assistant et connectez-vous (voir [Installation](installation.md#en-mode-autonome-docker)).
-2. **Voici ce que nous avons trouvé chez vous.** WattSlot lit le tableau Énergie de Home Assistant et propose vos équipements : production solaire, réseau, batterie, chauffe-eau, lave-linge, sèche-linge, lave-vaisselle, pompe de piscine… Décochez ce qui ne doit pas être pris en compte. Le même écran demande votre **alimentation**, monophasé ou triphasé : le triphasé est proposé d'avance quand des noms de Home Assistant disent au moins deux phases différentes (voir [Maisons en triphasé](your-home.md#maisons-en-triphasé)). Un équipement absent du tableau Énergie (une prise connectée, une pompe à chaleur) s'ajoute plus tard dans **Ma maison › Appareils › Ajouter un appareil**.
+2. **Voici ce que nous avons trouvé chez vous.** WattSlot lit le tableau Énergie de Home Assistant et propose vos équipements : production solaire, réseau, batterie, chauffe-eau, lave-linge, sèche-linge, lave-vaisselle, pompe de piscine… Décochez ce qui ne doit pas être pris en compte. Le même écran demande votre **alimentation**, monophasé ou triphasé : le triphasé est proposé d'avance quand des noms de Home Assistant disent au moins deux phases différentes (voir [Maisons en triphasé](your-home.md#maisons-en-triphasé)). Un équipement absent du tableau Énergie (une prise connectée, une pompe à chaleur) s'ajoute plus tard dans **Réglages › Ajouter un appareil**.
 3. **Quel est votre contrat d'électricité ?** Choisissez le modèle le plus proche : tarif, batterie et appareils sont réglés d'un coup, avec des prix indicatifs à remplacer par les vôtres (voir [Tarifs](tariffs.md)).
 
    | Modèle | Pour |
@@ -22,7 +22,7 @@
 
 4. **Tout est prêt.** Cliquez sur **Calculer mon premier plan**. WattSlot recalcule ensuite chaque heure, tout seul.
 
-**Voir toutes les étapes** affiche la liste complète à tout moment ; elle reste aussi sur l'écran Aujourd'hui, repliée, tant qu'une étape facultative reste à faire.
+**Voir toutes les étapes** affiche la liste complète pendant ces premiers pas.
 
 ## La liste complète
 
@@ -31,7 +31,7 @@
 | Connexion à Home Assistant | oui | Home Assistant joignable |
 | Tableau Énergie de Home Assistant | oui | Votre compteur, et votre production solaire s'il y en a une, déclarés dans Paramètres › Tableaux de bord › Énergie |
 | Votre maison | oui | Les équipements proposés vérifiés et enregistrés |
-| Prévision solaire | oui, avec des panneaux | Une prévision dans le tableau Énergie (Forecast.Solar, Solcast, Open-Meteo…), ou vos panneaux décrits dans **Ma maison** (puissance, inclinaison, orientation) : WattSlot en calcule alors une avec Open-Meteo |
+| Prévision solaire | oui, avec des panneaux | Une prévision dans le tableau Énergie (Forecast.Solar, Solcast, Open-Meteo…), ou vos panneaux décrits dans **Réglages › Panneaux solaires** (puissance, inclinaison, orientation) : WattSlot en calcule alors une avec Open-Meteo |
 | Historique de consommation | | Rien à faire : repris de Home Assistant tout seul |
 | Premier plan | oui | Les étapes ci-dessus |
 | Modèle prêt à l'emploi | | Facultatif, règle tout d'un coup |
@@ -47,10 +47,10 @@ Pour prévoir votre consommation et apprendre combien de temps tourne chaque app
 - Elle démarre toute seule une fois votre maison enregistrée, compteur après compteur. La liste indique **Reprise de l'historique de Home Assistant en cours (N compteur(s) restant(s)) : rien à faire**.
 - Elle prend de quelques minutes à plus d'une heure sur un Raspberry Pi, selon la profondeur de votre historique et le nombre de compteurs.
 - Pendant ce temps, le plan fonctionne déjà ; les jours passés se remplissent au fil de la reprise.
-- Un capteur sans statistiques dans Home Assistant (sans `state_class`) est signalé dans **Réglages › État de l'application** : le plan part alors de ses seules mesures en direct.
+- Un capteur sans statistiques dans Home Assistant (sans `state_class`) est signalé dans **Réglages › État** : le plan part alors de ses seules mesures en direct.
 
 ## Après le premier plan
 
-- **Aujourd'hui** vous dit ce qui se passe maintenant et le prochain appareil à lancer.
-- **Planning** montre le plan heure par heure, comparé à ce qui a été mesuré.
-- Ajustez vos règles dans **Ma maison** : voir [Votre maison et ses règles](your-home.md).
+- **Planning › Maintenant** vous dit ce qui se passe maintenant et le prochain appareil à lancer.
+- **Planning › Journée** montre le plan heure par heure, comparé à ce qui a été mesuré.
+- Ajustez vos règles dans **Réglages › Règles d'un appareil** : voir [Votre maison et ses règles](your-home.md).

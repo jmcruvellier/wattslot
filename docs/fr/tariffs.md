@@ -2,7 +2,7 @@
 
 *[English version](../tariffs.md) · [Guide d'utilisation](README.md)*
 
-Le plan place vos appareils là où l'électricité est gratuite (votre surplus) ou bon marché. Réglez votre contrat dans **Ma maison › L'essentiel › Mon contrat**. Sans tarif, un prix unique de 0,25 par kWh, dans votre devise, est supposé, et le plan cherche seulement à acheter le moins possible au réseau.
+Le plan place vos appareils là où l'électricité est gratuite (votre surplus) ou bon marché. Réglez votre contrat dans **Réglages › Contrat**. Sans tarif, un prix unique de 0,25 par kWh, dans votre devise, est supposé, et le plan cherche seulement à acheter le moins possible au réseau.
 
 **Proposer d'après le tableau Énergie** lit les prix déclarés dans le tableau Énergie de Home Assistant, s'il y en a.
 
@@ -60,4 +60,4 @@ WattSlot est tout aussi utile sans panneaux : avec des heures creuses, des jours
 - Les prix des modèles sont **indicatifs** : remplacez-les par les vôtres, ils guident chaque décision.
 - Pour Tempo, le capteur de couleur vient en général de l'intégration **RTE Tempo** ; saisissez le nom des couleurs exactement comme le capteur les affiche.
 - Pour l'EJP, le jour de pointe va de 7 h à 1 h le lendemain : le modèle fait commencer le jour annoncé à 7 h et revient au prix normal de 1 h à 7 h. Si votre capteur affiche d'autres états que `on`/`off` ou `EJP`/`Non EJP`, ajoutez-les dans **aussi reconnu** (casse et accents sans importance).
-- Les prix sont au kWh, dans la devise de votre maison (**Réglages › Langue et affichage**). Pour un capteur au MWh (prix spot) ou en centimes, choisissez cette unité : WattSlot convertit.
+- Les prix sont au kWh, dans la devise de votre maison (**Réglages › Affichage**). Pour un capteur au MWh (prix spot) ou en centimes, choisissez cette unité : WattSlot convertit.

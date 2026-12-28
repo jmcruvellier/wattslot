@@ -16,12 +16,12 @@ Tout : la description de votre maison, vos réglages, vos mesures et vos plans s
 | WattSlot (le serveur) | `api.open-meteo.com` | Seulement si vous avez décrit vos panneaux et que Home Assistant ne donne pas de prévision | Votre position arrondie à environ 1 km (0,01°), au plus une fois par heure et par champ de panneaux |
 | Votre navigateur | `api.github.com` | Quand l'application est ouverte, au plus une fois par heure | Rien sur vous : il lit la dernière version de WattSlot pour vous signaler les mises à jour |
 | Home Assistant | votre modèle de langage | Seulement si vous avez branché l'[assistant vocal](assistant.md) | Vos questions et les réponses que WattSlot donne à l'Assist ; avec un modèle local (Ollama), cela reste chez vous |
-| WattSlot (le serveur) | votre Open WebUI | Seulement si vous l'avez branché dans les réglages de l'assistant | Vos questions, la conversation en cours et, avec le nouveau design, l'écran, le jour ou l'appareil que vous regardez avec ses principaux chiffres, et les réponses des outils de WattSlot |
+| WattSlot (le serveur) | votre Open WebUI | Seulement si vous l'avez branché dans les réglages de l'assistant | Vos questions, la conversation en cours et, avec la nouvelle interface, l'écran, le jour ou l'appareil que vous regardez avec ses principaux chiffres, et les réponses des outils de WattSlot |
 
 ## Ce qui ne sort que si vous le décidez
 
-- **Exports** (**Ma maison › Sauvegarder ou partager**) : votre maison et ses réglages dans un fichier. Votre connexion à Home Assistant n'y figure jamais.
-- **Rapports** (**Réglages › État de l'application › Préparer un rapport**) : l'état de l'application, sans nom d'équipement, ni identifiant de capteur, ni position, à joindre à un signalement. Vous voyez tout ce qu'il contient avant de le télécharger.
+- **Exports** (**Réglages › Sauvegarde**) : votre maison et ses réglages dans un fichier. Votre connexion à Home Assistant n'y figure jamais.
+- **Rapports** (**Réglages › État › Préparer un rapport**) : l'état de l'application, sans nom d'équipement, ni identifiant de capteur, ni position, à joindre à un signalement. Vous voyez tout ce qu'il contient avant de le télécharger.
 
 ## Sécurité
 

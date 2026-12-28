@@ -4,11 +4,11 @@
 
 Ask Home Assistant's **Assist** about your energy — *“Why is the washing machine planned at 11 AM?”*, *“How much did the panels produce yesterday?”*, *“Will the battery be full today?”* — with the language model you already use: a local one on your network (Ollama, for instance) or an online service. WattSlot provides the answers through an **MCP server**; the plan itself is always computed without any language model.
 
-**Settings › Voice assistant** checks the connection and guides you step by step (**Connect Assist step by step**, under *Going further*). The **Assistant** screen is for chatting.
+**Settings › Assistant** checks the connection and guides you step by step (**Connect Assist step by step**, under *Going further*). The **Assistant** screen is for chatting.
 
 ## 1. Connect WattSlot in Home Assistant
 
-In Home Assistant: **Settings › Devices & services › Add integration › Model Context Protocol**, with the address shown in **Settings › Voice assistant** (**Copy the MCP server address**):
+In Home Assistant: **Settings › Devices & services › Add integration › Model Context Protocol**, with the address shown in **Settings › Assistant** (**Copy the MCP server address**):
 
 - **As a Home Assistant app**: an address on Home Assistant's internal network, that only Home Assistant can reach.
 - **Standalone**: `http://<WattSlot's address>:8100/mcp`, its address on your local network: only Home Assistant (and Open WebUI) call the MCP server, never your browser. WattSlot remembers it the first time you open the page from your local network, and shows it afterwards even from outside; **Change** corrects it.
@@ -21,7 +21,7 @@ In Home Assistant: **Settings › Devices & services › Add integration › Mod
 
 ## 3. Paste the advised prompt
 
-**Copy the prompt** in **Settings › Voice assistant** (step by step) and paste it into the conversation agent's instructions: it tells the model which tool to use for each question and not to invent anything. It exists in the six languages of the app.
+**Copy the prompt** in **Settings › Assistant** (step by step) and paste it into the conversation agent's instructions: it tells the model which tool to use for each question and not to invent anything. It exists in the six languages of the app.
 
 **Check** confirms that the MCP server answers.
 
@@ -38,7 +38,7 @@ When WattSlot is updated with new tools, copy the prompt again and replace the o
 | **Skill** (optional) | how to explain an answer | a few short lines |
 | **Knowledge** (optional) | what WattSlot is: concepts that do not change | a documentary page |
 
-1. In Open WebUI's administration, add WattSlot's MCP server as a tool server (MCP, streamable HTTP, no sign-in), with the address copied from **Settings › Voice assistant**.
+1. In Open WebUI's administration, add WattSlot's MCP server as a tool server (MCP, streamable HTTP, no sign-in), with the address copied from **Settings › Assistant**.
 2. Create a model on top of a base model that can **call tools**, paste the advised prompt as its system prompt, and attach the WattSlot tool server to it.
 3. Optionally, attach a skill and a knowledge base (below).
 
@@ -119,7 +119,7 @@ The conversation card of the **Assistant** screen suggests questions, by theme, 
 | Theme | Questions | What answers |
 |---|---|---|
 | Today | *What should I do today?* · *Which appliance should I start next?* · *Why is the washing machine planned at 11 AM?* · *What is powering the home right now?* · *How much will today cost me?* | the plan of the day, its cost and the next appliance, with its other possible start times; the readings of the moment |
-| Tomorrow and the week | *How much will the panels produce tomorrow?* · *Which day of the week will be the sunniest?* · *When are the off-peak hours tomorrow?* · *Will it rain tomorrow?* · *How cold will it be tonight?* · *What is the weather this weekend?* · *Weather for the next days?* | the forecast, the next days, the tariff (prices hour by hour, off-peak hours, color of the day); with a weather entity chosen in **Settings › Calculation and data**, its weather, lowest and highest temperatures and rain, hour by hour today and tomorrow, and the coldest hour of the following night |
+| Tomorrow and the week | *How much will the panels produce tomorrow?* · *Which day of the week will be the sunniest?* · *When are the off-peak hours tomorrow?* · *Will it rain tomorrow?* · *How cold will it be tonight?* · *What is the weather this weekend?* · *Weather for the next days?* | the forecast, the next days, the tariff (prices hour by hour, off-peak hours, color of the day); with a weather entity chosen in **Settings › Calculation**, its weather, lowest and highest temperatures and rain, hour by hour today and tomorrow, and the coldest hour of the following night |
 | Measurements | *How much did the panels produce yesterday?* · *Did the dishwasher start on time?* | the measured energy of a day, by appliance; what each appliance did compared with the plan |
 | Over a week or a month | *How much did the panels produce this month?* · *How many cycles did the washing machine run last month?* · *Which appliance used the most in October?* | the measured energy of this week, last week, this month, last month or a named month, by appliance, and the number of cycles of each appliance; hourly measurements are kept 15 months by default |
 | Requests and status | *Run the dishwasher at the best time before tomorrow evening.* · *Run the dishwasher so that it is finished before noon tomorrow.* · *What are my pending requests?* · *Is anything wrong?* | the requests (as in **My requests**), the problems of the app |
@@ -130,9 +130,9 @@ The conversation card of the **Assistant** screen suggests questions, by theme, 
 - **It does one thing on its own**: file a request (*“Run the dishwasher at the best time before tomorrow evening”*), after confirming it with you. WattSlot enforces it: the first call only returns the question to ask you, and the request is filed only when the assistant calls again to confirm, within ten minutes of that question. If the appliance already has a pending request, the question says so and the new request adds one more cycle for it.
 - **It never** starts a computation, changes a setting or controls a device. When it says an appliance started, it is a start WattSlot has seen, not one it ordered: asked whether WattSlot started the appliance, it answers that WattSlot only recommends.
 
-## The assistant panel (new design)
+## The assistant panel
 
-With the new design (**Settings › Language and display › Design**), **Assistant** opens a panel on any screen; the button is at the top, next to “Updated”. On a wide window (from 1430 px), the panel sits beside the page, which narrows to make room; on a smaller one it covers part of it. It knows which screen, day or device you are looking at; this context, sent with the main figures of that screen, is written above the question and can be removed.
+**Assistant** opens a panel on any screen; the button is at the top, next to “Updated”. On a wide window (from 1430 px), the panel sits beside the page, which narrows to make room; on a smaller one it covers part of it. It knows which screen, day or device you are looking at; this context, sent with the main figures of that screen, is written above the question and can be removed.
 
 - **It only reads.** From this panel, it files no request and changes no setting; use **Run a device** for a request. A Home Assistant agent also keeps the rights you gave it in Home Assistant.
 - **With Open WebUI**, the answer appears as it is written and can be stopped. **With a Home Assistant agent**, it arrives in one piece, and closing the wait does not stop the agent.

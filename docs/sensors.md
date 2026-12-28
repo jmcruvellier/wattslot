@@ -6,7 +6,7 @@ WattSlot can write some of its forecasts to Home Assistant sensors, so that your
 
 ## Home consumption forecast
 
-Switch on **Settings › Calculation and data › Sensors in Home Assistant › Publish the home consumption forecast**. Nothing else to install: WattSlot uses the connection it already has, as a Home Assistant app or with Docker.
+Switch on **Settings › Calculation › Sensors in Home Assistant › Publish the home consumption forecast**. Nothing else to install: WattSlot uses the connection it already has, as a Home Assistant app or with Docker.
 
 Three sensors appear in Home Assistant, in kWh:
 
@@ -16,17 +16,17 @@ Three sensors appear in Home Assistant, in kWh:
 | `sensor.wattslot_home_consumption_forecast_today` | Consumption of the whole day: measured until the last reading, expected after |
 | `sensor.wattslot_home_consumption_forecast_tomorrow` | Expected consumption of tomorrow |
 
-These are the numbers behind the consumption curve of the **Today** and **Planning** screens: the usual consumption of your home at each hour (same day of the week first), plus the appliances the plan has placed. The battery is not part of it. The whole day of today is the **Day estimated now** of the Consumption card on the Today screen: what was measured until the last reading, then the forecast of the hours left.
+These are the numbers behind the consumption curve of **Schedule**: the usual consumption of your home at each hour (same day of the week first), plus the appliances the plan has placed. The battery is not part of it. The whole day of today is what was measured until the last reading, then the forecast of the hours left.
 
 Each sensor also carries two attributes: `forecast_date` (the day the forecast is for) and `computed_at` (when the plan was last computed).
 
 ## Today's plan
 
-Switch on **Settings › Calculation and data › Sensors in Home Assistant › Publish today's plan**, apart from the consumption forecast. Two sensors appear, for a dashboard card, an automation or a phone widget that reads a single entity:
+Switch on **Settings › Calculation › Sensors in Home Assistant › Publish today's plan**, apart from the consumption forecast. Two sensors appear, for a dashboard card, an automation or a phone widget that reads a single entity:
 
 | Sensor | State | Attributes |
 |---|---|---|
-| `sensor.wattslot_next_action` | The next cycle to start, as the **Next action** card of **Today** shows it (`Washing machine`, then `Washing machine #2` for a second cycle of the day); unavailable when nothing is left to start today | `appliance`, `rank`, `start` and `end` (date and time), `reason`, `late` (the planned start has passed), `waits_for` (the appliance whose end it waits for) |
+| `sensor.wattslot_next_action` | The next cycle to start, as **Schedule › Now** shows it (`Washing machine`, then `Washing machine #2` for a second cycle of the day); unavailable when nothing is left to start today | `appliance`, `rank`, `start` and `end` (date and time), `reason`, `late` (the planned start has passed), `waits_for` (the appliance whose end it waits for) |
 | `sensor.wattslot_plan_today` | The number of cycles left to start today | `cycles`: each cycle of the day in order, with `cycle`, `appliance`, `rank`, `start`, `end` and `status` (`planned`, `started`, `done`, `missed`); `grid_import_kwh` and `cost_eur` expected for the day |
 
 Both also carry `plan_date` and `computed_at`. Their names stay the same when you rename an appliance: its name is in the attributes. The reason is written in the language of the notifications.
@@ -36,7 +36,7 @@ Both also carry `plan_date` and `computed_at`. Their names stay the same when yo
 - after each plan computation (every hour by default);
 - every quarter of an hour, because the rest of today decreases with time;
 - each time WattSlot reconnects to Home Assistant;
-- for today's plan, also right after **It's started** or **Not started yet**.
+- for today's plan, also right after **It's started** or **Undo the start**.
 
 A sensor is **unavailable** when WattSlot has no plan for that day yet: before the first computation, or just after midnight until the next one. An integration that reads it should then fall back to its own estimate.
 

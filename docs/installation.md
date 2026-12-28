@@ -39,12 +39,12 @@ In **Settings › Apps › WattSlot › Configuration**:
 
 ### Updates and backups
 
-- **Updates**: Home Assistant offers **Update** when a new version is published, and makes a backup first if you leave that option ticked. **Settings › App status** also tells you when a new version exists.
+- **Updates**: Home Assistant offers **Update** when a new version is published, and makes a backup first if you leave that option ticked. **Settings › Status** also tells you when a new version exists.
 - **Backups**: Home Assistant backups include WattSlot. The app freezes a consistent copy of its data during the backup, without stopping. Raw readings are left out (they are rebuilt from Home Assistant's history after a restore).
 
 ### Uninstalling
 
-**Settings › Apps › WattSlot › Uninstall** removes the app **and its data**. Make a backup first if you may come back, or export your home (**My home › Advanced › Back up or share**).
+**Settings › Apps › WattSlot › Uninstall** removes the app **and its data**. Make a backup first if you may come back, or export your home (**Settings › Backup**).
 
 ## Standalone (Docker)
 
@@ -72,7 +72,7 @@ volumes:
 
 Then open `http://<host>:8100`:
 
-- **Settings › Home Assistant connection** (recommended): enter your Home Assistant address, click **Log in with Home Assistant**, confirm on your Home Assistant's own page; you come back connected.
+- **Settings › Home Assistant** (recommended): enter your Home Assistant address, click **Log in with Home Assistant**, confirm on your Home Assistant's own page; you come back connected.
 - Or create a **long-lived access token** in Home Assistant (Profile › Security) and pass it in `HA_TOKEN`.
 
 **Security**: in standalone mode WattSlot has no login of its own. Keep port 8100 on your local network; never expose it to the Internet. To protect it from web pages opened in the home:
