@@ -13,9 +13,9 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
-from wattslot import currency
+from wattslot import configuration
 from wattslot.assistant.context import ScreenContext
-from wattslot.assistant.tools import WEATHER, _battery_day, _sky, clock, energy_text
+from wattslot.assistant.tools import WEATHER, _battery_day, _sky, clock, cost_text, energy_text
 from wattslot.languages import Language
 from wattslot.planning.explain import catalog
 from wattslot.planning.warning_texts import long_date
@@ -141,7 +141,8 @@ async def outlook(
     texts = catalog(lang)
     facts: list[tuple[str, str]] = []
     if view.indicators is not None:
-        cost = currency.amount(view.indicators.cost_eur, lang)
+        tariff = configuration.tariff_of(configuration.load(state.graph))
+        cost = cost_text(view.indicators.cost_eur, tariff.subscription_eur(day), lang)
         facts.append(("cost", texts["assistant.outlook.cost"].format(value=cost)))
     if weather := _weather(view, lang):
         facts.append(("weather", texts["assistant.outlook.weather"].format(value=weather)))

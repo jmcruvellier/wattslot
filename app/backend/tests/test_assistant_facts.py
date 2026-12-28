@@ -183,6 +183,19 @@ def test_a_whole_month_gives_the_figures_of_its_report(state: Any) -> None:
     assert f"énergie mesurée {shown.energy_kwh:.2f}".replace(".", ",") in text
 
 
+def test_the_cost_of_the_house_says_its_subscription(state: Any) -> None:
+    """« 0,90 kWh acheté, cela coûte 0,76 € » : le coût comprend l'abonnement (28/12/2026)."""
+    first, _ = _month(2)
+    question = f"Combien m'a coûté l'électricité en {first:%Y-%m} ?"
+    assert "abonnement" not in _facts(state, question)
+    assert "abonnement" not in asyncio.run(get_statistics(state, f"{first:%Y-%m}"))["cost"]
+    tariff = Tariff(kind=TariffKind.SINGLE, base_eur_kwh=0.2, subscription_eur_month=15.5)
+    configuration.save(state.graph, Configuration(tariff=tariff))
+    said = "(dont abonnement 15,50\u00a0€)"
+    assert said in _facts(state, question)
+    assert said in asyncio.run(get_statistics(state, f"{first:%Y-%m}"))["cost"]
+
+
 def test_a_day_gives_the_figures_of_its_report(state: Any) -> None:
     day = datetime.now(PARIS).date() - timedelta(days=1)
     house = asyncio.run(house_history.house_of(state))

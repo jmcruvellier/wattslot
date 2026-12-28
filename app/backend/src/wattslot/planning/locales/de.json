@@ -269,6 +269,7 @@
   "assistant.context.fact.charged": "Batterie geladen {value}",
   "assistant.context.fact.discharged": "Batterie entladen {value}",
   "assistant.context.fact.cost": "Kosten {value}",
+  "assistant.cost.subscription": "{cost} (davon Grundgebühr {subscription})",
   "assistant.context.fact.missing": "{value} h ohne Messung, in diesen Summen nicht enthalten",
   "assistant.context.fact.planned": "{value} h dieser Summen sind vorhergesagt, nicht gemessen",
   "assistant.context.fact.duration": "Dauer {value}",

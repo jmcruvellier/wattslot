@@ -13,8 +13,8 @@ from typing import Any, Literal
 import anyio
 from pydantic import BaseModel, Field
 
-from wattslot import currency, house_history
-from wattslot.assistant.tools import now_text
+from wattslot import house_history
+from wattslot.assistant.tools import cost_text, now_text
 from wattslot.languages import number
 from wattslot.planning.explain import catalog, duration_text
 from wattslot.planning.warning_texts import long_date
@@ -56,7 +56,7 @@ def balance_facts(
         if value is not None and (only is None or name in only)
     ]
     if (only is None or cost) and balance.cost_eur is not None:
-        value = currency.amount(balance.cost_eur, lang)
+        value = cost_text(balance.cost_eur, balance.subscription_eur, lang)
         found.append(texts["assistant.context.fact.cost"].format(value=value))
     elif cost and only is not None:
         found.append(texts["assistant.facts.cost_unknown"])

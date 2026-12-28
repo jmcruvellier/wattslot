@@ -269,6 +269,7 @@
   "assistant.context.fact.charged": "batterij geladen {value}",
   "assistant.context.fact.discharged": "batterij ontladen {value}",
   "assistant.context.fact.cost": "kosten {value}",
+  "assistant.cost.subscription": "{cost} (waarvan vastrecht {subscription})",
   "assistant.context.fact.missing": "{value} u zonder meting, niet in deze totalen",
   "assistant.context.fact.planned": "{value} u van deze totalen zijn voorspeld, niet gemeten",
   "assistant.context.fact.duration": "duur {value}",

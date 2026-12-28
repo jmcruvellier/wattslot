@@ -269,6 +269,7 @@
   "assistant.context.fact.charged": "batteria caricata {value}",
   "assistant.context.fact.discharged": "batteria scaricata {value}",
   "assistant.context.fact.cost": "costo {value}",
+  "assistant.cost.subscription": "{cost} (di cui quota fissa {subscription})",
   "assistant.context.fact.missing": "{value} h senza misura, assenti da questi totali",
   "assistant.context.fact.planned": "{value} h di questi totali sono previste, non misurate",
   "assistant.context.fact.duration": "durata {value}",

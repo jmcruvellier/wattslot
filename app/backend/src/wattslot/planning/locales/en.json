@@ -269,6 +269,7 @@
   "assistant.context.fact.charged": "battery charged {value}",
   "assistant.context.fact.discharged": "battery discharged {value}",
   "assistant.context.fact.cost": "cost {value}",
+  "assistant.cost.subscription": "{cost} (including subscription {subscription})",
   "assistant.context.fact.missing": "{value} h without measurement, left out of these totals",
   "assistant.context.fact.planned": "{value} h of these totals are a forecast",
   "assistant.context.fact.duration": "duration {value}",

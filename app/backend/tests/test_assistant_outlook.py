@@ -134,7 +134,10 @@ def _text(
         return view
 
     monkeypatch.setattr("wattslot.views.routes.day_view_of", day_view_of)
-    state = cast(Any, SimpleNamespace(raw=SimpleNamespace(zone=PARIS)))
+    contract = SimpleNamespace(subscription_eur=lambda day: 0.5)
+    monkeypatch.setattr("wattslot.configuration.load", lambda graph: None)
+    monkeypatch.setattr("wattslot.configuration.tariff_of", lambda saved: contract)
+    state = cast(Any, SimpleNamespace(raw=SimpleNamespace(zone=PARIS), graph=None))
     found = asyncio.run(outlook(state, day, lang, cyclic))
     return found.text if found else ""
 
@@ -144,7 +147,8 @@ def test_tomorrow_is_said_computed_with_its_figures(monkeypatch: pytest.MonkeyPa
     day = datetime.now(UTC).astimezone(PARIS).date() + timedelta(days=1)
     text = _text(monkeypatch, _view(day), day)
     assert "pour demain" in text and "déjà calculé" in text
-    assert "coût de la journée 1,44" in text and "journée ensoleillée" in text
+    assert "coût de la journée 1,44\u00a0€ (dont abonnement 0,50\u00a0€)" in text
+    assert "journée ensoleillée" in text
     assert "production solaire 6,04" in text and "consommation 12,00" in text
     assert "Lave-linge 10:00-12:30" in text and "Batterie 10:00" not in text
     assert "prévisions, pas des mesures" in text and "cycles encore prévus" not in text

@@ -712,6 +712,17 @@ def energy_text(kwh: float, lang: str) -> str:
     return f"{number(kwh, lang, 2)}\u00a0kWh"
 
 
+def cost_text(cost: float, subscription: float | None, lang: str) -> str:
+    """Un coût de la maison, avec la part de l'abonnement qu'il comprend. Sans elle, un modèle a
+    dit que 0,90 kWh acheté « coûte 0,76 € » (banc du 28/12/2026)."""
+    text = currency.amount(cost, lang)
+    if not subscription:
+        return text
+    return str(catalog(lang)["assistant.cost.subscription"]).format(
+        cost=text, subscription=currency.amount(subscription, lang)
+    )
+
+
 def cycles_text(tally: Tally, lang: str, sentence: bool = False) -> str:
     """Nombre de cycles terminés avec ce qu'il vaut : exact, minimum, connu en partie, inconnu.
     ``sentence`` : précédé de « cycles terminés »."""
@@ -787,7 +798,7 @@ async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, An
         "measured": _energy_texts(measured, lang),
     }
     if span.balance.cost_eur is not None:
-        result["cost"] = currency.amount(span.balance.cost_eur, lang)
+        result["cost"] = cost_text(span.balance.cost_eur, span.balance.subscription_eur, lang)
     if span.balance.hours_missing:
         result["missing"] = texts["assistant.context.fact.missing"].format(
             value=span.balance.hours_missing
