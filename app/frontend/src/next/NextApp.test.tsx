@@ -514,6 +514,91 @@ describe("nouveau design", () => {
     });
   });
 
+  describe("Cycles reconstitués et nombres de cycles", () => {
+    const usual = { cycles: 5, minutes: 150, energy_kwh: 1.04, mean_w: 407, low_w: [300, 300], high_w: [500, 500] };
+    const cycle = (start: string, minutes: number, values = {}) => ({ start, end: start, minutes, energy_kwh: 1.5, mean_w: 400, unusual: null, verdict: null, watts: [400, 300], ...values });
+    const rebuilt = (start: string) => cycle(start, 240, { watts: [], hourly: true });
+    const show = async (tab: string, values: object) => {
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(private readonly told: () => void) {}
+          observe() {
+            this.told();
+          }
+          disconnect() {}
+        },
+      );
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+      serve([WASHER], { "api/history/devices/": { key: "washer", name: "Lave-linge", kind: "WashingMachine", behavior: "CycleBehavior", usual, alert: null, days: [], months: [], notes: [], cycles: [], ...values } });
+      await open(`#/home/device/washer/${tab}`);
+    };
+    const blocks = () => [...document.querySelector(".nx-cycles")!.children].map((item) => item.getAttribute("class"));
+
+    it("même écran pour un cycle reconstitué : la plage habituelle seule, sans courbe ni jugement", async () => {
+      await show("cycles", { cycles: [cycle("2026-06-05T10:00:00+02:00", 150), rebuilt("2026-06-03T10:00:00+02:00")] });
+      const chart = await screen.findByRole("group", { name: "Puissance du cycle" });
+      const before = blocks();
+      expect(chart.querySelectorAll(".nx-line:not([d=''])").length).toBeGreaterThan(0);
+      await userEvent.click(screen.getByRole("button", { name: /précédent/i }));
+      expect(blocks()).toEqual(before);
+      const alone = screen.getByRole("group", { name: "Puissance du cycle" });
+      expect(alone.querySelector(".nx-band")).not.toBeNull();
+      expect(alone.querySelectorAll(".nx-line")).toHaveLength(0);
+      expect(alone).toHaveTextContent("2h30 d'habitude");
+      expect(document.querySelector(".nx-cycle-state")).toHaveTextContent("Cycle reconstitué — Courbe réelle indisponible. Le profil habituel est affiché à titre de référence.");
+      expect(document.querySelector(".nx-cycles > .nx-facts")).toHaveTextContent(/≈ 4h.*d'habitude 2h30.*1,50 kWh.*d'habitude 1,04 kWh/);
+      expect(document.querySelector(".nx-cycle-note")).toHaveTextContent(/Deux cycles enchaînés peuvent n'en faire qu'un/);
+      expect(screen.queryByText("Rien d'inhabituel pour ce cycle.")).toBeNull();
+      expect(document.querySelector(".nx-cycle-bars")).toHaveTextContent(/Cycle détaillé.*Cycle reconstitué/);
+    });
+
+    it("sans profil habituel, le cadre le dit", async () => {
+      await show("cycles", { usual: null, cycles: [rebuilt("2026-06-05T10:00:00+02:00"), rebuilt("2026-06-03T10:00:00+02:00")] });
+      expect(await screen.findByText("Pas encore de profil habituel : trop peu de cycles détaillés.")).toBeInTheDocument();
+      expect(document.querySelector(".nx-cycle-state")).not.toHaveTextContent(/profil habituel/);
+      expect(document.querySelector(".nx-cycles .nx-band")).toBeNull();
+    });
+
+    it("journée mêlée : le cycle reconstitué garde son rang, sans courbe", async () => {
+      await show("cycles", { cycles: [cycle("2026-06-05T18:00:00+02:00", 150), rebuilt("2026-06-05T10:00:00+02:00")] });
+      const chart = await screen.findByRole("group", { name: "Puissance du cycle" });
+      expect(chart.querySelectorAll("g[data-weight]")).toHaveLength(1);
+      expect(document.querySelector(".nx-cycles > .nx-keys")).toHaveTextContent("Cycle 2");
+      expect(document.querySelectorAll(".nx-day-cycles i[data-hollow]")).toHaveLength(1);
+    });
+
+    const month = (start: string, cycles: number | null, values = {}) => ({ start, energy_kwh: 10, returned_kwh: null, cost_eur: 1, cycles, hours: 9999, ...values });
+    const months = [month("2026-01-01", 4, { cycles_at_least: true }), month("2026-02-01", null), month("2026-03-01", 0), month("2026-04-01", 3), month("2026-05-01", 2, { cycles_since: "2026-05-10" }), month("2026-06-01", 1)];
+
+    it("Mois : énergie et cycles, établis pleins, minimums creux, inconnus laissés vides", async () => {
+      await show("months", { months, cycles: [cycle("2026-06-05T10:00:00+02:00", 150)] });
+      await userEvent.click(await screen.findByText("Par mois"));
+      const chart = await screen.findByRole("group", { name: "Énergie et cycles" });
+      const dots = [...chart.querySelectorAll("circle")];
+      expect(dots.map((item) => item.hasAttribute("data-least"))).toEqual([true, false, false, true, false]);
+      // Chaque point est au milieu de sa colonne, à la hauteur du nombre écrit dans le tableau.
+      const bars = [...chart.querySelectorAll("svg g rect")].map((item) => Number(item.getAttribute("x")) + Number(item.getAttribute("width")) / 2);
+      expect(dots.map((item) => Math.round(Number(item.getAttribute("cx"))))).toEqual([0, 2, 3, 4, 5].map((i) => Math.round(bars[i])));
+      const [y4, y0, y3] = dots.map((item) => Number(item.getAttribute("cy")));
+      expect((y0 - y3) / (y0 - y4)).toBeCloseTo(3 / 4);
+      expect(screen.getAllByRole("row").slice(-6).map((row) => row.querySelectorAll("td")[1].textContent)).toEqual(["1", expect.stringMatching(/2$/), "3", "0", "inconnus", "≥\u00a04"]);
+      chart.focus();
+      await userEvent.keyboard("{ArrowRight}");
+      expect(chart.querySelector(".nx-reading")).toHaveTextContent(/Janvier 2026.*Énergie.*Cycles ≥ 4.*Coût/);
+      await userEvent.keyboard("{ArrowRight}");
+      expect(chart.querySelector(".nx-reading")).toHaveTextContent(/Cycles inconnus/);
+    });
+
+    it("Mois : aucun nombre connu, ni courbe ni axe", async () => {
+      await show("months", { months: months.map((item) => ({ ...item, cycles: null })), cycles: [cycle("2026-06-05T10:00:00+02:00", 150)] });
+      await userEvent.click(await screen.findByText("Par mois"));
+      expect(await screen.findByRole("group", { name: "Énergie" })).toBeInTheDocument();
+      expect(document.querySelector(".nx-dot, .nx-axis-count, .nx-key-count")).toBeNull();
+    });
+  });
+
   it("Cycles : un cycle douteux est dit", async () => {
     const cycle = { start: "2026-06-01T10:00:00+02:00", end: "2026-06-01T15:00:00+02:00", minutes: 300, energy_kwh: 1, mean_w: 400, unusual: null, verdict: null, watts: [400, 400], uncertain: true };
     serve([WASHER], { "api/history/devices/": { key: "washer", name: "Lave-linge", kind: "WashingMachine", behavior: "CycleBehavior", usual: null, alert: null, days: [], months: [], notes: [], cycles: [cycle] } });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { clockHours, weatherAt, type CycleRecord, type DayWeather, type Usual } from "./data";
 import { cycleShape } from "./model";
-import { envelope, placeTip } from "./plotMath";
+import { countAxis, curve, envelope, placeTip } from "./plotMath";
 import { reportHour } from "./testData";
 
 /** Ordonnées le long d'un contour « M… C… L… C… Z » : bord haut, puis bord bas remis à l'endroit. */
@@ -70,6 +70,36 @@ describe("courbe d'un cycle", () => {
     const { points } = cycleShape(cycle, null);
     expect(points[0]).toMatchObject({ x: 0, measured: false });
     expect(points.at(-1)).toMatchObject({ x: 50 / 60, measured: false });
+  });
+});
+
+describe("nombres entiers sur l'axe de droite", () => {
+  it("plafond au-dessus du maximum, graduations entières sur les lignes de gauche", () => {
+    expect(countAxis(27, 3)).toEqual({ top: 30, levels: [0, 10, 20, 30] });
+    expect(countAxis(27, 5)).toEqual({ top: 30, levels: [0, 6, 12, 18, 24, 30] });
+    expect(countAxis(2, 5)).toEqual({ top: 2, levels: [0, 1, 2] });
+    expect(countAxis(0, 4)).toEqual({ top: 2, levels: [0, 1, 2] });
+    for (let rows = 1; rows <= 7; rows++)
+      for (let max = 0; max <= 700; max++) {
+        const { top, levels } = countAxis(max, rows);
+        expect(top).toBeGreaterThanOrEqual(max);
+        expect(levels.every(Number.isInteger)).toBe(true);
+        expect(levels.at(-1)).toBe(top);
+      }
+  });
+
+  it("trait plein seulement entre deux nombres établis, trou laissé, aucun dépassement", () => {
+    const values: [number | null, boolean][] = [[4, false], [0, false], [3, true], [3, true], [null, true], [0, true], [2, true], [0, true]];
+    const points = values.map(([y, measured], x) => ({ x, y, measured }));
+    const { solid, dashed } = curve(points, (x) => x * 10, (y) => 100 - y * 10, 100, true);
+    expect(dashed.match(/M/g)).toHaveLength(1);
+    expect(dashed.match(/C/g)).toHaveLength(2);
+    expect(solid.match(/M/g)).toHaveLength(2);
+    expect(solid.match(/C/g)).toHaveLength(3);
+    // Les poignées d'une courbe de Bézier l'enferment : aucune ordonnée sous zéro ni au-dessus du plus grand.
+    const heights = [...(solid + dashed).matchAll(/-?[\d.]+ (-?[\d.]+)/g)].map((item) => Number(item[1]));
+    expect(Math.max(...heights)).toBeLessThanOrEqual(100);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(60);
   });
 });
 

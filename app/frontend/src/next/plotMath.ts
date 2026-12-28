@@ -14,7 +14,8 @@ export interface Line {
   color: string;
   unit: string;
   points: LinePoint[];
-  right?: boolean; // axe de droite, en % (0 à 100)
+  right?: boolean; // axe de droite : en % (0 à 100), ou des nombres entiers (``dots``)
+  dots?: boolean; // nombres entiers sur leur propre axe de droite : un point par valeur, creux s'il n'est qu'un minimum
   area?: boolean;
   weight?: "strong" | "light"; // courbe choisie parmi plusieurs, ou une des autres
 }
@@ -77,8 +78,25 @@ export interface Paths {
   areas: { d: string; measured: boolean }[];
 }
 
-/** Tracés d'une courbe, coupés aux valeurs absentes : un trou reste un trou. */
-export function curve(points: LinePoint[], sx: (x: number) => number, sy: (y: number) => number, base: number): Paths {
+const COUNT_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50];
+
+/** Axe de nombres entiers posé sur les ``rows`` intervalles de l'axe de gauche : une graduation par
+ * ligne, ou une ligne sur deux, sur trois… ; le plafond le plus proche au-dessus de ``max``. */
+export function countAxis(max: number, rows: number): { top: number; levels: number[] } {
+  const most = Math.max(2, max); // un cycle par jour : une courbe au milieu, pas collée en haut
+  const found = Array.from({ length: Math.max(1, rows) }, (_, i) => i + 1)
+    .filter((count) => rows % count === 0 || count === 1)
+    .map((count) => ({ count, step: COUNT_STEPS.find((step) => step * count >= most) ?? Math.ceil(most / count / 10) * 10 }));
+  const best = found.reduce((a, b) => (b.step * b.count <= a.step * a.count ? b : a));
+  const top = best.step * best.count;
+  // Une seule graduation au-dessus de zéro : la moitié aussi, si elle est entière.
+  const step = best.count === 1 && top % 2 === 0 ? top / 2 : best.step;
+  return { top, levels: Array.from({ length: top / step + 1 }, (_, i) => i * step) };
+}
+
+/** Tracés d'une courbe, coupés aux valeurs absentes : un trou reste un trou. ``strict`` : le trait
+ * n'est plein qu'entre deux valeurs établies. */
+export function curve(points: LinePoint[], sx: (x: number) => number, sy: (y: number) => number, base: number, strict = false): Paths {
   const paths: Paths = { solid: "", dashed: "", areas: [] };
   const runs: LinePoint[][] = [[]];
   for (const point of points) {
@@ -90,9 +108,10 @@ export function curve(points: LinePoint[], sx: (x: number) => number, sy: (y: nu
     if (run.length < 2) continue;
     const at = run.map((point): [number, number] => [sx(point.x), sy(point.y ?? 0)]);
     const slope = tangents(at);
+    const kindOf = (i: number) => (run[i + 1].measured && (!strict || run[i].measured) ? "solid" : "dashed");
     let previous: "solid" | "dashed" | null = null;
     for (let i = 0; i < at.length - 1; i += 1) {
-      const kind = run[i + 1].measured ? "solid" : "dashed";
+      const kind = kindOf(i);
       const [x0, y0] = at[i];
       const [x1, y1] = at[i + 1];
       const third = (x1 - x0) / 3;
@@ -105,7 +124,7 @@ export function curve(points: LinePoint[], sx: (x: number) => number, sy: (y: nu
       paths[kind] += step;
       const area = paths.areas[paths.areas.length - 1];
       area.d += step;
-      const last = i === at.length - 2 || (run[i + 2].measured ? "solid" : "dashed") !== kind;
+      const last = i === at.length - 2 || kindOf(i + 1) !== kind;
       if (last) area.d += `L${x1.toFixed(1)} ${base}Z`;
       previous = kind;
     }
