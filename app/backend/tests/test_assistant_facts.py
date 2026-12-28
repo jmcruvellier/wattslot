@@ -716,3 +716,53 @@ def test_a_stopped_cycle_is_counted_neither_running_nor_done() -> None:
     first, second = said(done, running), said(done, waiting)
     assert first is not None and "fin à confirmer" not in first
     assert second is not None and second.endswith("arrêtés mais fin à confirmer 1")
+
+
+CONTRACT = {
+    "fr": [
+        "Quel est le prix du kWh ?",
+        "Quel est mon tarif d'électricité ?",
+        "Combien coûte le kWh en heures creuses ?",
+        "Quel sera le prix de l'électricité demain ?",
+    ],
+    "en": ["What is the price of a kWh?", "How much is the electricity price tomorrow?"],
+    "de": ["Wie hoch ist der Strompreis?", "Was kostet eine kWh?"],
+    "es": ["¿Cuál es el precio del kWh?", "¿Cuál es mi tarifa?"],
+    "it": ["Qual è il prezzo del kWh?", "Qual è il prezzo dell'elettricità?"],
+    "nl": ["Wat is de stroomprijs?", "Wat is de prijs per kWh?"],
+}
+BATTERY_NOW = {
+    "fr": "Où en est la batterie en ce moment ?",
+    "en": "How is the battery doing right now?",
+    "de": "Wie voll ist die Batterie jetzt?",
+    "es": "¿Cómo está la batería ahora?",
+    "it": "Com'è la batteria adesso?",
+    "nl": "Hoe vol is de batterij nu?",
+}
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_the_contract_and_the_battery_level_are_left_to_the_tools(state: Any, lang: Any) -> None:
+    """Le coût du mois ne dit pas le prix du kWh, ni les flux le niveau de la batterie (28/12)."""
+    for text in [*CONTRACT[lang], BATTERY_NOW[lang]]:
+        assert said(CLOCK, text, DEVICES, TODAY, lang).aside, text
+        assert asyncio.run(facts(state, text, [], None, lang)) is None, text
+
+
+@pytest.mark.parametrize("agent", PROVIDERS)
+def test_the_price_of_a_kwh_reaches_the_model_without_the_cost_of_the_month(
+    agent: str, ask: Any
+) -> None:
+    assert "€" not in ask(agent, "Quel est le prix du kWh ?", [])
+
+
+def test_a_cost_or_an_energy_keeps_its_figures(state: Any) -> None:
+    for text in (
+        "Combien de kWh ai-je consommé ce mois-ci ?",
+        "Combien m'a coûté l'électricité ce mois-ci ?",
+        "Quel est le coût de ce mois-ci ?",
+    ):
+        assert asyncio.run(facts(state, text, [], None, "fr")) is not None, text
+    # « Et le mois dernier ? » après le tarif ne reprend pas une énergie jamais demandée.
+    line = HistoryLine(role="user", content="Quel est le prix du kWh ?")
+    assert asked(CLOCK, "Et le mois dernier ?", [line], None, DEVICES, TODAY, "fr") is None

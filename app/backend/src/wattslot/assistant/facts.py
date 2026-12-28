@@ -66,6 +66,8 @@ class Said:
     other: bool = False  # à venir, pourquoi, à quelle heure : l'affaire des outils
     which: bool = False  # tous les appareils, à comparer
     follows: bool = False  # « Et … », « ces cycles » : suite de ce qui précède
+    # Le contrat, ou l'état de la batterie : aucun chiffre d'ici n'y répond, les outils oui.
+    aside: bool = False
 
 
 @dataclass(frozen=True)
@@ -188,15 +190,22 @@ def said(state: Any, text: str, devices: Sequence[HomeDevice], today: date, lang
     plain = _plain(text.replace("\u2019", "'"))
     words = WORDS[lang]
     iso = re.search(r"\b\d{4}-\d{2}(?:-\d{2})?\b", text)
+    now = _has(words.now, plain)
+    # Constaté le 28/12/2026 : à « Quel est le prix du kWh ? », le coût du mois était joint, et le
+    # modèle répondait que le prix n'était pas indiqué.
+    aside = _has(words.tariff, plain) or (now and _has(words.battery, plain))
     return Said(
         devices=_named(plain, devices, words),
         span=_date(iso[0], today, lang) if iso else _span(state, plain, today, lang),
-        topics=frozenset(name for name, pattern in words.topics.items() if _has(pattern, plain)),
-        now=_has(words.now, plain),
+        topics=frozenset(
+            name for name, pattern in words.topics.items() if not aside and _has(pattern, plain)
+        ),
+        now=now,
         house=_has(words.house, plain),
-        other=_has(words.other, plain),
+        other=aside or _has(words.other, plain),
         which=_has(words.which, plain),
         follows=re.match(rf"(?:{words.follows})\b", plain) is not None or _has(words.these, plain),
+        aside=aside,
     )
 
 
@@ -417,6 +426,8 @@ async def facts(
     wanted = asked(state, text, history, screen, house.home.devices, today, lang, subject)
     plain = _plain(text.replace("\u2019", "'"))
     own = said(state, text, house.home.devices, today, lang)
+    if own.aside:
+        return None
     day = day_asked(
         plain,
         screen,
