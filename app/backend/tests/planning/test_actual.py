@@ -15,6 +15,7 @@ from wattslot.home_model import HomeDevice, HomeModel, HomeSensor, sensor_iri
 from wattslot.planning.actual import (
     BATTERY_THRESHOLD_W,
     actual_day,
+    battery_segments,
     counter_hourly,
     counter_power,
     hourly_mean,
@@ -546,3 +547,47 @@ def test_a_day_of_clock_change_ends_with_its_last_level(
 
     assert (min(levels), max(levels)) == (0, 23)
     assert levels[23] == hours - 1
+
+
+# --- Batterie : charge et décharge mêlées --------------------------------------------------------
+
+
+def test_a_charge_cut_by_a_discharge_shares_its_energy() -> None:
+    """Charge de 8 h à 14 h, coupée d'une courte décharge : chaque morceau a sa propre énergie, et
+    leur somme est la hausse du compteur (le bloc entier s'écrivait sur chacun, 28/12/2026)."""
+    charged = [(at(-1), 10.0), (at(8), 10.0)]
+    charged += [(at(8 + k / 4), 10.0 + 0.1 * k) for k in range(1, 9)]  # 0,8 kWh jusqu'à 10 h
+    charged += [(at(10.5), 10.8)]
+    charged += [(at(10.5 + k / 4), 10.8 + 0.08 * k) for k in range(1, 15)]  # 1,12 jusqu'à 14 h
+    discharged = [(at(-1), 5.0), (at(10.05), 5.0), (at(10.45), 5.2), (at(14), 5.2)]
+
+    found = battery_segments(charged, discharged, MIDNIGHT, at(15), PARIS)
+
+    charges = [s for s in found if s["action"] == "charge"]
+    assert [s["energie_kwh"] for s in charges] == pytest.approx([0.8, 1.12], abs=0.002)
+    assert sum(s["energie_kwh"] for s in charges) == pytest.approx(1.92, abs=0.002)
+    assert [s["energie_kwh"] for s in found if s["action"] == "decharge"] == [0.2]
+
+
+def test_a_long_charge_with_a_discharge_inside_is_cut_around_it() -> None:
+    charged = [(at(-1), 10.0), *((at(8 + k), 10.0 + 0.5 * k) for k in range(7))]  # 8 h à 14 h
+    discharged = [(at(-1), 5.0), (at(10.2), 5.0), (at(10.6), 5.2), (at(14), 5.2)]
+
+    found = battery_segments(charged, discharged, MIDNIGHT, at(15), PARIS)
+
+    charges = [s for s in found if s["action"] == "charge"]
+    assert len(charges) == 2
+    assert charges[0]["fin_iso"] == at(10.2).isoformat()
+    assert charges[1]["debut_iso"] == at(10.6).isoformat()
+    assert charges[0]["energie_kwh"] < charges[1]["energie_kwh"]
+    assert sum(s["energie_kwh"] for s in charges) == pytest.approx(3.0, abs=0.002)
+
+
+def test_the_first_step_of_a_charge_is_not_lost() -> None:
+    """Hausse relevée des heures après le relevé précédent : sous le seuil de repos une fois
+    étalée, elle appartient pourtant à la charge qui commence."""
+    charged = [(at(-1), 10.0), (at(9), 10.04), (at(10), 10.54), (at(11), 10.54)]
+
+    found = battery_segments(charged, [], MIDNIGHT, at(12), PARIS)
+
+    assert [s["energie_kwh"] for s in found] == pytest.approx([0.54], abs=0.005)
