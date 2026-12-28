@@ -635,3 +635,25 @@ def test_the_weather_follows_each_change_without_a_computation(tmp_path: Path) -
     asyncio.run(ingestor.follow_weather(None))
     assert now() is None
     assert asked == [("météo", ["weather.home"]), ("météo", [])]
+
+
+def test_the_home_time_zone_is_known_before_home_assistant_answers(tmp_path: Path) -> None:
+    """Après un redémarrage, un écran ouvert avant la connexion découpait ses journées en UTC."""
+    database = open_database(tmp_path)
+
+    async def scenario() -> None:
+        async with running_client(fake_home_assistant(default_responses())) as client:
+            first = Ingestor(client, RawStores(tmp_path), database)
+            await first.start(HomeModel(devices=[]))
+            await first.stop()
+            stores = RawStores(tmp_path)
+            assert str(stores.zone) == "UTC"
+            Ingestor(client, stores, database)  # pas encore démarré : HA n'a rien dit
+            assert str(stores.zone) == "Europe/Paris"
+            with database:
+                database.execute("UPDATE app_settings SET value = 'Inconnu/Ailleurs'")
+            stores = RawStores(tmp_path)
+            Ingestor(client, stores, database)
+            assert str(stores.zone) == "UTC"
+
+    asyncio.run(scenario())

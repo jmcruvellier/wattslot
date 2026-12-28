@@ -15,6 +15,7 @@
 """
 
 import asyncio
+import contextlib
 import logging
 import math
 import sqlite3
@@ -34,6 +35,8 @@ from wattslot.instant import KEPT, Directions, Rate, Recent, rate_entities, rate
 from wattslot.storage.raw import RawStores, Reading
 
 logger = logging.getLogger(__name__)
+
+TIME_ZONE_KEY = "home.time_zone"  # dernier fuseau donné par HA (``app_settings``)
 
 SUBSCRIPTION = "ingestion"
 RATES = "puissances"  # capteurs du tableau Énergie lus pour l'instant présent, jamais écrits
@@ -302,6 +305,30 @@ class Ingestor:
         self._weather_entity: str | None = None
         self.weather_now: WeatherReading | None = None
         self.directions = Directions(database)
+        self._restore_time_zone()
+
+    def _restore_time_zone(self) -> None:
+        """Fuseau de la dernière connexion. Sans lui, un bilan ouvert avant la réponse de HA était
+        découpé en UTC : relu en entier, et gardé à la place des mois déjà établis
+        (28/12/2026)."""
+        if self._database is None:
+            return
+        row = self._database.execute(
+            "SELECT value FROM app_settings WHERE key = ?", (TIME_ZONE_KEY,)
+        ).fetchone()
+        if row is not None:
+            with contextlib.suppress(ZoneInfoNotFoundError, ValueError):
+                self._stores.set_time_zone(str(row[0]))
+
+    def _set_time_zone(self, time_zone: str) -> None:
+        self._stores.set_time_zone(time_zone)
+        if self._database is not None:
+            with self._database:
+                self._database.execute(
+                    "INSERT INTO app_settings VALUES (?, ?) ON CONFLICT(key) "
+                    "DO UPDATE SET value = excluded.value WHERE value <> excluded.value",
+                    (TIME_ZONE_KEY, time_zone),
+                )
 
     async def start(self, model: HomeModel) -> None:
         self._client.on_connected(self._on_connected)
@@ -318,7 +345,7 @@ class Ingestor:
         time_zone = self._client.snapshot.config.get("time_zone")
         if time_zone:
             try:
-                self._stores.set_time_zone(time_zone)
+                self._set_time_zone(time_zone)
             except (ZoneInfoNotFoundError, ValueError) as exc:  # fuseau inconnu : pas de blocage
                 logger.warning("Fuseau de Home Assistant ignoré (%s) : %s", time_zone, exc)
         if self._database is not None and self._targets:
