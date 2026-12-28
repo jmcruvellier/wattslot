@@ -37,9 +37,7 @@ OUTPUT = ROOT / "docs" / "images"
 LANGUAGES = ("en", "fr")
 THEMES = {"light": "ivory", "dark": "graphite"}
 DEVICES = {"phone": (390, 844), "desktop": (1440, 900)}
-NOW_MS = (
-    1781094600000  # 10/06/2026 14:30 à Paris (``demo_home.NOW``), horloge du navigateur
-)
+NOW_MS = 1781094600000  # 10/06/2026 14:30 à Paris (``demo_home.NOW``), horloge du navigateur
 TIME_ZONE = "Europe/Paris"
 
 
@@ -65,7 +63,15 @@ SHOTS: tuple[Shot, ...] = (
     Shot("week-desktop-light", "/week", "desktop", "light"),
     Shot("report-desktop-light", "/report/day/2026-06-09", "desktop", "light"),
     Shot("report-phone-light", "/report/day/2026-06-09", "phone", "light"),
+    Shot("report-desktop-dark", "/report/day/2026-06-09", "desktop", "dark"),
+    Shot("report-phone-dark", "/report/day/2026-06-09", "phone", "dark"),
     Shot("devices-desktop-light", "/home", "desktop", "light"),
+    Shot(
+        "device-desktop-light",
+        "/home/device/washingmachine-sensor-washing-machine-energy",
+        "desktop",
+        "light",
+    ),
     Shot("preferences-desktop-light", "/settings/display", "desktop", "light"),
 )
 
@@ -147,9 +153,7 @@ def tool_env() -> dict[str, str]:
     return env
 
 
-def wait_until_up(
-    app_url: str, process: subprocess.Popen[bytes], timeout_s: float = 180
-) -> None:
+def wait_until_up(app_url: str, process: subprocess.Popen[bytes], timeout_s: float = 180) -> None:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline and process.poll() is None:
         try:
@@ -158,9 +162,7 @@ def wait_until_up(
             if health["connections"]["home_assistant"]["state"] == "connected":
                 # Connecté ne suffit pas : la carte « En ce moment » d'Aujourd'hui attend le
                 # premier relevé des puissances ; sans lui, elle se replie sur le texte du plan.
-                with urllib.request.urlopen(
-                    app_url + "/api/views/today", timeout=5
-                ) as response:
+                with urllib.request.urlopen(app_url + "/api/views/today", timeout=5) as response:
                     if (json.loads(response.read()).get("now") or {}).get("sentence"):
                         return
         except (urllib.error.URLError, OSError, KeyError, ValueError):
@@ -221,9 +223,7 @@ def capture(app_url: str, language: str, shots: tuple[Shot, ...]) -> list[Path]:
             )
             context.route(
                 "**/*",
-                lambda route: (
-                    route.continue_() if local_url(route.request.url) else route.abort()
-                ),
+                lambda route: route.continue_() if local_url(route.request.url) else route.abort(),
             )
             context.add_init_script(
                 "for (const [k, v] of Object.entries("
@@ -260,33 +260,21 @@ def generate(python: str, language: str, data: Path) -> None:
         "--data",
         str(data),
     ]
-    subprocess.run(
-        command, cwd=DEV, env=tool_env(), check=True, stdout=subprocess.DEVNULL
-    )
+    subprocess.run(command, cwd=DEV, env=tool_env(), check=True, stdout=subprocess.DEVNULL)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--python", default=server_python(), help="python du serveur")
-    parser.add_argument(
-        "--data", type=Path, default=Path(tempfile.gettempdir()) / "wattslot-demo"
-    )
+    parser.add_argument("--data", type=Path, default=Path(tempfile.gettempdir()) / "wattslot-demo")
     parser.add_argument("--port", type=int, default=8199)
     parser.add_argument("--language", choices=LANGUAGES, action="append")
-    parser.add_argument(
-        "--only", action="append", help="nom d'une capture (plusieurs possibles)"
-    )
-    parser.add_argument(
-        "--classic", action="store_true", help="captures de l'ancienne interface"
-    )
-    parser.add_argument(
-        "--reuse", action="store_true", help="données déjà générées gardées"
-    )
+    parser.add_argument("--only", action="append", help="nom d'une capture (plusieurs possibles)")
+    parser.add_argument("--classic", action="store_true", help="captures de l'ancienne interface")
+    parser.add_argument("--reuse", action="store_true", help="données déjà générées gardées")
     args = parser.parse_args()
     shots = tuple(
-        s
-        for s in (CLASSIC if args.classic else SHOTS)
-        if not args.only or s.name in args.only
+        s for s in (CLASSIC if args.classic else SHOTS) if not args.only or s.name in args.only
     )
     for language in args.language or LANGUAGES:
         data = args.data / language
