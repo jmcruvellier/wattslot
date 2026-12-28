@@ -1,14 +1,18 @@
 // Volet Assistant : conversations gardées, réponse au fil de l'eau, contexte, moteur, mise en forme.
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setHomeTimeZone } from "../../i18n/homeTime";
 import { I18nProvider } from "../../i18n/I18nProvider";
+import { translate } from "../../i18n/translate";
 import { TODAY, WEEK } from "../../plan/testViews";
+import { EMPTY_HOUSE, type House } from "../home";
 import NextApp from "../NextApp";
-import { ask, type Event } from "./ask";
+import { ask, type About, type Event } from "./ask";
+import type { Shown } from "./context";
+import { completion, followUps, phrases } from "./suggest";
 import { append, EMPTY, forgotten, load, MOST_CHATS, MOST_LINES, remove, store, withoutLast, type Line } from "./chats";
 import Markdown from "./Markdown";
 import { engineOf, type Engine } from "./useAssistant";
@@ -132,8 +136,45 @@ describe("mise en forme", () => {
   });
 });
 
+describe("questions proposées", () => {
+  const t = (key: string, params?: Record<string, string | number>) => translate("fr", key, params);
+  const device = (key: string, kind: string, name: string) => ({ key, kind, name, sensors: [] });
+  const house = {
+    ...EMPTY_HOUSE,
+    devices: [device("heater", "WaterHeater", "Ballon cellier"), device("d1", "Dryer", "Sèche-linge haut"), device("d2", "Dryer", "Sèche-linge bas"), device("grid", "GridConnection", "Réseau")],
+    configuration: { devices: ["heater", "d1", "d2"].map((key) => ({ key, behavior: "CycleBehavior" })) },
+  } as unknown as House;
+  const settings: Shown = { id: "s", context: { screen: "settings" }, label: "Réglages", questions: "settings" };
+  const about: About = { devices: ["heater"], topics: ["cycles"], now: false, current: true, earlier: true, cycles: true, priced: true };
+  const answered = (more: Partial<Line> = {}, question = "Combien de cycles du chauffe-eau ce mois-ci ?") => [line("me", question), line("assistant", "Seize.", more)];
+
+  it("complète la saisie sans tenir compte des accents ni des majuscules", () => {
+    const known = phrases(house, settings, null, t);
+    expect(completion("Combien de cycles", known)).toBe(" du chauffe-eau ai-je effectués ce mois-ci ?");
+    expect(completion("combien de cycles de seche-linge b", known)).toBe("as ai-je effectués ce mois-ci ?");
+    expect(completion("Quelle est la duree moyenne d’un", known)).toMatch(/^ cycle du chauffe-eau/);
+    expect(completion("Co", known)).toBe("");
+    expect(completion("Combien de bananes", known)).toBe("");
+    expect(completion("", known)).toBe("");
+    // L'appareil dont on parle passe devant.
+    expect(completion("Combien de cycles", phrases(house, settings, { ...about, devices: ["d2"] }, t))).toContain("de Sèche-linge bas");
+  });
+
+  it("propose au plus trois suites, seulement celles que WattSlot sait chiffrer", () => {
+    expect(followUps(answered({ about }), settings, house, t)).toEqual(["Quelle est la durée moyenne d'un cycle ?", "Et le mois dernier ?", "Combien ces cycles m'ont-ils coûté ?"]);
+    const poor = { ...about, earlier: false, priced: false };
+    expect(followUps(answered({ about: poor }), settings, house, t)).toEqual(["Quelle est la durée moyenne d'un cycle ?", "Quelle est sa consommation ?"]);
+    const past = followUps(answered({ about: { ...about, current: false } }, "Et le mois dernier ?"), settings, house, t);
+    expect(past).toContain("Et ce mois-ci ?");
+    expect(past).not.toContain("Et le mois dernier ?");
+    // Une réponse des outils : les questions de l'écran, sauf celles déjà posées.
+    expect(followUps(answered({}, "Que sait WattSlot de ma maison ?"), settings, house, t)).toEqual(["Quelque chose ne fonctionne-t-il pas ?", "Quels sont mes prix de l'électricité aujourd'hui ?"]);
+    expect(followUps(answered({ error: true }), settings, house, t)).toEqual([]);
+  });
+});
+
 describe("volet dans l'application", () => {
-  let sent: { text: string; context: { screen: string } | null; history: { content: string }[] }[];
+  let sent: { text: string; context: { screen: string } | null; context_known: boolean; history: { content: string }[]; subject?: unknown }[];
   let flows: ReturnType<typeof flow>[];
 
   beforeEach(() => {
@@ -226,7 +267,7 @@ describe("volet dans l'application", () => {
 
   it("en plein écran, changer d'écran ramène au volet sans perdre la conversation, qui dit son moteur", async () => {
     const panel = await start();
-    expect(await within(panel).findByText("Réponses de Open WebUI · Modèle")).toBeInTheDocument();
+    expect(await within(panel).findByText("Open WebUI · Modèle")).toBeInTheDocument();
     await userEvent.click(within(panel).getByRole("button", { name: "Plein écran" }));
     expect(panel).toHaveAttribute("data-empty");
     await userEvent.click(await within(panel).findByRole("button", { name: /Combien va coûter la journée/ }));
@@ -267,5 +308,130 @@ describe("volet dans l'application", () => {
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1].text).toBe("Bonjour");
     expect(sent[1].history).toEqual([]);
+  });
+
+  it("Entrée envoie une fois, Maj+Entrée passe à la ligne, et rien ne part vide", async () => {
+    const panel = await start();
+    const box = within(panel).getByRole("textbox");
+    await within(panel).findByText("Open WebUI · Modèle");
+    await userEvent.type(box, "   {Enter}");
+    expect(sent).toHaveLength(0);
+    await userEvent.clear(box);
+    await userEvent.type(box, "Un{Shift>}{Enter}{/Shift}deux");
+    expect(box).toHaveValue("Un\ndeux");
+    // Pendant une composition (japonais, touche morte), Entrée la valide : elle n'envoie pas.
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
+    expect(sent).toHaveLength(0);
+    await userEvent.type(box, "{Enter}");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].text).toBe("Un\ndeux");
+    // Une réponse est en cours : le brouillon attend.
+    await userEvent.type(box, "Et après ?{Enter}");
+    expect(sent).toHaveLength(1);
+    expect(box).toHaveValue("Et après ?");
+  });
+
+  it("Tab accepte la fin proposée sans envoyer, Échap la masque, Entrée envoie ce qui est écrit", async () => {
+    const panel = await start();
+    const box = within(panel).getByRole("textbox");
+    await within(panel).findByText("Open WebUI · Modèle");
+    await userEvent.type(box, "Quel temps");
+    expect(within(panel).getByText(/^Suite proposée/)).toHaveTextContent("Suite proposée : Quel temps fera-t-il demain ?");
+    await userEvent.keyboard("{Tab}");
+    expect(box).toHaveValue("Quel temps fera-t-il demain ?");
+    expect(box).toHaveFocus();
+    expect(sent).toHaveLength(0);
+    await userEvent.clear(box);
+    await userEvent.type(box, "Quel temps{Escape}");
+    expect(within(panel).queryByText(/^Suite proposée/)).toBeNull();
+    expect(panel).toBeInTheDocument(); // Échap n'a pas fermé le volet
+    await userEvent.tab(); // sans suggestion, Tab passe au bouton suivant
+    expect(box).not.toHaveFocus();
+    await userEvent.clear(box);
+    await userEvent.type(box, "Quel temps{Enter}");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].text).toBe("Quel temps");
+  });
+
+  /** Écran tactile de cette taille : chaque condition de la requête est évaluée. */
+  function touchScreen(width: number, height: number) {
+    const holds = (part: string) => {
+      const [, name, value] = /\(([\w-]+): ([^)]+)\)/.exec(part) ?? [];
+      if (name === "pointer") return value === "coarse";
+      if (name === "max-width") return width <= parseInt(value);
+      if (name === "max-height") return height <= parseInt(value);
+      return false;
+    };
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.split(",").some((one) => one.split(" and ").every(holds)),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  }
+
+  it("sur un ordinateur à écran tactile, Entrée envoie et Maj+Entrée passe à la ligne", async () => {
+    touchScreen(1590, 900);
+    const panel = await start();
+    await within(panel).findByText("Open WebUI · Modèle");
+    const box = within(panel).getByRole("textbox");
+    expect(box).toHaveAttribute("enterkeyhint", "send");
+    await userEvent.type(box, "Quel temps{Tab}");
+    expect(box).toHaveValue("Quel temps fera-t-il demain ?");
+    await userEvent.type(box, "{Shift>}{Enter}{/Shift}Et après ?");
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    expect(sent).toHaveLength(0);
+    await userEvent.type(box, "{Enter}");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].text).toBe("Quel temps fera-t-il demain ?\nEt après ?");
+  });
+
+  it("sur un téléphone couché, Entrée passe à la ligne", async () => {
+    touchScreen(932, 430);
+    const panel = await start();
+    const box = within(panel).getByRole("textbox");
+    await userEvent.type(box, "Bonjour{Enter}");
+    expect(box).toHaveValue("Bonjour\n");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("sur un téléphone, un bouton complète et Entrée passe à la ligne", async () => {
+    touchScreen(390, 844);
+    const panel = await start();
+    const box = within(panel).getByRole("textbox");
+    await userEvent.type(box, "Quel temps");
+    await userEvent.click(within(panel).getByRole("button", { name: /Compléter/ }));
+    expect(box).toHaveValue("Quel temps fera-t-il demain ?");
+    await userEvent.type(box, "{Enter}");
+    expect(box).toHaveValue("Quel temps fera-t-il demain ?\n");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("une suite choisie remplit la saisie, et part quand on l'envoie, avec le fil", async () => {
+    const panel = await start();
+    await within(panel).findByText("Open WebUI · Modèle");
+    const box = within(panel).getByRole("textbox");
+    await userEvent.type(box, "Combien de cycles du chauffe-eau ce mois-ci ?{Enter}");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    flows[0].say({ type: "about", devices: ["heater"], topics: ["cycles"], now: false, current: true, earlier: true, cycles: true, priced: true, first: "2026-12-01", last: "2026-12-28" });
+    flows[0].say({ type: "delta", text: "Seize cycles." });
+    flows[0].say({ type: "done", conversation_id: null, error: false, computed: true });
+    flows[0].end();
+    const next = await within(panel).findByRole("group", { name: "Questions suivantes" });
+    expect(within(next).getAllByRole("button")).toHaveLength(3);
+    await userEvent.click(within(next).getByRole("button", { name: "Et le mois dernier ?" }));
+    expect(box).toHaveValue("Et le mois dernier ?");
+    expect(box).toHaveFocus();
+    expect(sent).toHaveLength(1);
+    await userEvent.type(box, "{Enter}");
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1].history[0].content).toBe("Combien de cycles du chauffe-eau ce mois-ci ?");
+    // Écrite par WattSlot, sans modèle : cela se lit sous elle, et son sujet part avec la suite.
+    expect(within(panel).getByText("Chiffres de WattSlot")).toBeInTheDocument();
+    expect(sent[0].subject).toBeNull();
+    expect(sent[1].subject).toEqual({ devices: ["heater"], topics: ["cycles"], first: "2026-12-01", last: "2026-12-28" });
+    expect(sent[1].context_known).toBe(false); // Open WebUI ne garde pas le fil
+    expect(within(panel).queryByRole("group", { name: "Questions suivantes" })).toBeNull();
   });
 });

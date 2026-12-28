@@ -12,7 +12,13 @@ méthode de la v1). Source :
 Le brut n'étant gardé que 3 jours, le journal garde les cycles au-delà : le profil sur 30 jours
 devient entièrement précis un mois après la mise en service. Un cycle coupé par minuit (déjà
 en marche au début de la journée, ou encore en marche à la fin) est écarté, comme les cycles
-coupés par la fenêtre en v1.
+coupés par la fenêtre en v1 ; l'historique le relit sur les heures (``night_cycles``).
+
+Une journée plus ancienne que les quarts d'heure gardés, et jamais inscrite, est reconstruite sur
+les **heures** du compteur (``hours``), pour l'historique seulement : ``cycles`` ne les rend pas,
+le profil et l'habitude n'en apprennent rien. Une journée sans aucune mesure n'est pas inscrite :
+elle est inconnue, pas sans cycle. Une journée inscrite n'est jamais effacée ; elle n'est
+remplacée que par une mesure plus fine.
 """
 
 import json
@@ -21,12 +27,12 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from wattslot import configuration as config
-from wattslot.aggregation import QUARTER
+from wattslot.aggregation import HOUR, QUARTER
 from wattslot.configuration import Configuration
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel, sensor_iri
@@ -60,6 +66,12 @@ CYCLE_KINDS = frozenset(
 )
 ALL_KINDS = frozenset(DeviceKind)
 QUARTER_STEP = timedelta(minutes=15)
+HOUR_STEP = timedelta(hours=1)
+# Sources d'une journée. ``recheck`` : mesurée sur des quarts d'heure peut-être incomplets, à
+# refaire si les quarts d'heure sont encore là, gardée telle quelle sinon.
+RAW, QUARTERS, HOURS, RECHECK = "raw", "quarters", "hours", "recheck"
+HOUR_KWH = 0.02  # au-dessus : une heure de marche ; en dessous, la veille d'un appareil branché
+HOURS_KNOWN = 20  # heures mesurées d'une journée, au moins, pour dire ce que l'appareil a fait
 
 
 @dataclass(frozen=True)
@@ -146,6 +158,44 @@ def quarter_observations(
     return power, counter
 
 
+def hour_energies(
+    reader: AggregateReader, appliance: Appliance, start: datetime, end: datetime
+) -> dict[datetime, float]:
+    """Énergie de chaque heure mesurée du compteur (début en UTC)."""
+    entity_id = appliance.counter[0][0]
+    fast = getattr(reader, "hour_energy", None)  # sans relire les mois terminés
+    if fast is not None:
+        found: dict[datetime, float] = fast(entity_id, start, end)
+        return found
+    return {
+        a.start.astimezone(UTC): a.energy_kwh
+        for a in reader.read(entity_id, HOUR, start, end)
+        if a.energy_kwh is not None
+    }
+
+
+def cycles_of_hours(hours: Mapping[datetime, float]) -> list[Cycle]:
+    """Une marche par suite d'heures où l'appareil a consommé. Bornes à l'heure, énergie exacte ;
+    deux charges enchaînées n'en font qu'une. Mesuré le 27/12/2026 sur 144 cycles connus de
+    quatre appareils : au plus un manqué par appareil sur trois mois, énergie à 0,1 kWh près. À
+    10 Wh au lieu de 20, la veille d'un sèche-linge reliait 491 heures en un seul cycle."""
+    runs: list[list[datetime]] = []
+    for moment in sorted(m for m, kwh in hours.items() if kwh >= HOUR_KWH):
+        if runs and moment - runs[-1][-1] == HOUR_STEP:
+            runs[-1].append(moment)
+        else:
+            runs.append([moment])
+    return [
+        Cycle(
+            run[0],
+            run[-1] + HOUR_STEP,
+            round(sum(hours[moment] for moment in run), 3),
+            from_counter=True,
+        )
+        for run in runs
+    ]
+
+
 def _encode(cycles: Sequence[Cycle]) -> str:
     return json.dumps(
         [
@@ -211,7 +261,9 @@ class CycleJournal:
         complete_raw = set(raw_days[1:])  # la première journée du brut est partielle
         known = self._recorded(appliance.key, min(days), max(days))
         missing = [
-            d for d in days if d not in known or (known[d] == "quarters" and d in complete_raw)
+            d
+            for d in days
+            if known.get(d) != RAW and (known.get(d) != QUARTERS or d in complete_raw)
         ]
         if not missing:
             return
@@ -220,9 +272,12 @@ class CycleJournal:
         if quarter_days:
             start, end = _bounds(min(quarter_days), zone)[0], _bounds(max(quarter_days), zone)[1]
             power, counter = quarter_observations(self._reader, appliance, start, end)
+            measured = {t.astimezone(zone).date() for t, _ in power}
             for day in quarter_days:
+                if day not in measured:
+                    continue  # aucune mesure : inconnue, pas sans cycle
                 low, high = _bounds(day, zone)
-                rows.append((day, "quarters", self._measure(appliance, power, counter, low, high)))
+                rows.append((day, QUARTERS, self._measure(appliance, power, counter, low, high)))
         for day in missing:
             if day in complete_raw:
                 low, high = _bounds(day, zone)
@@ -230,13 +285,62 @@ class CycleJournal:
                 state = self._power_before(appliance, low)
                 if state is not None:
                     power.insert(0, (low - timedelta(seconds=1), state))
-                rows.append((day, "raw", self._measure(appliance, power, counter, low, high)))
+                rows.append((day, RAW, self._measure(appliance, power, counter, low, high)))
+        self._write(appliance, rows)
+
+    def _write(self, appliance: Appliance, rows: Sequence[tuple[date, str, list[Cycle]]]) -> None:
+        if not rows:
+            return
         with self._database:
             self._database.executemany(
                 "INSERT INTO appliance_days VALUES (?, ?, ?, ?) ON CONFLICT(device_key, day) "
                 "DO UPDATE SET source = excluded.source, cycles = excluded.cycles",
                 [(appliance.key, day.isoformat(), source, _encode(c)) for day, source, c in rows],
             )
+
+    def record_recent(self, appliance: Appliance, today: date) -> None:
+        """Inscrit au besoin les ``PROFILE_DAYS`` derniers jours complets."""
+        self.record(appliance, [today - timedelta(days=k) for k in range(PROFILE_DAYS, 0, -1)])
+
+    def complete(self, appliance: Appliance, first: date, last: date) -> None:
+        """Inscrit les journées de ``first`` à ``last`` que le journal ne connaît pas : sur les
+        quarts d'heure s'ils sont encore gardés, sinon sur les heures du compteur. Les autres
+        journées ne changent pas, sauf une journée vide à refaire (``RECHECK``)."""
+        known = self._recorded(appliance.key, first, last)
+        empty = {
+            date.fromisoformat(row[0])
+            for row in self._database.execute(
+                "SELECT day FROM appliance_days WHERE device_key = ? AND source = ? "
+                "AND cycles = '[]'",
+                (appliance.key, RECHECK),
+            )
+        }
+        span = [first + timedelta(days=k) for k in range((last - first).days + 1)]
+        missing = [day for day in span if day not in known or day in empty]
+        if not missing:
+            return
+        self.record(appliance, missing)
+        recorded = self._recorded(appliance.key, first, last)
+        missing = [day for day in missing if recorded.get(day, RECHECK) == RECHECK]
+        if not missing or not appliance.counter:
+            return
+        zone = self._raw.zone
+        low, high = _bounds(min(missing), zone)[0], _bounds(max(missing), zone)[1]
+        hours = hour_energies(self._reader, appliance, low - HOUR_STEP, high + timedelta(days=1))
+        counts: dict[date, int] = defaultdict(int)
+        for moment in hours:
+            counts[moment.astimezone(zone).date()] += 1
+        found: dict[date, list[Cycle]] = defaultdict(list)
+        for cycle in cycles_of_hours(hours):
+            found[cycle.start.astimezone(zone).date()].append(cycle)
+        self._write(
+            appliance,
+            [(day, HOURS, found.get(day, [])) for day in missing if counts[day] >= HOURS_KNOWN],
+        )
+
+    def known_days(self, appliance: Appliance) -> dict[date, str]:
+        """Journées connues et leur source ; une journée absente est inconnue."""
+        return self._recorded(appliance.key, date(1970, 1, 1), date(9999, 12, 31))
 
     def _power_before(self, appliance: Appliance, low: datetime) -> float | None:
         """Puissance à l'entrée de la journée : celle du dernier quart d'heure de la veille,
@@ -274,7 +378,8 @@ class CycleJournal:
         suivant, elle ne change plus : un cycle ancien ne se coupe pas autrement parce que
         l'équipement a vieilli, été remplacé ou changé de programme."""
         rows = self._database.execute(
-            "SELECT cycles FROM appliance_days WHERE device_key = ? ORDER BY day", (appliance.key,)
+            "SELECT cycles FROM appliance_days WHERE device_key = ? AND source != ? ORDER BY day",
+            (appliance.key, HOURS),
         )
         known = list(significant([cycle for (text,) in rows for cycle in _decode(text)]))
         zone = self._raw.zone
@@ -305,13 +410,50 @@ class CycleJournal:
         ]
 
     def recorded_cycles(self, appliance: Appliance, first: date, last: date) -> list[Cycle]:
-        """Cycles tels que mesurés, sans séparation."""
+        """Cycles tels que mesurés, sans séparation ni ceux reconstruits sur les heures."""
         rows = self._database.execute(
-            "SELECT cycles FROM appliance_days WHERE device_key = ? AND day BETWEEN ? AND ? "
-            "ORDER BY day",
-            (appliance.key, first.isoformat(), last.isoformat()),
+            "SELECT cycles FROM appliance_days WHERE device_key = ? AND source != ? "
+            "AND day BETWEEN ? AND ? ORDER BY day",
+            (appliance.key, HOURS, first.isoformat(), last.isoformat()),
         )
         return [cycle for (text,) in rows for cycle in _decode(text)]
+
+    def hourly_cycles(self, appliance: Appliance, first: date, last: date) -> list[Cycle]:
+        """Cycles reconstruits sur les heures, pour l'historique (``cycle_history``)."""
+        rows = self._database.execute(
+            "SELECT cycles FROM appliance_days WHERE device_key = ? AND source = ? "
+            "AND day BETWEEN ? AND ? ORDER BY day",
+            (appliance.key, HOURS, first.isoformat(), last.isoformat()),
+        )
+        return [replace(cycle, hourly=True) for (text,) in rows for cycle in _decode(text)]
+
+    def night_cycles(
+        self, appliance: Appliance, first: date, last: date, detailed: Sequence[Cycle]
+    ) -> list[Cycle]:
+        """Cycles coupés par minuit, que la mesure d'une journée écarte (``_measure``) : relus
+        sur les heures du compteur, pour l'historique seulement, comptés le jour de leur départ.
+        Aucun n'est ajouté là où ``detailed`` (cycles mesurés) connaît déjà une marche, ni tant
+        que l'heure qui le suit n'est pas mesurée : il tourne peut-être encore."""
+        sources = self._recorded(appliance.key, first, last)
+        days = [day for day, source in sources.items() if source != HOURS]
+        if not days or not appliance.counter:
+            return []
+        zone = self._raw.zone
+        low, high = _bounds(min(days), zone)[0], _bounds(max(days), zone)[1]
+        hours = hour_energies(self._reader, appliance, low, high + timedelta(days=1))
+        measured = sorted(detailed, key=lambda c: c.start)
+        ends = [c.end for c in measured]  # dans le même ordre : deux cycles ne se croisent pas
+        wanted, found = set(days), []
+        for cycle in cycles_of_hours(hours):
+            start, end = cycle.start.astimezone(zone), cycle.end.astimezone(zone)
+            if start.date() not in wanted or cycle.end.astimezone(UTC) not in hours:
+                continue
+            if start.date() == end.date() and start.time() != time():
+                continue  # ne touche pas minuit : la mesure de la journée fait foi
+            after = bisect_right(ends, cycle.start)
+            if after == len(measured) or measured[after].start >= cycle.end:
+                found.append(replace(cycle, hourly=True))
+        return found
 
     def profile(self, appliance: Appliance, today: date) -> Profile:
         """Profil de cycle sur les 30 derniers jours complets (journal complété au besoin)."""

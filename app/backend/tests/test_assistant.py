@@ -37,10 +37,7 @@ from wattslot.assistant.tools import (
     day_of,
     find_name,
     get_current_status,
-    get_energy,
     get_tariff,
-    measured_between,
-    measured_energy,
     month_named,
     period_of,
     plan_text,
@@ -61,7 +58,7 @@ from wattslot.runtime import RunMode, Settings
 from wattslot.storage.database import open_database
 from wattslot.storage.graph import GraphStore
 from wattslot.tariff import V1, ColorPrices, PriceBand, Tariff, TariffKind
-from wattslot.views.now import NextAction, OtherStart
+from wattslot.views.now import NextAction, Now, OtherStart
 
 READ_TOOLS = {
     "get_day_plan",
@@ -681,55 +678,9 @@ def test_the_advised_prompt_in_every_language(api: TestClient) -> None:
     assert api.get("/api/assistant/prompt?lang=xx").json()["language"] == "fr"
 
 
-class FakeAggregator:
-    """Agrégats horaires d'une journée : 1 kWh par heure de 10 h à 14 h pour chaque compteur,
-    0,5 kWh pour l'achat."""
-
-    def read(self, entity_id: str, period: str, start: Any, end: Any) -> list[Any]:
-        kwh = 0.5 if entity_id == "sensor.import" else 1.0
-        return [
-            SimpleNamespace(energy_kwh=kwh, start=start + timedelta(hours=h)) for h in range(10, 14)
-        ]
-
-
-def test_measured_energy_comes_from_the_aggregates_of_any_day(tmp_path: Path) -> None:
-    graph = GraphStore(tmp_path)
-    home_model.load_vocabulary(graph)
-    sensors = {
-        "solar": ("sensor.pv", Role.ENERGY_PRODUCED, DeviceKind.SOLAR, "Panneaux"),
-        "grid": ("sensor.import", Role.ENERGY_IMPORTED, DeviceKind.GRID, "Réseau"),
-        "washer": ("sensor.washer", Role.ENERGY_CONSUMED, DeviceKind.WASHING_MACHINE, "Lave-linge"),
-    }
-    home_model.save(
-        graph,
-        HomeModel(
-            devices=[
-                HomeDevice(
-                    key=key,
-                    kind=kind,
-                    name=name,
-                    sensors=[HomeSensor(entity_id=entity, role=role)],
-                )
-                for key, (entity, role, kind, name) in sensors.items()
-            ]
-        ),
-    )
-    state = SimpleNamespace(
-        aggregator=FakeAggregator(), graph=graph, raw=SimpleNamespace(zone=ZoneInfo("Europe/Paris"))
-    )
-    found = measured_energy(state, date(2026, 10, 1))
-    assert found == {
-        "production_kwh": 4.0,
-        "bought_from_grid_kwh": 2.0,
-        "consumption_kwh": 6.0,  # produit + acheté
-        "devices": {"Lave-linge": 4.0},
-    }
-    assert measured_energy(SimpleNamespace(aggregator=None), date(2026, 10, 1)) is None
+def test_periods_in_words() -> None:
+    state = SimpleNamespace(raw=SimpleNamespace(zone=ZoneInfo("Europe/Paris")))
     assert day_of(state, "2026-10-01") == date(2026, 10, 1) and day_of(state, "x") is None
-    # Sur une période : mêmes totaux (le faux lecteur rend quatre heures quelle que soit la
-    # plage), et les jours qui ont une mesure, ici le premier seul.
-    period, days = measured_between(state, date(2026, 10, 1), date(2026, 10, 31))
-    assert period == found and days == {date(2026, 10, 1)}
     assert period_of(state, "2026-10") == (date(2026, 10, 1), date(2026, 10, 31))
     assert period_of(state, "2026-02") == (date(2026, 2, 1), date(2026, 2, 28))
     assert period_of(state, "2026-13") is None and period_of(state, "today") is None
@@ -748,34 +699,6 @@ def test_measured_energy_comes_from_the_aggregates_of_any_day(tmp_path: Path) ->
     november = (date(2026, 11, 1), date(2026, 11, 30))
     assert period_of(state, "november 2026") == period_of(state, "2026 Novembre") == november
     assert period_of(state, "november 2026 2025") is None and period_of(state, "2026") is None
-
-    # L'outil, sur un mois : totaux dans la langue, cycles du journal (les trop petits écartés,
-    # les autres mois aussi), et la période dite incomplète.
-    state.database = open_database(tmp_path)
-    cycle: dict[str, Any] = {
-        "start": "2026-10-03T10:00:00+02:00",
-        "end": "2026-10-03T11:30:00+02:00",
-        "from_counter": True,
-        "shape": [],
-    }
-    rows = [
-        ("washer", "2026-10-03", [cycle | {"energy_kwh": 0.9}, cycle | {"energy_kwh": 0.01}]),
-        ("washer", "2026-10-20", [cycle | {"energy_kwh": 0.8}]),
-        ("washer", "2026-11-02", [cycle | {"energy_kwh": 0.9}]),
-    ]
-    with state.database:
-        state.database.executemany(
-            "INSERT INTO appliance_days VALUES (?, ?, 'raw', ?)",
-            [(key, day, json.dumps(cycles)) for key, day, cycles in rows],
-        )
-    month = asyncio.run(get_energy(state, "2026-10"))
-    assert month["period"] == "du Jeudi 1 Octobre 2026 au Samedi 31 Octobre 2026"
-    assert month["measured"]["production_kwh"].startswith("4,00")
-    assert list(month["measured"]["devices"]) == ["Lave-linge"]
-    assert month["incomplete"] == "Jours mesurés : 1 sur 31."
-    assert month["cycles"] == {"Lave-linge": 2}
-    assert "planned" not in month and "day" not in month
-    graph.flush()
 
 
 def test_an_appliance_of_the_home_not_planned_this_day(tmp_path: Path) -> None:
@@ -988,7 +911,7 @@ def test_current_status_says_what_powers_the_home(
     api: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """« Qu'est-ce qui alimente la maison en ce moment ? » : la phrase « En ce moment »."""
-    now = SimpleNamespace(sentence="La batterie alimente la maison", off_peak=False)
+    now = Now(sentence="La batterie alimente la maison", off_peak=False)
 
     # Maximum de la batterie à venir (fin de l'heure 24) puis passé (minuit) : voir plus bas.
     summary = SimpleNamespace(soc_max_percent=40.0, soc_max_hour=24, soc_end_percent=12.0)
@@ -1036,6 +959,27 @@ def test_current_status_says_what_powers_the_home(
         "La batterie devrait monter au plus à 40\u00a0% (23:00-24:00) "
         "et finir la journée à 12\u00a0%."
     )
+    # Les flux de l'écran, avec leur quart d'heure (27/12/2026 : 400 W affichés, un modèle disait
+    # 296 W « à 23h21 »). La production du moment est alors la leur, pas un second chiffre.
+    since = datetime(2026, 12, 27, 22, 0, tzinfo=UTC)
+    view.now = now.model_copy(
+        update={
+            "since": since,
+            "until": since + timedelta(minutes=15),
+            "consumption_w": 650.0,
+            "grid_w": 400.0,
+            "battery_w": -250.0,
+            "production_w": 0.0,
+        }
+    )
+    flows = asyncio.run(get_current_status(state))
+    assert flows["average_power"] == (
+        "En moyenne de 23:00 à 23:15 : la maison consomme 650\u00a0W ; les panneaux produisent "
+        "0\u00a0W ; acheté au réseau 400\u00a0W ; envoyé au réseau 0\u00a0W ; la batterie se "
+        "charge à 0\u00a0W ; la batterie se décharge à 250\u00a0W"
+    )
+    assert "solar_power_w" not in flows
+    view.now = now
     # Maximum passé : seulement la fin de journée (« devrait monter » serait faux).
     summary.soc_max_hour = 0
     later = asyncio.run(get_current_status(state))["battery_later_today"]
@@ -1073,8 +1017,12 @@ def test_power_now_says_whether_the_appliance_runs(monkeypatch: pytest.MonkeyPat
 
     entities = [entity("heater", 1800.4), entity("idle", 3), entity("old", 2000, age_h=5)]
     ingestor = SimpleNamespace(status=lambda: SimpleNamespace(entities=entities))
-    state = SimpleNamespace(graph=None, ingestor=ingestor)
-    assert _power_now(state, "chauffe eau") == "En ce moment : en marche (1800 W)."
+    zone = ZoneInfo("Europe/Paris")
+    state = SimpleNamespace(graph=None, ingestor=ingestor, raw=SimpleNamespace(zone=zone))
+    read = (moment - timedelta(hours=0.1)).astimezone(zone).strftime("%H:%M")
+    assert (
+        _power_now(state, "chauffe eau") == f"En ce moment : en marche (1800 W, relevé de {read})."
+    )
     assert _power_now(state, "Ballon") == "En ce moment : à l'arrêt."  # veille
     assert _power_now(state, "Cumulus") == "En ce moment : à l'arrêt."  # relevé figé
     assert _power_now(state, "Piscine") is None  # sans capteur de puissance

@@ -4,7 +4,7 @@
 
 ## Start with App status
 
-**Settings › App status** (or the status dot in the menu) lists what is wrong, by severity: **Blocks the plan**, **Less accurate plan**, **To watch**. Each problem says what to do and has a **Go there** link. **Check again** re-runs the checks.
+**Settings › App status** (or the status dot in the menu) lists what is wrong, by severity: **Blocks the plan**, **Less accurate plan**, **To watch**. Each problem says what to do and has a **Go there** link. **Check again** re-runs the checks. With the new design, their number shows on **Settings** in the menu.
 
 The **Resources** section shows the processor (average over 15 minutes and peak, as a share of one core), the memory (with its peak, and either the container limit or the machine memory), the space used on the disk that holds the app's data, the size of that data (measured every 10 minutes) and, on Linux, what the app wrote to disk over the last 24 hours (database, history and its compactions: useful to watch the wear of an SD card or an SSD). Each line opens on its curve over the last 24 hours, one point a minute, kept across restarts; hover over it to read a value. A dashed red line marks the alert threshold: the alert goes off when the curve rises above it. For the disk, it is the first of its two alerts to be reached (disk nearly full, room for a backup); on the data curve, it is the size the data could reach before that alert, if nothing else filled the disk. The processor has none yet. The memory limit is the container's when it sets one; otherwise it is the memory of the machine, shared with everything else running on it. An hourly summary of these resources is also kept for 30 days, and the last 7 days go into the report below.
 

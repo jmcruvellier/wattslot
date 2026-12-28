@@ -72,12 +72,13 @@ function serve(devices: unknown[], extra: Record<string, unknown> = {}) {
 
 async function open(hash = "") {
   window.location.hash = hash;
-  render(
+  const view = render(
     <I18nProvider>
       <NextApp />
     </I18nProvider>,
   );
   await screen.findByRole("link", { name: /Planning/ });
+  return view;
 }
 
 describe("nouveau design", () => {
@@ -246,7 +247,7 @@ describe("nouveau design", () => {
     expect(share).toHaveTextContent(/mêmes heures150,0 kWh/);
     expect(share).toHaveTextContent(/Non mesuré50,0 kWh/);
     expect(share).toHaveTextContent(/La liste compte aussi 170,0 kWh/);
-    expect(screen.getByRole("button", { name: /Lave-linge/ })).toHaveTextContent(/300,0 kWh12,00 €sur 50 %/);
+    expect(screen.getByRole("button", { name: /Lave-linge/ })).toHaveTextContent(/300,0 kWhcycles inconnus12,00 €sur 50 %/);
     expect(screen.getByRole("button", { name: /Four/ })).toHaveTextContent(/20,0 kWhnon chiffré/);
   });
 
@@ -732,6 +733,21 @@ describe("nouveau design", () => {
     expect(await screen.findByText(/rien n'est envoyé à Home Assistant/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Calculer/ }));
     await waitFor(() => expect(calls).toContain("POST api/planning/run"));
+  });
+
+  it("un problème à surveiller se compte sur Réglages, et le menu ne dit pas que tout fonctionne", async () => {
+    const problem = (severity: string, setup = false) => ({ code: "disk_low", severity, params: {}, target: null, doc: null, setup });
+    serve([WASHER, SOLAR, BATTERY], { "api/diagnostic/problems": [problem("watch")] });
+    const { unmount } = await open();
+    expect(await screen.findByTitle("1 problème à regarder")).toHaveTextContent("1");
+    await userEvent.setup().click(document.querySelector(".nx-top .nx-sync-button")!);
+    expect(screen.getByRole("button", { name: "1 problème à regarder" })).toBeInTheDocument();
+    expect(screen.queryByText("Tout fonctionne")).toBeNull();
+    unmount();
+    // Les étapes de la mise en route ne sont pas des problèmes.
+    serve([WASHER, SOLAR, BATTERY], { "api/diagnostic/problems": [problem("blocking", true)] });
+    await open();
+    expect(document.querySelector('a[data-section="settings"] b')).toBeNull();
   });
 
   it("serveur sans réponse : l'écran le dit, sans valeur", async () => {

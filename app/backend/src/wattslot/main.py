@@ -48,6 +48,7 @@ from wattslot import (
 from wattslot.aggregation import PERIODS, Aggregate, AggregationStatus, Aggregator
 from wattslot.assistant import chat as assistant_chat
 from wattslot.assistant import context as assistant_context
+from wattslot.assistant import facts as assistant_facts
 from wattslot.assistant import home_config as assistant_home_config
 from wattslot.assistant import open_webui
 from wattslot.assistant import prompts as assistant_prompts
@@ -826,6 +827,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except open_webui.OpenWebUIError:
             return []
 
+    async def with_facts(
+        state: Any, message: assistant_chat.ChatMessage
+    ) -> tuple[assistant_chat.ChatMessage, assistant_facts.About | None, str | None]:
+        """La question, précédée des chiffres de WattSlot qu'elle demande (``facts``), ce sur quoi
+        elle porte, et la réponse quand ces chiffres suffisent : aucun modèle ne la réécrit."""
+        subject = message.subject
+        found = await assistant_facts.facts(
+            state,
+            message.text,
+            message.history,
+            message.context,
+            message.language,
+            assistant_facts.About(**subject.model_dump()) if subject is not None else None,
+        )
+        if found is None:
+            return message, None, None
+        asked = f"{message.text} ({found.period})" if found.period else message.text
+        text = f"{found.text}\n\n{asked}"
+        history = [] if found.alone else message.history
+        question = message.model_copy(update={"text": text, "history": history})
+        return question, found.about, found.answer
+
     @app.post("/api/assistant/chat")
     async def post_assistant_chat(
         request: Request, message: assistant_chat.ChatMessage
@@ -834,6 +857,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         modèle d'Open WebUI (agent « open_webui:<modèle> ») ; 503 sans HA connecté (ou sans
         Open WebUI configuré), 502 si l'un ou l'autre refuse ou ne répond pas à temps."""
         agent = message.agent_id or ""
+        message, _, answer = await with_facts(request.app.state, message)
+        if answer is not None:
+            return assistant_chat.ChatReply(
+                text=answer.replace("**", ""), conversation_id=message.conversation_id
+            )
         if agent.startswith(open_webui.AGENT_PREFIX):
             setting = open_webui.load(request.app.state.database)
             if not setting.ready:
@@ -877,11 +905,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         agent = message.agent_id or ""
         context = (
             await assistant_context.describe(state, message.context, message.language)
-            if message.context is not None
+            if message.context is not None and not message.context_known
             else None
         )
+        question, about, answer = await with_facts(state, message)
         events: AsyncIterator[dict[str, Any]]
-        if agent.startswith(open_webui.AGENT_PREFIX):
+        if answer is not None:
+            events = assistant_chat.computed(answer, message.conversation_id)
+        elif agent.startswith(open_webui.AGENT_PREFIX):
             setting = open_webui.load(state.database)
             if not setting.ready:
                 raise HTTPException(status_code=503, detail="Open WebUI non configuré")
@@ -899,8 +930,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 setting,
                 agent.removeprefix(open_webui.AGENT_PREFIX),
                 f"{system}\n\n{context}" if context else system,
-                message.history,
-                message.text,
+                question.history,
+                question.text,
                 tools,
                 call,
             )
@@ -909,12 +940,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(status_code=403, detail="home_assistant_chat_disabled")
             client = connected_client(request)
             try:
-                reply = await assistant_chat.send(client, message, context)
+                reply = await assistant_chat.send(client, question, context)
             except (CommandError, NotConnectedError, TimeoutError) as error:
                 raise HTTPException(status_code=502, detail=str(error)) from error
             events = assistant_chat.whole(reply)
         return StreamingResponse(
-            assistant_chat.lines(events),
+            assistant_chat.lines(events, about),
             media_type="application/x-ndjson",
             # « no-transform », et l'en-tête de nginx : un intermédiaire ne retient pas la réponse.
             headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},

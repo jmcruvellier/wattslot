@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from wattslot.aggregation import QUARTER, Aggregate
+from wattslot.aggregation import HOUR, QUARTER, Aggregate
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor, sensor_iri
 from wattslot.planning.journal import CycleJournal, appliances, cycles_summary, real_cycles
@@ -63,10 +63,22 @@ class QuarterReader:
             )
 
     def read(self, entity_id: str, period: str, start: datetime, end: datetime) -> list[Aggregate]:
-        assert period == QUARTER
         return sorted(
-            (a for a in self.data[entity_id] if start <= a.start < end), key=lambda a: a.start
+            (a for a in self.data[entity_id] if a.period == period and start <= a.start < end),
+            key=lambda a: a.start,
         )
+
+    def add_hours(self, day: date, used: dict[int, float]) -> None:
+        """Compteur d'une journée entière à l'heure, sans aucun quart d'heure."""
+        for hour in range(24):
+            self.data[ENERGY].append(
+                Aggregate(
+                    entity_id=ENERGY,
+                    period=HOUR,
+                    start=local(day, hour),
+                    energy_kwh=used.get(hour, 0.0),
+                )
+            )
 
 
 def raw_cycle(
@@ -114,7 +126,9 @@ def test_profile_uses_raw_days_then_quarters(
 
     profile = journal.profile(washer, TODAY)
 
-    assert journal.sources(washer, TODAY) == {"quarters": 28, "raw": 2}
+    assert journal.sources(washer, TODAY) == {"quarters": 12, "raw": 2}
+    # Une journée sans aucune mesure n'est pas « sans cycle » : elle n'est pas inscrite.
+    assert TODAY - timedelta(days=20) not in journal.known_days(washer)
     by_day = {c.start.astimezone(PARIS).date(): c for c in profile.cycles}
     assert by_day[TODAY - timedelta(days=1)].minutes == 80  # précision du brut
     assert by_day[TODAY - timedelta(days=1)].energy_kwh == pytest.approx(0.24)
@@ -324,3 +338,68 @@ def test_real_cycles_of_a_closed_day(setup: tuple[CycleJournal, RawStores, Quart
 
     assert cycle.start == local(TODAY, 9) and not cycle.running
     assert real_cycles(MODEL, raw, end)["Lave-linge"] == ()  # lu sur le lendemain : rien
+
+
+def test_days_older_than_the_quarters_are_rebuilt_from_the_hours(
+    setup: tuple[CycleJournal, RawStores, QuarterReader],
+) -> None:
+    """27/12/2026 : les cycles d'octobre d'un sèche-linge n'étaient plus nulle part, alors que
+    son compteur était gardé à l'heure."""
+    journal, _, reader = setup
+    washer = appliances(MODEL)[0]
+    old = TODAY - timedelta(days=60)
+    reader.add_hours(old, {9: 0.8, 10: 0.4, 15: 0.9})
+    reader.add_hours(old + timedelta(days=1), {})
+    for k in range(1, 8):
+        reader.add_cycle(TODAY - timedelta(days=k), 10, 6, 0.3)
+    profile = journal.profile(washer, TODAY)
+
+    journal.complete(washer, old - timedelta(days=1), TODAY - timedelta(days=1))
+
+    known = journal.known_days(washer)
+    assert (known[old], known[old + timedelta(days=1)]) == ("hours", "hours")
+    assert old - timedelta(days=1) not in known  # aucune heure : inconnue
+    rebuilt = journal.hourly_cycles(washer, old, old)
+    assert [(c.start, c.minutes, c.energy_kwh) for c in rebuilt] == [
+        (local(old, 9), 120, 1.2),
+        (local(old, 15), 60, 0.9),
+    ]
+    assert all(c.hourly for c in rebuilt)
+    # L'apprentissage ne les voit pas : même profil, même liste de cycles mesurés.
+    assert journal.cycles(washer, old, TODAY) == journal.measured(washer, TODAY)
+    assert journal.profile(washer, TODAY) == profile
+
+
+def test_a_known_day_is_never_replaced_by_the_hours(
+    setup: tuple[CycleJournal, RawStores, QuarterReader],
+) -> None:
+    journal, _, reader = setup
+    washer = appliances(MODEL)[0]
+    day = TODAY - timedelta(days=40)
+    reader.add_cycle(day, 10, 6, 0.3)
+    journal.record(washer, [day])
+    before = journal.cycles(washer, day, day)
+    # L'historique d'un capteur est repris, puis les quarts d'heure passent leur durée.
+    journal._database.execute("UPDATE appliance_days SET source = 'recheck'")
+    reader.data.clear()
+    reader.add_hours(day, {10: 0.2, 11: 0.1})
+
+    journal.complete(washer, day, TODAY - timedelta(days=1))
+
+    assert before and journal.cycles(washer, day, day) == before
+
+
+def test_an_empty_day_measured_too_early_is_filled_again(
+    setup: tuple[CycleJournal, RawStores, QuarterReader],
+) -> None:
+    journal, _, reader = setup
+    washer = appliances(MODEL)[0]
+    day = TODAY - timedelta(days=40)
+    journal._database.execute(
+        "INSERT INTO appliance_days VALUES ('washer', ?, 'recheck', '[]')", (day.isoformat(),)
+    )
+    reader.add_hours(day, {10: 0.5})
+
+    journal.complete(washer, day, TODAY - timedelta(days=1))
+
+    assert [c.energy_kwh for c in journal.hourly_cycles(washer, day, day)] == [0.5]

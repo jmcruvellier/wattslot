@@ -13,7 +13,8 @@ from typing import Any, Literal
 import anyio
 from pydantic import BaseModel, Field
 
-from wattslot import currency, house_history
+from wattslot import house_history
+from wattslot.assistant.tools import cost_text, now_text
 from wattslot.languages import number
 from wattslot.planning.explain import catalog, duration_text
 from wattslot.planning.warning_texts import long_date
@@ -33,10 +34,13 @@ def _energy(value: float, lang: str) -> str:
     return f"{number(value, lang, 2)}\u00a0kWh"
 
 
-def _balance(
-    balance: house_history.Balance, lang: str, only: Sequence[str] | None = None
+def balance_facts(
+    balance: house_history.Balance,
+    lang: str,
+    only: Sequence[str] | None = None,
+    cost: bool = False,
 ) -> list[str]:
-    """``only`` : ces énergies seulement, sans le coût."""
+    """``only`` : ces énergies seulement, et le coût si ``cost``."""
     texts = catalog(lang)
     energies = {
         "consumption": balance.consumption_kwh,
@@ -51,9 +55,11 @@ def _balance(
         for name, value in energies.items()
         if value is not None and (only is None or name in only)
     ]
-    if only is None and balance.cost_eur is not None:
-        cost = currency.amount(balance.cost_eur, lang)
-        found.append(texts["assistant.context.fact.cost"].format(value=cost))
+    if (only is None or cost) and balance.cost_eur is not None:
+        value = cost_text(balance.cost_eur, balance.subscription_eur, lang)
+        found.append(texts["assistant.context.fact.cost"].format(value=value))
+    elif cost and only is not None:
+        found.append(texts["assistant.facts.cost_unknown"])
     if found and balance.hours_missing:
         found.append(texts["assistant.context.fact.missing"].format(value=balance.hours_missing))
     if found and balance.hours_planned:
@@ -71,6 +77,10 @@ def _cycle(cycle: house_history.CycleRecord, history: Any, lang: str) -> list[st
             "power": f"{of.mean_w} W",
         }
 
+    if cycle.hourly:  # ni durée ni puissance : ses bornes ne sont connues qu'à l'heure près
+        kwh = _energy(cycle.energy_kwh, lang)
+        energy = texts["assistant.context.fact.energy"].format(value=kwh)
+        return [energy, texts["assistant.context.fact.rebuilt"]]
     found = [
         texts[f"assistant.context.fact.{name}"].format(value=value)
         for name, value in measures(cycle).items()
@@ -102,7 +112,7 @@ async def _day(state: Any, day: date, lang: str, only: Sequence[str] | None = No
     report = await anyio.to_thread.run_sync(
         house_history.day_report, state, house, day, view, now, None
     )
-    return _balance(report.balance, lang, only)
+    return balance_facts(report.balance, lang, only)
 
 
 async def _device(state: Any, context: ScreenContext, lang: str) -> tuple[str, list[str]] | None:
@@ -130,7 +140,7 @@ async def _device(state: Any, context: ScreenContext, lang: str) -> tuple[str, l
                 days=len(measured), energy=_energy(sum(measured), lang)
             )
         )
-    if history.cycles:
+    if history.cycles and not history.cycles[0].hourly:
         last = history.cycles[0]
         facts.append(
             texts["assistant.context.fact.last_cycle"].format(
@@ -157,6 +167,15 @@ async def _battery(state: Any, lang: str) -> list[str]:
     return facts + await _day(state, today, lang, ("charged", "discharged"))
 
 
+async def flow_facts(state: Any, lang: str) -> str | None:
+    """Les flux du moment et leur quart d'heure, et ce qui les distingue d'un relevé de HA."""
+    from wattslot.views.routes import day_view_of
+
+    view = await day_view_of(state, "today", lang)
+    text = now_text(view.now, state.raw.zone, lang) if view is not None else None
+    return f"{text}. {catalog(lang)['assistant.flow.instant']}" if text else None
+
+
 async def describe(state: Any, context: ScreenContext, lang: str) -> str | None:
     """Texte joint à la question ; ``None`` quand l'écran ne dit rien d'utile."""
     texts = catalog(lang)
@@ -179,7 +198,7 @@ async def describe(state: Any, context: ScreenContext, lang: str) -> str | None:
         what = texts["assistant.context.period"].format(
             start=long_date(report.start, lang), end=long_date(report.end, lang)
         )
-        facts = _balance(report.balance, lang)
+        facts = balance_facts(report.balance, lang)
     elif context.screen in ("device", "cycle"):
         found = await _device(state, context, lang)
         if found is None:
@@ -188,7 +207,13 @@ async def describe(state: Any, context: ScreenContext, lang: str) -> str | None:
     elif context.screen == "battery":
         what = texts["assistant.context.battery"]
         facts = await _battery(state, lang)
-    elif context.screen in ("now", "week", "home", "settings"):
+    elif context.screen == "now":
+        what = texts["assistant.context.now"]
+        flows = await flow_facts(state, lang)
+        if flows:
+            head = texts["assistant.context.screen"].format(what=what)
+            return f"{head} {flows} {texts['assistant.context.rule']}"
+    elif context.screen in ("week", "home", "settings"):
         what = texts[f"assistant.context.{context.screen}"]
     else:
         return None

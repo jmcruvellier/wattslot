@@ -2,6 +2,8 @@
 // elles ne partent ni dans une sauvegarde ni chez les autres personnes de la maison. En échange,
 // un téléphone et un ordinateur ont chacun les leurs.
 
+import type { About } from "./ask";
+
 export type From = "me" | "assistant";
 
 export interface Line {
@@ -13,6 +15,7 @@ export interface Line {
   stopped?: boolean; // arrêtée par l'utilisateur, peut-être en cours de phrase
   tools?: string[]; // ce que le modèle a consulté
   by?: string; // moteur qui a répondu
+  about?: About; // ce sur quoi portait la question : les suites proposées en viennent
 }
 
 export interface Chat {

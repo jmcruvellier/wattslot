@@ -2422,6 +2422,15 @@
     "devices_cost": "Costo al prezzo di ogni ora, sole compreso.",
     "cycles_one": "{count} ciclo",
     "cycles_other": "{count} cicli",
+    "cycles_none": "nessun ciclo",
+    "cycles_since": "noti dal {date}",
+    "cycles_unknown": "cicli sconosciuti",
+    "cycles_unknown_short": "sconosciuti",
+    "cycles_note": "≥: cicli in parte ricostruiti dalle ore del contatore; due cicli di seguito contano come uno.",
+    "cycle_hourly": "Ricostruito dalle ore del contatore: orari e durata con la precisione di un'ora, senza curva. Due cicli di seguito possono apparire come uno.",
+    "cycle_hourly_short": "Con la precisione di un'ora",
+    "day_hourly": "Cicli ricostruiti dalle ore del contatore: orari con la precisione di un'ora.",
+    "day_cycles_unknown": "Cicli sconosciuti quel giorno, per mancanza di misure: {devices}.",
     "solar_share": "{percent}% solare",
     "forecast_future": "Ciò che il calcolo si aspetta da questa giornata.",
     "forecast_compare": "La prima previsione del giorno, a confronto con ciò che accade.",
@@ -2966,7 +2975,54 @@
       "engine": "Chi risponde",
       "engine_auto": "Automatico (assistente preferito)",
       "engine_ready": "{name} ({from}) può rispondere.",
-      "engine_ha": "La domanda e il contesto mostrato vanno a Home Assistant, poi al modello del suo agente. L'agente conserva i propri permessi: ciò che può comandare si imposta in Home Assistant.",
+      "accept": "Completa",
+      "suggested": "Finale proposto: {text}",
+      "next_label": "Domande successive",
+      "of": {
+        "WaterHeater": "dello scaldabagno",
+        "WashingMachine": "della lavatrice",
+        "Dryer": "dell'asciugatrice",
+        "Dishwasher": "della lavastoviglie",
+        "PoolPump": "della pompa della piscina",
+        "named": "di {name}"
+      },
+      "when": {
+        "this_month": "questo mese",
+        "last_month": "il mese scorso",
+        "yesterday": "ieri",
+        "this_week": "questa settimana"
+      },
+      "complete": {
+        "cycles": "Quanti cicli {of} ho fatto {period}?",
+        "duration": "Qual è la durata media di un ciclo {of} {period}?",
+        "energy": "Qual è il consumo {of} {period}?",
+        "cost": "Qual è il costo {of} {period}?",
+        "house_energy": "Quanto ha consumato la casa {period}?",
+        "house_cost": "Quanto mi è costata l'elettricità {period}?",
+        "bought": "Quanto ho acquistato dalla rete {period}?",
+        "solar": "Quanto hanno prodotto i pannelli {period}?",
+        "which": "Quale apparecchio ha consumato di più {period}?",
+        "now": "Quanto consuma la casa in questo momento?",
+        "battery": "Qual è il livello della batteria?",
+        "tomorrow": "Qual è il piano di domani?",
+        "weather": "Che tempo farà domani?"
+      },
+      "next": {
+        "duration": "Qual è la durata media di un ciclo?",
+        "cycles": "Quanti cicli in questo periodo?",
+        "last_month": "E il mese scorso?",
+        "this_month": "E questo mese?",
+        "cycles_cost": "Quanto mi sono costati questi cicli?",
+        "device_cost": "Quanto mi è costato questo apparecchio?",
+        "house_cost": "Quanto mi è costata l'elettricità?",
+        "device_energy": "Qual è il suo consumo?",
+        "house_energy": "Quanto ha consumato la casa?",
+        "which": "Quale apparecchio ha consumato di più?",
+        "battery": "Qual è il livello della batteria?",
+        "today_cost": "Quanto costerà la giornata?",
+        "plan": "Qual è il piano della giornata?"
+      },
+      "engine_ha": "La domanda, il contesto mostrato e le cifre di WattSlot che richiede vanno a Home Assistant, poi al modello del suo agente. L'agente conserva i propri permessi: ciò che può comandare si imposta in Home Assistant.",
       "engine_webui": "La domanda, il contesto mostrato e ciò che il modello legge in WattSlot vanno a Open WebUI, poi al modello scelto, in rete locale o online. Questo modello può solo leggere.",
       "questions": {
         "now": {
@@ -3025,7 +3081,8 @@
           "three": "Che cosa sa WattSlot della mia casa?"
         }
       },
-      "by": "Risposte di {from} · {name}",
+      "computed": "Dati di WattSlot",
+      "by": "{from} · {name}",
       "welcome_help": "WattSlot allega ciò che sta guardando: {what}. Scelga una domanda o scriva la sua."
     },
     "why_ask": "Chiedi all'assistente",

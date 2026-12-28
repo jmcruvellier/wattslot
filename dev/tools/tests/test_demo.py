@@ -3,6 +3,8 @@ capteurs que la détection et le journal des cycles de l'application savent lire
 
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -245,7 +247,8 @@ def test_the_history_is_imported_before_the_first_plan(tmp_path: Path) -> None:
     l'historique » et gardés comme provisoires (bandeau « Plan provisoire » dans les vues)."""
     database = open_database(tmp_path)
     followed = {"sensor.demo_grid_import": object(), "sensor.demo_solar": object()}
-    aggregator = Aggregator(_Targets(followed), None, None, database)  # type: ignore[arg-type]
+    raw = SimpleNamespace(zone=ZoneInfo("Europe/Paris"))
+    aggregator = Aggregator(_Targets(followed), raw, None, database)  # type: ignore[arg-type]
     assert aggregator._history_status().pending == sorted(followed)
 
     history_imported(database, followed, datetime(2026, 6, 15, 14, 30, tzinfo=UTC))

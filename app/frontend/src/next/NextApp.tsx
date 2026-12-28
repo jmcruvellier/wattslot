@@ -11,7 +11,7 @@ import { reveal } from "../common/reveal";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Configuration } from "../home/configuration";
 import type { HomeModel } from "../home/types";
-import { useStatus } from "../nav/status";
+import { problemsText, toLookAt, useStatus } from "../nav/status";
 import { UpdateContext, useUpdate } from "../nav/updates";
 import { useLastRun } from "../plan/PlanActions";
 import { CardsContext } from "../ui/cards";
@@ -158,6 +158,7 @@ export default function NextApp() {
     document.title = `${t(`next.nav.${section}`)} · ${t("app.title")}`;
   }, [section, t]);
 
+  const problems = toLookAt(status);
   const unusual = devices.data?.filter((device) => device.alert).length ?? 0;
   const links: { section: Section; icon: GlyphName; route: NextRoute }[] = [
     { section: "planning", icon: "calendar", route: { view: "now" } },
@@ -194,6 +195,9 @@ export default function NextApp() {
                       <span>{t(`next.nav.${link.section}`)}</span>
                       {link.section === "devices" && unusual > 0 && (
                         <b title={t("next.alert.count", { count: unusual })}>{unusual}</b>
+                      )}
+                      {link.section === "settings" && problems.length > 0 && (
+                        <b title={problemsText(problems, t)}>{problems.length}</b>
                       )}
                     </a>
                   ))}

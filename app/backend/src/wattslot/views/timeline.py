@@ -35,6 +35,7 @@ class Bar(BaseModel):
     energy_kwh: float
     action: Literal["charge", "discharge"] | None = None  # batterie
     mode: str | None = None  # vitesse de la filtration
+    hourly: bool = False  # cycle passé reconstruit sur les heures : bornes à l'heure près
     # Fin d'un cycle commencé la veille avant minuit (débordement) : de 0 h à sa fin, rien à
     # lancer. Un cycle qui déborde a, lui, ``end_hour`` au-delà de 24.
     carried: bool = False

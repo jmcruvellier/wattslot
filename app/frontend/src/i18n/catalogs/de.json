@@ -2422,6 +2422,15 @@
     "devices_cost": "Kosten zum Preis jeder Stunde, Sonne eingerechnet.",
     "cycles_one": "{count} Durchlauf",
     "cycles_other": "{count} Durchläufe",
+    "cycles_none": "kein Durchlauf",
+    "cycles_since": "bekannt seit {date}",
+    "cycles_unknown": "Durchläufe unbekannt",
+    "cycles_unknown_short": "unbekannt",
+    "cycles_note": "≥: Durchläufe teilweise aus den Stundenwerten des Zählers rekonstruiert; zwei direkt aufeinanderfolgende zählen als einer.",
+    "cycle_hourly": "Aus den Stundenwerten des Zählers rekonstruiert: Zeiten und Dauer auf die Stunde genau, ohne Kurve. Zwei direkt aufeinanderfolgende Durchläufe können als einer erscheinen.",
+    "cycle_hourly_short": "Auf die Stunde genau",
+    "day_hourly": "Durchläufe aus den Stundenwerten des Zählers rekonstruiert: Zeiten auf die Stunde genau.",
+    "day_cycles_unknown": "Durchläufe an diesem Tag mangels Messwerten unbekannt: {devices}.",
     "solar_share": "{percent} % Sonne",
     "forecast_future": "Was die Berechnung von diesem Tag erwartet.",
     "forecast_compare": "Die erste Prognose des Tages im Vergleich zum Verlauf.",
@@ -2966,7 +2975,54 @@
       "engine": "Wer antwortet",
       "engine_auto": "Automatisch (bevorzugter Assistent)",
       "engine_ready": "{name} ({from}) kann antworten.",
-      "engine_ha": "Ihre Frage und der angezeigte Kontext gehen an Home Assistant, dann an das Modell seines Agenten. Dieser behält seine eigenen Rechte: Was er steuern darf, wird in Home Assistant eingestellt.",
+      "accept": "Ergänzen",
+      "suggested": "Vorgeschlagene Ergänzung: {text}",
+      "next_label": "Nächste Fragen",
+      "of": {
+        "WaterHeater": "des Warmwasserbereiters",
+        "WashingMachine": "der Waschmaschine",
+        "Dryer": "des Trockners",
+        "Dishwasher": "des Geschirrspülers",
+        "PoolPump": "der Poolpumpe",
+        "named": "von {name}"
+      },
+      "when": {
+        "this_month": "diesen Monat",
+        "last_month": "letzten Monat",
+        "yesterday": "gestern",
+        "this_week": "diese Woche"
+      },
+      "complete": {
+        "cycles": "Wie viele Zyklen {of} gab es {period}?",
+        "duration": "Wie lange dauert ein Zyklus {of} im Durchschnitt {period}?",
+        "energy": "Wie hoch war der Verbrauch {of} {period}?",
+        "cost": "Wie hoch waren die Kosten {of} {period}?",
+        "house_energy": "Wie viel hat das Haus {period} verbraucht?",
+        "house_cost": "Was hat mein Strom {period} gekostet?",
+        "bought": "Wie viel Strom habe ich {period} aus dem Netz gekauft?",
+        "solar": "Wie viel haben die Module {period} erzeugt?",
+        "which": "Welches Gerät hat {period} am meisten verbraucht?",
+        "now": "Wie viel verbraucht das Haus gerade?",
+        "battery": "Wie voll ist die Batterie?",
+        "tomorrow": "Wie sieht der Plan für morgen aus?",
+        "weather": "Wie wird das Wetter morgen?"
+      },
+      "next": {
+        "duration": "Wie lange dauert ein Zyklus im Durchschnitt?",
+        "cycles": "Wie viele Zyklen in diesem Zeitraum?",
+        "last_month": "Und letzten Monat?",
+        "this_month": "Und diesen Monat?",
+        "cycles_cost": "Was haben mich diese Zyklen gekostet?",
+        "device_cost": "Was hat mich dieses Gerät gekostet?",
+        "house_cost": "Was hat mein Strom gekostet?",
+        "device_energy": "Wie hoch ist sein Verbrauch?",
+        "house_energy": "Wie viel hat das Haus verbraucht?",
+        "which": "Welches Gerät hat am meisten verbraucht?",
+        "battery": "Wie voll ist die Batterie?",
+        "today_cost": "Was wird der Tag kosten?",
+        "plan": "Wie sieht der Plan für heute aus?"
+      },
+      "engine_ha": "Ihre Frage, der angezeigte Kontext und die dafür nötigen Zahlen von WattSlot gehen an Home Assistant, dann an das Modell seines Agenten. Dieser behält seine eigenen Rechte: Was er steuern darf, wird in Home Assistant eingestellt.",
       "engine_webui": "Ihre Frage, der angezeigte Kontext und was das Modell in WattSlot liest, gehen an Open WebUI und dann an das gewählte Modell, in Ihrem Netz oder online. Dieses Modell kann nur lesen.",
       "questions": {
         "now": {
@@ -3025,7 +3081,8 @@
           "three": "Was weiß WattSlot über mein Haus?"
         }
       },
-      "by": "Antworten von {from} · {name}",
+      "computed": "Zahlen von WattSlot",
+      "by": "{from} · {name}",
       "welcome_help": "WattSlot fügt hinzu, was Sie gerade ansehen: {what}. Wählen Sie eine Frage oder schreiben Sie Ihre eigene."
     },
     "why_ask": "Den Assistenten fragen",

@@ -5,12 +5,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 
 import { useI18n } from "../../i18n/I18nProvider";
 import { zoned } from "../../i18n/homeTime";
+import { useHouse } from "../home";
 import { Glyph } from "../icons";
 import { usePanel } from "../panel";
 import { Btn, Plain } from "../ui";
 import { forgotten, type Chat, type Line } from "./chats";
 import { questionsOf } from "./context";
+import { Composer } from "./Composer";
 import Markdown from "./Markdown";
+import { followUps } from "./suggest";
 import { FROM, useAssistant } from "./useAssistant";
 
 // Écran où se lit ce que le modèle a consulté.
@@ -196,6 +199,33 @@ function useVisibleHeight(): CSSProperties {
 
 const isPhone = () => window.matchMedia?.("(max-width: 899px)").matches ?? false;
 
+/** Fournisseur et modèle sur une ligne. Un nom trop long finit par « … » : le survol, le clavier et
+ * le toucher le montrent entier. */
+function Engine({ state, children }: { state: "ready" | "loading" | "off"; children: string }) {
+  const line = useRef<HTMLElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const node = line.current;
+    if (!node) return;
+    const read = () => setCut(node.scrollWidth > node.clientWidth);
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(read);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [children]);
+  return (
+    <small className="nx-ask-engine-name" data-state={state} data-cut={cut || undefined} tabIndex={cut ? 0 : undefined}>
+      <span ref={line}>{children}</span>
+      {cut && (
+        <span className="nx-ask-engine-full" aria-hidden="true">
+          {children}
+        </span>
+      )}
+    </small>
+  );
+}
+
 export default function AssistantPanel() {
   const { t } = useI18n();
   const assistant = useAssistant();
@@ -224,14 +254,24 @@ export default function AssistantPanel() {
     };
   }, [setOpen]);
 
+  // La page dessous ne défile plus (feuille de style) et se retrouve où on l'a laissée, sauf si l'on
+  // est parti sur un autre écran depuis le volet.
+  useEffect(() => {
+    const { scrollY } = window;
+    const { hash } = window.location;
+    return () => {
+      if (window.location.hash === hash && window.scrollY !== scrollY) window.scrollTo({ top: scrollY, behavior: "instant" });
+    };
+  }, []);
+
   // Au clavier : l'ouverture mène à la question, la fermeture rend la main au bouton d'avant. Sur
   // téléphone, le clavier ne s'ouvre pas de lui-même par-dessus les questions proposées.
   useEffect(() => {
     const before = document.activeElement;
-    if (isPhone()) title.current?.focus();
-    else input.current?.focus();
+    if (isPhone()) title.current?.focus({ preventScroll: true });
+    else input.current?.focus({ preventScroll: true });
     return () => {
-      if (before instanceof HTMLElement && before.isConnected) before.focus();
+      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
     };
   }, []);
 
@@ -239,13 +279,6 @@ export default function AssistantPanel() {
     const box = log.current;
     if (box && follow.current && !history) box.scrollTop = lines.length === 0 ? 0 : box.scrollHeight;
   }, [lines.length, writing?.text, chat?.id, history]);
-
-  useLayoutEffect(() => {
-    const area = input.current;
-    if (!area) return;
-    area.style.height = "auto";
-    area.style.height = `${Math.min(area.scrollHeight + 2, 160)}px`;
-  }, [draft, history]);
 
   const link = (hash: string) => {
     if (isPhone()) {
@@ -258,6 +291,15 @@ export default function AssistantPanel() {
     follow.current = true;
     assistant.send(text);
   };
+  // Une suite proposée se relit et se modifie : elle remplit la saisie, sans partir.
+  const fill = (question: string) => {
+    setDraft(question);
+    const area = input.current;
+    area?.focus();
+    requestAnimationFrame(() => area?.setSelectionRange(question.length, question.length));
+  };
+  const house = useHouse();
+  const next = writing || trouble ? [] : followUps(lines, shown, house, t);
   const lost = chat !== null && forgotten(chat, now) && lines.length > 0 && !mine;
   const last = lines.at(-1);
   const again = last !== undefined && !writing && !trouble && (last.from === "me" || last.error || last.stopped || engine?.from === "Open WebUI");
@@ -286,9 +328,9 @@ export default function AssistantPanel() {
           <h2 ref={title} tabIndex={-1}>
             {t("next.ask.title")}
           </h2>
-          <small data-state={trouble === null ? "ready" : trouble === "loading" ? "loading" : "off"} title={state}>
+          <Engine state={trouble === null ? "ready" : trouble === "loading" ? "loading" : "off"}>
             {trouble === null ? state : t(trouble === "loading" ? "next.ask.state.loading" : "next.ask.state.off")}
-          </small>
+          </Engine>
         </div>
         <Plain className="nx-ask-icon" aria-label={t("next.ask.history")} title={t("next.ask.history")} aria-pressed={history} onClick={() => setHistory(!history)}>
           <Glyph name="history" size={20} />
@@ -369,6 +411,15 @@ export default function AssistantPanel() {
                 </p>
               </div>
             )}
+            {next.length > 0 && (
+              <div className="nx-ask-next" role="group" aria-label={t("next.ask.next_label")}>
+                {next.map((question) => (
+                  <Plain key={question} onClick={() => fill(question)}>
+                    {question}
+                  </Plain>
+                ))}
+              </div>
+            )}
             {lost && <p className="nx-note">{t("next.ask.forgotten")}</p>}
           </div>
 
@@ -393,34 +444,7 @@ export default function AssistantPanel() {
                 </Plain>
               )}
             </div>
-            <div className="nx-ask-field">
-              <textarea
-                ref={input}
-                rows={1}
-                maxLength={4000}
-                value={draft}
-                aria-label={t("assistant.chat.input")}
-                placeholder={t("next.ask.placeholder")}
-               
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  // Entrée envoie, Maj+Entrée passe à la ligne ; au doigt, Entrée passe à la ligne.
-                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !window.matchMedia?.("(pointer: coarse)").matches) {
-                    event.preventDefault();
-                    submit(draft);
-                  }
-                }}
-              />
-              {writing ? (
-                <Plain className="nx-ask-send" aria-label={t("next.ask.stop")} title={t("next.ask.stop")} onClick={assistant.stop}>
-                  <Glyph name="stop" size={20} />
-                </Plain>
-              ) : (
-                <Plain type="submit" className="nx-ask-send" aria-label={t("assistant.chat.send")} title={t("assistant.chat.send")} disabled={!draft.trim() || trouble !== null}>
-                  <Glyph name="send" size={20} />
-                </Plain>
-              )}
-            </div>
+            <Composer inputRef={input} onSend={submit} />
           </form>
         </>
       )}

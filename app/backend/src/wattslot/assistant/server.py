@@ -84,7 +84,7 @@ def build(state: Callable[[], Any], problems: Callable[[], Awaitable[Sequence[An
         """Measured totals of a week or a month (this_week, last_week, this_month, last_month,
         or the name of the month asked, like october): energy, energy per appliance, number of
         cycles per appliance."""
-        return tools.get_statistics(state(), period)
+        return await tools.get_statistics(state(), period)
 
     @server.tool(annotations=READ_ONLY)
     async def get_forecast(day: str = "today") -> dict[str, Any]:

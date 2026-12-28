@@ -7,6 +7,7 @@ que l'agent garde le fil ; l'application n'enregistre pas la conversation. Un ag
 
 import json
 from collections.abc import AsyncIterator
+from datetime import date
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -17,14 +18,27 @@ from wattslot.home_assistant import HomeAssistantClient
 from wattslot.languages import Language
 
 
+class Subject(BaseModel):
+    """Ce sur quoi portait la dernière réponse chiffrée, tel que le serveur l'avait dit à la page
+    (``facts.About``) : « Et en octobre ? » garde l'appareil et le chiffre demandé."""
+
+    devices: list[str] = Field(default=[], max_length=20)
+    topics: list[str] = Field(default=[], max_length=10)
+    first: date | None = None
+    last: date | None = None
+
+
 class ChatMessage(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     agent_id: str | None = None  # aucun : l'agent de l'assistant préféré de HA
     conversation_id: str | None = None
     language: Language = "fr"
-    # Messages précédents, pour Open WebUI qui ne garde pas le fil (HA s'en passe).
+    # Messages précédents : pour Open WebUI, qui ne garde pas le fil, et pour savoir de quoi parle
+    # « Et le mois dernier ? » (``facts``), quel que soit l'agent.
     history: list[HistoryLine] = Field(default=[], max_length=60)
+    subject: Subject | None = None
     context: ScreenContext | None = None  # écran regardé, si l'utilisateur ne l'a pas retiré
+    context_known: bool = False  # l'agent a déjà reçu cet écran : ne pas le lui redire
 
 
 class ChatReply(BaseModel):
@@ -64,9 +78,25 @@ async def whole(reply: ChatReply) -> AsyncIterator[dict[str, Any]]:
     yield {"type": "done", "conversation_id": reply.conversation_id, "error": reply.error}
 
 
-async def lines(events: AsyncIterator[dict[str, Any]]) -> AsyncIterator[str]:
-    """Une ligne JSON par événement ; la dernière dit la fin, ou l'erreur d'Open WebUI."""
+async def computed(text: str, conversation_id: str | None) -> AsyncIterator[dict[str, Any]]:
+    """Réponse chiffrée par WattSlot, sans modèle : la page le dit sous elle."""
+    yield {"type": "delta", "text": text}
+    yield {
+        "type": "done",
+        "conversation_id": conversation_id,
+        "error": False,
+        "computed": True,
+    }
+
+
+async def lines(
+    events: AsyncIterator[dict[str, Any]], about: BaseModel | None = None
+) -> AsyncIterator[str]:
+    """Une ligne JSON par événement ; la dernière dit la fin, ou l'erreur d'Open WebUI.
+    ``about`` : ce sur quoi porte la question, dit en premier quand il est connu."""
     ended = False
+    if about is not None:
+        yield json.dumps({"type": "about", **about.model_dump(mode="json")}) + "\n"
     try:
         async for event in events:
             ended = event["type"] == "done"

@@ -9,13 +9,32 @@ export interface Question {
   conversation_id: string | null;
   language: string;
   history: { role: "user" | "assistant"; content: string }[];
+  subject?: Subject | null; // ce sur quoi portait la dernière réponse chiffrée
   context: ScreenContext | null;
+  context_known?: boolean; // l'agent a déjà reçu cet écran : le serveur ne le lui redit pas
+}
+
+/** L'appareil, le chiffre demandé et la période d'une réponse, rendus au serveur avec la suite. */
+export type Subject = Pick<About, "devices" | "topics" | "first" | "last">;
+
+/** Ce sur quoi portait la question, tel que le serveur l'a reconnu. */
+export interface About {
+  devices: string[];
+  topics: string[];
+  now: boolean;
+  current: boolean; // la période comprend aujourd'hui
+  earlier: boolean; // des mesures existent avant
+  cycles: boolean;
+  priced: boolean;
+  first?: string | null; // jours de la période (absents d'une conversation plus ancienne)
+  last?: string | null;
 }
 
 export type Event =
   | { type: "delta"; text: string }
   | { type: "reading"; tools?: string[] } // le modèle consulte WattSlot : ce qui précède n'est pas sa réponse
-  | { type: "done"; conversation_id: string | null; error: boolean }
+  | ({ type: "about" } & About)
+  | { type: "done"; conversation_id: string | null; error: boolean; computed?: boolean } // computed : écrite par WattSlot, sans modèle
   | { type: "error"; detail: string };
 
 export async function ask(question: Question, onEvent: (event: Event) => void, signal: AbortSignal): Promise<void> {

@@ -982,8 +982,17 @@ class Aggregator:
                 ),
             )
             # Journées du journal des cycles calculées sur des agrégats encore incomplets
-            # (« quarters ») : recalculées à la demande avec l'historique repris.
-            self._database.execute("DELETE FROM appliance_days WHERE source = 'quarters'")
+            # (« quarters ») : à refaire avec l'historique repris, si leurs quarts d'heure sont
+            # encore gardés. Elles étaient effacées, pour tous les appareils et à chaque reprise
+            # d'un seul capteur, même vide (retentée chaque jour) : seuls les 30 derniers jours
+            # étaient refaits, les cycles plus anciens étaient perdus (27/12/2026).
+            target = self._ingestor.targets.get(entity_id)
+            if (quarters or hours) and target is not None:
+                self._database.execute(
+                    "UPDATE appliance_days SET source = 'recheck' "
+                    "WHERE source = 'quarters' AND device_key = ?",
+                    (target.device,),
+                )
 
     def _history_status(self) -> HistoryStatus:
         rows = self._database.execute(
@@ -1000,6 +1009,13 @@ class Aggregator:
         hours_from = self._hours_from()
         if hours_from is not None and HOUR in since:
             since[HOUR] = max(since[HOUR], hours_from)
+        # Les quarts d'heure non plus : l'écran annonçait le jour de la première reprise, bien après
+        # leur effacement (« depuis le 18 septembre » pour 35 jours gardés, 27/12/2026).
+        zone = self._raw.zone
+        days = load_retention(self._database).quarter_days
+        quarters_from = cutoff(days, datetime.now(zone).date(), zone)
+        if quarters_from is not None and QUARTER in since:
+            since[QUARTER] = max(since[QUARTER], quarters_from)
         imported = {row[0] for row in rows}
         return HistoryStatus(
             imported=len(imported & set(targets)),

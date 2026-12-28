@@ -10,7 +10,7 @@ import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatNumber, LANGUAGE_NAMES } from "../i18n/translate";
 import { tariffText } from "../home/summaryText";
-import type { Problem } from "../diagnostic/ProblemsSection";
+import { problemsText } from "../nav/status";
 import { useUpdateState } from "../nav/updates";
 import { time as clockTime } from "../plan/format";
 import { SETTINGS_EVENT } from "../settings/changed";
@@ -133,11 +133,6 @@ function useSummaries(health: Health | undefined): Partial<Record<SettingsPage, 
 }
 
 /** Autant de points que la fiche État, « à surveiller » compris. */
-function problemsText(problems: Problem[], t: (key: string, params?: Record<string, string | number>) => string): string {
-  if (problems.length === 0) return t("nav.status_ok");
-  return t(problems.length === 1 ? "problems.count_one" : "problems.count_other", { count: problems.length });
-}
-
 export function SettingsScreenNext({ page, health, returned }: { page: SettingsPage | null; health: Health | undefined; returned: string | null }) {
   const { t } = useI18n();
   const { go } = usePanel();

@@ -410,18 +410,14 @@ class Meters:
         return {}
 
 
-def test_cycles_are_unknown_before_the_journal_started(tmp_path: Path) -> None:
-    key = WASHER.key
+def test_cycles_are_unknown_without_any_measure(tmp_path: Path) -> None:
     home = house(WASHER)
     home.reader = cast(Any, Meters())
     with TestClient(create_app(_settings(tmp_path))) as api:
         state = cast(Any, api.app).state
         today = datetime.now(UTC).date()
-        counts = house_history._counts(state, home, today - timedelta(days=5), today)
-        # Le journal s'inscrit tout seul (30 jours), sans attendre un calcul du plan.
-        assert counts == {key: house_history.CycleSum(0, 0.0)}
-        # Une période commencée avant lui : inconnu, pas zéro.
-        assert house_history._counts(state, home, today - timedelta(days=200), today) == {}
+        for days in (5, 200):  # inconnu, pas zéro
+            assert house_history._counts(state, home, today - timedelta(days=days), today) == {}
 
 
 def test_history_needs_home_assistant(tmp_path: Path) -> None:

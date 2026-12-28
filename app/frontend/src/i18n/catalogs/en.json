@@ -2422,6 +2422,15 @@
     "devices_cost": "Cost at each hour's price, sun included.",
     "cycles_one": "{count} cycle",
     "cycles_other": "{count} cycles",
+    "cycles_none": "no cycle",
+    "cycles_since": "known since {date}",
+    "cycles_unknown": "cycles unknown",
+    "cycles_unknown_short": "unknown",
+    "cycles_note": "≥: cycles partly rebuilt from the hours of the meter; two cycles in a row count as one.",
+    "cycle_hourly": "Rebuilt from the hours of the meter: times and duration to the hour, no curve. Two cycles in a row may show as one.",
+    "cycle_hourly_short": "To the hour",
+    "day_hourly": "Cycles rebuilt from the hours of the meter: times to the hour.",
+    "day_cycles_unknown": "Cycles unknown that day, for lack of measurements: {devices}.",
     "solar_share": "{percent}% solar",
     "forecast_future": "What the calculation expects from this day.",
     "forecast_compare": "The day's first forecast, against what is happening.",
@@ -2966,7 +2975,54 @@
       "engine": "Who answers",
       "engine_auto": "Automatic (preferred assistant)",
       "engine_ready": "{name} ({from}) can answer.",
-      "engine_ha": "Your question and the context shown go to Home Assistant, then to the model its agent uses. That agent keeps its own rights: what it may control is set in Home Assistant.",
+      "accept": "Complete",
+      "suggested": "Suggested ending: {text}",
+      "next_label": "Next questions",
+      "of": {
+        "WaterHeater": "of the water heater",
+        "WashingMachine": "of the washing machine",
+        "Dryer": "of the dryer",
+        "Dishwasher": "of the dishwasher",
+        "PoolPump": "of the pool pump",
+        "named": "of {name}"
+      },
+      "when": {
+        "this_month": "this month",
+        "last_month": "last month",
+        "yesterday": "yesterday",
+        "this_week": "this week"
+      },
+      "complete": {
+        "cycles": "How many cycles {of} did I run {period}?",
+        "duration": "What is the average duration of a cycle {of} {period}?",
+        "energy": "What is the consumption {of} {period}?",
+        "cost": "What is the cost {of} {period}?",
+        "house_energy": "How much did the home consume {period}?",
+        "house_cost": "How much did my electricity cost {period}?",
+        "bought": "How much did I buy from the grid {period}?",
+        "solar": "How much did the panels produce {period}?",
+        "which": "Which appliance used the most {period}?",
+        "now": "How much is the home consuming right now?",
+        "battery": "What is the battery level?",
+        "tomorrow": "What is the plan for tomorrow?",
+        "weather": "What will the weather be like tomorrow?"
+      },
+      "next": {
+        "duration": "What is the average duration of a cycle?",
+        "cycles": "How many cycles over this period?",
+        "last_month": "And last month?",
+        "this_month": "And this month?",
+        "cycles_cost": "How much did these cycles cost me?",
+        "device_cost": "How much did it cost me?",
+        "house_cost": "How much did my electricity cost?",
+        "device_energy": "What is its consumption?",
+        "house_energy": "How much did the home consume?",
+        "which": "Which appliance used the most?",
+        "battery": "What is the battery level?",
+        "today_cost": "How much will the day cost?",
+        "plan": "What is the plan for the day?"
+      },
+      "engine_ha": "Your question, the context shown and the WattSlot figures it asks for go to Home Assistant, then to the model its agent uses. That agent keeps its own rights: what it may control is set in Home Assistant.",
       "engine_webui": "Your question, the context shown and what the model reads in WattSlot go to Open WebUI, then to the model chosen, on your network or online. This model can only read.",
       "questions": {
         "now": {
@@ -3025,7 +3081,8 @@
           "three": "What does WattSlot know about my home?"
         }
       },
-      "by": "Answers from {from} · {name}",
+      "computed": "Figures from WattSlot",
+      "by": "{from} · {name}",
       "welcome_help": "WattSlot attaches what you are looking at: {what}. Pick a question or write your own."
     },
     "why_ask": "Ask the assistant",

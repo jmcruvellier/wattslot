@@ -426,6 +426,7 @@ export function DayScreen({ date }: { date: string | null }) {
           {empty && <Message title={t(report.data?.when === "future" ? "next.no_plan_day" : "next.no_measure_day")} />}
           {report.data && !empty && <DayIntro day={day} report={report.data} view={shown} />}
           {report.data && !empty && <Timeline report={report.data} view={shown} rows={[...rows, ...charge]} now={now} />}
+          {report.data && !empty && <PastCycles report={report.data} />}
           {report.data && !empty && (
             <Plain className="nx-phone-link" onClick={() => open({ kind: "summary", day })}>
               {t("next.day_summary")} <Glyph name="chevron-right" size={18} />
@@ -440,6 +441,19 @@ export function DayScreen({ date }: { date: string | null }) {
 
 /** Ce qu'il faut savoir du jour avant son fil : son temps, son soleil, ses avertissements, et la
  * raison de son plan. */
+/** Un jour ancien : ce que la frise ne peut pas montrer, ou seulement à l'heure près. */
+function PastCycles({ report }: { report: DayReport }) {
+  const { language, t } = useI18n();
+  const unknown = report.cycles_unknown ?? [];
+  const hourly = report.rows.some((row) => row.kind === "cycle" && row.actual.some((bar) => bar.hourly));
+  if (unknown.length === 0 && !hourly) return null;
+  return (
+    <p className="nx-note">
+      {[hourly && t("next.day_hourly"), unknown.length > 0 && t("next.day_cycles_unknown", { devices: new Intl.ListFormat(language).format(unknown) })].filter(Boolean).join(" ")}
+    </p>
+  );
+}
+
 function DayIntro({ day, report, view }: { day: string; report: DayReport; view: DayView | undefined }) {
   const { t } = useI18n();
   const { open } = usePanel();
