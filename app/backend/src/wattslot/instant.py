@@ -75,6 +75,7 @@ class Recent:
         self._points: dict[str, deque[Point]] = {}
         self._lost: set[str] = set()
         self._seeded: set[str] = set()
+        self.seeding = asyncio.Lock()  # reprise des relevés d'avant l'abonnement en cours
 
     def note(self, entity_id: str, value: float | None, time: datetime) -> None:
         """Relevé reçu ; ``None`` : capteur indisponible, sa dernière valeur ne vaut plus."""
@@ -637,8 +638,11 @@ async def instant(request: Request) -> Instant:
     ingestor = getattr(state, "ingestor", None)
     if ingestor is None:
         return Instant(moment=moment)
-    if fresh := ingestor.recent.unseeded():  # au démarrage, une fois par capteur
-        await asyncio.to_thread(ingestor.seed_recent, fresh, moment)
+    # Deux écrans ouverts ensemble au démarrage : le second attend la reprise, sans quoi il
+    # annonçait « aucun relevé » jusqu'à sa lecture suivante.
+    async with ingestor.recent.seeding:
+        if fresh := ingestor.recent.unseeded():  # au démarrage, une fois par capteur
+            await asyncio.to_thread(ingestor.seed_recent, fresh, moment)
     home = ingestor.model
     found = measure(
         ingestor.recent,

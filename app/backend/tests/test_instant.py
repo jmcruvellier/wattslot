@@ -1,12 +1,14 @@
 """Puissances de l'instant : valeurs reçues, moyennes de compteurs, absences, bilan de la maison."""
 
 import asyncio
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+from starlette.requests import Request
 
 from tests.fake_home_assistant import (
     Subscriptions,
@@ -24,6 +26,7 @@ from wattslot.instant import (
     Instant,
     Rate,
     Recent,
+    instant,
     measure,
     rates_of,
 )
@@ -541,3 +544,37 @@ def test_the_grid_follows_its_counters_too() -> None:
         recent.note("sensor.grid_power", 500 + seconds % 7, ago(seconds))
     rates = Directions().corrected(recent, HOME, GRID_RATE)
     assert (read(recent, rates).grid_w or 0) < -450
+
+
+def test_two_screens_at_startup_both_wait_for_the_earlier_readings() -> None:
+    recent = Recent()
+    recent.note("sensor.bought", 100.2, NOW)
+    done: list[str] = []
+
+    def slow(entities: set[str], _now: datetime) -> None:
+        time.sleep(0.05)
+        done.extend(entities)
+
+    seen: list[int] = []
+
+    def rates_seen(*_: object) -> dict[str, object]:
+        seen.append(len(done))
+        return {}
+
+    ingestor = SimpleNamespace(
+        recent=recent,
+        model=HomeModel(),
+        seed_recent=slow,
+        directions=SimpleNamespace(corrected=rates_seen),
+        rates={},
+        connected=True,
+        position=None,
+    )
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(ingestor=ingestor)))
+
+    async def both() -> None:
+        await asyncio.gather(instant(cast(Request, request)), instant(cast(Request, request)))
+
+    asyncio.run(both())
+    assert done == ["sensor.bought"]  # reprise une seule fois
+    assert seen == [1, 1]  # et finie avant chacune des deux réponses
