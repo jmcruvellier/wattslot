@@ -18,7 +18,7 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import HomeSnapshot
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor, sensor_iri
 from wattslot.ingestion import Ingestor
-from wattslot.instant import Instant, Rate, Recent, measure, rates_of
+from wattslot.instant import Directions, Instant, Rate, Recent, measure, rates_of
 from wattslot.storage.raw import RawStores, Reading
 
 NOW = datetime(2026, 12, 28, 12, 0, tzinfo=UTC)
@@ -435,3 +435,78 @@ def test_grid_power_of_the_energy_dashboard_is_followed_but_not_written(tmp_path
     assert second.grid_w == -1200
     assert asked >= 2  # l'ingestion et les puissances, rien d'autre
     assert written == 0
+
+
+def _powered(watts: float, **house_w: float) -> Recent:
+    """Une maison dont la puissance de la batterie, telle que son capteur la donne, est connue."""
+    recent = house(**house_w)
+    for seconds in range(1200, 0, -30):
+        recent.note("sensor.battery_power", watts + seconds % 7, ago(seconds))
+    return recent
+
+
+def _battery_w(recent: Recent, directions: Directions) -> int | None:
+    return read(recent, directions.corrected(recent, HOME, BATTERY_RATE)).battery_w
+
+
+def test_a_battery_declared_the_wrong_way_round_follows_its_counters() -> None:
+    """Capteur positif en charge, alors que Home Assistant l'attend positif en décharge."""
+    assert (_battery_w(_powered(-284, out=280), Directions()) or 0) < -250
+    assert (_battery_w(_powered(284, charged=280), Directions()) or 0) > 250
+
+
+def test_a_battery_declared_as_expected_is_left_alone() -> None:
+    assert (_battery_w(_powered(284, out=280), Directions()) or 0) < -250
+    assert (_battery_w(_powered(-284, charged=280), Directions()) or 0) > 250
+
+
+def test_the_direction_is_kept_once_the_battery_rests_or_turns() -> None:
+    directions = Directions()
+    _battery_w(_powered(-284, out=280), directions)
+
+    turned = Recent()
+    turned.note("sensor.battery_power", 900, ago(5))
+
+    assert _battery_w(turned, directions) == 900
+
+
+@pytest.mark.parametrize(
+    "recent",
+    [
+        _powered(-284),  # compteurs immobiles
+        _powered(-284, out=40),  # la puissance n'explique pas l'énergie comptée
+        _powered(-284, out=280, charged=280),  # les deux compteurs avancent
+        _powered(-12, out=12),  # trop peu
+    ],
+)
+def test_without_proof_the_declared_direction_is_kept(recent: Recent) -> None:
+    assert (_battery_w(recent, Directions()) or 0) > 0
+
+
+def test_a_power_that_changes_sign_proves_nothing() -> None:
+    recent = house(out=280)
+    for seconds in range(1200, 0, -20):
+        recent.note("sensor.battery_power", -900 if seconds % 60 else 500, ago(seconds))
+    directions = Directions()
+    assert directions.corrected(recent, HOME, BATTERY_RATE) == BATTERY_RATE
+
+
+def test_a_step_is_counted_once_and_one_is_not_enough() -> None:
+    recent = Recent()
+    recent.note("sensor.battery_power", -284, ago(600))
+    recent.note("sensor.charged", 5, ago(600))
+    recent.note("sensor.discharged", 5, ago(600))
+    recent.note("sensor.discharged", 5.02, ago(346))
+    directions = Directions()
+    for _ in range(5):
+        assert directions.corrected(recent, HOME, BATTERY_RATE) == BATTERY_RATE
+    recent.note("sensor.discharged", 5.04, ago(92))
+    assert directions.corrected(recent, HOME, BATTERY_RATE)["battery"][0].sign == 1
+
+
+def test_the_grid_follows_its_counters_too() -> None:
+    recent = house(sold=500)
+    for seconds in range(1200, 0, -30):
+        recent.note("sensor.grid_power", 500 + seconds % 7, ago(seconds))
+    rates = Directions().corrected(recent, HOME, GRID_RATE)
+    assert (read(recent, rates).grid_w or 0) < -450

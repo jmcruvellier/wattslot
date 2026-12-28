@@ -7,6 +7,8 @@ rien n'est demandé à Home Assistant, ni écrit, ni recalculé à chaque lectur
 
 - Capteur de puissance : sa dernière valeur. Ceux du réseau et de la batterie viennent du tableau
   Énergie (``stat_rate``), par un second abonnement ; leurs valeurs ne sont pas conservées.
+  Leur sens y est souvent déclaré à l'envers : les compteurs du même équipement le vérifient
+  (``Directions``).
 - Compteur seul : puissance moyenne sur la plus courte durée où il a assez avancé pour sa
   résolution, au plus un quart d'heure. Elle est rendue avec sa durée, jamais comme instantanée.
 - Maison : bilan des autres mesures, toutes sur la même durée. Un bilan négatif au-delà de la
@@ -18,10 +20,11 @@ périmée. Une puissance nulle reste une mesure ; une puissance non nulle qui n'
 """
 
 import asyncio
+import logging
 import math
 from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from typing import Any
@@ -35,6 +38,8 @@ from wattslot.detection import POWER_ROLES, DeviceKind, Role
 from wattslot.home_assistant import HomeSnapshot
 from wattslot.home_model import HomeDevice, HomeModel
 
+logger = logging.getLogger(__name__)
+
 KEPT = timedelta(minutes=15)  # la plus longue moyenne : le quart d'heure d'avant
 SHORTEST = timedelta(minutes=1)
 # Pas du compteur à parcourir : la puissance est juste à un pas près, 20 % au plus.
@@ -45,6 +50,9 @@ SILENT_AFTER = timedelta(minutes=30)  # maison muette : plus aucune puissance n'
 CUT_AFTER = timedelta(minutes=2)
 STILL_W = 30.0
 ZERO_W = 1.0
+# Sens d'un capteur de puissance : avances de compteur concordantes pour en changer, et au plus
+# retenues (un sens établi résiste à quelques avances contraires).
+DIRECTION_PROOFS, DIRECTION_MEMORY = 2, 4
 ABSURD_W = 43_000.0  # au-delà d'un raccordement domestique : compteur remplacé ou faux saut
 
 IN, OUT = 1, -1
@@ -287,6 +295,87 @@ def _averaged(recent: Recent, rate: Rate, start: datetime, end: datetime) -> flo
     return total / covered * rate.factor * rate.sign
 
 
+class Directions:
+    """Sens réel des capteurs de puissance du tableau Énergie, d'après les compteurs du même
+    équipement.
+
+    Home Assistant attend une batterie positive en décharge ; beaucoup d'intégrations font
+    l'inverse, et l'écran annonçait alors une charge pendant la décharge (constaté le 28/12/2026).
+    Une avance de compteur ne prouve un sens que si la puissance n'a pas changé de signe pendant
+    toute sa durée, qu'elle explique l'énergie comptée, et que l'autre compteur n'a pas bougé.
+    Sans preuve, le sens déclaré est gardé. Les valeurs ne sont jamais corrigées, et rien n'est
+    déduit de l'équilibre de la maison."""
+
+    def __init__(self) -> None:
+        self._scores: dict[str, int] = {}
+        self._seen: dict[str, datetime] = {}  # dernière avance déjà comptée
+        self._inverted: set[str] = set()
+
+    def corrected(
+        self, recent: Recent, home: HomeModel, rates: Mapping[str, tuple[Rate, ...]]
+    ) -> dict[str, tuple[Rate, ...]]:
+        """``rates``, dans le sens que montrent les compteurs."""
+        for key, (_, flow) in flows_of(home, {}).items():
+            declared = rates.get(key, ())
+            if len(declared) == 1:  # plusieurs capteurs : on ne sait pas lequel a tort
+                self._learn(recent, declared[0], flow.counters)
+        return {
+            key: tuple(
+                replace(rate, sign=-rate.sign) if rate.entity_id in self._inverted else rate
+                for rate in own
+            )
+            for key, own in rates.items()
+        }
+
+    def _learn(self, recent: Recent, rate: Rate, counters: Sequence[tuple[str, int]]) -> None:
+        entity_id = rate.entity_id
+        steps = sorted(
+            (moment, value - before, sign, earlier)
+            for counter, sign in counters
+            for (earlier, before), (moment, value) in pairwise(recent.points(counter))
+            if value > before
+        )
+        seen = self._seen.get(entity_id)
+        for moment, energy, sign, earlier in steps:
+            if seen is not None and moment <= seen:
+                continue
+            self._seen[entity_id] = moment
+            if any(s != sign and e < moment and m > earlier for m, _, s, e in steps):
+                continue  # l'autre compteur a bougé aussi
+            agrees = _agrees(recent, rate, earlier, moment, energy * sign)
+            if agrees is None:
+                continue
+            score = self._scores.get(entity_id, 0) + (1 if agrees else -1)
+            score = max(-DIRECTION_MEMORY, min(DIRECTION_MEMORY, score))
+            self._scores[entity_id] = score
+            if score <= -DIRECTION_PROOFS and entity_id not in self._inverted:
+                self._inverted.add(entity_id)
+                logger.info("Puissance de sens inverse de ses compteurs : %s", entity_id)
+            elif score >= DIRECTION_PROOFS:
+                self._inverted.discard(entity_id)
+
+
+def _agrees(
+    recent: Recent, rate: Rate, start: datetime, end: datetime, energy_kwh: float
+) -> bool | None:
+    """La puissance va-t-elle dans le sens de cette énergie ? ``None`` : rien de prouvé."""
+    points = [(t, v) for t, v in recent.points(rate.entity_id) if t < end]
+    if not points or points[0][0] > start:
+        return None
+    during = [
+        value
+        for (_, value), after in zip(points, [t for t, _ in points[1:]] + [end], strict=True)
+        if after > start
+    ]
+    if min(during) < 0 < max(during):
+        return None
+    watts = _averaged(recent, rate, start, end)
+    if watts is None or abs(watts) < STILL_W:
+        return None
+    ratio = watts * (end - start).total_seconds() / 3_600_000 / energy_kwh
+    return ratio > 0 if 0.5 <= abs(ratio) <= 2 else None
+
+
 @dataclass
 class Meter:
     """Lecture d'une grandeur à un instant donné."""
@@ -517,7 +606,12 @@ async def instant(request: Request) -> Instant:
         await asyncio.to_thread(ingestor.seed_recent, fresh, moment)
     home = ingestor.model
     found = measure(
-        ingestor.recent, home, ingestor.rates, moment, ingestor.connected, ingestor.position
+        ingestor.recent,
+        home,
+        ingestor.directions.corrected(ingestor.recent, home, ingestor.rates),
+        moment,
+        ingestor.connected,
+        ingestor.position,
     )
     found.soc_percent = level_of(home, found.batteries)
     return found

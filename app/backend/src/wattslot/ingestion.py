@@ -30,7 +30,7 @@ from pydantic import BaseModel
 from wattslot.detection import ENERGY_ROLES, POWER_ROLES, DeviceKind, Role
 from wattslot.home_assistant import ConnectionState, HomeAssistantClient, is_entity_id
 from wattslot.home_model import HomeModel, sensor_iri
-from wattslot.instant import KEPT, Rate, Recent, rates_of
+from wattslot.instant import KEPT, Directions, Rate, Recent, rates_of
 from wattslot.storage.raw import RawStores, Reading
 
 logger = logging.getLogger(__name__)
@@ -286,6 +286,7 @@ class Ingestor:
         self.model = HomeModel()
         self.recent = Recent()
         self.rates: dict[str, tuple[Rate, ...]] = {}
+        self.directions = Directions()
 
     async def start(self, model: HomeModel) -> None:
         self._client.on_connected(self._on_connected)
