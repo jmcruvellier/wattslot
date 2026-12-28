@@ -101,6 +101,13 @@ export function engineOf(engines: Engine[], chosen: string, home: Reading<Assist
   return { engine, trouble: readOnly && home.data.agents.length > 0 ? "trial" : "none" };
 }
 
+/** Sujet de la dernière réponse, si elle portait sur des chiffres datés : un échange sur autre chose
+ * entre-temps, et le serveur relit les questions. */
+function subjectOf(chat: Chat | null): Question["subject"] {
+  const about = chat?.lines.filter((line) => line.from === "assistant" && !line.error).at(-1)?.about;
+  return about?.first && about.last ? { devices: about.devices, topics: about.topics, first: about.first, last: about.last } : null;
+}
+
 export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
   const { language, t } = useI18n();
   const [saved, setSaved] = useState<Saved>(load);
@@ -156,12 +163,12 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
     let answer = "";
     let about: About | undefined;
     const tools = new Set<string>();
-    const finish = (line: Omit<Line, "from" | "at">, conversation?: string | null) => {
+    const finish = (line: Omit<Line, "from" | "at">, conversation?: string | null, computed = false) => {
       running.current = null;
       setWriting(null);
-      const said: Line = { from: "assistant", at: now(), by: `${FROM[engine.from]} · ${engine.name}`, ...(tools.size > 0 && { tools: [...tools] }), ...(about && { about }), ...line };
+      const said: Line = { from: "assistant", at: now(), by: computed ? t("next.ask.computed") : `${FROM[engine.from]} · ${engine.name}`, ...(tools.size > 0 && { tools: [...tools] }), ...(about && { about }), ...line };
       // Supprimée pendant la réponse : elle ne revient pas.
-      setSaved((current) => (current.chats.some((item) => item.id === id) ? append(current, id, engine.id, [said], conversation === undefined ? {} : { conversation }) : current));
+      setSaved((current) => (current.chats.some((item) => item.id === id) ? append(current, id, engine.id, [said], conversation === undefined ? {} : { conversation, ...(computed && { sent: before?.sent }) }) : current)); // sans modèle : l'agent n'a pas reçu l'écran
     };
     const body: Question = {
       text,
@@ -174,17 +181,18 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
         .filter((line) => !line.error && line.text)
         .map((line) => ({ role: line.from === "me" ? ("user" as const) : ("assistant" as const), content: line.text.slice(0, 8000) }))
         .slice(-HISTORY),
+      subject: subjectOf(before),
       context: context?.context ?? null,
       context_known: repeated,
     };
     let refused: string | null = null;
-    let end: { conversation_id: string | null; error: boolean } | null = null;
+    let end: { conversation_id: string | null; error: boolean; computed?: boolean } | null = null;
     ask(
       body,
       (event) => {
         if (controller.signal.aborted) return;
         if (event.type === "about") {
-          about = { devices: event.devices, topics: event.topics, now: event.now, current: event.current, earlier: event.earlier, cycles: event.cycles, priced: event.priced };
+          about = { devices: event.devices, topics: event.topics, now: event.now, current: event.current, earlier: event.earlier, cycles: event.cycles, priced: event.priced, first: event.first, last: event.last };
           return;
         }
         if (event.type === "delta") answer += event.text;
@@ -200,7 +208,7 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
       () => {
         if (controller.signal.aborted) return;
         if (refused !== null) finish({ text: `${t("assistant.chat.failed")} (${refused})`, error: true });
-        else finish({ text: answer.trim() || t("assistant.chat.empty"), error: end?.error || !answer.trim() || undefined }, end?.conversation_id ?? null);
+        else finish({ text: answer.trim() || t("assistant.chat.empty"), error: end?.error || !answer.trim() || undefined }, end?.conversation_id ?? null, end?.computed);
       },
       (error: unknown) => {
         if (controller.signal.aborted) finish({ text: answer.trim(), stopped: true });

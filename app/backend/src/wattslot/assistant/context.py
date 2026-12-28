@@ -35,9 +35,12 @@ def _energy(value: float, lang: str) -> str:
 
 
 def balance_facts(
-    balance: house_history.Balance, lang: str, only: Sequence[str] | None = None
+    balance: house_history.Balance,
+    lang: str,
+    only: Sequence[str] | None = None,
+    cost: bool = False,
 ) -> list[str]:
-    """``only`` : ces énergies seulement, sans le coût."""
+    """``only`` : ces énergies seulement, et le coût si ``cost``."""
     texts = catalog(lang)
     energies = {
         "consumption": balance.consumption_kwh,
@@ -52,9 +55,11 @@ def balance_facts(
         for name, value in energies.items()
         if value is not None and (only is None or name in only)
     ]
-    if only is None and balance.cost_eur is not None:
-        cost = currency.amount(balance.cost_eur, lang)
-        found.append(texts["assistant.context.fact.cost"].format(value=cost))
+    if (only is None or cost) and balance.cost_eur is not None:
+        value = currency.amount(balance.cost_eur, lang)
+        found.append(texts["assistant.context.fact.cost"].format(value=value))
+    elif cost and only is not None:
+        found.append(texts["assistant.facts.cost_unknown"])
     if found and balance.hours_missing:
         found.append(texts["assistant.context.fact.missing"].format(value=balance.hours_missing))
     if found and balance.hours_planned:

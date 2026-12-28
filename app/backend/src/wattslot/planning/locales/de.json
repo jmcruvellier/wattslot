@@ -319,9 +319,6 @@
   "assistant.facts.cost_unknown": "Kosten unbekannt",
   "assistant.facts.energy_unknown": "Energie für diesen Zeitraum unbekannt (keine Messung, das ist nicht null)",
   "assistant.facts.none": "keine Messung für diesen Zeitraum gespeichert",
-  "assistant.facts.ask.cycles": "Wie viele Zyklen für {device}, {period}?",
-  "assistant.facts.ask.energy": "Wie viel Energie für {device}, {period}?",
-  "assistant.facts.ask.cost": "Welche Kosten für {device}, {period}?",
-  "assistant.facts.ask.duration": "Welche mittlere Zyklusdauer für {device}, {period}?",
+  "assistant.facts.which": "Was möchten Sie wissen: die Zyklen, die Energie, die Kosten oder die Dauer?",
   "assistant.facts.rule": "Antworte in ein oder zwei Sätzen, nur auf diese Frage, mit genau diesen Werten, ohne etwas neu zu berechnen, umzurechnen oder hinzuzufügen. Nenne Geplantes nicht gemessen und Unbekanntes nicht null."
 }

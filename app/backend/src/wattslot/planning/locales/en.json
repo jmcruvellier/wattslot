@@ -319,9 +319,6 @@
   "assistant.facts.cost_unknown": "cost unknown",
   "assistant.facts.energy_unknown": "energy unknown for this period (no measurement, this is not zero)",
   "assistant.facts.none": "no measurement kept for this period",
-  "assistant.facts.ask.cycles": "How many cycles for {device}, {period}?",
-  "assistant.facts.ask.energy": "How much energy for {device}, {period}?",
-  "assistant.facts.ask.cost": "What cost for {device}, {period}?",
-  "assistant.facts.ask.duration": "What average cycle duration for {device}, {period}?",
+  "assistant.facts.which": "What would you like to know: the cycles, the energy, the cost or the duration?",
   "assistant.facts.rule": "Answer in one or two sentences, this question only, with these values as they are, without recomputing, converting or adding anything. Do not call measured what is planned, nor zero what is unknown."
 }

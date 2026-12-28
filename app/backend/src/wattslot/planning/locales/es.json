@@ -308,7 +308,7 @@
   "assistant.facts.month": "{month} de {year}",
   "assistant.facts.month_now": ", hasta hoy",
   "assistant.facts.until": ", horas medidas hasta las {time}",
-  "assistant.facts.today_cycles": "hoy, aparte de esta cuenta: {done} terminados, {running} en curso, {planned} previstos",
+  "assistant.facts.today_cycles": "hoy, aparte de esta cuenta: terminados {done}, en curso {running}, previstos {planned}",
   "assistant.facts.mean": "ciclo medio: {duration} y {energy}, sobre {count} ciclos medidos",
   "assistant.facts.mean_without": "; los ciclos reconstruidos no están incluidos",
   "assistant.facts.mean_unknown": "duración media desconocida en este periodo",
@@ -319,9 +319,6 @@
   "assistant.facts.cost_unknown": "coste desconocido",
   "assistant.facts.energy_unknown": "energía desconocida en este periodo (sin medida, no es cero)",
   "assistant.facts.none": "ninguna medida guardada para este periodo",
-  "assistant.facts.ask.cycles": "¿Cuántos ciclos para {device}, {period}?",
-  "assistant.facts.ask.energy": "¿Cuánta energía para {device}, {period}?",
-  "assistant.facts.ask.cost": "¿Qué coste para {device}, {period}?",
-  "assistant.facts.ask.duration": "¿Qué duración media de un ciclo para {device}, {period}?",
+  "assistant.facts.which": "¿Qué quiere saber: los ciclos, la energía, el coste o la duración?",
   "assistant.facts.rule": "Responde en una o dos frases, solo a esta pregunta, con estos valores tal cual, sin recalcular, convertir ni añadir nada. No llames medido a lo previsto, ni cero a lo desconocido."
 }

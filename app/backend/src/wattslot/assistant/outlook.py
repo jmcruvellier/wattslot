@@ -64,6 +64,18 @@ WORDS: dict[Language, Words] = {
 }
 
 
+@dataclass(frozen=True)
+class Outlook:
+    head: str
+    items: list[tuple[str, str]]  # (cost, weather, production…, phrase)
+    rule: str
+
+    @property
+    def text(self) -> str:
+        """Joint à la question, quand un modèle y répond."""
+        return f"{self.head} {' ; '.join(value for _, value in self.items)}. {self.rule}"
+
+
 def _has(pattern: str, text: str) -> bool:
     return re.search(rf"\b(?:{pattern})\b", text) is not None
 
@@ -115,7 +127,9 @@ def _planned(view: Any, after: float) -> list[str]:
     ]
 
 
-async def outlook(state: Any, day: date, lang: Language, cyclic: Sequence[str] = ()) -> str | None:
+async def outlook(
+    state: Any, day: date, lang: Language, cyclic: Sequence[str] = ()
+) -> Outlook | None:
     """``cyclic`` : appareils dont la question demande les cycles, comptés en premier."""
     from wattslot.views.routes import day_view_of
 
@@ -125,32 +139,35 @@ async def outlook(state: Any, day: date, lang: Language, cyclic: Sequence[str] =
     if view is None or view.day != day:
         return None
     texts = catalog(lang)
-    facts = []
+    facts: list[tuple[str, str]] = []
     if view.indicators is not None:
         cost = currency.amount(view.indicators.cost_eur, lang)
-        facts.append(texts["assistant.outlook.cost"].format(value=cost))
+        facts.append(("cost", texts["assistant.outlook.cost"].format(value=cost)))
     if weather := _weather(view, lang):
-        facts.append(texts["assistant.outlook.weather"].format(value=weather))
+        facts.append(("weather", texts["assistant.outlook.weather"].format(value=weather)))
     if view.solar:
         value = energy_text(view.summary.production_kwh, lang)
-        facts.append(texts["assistant.context.fact.production"].format(value=value))
+        facts.append(("production", texts["assistant.context.fact.production"].format(value=value)))
     used = sum(
         h.consumption_kwh if h.consumption_actual_kwh is None else h.consumption_actual_kwh
         for h in view.hours
     )
-    facts.append(texts["assistant.context.fact.consumption"].format(value=energy_text(used, lang)))
+    value = energy_text(used, lang)
+    facts.append(("consumption", texts["assistant.context.fact.consumption"].format(value=value)))
     bought = energy_text(view.summary.grid_import_kwh, lang)
-    facts.append(texts["assistant.context.fact.bought"].format(value=bought))
+    facts.append(("bought", texts["assistant.context.fact.bought"].format(value=bought)))
     if view.battery_capacity_kwh is not None:
-        facts.append(_battery_day(view, lang).rstrip("."))
+        facts.append(("battery", _battery_day(view, lang).rstrip(".")))
     planned = _planned(view, now.hour + now.minute / 60 if name == "today" else 0)
     for device in cyclic:
         count = sum(text.startswith(f"{device} ") for text in planned)
-        facts.insert(0, texts["assistant.outlook.cycles"].format(device=device, count=count))
-    facts.append(
+        text = texts["assistant.outlook.cycles"].format(device=device, count=count)
+        facts.insert(0, ("cycles", text))
+    text = (
         texts["assistant.outlook.devices"].format(devices=", ".join(planned))
         if planned
         else texts["assistant.outlook.no_device"]
     )
+    facts.append(("devices", text))
     head = texts[f"assistant.outlook.{name}"].format(date=long_date(day, lang))
-    return f"{head} {' ; '.join(facts)}. {texts['assistant.outlook.rule']}"
+    return Outlook(head, facts, texts["assistant.outlook.rule"])

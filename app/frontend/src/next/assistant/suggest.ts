@@ -78,7 +78,7 @@ export function followUps(lines: Line[], shown: Shown, house: House, t: T): stri
   if (!about) found = questionsOf(shown, t);
   else if (about.now) found = [...(house.battery ? [next("battery")] : []), next("today_cost"), next("plan")];
   else {
-    const other = about.current ? about.earlier && next("last_month") : next("this_month");
+    const other = about.topics.length > 0 && (about.current ? about.earlier && next("last_month") : next("this_month")); // WattSlot demande quel chiffre
     const one = about.devices.length > 0;
     const asked = (topic: string) => about.topics.includes(topic);
     found = [

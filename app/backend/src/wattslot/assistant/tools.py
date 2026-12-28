@@ -717,7 +717,8 @@ def cycles_text(tally: Tally, lang: str, sentence: bool = False) -> str:
     ``sentence`` : précédé de « cycles terminés »."""
     texts = catalog(lang)
     if tally.knowledge == "unknown":
-        return str(texts["assistant.cycles.unknown"])
+        unknown = str(texts["assistant.cycles.unknown"])
+        return str(texts["assistant.cycles.done"].format(count=unknown)) if sentence else unknown
     count = str(tally.count)
     if tally.at_least:
         count = texts["assistant.cycles.at_least"].format(

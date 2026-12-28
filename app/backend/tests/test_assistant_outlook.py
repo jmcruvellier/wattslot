@@ -135,7 +135,8 @@ def _text(
 
     monkeypatch.setattr("wattslot.views.routes.day_view_of", day_view_of)
     state = cast(Any, SimpleNamespace(raw=SimpleNamespace(zone=PARIS)))
-    return asyncio.run(outlook(state, day, lang, cyclic)) or ""
+    found = asyncio.run(outlook(state, day, lang, cyclic))
+    return found.text if found else ""
 
 
 def test_tomorrow_is_said_computed_with_its_figures(monkeypatch: pytest.MonkeyPatch) -> None:

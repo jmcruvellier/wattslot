@@ -3081,7 +3081,8 @@
           "three": "Que sait WattSlot de ma maison ?"
         }
       },
-      "by": "Réponses de {from} · {name}",
+      "computed": "Chiffres de WattSlot",
+      "by": "{from} · {name}",
       "welcome_help": "WattSlot joint ce que vous regardez : {what}. Choisissez une question ou écrivez la vôtre."
     },
     "why_ask": "Demander à l'assistant",

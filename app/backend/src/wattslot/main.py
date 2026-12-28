@@ -829,20 +829,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     async def with_facts(
         state: Any, message: assistant_chat.ChatMessage
-    ) -> tuple[assistant_chat.ChatMessage, assistant_facts.About | None]:
-        """La question, précédée des chiffres de WattSlot qu'elle demande (``facts``), et ce sur
-        quoi elle porte."""
+    ) -> tuple[assistant_chat.ChatMessage, assistant_facts.About | None, str | None]:
+        """La question, précédée des chiffres de WattSlot qu'elle demande (``facts``), ce sur quoi
+        elle porte, et la réponse quand ces chiffres suffisent : aucun modèle ne la réécrit."""
+        subject = message.subject
         found = await assistant_facts.facts(
-            state, message.text, message.history, message.context, message.language
+            state,
+            message.text,
+            message.history,
+            message.context,
+            message.language,
+            assistant_facts.About(**subject.model_dump()) if subject is not None else None,
         )
         if found is None:
-            return message, None
-        asked = found.question or (
-            f"{message.text} ({found.period})" if found.period else message.text
-        )
+            return message, None, None
+        asked = f"{message.text} ({found.period})" if found.period else message.text
         text = f"{found.text}\n\n{asked}"
         history = [] if found.alone else message.history
-        return message.model_copy(update={"text": text, "history": history}), found.about
+        question = message.model_copy(update={"text": text, "history": history})
+        return question, found.about, found.answer
 
     @app.post("/api/assistant/chat")
     async def post_assistant_chat(
@@ -852,7 +857,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         modèle d'Open WebUI (agent « open_webui:<modèle> ») ; 503 sans HA connecté (ou sans
         Open WebUI configuré), 502 si l'un ou l'autre refuse ou ne répond pas à temps."""
         agent = message.agent_id or ""
-        message, _ = await with_facts(request.app.state, message)
+        message, _, answer = await with_facts(request.app.state, message)
+        if answer is not None:
+            return assistant_chat.ChatReply(
+                text=answer.replace("**", ""), conversation_id=message.conversation_id
+            )
         if agent.startswith(open_webui.AGENT_PREFIX):
             setting = open_webui.load(request.app.state.database)
             if not setting.ready:
@@ -899,9 +908,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if message.context is not None and not message.context_known
             else None
         )
-        question, about = await with_facts(state, message)
+        question, about, answer = await with_facts(state, message)
         events: AsyncIterator[dict[str, Any]]
-        if agent.startswith(open_webui.AGENT_PREFIX):
+        if answer is not None:
+            events = assistant_chat.computed(answer, message.conversation_id)
+        elif agent.startswith(open_webui.AGENT_PREFIX):
             setting = open_webui.load(state.database)
             if not setting.ready:
                 raise HTTPException(status_code=503, detail="Open WebUI non configuré")

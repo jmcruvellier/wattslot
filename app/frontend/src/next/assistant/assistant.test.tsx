@@ -174,7 +174,7 @@ describe("questions proposées", () => {
 });
 
 describe("volet dans l'application", () => {
-  let sent: { text: string; context: { screen: string } | null; context_known: boolean; history: { content: string }[] }[];
+  let sent: { text: string; context: { screen: string } | null; context_known: boolean; history: { content: string }[]; subject?: unknown }[];
   let flows: ReturnType<typeof flow>[];
 
   beforeEach(() => {
@@ -267,7 +267,7 @@ describe("volet dans l'application", () => {
 
   it("en plein écran, changer d'écran ramène au volet sans perdre la conversation, qui dit son moteur", async () => {
     const panel = await start();
-    expect(await within(panel).findByText("Réponses de Open WebUI · Modèle")).toBeInTheDocument();
+    expect(await within(panel).findByText("Open WebUI · Modèle")).toBeInTheDocument();
     await userEvent.click(within(panel).getByRole("button", { name: "Plein écran" }));
     expect(panel).toHaveAttribute("data-empty");
     await userEvent.click(await within(panel).findByRole("button", { name: /Combien va coûter la journée/ }));
@@ -313,7 +313,7 @@ describe("volet dans l'application", () => {
   it("Entrée envoie une fois, Maj+Entrée passe à la ligne, et rien ne part vide", async () => {
     const panel = await start();
     const box = within(panel).getByRole("textbox");
-    await within(panel).findByText("Réponses de Open WebUI · Modèle");
+    await within(panel).findByText("Open WebUI · Modèle");
     await userEvent.type(box, "   {Enter}");
     expect(sent).toHaveLength(0);
     await userEvent.clear(box);
@@ -335,7 +335,7 @@ describe("volet dans l'application", () => {
   it("Tab accepte la fin proposée sans envoyer, Échap la masque, Entrée envoie ce qui est écrit", async () => {
     const panel = await start();
     const box = within(panel).getByRole("textbox");
-    await within(panel).findByText("Réponses de Open WebUI · Modèle");
+    await within(panel).findByText("Open WebUI · Modèle");
     await userEvent.type(box, "Quel temps");
     expect(within(panel).getByText(/^Suite proposée/)).toHaveTextContent("Suite proposée : Quel temps fera-t-il demain ?");
     await userEvent.keyboard("{Tab}");
@@ -374,7 +374,7 @@ describe("volet dans l'application", () => {
   it("sur un ordinateur à écran tactile, Entrée envoie et Maj+Entrée passe à la ligne", async () => {
     touchScreen(1590, 900);
     const panel = await start();
-    await within(panel).findByText("Réponses de Open WebUI · Modèle");
+    await within(panel).findByText("Open WebUI · Modèle");
     const box = within(panel).getByRole("textbox");
     expect(box).toHaveAttribute("enterkeyhint", "send");
     await userEvent.type(box, "Quel temps{Tab}");
@@ -410,13 +410,13 @@ describe("volet dans l'application", () => {
 
   it("une suite choisie remplit la saisie, et part quand on l'envoie, avec le fil", async () => {
     const panel = await start();
-    await within(panel).findByText("Réponses de Open WebUI · Modèle");
+    await within(panel).findByText("Open WebUI · Modèle");
     const box = within(panel).getByRole("textbox");
     await userEvent.type(box, "Combien de cycles du chauffe-eau ce mois-ci ?{Enter}");
     await waitFor(() => expect(sent).toHaveLength(1));
-    flows[0].say({ type: "about", devices: ["heater"], topics: ["cycles"], now: false, current: true, earlier: true, cycles: true, priced: true });
+    flows[0].say({ type: "about", devices: ["heater"], topics: ["cycles"], now: false, current: true, earlier: true, cycles: true, priced: true, first: "2026-12-01", last: "2026-12-28" });
     flows[0].say({ type: "delta", text: "Seize cycles." });
-    flows[0].say({ type: "done", conversation_id: null, error: false });
+    flows[0].say({ type: "done", conversation_id: null, error: false, computed: true });
     flows[0].end();
     const next = await within(panel).findByRole("group", { name: "Questions suivantes" });
     expect(within(next).getAllByRole("button")).toHaveLength(3);
@@ -427,6 +427,10 @@ describe("volet dans l'application", () => {
     await userEvent.type(box, "{Enter}");
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1].history[0].content).toBe("Combien de cycles du chauffe-eau ce mois-ci ?");
+    // Écrite par WattSlot, sans modèle : cela se lit sous elle, et son sujet part avec la suite.
+    expect(within(panel).getByText("Chiffres de WattSlot")).toBeInTheDocument();
+    expect(sent[0].subject).toBeNull();
+    expect(sent[1].subject).toEqual({ devices: ["heater"], topics: ["cycles"], first: "2026-12-01", last: "2026-12-28" });
     expect(sent[1].context_known).toBe(false); // Open WebUI ne garde pas le fil
     expect(within(panel).queryByRole("group", { name: "Questions suivantes" })).toBeNull();
   });

@@ -3081,7 +3081,8 @@
           "three": "What does WattSlot know about my home?"
         }
       },
-      "by": "Answers from {from} · {name}",
+      "computed": "Figures from WattSlot",
+      "by": "{from} · {name}",
       "welcome_help": "WattSlot attaches what you are looking at: {what}. Pick a question or write your own."
     },
     "why_ask": "Ask the assistant",
