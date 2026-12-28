@@ -69,6 +69,9 @@ ALL_KINDS = frozenset(DeviceKind)
 QUARTER_STEP = timedelta(minutes=15)
 ENDED_MARGIN = timedelta(minutes=10)  # « Fait » cliqué pendant les dernières minutes d'un cycle
 HOUR_STEP = timedelta(hours=1)
+# Un appareil déjà en marche n'envoie rien tant que sa puissance ne change pas : après minuit, sa
+# dernière valeur de la veille tient ce temps-là, pas toute la journée (capteur débranché).
+HELD_OVER_MIDNIGHT = timedelta(hours=1)
 # Sources d'une journée. ``recheck`` : mesurée sur des quarts d'heure peut-être incomplets, à
 # refaire si les quarts d'heure sont encore là, gardée telle quelle sinon.
 RAW, QUARTERS, HOURS, RECHECK = "raw", "quarters", "hours", "recheck"
@@ -129,6 +132,20 @@ def _raw_observations(
     power = sorted((t, v) for iri, t, v in readings if iri in power_iris)
     counter = sorted((t, v) for iri, t, v in readings if iri in counter_iris)
     return power, counter
+
+
+def held_over_midnight(
+    power: Sequence[Observation], midnight: datetime, now: datetime, threshold_w: float
+) -> list[Observation]:
+    """Marche déjà en cours à ``midnight``, tant qu'aucun relevé du jour ne la dit (29/12/2026 :
+    un cycle parti à 22 h n'était plus « en cours » à 0 h 01). ``power`` : relevés de la veille.
+    Rien pour un appareil arrêté, ni pour une valeur trop ancienne."""
+    if not power:
+        return []
+    moment, value = max(power)
+    if value < threshold_w or now - moment > HELD_OVER_MIDNIGHT:
+        return []
+    return [(midnight, value)]
 
 
 def quarter_observations(
@@ -489,9 +506,13 @@ class CycleJournal:
         power = sorted(point for _, iri in appliance.power for point in read[iri])
         counter = [point for iri in counters for point in read[iri]]
         if not power:
-            return DayUnderWay()
-        state = self._power_before(appliance, low)
-        if state is not None:
+            iris = [iri for _, iri in appliance.power]
+            before = self._raw.readings_of(iris, low - HELD_OVER_MIDNIGHT, low)
+            yesterday = [point for iri in iris for point in before[iri]]
+            power = held_over_midnight(yesterday, low, now, rules.threshold_w)
+            if not power:
+                return DayUnderWay()
+        elif (state := self._power_before(appliance, low)) is not None:
             power.insert(0, (low, state))
         activity = activity_segments(power, now, rules.threshold_w, rules.merge_min, PARASITIC_KWH)
         if not activity:
@@ -693,6 +714,9 @@ def real_cycles(
     for appliance in cycle_appliances(model, configuration):
         power, _ = _raw_observations(raw, appliance, midnight, now)
         rules = RULES.get(appliance.kind)
+        if rules is not None and not power:
+            before, _ = _raw_observations(raw, appliance, midnight - HELD_OVER_MIDNIGHT, midnight)
+            power = held_over_midnight(before, midnight, now, rules.threshold_w)
         if rules is None or not power:
             found[appliance.name] = ()
             continue

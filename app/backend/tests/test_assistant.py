@@ -305,7 +305,7 @@ def test_no_appliance_left_today_is_a_sentence(api: TestClient) -> None:
 def test_a_confirmed_start_is_neither_planned_nor_running(tmp_path: Path) -> None:
     """« C'est lancé » sans cycle vu : l'Assistant le dit comme les écrans, sans l'annoncer en
     marche (28/12/2026)."""
-    today = {**state_of(state_named("tomorrow_laundry")), "date_cible": date.today()}
+    today = {**state_of(state_named("tomorrow_laundry")), "date_cible": datetime.now(UTC).date()}
     for rank, item in enumerate(today["planning"]):
         item["demande"] = f"app-{rank}"
     with TestClient(create_app(_settings(tmp_path))) as client:

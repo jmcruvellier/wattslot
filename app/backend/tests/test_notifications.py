@@ -133,7 +133,11 @@ def test_daily_sends_once_from_its_hour(database: sqlite3.Connection) -> None:
     _run(client, database, _at(7))  # 7 h 59
     _run(client, database, _at(8))
     assert len(client.sent) == 1
-    _run(client, database, _at(7, day=17))  # le lendemain
+    # Le lendemain, tant que le plan gardé est celui de la veille (calcul échoué), rien ne part.
+    _run(client, database, _at(7, day=17))
+    assert len(client.sent) == 1
+    PlanStore(database).turn_today(date(2026, 10, 17), _plan(), 1.0, False)
+    _run(client, database, _at(7, day=17))
     assert len(client.sent) == 2
 
 
@@ -209,6 +213,7 @@ def test_quiet_hours_skip_and_daily_waits_for_their_end(database: sqlite3.Connec
 
     save(database, _with(cadence="daily", daily_at=time(6, 0), quiet_hours=quiet))
     daily = FakeHA()
+    PlanStore(database).turn_today(date(2026, 10, 17), _plan(), 1.0, False)
     _run(daily, database, _at(7, day=17))  # heure passée, mais silence
     assert daily.sent == []
     _run(daily, database, _at(8, day=17))  # premier calcul après le silence

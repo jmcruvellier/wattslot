@@ -586,12 +586,13 @@ def archive(
     manual: bool,
     now: datetime,
 ) -> None:
-    """Plan de la veille complété de ses données réelles jusqu'à minuit, puis archivé."""
-    store = PlanStore(ctx.database)
+    """Plan de la veille complété de ses données réelles jusqu'à minuit. Il reste le plan affiché,
+    à sa date, jusqu'à ce que celui du jour prenne sa place (``PlanStore.turn_today``) ; un
+    calcul qui échoue le laisse, et le suivant recommence ici sans rien perdre."""
     actual = _actual(ctx, day, now)
     if actual is not None:
-        store.save("today", day, {**content, "donnees_reelles_cache": actual}, seconds, manual)
-    store.archive_yesterday()
+        completed = {**content, "donnees_reelles_cache": actual}
+        PlanStore(ctx.database).save("today", day, completed, seconds, manual)
 
 
 def refresh_actual(
@@ -922,7 +923,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     else:
         merged.pop(WEATHER_KEY, None)
     seconds_today = time.perf_counter() - began
-    store.save("today", today, merged, seconds_today, manual)
+    store.turn_today(today, merged, seconds_today, manual)
     # Journal des calculs : ce que ce calcul annonce, à côté du précédent. Un échec ici ne
     # doit pas faire perdre le plan, déjà enregistré.
     try:

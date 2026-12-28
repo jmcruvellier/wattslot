@@ -391,7 +391,8 @@ async def dispatch(
     lang = settings.language
     store = PlanStore(database)
     today_plan, tomorrow_plan = store.load("today"), store.load("tomorrow")
-    today = today_plan.content if today_plan else None
+    # Calcul de minuit échoué : le plan gardé est encore celui de la veille, rien n'en est annoncé.
+    today = today_plan.content if today_plan and today_plan.day == local.date() else None
     tomorrow = tomorrow_plan.content if tomorrow_plan else None
     # Toujours tenue à jour, même désactivée : la baisse se mesure dès qu'on l'active.
     reference = forecast_reference(database, tomorrow)

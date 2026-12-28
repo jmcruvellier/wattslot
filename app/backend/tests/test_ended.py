@@ -51,8 +51,8 @@ class House:
         )
         asked = user_requests.ask(self.database, "washer", None, datetime.now(UTC))
         self.request = asked.id
-        self.day = datetime.now(ZONE).date()
-        start = datetime.combine(self.day, time(), ZONE)
+        self.day = datetime.now(UTC).date()  # l'application de test est à l'heure UTC
+        start = datetime.combine(self.day, time(), UTC)
         plan = {**state_of(state_named("tomorrow_laundry")), "date_cible": self.day}
         for item in plan["planning"]:
             if item["equipement"] == "Lave-linge":
@@ -64,7 +64,7 @@ class House:
             "en_cours": True,
         }
         plan["donnees_reelles_cache"] = {
-            "heure_maj_iso": datetime.now(ZONE).isoformat(),
+            "heure_maj_iso": datetime.now(UTC).isoformat(),
             "equipements_reels_horaire": {"Lave-linge": [self.segment]},
         }
         self.plan = plan

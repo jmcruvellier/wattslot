@@ -472,6 +472,14 @@ export function useNowMinute(): number {
   return minute;
 }
 
+/** L'heure qu'il est dans ``day``, le jour du plan montré. Passé minuit, avant le calcul du
+ * nouveau jour, c'est encore celui de la veille : il est fini (24 h), pas à son début. */
+export function useDayHour(day: string): { hour: number; past: boolean } {
+  const minute = useNowMinute();
+  const past = day < homeDay();
+  return { hour: past ? 24 : minute / 60, past };
+}
+
 export function shiftDay(day: string, count: number): string {
   const [year, month, date] = day.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, date + count)).toISOString().slice(0, 10);

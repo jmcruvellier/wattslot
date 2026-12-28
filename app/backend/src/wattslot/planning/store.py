@@ -58,20 +58,23 @@ class PlanStore:
 
     def save(self, kind: str, day: date, content: Any, seconds: float, manual: bool) -> None:
         with self._database:
-            self._database.execute(
-                "INSERT INTO plans VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(kind) DO UPDATE SET "
-                "day = excluded.day, content = excluded.content, "
-                "computed_at = excluded.computed_at, manual = excluded.manual, "
-                "seconds = excluded.seconds",
-                (
-                    kind,
-                    day.isoformat(),
-                    dumps(content),
-                    datetime.now(UTC).isoformat(),
-                    int(manual),
-                    round(seconds, 2),
-                ),
-            )
+            self._write(kind, day, content, seconds, manual)
+
+    def _write(self, kind: str, day: date, content: Any, seconds: float, manual: bool) -> None:
+        self._database.execute(
+            "INSERT INTO plans VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(kind) DO UPDATE SET "
+            "day = excluded.day, content = excluded.content, "
+            "computed_at = excluded.computed_at, manual = excluded.manual, "
+            "seconds = excluded.seconds",
+            (
+                kind,
+                day.isoformat(),
+                dumps(content),
+                datetime.now(UTC).isoformat(),
+                int(manual),
+                round(seconds, 2),
+            ),
+        )
 
     def load(self, kind: str) -> StoredPlan | None:
         row = self._database.execute(
@@ -89,15 +92,20 @@ class PlanStore:
             seconds,
         )
 
-    def archive_yesterday(self) -> bool:
-        """Le plan du jour devient celui d'hier (bascule de minuit)."""
-        current = self.load("today")
-        if current is None:
-            return False
+    def turn_today(self, day: date, content: Any, seconds: float, manual: bool) -> None:
+        """Nouveau plan du jour. Celui d'une journée finie devient celui d'hier dans la même
+        écriture : à aucun moment il n'y a de jour sans plan (29/12/2026 : le plan de la veille
+        était retiré avant le calcul de minuit, et l'écran restait vide jusqu'à sa fin)."""
         with self._database:
-            self._database.execute("DELETE FROM plans WHERE kind = 'yesterday'")
-            self._database.execute("UPDATE plans SET kind = 'yesterday' WHERE kind = 'today'")
-        return True
+            self._turn(day)
+            self._write("today", day, content, seconds, manual)
+
+    def _turn(self, day: date) -> None:
+        row = self._database.execute("SELECT day FROM plans WHERE kind = 'today'").fetchone()
+        if row is None or row[0] == day.isoformat():
+            return
+        self._database.execute("DELETE FROM plans WHERE kind = 'yesterday'")
+        self._database.execute("UPDATE plans SET kind = 'yesterday' WHERE kind = 'today'")
 
     def assignments(self, today: date) -> dict[str, Previous]:
         """Affectations précédentes ; une affectation à un jour déjà passé (tâche pas faite)

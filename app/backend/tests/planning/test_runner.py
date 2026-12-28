@@ -5,13 +5,15 @@ import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from tests.planning.test_assemble import MODEL, TODAY, Reader, client, local
 from tests.planning.test_journal import raw_cycle
 from wattslot.aggregation import HOUR, QUARTER, Aggregate
-from wattslot.planning import choices, past, run_log
+from wattslot.planning import assemble, choices, past, run_log
+from wattslot.planning import runner as runner_module
 from wattslot.planning.past import RunReader
 from wattslot.planning.plan import Plan
 from wattslot.planning.runner import (
@@ -432,3 +434,61 @@ def comparable(plan: StoredPlan | None) -> object:
         return value
 
     return without_durations(plan.content) if plan is not None else None
+
+
+def test_midnight_never_leaves_the_day_without_a_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """29/12/2026 : le plan de la veille était retiré au début du calcul de minuit, et l'écran
+    restait sans plan jusqu'à sa fin, ou jusqu'au calcul suivant s'il échouait."""
+    ctx = context(tmp_path, reader_with_history())
+    store = PlanStore(ctx.database)
+    asyncio.run(run(ctx, local(TODAY, 21), manual=True))
+    evening = store.load("today")
+    assert evening is not None
+    next_day = TODAY + timedelta(days=1)
+    seen: list[tuple[date | None, date | None]] = []
+    build = assemble.build_input
+
+    def kept() -> tuple[date | None, date | None]:
+        today, yesterday = store.load("today"), store.load("yesterday")
+        return today.day if today else None, yesterday.day if yesterday else None
+
+    async def failing(*args: Any) -> Any:
+        seen.append(kept())
+        raise ConnectionError("Home Assistant injoignable")
+
+    async def watched(*args: Any) -> Any:
+        seen.append(kept())
+        return await build(*args)
+
+    # Le calcul échoue : la veille reste, complétée jusqu'à minuit et à sa date.
+    monkeypatch.setattr(runner_module, "build_input", failing)
+    with pytest.raises(ConnectionError):
+        asyncio.run(run(ctx, local(next_day, 0, 1)))
+    assert seen == [(TODAY, None)] and kept() == (TODAY, None)
+    left = store.load("today")
+    assert left is not None and left.content["planning"] == evening.content["planning"]
+    read_at = left.content["donnees_reelles_cache"]["heure_maj_iso"]
+    assert read_at == local(next_day, 0).isoformat()
+    # Relire les mesures ne la prend pas pour aujourd'hui.
+    assert refresh_actual(ctx.model, ctx.raw, ctx.database, local(next_day, 0, 5)) is None
+
+    # Le suivant réussit : la veille est là pendant tout le calcul, puis les deux s'échangent.
+    monkeypatch.setattr(runner_module, "build_input", watched)
+    asyncio.run(run(ctx, local(next_day, 0, 59)))
+    assert seen[1] == (TODAY, None) and kept() == (next_day, TODAY)
+    yesterday = store.load("yesterday")
+    assert yesterday is not None and yesterday.content == left.content
+
+
+def test_the_two_days_change_places_in_one_write(tmp_path: Path) -> None:
+    store = PlanStore(open_database(tmp_path))
+    store.turn_today(TODAY, {"n": 1}, 1.0, False)
+    store.turn_today(TODAY, {"n": 2}, 1.0, False)  # même jour : rien à archiver
+    assert store.load("yesterday") is None
+    with pytest.raises(TypeError):  # écriture interrompue : rien n'a bougé
+        store.turn_today(TODAY + timedelta(days=1), {("clé", 1): 0}, 1.0, False)
+    kept = store.load("today")
+    assert kept is not None and (kept.day, kept.content) == (TODAY, {"n": 2})
+    assert store.load("yesterday") is None

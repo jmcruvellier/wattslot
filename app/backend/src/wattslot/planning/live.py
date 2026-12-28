@@ -77,7 +77,7 @@ def cycles_until(
     ended: Mapping[str, datetime],
 ) -> dict[str, list[dict[str, Any]]]:
     """Cycles du jour de ``until``, par équipement. Un équipement sans relevé aujourd'hui n'y est
-    pas : ce que le plan en garde reste."""
+    pas : ce que le plan en garde reste. Sauf s'il tournait déjà à minuit (``journal``)."""
     appliances = cycle_appliances(model, configuration)
     zone = raw.zone
     midnight = datetime.combine(until.astimezone(zone).date(), time(), zone)
@@ -89,7 +89,9 @@ def cycles_until(
         model, cast(RawStores, seen), until, configuration, None, declared, journal, ended
     )
     known = {a.name for a in appliances if any(iri in today for _, iri in a.power)}
-    return {name: as_drawn(cycles, zone) for name, cycles in found.items() if name in known}
+    return {
+        name: as_drawn(cycles, zone) for name, cycles in found.items() if cycles or name in known
+    }
 
 
 def counted_since(

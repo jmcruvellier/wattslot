@@ -485,6 +485,8 @@ async def facts(
     )
     period = period_text(span, house.zone, lang)
     view = await day_view_of(state, "today", lang) if span.with_today else None
+    if view is not None and view.day != today:  # plan pas encore refait depuis minuit
+        view = None
     parts: list[tuple[str, list[str]]] = []
     known = {energy.key: energy for energy in span.devices}
     if wanted.devices:

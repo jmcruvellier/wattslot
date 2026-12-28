@@ -89,6 +89,7 @@ describe("nouveau design", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     setHomeTimeZone(undefined);
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -409,11 +410,36 @@ describe("nouveau design", () => {
 
   it("rien à lancer : dit une seule fois, et la météo absente garde son tiret", async () => {
     const idle = { ...TODAY, next_action: null, idle_reason: "nothing_planned", weather: { ...TODAY.weather, sky: null }, timeline: { ...TODAY.timeline, rows: [], statuses: [] } };
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY.day}T12:00:00Z`) });
     serve([WASHER, SOLAR, BATTERY], { "api/views/today": idle });
     await open();
     expect(await screen.findByText("Rien de prévu pour les prochaines heures")).toBeInTheDocument();
     expect(screen.queryByText("Rien d'autre de prévu aujourd'hui.")).toBeNull();
     expect(document.querySelector(".nx-band-fact")).toHaveTextContent("—Météo non disponible");
+  });
+
+  it("minuit passé, plan de la veille encore là : l'écran le dit et ne propose rien à lancer", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-17T22:00:30Z") }); // 0 h 00 le 18
+    serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ day: TODAY.day, when: "past", view: "yesterday" }) });
+    await open();
+    expect(await screen.findByText("Le plan d'aujourd'hui n'est pas encore calculé : voici la journée du samedi 17 octobre.")).toBeInTheDocument();
+    expect(document.querySelector(".nx-up-frame")).toBeNull();
+  });
+
+  it("Appareils, minuit passé : le cycle parti hier garde sa fin, son départ et toute son énergie", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-16T22:07:00Z") }); // 0 h 07 le 17
+    const bar = (values = {}) => ({ start_hour: 0, end_hour: 0.12, energy_kwh: 0.09, action: null, mode: null, carried: false, ...values });
+    const row = { device: "Lave-linge", kind: "cycle", planned: [bar({ end_hour: 1.0833, carried: true })], actual: [bar({ running: true, since_hour: 22, whole_kwh: 1.42 })], phase: null, batteries: [], type: "WashingMachine", follows: null };
+    serve([WASHER], { "api/views/today": { ...TODAY, timeline: { ...TODAY.timeline, rows: [row], statuses: [] } }, "api/history/day": dayReport({ day: TODAY.day }) });
+    await open("#/home");
+    const card = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(".nx-card");
+      expect(found).toHaveTextContent("1,42 kWh depuis hier 22h");
+      return found as HTMLElement;
+    });
+    expect(card).toHaveTextContent("Fin 1h05");
+    expect(card).not.toHaveTextContent("aujourd'hui");
+    expect(card.querySelector("i")?.style.right).toBe("calc(95.4862%)"); // 1 h 05, pas l'heure qu'il est
   });
 
   it("une heure de la journée s'ouvre d'un clic, d'un toucher bref ou au clavier ; glisser ne fait que lire", async () => {
