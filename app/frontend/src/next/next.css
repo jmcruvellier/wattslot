@@ -1953,6 +1953,23 @@ html[data-design="next"] .nx select.nx-period-select {
   white-space: nowrap;
 }
 
+/* Rien en cours : le coût du jour seul, sur une ligne. */
+.nx-later[data-empty="true"] .nx-later-row {
+  min-height: 0;
+}
+
+.nx .nx-later[data-empty="true"] .nx-later-cost {
+  gap: var(--s2);
+  min-height: 32px;
+  margin-left: 0;
+}
+
+.nx-later[data-empty="true"] .nx-later-cost span {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s1);
+}
+
 .nx .nx-alert-line {
   display: flex;
   align-items: center;
