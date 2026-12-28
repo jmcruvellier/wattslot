@@ -1,5 +1,121 @@
 # Changelog
 
+## 1.1.0
+
+### English
+
+**WattSlot 1.1.0 has a completely redesigned interface, richer reports, the habits of each appliance, and an assistant within reach.**
+
+**Nothing to do when updating.** Your settings, your history and your plan are kept, and the optimisation engine is unchanged. WattSlot opens with the new interface; the previous one stays available for a while in **Settings › Display › Interface**, in each browser.
+
+- **New interface**
+  - Three screens: **Schedule** (now, the day, the week), **Report** (day, month, year) and **Devices**, on a phone, a tablet or a computer.
+  - **Settings** on one page, with a search field. **Data up to date**, at the top of the screen, gives the age of the measurements, the weather and the plan, refreshes the data or computes the plan again.
+  - The powers of the home are read again every 10 seconds, with their age; how fresh they are depends on how often your Home Assistant sensors report; an average is marked **≈**. A battery whose power sensor has its sign reversed is recognised from its own meters.
+  - The curves of the day are solid up to the last reading, no longer up to the last full hour.
+  - **Coming up** gathers what remains today and in the night that follows.
+  - A problem that touches the plan is said in full under the house; the others are counted on **Settings** and listed in **Settings › Status**.
+  - The current weather follows Home Assistant without waiting for the next calculation.
+  - The [guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/classic-screens.md#where-to-find-it-in-the-new-interface) says where each thing has moved.
+
+- **Reports**
+  - What a day, a month or a year cost, compared with the same consumption without the sun and the battery, and where the energy came from.
+  - Today: the measured hours only, or the estimated end of the day, at your choice. Months and years count measurements only, and mark the day or month in progress.
+  - Reports open much faster, above all just after a restart.
+  - The forecast against what happened, hour by hour, and how accurate it was. Hours without measurements are counted and shown, never filled in silence.
+
+- **Appliances**
+  - A page for each appliance: its last cycle against its usual ones, its cycles day by day, its months, and a log for your notes.
+  - Cycles no longer disappear when the history of a sensor is imported again. Days already lost are rebuilt from the hourly energy, and shown as rebuilt: their times are to the hour, without a curve.
+  - An appliance whose sensor is unavailable is shown as not measured, no longer as zero.
+  - Two loads in a row are told apart when the appliance's habits allow it.
+
+- **Assistant**
+  - Open it from any screen; it knows which day or appliance you are looking at.
+  - Questions that only ask for figures are answered by WattSlot itself. "And last month?" keeps the appliance and the figure of the question before.
+  - Besides Home Assistant, it can use Open WebUI.
+
+- **"It's started"**
+  - A double tap no longer confirms the next appliance as well: each confirmation counts for the appliance shown, and for its request only.
+  - A message says which start was confirmed, with **Undo**. It can also be undone later, in **My requests**, until the appliance is seen running.
+  - A confirmed start stays in sight, told apart from an appliance the measurements show running.
+
+- **Weather**
+  - A clear sky is shown as sun or as a clear night from the real sunrise and sunset at your home, no longer from the word of the weather service, which can change late.
+
+- **Fixed**
+  - An appliance started early is no longer also shown as planned at its former time.
+  - The timeline and its details give the same minute for a start.
+
+- **What's new**
+  - A window sums up a new version the first time you open it. To read it again: **Settings › Help and support › What's new**.
+
+**Good to know**
+
+- Weather, forecast accuracy and the carbon footprint of past hours are recorded from this update on: earlier days do not have them.
+- Loads told apart can slightly change what is usual for an appliance, and its alerts.
+- The first report after the update can take a minute or more, depending on your hardware and the length of your history; the next ones open much faster.
+- The previous interface stays available in every 1.1.x version.
+- Three-phase homes are still experimental.
+- To go back to 1.0.4, restore the backup made by the update: see [the guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/installation.md#going-back-to-the-previous-version). The [known limits](https://github.com/jmcruvellier/wattslot/blob/main/docs/troubleshooting.md#known-limits-of-version-110) are in the guide too.
+
+### Français
+
+**WattSlot 1.1.0 a une interface entièrement repensée, des bilans plus riches, les habitudes de chaque appareil et un assistant à portée de main.**
+
+**Rien à faire à la mise à jour.** Vos réglages, votre historique et votre plan sont conservés, et le moteur d'optimisation reste inchangé. WattSlot s'ouvre avec la nouvelle interface ; l'ancienne reste disponible quelque temps dans **Réglages › Affichage › Interface**, dans chaque navigateur.
+
+- **Nouvelle interface**
+  - Trois écrans : **Planning** (maintenant, la journée, la semaine), **Bilan** (jour, mois, année) et **Appareils**, sur téléphone, tablette ou ordinateur.
+  - Les **Réglages** sur une page, avec un champ de recherche. **Données à jour**, en haut de l'écran, donne l'âge des mesures, de la météo et du planning, rafraîchit les données ou recalcule le planning.
+  - Les puissances de la maison sont relues toutes les 10 secondes, avec leur âge ; leur fraîcheur dépend de la fréquence d'envoi de vos capteurs Home Assistant ; une moyenne est signalée par **≈**. Une batterie dont le capteur de puissance a le signe inversé est reconnue d'après ses propres compteurs.
+  - Les courbes du jour sont en trait plein jusqu'au dernier relevé, et non plus jusqu'à la dernière heure pleine.
+  - **À venir** rassemble ce qui reste aujourd'hui et dans la nuit qui suit.
+  - Un problème qui touche le plan est dit en toutes lettres sous la maison ; les autres sont comptés sur **Réglages** et détaillés dans **Réglages › État**.
+  - La météo actuelle suit Home Assistant sans attendre le calcul suivant.
+  - Le [guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/classic-screens.md#où-le-trouver-dans-la-nouvelle-interface) dit où chaque chose est passée.
+
+- **Bilans**
+  - Ce qu'ont coûté un jour, un mois ou une année, face à la même consommation sans le soleil ni la batterie, et d'où venait l'énergie.
+  - Aujourd'hui : les heures mesurées seules, ou la fin de journée estimée, à votre choix. Les mois et les années ne comptent que des mesures, et signalent le jour ou le mois en cours.
+  - Les bilans s'ouvrent bien plus vite, surtout juste après un redémarrage.
+  - La prévision face à ce qui s'est passé, heure par heure, et sa précision. Les heures sans mesure sont comptées et montrées, jamais comblées sans le dire.
+
+- **Appareils**
+  - Une fiche par appareil : son dernier cycle face à ses cycles habituels, ses cycles jour par jour, ses mois, et un carnet pour vos notes.
+  - Les cycles ne disparaissent plus quand l'historique d'un capteur est repris. Les journées déjà perdues sont reconstituées d'après l'énergie de chaque heure, et le disent : leurs heures sont à l'heure près, sans courbe.
+  - Un appareil dont le capteur est indisponible est dit sans mesure, et non plus à zéro.
+  - Deux lessives de suite sont distinguées quand les habitudes de l'appareil le permettent.
+
+- **Assistant**
+  - Il s'ouvre depuis tous les écrans et sait quel jour ou quel appareil vous regardez.
+  - WattSlot répond lui-même aux questions qui ne demandent que des chiffres. « Et le mois dernier ? » garde l'appareil et le chiffre de la question d'avant.
+  - En plus de Home Assistant, il peut utiliser Open WebUI.
+
+- **« C'est lancé »**
+  - Un double appui ne confirme plus aussi l'appareil suivant : chaque confirmation vaut pour l'appareil affiché, et pour sa demande seule.
+  - Un message dit quel départ a été confirmé, avec **Annuler**. L'annulation reste possible ensuite dans **Mes demandes**, tant que l'appareil n'a pas été vu en marche.
+  - Un départ confirmé reste visible, distinct d'un appareil que les mesures montrent en marche.
+
+- **Météo**
+  - Un ciel dégagé s'affiche soleil ou nuit claire d'après le vrai lever et le vrai coucher du soleil chez vous, et non plus d'après le mot du service météo, qui peut changer en retard.
+
+- **Corrigé**
+  - Un appareil lancé en avance n'est plus aussi montré comme prévu à son ancienne heure.
+  - La frise et ses détails donnent la même minute pour un départ.
+
+- **Quoi de neuf ?**
+  - Une fenêtre résume une nouvelle version à sa première ouverture. Pour la relire : **Réglages › Aide et soutien › Nouveautés**.
+
+**À savoir**
+
+- Le temps, la précision de la prévision et l'empreinte carbone des heures passées sont gardés à partir de cette mise à jour : les jours d'avant ne les ont pas.
+- Les lessives distinguées peuvent changer un peu l'habitude d'un appareil et ses alertes.
+- Le premier bilan après la mise à jour peut prendre une minute ou davantage, selon votre matériel et la quantité d'historique ; les suivants s'affichent beaucoup plus rapidement.
+- L'ancienne interface reste disponible dans toutes les versions 1.1.x.
+- Le triphasé est encore expérimental.
+- Pour revenir à la 1.0.4, restaurez la sauvegarde faite par la mise à jour : voir [le guide](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/installation.md#revenir-à-la-version-précédente). Les [limites connues](https://github.com/jmcruvellier/wattslot/blob/main/docs/fr/troubleshooting.md#limites-connues-de-la-version-110) y sont aussi.
+
 ## 1.0.4
 
 | 🎄 ❄️ 🎁 ⛄ 🎄 ❄️ 🎁 ⛄ 🎄 ❄️ 🎁 ⛄ 🎄 |
