@@ -24,7 +24,7 @@ export const NEWS: readonly NewsRelease[] = [
   {
     version: "1.1.0",
     key: "v1_1_0",
-    date: null,
+    date: "2026-12-29",
     announce: true,
     items: [
       { key: "interface", icon: "screen" },
