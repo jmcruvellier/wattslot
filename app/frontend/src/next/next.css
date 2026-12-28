@@ -2078,6 +2078,38 @@ html[data-design="next"] .nx select.nx-period-select {
   stroke-linecap: round;
 }
 
+.nx-line-least {
+  stroke-dasharray: 6 4;
+}
+
+.nx-line-halo {
+  stroke: var(--bg);
+  stroke-width: 4;
+}
+
+.nx-dot {
+  fill: currentColor;
+  stroke: var(--bg);
+  stroke-width: 1.2;
+}
+
+.nx-dot[data-least] {
+  fill: var(--bg);
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+/* Rien à tracer : le cadre garde la place du graphique. */
+.nx-plot-empty {
+  display: grid;
+  place-content: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: var(--sm);
+  text-align: center;
+}
+
 .nx-markline {
   stroke: var(--text);
   stroke-dasharray: 3 4;
@@ -2103,6 +2135,10 @@ html[data-design="next"] .nx select.nx-period-select {
   white-space: nowrap;
 }
 
+.nx-axis-count {
+  color: var(--nx-big-sun);
+}
+
 .nx-axis-right {
   color: var(--nx-battery);
 }
@@ -2124,8 +2160,9 @@ html[data-design="next"] .nx select.nx-period-select {
   opacity: 0.14;
 }
 
+/* Fond du volet : le voile de la tranche choisie ne remplit pas une barre creuse. */
 .nx-chosen {
-  fill: none;
+  fill: var(--bg);
   stroke: var(--text);
   stroke-width: 2;
 }
@@ -2188,6 +2225,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-keys i {
+  flex: none;
   width: 11px;
   height: 11px;
   border-radius: 2px;
@@ -2195,6 +2233,64 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-keys .nx-key-band {
   background: var(--nx-band);
+}
+
+.nx-keys .nx-key-hollow {
+  border: 1.5px solid var(--nx-stack-battery);
+}
+
+.nx-keys .nx-key-doubt {
+  border: 1.5px dashed var(--nx-stack-battery);
+  background: color-mix(in srgb, var(--nx-stack-battery) 50%, transparent);
+}
+
+/* La courbe des cycles : un trait et son point, comme sur le graphique. */
+.nx-keys .nx-key-count i {
+  position: relative;
+  width: 22px;
+  height: 8px;
+  border-radius: 0;
+  background: linear-gradient(var(--nx-sun), var(--nx-sun)) center / 100% 2px no-repeat;
+}
+
+.nx-keys .nx-key-count i::after {
+  position: absolute;
+  inset: 0 7px;
+  border: 1.5px solid var(--nx-sun);
+  border-radius: 50%;
+  background: var(--nx-sun);
+  content: "";
+}
+
+.nx-keys .nx-key-count[data-least] i {
+  background: repeating-linear-gradient(90deg, var(--nx-sun) 0 4px, transparent 4px 6px) center / 100% 2px no-repeat;
+}
+
+.nx-keys .nx-key-count[data-least] i::after {
+  background: var(--bg);
+}
+
+.nx-months-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+}
+
+.nx-months-notes {
+  display: grid;
+  flex: none;
+  gap: var(--s2);
+}
+
+.nx-months-notes:empty {
+  display: none;
+}
+
+.nx-ongoing {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .nx-gap-line {
@@ -3292,6 +3388,26 @@ html[data-design="next"] .nx select.nx-period-select {
   font-size: var(--sm);
 }
 
+/* Place du plus long des textes possibles, écrit sans être vu, à toute largeur et en toute langue. */
+.nx-room[data-room] {
+  display: grid;
+  align-items: center;
+}
+
+.nx-room[data-room]::before {
+  content: attr(data-room) / "";
+  visibility: hidden;
+}
+
+.nx-room[data-room]::before,
+.nx-room[data-room] > * {
+  grid-area: 1 / 1;
+}
+
+.nx-note.nx-room[data-room] {
+  align-items: start;
+}
+
 /* Cycles d'une même journée : un tableau bas, la hauteur va aux courbes. */
 .nx-day-cycles {
   flex: none;
@@ -3380,6 +3496,13 @@ html[data-design="next"] .nx select.nx-period-select {
   width: 11px;
   height: 11px;
   border-radius: 50%;
+  background: currentColor;
+}
+
+/* Cycle reconstitué : pas de courbe à cette couleur. */
+.nx-day-cycles tbody i[data-hollow] {
+  border: 2px solid currentColor;
+  background: none;
 }
 
 .nx-cycle-flag,
@@ -3483,6 +3606,23 @@ html[data-design="next"] .nx select.nx-period-select {
   row-gap: var(--s3);
   max-height: none;
   padding-top: var(--s2);
+}
+
+/* Les trois valeurs d'un cycle restent sur une ligne, volet étroit et téléphone compris. */
+.nx .nx-cycles > .nx-facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--s3);
+}
+
+/* Un nom sur deux lignes ne décale pas sa valeur des autres. */
+.nx .nx-cycles > .nx-facts > div {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
+
+.nx .nx-cycles > .nx-facts dt {
+  align-self: end;
 }
 
 /* Cinq ou six valeurs : trois par ligne, plutôt qu'une seule isolée sous les autres. */
@@ -4754,6 +4894,26 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     }
   }
 
+  /* Écran d'ordinateur portable : douze mois d'un regard, notes à la suite l'une de l'autre. */
+  @media (max-height: 800px) {
+    .nx-months {
+      gap: 6px;
+    }
+
+    .nx-months .nx-table:has(tbody > :nth-child(6)) :is(th, td) {
+      padding-block: 2px;
+    }
+
+    .nx-months-notes {
+      display: block;
+      line-height: 1.3;
+    }
+
+    .nx-months-notes > p {
+      display: inline;
+    }
+  }
+
   /* Le graphique cède d'abord sa hauteur, jusqu'à 130 px : tableau et notes tiennent sans défiler. */
   .nx-file:has(> .nx-tab-body > .nx-months),
   .nx-file > .nx-tab-body:has(> .nx-months),
@@ -5158,10 +5318,43 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     grid-auto-columns: auto;
   }
 
-  /* Fiche d'un appareil : « Einstellungen » dépassait de trois pixels. */
+  /* Fiche d'un appareil : cinq noms sur une ligne dans les six langues. Chacun prend sa largeur,
+   * et le reste se partage. */
+  .nx-file > .nx-tabs,
+  .nx-set-page > .nx-tabs {
+    grid-auto-columns: auto;
+  }
+
   .nx-file > .nx-tabs button {
+    min-width: 44px;
     padding: 0 2px;
-    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+
+  /* « Règles des appareils » : trois longs noms, qui passent sur deux lignes. */
+  @media (max-width: 389px) {
+    .nx .nx-set-page > .nx-tabs button {
+      padding: 0 2px;
+      font-size: var(--sm);
+    }
+  }
+
+  @media (max-width: 349px) {
+    .nx .nx-file > .nx-tabs button {
+      min-width: 40px;
+      padding: 0 1px;
+      font-size: var(--sm);
+    }
+
+    .nx-file > .nx-tabs .nx-tab-mark {
+      width: 6px;
+      height: 6px;
+      margin-left: 3px;
+    }
+
+    .nx .nx-btn {
+      white-space: normal;
+    }
   }
 
   .nx .nx-week-row {

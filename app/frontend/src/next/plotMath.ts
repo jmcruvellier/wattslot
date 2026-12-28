@@ -6,6 +6,7 @@ export interface LinePoint {
   x: number;
   y: number | null;
   measured: boolean;
+  span?: [number, number]; // période que couvre la valeur : une moyenne d'heure est posée au milieu, un niveau à la fin
 }
 
 export interface Line {
@@ -14,7 +15,8 @@ export interface Line {
   color: string;
   unit: string;
   points: LinePoint[];
-  right?: boolean; // axe de droite, en % (0 à 100)
+  right?: boolean; // axe de droite : en % (0 à 100), ou des nombres entiers (``dots``)
+  dots?: boolean; // nombres entiers sur leur propre axe de droite : un point par valeur, creux s'il n'est qu'un minimum
   area?: boolean;
   weight?: "strong" | "light"; // courbe choisie parmi plusieurs, ou une des autres
 }
@@ -77,8 +79,44 @@ export interface Paths {
   areas: { d: string; measured: boolean }[];
 }
 
-/** Tracés d'une courbe, coupés aux valeurs absentes : un trou reste un trou. */
-export function curve(points: LinePoint[], sx: (x: number) => number, sy: (y: number) => number, base: number): Paths {
+const COUNT_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50];
+
+/** Axe de nombres entiers posé sur les ``rows`` intervalles de l'axe de gauche : une graduation par
+ * ligne, ou une ligne sur deux, sur trois… ; le plafond le plus proche au-dessus de ``max``. */
+export function countAxis(max: number, rows: number): { top: number; levels: number[] } {
+  const most = Math.max(2, max); // un cycle par jour : une courbe au milieu, pas collée en haut
+  const found = Array.from({ length: Math.max(1, rows) }, (_, i) => i + 1)
+    .filter((count) => rows % count === 0 || count === 1)
+    .map((count) => ({ count, step: COUNT_STEPS.find((step) => step * count >= most) ?? Math.ceil(most / count / 10) * 10 }));
+  const best = found.reduce((a, b) => (b.step * b.count <= a.step * a.count ? b : a));
+  const top = best.step * best.count;
+  // Une seule graduation au-dessus de zéro : la moitié aussi, si elle est entière.
+  const step = best.count === 1 && top % 2 === 0 ? top / 2 : best.step;
+  return { top, levels: Array.from({ length: top / step + 1 }, (_, i) => i * step) };
+}
+
+/** Limite entre mesuré et prévu, de ``a`` à ``b`` : la fin (ou le début) de la période mesurée, où
+ * que soient posés les points. Sans période connue, le trait est celui du point d'arrivée. */
+function frontier(a: LinePoint, b: LinePoint): number {
+  const edge = a.measured ? a.span?.[1] : b.span?.[0];
+  return edge === undefined ? a.x : Math.max(a.x, Math.min(b.x, edge));
+}
+
+type Spot = [number, number];
+const between = (a: Spot, b: Spot, u: number): Spot => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+
+/** Une courbe de Bézier coupée en deux à ``u`` : les deux morceaux ont exactement son dessin. */
+function split([p0, p1, p2, p3]: Spot[], u: number): [Spot[], Spot[]] {
+  const [a, b, c] = [between(p0, p1, u), between(p1, p2, u), between(p2, p3, u)];
+  const [d, e] = [between(a, b, u), between(b, c, u)];
+  const middle = between(d, e, u);
+  return [[p0, a, d, middle], [middle, e, c, p3]];
+}
+
+/** Tracés d'une courbe, coupés aux valeurs absentes : un trou reste un trou. Le trait plein couvre
+ * la période mesurée, le pointillé la prévision ; ``strict`` : plein seulement entre deux valeurs
+ * établies. */
+export function curve(points: LinePoint[], sx: (x: number) => number, sy: (y: number) => number, base: number, strict = false): Paths {
   const paths: Paths = { solid: "", dashed: "", areas: [] };
   const runs: LinePoint[][] = [[]];
   for (const point of points) {
@@ -86,29 +124,34 @@ export function curve(points: LinePoint[], sx: (x: number) => number, sy: (y: nu
       if (runs[runs.length - 1].length > 0) runs.push([]);
     } else runs[runs.length - 1].push(point);
   }
+  const text = ([x, y]: Spot) => `${x.toFixed(1)} ${y.toFixed(1)}`;
   for (const run of runs) {
     if (run.length < 2) continue;
-    const at = run.map((point): [number, number] => [sx(point.x), sy(point.y ?? 0)]);
+    const at = run.map((point): Spot => [sx(point.x), sy(point.y ?? 0)]);
     const slope = tangents(at);
-    let previous: "solid" | "dashed" | null = null;
+    const pieces: { solid: boolean; spots: Spot[] }[] = [];
     for (let i = 0; i < at.length - 1; i += 1) {
-      const kind = run[i + 1].measured ? "solid" : "dashed";
-      const [x0, y0] = at[i];
-      const [x1, y1] = at[i + 1];
-      const third = (x1 - x0) / 3;
-      const step = `C${(x0 + third).toFixed(1)} ${(y0 + slope[i] * third).toFixed(1)} ${(x1 - third).toFixed(1)} ${(y1 - slope[i + 1] * third).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
-      const start = `${x0.toFixed(1)} ${y0.toFixed(1)}`;
-      if (previous !== kind) {
-        paths[kind] += `M${start}`;
-        paths.areas.push({ d: `M${x0.toFixed(1)} ${base}L${start}`, measured: kind === "solid" });
+      const [a, b] = [run[i], run[i + 1]];
+      const third = (at[i + 1][0] - at[i][0]) / 3;
+      const spots: Spot[] = [at[i], [at[i][0] + third, at[i][1] + slope[i] * third], [at[i + 1][0] - third, at[i + 1][1] - slope[i + 1] * third], at[i + 1]];
+      const u = strict || a.measured === b.measured ? 0 : (frontier(a, b) - a.x) / (b.x - a.x || 1);
+      if (u > 0 && u < 1) {
+        const [before, after] = split(spots, u);
+        pieces.push({ solid: a.measured, spots: before }, { solid: b.measured, spots: after });
+      } else pieces.push({ solid: u >= 1 ? a.measured : b.measured && (!strict || a.measured), spots });
+    }
+    pieces.forEach(({ solid, spots: [p0, p1, p2, p3] }, i) => {
+      const kind = solid ? "solid" : "dashed";
+      const step = `C${text(p1)} ${text(p2)} ${text(p3)}`;
+      if (pieces[i - 1]?.solid !== solid) {
+        paths[kind] += `M${text(p0)}`;
+        paths.areas.push({ d: `M${p0[0].toFixed(1)} ${base}L${text(p0)}`, measured: solid });
       }
       paths[kind] += step;
       const area = paths.areas[paths.areas.length - 1];
       area.d += step;
-      const last = i === at.length - 2 || (run[i + 2].measured ? "solid" : "dashed") !== kind;
-      if (last) area.d += `L${x1.toFixed(1)} ${base}Z`;
-      previous = kind;
-    }
+      if (pieces[i + 1]?.solid !== solid) area.d += `L${p3[0].toFixed(1)} ${base}Z`;
+    });
   }
   return paths;
 }

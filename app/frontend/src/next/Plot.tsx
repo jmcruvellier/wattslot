@@ -5,12 +5,12 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 import { kwh } from "../plan/format";
-import { curve, envelope, niceStep, placeTip, useSize, type Line, type Reading } from "./plotMath";
+import { countAxis, curve, envelope, niceStep, placeTip, useSize, type Line, type Reading } from "./plotMath";
 
 export interface Column {
   from: number;
   to: number;
-  parts: { key: string; color: string; value: number; outline?: boolean }[]; // négative : sous zéro ; contour seul : hors de la maison
+  parts: { key: string; color: string; value: number; outline?: boolean; doubt?: boolean }[]; // négative : sous zéro ; contour seul : hors de la maison, ou reconstitué ; ``doubt`` : à vérifier
   faded?: boolean; // prévu
   chosen?: boolean | "near"; // contour autour de la colonne, sa couleur inchangée ; « near » : liée à celle choisie
 }
@@ -100,7 +100,8 @@ export default function Plot({
   const [at, setAt] = useState<number | null>(null);
   const [pointer, setPointer] = useState<{ y: number; touch: boolean } | null>(null);
   const pressed = useRef<{ x: number; y: number } | null>(null);
-  const right = lines.some((line) => line.right);
+  const right = lines.some((line) => line.right && !line.dots);
+  const counted = lines.find((line) => line.dots);
   const named = shadeLabel !== undefined && shades.length > 0;
   const { zoom } = size;
   const padT = (gutters || named ? HEAD : marks.length > 0 ? 24 : 14) * zoom;
@@ -115,11 +116,15 @@ export default function Plot({
   const top = tight ? high * 1.04 : Math.ceil(high / step - 1e-6) * step;
   const bottom = tight ? low * 1.04 : Math.floor(low / step + 1e-6) * step;
   const longest = `${kwh(Math.max(top, -bottom), step % 1 === 0 ? 0 : 1)} ${unit}`.length;
-  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 6.8 + 8) * zoom, right ? 50 * zoom : 8];
+  const rows = Math.max(1, Math.round((top - bottom) / step));
+  const counts = counted && countAxis(Math.max(0, ...counted.points.map((point) => point.y ?? 0)), rows);
+  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 6.8 + 8) * zoom, right ? 50 * zoom : counts ? (String(counts.top).length * 6.8 + 14) * zoom : 8];
   const width = Math.max(0, size.width - padL - padR);
   const sx = (x: number) => padL + ((x - domain[0]) / (domain[1] - domain[0] || 1)) * width;
   const sy = (y: number) => padT + (1 - (y - bottom) / (top - bottom || 1)) * height;
   const sp = (y: number) => padT + (1 - y / 100) * height; // axe de droite
+  const sc = (y: number) => padT + (1 - y / (counts?.top ?? 1)) * height; // nombres entiers, à droite
+  const scale = (line: Line) => (line.dots ? sc : line.right ? sp : sy);
   const zero = sy(0);
   const crowded = width / (ticks.length || 1) < (Math.max(0, ...ticks.map((tick) => tick.label.length)) * 6.6 + 6) * zoom;
   // Nom des heures creuses, dans chaque plage assez large et à côté de l'heure courante.
@@ -175,7 +180,7 @@ export default function Plot({
   // Hauteur des valeurs lues : l'infobulle ne se pose pas dessus.
   const heights = at === null ? [] : lines.flatMap((line) => {
     const near = line.points.reduce<Line["points"][number] | null>((best, item) => (item.y !== null && (!best || Math.abs(item.x - at) < Math.abs(best.x - at)) ? item : best), null);
-    return near?.y == null ? [] : [line.right ? sp(near.y) : sy(near.y)];
+    return near?.y == null ? [] : [scale(line)(near.y)];
   });
 
   return (
@@ -248,7 +253,7 @@ export default function Plot({
                       width={Math.max(1, sx(column.to) - sx(column.from) - 2 * gap)}
                       y={Math.min(y0, y1)}
                       height={Math.max(0.5, Math.abs(y1 - y0))}
-                      {...(part.outline ? { fill: "none", stroke: part.color, strokeWidth: 1.4 } : { fill: part.color })}
+                      {...(part.outline ? { fill: "none", stroke: part.color, strokeWidth: 1.4 } : part.doubt ? { fill: part.color, fillOpacity: 0.5, stroke: part.color, strokeWidth: 1.4, strokeDasharray: "3 2" } : { fill: part.color })}
                     />
                   );
                 })}
@@ -256,12 +261,21 @@ export default function Plot({
             );
           })}
           {lines.map((line) => {
-            const paths = curve(line.points, sx, line.right ? sp : sy, line.right ? padT + height : zero);
+            const paths = curve(line.points, sx, scale(line), line.right ? padT + height : zero, line.dots);
+            const dot = Math.max(2, Math.min(4 * zoom, (sx(1) - sx(0)) * 0.24));
             return (
               <g key={line.key} data-weight={line.weight}>
                 {line.area && paths.areas.map((area, i) => <path key={i} d={area.d} fill={`url(#${id}-fill)`} opacity={area.measured ? 1 : 0.55} />)}
+                {/* Un liseré du fond détache la courbe des colonnes qu'elle traverse. */}
+                {line.dots && <path className="nx-line nx-line-halo" d={paths.solid + paths.dashed} />}
                 <path className="nx-line" d={paths.solid} stroke={line.color} />
-                <path className="nx-line nx-line-planned" d={paths.dashed} stroke={line.color} />
+                <path className={`nx-line ${line.dots ? "nx-line-least" : "nx-line-planned"}`} d={paths.dashed} stroke={line.color} />
+                {line.dots &&
+                  line.points.map((item) =>
+                    item.y === null ? null : (
+                      <circle key={item.x} className="nx-dot" data-least={!item.measured || undefined} cx={sx(item.x)} cy={scale(line)(item.y)} r={dot} style={{ color: line.color }} />
+                    ),
+                  )}
               </g>
             );
           })}
@@ -290,6 +304,11 @@ export default function Plot({
                 {value === 100 && !gutters && " %"}
               </span>
             ))}
+          {counts?.levels.map((value) => (
+            <span key={value} className="nx-axis nx-axis-count" style={{ top: sc(value), left: padL + width + 6 }}>
+              {value}
+            </span>
+          ))}
           {gutters && (
             <span className="nx-axis" style={{ top: 9 * zoom, right: size.width - padL + 6 }}>
               {unit}

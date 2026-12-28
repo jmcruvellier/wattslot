@@ -209,17 +209,26 @@ const CYCLE_COLORS = 5;
 const cycleColor = (index: number) => `var(--nx-cycle-${(index % CYCLE_COLORS) + 1})`;
 
 /** Puissance d'un cycle, quart d'heure par quart d'heure, sur la plage de ses cycles d'avant. Les
- * cycles d'une même journée se superposent, chacun depuis son départ. */
-function CycleChart({ cycles, chosen, usual }: { cycles: CycleRecord[]; chosen: CycleRecord; usual: Usual | null }) {
+ * cycles d'une même journée se superposent, chacun depuis son départ. Un cycle reconstitué n'a pas
+ * de courbe : la plage habituelle reste seule, et sa durée approchée n'étire pas l'axe. */
+function CycleChart({ cycles: all, chosen, usual }: { cycles: CycleRecord[]; chosen: CycleRecord; usual: Usual | null }) {
   const { language, t } = useI18n();
-  const several = cycles.length > 1;
-  const name = (index: number) => (several ? t("next.cycle_n", { n: index + 1 }) : t("next.this_cycle"));
-  const steps = Math.max(...cycles.map((item) => item.watts.length), usual?.high_w.length ?? 0);
+  const several = all.length > 1;
+  const cycles = all.filter((item) => !item.hourly);
+  const rank = (index: number) => all.indexOf(cycles[index]);
+  const name = (index: number) => (several ? t("next.cycle_n", { n: rank(index) + 1 }) : t("next.this_cycle"));
+  const steps = Math.max(0, ...cycles.map((item) => item.watts.length), usual?.high_w.length ?? 0);
+  if (steps === 0)
+    return (
+      <div className="nx-plot nx-plot-empty">
+        <p>{t("next.no_usual_profile")}</p>
+      </div>
+    );
   const hours = Math.max(steps * QUARTER, ...cycles.map((item) => item.minutes / 60)) + QUARTER;
   const lines = cycles.map((item, i) => ({
     key: item.start,
     label: name(i),
-    color: several ? cycleColor(i) : "var(--nx-accent)",
+    color: several ? cycleColor(rank(i)) : "var(--nx-accent)",
     unit: "W",
     points: cycleShape(item, usual).points,
     weight: !several ? undefined : item === chosen ? ("strong" as const) : ("light" as const),
@@ -227,7 +236,7 @@ function CycleChart({ cycles, chosen, usual }: { cycles: CycleRecord[]; chosen: 
   const point = (index: number) => (index + 0.5) * QUARTER;
   const every = hours > 6 ? 2 : hours > 2 ? 1 : 0.5;
   const ticks = Array.from({ length: Math.floor(hours / every) + 1 }, (_, i) => ({ x: i * every, label: i === 0 ? "0" : duration(Math.round(i * every * 60), language) }));
-  const long = usual && cycles.some((item) => Math.abs(usual.minutes - item.minutes) > 5);
+  const long = usual && (chosen.hourly || cycles.some((item) => Math.abs(usual.minutes - item.minutes) > 5));
   return (
     <>
       <div className="nx-keys">
@@ -249,9 +258,9 @@ function CycleChart({ cycles, chosen, usual }: { cycles: CycleRecord[]; chosen: 
         unit="W"
         domain={[-QUARTER, hours]}
         min={100}
-        tight={several}
+        tight={cycles.length > 1}
         ticks={ticks}
-        band={cycleShape(cycles[0], usual).band}
+        band={cycleShape(cycles[0] ?? chosen, usual).band}
         // La courbe choisie est dessinée en dernier, par-dessus les autres.
         lines={[...lines.filter((line) => line.weight !== "strong"), ...lines.filter((line) => line.weight === "strong")]}
         marks={long ? [{ x: usual.minutes / 60, label: t("next.usual_length", { length: duration(usual.minutes, language) }) }] : []}
@@ -271,15 +280,21 @@ function CycleChart({ cycles, chosen, usual }: { cycles: CycleRecord[]; chosen: 
   );
 }
 
+/** Durée d'un cycle ; connue à l'heure près, elle est dite approchée. */
+const lasting = (cycle: CycleRecord, language: Parameters<typeof duration>[1], t: ReturnType<typeof useI18n>["t"]) => {
+  const length = duration(cycle.minutes, language);
+  return cycle.hourly ? t("next.about", { value: length }) : length;
+};
+
 function CycleFacts({ cycle, usual }: { cycle: CycleRecord; usual: Usual | null }) {
   const { language, t } = useI18n();
-  const usually = (value: string) => (usual && !cycle.hourly ? t("next.usually", { value }) : undefined);
+  const usually = (value: string) => (usual ? t("next.usually", { value }) : undefined);
   return (
     <Facts
       items={[
-        { label: t("next.duration"), value: duration(cycle.minutes, language), help: usual ? usually(duration(usual.minutes, language)) : undefined },
+        { label: t("next.duration"), value: lasting(cycle, language, t), help: usual ? usually(duration(usual.minutes, language)) : undefined },
         { label: t("next.energy"), value: `${kwh(cycle.energy_kwh, 2)} kWh`, help: usual ? usually(`${kwh(usual.energy_kwh, 2)} kWh`) : undefined },
-        !cycle.hourly && { label: t("next.mean_power"), value: `${kwh(cycle.mean_w, 0)} W`, help: usual ? usually(`${kwh(usual.mean_w, 0)} W`) : undefined },
+        { label: t("next.mean_power"), value: cycle.hourly ? "—" : `${kwh(cycle.mean_w, 0)} W`, help: usual ? usually(`${kwh(usual.mean_w, 0)} W`) : undefined },
       ]}
     />
   );
@@ -413,7 +428,7 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
             <tr key={item.start} data-chosen={item === chosen || undefined} onClick={() => onChoose(item)}>
               <th scope="row">
                 <button type="button" aria-pressed={item === chosen}>
-                  <i style={{ background: cycleColor(i) }} />
+                  <i data-hollow={item.hourly || undefined} style={{ color: cycleColor(i) }} />
                   {t("next.cycle_n", { n: i + 1 })}
                   {flag(item) && (
                     <span className="nx-cycle-flag" title={flag(item) ?? undefined}>
@@ -424,7 +439,7 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
                 </button>
               </th>
               <td>{time(item.start, language)}</td>
-              <td data-alert={item.unusual === "duration" || undefined}>{duration(item.minutes, language)}</td>
+              <td data-alert={item.unusual === "duration" || undefined}>{lasting(item, language, t)}</td>
               <td>{kwh(item.energy_kwh, 2)} kWh</td>
               <td data-alert={item.unusual?.startsWith("power") || undefined}>{item.hourly ? "—" : `${kwh(item.mean_w, 0)} W`}</td>
             </tr>
@@ -481,6 +496,9 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
   // Trente cycles à la fois, dont celui choisi, du plus ancien au plus récent.
   const page = Math.floor(index / CYCLES_SHOWN);
   const shown = cycles.slice(page * CYCLES_SHOWN, (page + 1) * CYCLES_SHOWN).reverse();
+  // Place gardée pour les textes d'un cycle reconstitué : rien ne bouge quand on en choisit un.
+  const rebuilt = cycles.some((item) => item.hourly);
+  const without = t(usual && usual.high_w.length > 0 ? "next.cycle_rebuilt" : "next.cycle_rebuilt_alone");
   const lengths = t(page === 0 ? "next.cycle_lengths" : "next.cycle_lengths_older", { count: shown.length });
   return (
     <div className="nx-cycles">
@@ -490,26 +508,27 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
         next={index > 0 ? () => choose(cycles[index - 1]) : null}
         options={{ value: cycle.start, items: cycles.map((item) => ({ value: item.start, label: name(item) })), onChange: setStart }}
       />
-      {/* À plusieurs cycles, le tableau le dit ligne par ligne. */}
-      {together.length === 1 && (
-        <p className="nx-fine nx-cycle-state" data-alert={cycle.unusual !== null || undefined}>
+      {/* À plusieurs cycles, le tableau le dit ligne par ligne ; sauf l'absence de courbe. */}
+      {(together.length === 1 || cycle.hourly) && (
+        <p className="nx-fine nx-cycle-state" data-alert={(cycle.unusual !== null && !cycle.hourly) || undefined}>
           <Glyph name={cycle.hourly ? "info" : cycle.unusual || cycle.uncertain ? "alert" : "check"} size={18} />
-          <span>
-            {cycle.unusual
+          <span className="nx-room" data-room={rebuilt ? without : undefined}>
+            <span>
+            {cycle.hourly
+              ? without
+              : cycle.unusual
               ? t(`next.unusual.${cycle.unusual}`, {
                   value: cycle.unusual === "duration" ? duration(cycle.minutes, language) : `${kwh(cycle.mean_w, 0)} W`,
                   usual: !usual ? "—" : cycle.unusual === "duration" ? duration(usual.minutes, language) : `${kwh(usual.mean_w, 0)} W`,
                 })
-              : cycle.hourly
-                ? t("next.cycle_hourly")
-                : cycle.uncertain
+              : cycle.uncertain
                 ? t("next.cycle_doubt")
                 : t(usual ? "next.cycle_usual" : "next.not_enough_cycles")}
+            </span>
           </span>
         </p>
       )}
-      {!cycle.hourly && <CycleChart cycles={together} chosen={cycle} usual={usual} />}
-      {together.length > 1 && cycle.hourly && <p className="nx-note">{t("next.cycle_hourly")}</p>}
+      <CycleChart cycles={together} chosen={cycle} usual={usual} />
       {together.length > 1 ? (
         <CycleTable device={history.key} cycles={together} chosen={cycle} usual={usual} onChoose={choose} />
       ) : (
@@ -519,6 +538,24 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
         <>
           <div className="nx-cycle-bars">
             <h3 ref={bars}>{lengths}</h3>
+            {(rebuilt || cycles.some((item) => item.uncertain)) && (
+              <div className="nx-keys">
+                <span>
+                  <i style={{ background: "var(--nx-stack-battery)" }} />
+                  {t("next.cycle_detailed")}
+                </span>
+                <span>
+                  <i className="nx-key-hollow" />
+                  {t("next.cycle_hollow")}
+                </span>
+                {shown.some((item) => item.uncertain && !item.hourly) && (
+                  <span>
+                    <i className="nx-key-doubt" />
+                    {t("next.cycle_doubt")}
+                  </span>
+                )}
+              </div>
+            )}
             <span className="nx-note">{t("next.cycle_hint")}</span>
           </div>
           <Plot
@@ -534,7 +571,7 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
               from: i,
               to: i + 1,
               chosen: item === cycle || (together.includes(item) && "near"),
-              parts: [{ key: "length", color: item.unusual ? "var(--nx-alert)" : "var(--nx-stack-battery)", value: item.minutes / 60, outline: item.uncertain || item.hourly }],
+              parts: [{ key: "length", color: item.unusual ? "var(--nx-alert)" : "var(--nx-stack-battery)", value: item.minutes / 60, outline: item.hourly, doubt: item.uncertain && !item.hourly }],
             }))}
             stops={shown.map((_, i) => i + 0.5)}
             picked={shown.indexOf(cycle) + 0.5}
@@ -548,7 +585,7 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
               return {
                 title: name(item),
                 rows: [
-                  { label: t("next.duration"), value: duration(item.minutes, language) },
+                  { label: t("next.duration"), value: lasting(item, language, t) },
                   { label: t("next.energy"), value: `${kwh(item.energy_kwh, 2)} kWh` },
                   ...(item.hourly ? [{ label: t("next.cycle_hourly_short"), value: "" }] : []),
                   ...(item.uncertain ? [{ label: t("next.cycle_doubt"), value: "" }] : []),
@@ -558,8 +595,8 @@ function CyclesTab({ history }: { history: DeviceHistory }) {
           />
         </>
       )}
-      {cycles.some((item) => item.split || item.uncertain) && (
-        <p className="nx-note nx-cycle-note">{cycle.split ? t("next.cycle_split") : cycle.uncertain ? t("next.cycle_uncertain") : ""}</p>
+      {(rebuilt || cycles.some((item) => item.split || item.uncertain)) && (
+        <p className="nx-note nx-cycle-note nx-room" data-room={rebuilt ? t("next.cycle_hourly") : undefined}><span>{cycle.hourly ? t("next.cycle_hourly") : cycle.split ? t("next.cycle_split") : cycle.uncertain ? t("next.cycle_uncertain") : ""}</span></p>
       )}
     </div>
   );
@@ -582,7 +619,13 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
   const returned = sides.length > 1 && cells.some((cell) => cell.sum?.returned_kwh != null);
   const cycles = history.cycles.length > 0;
   const count = (sum: DaySum | null | undefined) => (sum?.cycles == null ? "—" : sum.cycles_at_least ? `≥\u00a0${sum.cycles}` : String(sum.cycles));
-  const since = (sum: DaySum | null | undefined) => (sum?.cycles_since ? t("next.cycles_since", { date: shortDay(sum.cycles_since, language) }) : null);
+  const since = (sum: DaySum | null | undefined) => (!sum?.cycles_since ? null : sum.cycles_since === sum.start ? t("next.cycles_partly") : t("next.cycles_since", { date: shortDay(sum.cycles_since, language) }));
+  // La période en cours est connue jusqu'ici : elle n'a rien de manquant, elle n'est pas finie.
+  const ongoing = (start: string) => start === (span === "days" ? today : `${today.slice(0, 7)}-01`);
+  // Les nombres du tableau, tels quels. Un minimum, ou un mois connu en partie, n'est pas établi.
+  const counts = cells.map(({ sum }, i) => ({ x: i + 0.5, y: sum?.cycles ?? null, measured: !sum?.cycles_at_least && !sum?.cycles_since }));
+  const counted = cycles && counts.some((item) => item.y !== null);
+  const known = (sum: DaySum | null | undefined, start: string) => (sum && sum.cycles === null && start !== today ? t("next.cycles_unknown_short") : [count(sum), since(sum)].filter(Boolean).join(", "));
   const priced = cells.some((cell) => cell.sum && costOf(cell.sum).cost !== null);
   const partial = cells.some((cell) => cell.sum && costOf(cell.sum).cost !== null && costOf(cell.sum).share < 1);
   const every = Math.max(1, Math.ceil(cells.length / 6));
@@ -590,40 +633,57 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
   const energy = (value: number | null | undefined) => (value == null ? "—" : `${value < 10 ? kwh(value) : kwh(value, 1)}\u00a0kWh`);
   const slots = cells.map((cell, i) => ({ from: i, to: i + 1, state: cell.state }));
   const states = new Set(cells.map((cell) => cell.state));
+  const drawn = states.has("full") || states.has("partial");
+  const keys = (returned || counted || states.has("missing") || states.has("partial")) && (
+    <div className="nx-keys">
+      {(returned || counted) &&
+        (returned ? sides : sides.slice(0, 1)).map((side) => (
+          <span key={side.label}>
+            <i style={{ background: side.color }} />
+            {t(side.label)}
+          </span>
+        ))}
+      {counted && counts.some((item) => item.y !== null && item.measured) && (
+        <span className="nx-key-count">
+          <i />
+          {t("next.cycles_axis")}
+        </span>
+      )}
+      {counted && counts.some((item) => item.y !== null && !item.measured) && (
+        <span className="nx-key-count" data-least>
+          <i />
+          {t(counts.some((item) => item.y !== null && item.measured) ? "next.cycles_least" : "next.cycles_least_axis")}
+        </span>
+      )}
+      <GapKeys states={states} />
+    </div>
+  );
   return (
     <div className="nx-months">
-      <Tabs
-        compact
-        label={t("next.period.month")}
-        value={span}
-        onChange={setSpan}
-        tabs={[
-          { key: "days", label: t("next.last_days") },
-          { key: "months", label: t("next.by_month") },
-        ]}
-      />
-      {!states.has("full") && !states.has("partial") ? (
+      <div className="nx-months-head">
+        <Tabs
+          compact
+          label={t("next.period.month")}
+          value={span}
+          onChange={setSpan}
+          tabs={[
+            { key: "days", label: t("next.last_days") },
+            { key: "months", label: t("next.by_month") },
+          ]}
+        />
+        {drawn && keys}
+      </div>
+      {!drawn ? (
         <Message title={t("next.no_measure_period")} />
       ) : (
         <>
-          {(returned || states.has("missing") || states.has("partial")) && (
-            <div className="nx-keys">
-              {returned &&
-                sides.map((side) => (
-                  <span key={side.label}>
-                    <i style={{ background: side.color }} />
-                    {t(side.label)}
-                  </span>
-                ))}
-              <GapKeys states={states} />
-            </div>
-          )}
           <Plot
-            label={t("next.energy")}
+            label={counted ? t("next.energy_cycles") : t("next.energy")}
             unit="kWh"
             domain={[0, Math.max(6, cells.length)]} // peu de mois : des colonnes, pas des panneaux
             min={0.5}
             gaps={gapsOf(slots)}
+            lines={counted ? [{ key: "cycles", label: t("next.file.cycles"), color: "var(--nx-sun)", unit: "", points: counts, right: true, dots: true }] : []}
             ticks={cells.map((cell, i) => ({ x: i + 0.5, label: name(cell.start) })).filter((_, i) => i % every === 0)}
             columns={cells.map(({ sum }, i) => ({
               from: i,
@@ -637,18 +697,19 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
             read={(x) => {
               const cell = cells[Math.floor(x)];
               if (!cell) return null;
-              const title = capitalized(name(cell.start, true));
-              if (!cell.sum || cell.state === "missing") return { title, rows: [{ label: t("next.gap_missing"), value: "" }] };
+              const title = [capitalized(name(cell.start, true)), ongoing(cell.start) && t("next.period_ongoing")].filter(Boolean).join(", ");
+              const done = counted ? [{ label: t("next.file.cycles"), value: known(cell.sum, cell.start), color: "var(--nx-sun)" }] : [];
+              if (!cell.sum || cell.state === "missing") return { title, rows: [{ label: t("next.gap_missing"), value: "" }, ...(cell.sum?.cycles != null ? done : [])] };
               const { cost, share } = costOf(cell.sum);
               return {
                 title,
                 rows: [
                   { label: t(sides[0].label), value: energy(cell.sum.energy_kwh), color: sides[0].color },
                   ...(returned ? [{ label: t(sides[1].label), value: energy(cell.sum.returned_kwh), color: sides[1].color }] : []),
+                  ...done,
                   ...(cost !== null
                     ? [{ label: t("next.tab.cost"), value: [money(cost, { digits: 2 }), share < 1 && t("next.cost_share", { percent: percent(Math.floor(share * 100)) })].filter(Boolean).join(" ") }]
                     : []),
-                  ...(cell.sum.cycles !== null ? [{ label: t("next.file.cycles"), value: [count(cell.sum), since(cell.sum)].filter(Boolean).join(", ") }] : []),
                   ...(cell.state === "partial" && cell.sum.hours !== undefined ? [{ label: t("next.hours_measured"), value: `${cell.sum.hours} h` }] : []),
                 ],
               };
@@ -670,7 +731,15 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
                   const { cost, share } = sum ? costOf(sum) : { cost: null, share: 0 };
                   return (
                     <tr key={start} data-state={state}>
-                      <th scope="row">{capitalized(name(start, true))}</th>
+                      <th scope="row">
+                        {capitalized(name(start, true))}
+                        {ongoing(start) && (
+                          <>
+                            {" "}
+                            <small className="nx-ongoing">{t("next.period_ongoing")}</small>
+                          </>
+                        )}
+                      </th>
                       <td>
                         {state === "partial" && <small>{t("next.partial_lower")} </small>}
                         {state === "missing" ? <small>{t("next.no_measure_lower")}</small> : energy(sum?.energy_kwh)}
@@ -694,9 +763,11 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
               </tbody>
             </table>
           </div>
-          {partial && <p className="nx-note">{t("next.cost_partial")}</p>}
-          {cells.some((cell) => cell.sum?.cycles_at_least) && <p className="nx-note">{t("next.cycles_note")}</p>}
-          {!which && !priced && <p className="nx-note">{t("next.cost_none")}</p>}
+          <div className="nx-months-notes">
+            {partial && <p className="nx-note">{t("next.cost_partial")} </p>}
+            {cells.some((cell) => cell.sum?.cycles_at_least) && <p className="nx-note">{t("next.cycles_note")} </p>}
+            {!which && !priced && <p className="nx-note">{t("next.cost_none")}</p>}
+          </div>
         </>
       )}
     </div>
