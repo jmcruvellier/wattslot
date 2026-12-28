@@ -5482,6 +5482,40 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
 }
 
+/* Ancré dès que la page garde ses deux colonnes à côté de lui : elle se resserre, rien n'est
+ * caché. En dessous, il reste posé dessus. */
+@media (min-width: 1430px) {
+  .nx:has(> .nx-ask:not([data-large])) > .nx-main {
+    margin-right: clamp(420px, 31vw, 480px);
+  }
+
+  .nx-ask:not([data-large]) {
+    box-shadow: none;
+  }
+}
+
+/* À côté de lui, la page a la place d'un petit écran : les noms d'onglets se partagent la
+ * largeur sans se toucher, et la maison laisse voir ses mesures. */
+@media (min-width: 1430px) and (max-width: 1700px) {
+  .nx:has(> .nx-ask:not([data-large])) .nx-tabs {
+    grid-auto-columns: minmax(min-content, 1fr);
+  }
+
+  .nx:has(> .nx-ask:not([data-large])) .nx-moment img {
+    inset: 14% 12%;
+    width: 76%;
+    height: 72%;
+  }
+}
+
+@media (min-width: 1430px) and (max-width: 1700px) and (max-height: 800px) {
+  .nx:has(> .nx-ask:not([data-large])) .nx-moment img {
+    inset: 18% 24%;
+    width: 52%;
+    height: 64%;
+  }
+}
+
 .nx-ask[data-large] {
   width: auto;
   left: 0;
