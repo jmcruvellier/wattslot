@@ -25,6 +25,7 @@ import { COLORS, costOf, currentCycle, cycleShape, gapsOf, periodCells, powerRun
 import { usePanel } from "./panel";
 import { EnergyMonth, EnergyToday } from "./PanelView";
 import Plot from "./Plot";
+import { closedAlone, useRequests } from "./requests";
 import type { DeviceTab } from "./routes";
 import { useSeries } from "./series";
 import { SeriesKey } from "./SeriesKey";
@@ -673,6 +674,29 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
 
 const CYCLES_SHOWN = 30;
 
+/** Demandes closes qu'aucun cycle mesuré ne montre : sans elles, rien ne dirait plus qu'elles ont
+ * existé. Celles qui ont donné un cycle sont dans la liste des cycles, et là seulement. */
+function LastRequests({ history }: { history: DeviceHistory }) {
+  const { language, t } = useI18n();
+  const { requests } = useRequests();
+  const starts = [...history.cycles.map((item) => item.start), ...(history.latest?.start ? [history.latest.start] : [])];
+  const alone = closedAlone(requests ?? [], history.key, starts, homeDay);
+  if (alone.length === 0) return null;
+  return (
+    <section className="nx-last-requests">
+      <h3>{t("requests.recent")}</h3>
+      <ul>
+        {alone.map((item) => (
+          <li key={item.id}>
+            <span>{new Date(item.closed_at ?? item.created_at).toLocaleDateString(language, zoned({ day: "numeric", month: "short" }))}</span>
+            <small>{t(item.status === "cancelled" ? "next.asked.last_cancelled" : "next.asked.last_unmeasured")}</small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function CyclesTab({ history, end, due }: { history: DeviceHistory; end: number | null; due: number | null }) {
   const { language, t } = useI18n();
   // Un cycle est reconnu à son instant de départ : deux cycles du même jour restent distincts, et
@@ -698,7 +722,14 @@ function CyclesTab({ history, end, due }: { history: DeviceHistory; end: number 
   const all = now ? [now, ...cycles] : cycles;
   const index = Math.max(0, all.findIndex((item) => item.start === start));
   useFocus(history.key, all[index]?.current ? undefined : all[index]?.start);
-  if (all.length === 0) return <NoCycle latest={history.latest} />;
+  if (all.length === 0) {
+    return (
+      <>
+        <NoCycle latest={history.latest} />
+        <LastRequests history={history} />
+      </>
+    );
+  }
   const cycle = all[index];
   // Sur le plus récent, la page suit les nouveaux ; sur un autre, elle y reste.
   const choose = (item: CycleRecord | undefined) => item && setStart(item === all[0] ? null : item.start);
@@ -812,6 +843,7 @@ function CyclesTab({ history, end, due }: { history: DeviceHistory; end: number 
       {(rebuilt || cycles.some((item) => item.split || item.uncertain)) && (
         <p className="nx-note nx-cycle-note nx-room" data-room={rebuilt ? t("next.cycle_hourly") : undefined}><span>{cycle.hourly ? t("next.cycle_hourly") : cycle.split ? t("next.cycle_split") : cycle.uncertain ? t("next.cycle_uncertain") : ""}</span></p>
       )}
+      <LastRequests history={history} />
     </div>
   );
 }

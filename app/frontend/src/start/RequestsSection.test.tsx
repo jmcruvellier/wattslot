@@ -188,7 +188,7 @@ describe("RequestsSection", () => {
   ])("« Fait » %s ne dit pas l'appareil terminé", async (_, answer) => {
     const calls = answersDone(answer);
     fireEvent.click(await screen.findByRole("button", { name: "Fait" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("« Fait » n'a pas pu être enregistré");
+    expect(await screen.findByRole("alert")).toHaveTextContent("La fin n'a pas pu être enregistrée");
     expect(calls).not.toContain("POST api/planning/run");
   });
 

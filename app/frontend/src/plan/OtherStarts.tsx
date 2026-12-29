@@ -29,8 +29,10 @@ export default function OtherStarts({
   day,
   freeFrom,
   after,
+  request,
 }: {
   device: string;
+  request?: string | null; // uid de sa demande : le choix la suit, même si son cycle change de numéro
   alternatives: OtherStart[];
   chosen: boolean;
   onChanged: () => void;
@@ -45,9 +47,9 @@ export default function OtherStarts({
   const hours = freeFrom === undefined ? [] : HOURS.filter((h) => h * 60 > freeFrom && h * 60 >= (after ?? 0));
   if (alternatives.length === 0 && !chosen && hours.length === 0) return null;
   const choose = (start_min: number) =>
-    postJson("api/planning/choices", day ? { device, start_min, day } : { device, start_min });
+    postJson("api/planning/choices", { device, start_min, ...(day && { day }), ...(request && { request }) });
   const freeHour = free !== null && hours.includes(free) ? free : (hours[0] ?? 0);
-  const dayQuery = day ? `?day=${encodeURIComponent(day)}` : "";
+  const query = new URLSearchParams({ ...(day && { day }), ...(request && { uid: request }) }).toString();
 
   const run = async (change: () => Promise<unknown>) => {
     setState("running");
@@ -88,7 +90,7 @@ export default function OtherStarts({
           <Button
             icon="refresh"
             disabled={state === "running"}
-            onClick={() => void run(() => deleteRequest(`api/planning/choices/${encodeURIComponent(device)}${dayQuery}`))}
+            onClick={() => void run(() => deleteRequest(`api/planning/choices/${encodeURIComponent(device)}${query && `?${query}`}`))}
           >
             {t("plan.choice.revert")}
           </Button>

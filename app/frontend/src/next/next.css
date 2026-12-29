@@ -1496,29 +1496,6 @@ html[data-design="next"] .nx select.nx-period-select {
   flex: 1 1 100%;
 }
 
-/* Équipements annulés, sous les demandes du jour. */
-.nx .nx-run ul.nx-cancelled {
-  display: grid;
-  gap: var(--s2);
-  margin: 0;
-  padding: var(--s3) 0 0;
-  list-style: none;
-  font-size: var(--sm);
-}
-
-.nx-cancelled li,
-.nx-start-said {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-}
-
-.nx-cancelled li > span {
-  flex: 1 1 12em;
-}
-
 .nx-launch > [role="alert"] {
   grid-column: 1 / -1;
 }
@@ -6423,14 +6400,6 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   border-bottom: 1px solid var(--border);
 }
 
-.nx-requests-day {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  color: var(--text-dim);
-  font-size: var(--sm);
-}
-
 /* ---- Assistant ---- */
 /* Dans le groupe de droite, entre la fraîcheur et Réglages, au style des autres écrans. */
 .nx-top nav .nx-ask-button {
@@ -7853,5 +7822,368 @@ html:has(.nx-ask[data-large]) {
   .nx-forecast section + *,
   .nx-forecast-cols > div + div {
     margin-top: var(--s2);
+  }
+}
+
+/* ---- Faire tourner : l'appareil, puis quand ---- */
+.nx-ask-run {
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+}
+
+.nx-asked {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: 8px;
+  background: var(--nx-sync);
+  color: var(--nx-sync-ink);
+  font-size: var(--sm);
+}
+
+.nx-asked > span {
+  flex: 1;
+}
+
+.nx-ask-devices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: var(--s2);
+}
+
+.nx .nx-ask-device,
+.nx .nx-ask-days button {
+  border-radius: 8px;
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.nx .nx-ask-device {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  min-height: 88px;
+  padding: var(--s2);
+  font-weight: 600;
+  font-size: var(--sm);
+  text-align: center;
+}
+
+.nx-ask-device > span {
+  display: grid;
+  gap: 1px;
+}
+
+.nx-ask-device small,
+.nx-ask-days small {
+  color: var(--text-dim);
+  font-weight: 400;
+  font-size: var(--xs);
+}
+
+.nx :is(.nx-ask-device, .nx-ask-days button)[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--nx-accent) 18%, var(--bg));
+  box-shadow: inset 0 0 0 2px var(--nx-accent);
+}
+
+.nx-ask-when {
+  display: grid;
+  gap: var(--s2);
+}
+
+.nx-ask-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+}
+
+.nx .nx-ask-modes button {
+  min-height: 40px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: var(--sm);
+  text-align: center;
+}
+
+.nx .nx-ask-modes button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--nx-accent);
+  font-weight: 650;
+}
+
+.nx-ask-days {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.nx .nx-ask-days button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 100%;
+  min-height: 52px;
+}
+
+.nx-ask-days small {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.nx-ask-other {
+  position: relative;
+}
+
+/* Le calendrier du navigateur s'ouvre sous son bouton ; le champ lui-même ne se voit pas. */
+.nx .nx-ask-other input {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nx .nx-ask-quiet {
+  justify-self: start;
+  min-height: 36px;
+  color: var(--text-dim);
+  font-size: var(--sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nx-ask-limit {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.nx-ask-limit label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.nx-ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+.nx-ask-pending > p {
+  color: var(--text-dim);
+}
+
+.nx :is(.nx-ask-pending, .nx-last-requests) ul,
+.nx ul.nx-offplan,
+.nx .nx-more ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nx .nx-ask-pending button,
+.nx .nx-offplan button,
+.nx-last-requests li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 40px;
+  text-align: left;
+}
+
+:is(.nx-ask-pending button, .nx-last-requests li) > span,
+.nx-offplan :is(b, span) {
+  flex: 1;
+}
+
+:is(.nx-ask-pending, .nx-offplan, .nx-last-requests) small {
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+/* ---- Sous la frise : sans bloc, puis annulé ---- */
+.nx ul.nx-offplan {
+  margin-top: 4px;
+  font-size: var(--sm);
+}
+
+.nx-offplan b {
+  font-weight: 600;
+}
+
+.nx .nx-offplan [data-dim] button {
+  color: var(--text-dim);
+}
+
+.nx-offplan button[aria-expanded="true"] > svg {
+  rotate: 180deg;
+}
+
+.nx .nx-up-list .nx-up-off {
+  display: block;
+  color: var(--text-dim);
+}
+
+.nx .nx-up-rest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s3);
+  margin: 0;
+  font-size: var(--sm);
+}
+
+.nx .nx-up-rest button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+
+.nx-up-rest small {
+  color: var(--text-dim);
+}
+
+/* ---- Un cycle : son état, ses gestes ---- */
+.nx-start {
+  gap: var(--s3);
+}
+
+.nx-cycle-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.nx .nx-cycle-head :is(h2, p) {
+  margin: 0;
+}
+
+.nx-cycle-head p {
+  color: var(--nx-accent);
+  font-weight: 650;
+}
+
+.nx-cycle-head p[data-tone="ok"] {
+  color: var(--ok);
+}
+
+.nx-cycle-head p[data-tone="late"] {
+  color: var(--nx-alert);
+}
+
+.nx-cycle-head p[data-tone="dim"],
+.nx .nx-cycle-facts {
+  color: var(--text-dim);
+}
+
+.nx-cycle-acts {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: var(--s2);
+}
+
+.nx-more {
+  position: relative;
+}
+
+.nx .nx-more > button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  border-radius: 8px;
+}
+
+.nx .nx-more > button[aria-expanded="true"] {
+  background: var(--surface-alt);
+}
+
+.nx .nx-more ul {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+}
+
+.nx .nx-more li button {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: var(--sm);
+  text-align: left;
+}
+
+.nx-cycle-ask {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: 8px;
+  background: var(--surface-alt);
+}
+
+.nx-cycle-ask > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.nx .nx-cycle-ask p {
+  margin: 0;
+}
+
+/* Téléphone : les gestes sur toute la largeur, sous le pouce. */
+@media (max-width: 899px) {
+  .nx-ask-devices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nx .nx-ask-device {
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: start;
+    align-items: center;
+    min-height: 52px;
+    text-align: left;
+  }
+
+  .nx-cycle-acts {
+    align-self: stretch;
+  }
+
+  :is(.nx-cycle-acts, .nx-ask-actions) > .nx-btn {
+    flex: 1 1 0;
+    min-height: 48px;
+  }
+
+  .nx .nx-more ul {
+    right: 0;
+    left: auto;
+  }
+}
+
+/* Sept jours et le calendrier : deux lignes de quatre, assez larges pour le doigt. */
+@media (max-width: 480px) {
+  .nx-ask-days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

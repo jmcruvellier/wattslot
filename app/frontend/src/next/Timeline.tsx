@@ -14,6 +14,7 @@ import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import Links from "./Links";
 import { dayLines, drawnEnds, hourReading, joints, labelSides, offPeak, rests, segLabel, speedOf, type DayRow, type Seg } from "./model";
+import OffPlan from "./OffPlan";
 import { useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
 import { useSize, type Line } from "./plotMath";
@@ -207,6 +208,7 @@ export default function Timeline({
           ))}
         </ul>
       </div>
+      <OffPlan view={view} />
     </div>
   );
 }
@@ -218,8 +220,9 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
     row.key ? go({ view: "devices", device: row.key, tab: null }) : open({ kind: "energy", which: "battery" });
   const act = (item: Seg) => {
     if (item.full) open({ kind: "charge", day });
-    else if (row.type === "cycle" && item.cycle && (item.state === "planned" || item.state === "confirmed" || item.state === "missed") && !item.carried) {
-      open({ kind: "start", cycle: item.cycle, day });
+    // En marche : ce qui reste à dire de sa demande ; sans demande, rien, et sa fiche s'ouvre.
+    else if (row.type === "cycle" && item.cycle && !item.carried && (["planned", "confirmed", "missed"].includes(item.state) || (item.request && ["running", "waiting"].includes(item.state)))) {
+      open({ kind: "start", cycle: item.cycle, day, request: item.request });
     } else if (row.type === "cycle") file();
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };

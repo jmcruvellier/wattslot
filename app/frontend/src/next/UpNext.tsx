@@ -17,6 +17,7 @@ import { useNowMinute } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import type { DayRow } from "./model";
+import { useOffPlan, type OffPlanItem } from "./OffPlan";
 import { usePanel } from "./panel";
 import { useShell } from "./shell";
 import { Btn, Plain } from "./ui";
@@ -41,6 +42,8 @@ export default function UpNext({ view, tomorrow, rows }: { view: DayView; tomorr
   const { t } = useI18n();
   const minute = useNowMinute();
   const items = upcoming(view, tomorrow, rows, minute);
+  const rest = useOffPlan(view);
+  const more = rest.waiting.length + rest.off.length > 0;
   const nameOf = (item: Upcoming) => (item.kind === "charge" ? t("plan.full_charge.title") : item.device);
   const kindOf = (item: Upcoming) =>
     item.kind === "charge"
@@ -94,18 +97,29 @@ export default function UpNext({ view, tomorrow, rows }: { view: DayView; tomorr
 
   let body: ReactNode;
   if (!current) {
-    body = <Nothing rows={rows} />;
+    body = (
+      <>
+        <Nothing rows={rows} />
+        {more && <Rest {...rest} />}
+      </>
+    );
   } else if (wide || items.length === 1) {
     body = (
-      <div className="nx-launch nx-up-frame" data-late={isLate(current)} data-many={items.length > 1 || undefined} data-fresh={gone !== null || undefined}>
+      <div className="nx-launch nx-up-frame" data-late={isLate(current)} data-many={items.length > 1 || (wide && more) || undefined} data-fresh={gone !== null || undefined}>
         <div className="nx-up-main" key={current.id}>
           {card(current)}
         </div>
-        {items.length > 1 && <EventList items={items} current={current.id} onSelect={select} nameOf={nameOf} kindOf={kindOf} now={minute} />}
+        {(items.length > 1 || (wide && more)) && <EventList items={items} current={current.id} onSelect={select} nameOf={nameOf} kindOf={kindOf} now={minute} rest={rest} />}
       </div>
     );
+    if (!wide && more) body = (<>{body}<Rest {...rest} /></>);
   } else {
-    body = <Carousel items={items} current={current.id} onSelect={select} nameOf={nameOf} gone={gone} card={card} />;
+    body = (
+      <>
+        <Carousel items={items} current={current.id} onSelect={select} nameOf={nameOf} gone={gone} card={card} />
+        {more && <Rest {...rest} />}
+      </>
+    );
   }
   return (
     <section className="nx-up" ref={box} aria-label={t("next.upcoming.title")}>
@@ -148,7 +162,41 @@ interface Shown {
   nameOf: (item: Upcoming) => string;
 }
 
-function EventList({ items, current, onSelect, nameOf, kindOf, now }: Shown & { kindOf: (item: Upcoming) => string | null; now: number }) {
+type RestOf = { waiting: OffPlanItem[]; off: OffPlanItem[] };
+
+/** Ce qui n'a pas d'heure : une demande à placer s'ouvre ; les annulées ne sont que comptées, et se
+ * lisent sous la frise du jour, ou d'un toucher s'il n'y en a qu'une. */
+function useOffLine({ off }: RestOf) {
+  const { t } = useI18n();
+  const { go } = usePanel();
+  if (off.length === 0) return null;
+  const text = t(off.length === 1 ? "next.asked.off_short_one" : "next.asked.off_short_many", { count: off.length });
+  return { text, open: () => (off.length === 1 ? off[0].open() : go({ view: "day", date: null })) };
+}
+
+/** Cadre étroit : sur une ligne, sous les cartes. */
+function Rest(rest: RestOf) {
+  const { t } = useI18n();
+  const line = useOffLine(rest);
+  return (
+    <p className="nx-up-rest">
+      {rest.waiting.map((item) => (
+        <Plain key={item.id} onClick={item.open}>
+          <DeviceGlyph kind={item.kind} size={16} />
+          {item.name} <small>{t("next.asked.to_place")}</small>
+        </Plain>
+      ))}
+      {line && (
+        <Plain onClick={line.open}>
+          <small>{line.text}</small>
+        </Plain>
+      )}
+    </p>
+  );
+}
+
+function EventList({ items, current, onSelect, nameOf, kindOf, now, rest }: Shown & { kindOf: (item: Upcoming) => string | null; now: number; rest: RestOf }) {
+  const line = useOffLine(rest);
   const { language, t } = useI18n();
   const list = useRef<HTMLUListElement>(null);
   // Le choisi reste en vue dans la liste, sans faire bouger la page.
@@ -188,6 +236,22 @@ function EventList({ items, current, onSelect, nameOf, kindOf, now }: Shown & { 
             </Fragment>
           );
         })}
+        {rest.waiting.map((item) => (
+          <li key={item.id}>
+            <Plain onClick={item.open}>
+              <DeviceGlyph kind={item.kind} size={18} />
+              <b>{item.name}</b>
+              <small>{t("next.asked.to_place")}</small>
+            </Plain>
+          </li>
+        ))}
+        {line && (
+          <li>
+            <Plain className="nx-up-off" onClick={line.open}>
+              {line.text}
+            </Plain>
+          </li>
+        )}
       </ul>
     </div>
   );
@@ -293,7 +357,7 @@ function LaunchEvent({
   const askedReady = useSettled(asking ? key : "");
   const time = moment(item.at, item.when, t, language);
   const other = (
-    <Btn onClick={() => open({ kind: "start", cycle: device, day: item.day })}>{t("today.next.other_time")}</Btn>
+    <Btn onClick={() => open({ kind: "start", cycle: device, day: item.day, request: item.request, times: true })}>{t("next.asked.other_time")}</Btn>
   );
   const explained = item.day === view.day ? view.explanations.find((one) => one.device === device)?.explanation : undefined;
   const reason = explained ? shortReason(explained, t) : null;
@@ -304,7 +368,7 @@ function LaunchEvent({
         <h2>{device}</h2>
         <p className="nx-launch-time">{t(late ? "next.launch_late" : item.when === "today" ? "next.launch_at" : "next.upcoming.launch_when", { time })}</p>
         <Before action={action} rows={rows} device={device} />
-        <Plain className="nx-launch-why" onClick={() => open({ kind: "start", cycle: device, day: item.day })}>
+        <Plain className="nx-launch-why" onClick={() => open({ kind: "start", cycle: device, day: item.day, request: item.request })}>
           {reason ? capitalized(reason) : t("next.why")} <Glyph name="down" size={15} />
         </Plain>
       </div>

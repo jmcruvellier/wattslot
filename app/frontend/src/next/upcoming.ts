@@ -18,7 +18,7 @@ interface Common {
 
 export type Upcoming = Common &
   (
-    | { kind: "launch"; device: string; day: string; action: NextAction | null; late: boolean } // sans action : dans le plan de demain
+    | { kind: "launch"; device: string; day: string; request: string | null; action: NextAction | null; late: boolean } // sans action : dans le plan de demain
     | { kind: "runtime"; device: string }
     // Une proposition et ses variantes : une seule des options sera suivie.
     | { kind: "charge"; options: FullChargeOption[]; state: "proposed" | "programmed" | "by_hand"; advice: FullChargeAdvice | null }
@@ -63,6 +63,7 @@ export function upcoming(view: DayView, tomorrow: DayView | undefined, rows: Day
       kind: "launch",
       device: action.device,
       day: view.day,
+      request: action.request ?? null,
       action,
       late: action.late ?? false,
       at: action.start_min,
@@ -86,7 +87,7 @@ export function upcoming(view: DayView, tomorrow: DayView | undefined, rows: Day
       const id = `runtime:${row.device}`;
       if (row.kind === "cycle") {
         const device = bar.cycle ?? row.device;
-        found.push({ id: `launch:${next}:${device}`, kind: "launch", device, day: next, action: null, late: false, ...common });
+        found.push({ id: `launch:${next}:${bar.request ?? device}`, kind: "launch", device, day: next, request: bar.request ?? null, action: null, late: false, ...common });
       } else if (!seen.has(id)) {
         seen.add(id); // durée en plusieurs morceaux : le prochain seulement
         found.push({ id, kind: "runtime", device: row.device, ...common });

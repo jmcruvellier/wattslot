@@ -87,7 +87,7 @@ function changesPlan(cycle: string): boolean {
 }
 
 /** Vues, bilan et demandes relus tout de suite, sur tous les écrans ouverts. */
-function refresh(): Promise<void> {
+export function refresh(): Promise<void> {
   const reads = reread();
   window.dispatchEvent(new Event(REQUESTS_EVENT));
   return reads;
@@ -96,6 +96,12 @@ function refresh(): Promise<void> {
 /** Nouveau calcul, une fois les écrans relus, puis relecture ; un échec attend celui de l'heure. */
 function recompute(reads: Promise<void>) {
   void reads.then(() => postJson("api/planning/run", {})).then(refresh, () => undefined);
+}
+
+/** Une demande vient d'être déposée, modifiée ou retirée : les écrans la relisent, puis un nouveau
+ * calcul la place, sans attendre celui de l'heure. */
+export function planAgain(): void {
+  recompute(refresh());
 }
 
 function answered<T>(promise: Promise<T>): Promise<T> {

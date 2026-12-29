@@ -401,7 +401,7 @@ def test_several_cycles_of_one_device_share_a_row() -> None:
     state = {
         "planning": [
             {**washer, "heure_debut": 14, "heure_fin": 16, "debut_min": 840, "fin_min": 930}
-            | {"rang": 2},
+            | {"rang": 2, "demande": "app-7"},
             {**washer, "heure_debut": 10, "heure_fin": 12, "debut_min": 600, "fin_min": 690},
         ]
     }
@@ -409,6 +409,11 @@ def test_several_cycles_of_one_device_share_a_row() -> None:
     rows = [row for row in timeline.rows if row.device == "Lave-linge"]
     assert len(rows) == 1
     assert [(bar.start_hour, bar.end_hour) for bar in rows[0].planned] == [(10, 11.5), (14, 15.5)]
+    # Chaque barre dit la demande que visent ses actions.
+    assert [(bar.cycle, bar.request) for bar in rows[0].planned] == [
+        ("Lave-linge", None),
+        ("Lave-linge #2", "app-7"),
+    ]
 
     # À 13 h, seul le premier cycle a tourné : il n'est pas compté aussi pour le second.
     planned = [

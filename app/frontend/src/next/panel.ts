@@ -10,8 +10,10 @@ export type Which = "sun" | "home" | "battery" | "grid";
 
 export type Panel =
   | { kind: "energy"; which: Which }
-  | { kind: "run" } // demander un appareil, et les demandes en cours
-  | { kind: "start"; cycle: string; day: string } // autres départs d'un cycle
+  | { kind: "run" } // demander un appareil
+  | { kind: "edit"; request: number } // modifier une demande
+  // Un cycle ou une demande : ``request``, l'uid qui la désigne ; ``times``, ses autres départs ouverts.
+  | { kind: "start"; cycle: string; day: string; request?: string | null; times?: boolean }
   | { kind: "hour"; day: string; hour: number } // ce qui s'est passé dans une heure
   | { kind: "why"; day: string } // les raisons du plan d'un jour
   | { kind: "charge"; day: string } // charge complète proposée ou programmée ce jour-là

@@ -52,6 +52,7 @@ class Bar(BaseModel):
     # à partir de son deuxième cycle de la journée, ce nom et son rang (« Lave-linge #2 »).
     # C'est elle que prennent le départ choisi, « Annuler » et « C'est lancé ».
     cycle: str | None = None
+    request: str | None = None  # uid de la demande de ce cycle, que visent ses actions
     # Barre prévue d'un cycle déjà lancé : elle montre le créneau annoncé avant le lancement,
     # qui peut être loin du réel ; ni à venir, ni à déplacer.
     launched: bool = False
@@ -789,6 +790,7 @@ def build_timeline(
             end_hour=end / 60,
             energy_kwh=round(item.get("energie_kwh", 0.0), 3),
             cycle=ident(item["equipement"], item.get("rang")),
+            request=item.get("demande"),
             launched=is_launched(item),
         )
         # Plusieurs cycles du même équipement dans la journée : une seule ligne, une barre

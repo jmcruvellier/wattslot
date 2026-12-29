@@ -23,6 +23,7 @@ export interface Seg {
   state: SegState;
   sign: 1 | -1 | 0; // batterie : charge, décharge
   cycle: string | null; // identité du cycle, pour ses actions
+  request?: string | null; // uid de sa demande
   carried: boolean; // suite d'un cycle commencé la veille
   since?: number | null; // départ la veille, en heure d'horloge
   whole?: number | null; // parti la veille : l'énergie du cycle entier
@@ -76,6 +77,7 @@ function seg(bar: Bar, state: SegState, extra: Partial<Seg> = {}): Seg {
     state,
     sign: bar.action === "charge" ? 1 : bar.action === "discharge" ? -1 : 0,
     cycle: bar.cycle ?? null,
+    request: bar.request ?? null,
     carried: bar.carried ?? false,
     ...(bar.mode ? { mode: bar.mode, speed: bar.speed ?? null } : {}),
     ...extra,
@@ -134,7 +136,7 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], confirmed: Readon
       used.add(actual);
       const length = bar.end_hour - bar.start_hour;
       if (status.waiting && status.still_w == null) {
-        segs.push(seg(actual, now === null ? "done" : "waiting", { cycle: bar.cycle ?? row.device }));
+        segs.push(seg(actual, now === null ? "done" : "waiting", { cycle: bar.cycle ?? row.device, request: bar.request ?? null }));
         continue;
       }
       // En cours : la fin prévue est le départ réel et la durée annoncée.
@@ -146,6 +148,7 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], confirmed: Readon
           due,
           total: status.running ? Math.max(bar.energy_kwh, actual.energy_kwh) : null,
           cycle: bar.cycle ?? row.device,
+          request: bar.request ?? null,
         }),
       );
     } else if (!bar.launched) {
