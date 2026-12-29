@@ -5806,10 +5806,6 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     hyphens: auto;
   }
 
-  .nx-top nav a[data-section="devices"] {
-    order: 3;
-  }
-
   .nx-top nav a > b {
     position: absolute;
     top: 5px;

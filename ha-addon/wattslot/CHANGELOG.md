@@ -14,6 +14,7 @@
   - No more messages under the house on **Now**: a problem is counted on **Settings** and listed in **Settings › Status**, and the warnings of the plan are in **Day**.
   - The timeline shows the full charge of the battery on the battery's own line, and draws again the links between two appliances that follow each other.
   - On a computer, much less scrolling: the house stands beside the cost of the day, the forecast has the words of the plan beside its figures on a wide screen, and **Settings** are tighter on small screens.
+  - On a phone, the menu follows the same order as on a computer: **Schedule**, **Report**, **Devices**, **Run a device**, **Settings**.
 
 - **New: the requests of the day**
   - A **Requests** tab in **Day** and in **Report** gathers what is still to start, postponed, finished and cancelled, with the actions of each request in place. Its badge counts the ones still open.
@@ -58,6 +59,7 @@
   - Plus de message sous la maison dans **Maintenant** : un problème est compté sur **Réglages** et détaillé dans **Réglages › État**, et les avertissements du plan sont dans **Journée**.
   - La frise montre la charge complète de la batterie sur la ligne de celle-ci, et dessine de nouveau les liens entre deux appareils qui se suivent.
   - Sur ordinateur, beaucoup moins de défilement : la maison se place à côté du coût du jour, la prévision met le texte du plan à côté de ses chiffres sur un écran large, et les **Réglages** sont plus resserrés sur les petits écrans.
+  - Sur téléphone, le menu suit le même ordre que sur ordinateur : **Planning**, **Bilan**, **Appareils**, **Faire tourner**, **Réglages**.
 
 - **Nouveau : les demandes du jour**
   - Un onglet **Demandes**, dans **Journée** et dans **Bilan**, réunit ce qui reste à lancer, ce qui est reporté, terminé ou annulé, avec les actions de chaque demande sur place. Sa pastille compte celles qui restent ouvertes.
