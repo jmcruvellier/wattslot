@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { power, setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, cycleState, dayLines, dayRows, elapsed, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, segLabel, shareText, sum, trend } from "./model";
+import { costOf, coverageOf, cycleState, dayLines, dayRows, elapsed, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, segLabel, shareText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -148,6 +148,27 @@ describe("lignes d'un jour", () => {
     ];
     const report = dayReport({ when: "past", view: null, rows: rows as never });
     expect(dayRows(report, undefined, house(), null, "fr", t).map((item) => item.name)).toEqual(["Lave-linge", "Batterie"]);
+  });
+});
+
+describe("puissance du jour d'une filtration", () => {
+  const at = (hour: number, watts: number, mode: string | null = null, speed: number | null = null) => ({ hour, watts, mode, speed });
+  const points = [at(9, 0), at(9.08, 130, "Silence", 0), at(9.16, 131, "Silence", 0), at(9.24, 420, "Éco", 1), at(11, 130, "Silence", 0)];
+
+  it("une couleur par vitesse, sans trou entre elles, coupée où la mesure manque", () => {
+    expect(powerRuns(points).map((run) => [run.point.speed, run.points.map((point) => point.x)])).toEqual([
+      [null, [9]],
+      [0, [9, 9.08, 9.16]],
+      [1, [9.16, 9.24]],
+      [0, [11]],
+    ]);
+    // Une baisse : le trait est au mode qui s'arrête, pas à celui qui commence.
+    expect(powerRuns([at(9, 420, "Éco", 1), at(9.08, 130, "Silence", 0)]).map((run) => run.points.map((point) => point.x))).toEqual([[9, 9.08], [9.08]]);
+  });
+
+  it("chaque vitesse une fois dans la légende, de la moins à la plus puissante", () => {
+    expect(powerSpeeds([points[3], ...points]).map((point) => point.mode)).toEqual(["Silence", "Éco"]);
+    expect(powerSpeeds([at(1, 0)])).toEqual([]);
   });
 });
 

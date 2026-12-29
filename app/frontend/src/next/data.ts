@@ -387,9 +387,18 @@ export interface LatestCycle {
 }
 
 /** Le cycle en cours seul, relu chaque minute par la fiche ouverte. */
+/** Puissance moyenne de cinq minutes, et la vitesse d'alors. */
+export interface PowerPoint {
+  hour: number;
+  watts: number;
+  mode: string | null;
+  speed: number | null; // rang de la vitesse, 0 pour la moins puissante ; aucun à l'arrêt
+}
+
 export interface LatestAnswer {
   latest: LatestCycle | null;
   last_start: string | null; // dernier cycle fini : s'il change, l'historique est à relire
+  power?: PowerPoint[];
 }
 
 export interface DeviceHistory {
@@ -402,6 +411,7 @@ export interface DeviceHistory {
   usual: Usual | null;
   alert: Alert | null;
   today?: DeviceHour[];
+  power?: PowerPoint[]; // marche continue (filtration) : sa puissance d'aujourd'hui
   days: DaySum[];
   months: DaySum[];
   notes: Note[];

@@ -6,7 +6,7 @@ import { clock, duration, kwh, percent, power, wholeHour } from "../plan/format"
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
 import type { BatteryCurve, Bar, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
-import { shiftDay, type Balance, type CycleRecord, type LatestCycle, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
+import { shiftDay, type Balance, type CycleRecord, type LatestCycle, type PowerPoint, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
 import { keyOf, kindOf, type House } from "./home";
 import { hourState, hourValue, levelPoints, meanPoints, openMean, openNet, openOf } from "./openHours";
 import type { Line, LinePoint, Reading } from "./plotMath";
@@ -76,6 +76,34 @@ function seg(bar: Bar, state: SegState, extra: Partial<Seg> = {}): Seg {
 
 /** Couleur d'une vitesse : au-delà de la troisième, celle de la plus puissante. */
 export const speedOf = (item: Seg): number | undefined => (item.speed == null ? undefined : Math.min(item.speed, 2));
+
+export const speedColor = (speed: number | null | undefined): string | null => (speed == null ? null : `var(--nx-speed-${Math.min(speed, 2)})`);
+
+/** Vitesses vues dans la journée, de la moins à la plus puissante. */
+export function powerSpeeds(points: PowerPoint[]): PowerPoint[] {
+  const seen = new Map(points.filter((point) => point.speed !== null).map((point) => [point.speed, point]));
+  return [...seen.values()].sort((a, b) => (a.speed ?? 0) - (b.speed ?? 0));
+}
+
+/** La courbe du jour coupée à chaque changement de vitesse. Le trait qui relie deux
+ * vitesses est à la plus puissante : un pic garde sa couleur des deux côtés. Rien ne les relie là où
+ * les mesures manquent. */
+export function powerRuns(points: PowerPoint[]): { from: number; point: PowerPoint; points: LinePoint[] }[] {
+  const runs: { from: number; point: PowerPoint; points: LinePoint[] }[] = [];
+  let last: PowerPoint | null = null;
+  for (const point of points) {
+    const at = { x: point.hour, y: point.watts, measured: true };
+    const joined = last !== null && point.hour - last.hour < 0.125; // un pas de cinq minutes, le dernier compris
+    const run = runs[runs.length - 1];
+    if (last && joined && (last.speed === point.speed || point.watts < last.watts)) run.points.push(at);
+    if (!last || !joined || last.speed !== point.speed) {
+      const before = last !== null && joined && point.watts >= last.watts ? [{ x: last.hour, y: last.watts, measured: true }] : [];
+      runs.push({ from: point.hour, point, points: [...before, at] });
+    }
+    last = point;
+  }
+  return runs;
+}
 
 /** Partie d'un bloc prévu qui reste à venir après ``from``, son énergie au prorata. */
 function remaining(bar: Bar, from: number): Bar | null {

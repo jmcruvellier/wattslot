@@ -37,6 +37,7 @@ from wattslot.aggregation import HOUR, QUARTER
 from wattslot.assistant.tools import live_tariff_context
 from wattslot.configuration import Behavior, Configuration
 from wattslot.day_carbon import Intensity, recorded_carbon
+from wattslot.day_power import PowerPoint, power_points
 from wattslot.day_prices import recorded_prices
 from wattslot.day_weather import CurrentWeather, DayWeather
 from wattslot.detection import ENERGY_ROLES, DeviceKind, Role
@@ -1970,6 +1971,7 @@ class LatestAnswer(BaseModel):
 
     latest: LatestCycle | None = None
     last_start: datetime | None = None
+    power: list[PowerPoint] = []  # marche continue : sa puissance d'aujourd'hui, sans cycle
 
 
 class DeviceHistory(BaseModel):
@@ -1982,6 +1984,7 @@ class DeviceHistory(BaseModel):
     usual: Usual | None = None
     alert: Alert | None = None
     today: list[DeviceHour] = []  # heures closes d'aujourd'hui, propres à cet équipement
+    power: list[PowerPoint] = []  # marche continue : sa puissance d'aujourd'hui
     days: list[DaySum]  # 31 derniers jours
     months: list[DaySum]
     notes: list[Note]
@@ -2300,6 +2303,33 @@ def _day_sums(
     return found[0], found[1]
 
 
+def power_today(state: Any, house: House, device: HomeDevice, now: datetime) -> list[PowerPoint]:
+    """Puissance d'aujourd'hui d'une marche continue, jusqu'au dernier relevé de la maison ; vide
+    pour les autres équipements, dont les cycles ont leur propre courbe."""
+    alone = HomeModel(devices=[device])
+    runtimes = actual.runtime_settings(alone, house.saved)
+    until = live.heard_until(state, now)
+    if not runtimes or until is None:
+        return []
+    ((runtime, settings),) = runtimes
+    midnight = datetime.combine(now.astimezone(house.zone).date(), time(), house.zone)
+    if until <= midnight:
+        return []
+    iri = (runtime.power or runtime.counter)[0][1]
+    read = state.raw.readings_of([iri], midnight - timedelta(days=1), until)[iri]
+    found = actual.runtimes_measured(
+        alone, house.saved, lambda _: read, midnight, until, house.zone
+    )
+    speeds = settings.runtime.speeds if settings is not None and settings.runtime else []
+    return power_points(
+        read if runtime.power else actual.counter_power(read),
+        found.get(runtime.name, []),
+        [speed.name for speed in sorted(speeds, key=lambda speed: speed.kw)],
+        midnight,
+        until,
+    )
+
+
 def _log_of(state: Any, house: House, key: str) -> cycle_history.CycleLog | None:
     """Historique des cycles ; ``None`` : équipement sans cycle."""
     log = cycle_logs(state, house, key).get(key)
@@ -2365,6 +2395,7 @@ def device_history(state: Any, house: House, device: HomeDevice, now: datetime) 
         usual=usual_of([c for c in cycles if c.start >= now - timedelta(days=USUAL_DAYS)]),
         alert=alert,
         today=device_today(house, device, today),
+        power=power_today(state, house, device, now),
         days=[d for day, d in days.items() if day >= recent],
         months=list(months.values()),
         notes=notes,
@@ -2518,6 +2549,7 @@ async def latest_route(request: Request, key: str) -> LatestAnswer:
         return LatestAnswer(
             latest=latest_of(house, device, log, datetime.now(UTC)),
             last_start=last.astimezone(house.zone) if last is not None else None,
+            power=power_today(state, house, device, datetime.now(UTC)),
         )
 
     return await anyio.to_thread.run_sync(build)
