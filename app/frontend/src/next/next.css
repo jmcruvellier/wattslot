@@ -2773,7 +2773,7 @@ html[data-design="next"] .nx select.nx-period-select {
   display: none;
 }
 
-.nx-ongoing {
+.nx-current {
   display: inline-block;
   white-space: nowrap;
 }

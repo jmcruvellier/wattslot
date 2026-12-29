@@ -929,12 +929,13 @@ describe("nouveau design", () => {
       expect(chart.querySelector(".nx-reading")).toHaveTextContent(/Cycles inconnus/);
     });
 
-    it("Mois : la période en cours est dite, sans passer pour incomplète ; un mois troué l'est", async () => {
+    it("Mois : la période en cours est nommée, jamais « en cours » ni incomplète ; un mois troué l'est", async () => {
       const first = month("2026-01-01", 5, { cycles_since: "2026-01-01" });
       await show("months", { months: [first, month("2026-02-01", 3)], cycles: [cycle("2026-06-05T10:00:00+02:00", 150)] });
       await userEvent.click(await screen.findByText("Par mois"));
       const rows = screen.getAllByRole("row").slice(1);
-      expect(rows.map((row) => /en cours/.test(row.querySelector("th")!.textContent ?? ""))).toEqual(rows.map((_, i) => i === 0));
+      expect(rows.map((row) => /ce mois-ci/.test(row.querySelector("th")!.textContent ?? ""))).toEqual(rows.map((_, i) => i === 0));
+      expect(screen.getByRole("table")).not.toHaveTextContent(/en cours/);
       expect(rows.at(-1)).toHaveTextContent(/Janvier 2026.*connus en partie 5/);
       expect(rows.at(-2)).not.toHaveTextContent(/connus/);
       const chart = await screen.findByRole("group", { name: "Énergie et cycles" });
@@ -942,6 +943,18 @@ describe("nouveau design", () => {
       chart.focus();
       await userEvent.keyboard("{ArrowRight}");
       expect(chart.querySelector(".nx-reading")).toHaveTextContent(/Janvier 2026.*Cycles 5, connus en partie/);
+    });
+
+    it("Mois : le jour d'un cycle parti la veille et fini est « aujourd'hui », jamais « en cours »", async () => {
+      const day = (start: string, energy_kwh: number, cycles: number | null) => ({ ...month(start, cycles), energy_kwh });
+      await show("months", { days: [day("2026-10-16", 1.32, 1), day("2026-10-17", 1.6, null)], latest: null, cycles: [cycle("2026-10-16T22:00:00+02:00", 244)] });
+      const table = await screen.findByRole("table");
+      expect(within(table).getAllByRole("row")[1]).toHaveTextContent(/17 octobre aujourd'hui.*1,60/);
+      expect(table).not.toHaveTextContent(/en cours/);
+      const chart = screen.getByRole("group", { name: "Énergie et cycles" });
+      chart.focus();
+      await userEvent.keyboard("{ArrowRight}".repeat(31));
+      expect(chart.querySelector(".nx-reading")).toHaveTextContent(/17 octobre, aujourd'hui.*1,60/);
     });
 
     it("Mois : aucun nombre connu, ni courbe ni axe", async () => {

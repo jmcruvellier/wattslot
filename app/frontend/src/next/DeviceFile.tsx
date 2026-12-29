@@ -779,8 +779,9 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
   const cycles = history.cycles.length > 0;
   const count = (sum: DaySum | null | undefined) => (sum?.cycles == null ? "—" : sum.cycles_at_least ? `≥\u00a0${sum.cycles}` : String(sum.cycles));
   const since = (sum: DaySum | null | undefined) => (!sum?.cycles_since ? null : sum.cycles_since === sum.start ? t("next.cycles_partly") : t("next.cycles_since", { date: shortDay(sum.cycles_since, language) }));
-  // La période en cours est connue jusqu'ici : elle n'a rien de manquant, elle n'est pas finie.
-  const ongoing = (start: string) => start === (span === "days" ? today : `${today.slice(0, 7)}-01`);
+  // La période en cours est connue jusqu'ici : elle n'a rien de manquant, elle n'est pas finie. Elle
+  // est nommée, jamais dite « en cours » : à côté d'un cycle, cela se lisait « l'appareil tourne ».
+  const current = (start: string) => (start !== (span === "days" ? today : `${today.slice(0, 7)}-01`) ? null : t(span === "days" ? "next.period_today" : "next.period_this_month"));
   // Les nombres du tableau, tels quels. Un minimum, ou un mois connu en partie, n'est pas établi.
   const counts = cells.map(({ sum }, i) => ({ x: i + 0.5, y: sum?.cycles ?? null, measured: !sum?.cycles_at_least && !sum?.cycles_since }));
   const counted = cycles && counts.some((item) => item.y !== null);
@@ -860,7 +861,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
             read={(x) => {
               const cell = cells[Math.floor(x)];
               if (!cell) return null;
-              const title = [capitalized(name(cell.start, true)), ongoing(cell.start) && t("next.period_ongoing")].filter(Boolean).join(", ");
+              const title = [capitalized(name(cell.start, true)), current(cell.start)].filter(Boolean).join(", ");
               const done = counted ? [{ key: "cycles", label: t("next.file.cycles"), value: known(cell.sum, cell.start), color: "var(--nx-sun)" }] : [];
               if (!cell.sum || cell.state === "missing") return { title, rows: [{ label: t("next.gap_missing"), value: "" }, ...(cell.sum?.cycles != null ? done : [])] };
               const { cost, share } = costOf(cell.sum);
@@ -896,10 +897,10 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
                     <tr key={start} data-state={state}>
                       <th scope="row">
                         {capitalized(name(start, true))}
-                        {ongoing(start) && (
+                        {current(start) && (
                           <>
                             {" "}
-                            <small className="nx-ongoing">{t("next.period_ongoing")}</small>
+                            <small className="nx-current">{current(start)}</small>
                           </>
                         )}
                       </th>
