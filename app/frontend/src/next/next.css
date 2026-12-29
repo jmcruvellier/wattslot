@@ -1489,20 +1489,17 @@ html[data-design="next"] .nx select.nx-period-select {
   flex: 1 1 100%;
 }
 
-/* Départs confirmés, sous l'appareil suivant. */
-.nx :is(.nx-launch, .nx-up) ul.nx-launch-said {
+/* Équipements annulés, sous les demandes du jour. */
+.nx .nx-run ul.nx-cancelled {
   display: grid;
-  grid-column: 1 / -1;
   gap: var(--s2);
-  width: 100%;
   margin: 0;
   padding: var(--s3) 0 0;
-  border-top: 1px solid var(--border);
   list-style: none;
   font-size: var(--sm);
 }
 
-.nx-launch-said li,
+.nx-cancelled li,
 .nx-start-said {
   display: flex;
   flex-wrap: wrap;
@@ -1511,7 +1508,7 @@ html[data-design="next"] .nx select.nx-period-select {
   gap: var(--s2);
 }
 
-.nx-launch-said li > span {
+.nx-cancelled li > span {
   flex: 1 1 12em;
 }
 
@@ -1750,10 +1747,6 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx .nx-up-deck:has(.nx-up-urgent) > .nx-up-gone {
   top: auto;
   bottom: calc(var(--sz) * -0.75);
-}
-
-.nx-up-carousel + .nx-launch-said {
-  margin-top: var(--s2);
 }
 
 /* Rien à lancer : une ligne, sans cadre. */
