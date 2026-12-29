@@ -9,7 +9,7 @@ import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
-import { clock, percent, percentText, sharePart, shareText, wholeHour } from "../plan/format";
+import { endClock, percent, percentText, sharePart, shareText, wholeHour } from "../plan/format";
 import { LevelMark, LevelPill, QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
@@ -222,7 +222,7 @@ function DayCostHead({ report, measured }: { report: DayReport; measured: boolea
     <div className="nx-cost-basis">
       <b>{measured ? t("next.basis.cost_measured", { time }) : t("next.basis.cost_estimated")}</b>
       <small>
-        {t("next.basis.consumption", { time, measured: energyText(report.measured.balance.consumption_kwh), estimated: energyText(report.balance.consumption_kwh) })}
+        {t(report.measured.balance.consumption_kwh === null ? "next.basis.consumption_none" : "next.basis.consumption", { time, measured: energyText(report.measured.balance.consumption_kwh), estimated: energyText(report.balance.consumption_kwh) })}
       </small>
     </div>
   );
@@ -452,6 +452,7 @@ const hoursRow = (slot: Pick<Slot, "hours">, t: (key: string, values?: Record<st
  * dessin partout. Une charge achetée au réseau puis rendue par la batterie n'y compte pas. */
 function EnergyTotals({ balance, own, total, autonomy }: { balance: Balance; own: boolean; total: string; autonomy: string }) {
   const { t } = useI18n();
+  const fromGrid = balance.consumption_kwh ? ((balance.battery_grid_kwh ?? 0) / balance.consumption_kwh) * 100 : 0;
   return (
     <div className="nx-day-totals" data-own={own}>
       <p className="nx-energy-total">
@@ -469,6 +470,9 @@ function EnergyTotals({ balance, own, total, autonomy }: { balance: Balance; own
               <u style={{ width: `${balance.autonomy_percent}%` }} />
             </i>
           )}
+          {/* Les étages comptent toute la batterie : sans cette ligne, 24 % et 25 % se lisaient à
+           * côté d'une autonomie de 37 % (29/12/2026). */}
+          {fromGrid >= 0.5 && <small>{t("next.autonomy_grid", { kwh: energyText(balance.battery_grid_kwh), share: shareText(fromGrid) })}</small>}
         </p>
       )}
     </div>
@@ -768,7 +772,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
                 report.battery && {
                   label: t("next.line.soc_max"),
                   value: percentText(report.soc_max_percent ?? view.summary.soc_max_percent),
-                  help: t("next.at_time", { time: clock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
+                  help: t("next.at_time", { time: endClock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
                 },
                 report.battery && { label: t("next.line.soc"), value: percentText(totals.soc ?? view.summary.soc_end_percent) },
                 co2Fact(balance, report.carbon, t),

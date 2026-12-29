@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import table from "../i18n/numbers.json";
 import type { Language } from "../i18n/translate";
-import { axisTick, clock, duration, hour, kwh, percentText, setNumberLanguage, shareText, slotEnd, wholeHour } from "./format";
+import { axisTick, clock, duration, endClock, hour, kwh, percentText, setNumberLanguage, shareText, slotEnd, wholeHour } from "./format";
 
 describe("graduations des axes", () => {
   afterEach(() => setNumberLanguage("en"));
@@ -35,6 +35,12 @@ describe("heures", () => {
     expect(hour(14.999, "en")).toBe("15:00");
     expect(clock(23.9999 * 60, "fr")).toBe("0h");
     expect(clock(10 * 60 + 5, "fr")).toBe("10h05");
+  });
+
+  it("finit une plage à minuit par « 24h » ; un moment, et une fin après minuit, gardent leur heure", () => {
+    expect([1320, 1439.8, 1440, 1455].map((at) => endClock(at, "fr"))).toEqual(["22h", "24h", "24h", "0h15"]);
+    expect(endClock(1440, "en")).toBe("24:00");
+    expect(clock(1440, "fr")).toBe("0h");
   });
 
   it("finit la dernière tranche d'une infobulle par « 24h », comme les axes (07/12/2026)", () => {

@@ -2494,7 +2494,8 @@
       "unpriced": "{count} h sin precio conocido, no incluidas en el coste."
     },
     "hours_missing": "{count} h sin medición, no incluidas en estos totales.",
-    "autonomy_help": "Parte del consumo cubierta por el sol y la batería",
+    "autonomy_help": "Parte del consumo cubierta por su sol, directamente o a través de la batería. Lo que la batería tomó de la red no cuenta.",
+    "autonomy_grid": "Sin {kwh} de batería cargados desde la red ({share})",
     "sent": "Enviado a la red",
     "hour_by_hour": "Hora por hora",
     "devices_so_far": "Medido desde medianoche.",
@@ -3220,6 +3221,7 @@
       "cost_measured": "Coste medido hasta las {time}",
       "cost_estimated": "Coste estimado al final del día",
       "consumption": "Consumo: {measured} medidos hasta las {time}, {estimated} estimados a medianoche.",
+      "consumption_none": "Consumo: aún no hay ninguna hora completa medida, {estimated} estimados a medianoche.",
       "only_subscription": "Solo horas medidas, sin previsión; el término fijo cuenta para todo el día."
     },
     "open": {

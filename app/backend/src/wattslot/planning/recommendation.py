@@ -16,7 +16,7 @@ from typing import Any
 
 from wattslot import currency
 from wattslot.home_assistant import HomeAssistantClient
-from wattslot.languages import clock, number
+from wattslot.languages import clock, end_clock, number
 from wattslot.notify_target import notify
 from wattslot.planning.explain import catalog, render
 from wattslot.planning.plan import Explanation, Indicators, RuntimePlan, Slot
@@ -65,7 +65,7 @@ def _appliances(day: DayPlan, raw: Sequence[Mapping[str, Any]], lang: str) -> li
             "appliance",
             device=item.device,
             start=clock(start, lang),
-            end=clock(end, lang),
+            end=end_clock(end, lang),
             energy=number(item.energy_kwh or 0.0, lang, 2),
         )
         found.append((start, line + _why(item.explanation, lang)))

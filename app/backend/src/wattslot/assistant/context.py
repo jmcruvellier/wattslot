@@ -109,8 +109,9 @@ async def _day(state: Any, day: date, lang: str, only: Sequence[str] | None = No
     view = await day_view_of(state, kind, lang, counted=False) if kind is not None else None
     if view is not None and view.day != day:
         view = None
+    before = await house_history.views_before(state, house, day, now)
     report = await anyio.to_thread.run_sync(
-        house_history.day_report, state, house, day, view, now, None
+        house_history.day_report, state, house, day, view, now, None, before
     )
     return balance_facts(report.balance, lang, only)
 

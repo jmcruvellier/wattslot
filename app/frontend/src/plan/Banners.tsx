@@ -9,7 +9,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import type { Language } from "../i18n/translate";
 import { sunWindow } from "./agendaEntries";
 import { cycleLabels } from "./cycleLabel";
-import { clock, duration, hour, kwh, percentText, power, time } from "./format";
+import { clock, duration, endClock, hour, kwh, percentText, power, time } from "./format";
 import { useState, type ReactNode } from "react";
 
 import { actions, useOptionTexts } from "./fullCharge";
@@ -281,7 +281,7 @@ function deviceLine(status: DeviceStatus, name: string, t: Translate, lang: Lang
         name,
         t("plan.banner.rows.not_started", {
           start: clock(status.planned_start_min, lang),
-          end: clock(status.planned_end_min, lang),
+          end: endClock(status.planned_end_min, lang),
         }),
         `${kwh(status.planned_kwh)} kWh`,
       ];

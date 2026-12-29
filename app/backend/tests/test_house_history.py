@@ -1,7 +1,7 @@
 """Bilan de la maison par heure (house_history) : origine de l'énergie, coûts, cycles inhabituels
 et carnet des équipements."""
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, cast
 from zoneinfo import ZoneInfo
@@ -590,6 +590,47 @@ def test_a_planned_grid_charge_goes_to_the_battery_not_to_the_house(tmp_path: Pa
             (plain.hours[h].import_kwh or 0) + 0.9, abs=0.002
         )
     assert found.balance.consumption_kwh == pytest.approx(plain.balance.consumption_kwh, abs=0.01)
+
+
+def test_the_grid_energy_kept_overnight_is_not_solar_the_next_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """La batterie chargée au réseau la veille : son énergie comptait comme du soleil dans
+    l'autonomie prévue du lendemain (30/12/2026). Rien d'autre ne change."""
+    from tests.test_views_day import state_of
+    from tests.v1_oracle import STATES
+
+    state_ = next(s for s in map(state_of, STATES) if (s.get("capacite_batterie_kwh") or 0) > 0)
+    drawn = {22: 0.9, 23: 0.9}
+    residual = {int(h): v for h, v in state_["residu_reseau_horaire"].items()}
+    view = _timeline_view(state_)
+    charging = _timeline_view(
+        {
+            **state_,
+            "residu_reseau_horaire": {h: v - drawn.get(h, 0.0) for h, v in residual.items()},
+            "charge_reseau_horaire": drawn,
+        }
+    )
+    eve = view.day - timedelta(days=1)
+    now = datetime.combine(eve, time(), PARIS)
+    home = _measured(house(SOLAR, GRID, BATTERY))
+    monkeypatch.setattr(house_history, "measured_end", lambda *_: None)
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        state = cast(Any, api.app).state
+        plain, followed = (
+            house_history.day_report(state, home, view.day, view, now, None, before)
+            for before in ([], [charging.model_copy(update={"day": eve})])
+        )
+
+    assert (plain.balance.battery_grid_kwh or 0) == 0
+    held = followed.balance.battery_grid_kwh or 0
+    assert held > 0.05
+    assert followed.balance.autonomy_percent is not None
+    assert plain.balance.autonomy_percent is not None
+    assert followed.balance.autonomy_percent < plain.balance.autonomy_percent
+    changed = {"battery_grid_kwh", "autonomy_percent"}
+    assert followed.balance.model_dump(exclude=changed) == plain.balance.model_dump(exclude=changed)
+    assert followed.hours == plain.hours
 
 
 def test_the_report_and_the_timeline_agree_on_the_cycles() -> None:

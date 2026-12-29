@@ -26,10 +26,9 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from wattslot import currency
-from wattslot.languages import clock, number
+from wattslot.languages import clock, end_clock, number
 from wattslot.planning.full_charge import FullChargeAdvice
 from wattslot.planning.warning_texts import catalog as warning_catalog
-from wattslot.planning.warning_texts import hour as round_hour
 from wattslot.planning.warning_texts import long_date
 from wattslot.views.day import build_day
 from wattslot.views.display import BATTERY, Context, find_item
@@ -472,7 +471,7 @@ def full_charge(advice: FullChargeAdvice | None, local: datetime, lang: str) -> 
     grid = option.kind == "grid"
     params = {
         "start": _hour(option.from_hour, lang),
-        "end": _hour(option.to_hour, lang),
+        "end": end_clock(option.to_hour * 60, lang),
         "cost": _cost(option.cost_eur, lang),
     }
     parts = [text(lang, "full_charge.grid" if grid else "full_charge.hold", **params)]
@@ -709,10 +708,8 @@ def _short_date(day: date, lang: str) -> str:
 def _end(minutes: int, lang: str) -> str:
     """Fin d'un cycle : son heure, et « le lendemain » passé minuit. Un cycle de 23 h fini à
     0 h 15 se lisait « 23h-24h15 » en français, « 23:00-0:15 » ailleurs (10/12/2026)."""
-    if minutes < 24 * 60:
-        return clock(minutes, lang)
-    if minutes == 24 * 60:
-        return round_hour(24, lang)
+    if minutes <= 24 * 60:
+        return end_clock(minutes, lang)
     return text(lang, "week.next_day", time=clock(minutes - 24 * 60, lang))
 
 

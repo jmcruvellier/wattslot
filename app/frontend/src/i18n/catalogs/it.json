@@ -2494,7 +2494,8 @@
       "unpriced": "{count} h senza prezzo noto, escluse dal costo."
     },
     "hours_missing": "{count} h senza misura, escluse da questi totali.",
-    "autonomy_help": "Quota del consumo coperta da sole e batteria",
+    "autonomy_help": "Quota del consumo coperta dal vostro sole, direttamente o tramite la batteria. Ciò che la batteria ha preso dalla rete non conta.",
+    "autonomy_grid": "Senza {kwh} di batteria caricati dalla rete ({share})",
     "sent": "Immesso in rete",
     "hour_by_hour": "Ora per ora",
     "devices_so_far": "Misurato da mezzanotte.",
@@ -3220,6 +3221,7 @@
       "cost_measured": "Costo misurato fino alle {time}",
       "cost_estimated": "Costo stimato a fine giornata",
       "consumption": "Consumo: {measured} misurati fino alle {time}, {estimated} stimati a mezzanotte.",
+      "consumption_none": "Consumo: nessuna ora completa misurata per ora, {estimated} stimati a mezzanotte.",
       "only_subscription": "Solo ore misurate, senza previsione; la quota fissa conta per l'intera giornata."
     },
     "open": {

@@ -2494,7 +2494,8 @@
       "unpriced": "{count} u zonder bekende prijs, niet in de kosten opgenomen."
     },
     "hours_missing": "{count} u zonder meting, niet in deze totalen opgenomen.",
-    "autonomy_help": "Deel van het verbruik gedekt door zon en batterij",
+    "autonomy_help": "Deel van het verbruik dat uw zon dekt, rechtstreeks of via de batterij. Wat de batterij van het net heeft geladen, telt niet mee.",
+    "autonomy_grid": "Zonder {kwh} uit de batterij die van het net is geladen ({share})",
     "sent": "Aan het net geleverd",
     "hour_by_hour": "Uur per uur",
     "devices_so_far": "Gemeten sinds middernacht.",
@@ -3220,6 +3221,7 @@
       "cost_measured": "Kosten gemeten tot {time}",
       "cost_estimated": "Geschatte kosten aan het einde van de dag",
       "consumption": "Verbruik: {measured} gemeten tot {time}, {estimated} geschat om middernacht.",
+      "consumption_none": "Verbruik: nog geen volledig uur gemeten, {estimated} geschat om middernacht.",
       "only_subscription": "Alleen gemeten uren, zonder prognose; het vastrecht telt voor de hele dag."
     },
     "open": {

@@ -41,6 +41,9 @@ describe("nombres", () => {
     expect(formatNumber("fr", 1.5, 2)).toBe("1,50");
     expect(formatNumber("en", 1.5, 2)).toBe("1.50");
     expect(formatNumber("de", 2026)).toBe("2026");
+    // Un décompte d'heures a ses milliers (« 3888 h sans mesure », 30/12/2026).
+    expect(translate("fr", "next.hours_missing", { count: 3888 })).toMatch(/^3\u202f888 h/);
+    expect(translate("en", "next.hours_missing", { count: 3888 })).toMatch(/^3,888 h/);
     expect(translate("fr", "plan.series.floor", { pct: 12.5 })).toBe("Plancher 12,5 %");
   });
 });

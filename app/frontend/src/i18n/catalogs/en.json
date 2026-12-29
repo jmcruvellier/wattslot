@@ -2494,7 +2494,8 @@
       "unpriced": "{count} h without a known price, left out of the cost."
     },
     "hours_missing": "{count} h without measurement, left out of these totals.",
-    "autonomy_help": "Share of consumption covered by the sun and the battery",
+    "autonomy_help": "Share of consumption covered by your sun, directly or through the battery. What the battery took from the grid does not count.",
+    "autonomy_grid": "Leaves out {kwh} of battery charged from the grid ({share})",
     "sent": "Sent to the grid",
     "hour_by_hour": "Hour by hour",
     "devices_so_far": "Measured since midnight.",
@@ -3220,6 +3221,7 @@
       "cost_measured": "Cost measured until {time}",
       "cost_estimated": "Estimated cost at the end of the day",
       "consumption": "Consumption: {measured} measured until {time}, {estimated} estimated at midnight.",
+      "consumption_none": "Consumption: no full hour measured yet, {estimated} estimated at midnight.",
       "only_subscription": "Measured hours only, no forecast; the standing charge counts for the whole day."
     },
     "open": {

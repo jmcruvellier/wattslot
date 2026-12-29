@@ -607,7 +607,7 @@ describe("frise des équipements", () => {
     } as unknown as Timeline["rows"][number];
     renderTimeline({ ...TODAY.timeline, rows: [heater] }, null);
 
-    const measured = screen.getByRole("button", { name: /^Réel 22h → 0h/ });
+    const measured = screen.getByRole("button", { name: /^Réel 22h → 24h/ });
     expect(Number(/max\(3px, ([\d.]+)%\)/.exec(measured.style.width)?.[1])).toBeCloseTo(100 / 12, 3);
   });
 

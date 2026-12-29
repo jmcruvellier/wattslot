@@ -74,6 +74,13 @@ def clock(minutes: float, lang: str) -> str:
     return f"{hours % 24}:{rest:02d}"
 
 
+def end_clock(minutes: float, lang: str) -> str:
+    """Fin d'une plage : « 24h » ou « 24:00 » à minuit pile, comme les axes de l'écran."""
+    if round(minutes) == 24 * 60:
+        return "24h" if lang == "fr" else "24:00"
+    return clock(minutes, lang)
+
+
 def duration(minutes: int, lang: str) -> str:
     """Durée, comme à l'écran : « 1h20 » en français, « 1 h 20 min » ailleurs, « 50 min »."""
     hours, rest = divmod(int(minutes), 60)

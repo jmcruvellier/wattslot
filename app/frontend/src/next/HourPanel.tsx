@@ -5,7 +5,7 @@
 import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, duration, kwh, longDate, percentText, wholeHour } from "../plan/format";
+import { clock, duration, endClock, kwh, longDate, percentText, wholeHour } from "../plan/format";
 import { hourDetails, type Detail } from "../plan/hourDetail";
 import { capitalized, skyLabel, temperature } from "../plan/sky";
 import type { Bar, Timeline } from "../plan/types";
@@ -146,7 +146,7 @@ function Devices({ lines, timeline, own }: { lines: Detail[]; timeline: Partial<
   const { go } = usePanel();
   const house = useHouse();
   const text = (bar: Bar) =>
-    `${clock((bar.since_hour ?? bar.start_hour) * 60, language)}${bar.since_hour != null ? ` (${t("next.eve")})` : ""} – ${clock(bar.end_hour * 60, language)}, ${kwh(bar.whole_kwh ?? bar.energy_kwh)} kWh`;
+    `${clock((bar.since_hour ?? bar.start_hour) * 60, language)}${bar.since_hour != null ? ` (${t("next.eve")})` : ""} – ${endClock(bar.end_hour * 60, language)}, ${kwh(bar.whole_kwh ?? bar.energy_kwh)} kWh`;
   if (lines.length === 0) return <p className="nx-note">{t("plan.timeline.detail.none")}</p>;
   return (
     <>

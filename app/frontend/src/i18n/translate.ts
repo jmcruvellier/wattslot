@@ -99,6 +99,8 @@ export function formatNumber(language: Language, value: number, decimals?: numbe
   }).format(value);
 }
 
+const COUNTS = new Set(["count", "total", "hours"]);
+
 /** Texte de `key` dans `language`, repli sur l'anglais, puis sur la clé elle-même. Les
  * paramètres numériques sont mis au format de la langue. */
 export function translate(language: Language, key: string, params: Params = {}): string {
@@ -107,7 +109,9 @@ export function translate(language: Language, key: string, params: Params = {}):
   return text.replace(/\{(\w+)\}/g, (match, name: string) => {
     if (!(name in params)) return match;
     const value = params[name];
-    return typeof value === "number" ? formatNumber(language, value) : value;
+    if (typeof value !== "number") return value;
+    // Un décompte a ses milliers (« 3 888 h sans mesure »), pas une année.
+    return COUNTS.has(name) ? new Intl.NumberFormat(language, { maximumFractionDigits: 3 }).format(value) : formatNumber(language, value);
   });
 }
 

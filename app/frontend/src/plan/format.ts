@@ -69,6 +69,10 @@ export function clock(minutes: number, language: Language): string {
   return `${h}:${mm}`;
 }
 
+/** Fin d'une plage : « 22h – 24h ». À minuit pile, « 22h – 0h » se lisait à côté d'un axe fini par
+ * « 24h » ; un moment, lui, reste « 0h ». */
+export const endClock = (minutes: number, language: Language): string => (Math.round(minutes) === 1440 ? wholeHour(24, language) : clock(minutes, language));
+
 /** Minute du jour d'une borne de bloc de la frise (heure fractionnaire, quatre décimales), comme
  * une horloge et comme le bilan du serveur : 3 min 36 s après minuit donne « 0h03 ». Arrondie au
  * plus proche, l'infobulle disait 0h04 d'un lave-vaisselle « lancé à 0h03 » (19/12/2026). */

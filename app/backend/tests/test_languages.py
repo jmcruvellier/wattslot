@@ -18,7 +18,7 @@ from tests.test_health import _settings
 from tests.test_views_day import state_of
 from tests.v1_oracle import STATES, v1
 from wattslot import notification_events
-from wattslot.languages import LANGUAGES, TO_REVIEW, language_of, number
+from wattslot.languages import LANGUAGES, TO_REVIEW, clock, end_clock, language_of, number
 from wattslot.main import create_app
 from wattslot.notifications import NotificationSettings
 from wattslot.planning.recommendation import recommendation, title
@@ -319,3 +319,15 @@ def test_the_percent_sign_follows_the_language() -> None:
             text = (SOURCES / folder / f"{lang}.json").read_text(encoding="utf-8")
             wrong = r"[0-9}]\s%" if lang in ("en", "nl", "it") else r"[0-9}]%"
             assert re.findall(wrong, text) == [], (lang, folder)
+
+
+def test_a_span_ending_at_midnight_ends_at_24() -> None:
+    """« 22h-0h » dans le texte du plan, à côté d'une frise finie par « 24h » (30/12/2026)."""
+    assert [end_clock(at, "fr") for at in (1320, 1439.8, 1440, 1455)] == [
+        "22h",
+        "24h",
+        "24h",
+        "0h15",
+    ]
+    assert end_clock(1440, "en") == "24:00"
+    assert clock(1440, "fr") == "0h"

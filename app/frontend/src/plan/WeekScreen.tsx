@@ -11,7 +11,7 @@ import { Fragment, Suspense, useState, type ReactNode } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
 import { BATTERY_DEVICE, deviceLabel } from "./batteryLabel";
-import { clock, kwh, percent, percentText, time } from "./format";
+import { clock, endClock, kwh, percent, percentText, time } from "./format";
 import { availableWeekCards, shownCards, type ViewLayout, type WeekCardId } from "./layout";
 import { actions, FullChargeNotice, useOptionTexts } from "./fullCharge";
 import { skyIcon, skyLabel, temperatureRange } from "./sky";
@@ -75,7 +75,7 @@ function WeekTable({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) =
             const expanded = open === day.day;
             const devices = day.devices.map((device) => ({
               name: deviceLabel(device.device, t),
-              hours: `${clock(device.start_min, language)}–${clock(device.end_min, language)}`,
+              hours: `${clock(device.start_min, language)}–${endClock(device.end_min, language)}`,
             }));
             return (
               <Fragment key={day.day}>
