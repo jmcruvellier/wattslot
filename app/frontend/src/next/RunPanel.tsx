@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { deleteRequest, postJson, putJson } from "../api";
+import { postJson, putJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { cycleLabels } from "../plan/cycleLabel";
 import { planAgain } from "../plan/declared";
@@ -106,7 +106,7 @@ export function RunPanel() {
           <span>
             <b>{name(asked.device)}</b> {wish(asked, today, language, t)}
           </span>
-          <Btn onClick={() => open({ kind: "start", cycle: name(asked.device), day: today, request: uidOf(asked) })}>{t("next.asked.see")}</Btn>
+          <Btn onClick={() => open({ kind: "requests", day: today, focus: uidOf(asked) })}>{t("next.asked.see")}</Btn>
         </p>
       )}
       {title}
@@ -169,29 +169,9 @@ export function EditPanel({ request: id }: { request: number }) {
 function EditForm({ request, name }: { request: UserRequest; name: string }) {
   const { t } = useI18n();
   const { today } = useShell();
-  const minute = useNowMinute();
   const { open } = usePanel();
   const house = useHouse();
-  const latest = request.latest?.slice(0, 10);
-  const [wanted, setWanted] = useState<Wanted>({
-    mode: !latest ? "asap" : request.flexible ? "by" : "on",
-    day: latest && latest > today ? latest : today,
-    finish: request.finish_hour ?? null,
-  });
-  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
-  const [asking, setAsking] = useState(false);
-  const back = () => open({ kind: "start", cycle: name, day: request.planned_day ?? today, request: uidOf(request) });
-  const send = async (run: () => Promise<unknown>) => {
-    setState("busy");
-    try {
-      await run();
-      planAgain();
-      back();
-    } catch {
-      setState("failed");
-    }
-  };
-  const url = `api/requests/${request.id}`;
+  const back = () => open({ kind: "requests", day: request.planned_day ?? today, focus: uidOf(request) });
   return (
     <div className="nx-ask-run">
       <header className="nx-cycle-head">
@@ -201,32 +181,46 @@ function EditForm({ request, name }: { request: UserRequest; name: string }) {
           <p data-tone="dim">{t("requests.edit_title")}</p>
         </div>
       </header>
+      <RequestEdit request={request} onClose={back} />
+    </div>
+  );
+}
+
+/** La date et l'heure limite d'une demande, enregistrées pour elle seule. */
+export function RequestEdit({ request, onClose }: { request: UserRequest; onClose: () => void }) {
+  const { t } = useI18n();
+  const { today } = useShell();
+  const minute = useNowMinute();
+  const latest = request.latest?.slice(0, 10);
+  const [wanted, setWanted] = useState<Wanted>({
+    mode: !latest ? "asap" : request.flexible ? "by" : "on",
+    day: latest && latest > today ? latest : today,
+    finish: request.finish_hour ?? null,
+  });
+  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
+  const save = async () => {
+    setState("busy");
+    try {
+      await putJson(`api/requests/${request.id}`, datesOf(wanted));
+      planAgain();
+      onClose();
+    } catch {
+      setState("failed");
+    }
+  };
+  return (
+    <>
       <WhenFields value={wanted} today={today} minute={minute} onChange={setWanted} />
       {state === "failed" && <p role="alert">{t("requests.failed")}</p>}
       <div className="nx-ask-actions">
-        <Btn disabled={state === "busy"} onClick={back}>
+        <Btn disabled={state === "busy"} onClick={onClose}>
           {t("ui.close")}
         </Btn>
-        <Btn primary disabled={state === "busy" || tooLate(wanted, today, minute)} aria-busy={state === "busy"} onClick={() => void send(() => putJson(url, datesOf(wanted)))}>
+        <Btn primary disabled={state === "busy" || tooLate(wanted, today, minute)} aria-busy={state === "busy"} onClick={() => void save()}>
           {t("settings.save")}
         </Btn>
       </div>
-      {asking ? (
-        <div className="nx-cycle-ask" role="group" aria-label={t("starts.cancel_request")}>
-          <p>{t("next.asked.cancel_sure")}</p>
-          <div>
-            <Btn primary disabled={state === "busy"} onClick={() => void send(() => deleteRequest(url))}>
-              {t("starts.cancel_request")}
-            </Btn>
-            <Btn onClick={() => setAsking(false)}>{t("next.asked.keep")}</Btn>
-          </div>
-        </div>
-      ) : (
-        <Plain className="nx-ask-quiet" onClick={() => setAsking(true)}>
-          {t("starts.cancel_request")}
-        </Plain>
-      )}
-    </div>
+    </>
   );
 }
 

@@ -3,9 +3,12 @@
 
 import type { Language } from "../i18n/translate";
 import { homeDay } from "../i18n/homeTime";
-import { clock, power, time as timeOf } from "../plan/format";
+import { clock, hour, power, time as timeOf } from "../plan/format";
+import { shortReason } from "../plan/shortReason";
+import { capitalized } from "../plan/sky";
 import type { DayView } from "../plan/types";
-import { dayText, notComputed, offOf, uidOf, type Off, type UserRequest } from "./requests";
+import { dayText, notComputed, offOf, uidOf, wish, type Off, type UserRequest } from "./requests";
+import { energyText } from "./units";
 
 export type Step = "planned" | "late" | "confirmed" | "running" | "waiting" | "done" | "off" | "unplaced" | "later" | "dated" | "closed" | "gone";
 
@@ -80,7 +83,11 @@ export function stepText(reading: Reading, { day, today, minute, current }: Pick
     case "done":
       return done();
     case "off":
-      return t("next.asked.off");
+      // Le calcul peut déjà lui avoir trouvé un créneau un autre jour.
+      if (!request?.planned_day || request.planned_day <= today) return t(request ? "next.asked.replan" : "next.asked.off");
+      return request.start_min == null
+        ? t("requests.planned_on", { day: dayText(request.planned_day, today, language, t) })
+        : t("next.asked.planned_at", { day: dayText(request.planned_day, today, language, t), time: clock(request.start_min, language) });
     case "dated":
       return dated ? t("next.asked.unplaced") : t("requests.planned_on", { day: dayText(day, today, language, t) });
     case "unplaced":
@@ -91,6 +98,20 @@ export function stepText(reading: Reading, { day, today, minute, current }: Pick
     case "gone":
       return t("next.asked.gone");
   }
+}
+
+export const toneOf = (step: Step): "late" | "ok" | "dim" | undefined =>
+  step === "late" ? "late" : step === "running" || step === "done" ? "ok" : ["off", "unplaced", "dated", "closed", "gone"].includes(step) ? "dim" : undefined;
+
+/** Énergie, raison du créneau et heure limite ; sans créneau, ce qui a été demandé. */
+export function factsOf({ step, placed, request, known }: Reading, { plan, today }: Pick<Where, "plan" | "today">, language: Language, t: T): string {
+  if (step === "closed" || step === "done" || step === "gone") return "";
+  const before = request?.finish_hour != null && t("next.asked.before", { hour: hour(request.finish_hour, language) });
+  // Reportée : « demandé pour aujourd'hui » n'a plus de sens, l'heure limite et une date à venir si.
+  if (step === "off" && !(request?.latest && request.latest.slice(0, 10) > today)) return before ? capitalized(before) : "";
+  if (!placed || step === "off") return request ? capitalized(wish(request, today, language, t)) : "";
+  const why = plan?.explanations.find((item) => item.device === known)?.explanation;
+  return [t("next.asked.energy", { energy: energyText(placed.bar.energy_kwh) }), why && shortReason(why, t), before].filter(Boolean).join(" · ");
 }
 
 /** Une ligne de la liste d'un jour : la demande, ou le cycle qui n'en a pas de connue. */

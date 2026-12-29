@@ -76,6 +76,11 @@ export function dayText(day: string, today: string, language: Language, t: T): s
   return new Date(`${day}T12:00:00`).toLocaleDateString(language, { weekday: "long", day: "numeric", month: "long" });
 }
 
+export const KEPT_DAYS = 7; // demandes closes gardées par le serveur
+
+/** La demande se lit encore dans la liste de ce jour ; passé, un cycle régulier n'y est plus. */
+export const listed = (uid: string, day: string, today: string): boolean => day >= today || (uid.startsWith(PREFIX) && day >= shiftDay(today, -KEPT_DAYS));
+
 /** Ce qui a été demandé : le jour, et l'heure limite. */
 export function wish(request: Pick<UserRequest, "latest" | "flexible" | "finish_hour">, today: string, language: Language, t: T, form: "for" | "past" = "past"): string {
   const day = request.latest ? dayText(request.latest.slice(0, 10), today, language, t) : "";

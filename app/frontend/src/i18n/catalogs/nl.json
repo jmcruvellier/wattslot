@@ -2552,7 +2552,6 @@
     "cost_by_day": "Kosten per dag",
     "cost_by_month": "Kosten per maand",
     "alert": {
-      "restore": "Herstellen",
       "count": "{count} apparaat/apparaten te bekijken"
     },
     "other_starts": "Tijd wijzigen",
@@ -3255,7 +3254,7 @@
       "done_span": "Klaar, van {start} tot {end}",
       "off": "Geannuleerd voor vandaag",
       "unplaced": "nog niet ingepland",
-      "cancelled": "Aanvraag geannuleerd",
+      "cancelled": "Geannuleerd",
       "gone": "Deze aanvraag staat niet meer open",
       "other_time": "Ander tijdstip",
       "finished": "Is klaar",
@@ -3270,12 +3269,19 @@
       "to_place": "in te plannen",
       "last_cancelled": "geannuleerd",
       "last_unmeasured": "klaar, geen cyclus gemeten",
-      "group_waiting": "In afwachting",
-      "group_running": "Bezig",
       "group_ended": "Klaar en geannuleerd",
-      "cancelled_at": "Aanvraag geannuleerd om {time}",
+      "cancelled_at": "Geannuleerd om {time}",
       "limit_tomorrow": "Vandaag al voorbij: het apparaat draait op zijn vroegst morgen.",
-      "limit_over": "Dit tijdstip is vandaag al voorbij."
+      "limit_over": "Dit tijdstip is vandaag al voorbij.",
+      "group_off": "Uitgesteld",
+      "group_open": "Openstaande aanvragen",
+      "open_count": "Openstaande aanvragen: {count}",
+      "postpone": "Uitstellen tot morgen",
+      "back_today": "Terugzetten op vandaag",
+      "replan": "Opnieuw te plannen vanaf morgen",
+      "energy": "{energy} gepland",
+      "before": "vóór {hour}",
+      "asked_at": "Aangevraagd op {date} om {time}."
     }
   },
   "news": {

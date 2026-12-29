@@ -37,7 +37,8 @@ export type NextRoute =
   | { view: "day"; date: string | null } // aucune date : aujourd'hui
   | { view: "week" }
   | { view: "report"; period: Period; start: string | null }
-  | { view: "devices"; device: string | null; tab: DeviceTab | null }
+  // ``at`` : départ, à l'heure de la maison, du cycle à montrer dans l'onglet des cycles.
+  | { view: "devices"; device: string | null; tab: DeviceTab | null; at?: { day: string; minute: number } }
   | { view: "settings"; page: SettingsPage | null };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -54,7 +55,7 @@ export function hashOf(route: NextRoute): string {
       return `#/report/${route.period}${route.start ? `/${route.start}` : ""}`;
     case "devices":
       return route.device
-        ? `#/home/device/${encodeURIComponent(route.device)}${route.tab ? `/${route.tab}` : ""}`
+        ? `#/home/device/${encodeURIComponent(route.device)}${route.tab ? `/${route.tab}` : ""}${route.tab && route.at ? `/${route.at.day}/${Math.round(route.at.minute)}` : ""}`
         : "#/home";
     case "settings":
       return route.page ? `#/settings/${route.page}` : "#/settings";
@@ -78,7 +79,7 @@ const FORMER: Record<string, SettingsPage> = {
 
 export function parseNext(hash: string): NextRoute | null {
   const parts = hash.replace(/^#\/?/, "").split("/");
-  const [section, first, second, third] = parts;
+  const [section, first, second, third, fourth, fifth] = parts;
   if (section === "week") return { view: "week" };
   if (section === "planning") return { view: "day", date: first && DATE.test(first) ? first : null };
   if (section === "report") {
@@ -87,7 +88,8 @@ export function parseNext(hash: string): NextRoute | null {
   }
   if (section === "home" && first === "device" && second) {
     const tab = third && DEVICE_TABS.includes(third) ? (third as DeviceTab) : null;
-    return { view: "devices", device: decodeURIComponent(second), tab };
+    const at = tab === "cycles" && fourth && DATE.test(fourth) && /^\d{1,4}$/.test(fifth ?? "") ? { day: fourth, minute: Number(fifth) } : undefined;
+    return { view: "devices", device: decodeURIComponent(second), tab, ...(at && { at }) };
   }
   if (section === "settings" && (SETTINGS_PAGES as readonly string[]).includes(first ?? "")) {
     return { view: "settings", page: first as SettingsPage };

@@ -2552,7 +2552,6 @@
     "cost_by_day": "Kosten pro Tag",
     "cost_by_month": "Kosten pro Monat",
     "alert": {
-      "restore": "Wiederherstellen",
       "count": "{count} Gerät(e) zu prüfen"
     },
     "other_starts": "Uhrzeit ändern",
@@ -3255,7 +3254,7 @@
       "done_span": "Fertig, von {start} bis {end}",
       "off": "Für heute abgesagt",
       "unplaced": "noch nicht eingeplant",
-      "cancelled": "Anfrage storniert",
+      "cancelled": "Storniert",
       "gone": "Diese Anfrage ist nicht mehr offen",
       "other_time": "Andere Uhrzeit",
       "finished": "Ist fertig",
@@ -3270,12 +3269,19 @@
       "to_place": "einzuplanen",
       "last_cancelled": "storniert",
       "last_unmeasured": "fertig, kein Zyklus gemessen",
-      "group_waiting": "Offen",
-      "group_running": "Läuft",
       "group_ended": "Beendet und storniert",
-      "cancelled_at": "Anfrage um {time} storniert",
+      "cancelled_at": "Um {time} storniert",
       "limit_tomorrow": "Heute schon vorbei: Das Gerät läuft frühestens morgen.",
-      "limit_over": "Diese Uhrzeit ist heute schon vorbei."
+      "limit_over": "Diese Uhrzeit ist heute schon vorbei.",
+      "group_off": "Verschoben",
+      "group_open": "Offene Anfragen",
+      "open_count": "Offene Anfragen: {count}",
+      "postpone": "Auf morgen verschieben",
+      "back_today": "Wieder heute",
+      "replan": "Wird ab morgen neu geplant",
+      "energy": "{energy} geplant",
+      "before": "vor {hour}",
+      "asked_at": "Anfrage vom {date} um {time}."
     }
   },
   "news": {

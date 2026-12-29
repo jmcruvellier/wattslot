@@ -2552,7 +2552,6 @@
     "cost_by_day": "Coût de chaque jour",
     "cost_by_month": "Coût de chaque mois",
     "alert": {
-      "restore": "Rétablir",
       "count": "{count} appareil(s) à regarder"
     },
     "other_starts": "Changer l'heure",
@@ -3255,7 +3254,7 @@
       "done_span": "Terminé, de {start} à {end}",
       "off": "Annulé pour aujourd'hui",
       "unplaced": "pas encore placé",
-      "cancelled": "Demande annulée",
+      "cancelled": "Annulée",
       "gone": "Cette demande n'est plus en attente",
       "other_time": "Autre horaire",
       "finished": "C'est terminé",
@@ -3270,12 +3269,19 @@
       "to_place": "à placer",
       "last_cancelled": "annulée",
       "last_unmeasured": "terminée, aucun cycle mesuré",
-      "group_waiting": "En attente",
-      "group_running": "En cours",
       "group_ended": "Terminées et annulées",
-      "cancelled_at": "Demande annulée à {time}",
+      "cancelled_at": "Annulée à {time}",
       "limit_tomorrow": "Déjà passée aujourd'hui : l'appareil tournera au plus tôt demain.",
-      "limit_over": "Cette heure est déjà passée aujourd'hui."
+      "limit_over": "Cette heure est déjà passée aujourd'hui.",
+      "group_off": "Reportées",
+      "group_open": "Demandes ouvertes",
+      "open_count": "Demandes ouvertes : {count}",
+      "postpone": "Reporter à demain",
+      "back_today": "Remettre aujourd'hui",
+      "replan": "À replanifier à partir de demain",
+      "energy": "{energy} prévus",
+      "before": "avant {hour}",
+      "asked_at": "Demande faite le {date} à {time}."
     }
   },
   "news": {

@@ -2552,7 +2552,6 @@
     "cost_by_day": "Cost of each day",
     "cost_by_month": "Cost of each month",
     "alert": {
-      "restore": "Restore",
       "count": "{count} device(s) to look at"
     },
     "other_starts": "Change the time",
@@ -3255,7 +3254,7 @@
       "done_span": "Finished, from {start} to {end}",
       "off": "Cancelled for today",
       "unplaced": "not placed yet",
-      "cancelled": "Request cancelled",
+      "cancelled": "Cancelled",
       "gone": "This request is no longer pending",
       "other_time": "Another time",
       "finished": "It's finished",
@@ -3270,12 +3269,19 @@
       "to_place": "to place",
       "last_cancelled": "cancelled",
       "last_unmeasured": "finished, no cycle measured",
-      "group_waiting": "Pending",
-      "group_running": "In progress",
       "group_ended": "Finished and cancelled",
-      "cancelled_at": "Request cancelled at {time}",
+      "cancelled_at": "Cancelled at {time}",
       "limit_tomorrow": "Already past today: the appliance will run tomorrow at the earliest.",
-      "limit_over": "This time is already past today."
+      "limit_over": "This time is already past today.",
+      "group_off": "Postponed",
+      "group_open": "Open requests",
+      "open_count": "Open requests: {count}",
+      "postpone": "Postpone to tomorrow",
+      "back_today": "Put back today",
+      "replan": "To be planned again from tomorrow",
+      "energy": "{energy} planned",
+      "before": "before {hour}",
+      "asked_at": "Request made on {date} at {time}."
     }
   },
   "news": {

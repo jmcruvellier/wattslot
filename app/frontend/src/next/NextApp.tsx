@@ -261,7 +261,7 @@ function Screen({ route, health, returned }: { route: NextRoute; health: Health 
     case "report":
       return <ReportScreen period={route.period} start={route.start} />;
     case "devices":
-      return <DevicesScreen device={route.device} tab={route.tab} />;
+      return <DevicesScreen device={route.device} tab={route.tab} at={route.at} />;
     case "settings":
       return <SettingsScreenNext page={route.page} health={health} returned={returned} />;
   }

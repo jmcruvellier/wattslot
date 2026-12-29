@@ -306,7 +306,7 @@ describe("« C'est lancé »", () => {
     expect(await screen.findByText("1 / 3")).toBeInTheDocument();
   });
 
-  it("annulé pour aujourd'hui : rien dans « À venir », se rétablit dans les demandes du jour", async () => {
+  it("annulé pour aujourd'hui : rien dans « À venir », se remet dans les demandes du jour", async () => {
     const sent: string[] = [];
     let cancelled = ["Lave-linge"];
     vi.stubGlobal(
@@ -336,12 +336,12 @@ describe("« C'est lancé »", () => {
     expect(document.querySelector(".nx-now > .nx-day-notice")).toBeNull();
     expect(document.querySelector(".nx-up")).not.toHaveTextContent("Lave-linge");
     window.location.hash = "#/planning";
-    fireEvent.click(await screen.findByRole("tab", { name: "Demandes · 1" }));
-    const restore = await screen.findByRole("button", { name: "Rétablir, Lave-linge" });
-    expect(screen.getByRole("region", { name: "Pas aujourd'hui" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("tab", { name: "Demandes 1" }));
+    const restore = await screen.findByRole("button", { name: "Remettre aujourd'hui, Lave-linge" });
+    expect(screen.getByRole("region", { name: "Reportées" })).toBeInTheDocument();
     await waitFor(() => expect(restore).toBeEnabled());
     fireEvent.click(restore);
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Pas aujourd'hui" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Reportées" })).toBeNull());
     expect(sent.length).toBeGreaterThan(0);
   });
 });

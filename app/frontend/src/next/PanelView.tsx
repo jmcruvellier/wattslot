@@ -49,7 +49,7 @@ export default function PanelView({ panel }: { panel: Panel }) {
     case "start":
       return <CyclePanel key={panel.request ?? `${panel.cycle}-${panel.day}`} {...panel} />;
     case "requests":
-      return <RequestsPanel key={panel.day} day={panel.day} />;
+      return <RequestsPanel key={panel.day} panel={panel} />;
     case "edit":
       return <EditPanel key={panel.request} request={panel.request} />;
     case "hour":

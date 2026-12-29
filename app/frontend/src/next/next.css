@@ -661,6 +661,11 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   color: var(--nx-on-primary);
 }
 
+.nx .nx-btn-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 .nx-btn[aria-pressed="true"]:not(.nx-btn-primary) {
   border-color: var(--nx-accent);
   color: var(--nx-accent);
@@ -785,8 +790,9 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   color: var(--bg);
 }
 
-.nx-top nav a > b {
-  display: grid;
+.nx-top nav a > b,
+.nx-count {
+  display: inline-grid;
   place-items: center;
   min-width: 1.35em;
   height: 1.35em;
@@ -1041,6 +1047,20 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 .nx .nx-tabs button[aria-selected="true"] {
   border-bottom-color: var(--nx-accent);
   color: var(--nx-accent);
+}
+
+/* La pastille reste à côté du nom, quitte à prendre un peu de place aux autres onglets. */
+.nx-tabs button:has(.nx-count) {
+  white-space: nowrap;
+}
+
+.nx .nx-tabs:has(.nx-count) {
+  grid-auto-columns: minmax(min-content, 1fr);
+}
+
+.nx .nx-count {
+  vertical-align: 0.1em;
+  font-weight: 700;
 }
 
 /* Choix secondaire : à la largeur de ses noms. */
@@ -8032,10 +8052,11 @@ html:has(.nx-ask[data-large]) {
 .nx-requests {
   display: grid;
   gap: var(--s4);
+  container: requests / inline-size;
 }
 
 .nx .nx-requests h3 {
-  margin: 0;
+  margin: 0 0 var(--s2);
   color: var(--text-dim);
   font-size: var(--sm);
   font-weight: 500;
@@ -8059,53 +8080,148 @@ html:has(.nx-ask[data-large]) {
   transform: rotate(-90deg);
 }
 
-.nx-requests li {
-  display: flex;
-  align-items: center;
+/* Autant de colonnes que le volet en contient ; un encart déplié prend toute la largeur, et le
+ * suivant remonte à côté de celui d'avant. */
+.nx .nx-asks {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  grid-auto-flow: dense;
   gap: var(--s2);
-  min-height: 56px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
 }
 
-.nx-requests li:last-child {
-  border-bottom: 0;
-}
-
-.nx .nx-requests-see {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--s3);
-  min-width: 0;
-  min-height: 56px;
-  text-align: left;
-}
-
-.nx-requests-see > span {
+.nx-asks > li {
   display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-content: start;
+  gap: var(--s3);
+  padding: var(--s3);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-alt) 62%, var(--bg));
+}
+
+.nx-asks > li:has(> [data-wide]) {
+  grid-column: 1 / -1;
+}
+
+.nx-asks > li > :not(svg, div:first-of-type) {
+  grid-column: 1 / -1;
+}
+
+.nx-asks > li > div:first-of-type {
+  display: grid;
+  gap: 1px;
   min-width: 0;
 }
 
-.nx-requests-see b {
+.nx-asks b {
   font-weight: 600;
 }
 
-.nx-requests [data-dim] b {
-  color: var(--text-dim);
-  font-weight: 500;
-}
-
-.nx .nx-requests small[data-tone="late"] {
+.nx-asks span[data-tone="late"] {
   color: var(--nx-alert);
 }
 
-.nx-requests li > .nx-btn {
-  flex: none;
+.nx-asks span[data-tone="ok"] {
+  color: var(--ok);
 }
 
-.nx-requests li > svg {
-  flex: none;
+.nx-asks span[data-tone="dim"] {
   color: var(--text-dim);
+}
+
+:is(.nx-asks, .nx-asks-ended) > li[data-focus] {
+  box-shadow: inset 0 0 0 2px var(--nx-accent);
+}
+
+.nx .nx-asks .nx-cycle-acts {
+  flex-wrap: wrap;
+  align-self: end;
+}
+
+.nx .nx-asks .nx-cycle-ask {
+  padding: var(--s3) 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: 0;
+  background: none;
+}
+
+.nx-asks .nx-cycle-fold {
+  display: grid;
+  gap: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.nx .nx-asks p {
+  margin: 0;
+}
+
+/* Seul de sa rangée, l'encart a la place de ses boutons à côté de son nom. */
+@container requests (min-width: 520px) {
+  .nx-asks > li:only-child {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+  }
+
+  .nx .nx-asks > li:only-child > .nx-cycle-acts {
+    grid-column: 3;
+    align-self: center;
+  }
+
+  .nx .nx-asks > li:only-child .nx-more ul {
+    right: 0;
+    left: auto;
+  }
+}
+
+.nx-asks-ended > li {
+  border-radius: 6px;
+}
+
+.nx .nx-asks-ended > li > button {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--s3);
+  color: var(--text-dim);
+  font-size: var(--sm);
+  text-align: left;
+}
+
+.nx-asks-ended button > b {
+  font-weight: 500;
+}
+
+.nx-asks-ended button[aria-expanded] > svg:last-child {
+  transform: rotate(90deg);
+}
+
+.nx-asks-ended button[aria-expanded="true"] > svg:last-child {
+  transform: rotate(-90deg);
+}
+
+.nx-asks-ended > li > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3) var(--s3) calc(20px + 2 * var(--s3));
+  font-size: var(--sm);
+}
+
+.nx .nx-asks-ended p {
+  margin: 0;
+}
+
+@media (max-width: 899px) {
+  .nx .nx-asks-ended > li > button {
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .nx-asks-ended > li > div {
+    padding-inline: calc(20px + var(--s3)) 0;
+  }
 }
 
 .nx .nx-up-rest {
@@ -8242,6 +8358,15 @@ html:has(.nx-ask[data-large]) {
   :is(.nx-cycle-acts, .nx-ask-actions) > .nx-btn {
     flex: 1 1 0;
     min-height: 48px;
+  }
+
+  .nx .nx-more > button {
+    width: 44px;
+  }
+
+  .nx .nx-more > button,
+  .nx .nx-more li button {
+    min-height: 44px;
   }
 
   .nx .nx-more ul {

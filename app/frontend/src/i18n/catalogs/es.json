@@ -2552,7 +2552,6 @@
     "cost_by_day": "Coste de cada día",
     "cost_by_month": "Coste de cada mes",
     "alert": {
-      "restore": "Restablecer",
       "count": "{count} aparato(s) por revisar"
     },
     "other_starts": "Cambiar la hora",
@@ -3255,7 +3254,7 @@
       "done_span": "Terminado, de {start} a {end}",
       "off": "Anulado para hoy",
       "unplaced": "aún sin colocar",
-      "cancelled": "Solicitud cancelada",
+      "cancelled": "Cancelada",
       "gone": "Esta solicitud ya no está en espera",
       "other_time": "Otro horario",
       "finished": "Ya ha terminado",
@@ -3270,12 +3269,19 @@
       "to_place": "por colocar",
       "last_cancelled": "cancelada",
       "last_unmeasured": "terminada, ningún ciclo medido",
-      "group_waiting": "En espera",
-      "group_running": "En curso",
       "group_ended": "Terminadas y canceladas",
-      "cancelled_at": "Solicitud cancelada a las {time}",
+      "cancelled_at": "Cancelada a las {time}",
       "limit_tomorrow": "Ya pasada hoy: el aparato funcionará mañana como pronto.",
-      "limit_over": "Esta hora ya ha pasado hoy."
+      "limit_over": "Esta hora ya ha pasado hoy.",
+      "group_off": "Aplazadas",
+      "group_open": "Solicitudes abiertas",
+      "open_count": "Solicitudes abiertas: {count}",
+      "postpone": "Aplazar a mañana",
+      "back_today": "Volver a poner hoy",
+      "replan": "Por replanificar a partir de mañana",
+      "energy": "{energy} previstos",
+      "before": "antes de las {hour}",
+      "asked_at": "Solicitud hecha el {date} a las {time}."
     }
   },
   "news": {

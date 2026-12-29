@@ -37,11 +37,11 @@ Tous les écrans emploient les mêmes mots : *prévu*, *départ confirmé* (vous
 
 ### Toucher un cycle pour agir
 
-Touchez un cycle sur la frise, ou sa raison sous **À venir** : son état, et ce que vous pouvez faire maintenant. **C'est lancé** et **Autre horaire** sont des boutons ; **…** contient le reste : **C'est terminé**, **Modifier la demande**, **Pas aujourd'hui**, **Annuler la demande**. Avec plusieurs demandes d'un même appareil, chaque action ne change que celle affichée.
+Touchez un cycle sur la frise, ou sa raison sous **À venir** : sa demande est mise en évidence dans **Demandes**, avec son état et ce que vous pouvez faire maintenant. **C'est lancé** et **Autre horaire** sont des boutons ; **…** contient le reste : **C'est terminé**, **Modifier la demande**, **Reporter à demain**, **Annuler la demande**. Ce qu'une action demande encore s'ouvre sur place. Avec plusieurs demandes d'un même appareil, chaque action ne change que celle affichée.
 
-- **Pas aujourd'hui** garde la demande et la retire du plan du jour ; **Rétablir** l'y remet.
+- **Reporter à demain** garde la demande et la retire du plan du jour : elle passe sous **Reportées** et sera replanifiée à partir de demain. **Remettre aujourd'hui** l'y remet. Pour un cycle sans demande, l'action s'appelle **Pas aujourd'hui**.
 - **Annuler la demande** y renonce définitivement, après une confirmation. Pendant que l'appareil tourne, **Retirer la demande** fait de même ; l'appareil continue.
-- **Demandes**, un onglet du bilan du jour dans **Journée** et dans **Bilan**, donne toutes les demandes du jour affiché : en attente, en cours, mises de côté avec **Pas aujourd'hui**, terminées ou annulées (repliées). Chaque ligne porte l'action la plus utile ; touchez-la pour les autres. Sur téléphone, un lien ouvre la liste. Au-delà de sept jours en arrière, l'onglet n'apparaît pas.
+- **Demandes**, un onglet du bilan du jour dans **Journée** et dans **Bilan**, donne toutes les demandes du jour affiché : les demandes ouvertes, chacune avec ses horaires, son énergie prévue et ses actions, puis les demandes reportées, terminées ou annulées. La pastille de l'onglet compte celles encore ouvertes, reportées comprises. Touchez une demande terminée pour voir son cycle mesuré, une demande annulée pour relire ce qui était demandé. Sur téléphone, un lien ouvre la liste. Au-delà de sept jours en arrière, l'onglet n'apparaît pas.
 - Une demande annulée, ou close sans cycle mesuré, reste sept jours dans **Dernières demandes**, dans les **Cycles** de l'appareil.
 
 ### Quand vous dites « C'est terminé »

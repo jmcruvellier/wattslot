@@ -8,7 +8,7 @@ import Help from "../common/Help";
 import { deleteRequest, postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { homeDay, hourOfDay, zoned } from "../i18n/homeTime";
+import { homeDay, hourOfDay, minuteOfDay, zoned } from "../i18n/homeTime";
 import { clock, duration, kwh, longDate, percent, power, time, wholeHour } from "../plan/format";
 import { capitalized } from "../plan/sky";
 import { useFocus } from "./assistant/context";
@@ -48,7 +48,7 @@ const OWN_SIDES: Record<Source, { label: string; color: string }[]> = {
   ],
 };
 
-export function DeviceFile({ device: key, tab, row, state }: { device: string; tab: DeviceTab | null; row: DayRow | undefined; state: string }) {
+export function DeviceFile({ device: key, tab, at, row, state }: { device: string; tab: DeviceTab | null; at?: { day: string; minute: number }; row: DayRow | undefined; state: string }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { devices } = useShell();
@@ -93,7 +93,7 @@ export function DeviceFile({ device: key, tab, row, state }: { device: string; t
     if (!data) return wait;
     if (shown === "today") return <OwnToday history={data} which={which} />;
     if (shown === "check") return <CheckTab history={data} end={row?.state === "running" ? row.end : null} due={row?.over?.due ?? null} onChanged={reload} />;
-    if (shown === "cycles") return <CyclesTab history={data} end={row?.state === "running" ? row.end : null} due={row?.over?.due ?? null} />;
+    if (shown === "cycles") return <CyclesTab key={at && `${at.day} ${at.minute}`} at={at} history={data} end={row?.state === "running" ? row.end : null} due={row?.over?.due ?? null} />;
     if (shown === "months") return <MonthsTab history={data} />;
     return <NotesTab history={data} language={language} onChanged={reload} />;
   };
@@ -699,12 +699,15 @@ function LastRequests({ history }: { history: DeviceHistory }) {
   );
 }
 
-function CyclesTab({ history, end, due }: { history: DeviceHistory; end: number | null; due: number | null }) {
+function CyclesTab({ history, end, due, at }: { at?: { day: string; minute: number }; history: DeviceHistory; end: number | null; due: number | null }) {
   const { language, t } = useI18n();
   // Un cycle est reconnu à son instant de départ : deux cycles du même jour restent distincts, et
   // le choix tient quand un nouveau cycle arrive en tête.
-  const [start, setStart] = useState<string | null>(null);
+  const [picked, setStart] = useState<string | null | undefined>(undefined); // rien de choisi : celui visé par l'adresse
   const { cycles, usual } = history;
+  const near = (item: CycleRecord) => (at && homeDay(new Date(item.start)) === at.day ? Math.abs(minuteOfDay(new Date(item.start)) - at.minute) : Infinity);
+  const aimed = [...cycles].sort((a, b) => near(a) - near(b))[0];
+  const start = picked === undefined ? (aimed && near(aimed) < 5 ? aimed.start : null) : picked;
   // Le tableau d'une journée à plusieurs cycles est plus haut que les trois valeurs d'un seul :
   // l'histogramme reste sous le doigt.
   const bars = useRef<HTMLHeadingElement>(null);

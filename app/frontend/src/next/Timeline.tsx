@@ -14,11 +14,13 @@ import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import Links from "./Links";
 import { dayLines, drawnEnds, hourReading, joints, labelSides, offPeak, rests, segLabel, speedOf, type DayRow, type Seg } from "./model";
-import { useHourPick, usePanel } from "./panel";
+import { cyclePanel, useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
 import { useSize, type Line } from "./plotMath";
+import { listed } from "./requests";
 import { useSeries, type Series } from "./series";
 import { SeriesKey } from "./SeriesKey";
+import { useShell } from "./shell";
 import { Plain } from "./ui";
 
 const pct = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`;
@@ -214,13 +216,15 @@ export default function Timeline({
 function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: string; width: number; char: number; now: number | null; cost: string | null; left: number[] }) {
   const { language, t } = useI18n();
   const { open, go } = usePanel();
+  const { today } = useShell();
   const file = () =>
     row.key ? go({ view: "devices", device: row.key, tab: null }) : open({ kind: "energy", which: "battery" });
   const act = (item: Seg) => {
     if (item.full) open({ kind: "charge", day });
-    // En marche : ce qui reste à dire de sa demande ; sans demande, rien, et sa fiche s'ouvre.
-    else if (row.type === "cycle" && item.cycle && !item.carried && (["planned", "confirmed", "missed"].includes(item.state) || (item.request && ["running", "waiting"].includes(item.state)))) {
-      open({ kind: "start", cycle: item.cycle, day, request: item.request });
+    // La demande d'un cycle se lit dans « Demandes », tant que le serveur la garde ; lancé sans
+    // demande, il n'y a rien à en dire de plus, et sa fiche s'ouvre.
+    else if (row.type === "cycle" && item.cycle && !item.carried && (["planned", "confirmed", "missed"].includes(item.state) || (item.request && listed(item.request, day, today)))) {
+      open(cyclePanel({ cycle: item.cycle, day, request: item.request }));
     } else if (row.type === "cycle") file();
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };

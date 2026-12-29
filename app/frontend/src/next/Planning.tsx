@@ -13,14 +13,14 @@ import plain from "./assets/house-plain.webp";
 import solar from "./assets/house-solar.webp";
 import { planAlerts } from "./alerts";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type DayReport } from "./data";
-import { useDayRequests, useRequestsTitle } from "./DayRequests";
+import { RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { ChargeForecast, DayNotices, optionsOf, SunText, useFullChargeOn, WeekCharge } from "./notices";
 import { unread, wholeNow, type Source } from "./installation";
 import { ageText, longText, ownPower, readingNote, useNow, watts, type LiveNow } from "./instant";
 import { cycleState, dayRows, elapsed, type DayRow, type RowState } from "./model";
-import { usePanel, type Which } from "./panel";
+import { usePanel, useRequestsTab, type Which } from "./panel";
 import { DaySummary, type SummaryTab } from "./Report";
 import { useShell } from "./shell";
 import Timeline from "./Timeline";
@@ -299,11 +299,12 @@ export function DayScreen({ date }: { date: string | null }) {
   // Gardé ici : un détail ouvert à droite prend la place du bilan, « Retour » rend le même onglet.
   const [tab, setTab] = useState<SummaryTab>("cost");
   const asked = useDayRequests(day, shown);
-  const requests = useRequestsTitle(asked);
+  const { within, focus } = useRequestsTab(day, (id) => asked.kept && asked.rows.some((row) => row.id === id), () => setTab("requests"));
   const empty = report.data !== undefined && report.data.hours.every((h) => h.consumption_kwh === null && h.production_kwh === null) && rows.length === 0;
   return (
     <Split
       name="day"
+      within={within}
       left={
         <div className="nx-day">
           <Head tab="day" day={day} />
@@ -318,11 +319,7 @@ export function DayScreen({ date }: { date: string | null }) {
           {report.data && !empty && <DayIntro day={day} report={report.data} view={shown} />}
           {report.data && !empty && <Timeline report={report.data} view={shown} rows={lines} now={now} />}
           {report.data && !empty && <PastCycles report={report.data} />}
-          {asked.rows.length > 0 && (
-            <Plain className="nx-phone-link" onClick={() => open({ kind: "requests", day })}>
-              {requests} <Glyph name="chevron-right" size={18} />
-            </Plain>
-          )}
+          <RequestsLink day={day} list={asked} />
           {report.data && !empty && (
             <Plain className="nx-phone-link" onClick={() => open({ kind: "summary", day })}>
               {t("next.day_summary")} <Glyph name="chevron-right" size={18} />
@@ -330,7 +327,7 @@ export function DayScreen({ date }: { date: string | null }) {
           )}
         </div>
       }
-      right={<DaySummary day={day} heading={t("next.day_summary")} chosen={tab} onChoose={setTab} />}
+      right={<DaySummary day={day} heading={t("next.day_summary")} chosen={tab} focus={focus} onChoose={setTab} />}
     />
   );
 }

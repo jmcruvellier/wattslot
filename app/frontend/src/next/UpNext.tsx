@@ -18,7 +18,7 @@ import { useDayRequests, type DayRequest } from "./DayRequests";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import type { DayRow } from "./model";
-import { usePanel } from "./panel";
+import { cyclePanel, usePanel } from "./panel";
 import { useShell } from "./shell";
 import { Btn, Plain } from "./ui";
 import { applianceOf, followed, isLate, NO_CHOICE, optionWhen, priority, upcoming, type Upcoming, type When } from "./upcoming";
@@ -340,7 +340,7 @@ function LaunchEvent({
   const askedReady = useSettled(asking ? key : "");
   const time = moment(item.at, item.when, t, language);
   const other = (
-    <Btn onClick={() => open({ kind: "start", cycle: device, day: item.day, request: item.request, times: true })}>{t("next.asked.other_time")}</Btn>
+    <Btn onClick={() => open(cyclePanel({ cycle: device, day: item.day, request: item.request, times: true }))}>{t("next.asked.other_time")}</Btn>
   );
   const explained = item.day === view.day ? view.explanations.find((one) => one.device === device)?.explanation : undefined;
   const reason = explained ? shortReason(explained, t) : null;
@@ -351,7 +351,7 @@ function LaunchEvent({
         <h2>{device}</h2>
         <p className="nx-launch-time">{t(late ? "next.launch_late" : item.when === "today" ? "next.launch_at" : "next.upcoming.launch_when", { time })}</p>
         <Before action={action} rows={rows} device={device} />
-        <Plain className="nx-launch-why" onClick={() => open({ kind: "start", cycle: device, day: item.day, request: item.request })}>
+        <Plain className="nx-launch-why" onClick={() => open(cyclePanel({ cycle: device, day: item.day, request: item.request, times: true }))}>
           {reason ? capitalized(reason) : t("next.why")} <Glyph name="down" size={15} />
         </Plain>
       </div>

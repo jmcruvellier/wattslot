@@ -19,11 +19,11 @@ import { chargeBehind, complete, dayCostState, shownSaving, type CostState } fro
 import { GapKeys } from "./coverage";
 import HistoryWait from "./HistoryWait";
 import { EnergyList } from "./EnergyList";
-import { DayRequests, useDayRequests, useRequestsTitle } from "./DayRequests";
+import { DayRequests, RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
 import { COLORS, coverageOf, dayTotals, floors, floorShares, namePlaces, NAME_LINES, gapsOf, shareText, STACK, sum, trend, type Coverage } from "./model";
-import { useHourPick, usePanel } from "./panel";
+import { useHourPick, usePanel, useRequestsTab, type RequestsFocus } from "./panel";
 import { WeatherStrip } from "./Planning";
 import Plot from "./Plot";
 import { useSize } from "./plotMath";
@@ -873,14 +873,13 @@ function useBasis(day: string, report: DayReport | undefined): { basis: Basis; c
 
 /** Bilan d'un jour, à droite de Journée (et plein écran sur téléphone). ``onChoose`` : l'écran
  * garde l'onglet choisi, et montre celui des demandes ; le téléphone les ouvre à part. */
-export function DaySummary({ day, heading, chosen, onChoose }: { day: string; heading: string; chosen?: SummaryTab; onChoose?: (tab: SummaryTab) => void }) {
+export function DaySummary({ day, heading, chosen, focus = null, onChoose }: { day: string; heading: string; chosen?: SummaryTab; focus?: RequestsFocus | null; onChoose?: (tab: SummaryTab) => void }) {
   const { t } = useI18n();
   const minute = useNowMinute();
   const [own, setOwn] = useState<SummaryTab>("cost");
   const { report, view } = useDay(day);
   const plan = view.data?.day === day ? view.data : undefined;
   const list = useDayRequests(day, plan);
-  const requests = useRequestsTitle(list);
   const asks = onChoose !== undefined && list.kept;
   const wanted = chosen ?? own;
   const tab = wanted === "requests" && !asks ? "cost" : wanted;
@@ -901,12 +900,12 @@ export function DaySummary({ day, heading, chosen, onChoose }: { day: string; he
           { key: "consumption", label: t("next.consumption") },
           { key: "devices", label: t("next.nav.devices") },
           { key: "forecast", label: t("next.tab.forecast") },
-          ...(asks ? [{ key: "requests" as const, label: requests }] : []),
+          ...(asks ? [{ key: "requests" as const, label: t("next.tab.requests"), count: { value: list.open, title: t("next.asked.open_count", { count: list.open }) } }] : []),
         ]}
       />
       {tab === "requests" ? (
         <div className="nx-tab-body">
-          <DayRequests day={day} plan={plan} list={list} />
+          <DayRequests day={day} plan={plan} list={list} focus={focus} />
         </div>
       ) : report.data && counted ? (
         <div className="nx-tab-body">
@@ -952,7 +951,7 @@ function PhoneMore({ onOpen }: { onOpen: () => void }) {
 
 function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string | null }) {
   const { language, t } = useI18n();
-  const { go, open: ask } = usePanel();
+  const { go } = usePanel();
   const { today } = useShell();
   const minute = useNowMinute();
   const day = start ?? today;
@@ -961,9 +960,9 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
   const { report, view } = useDay(day);
   const shown = view.data?.day === day ? view.data : undefined;
   const list = useDayRequests(day, shown);
-  const requests = useRequestsTitle(list);
   // Téléphone : six onglets n'y tiennent pas, les demandes s'ouvrent par leur lien.
   const asks = list.kept && !phone;
+  const { within, focus } = useRequestsTab(day, (id) => asks && list.rows.some((row) => row.id === id), () => setTab("requests"));
   const tab = wanted === "requests" && !asks ? "consumption" : wanted;
   const { basis, choose, counted } = useBasis(day, report.data);
   const footnote = useDayFootnote(counted, minute / 60);
@@ -973,6 +972,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
   return (
     <Split
       name="report"
+      within={within}
       detail={phone}
       onBack={() => setPhone(false)}
       left={
@@ -987,11 +987,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
             <Message title={t(report.loading ? "next.loading" : "next.unavailable")} />
           )}
           <PhoneMore onOpen={() => setPhone(true)} />
-          {list.rows.length > 0 && (
-            <Plain className="nx-phone-link" onClick={() => ask({ kind: "requests", day })}>
-              {requests} <Glyph name="chevron-right" size={18} />
-            </Plain>
-          )}
+          <RequestsLink day={day} list={list} />
         </div>
       }
       right={
@@ -1010,12 +1006,12 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
               { key: "cost", label: t("next.tab.cost") },
               { key: "devices", label: t("next.nav.devices") },
               { key: "forecast", label: t("next.tab.forecast") },
-              ...(asks ? [{ key: "requests" as const, label: requests }] : []),
+              ...(asks ? [{ key: "requests" as const, label: t("next.tab.requests"), count: { value: list.open, title: t("next.asked.open_count", { count: list.open }) } }] : []),
             ]}
           />
           {tab === "requests" && (
             <div className="nx-tab-body">
-              <DayRequests day={day} plan={shown} list={list} />
+              <DayRequests day={day} plan={shown} list={list} focus={focus} />
             </div>
           )}
           {tab !== "requests" && report.data && counted && (

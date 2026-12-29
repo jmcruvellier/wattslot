@@ -27,6 +27,15 @@ export function Plain({ className, ...props }: ButtonHTMLAttributes<HTMLButtonEl
   return <button type="button" {...props} className={className ? `nx-b ${className}` : "nx-b"} />;
 }
 
+/** Pastille d'un nombre, comme celle de Réglages ; rien à zéro. */
+export function Count({ value, title }: { value: number; title: string }) {
+  return value > 0 ? (
+    <b className="nx-count" title={title}>
+      {value}
+    </b>
+  ) : null;
+}
+
 export function Tabs<K extends string>({
   label,
   tabs,
@@ -35,7 +44,8 @@ export function Tabs<K extends string>({
   compact = false,
 }: {
   label: string;
-  tabs: { key: K; label: string; mark?: string | null }[]; // `mark` : quelque chose à y regarder
+  // `mark` : quelque chose à y regarder ; `count` : la pastille, et ce qu'elle compte.
+  tabs: { key: K; label: string; mark?: string | null; count?: { value: number; title: string } }[];
   value: K;
   onChange: (key: K) => void;
   compact?: boolean; // choix secondaire, à la largeur de ses noms
@@ -63,6 +73,7 @@ export function Tabs<K extends string>({
           onClick={() => onChange(tab.key)}
         >
           {tab.label}
+          {tab.count && <> <Count {...tab.count} /></>}
           {tab.mark && (
             <i className="nx-tab-mark" title={tab.mark}>
               <span className="nx-sr">{tab.mark}</span>
@@ -238,22 +249,24 @@ export function Split({
   detail = false,
   onBack,
   name,
+  within = false,
 }: {
   left: ReactNode;
   right: ReactNode;
   detail?: boolean;
   onBack?: () => void;
   name: string;
+  within?: boolean; // le panneau ouvert se lit dans ``right``
 }) {
   const { t } = useI18n();
   const { panel, open } = useContext(PanelContext);
-  const shown = panel !== null;
+  const shown = panel !== null && !within;
   return (
     <div className="nx-split" data-detail={detail || shown} data-view={name}>
       <section className="nx-pane nx-left">{left}</section>
       <section className="nx-pane nx-right" aria-label={t("next.detail")}>
         {(shown || detail) && (
-          <Plain className={shown ? "nx-back" : "nx-back nx-back-phone"} onClick={() => (shown ? open((panel.kind === "start" && panel.back) || null) : onBack?.())}>
+          <Plain className={shown ? "nx-back" : "nx-back nx-back-phone"} onClick={() => (shown ? open(null) : onBack?.())}>
             <Glyph name="chevron-left" size={18} /> {t("next.back")}
           </Plain>
         )}

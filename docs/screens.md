@@ -37,11 +37,11 @@ Every screen uses the same words: *planned*, *start confirmed* (you said so), *r
 
 ### Tap a cycle to act on it
 
-Tap a cycle on the timeline, or its reason under **Up next**: its state, and what you can do now. **It's started** and **Another time** are buttons; **…** holds the rest: **It's finished**, **Edit the request**, **Not today**, **Cancel the request**. With several requests for one appliance, each action changes only the one shown.
+Tap a cycle on the timeline, or its reason under **Up next**: its request is highlighted in **Requests**, with its state and what you can do now. **It's started** and **Another time** are buttons; **…** holds the rest: **It's finished**, **Edit the request**, **Postpone to tomorrow**, **Cancel the request**. What an action still needs to ask opens in place. With several requests for one appliance, each action changes only the one shown.
 
-- **Not today** keeps the request and takes it out of today's plan; **Restore** puts it back.
+- **Postpone to tomorrow** keeps the request and takes it out of today's plan: it moves under **Postponed** and will be planned again from tomorrow. **Put back today** returns it to today's plan. For a cycle without a request, the action is called **Not today**.
 - **Cancel the request** gives it up for good, after a confirmation. While the appliance runs, **Remove the request** does the same; the appliance keeps running.
-- **Requests**, a tab of the report of the day in **Day** and in **Report**, lists every request of the day shown: pending, in progress, set aside with **Not today**, finished or cancelled (folded). Each line has the most useful action; tap it for the others. On a phone, a link opens the list. Beyond seven days back, the tab is not shown.
+- **Requests**, a tab of the report of the day in **Day** and in **Report**, lists every request of the day shown: the open ones, each with its times, planned energy and actions, then those postponed, finished or cancelled. The badge on the tab counts the ones still open, postponed included. Tap a finished request to see its measured cycle, a cancelled one to read again what was asked. On a phone, a link opens the list. Beyond seven days back, the tab is not shown.
 - A cancelled request, or one closed without a measured cycle, stays seven days in **Recent requests**, in the **Cycles** of the appliance.
 
 ### When you say it's finished

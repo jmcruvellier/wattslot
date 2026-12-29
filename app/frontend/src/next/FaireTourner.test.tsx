@@ -13,6 +13,7 @@ import { forgetReads } from "./data";
 import NextApp from "./NextApp";
 import { askedOn } from "./cycleStep";
 import { closedAlone, type UserRequest } from "./requests";
+import { dayReport } from "./testData";
 
 const DAY = "2026-10-17";
 const request = (id: number, extra: Partial<UserRequest> = {}): UserRequest => ({
@@ -65,7 +66,8 @@ function twice(statuses = [status("Lave-linge", 14), status("Lave-linge #2", 18)
   };
 }
 
-function server(view: DayView, requests: UserRequest[]) {
+/** ``report`` : le bilan du jour est lu, et la frise de Journée se dessine. */
+function server(view: DayView, requests: UserRequest[], report = false) {
   const sent: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -79,6 +81,7 @@ function server(view: DayView, requests: UserRequest[]) {
         if (url === "api/requests") return Response.json(request(9, body), { status: 201 });
         return Response.json({ errors: [], ...body });
       }
+      if (url.startsWith("api/history/day/")) return report ? Response.json(dayReport({ day: DAY })) : new Response("{}", { status: 404 });
       if (url.startsWith("api/views/today")) return Response.json(view);
       if (url.startsWith("api/views/week")) return Response.json(WEEK);
       if (url.startsWith("api/requests/devices"))
@@ -110,7 +113,7 @@ const openSecond = async () => {
   await waitFor(() => expect(document.querySelectorAll(".nx-rows .nx-seg").length).toBeGreaterThan(1));
   const row = [...document.querySelectorAll<HTMLElement>(".nx-rows .nx-seg")].filter((item) => item.closest("li")?.textContent?.includes("Lave-linge"));
   fireEvent.click(row[row.length - 1]);
-  await waitFor(() => expect(document.querySelector(".nx-cycle-head")).not.toBeNull());
+  await waitFor(() => expect(document.querySelector(".nx-asks > li[data-focus]")).toHaveTextContent("Lave-linge #2"));
 };
 
 /** Onglet « Demandes » du bilan de la journée. */
@@ -118,6 +121,7 @@ const openTab = async () => {
   window.location.hash = "#/planning";
   fireEvent.click(await screen.findByRole("tab", { name: /^Demandes/ }));
 };
+const card = (name: string) => [...document.querySelectorAll<HTMLElement>(".nx-asks > li")].find((item) => item.querySelector("b")?.textContent === name)!;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-17T10:05:00Z") });
@@ -182,7 +186,7 @@ describe("« Faire tourner »", () => {
     server(twice([]), [request(4, { latest: DAY, flexible: false, finish_hour: 12, planned_day: DAY })]);
     show();
     await openTab();
-    await press("Modifier, Lave-linge");
+    await press("Modifier la demande, Lave-linge");
     expect(await screen.findByRole("alert")).toHaveTextContent("déjà passée");
     expect(await button("Enregistrer")).toBeDisabled();
     await press("Retirer");
@@ -221,10 +225,10 @@ describe("« Faire tourner »", () => {
 
 describe("un cycle, parmi deux demandes du même appareil", () => {
   it.each<[string, string[], string]>([
-    ["C'est lancé", ["C'est lancé"], 'POST api/planning/launched {"device":"Lave-linge #2","request":"app-2"}'],
-    ["Pas aujourd'hui", ["Autres actions", "Pas aujourd'hui"], 'POST api/planning/cancelled {"device":"Lave-linge #2","request":"app-2"}'],
-    ["Annuler la demande", ["Autres actions", "Annuler la demande", "Annuler la demande"], "DELETE api/requests/2"],
-    ["C'est terminé", ["Autres actions", "C'est terminé"], "/2/"],
+    ["C'est lancé", ["C'est lancé, Lave-linge #2"], 'POST api/planning/launched {"device":"Lave-linge #2","request":"app-2"}'],
+    ["Reporter à demain", ["Autres actions, Lave-linge #2", "Reporter à demain"], 'POST api/planning/cancelled {"device":"Lave-linge #2","request":"app-2"}'],
+    ["Annuler la demande", ["Autres actions, Lave-linge #2", "Annuler la demande", "Annuler la demande"], "DELETE api/requests/2"],
+    ["C'est terminé", ["Autres actions, Lave-linge #2", "C'est terminé"], "/2/"],
   ])("%s", async (_, names, expected) => {
     const sent = server(twice(), PLACED);
     show();
@@ -239,7 +243,7 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     const sent = server(twice(), PLACED);
     show();
     await openSecond();
-    await press("Autres actions");
+    await press("Autres actions, Lave-linge #2");
     await press("Annuler la demande");
     expect(screen.getByText("Annuler définitivement cette demande ?")).toBeInTheDocument();
     await press("Garder");
@@ -253,21 +257,23 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     show();
     await waitFor(() => expect(document.querySelector('.nx-rows .nx-seg[data-state="running"]')).not.toBeNull());
     fireEvent.click([...document.querySelectorAll<HTMLElement>('.nx-rows .nx-seg[data-state="running"]')].pop()!);
-    await press("Autres actions");
+    await press("Autres actions, Lave-linge #2");
     await press("Retirer la demande");
     expect(screen.getByText(/continue de tourner : WattSlot ne l'arrête pas/)).toBeInTheDocument();
     await press("Retirer");
     await waitFor(() => expect(sent).toEqual(["DELETE api/requests/2"]));
   });
 
-  it("annulées aujourd'hui : rétablir l'une ne touche pas l'autre", async () => {
+  it("annulées aujourd'hui : remettre l'une aujourd'hui ne touche pas l'autre", async () => {
     const view = twice();
     const names = [{ device: "Lave-linge", request: "app-1" }, { device: "Lave-linge #2", request: "app-2" }];
     view.timeline = { ...view.timeline, rows: view.timeline.rows.filter((row) => row.device !== "Lave-linge"), statuses: [], cancelled: names.map((item) => item.device), cancellations: names };
     const sent = server(view, PLACED.map((item) => ({ ...item, cycle: null, planned_day: null, start_min: null })));
     show();
     await openTab();
-    await press("Rétablir, Lave-linge #2");
+    expect(await screen.findByRole("region", { name: "Reportées" })).toHaveTextContent("À replanifier à partir de demain");
+    expect(screen.queryByText(/Demandé/)).toBeNull();
+    await press("Remettre aujourd'hui, Lave-linge #2");
     await waitFor(() => expect(sent).toEqual(["DELETE api/planning/cancelled/Lave-linge #2?uid=app-2"]));
   });
 
@@ -278,12 +284,11 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     server(view, [request(1, { cycle: "Lave-linge", planned_day: DAY, launched_on: DAY }), request(4)]);
     show();
     await openTab();
-    await press(/^Lave-linge\s*Pas encore placé$/);
-    expect(await button("Modifier la demande")).toBeInTheDocument();
-    expect(document.querySelector(".nx-cycle-head")).toHaveTextContent("Pas encore placé");
+    expect(await button("Modifier la demande, Lave-linge")).toBeInTheDocument();
+    expect(card("Lave-linge")).toHaveTextContent("Pas encore placé");
   });
 
-  it("l'onglet range les demandes par état, et « Retour » y ramène", async () => {
+  it("l'onglet : les ouvertes en encarts, les closes en lignes ; la pastille compte les ouvertes", async () => {
     const view = twice([status("Lave-linge", 8, { status: "on_time", actual_start_min: 480 }), status("Lave-linge #2", 18)], [{ start_hour: 8, end_hour: 9.5, energy_kwh: 0.9, action: null, mode: null }]);
     server(view, [
       { ...PLACED[0], status: "done", closed_at: "2026-10-17T07:35:00Z" },
@@ -294,31 +299,49 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     ]);
     show();
     await openTab();
-    // L'historique est replié, avec son nombre.
-    const old = await button(/^Terminées et annulées · 2/);
-    expect(old).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Demande annulée à 10h54")).toBeNull();
-    fireEvent.click(old);
-    const read = () => [...document.querySelectorAll(".nx-requests section")].map((part) => [part.querySelector("h3")!.textContent, ...[...part.querySelectorAll(".nx-requests-see small")].map((item) => item.textContent)]);
-    await waitFor(() =>
-      expect(read()).toEqual([
-        ["En attente", "Prévu de 18h à 19h30", "Pas encore placé"],
-        ["Terminées et annulées · 2 ", "Terminé, de 8h à 9h30", "Demande annulée à 10h54"],
-      ]),
-    );
-    expect(screen.getByRole("tab", { name: "Demandes · 2" })).toBeInTheDocument();
-    await press(/^Lave-linge\s*Pas encore placé$/);
-    expect(await button("Modifier la demande")).toBeInTheDocument();
-    await press("Retour");
-    expect(await screen.findByRole("tab", { name: "Demandes · 2" })).toHaveAttribute("aria-selected", "true");
+    const read = (part: string) => [...document.querySelectorAll(part)].map((item) => item.textContent);
+    await waitFor(() => expect(read(".nx-asks > li > div:first-of-type > span")).toEqual(["Prévu de 18h à 19h30", "Pas encore placé"]));
+    expect(read(".nx-asks-ended button > span")).toEqual(["Terminé, de 8h à 9h30", "Annulée à 10h54"]);
+    expect(await screen.findByRole("tab", { name: "Demandes 2" })).toContainHTML("nx-count");
+    // Annulée : ce qui était demandé, sans passer pour un cycle ; terminée : son cycle mesuré.
+    await press(/^Lave-linge.*Annulée/);
+    expect(screen.getByText(/^Dès que possible\. Demande faite le/)).toBeInTheDocument();
+    await press(/^Lave-linge.*Terminé, de/);
+    expect(window.location.hash).toBe("#/home/device/washer/cycles/2026-10-17/480");
   });
 
-  it("un cycle demandé en marche a son groupe, et compte encore ; « C'est terminé » vise sa demande", async () => {
+  it("un geste s'ouvre dans l'encart, qui prend toute la largeur ; le volet reste", async () => {
+    const sent = server(twice(), PLACED);
+    show();
+    await openTab();
+    await press("Autres actions, Lave-linge #2");
+    await press("Modifier la demande");
+    expect(card("Lave-linge #2").querySelector("[data-wide]")).not.toBeNull();
+    expect(card("Lave-linge #1").querySelector("[data-wide]")).toBeNull();
+    expect(screen.getByRole("tab", { name: "Demandes 2" })).toHaveAttribute("aria-selected", "true");
+    await press("Fermer");
+    expect(document.querySelector(".nx-asks [data-wide]")).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it("un bloc de la frise montre sa demande dans l'onglet, sans niveau de plus", async () => {
+    server(twice(), PLACED, true);
+    window.location.hash = "#/planning";
+    show();
+    await openSecond();
+    expect(screen.getByRole("tab", { name: "Demandes 2" })).toHaveAttribute("aria-selected", "true");
+    expect(card("Lave-linge #1")).not.toHaveAttribute("data-focus");
+    expect(screen.queryByRole("button", { name: "Retour" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Coût" }));
+    expect(screen.getByRole("tab", { name: "Coût" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("un cycle demandé en marche passe devant, et compte encore ; « C'est terminé » vise sa demande", async () => {
     const sent = server(twice([status("Lave-linge", 11.5, { actual_start_min: 690, running: true }), status("Lave-linge #2", 18)]), [{ ...PLACED[0], launched_on: DAY }, PLACED[1]]);
     show();
     await openTab();
-    expect(await screen.findByRole("tab", { name: "Demandes · 2" })).toBeInTheDocument();
-    expect(await screen.findByRole("region", { name: "En cours" })).toHaveTextContent("Lave-linge #1En marche");
+    expect(await screen.findByRole("tab", { name: "Demandes 2" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Demandes ouvertes" })).toHaveTextContent(/^Lave-linge #1En marche/);
     await press("C'est terminé, Lave-linge #1");
     await waitFor(() => expect(sent.length).toBeGreaterThan(0));
     expect(sent[0]).toContain("api/requests/1/");
@@ -338,7 +361,7 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     server(twice(), PLACED);
     window.location.hash = "#/report/day";
     show();
-    fireEvent.click(await screen.findByRole("tab", { name: "Demandes · 2" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Demandes 2" }));
     expect(await button("C'est lancé, Lave-linge #2")).toBeInTheDocument();
   });
 });
