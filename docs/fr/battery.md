@@ -109,7 +109,7 @@ Le **Planning des équipements** a alors une ligne par phase (« Batterie phase 
 ## Ce que vous voyez
 
 - **Planning › Maintenant** : la charge maintenant et ce que fait la batterie. Touchez-la pour son point le plus haut et son niveau à minuit et, avec plusieurs batteries, chacune avec sa propre charge ; la charge de la maison est leur moyenne, pondérée par la capacité. Le pourcentage est le dernier relevé ; les puissances sont des moyennes sur le dernier quart d'heure.
-- **Planning › Journée** et **Bilan** : la charge mesurée (trait plein) et la charge prévue (pointillé), avec l'énergie chargée et déchargée sur la ligne de la batterie.
+- **Planning › Journée** et **Bilan** : la charge mesurée (trait plein) et la charge prévue (pointillé), avec l'énergie chargée et déchargée sur la ligne de la batterie. Un trait fin entre les blocs : la batterie est au repos ; les heures sans relevé restent vides.
 - **Batterie pleine avant midi** ([notification](notifications.md)) : le surplus suivant partirait sur le réseau, bon moment pour lancer un appareil.
 
 ## Bon à savoir

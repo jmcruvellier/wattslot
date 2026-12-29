@@ -109,7 +109,7 @@ The **appliance schedule** then has one line per phase ("Battery phase 2", "Batt
 ## What you see
 
 - **Schedule › Now**: the charge now and what the battery is doing. Tap it for its highest point and its level at midnight and, with several batteries, each one with its own charge; the charge of the home is their mean, weighted by capacity. The percentage is the last reading; the powers are averaged over the last quarter of an hour.
-- **Schedule › Day** and **Report**: the measured charge (solid) and the planned one (dashed), with the energy charged and discharged on the battery line.
+- **Schedule › Day** and **Report**: the measured charge (solid) and the planned one (dashed), with the energy charged and discharged on the battery line. A thin line between the blocks means the battery is idle; hours without a reading stay empty.
 - **Battery full before noon** ([notification](notifications.md)): the next surplus would go to the grid, a good time to start an appliance.
 
 ## Good to know

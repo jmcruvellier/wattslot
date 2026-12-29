@@ -13,7 +13,7 @@ import { weatherAt, type DayReport, type DayWeather } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import Links from "./Links";
-import { dayLines, hourReading, labelSides, offPeak, segLabel, speedOf, type DayRow, type Seg } from "./model";
+import { dayLines, drawnEnds, hourReading, joints, labelSides, offPeak, rests, segLabel, speedOf, type DayRow, type Seg } from "./model";
 import { useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
 import { useSize, type Line } from "./plotMath";
@@ -224,12 +224,17 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };
   const sides = labelSides(row.segs, width, t, char, now, left);
+  const joined = joints(row.segs);
+  const ends = drawnEnds(row.segs);
   // Un bloc trop court pour son énergie la donne au survol, au clavier et au toucher.
   const [read, setRead] = useState<number | null>(null);
   const behind = row.behind ?? [];
+  const idle = rests(row);
+  const pause = read === null ? undefined : idle[read - row.segs.length - behind.length];
   const shown = read === null ? undefined : (row.segs[read] ?? behind[read - row.segs.length]);
-  const times = (item: Seg) => `${item.since != null ? `${clock(item.since * 60, language)} (${t("next.eve")})` : clock(item.start * 60, language)} – ${clock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`;
-  const middle = shown ? (Math.max(0, shown.start) + Math.min(24, shown.end)) / 2 : 0;
+  const times = (item: Pick<Seg, "start" | "end" | "since">) => `${item.since != null ? `${clock(item.since * 60, language)} (${t("next.eve")})` : clock(item.start * 60, language)} – ${clock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`;
+  const said = shown ?? pause;
+  const middle = said ? (Math.max(0, said.start) + Math.min(24, said.end)) / 2 : 0;
   const name = (
     <Plain className="nx-row-name" onClick={file}>
       {!row.sub && <DeviceGlyph kind={row.kind} size={24} />}
@@ -252,6 +257,23 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
         name
       )}
       <div className="nx-track">
+        {idle.map((item, index) => {
+          const place = row.segs.length + behind.length + index;
+          return (
+            <Plain
+              key={`rest-${item.start}-${item.planned}`}
+              className="nx-rest"
+              data-planned={item.planned || undefined}
+              style={{ left: pct(item.start), width: `${((item.end - item.start) / 24) * 100}%` }}
+              aria-label={`${row.name}, ${t("next.line.idle")}, ${times(item)}`}
+              onPointerEnter={() => setRead(place)}
+              onPointerLeave={(event) => event.pointerType === "mouse" && setRead(null)}
+              onFocus={() => setRead(place)}
+              onBlur={() => setRead(null)}
+              onClick={() => setRead(place)}
+            />
+          );
+        })}
         {behind.map((item, index) => (
           <Plain
             key={`behind-${item.start}-${item.state}`}
@@ -269,7 +291,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
         {row.segs.map((item, index) => {
           const label = segLabel(item, t);
           const from = Math.max(0, item.start);
-          const to = Math.min(24, item.end);
+          const to = Math.min(24, ends[index]);
           const title = [row.name, item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), item.mode, !(item.full && item.text) && label, times(item)].filter(Boolean).join(", ");
           return (
             <Plain
@@ -278,6 +300,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
               data-state={item.state}
               data-sign={item.sign}
               data-speed={speedOf(item)}
+              data-join={joined[index]}
               data-over={item.end > 24.01 ? "end" : item.carried ? "start" : undefined}
               style={{ left: pct(from), width: `${((to - from) / 24) * 100}%` }}
               aria-label={title}
@@ -299,14 +322,15 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
             </Plain>
           );
         })}
-        {shown && (
+        {said && (
           <div className="nx-reading nx-seg-reading" role="status" style={middle > 12 ? { right: `${100 - (middle / 24) * 100}%` } : { left: pct(middle) }}>
-            <strong>{times(shown)}</strong>
-            <span>
+            <strong>{times(said)}</strong>
+            {!shown && <span>{t("next.line.idle")}</span>}
+            {shown && <span>
               {shown.full ? `${t("next.charge.row")}, ${t(shown.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed")}` : t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)}
               {shown.mode ? ` · ${shown.mode}` : ""}{" "}
               {!shown.text && !(shown.full && shown.sign === 0) && <b>{segLabel(shown, t)}</b>}
-            </span>
+            </span>}
           </div>
         )}
       </div>

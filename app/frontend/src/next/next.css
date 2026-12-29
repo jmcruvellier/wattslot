@@ -2472,6 +2472,39 @@ html[data-design="next"] .nx select.nx-period-select {
   border-radius: 0 4px 4px 0;
 }
 
+/* Batterie au repos : un trait entre les blocs, pointillé s'il est prévu. */
+.nx .nx-rest {
+  position: absolute;
+  inset-block: 1px;
+  display: block;
+}
+
+.nx-rest::before {
+  position: absolute;
+  inset: calc(50% - 1px) 0 auto;
+  border-top: 2px solid color-mix(in srgb, var(--tone) 60%, var(--bg));
+  content: "";
+}
+
+.nx-rest[data-planned]::before {
+  border-top-style: dashed;
+}
+
+.nx-rest:hover::before {
+  border-top-color: var(--tone);
+}
+
+/* Blocs qui se touchent : coins droits à la jointure, arrondis aux seules extrémités. */
+:is(.nx-seg, .nx-card-day i, .nx-seg > i):is([data-join="start"], [data-join="both"], [data-join="start"] > i, [data-join="both"] > i) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+:is(.nx-seg, .nx-card-day i):is([data-join="end"], [data-join="both"]) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 .nx-seg:hover {
   box-shadow: 0 0 0 1.5px var(--tone);
 }

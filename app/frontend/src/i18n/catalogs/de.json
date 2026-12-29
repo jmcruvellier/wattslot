@@ -2532,6 +2532,7 @@
       "grid_export": "Ins Netz eingespeist",
       "charge": "Geladen",
       "discharge": "Entladen",
+      "idle": "In Ruhe",
       "soc": "Batterie am Tagesende",
       "soc_max": "Batterie am höchsten"
     },

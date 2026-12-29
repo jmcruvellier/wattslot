@@ -35,6 +35,13 @@ export interface Seg {
 
 export type RowState = "running" | "waiting" | "confirmed" | "planned" | "late" | "done" | "missed" | "none";
 
+/** Heures où l'état d'une batterie est connu : mesurées, ou prévues par le plan. */
+export interface Known {
+  start: number;
+  end: number;
+  planned: boolean;
+}
+
 export interface DayRow {
   id: string;
   name: string;
@@ -43,6 +50,7 @@ export interface DayRow {
   kind: string | null;
   type: TimelineRow["kind"];
   sub: boolean; // une batterie parmi plusieurs
+  known?: Known[]; // batterie : heures où son état est connu, d'où ses repos
   behind?: Seg[]; // charge complète, derrière des blocs prévus aux mêmes heures
   full?: string[]; // charge complète du jour, à dire à côté du nom
   segs: Seg[];
@@ -221,6 +229,66 @@ function apart(segs: Seg[]): Seg[] {
   });
 }
 
+const JOIN = 0.05; // trois minutes : à l'échelle d'un jour, deux blocs se touchent
+
+/** Côtés où un bloc en touche un autre, ou le recouvre : ses coins y sont droits, seules les
+ * extrémités d'une suite de blocs sont arrondies. */
+export function joints(segs: Pick<Seg, "start" | "end">[]): ("start" | "end" | "both" | undefined)[] {
+  return segs.map((item) => {
+    const before = segs.some((other) => other.start < item.start && other.end >= item.start - JOIN);
+    const after = segs.some((other) => other.end > item.end && other.start <= item.end + JOIN);
+    return before && after ? "both" : before ? "start" : after ? "end" : undefined;
+  });
+}
+
+/** Fin dessinée de chaque bloc : jusqu'au bloc suivant s'ils se touchent, sans fente d'une minute
+ * entre deux relevés. Les heures écrites restent celles du bloc. */
+export function drawnEnds(segs: Pick<Seg, "start" | "end">[]): number[] {
+  return segs.map((item) => {
+    const next = segs.map((other) => other.start).filter((start) => start > item.end && start <= item.end + JOIN);
+    return next.length ? Math.min(...next) : item.end;
+  });
+}
+
+/** Heures dont le niveau est relevé (l'heure ouverte, jusqu'à son dernier relevé), puis celles du
+ * plan. Une heure sans relevé n'est ni l'un ni l'autre : elle ne se dira jamais « au repos ». */
+function knownHours(report: DayReport | undefined, now: number | null, curve?: BatteryCurve): Known[] {
+  const found: Known[] = [];
+  const add = (start: number, end: number, planned: boolean) => {
+    const last = found[found.length - 1];
+    if (end - start <= EPS) return;
+    if (last && last.planned === planned && start - last.end <= EPS) last.end = end;
+    else found.push({ start, end, planned });
+  };
+  for (const item of report?.hours ?? []) {
+    const { hour } = item;
+    const measured = item.measured && (curve ? curve.actual[hour] : item.soc_percent) != null;
+    const own = curve && report?.battery_levels?.find((one) => one.key === curve.key && one.phase === curve.phase)?.now;
+    const level = curve ? own : openOf(report, item)?.soc;
+    if (measured) add(hour, hour + 1, false);
+    else if (level && level.until > hour) add(hour, Math.min(hour + 1, level.until), false);
+    if (report?.when === "past" || item.measured || (curve ? curve.planned?.[hour] : item.soc_percent) == null) continue;
+    add(Math.max(hour, now ?? 0), hour + 1, true);
+  }
+  return found;
+}
+
+/** Repos d'une batterie : ce qui reste des heures connues une fois ôtés ses blocs. Sous trois
+ * minutes, les blocs voisins sont dessinés collés : rien à montrer. */
+export function rests(row: Pick<DayRow, "known" | "segs" | "behind">): Known[] {
+  const busy = [...row.segs, ...(row.behind ?? [])].sort((a, b) => a.start - b.start);
+  return (row.known ?? []).flatMap((span) => {
+    const free: Known[] = [];
+    let from = span.start;
+    for (const item of [...busy, { start: span.end, end: span.end }]) {
+      const to = Math.min(item.start, span.end);
+      if (to - from > JOIN) free.push({ ...span, start: from, end: to });
+      from = Math.max(from, item.end);
+    }
+    return free;
+  });
+}
+
 /** Place de l'énergie de chaque bloc : dedans, à droite, à gauche, ou nulle part si elle
  * recouvrait un autre bloc ou une autre étiquette. ``char`` : largeur moyenne d'un caractère ;
  * ``now`` : trait de l'heure courante, et ``links`` : fins d'où part une liaison, évités si
@@ -390,7 +458,7 @@ export function dayRows(
       const found = base(row.key, row.device, row.device, row.kind, row.key, kindOf(house, row.key) ?? row.type);
       const bars = row.actual.filter((bar) => bar.energy_kwh >= (SHOWN_KWH));
       const next = describe({ ...found, segs: apart(bars.map((bar) => seg(bar, "done"))).sort((a, b) => a.start - b.start) }, language, t, null);
-      return row.kind === "battery" ? { ...next, when: alone ? peakText(report, language, t) : "" } : next;
+      return row.kind === "battery" ? { ...next, when: alone ? peakText(report, language, t) : "", known: alone ? knownHours(report, null) : [] } : next;
     });
   }
   const limit = past ? 24 : now;
@@ -417,6 +485,9 @@ export function dayRows(
     if (!battery) return [next];
     next.when =
       row.phase == null ? peakText(report, language, t) : batteryText(curveLevels(view, (curve) => curve.phase === row.phase && curve.key === null), language, t);
+    const group = row.phase == null ? undefined : view.battery_curves?.find((curve) => curve.phase === row.phase && curve.key === null);
+    next.known = row.phase != null && !group ? [] : knownHours(report, past ? null : now, group);
+    const own = (key: string) => view.battery_curves?.find((curve) => curve.key === key);
     const tracks = (row.batteries ?? []).map((track) => ({
       ...describe(
         {
@@ -428,6 +499,7 @@ export function dayRows(
         null,
       ),
       sub: true,
+      known: own(track.key) ? knownHours(report, past ? null : now, own(track.key)) : [],
       when: batteryText(curveLevels(view, (curve) => curve.key === track.key), language, t),
     }));
     return tracks.length > 1 ? [next, ...tracks] : [next];
