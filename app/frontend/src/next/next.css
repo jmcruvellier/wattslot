@@ -3222,14 +3222,73 @@ html[data-design="next"] .nx select.nx-period-select {
   border-bottom: 1px solid var(--border);
 }
 
-.nx-forecast > section:not(.nx-compare),
+/* Prévu : tout à la suite ou, selon la largeur du volet lui-même (écran, assistant ancré), les
+ * chiffres et la courbe à gauche, le texte du plan à droite. En em : le seuil suit le texte. */
+.nx-forecast {
+  container: forecast / inline-size;
+}
+
+.nx-forecast-cols,
+.nx-forecast-cols > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.nx-forecast-cols {
+  flex: 1 0 auto;
+}
+
+.nx-forecast-cols > div:empty {
+  display: none;
+}
+
+.nx-forecast section:not(.nx-compare),
 .nx-plan-text {
   display: grid;
   gap: var(--s2);
 }
 
-.nx-forecast > section + * {
+.nx-forecast section + *,
+.nx-forecast-cols > div + div {
   margin-top: var(--s3);
+}
+
+/* Le choix de la grandeur et sa légende partagent une ligne. */
+@container forecast (min-width: 26em) {
+  .nx-forecast .nx-compare:has(> .nx-switch) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--s3);
+  }
+
+  .nx-forecast .nx-compare:has(> .nx-switch) > :not(.nx-switch, .nx-legend) {
+    grid-column: 1 / -1;
+  }
+
+  .nx-forecast .nx-compare:has(> .nx-switch) > .nx-legend {
+    justify-content: flex-end;
+    margin: 0;
+  }
+}
+
+@container forecast (min-width: 47em) {
+  .nx-forecast-cols[data-beside] {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    column-gap: var(--s5);
+
+    > div + div {
+      margin-top: 0;
+      padding-left: var(--s5);
+      border-left: 1px solid var(--border);
+    }
+
+    .nx-trust > div {
+      grid-template-columns: max-content minmax(0, 1fr);
+    }
+  }
 }
 
 .nx .nx-plan-text ul {
@@ -7654,5 +7713,41 @@ html:has(.nx-ask[data-large]) {
 
   .nx .nx-set-page .nx-former :is(.ui-setting-row, .ui-switch-row) {
     padding-block: 5px;
+  }
+}
+
+/* Prévu sur ordinateur : la courbe prend la hauteur qui reste dans le volet, sans descendre sous
+ * celle où elle se lit bien ni s'étirer au-delà de sa forme. */
+@media (min-width: 900px) {
+  .nx-forecast-cols > div:first-child {
+    flex: 1 0 auto;
+  }
+
+  .nx-forecast .nx-compare:has(> .nx-switch):has(> .nx-plot) {
+    flex: 1 0 auto;
+    grid-template-rows: auto auto minmax(clamp(180px, 18vh, 280px), 1fr);
+  }
+
+  .nx-forecast .nx-compare:has(> .nx-switch) > .nx-plot {
+    height: 100%;
+    max-height: clamp(240px, 34vh, 460px);
+  }
+}
+
+/* Écran d'ordinateur portable : mêmes textes, lignes moins hautes. */
+@media (min-width: 900px) and (max-height: 1100px) {
+  .nx .nx-forecast .nx-table :is(th, td) {
+    padding-block: 5px;
+  }
+
+  .nx-forecast .nx-trust > div {
+    padding-block: var(--s1);
+  }
+}
+
+@media (min-width: 900px) and (max-height: 900px) {
+  .nx-forecast section + *,
+  .nx-forecast-cols > div + div {
+    margin-top: var(--s2);
   }
 }

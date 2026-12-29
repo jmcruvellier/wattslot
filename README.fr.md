@@ -43,6 +43,8 @@
 - **Un assistant à portée de main** : un volet sur tous les écrans. Quand vous ne demandez que des chiffres, WattSlot répond lui-même, sans le modèle de langage.
 - **Des confirmations plus claires** : « C'est lancé » vaut pour un seul appareil, et s'annule.
 
+**La version 1.1.1** allège ces écrans, avec moins de défilement sur ordinateur, et corrige les cycles qui passent minuit, les courtes pauses et les mesures de la batterie.
+
 Rien à faire à la mise à jour : vos réglages, votre historique et votre plan sont conservés. **Vous préférez l'ancienne interface ?** Elle reste disponible dans toutes les versions 1.1.x, dans **Réglages → Affichage → Interface**, et vous pouvez passer de l'une à l'autre sans rien perdre. Voir [les écrans](docs/fr/screens.md), [où chaque chose est passée](docs/fr/classic-screens.md#où-le-trouver-dans-la-nouvelle-interface) et le [journal des versions](ha-addon/wattslot/CHANGELOG.md).
 
 | | Clair | Sombre |

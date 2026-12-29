@@ -672,6 +672,9 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
 
 const COMPARED: LineKey[] = ["production", "consumption", "grid_import", "grid_export", "charge", "discharge", "soc_max", "soc"];
 
+/** Assez à lire pour une colonne à côté des chiffres : une phrase seule y laisserait un grand vide. */
+const BESIDE_LEAST = 280; // caractères
+
 /** La prévision du jour : face au mesuré pour hier et aujourd'hui, seule pour un jour à venir. */
 function ForecastPane({ report, view }: { report: DayReport; view: DayView | undefined }) {
   const { language, t } = useI18n();
@@ -690,6 +693,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
     if (key !== "soc" && key !== "soc_max") return value;
     return value !== null && capacity ? (value / 100) * capacity : null;
   };
+  const beside = (view.recommendation?.length ?? 0) >= BESIDE_LEAST || (view.battery_curves?.length ?? 0) > 1;
   const compared = COMPARED.map((key) => {
     const line = (view.cards?.day ?? view.cards?.at_reading)?.find((item) => item.key === key);
     return line && { ...line, measured_kwh: same(key) ?? line.measured_kwh };
@@ -699,90 +703,97 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
   );
   return (
     <div className="nx-forecast">
-      <section>
-        <h3>{t("next.forecast_trust")}</h3>
-        <dl className="nx-trust">
-          {view.forecast_quality && (
-            <div>
-              <dt>
-                {t("next.confidence")}{"\u00a0"}<Help text={t("next.confidence_help")} about={t("next.confidence")} />
-              </dt>
-              <dd>
-                <QualityBadge quality={view.forecast_quality} confidence />
-              </dd>
-            </div>
+      <div className="nx-forecast-cols" data-beside={beside || undefined}>
+        <div>
+          <section>
+            <h3>{t("next.forecast_trust")}</h3>
+            <dl className="nx-trust">
+              {view.forecast_quality && (
+                <div>
+                  <dt>
+                    {t("next.confidence")}{"\u00a0"}<Help text={t("next.confidence_help")} about={t("next.confidence")} />
+                  </dt>
+                  <dd>
+                    <QualityBadge quality={view.forecast_quality} confidence />
+                  </dd>
+                </div>
+              )}
+              {report.accuracy && <Precision accuracy={report.accuracy} today={report.when === "today"} />}
+            </dl>
+          </section>
+          <section>
+          <h3>{t("next.forecast_numbers")}</h3>
+          {report.when !== "future" && compared.length > 0 ? (
+            <table className="nx-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t("next.quantity")}</th>
+                  <th scope="col">{t("next.first_forecast")}</th>
+                  <th scope="col">{t(report.when === "today" ? "next.now_expected" : "next.measured")}</th>
+                  <th scope="col">{t("next.gap_column")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {compared.map((line) => (
+                  <tr key={line.key}>
+                    <th scope="row">{t(`next.line.${line.key}`)}</th>
+                    <td>{amount(line, line.estimated_kwh)}</td>
+                    <td>
+                      <b>{amount(line, line.measured_kwh)}</b>
+                    </td>
+                    <td>
+                      <Trend line={line} capacity={capacity} />
+                    </td>
+                  </tr>
+                ))}
+                <Co2Row report={report} />
+              </tbody>
+            </table>
+          ) : (
+            <Facts
+              items={[
+                { label: t("next.cost_estimated"), value: balance.cost_eur === null ? "—" : money(balance.cost_eur, { digits: 2 }) },
+                { label: t("next.line.consumption"), value: energyText(balance.consumption_kwh) },
+                report.solar && {
+                  label: t("next.line.production"),
+                  value: energyText(totals.production ?? view.summary.production_kwh),
+                  help: view.weather.best_kwh && view.weather.share_percent !== null ? t("next.share_of_best", { percent: percent(view.weather.share_percent), days: view.weather.best_days ?? 0 }) : undefined,
+                },
+                { label: t("next.line.grid_import"), value: energyText(balance.import_kwh) },
+                report.solar && { label: t("next.line.grid_export"), value: energyText(balance.export_kwh) },
+                report.battery && { label: t("next.line.charge"), value: energyText(balance.charge_kwh) },
+                report.battery && { label: t("next.line.discharge"), value: energyText(balance.discharge_kwh) },
+                report.battery && {
+                  label: t("next.line.soc_max"),
+                  value: `${percent(report.soc_max_percent ?? view.summary.soc_max_percent)} %`,
+                  help: t("next.at_time", { time: clock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
+                },
+                report.battery && { label: t("next.line.soc"), value: `${percent(totals.soc ?? view.summary.soc_end_percent)} %` },
+                co2Fact(balance, report.carbon, t),
+              ]}
+            />
           )}
-          {report.accuracy && <Precision accuracy={report.accuracy} today={report.when === "today"} />}
-        </dl>
-      </section>
-      <section>
-      <h3>{t("next.forecast_numbers")}</h3>
-      {report.when !== "future" && compared.length > 0 ? (
-        <table className="nx-table">
-          <thead>
-            <tr>
-              <th scope="col">{t("next.quantity")}</th>
-              <th scope="col">{t("next.first_forecast")}</th>
-              <th scope="col">{t(report.when === "today" ? "next.now_expected" : "next.measured")}</th>
-              <th scope="col">{t("next.gap_column")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {compared.map((line) => (
-              <tr key={line.key}>
-                <th scope="row">{t(`next.line.${line.key}`)}</th>
-                <td>{amount(line, line.estimated_kwh)}</td>
-                <td>
-                  <b>{amount(line, line.measured_kwh)}</b>
-                </td>
-                <td>
-                  <Trend line={line} capacity={capacity} />
-                </td>
-              </tr>
-            ))}
-            <Co2Row report={report} />
-          </tbody>
-        </table>
-      ) : (
-        <Facts
-          items={[
-            { label: t("next.cost_estimated"), value: balance.cost_eur === null ? "—" : money(balance.cost_eur, { digits: 2 }) },
-            { label: t("next.line.consumption"), value: energyText(balance.consumption_kwh) },
-            report.solar && {
-              label: t("next.line.production"),
-              value: energyText(totals.production ?? view.summary.production_kwh),
-              help: view.weather.best_kwh && view.weather.share_percent !== null ? t("next.share_of_best", { percent: percent(view.weather.share_percent), days: view.weather.best_days ?? 0 }) : undefined,
-            },
-            { label: t("next.line.grid_import"), value: energyText(balance.import_kwh) },
-            report.solar && { label: t("next.line.grid_export"), value: energyText(balance.export_kwh) },
-            report.battery && { label: t("next.line.charge"), value: energyText(balance.charge_kwh) },
-            report.battery && { label: t("next.line.discharge"), value: energyText(balance.discharge_kwh) },
-            report.battery && {
-              label: t("next.line.soc_max"),
-              value: `${percent(report.soc_max_percent ?? view.summary.soc_max_percent)} %`,
-              help: t("next.at_time", { time: clock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
-            },
-            report.battery && { label: t("next.line.soc"), value: `${percent(totals.soc ?? view.summary.soc_end_percent)} %` },
-            co2Fact(balance, report.carbon, t),
-          ]}
-        />
-      )}
-      </section>
-      {report.when !== "future" && <CompareChart report={report} />}
-      {(view.recommendation || (view.departure && report.battery)) && (
-        <section className="nx-plan-text">
-          <h3>{t("next.forecast_plan")}</h3>
-          {view.recommendation && <Markdown text={view.recommendation} />}
-          {view.departure && report.battery && (
-            <p>
-              {t("next.departure", { percent: percent(view.departure.soc_percent) })}
-              {view.departure.expected_percent !== null && ` ${t("next.departure_expected", { percent: percent(view.departure.expected_percent) })}`}
-            </p>
+          </section>
+          {report.when !== "future" && <CompareChart report={report} />}
+        </div>
+        {/* À côté des chiffres sur un volet large, à la suite sinon. */}
+        <div>
+          {(view.recommendation || (view.departure && report.battery)) && (
+            <section className="nx-plan-text">
+              <h3>{t("next.forecast_plan")}</h3>
+              {view.recommendation && <Markdown text={view.recommendation} />}
+              {view.departure && report.battery && (
+                <p>
+                  {t("next.departure", { percent: percent(view.departure.soc_percent) })}
+                  {view.departure.expected_percent !== null && ` ${t("next.departure_expected", { percent: percent(view.departure.expected_percent) })}`}
+                </p>
+              )}
+            </section>
           )}
-        </section>
-      )}
-      <PhasesCard view={view} />
-      <BatteryPhases view={view} report={report} />
+          <PhasesCard view={view} />
+          <BatteryPhases view={view} report={report} />
+        </div>
+      </div>
     </div>
   );
 }

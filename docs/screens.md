@@ -71,7 +71,7 @@ What a **day**, a **month** or a **year** cost, against what it would have cost 
 - Under the house, **Solar production** says how much the panels produced and where it went: used directly, to the battery, to the grid. The house itself shows what the home consumed, so *Direct solar* is only part of the production.
 - Today's report counts the measured hours, then the forecast until midnight: this is the **Estimated end of day**. **Measured** keeps the measured hours only, in every tab except the forecast; it then gives the same figures as today's bar in the month.
 - A month and a year count measurements only. The day or month **in progress** has a dashed outline, and says until when it is measured; hatching is for missing measurements.
-- When the cost is above what it would have been without the sun and the battery, the sentence says what the figure is worth: *so far*, *expected*, *in total*, or *over the measured hours only*. The charge of the battery from the grid is given as the cause only when it explains the difference by itself, with no hour missing.
+- When the cost is above what it would have been without the sun and the battery, the sentence says what the figure is worth: *so far*, *expected over the day*, *over the day*, or *over the measured hours* when some are missing. The charge of the battery from the grid is given as the cause only when it explains the difference by itself, with no hour missing.
 - **How it is calculated** gives the prices and the hours behind the figures.
 - What is not measured is written as such: hours without measurements are left out of the totals and counted, never estimated in silence.
 - A day keeps its measurements for as long as the hourly history (15 months by default).

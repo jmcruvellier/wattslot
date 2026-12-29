@@ -13,7 +13,7 @@
   - **Coming up** keeps the next actions only. A cancelled appliance is restored from **Run a device**, and a confirmed start is undone from its line or in **Run a device**.
   - No more messages under the house on **Now**: a problem is counted on **Settings** and listed in **Settings › Status**, and the warnings of the plan are in **Day**.
   - The timeline shows the full charge of the battery on the battery's own line, and draws again the links between two appliances that follow each other.
-  - On a computer, much less scrolling: the house stands beside the cost of the day, and **Settings** are tighter on small screens.
+  - On a computer, much less scrolling: the house stands beside the cost of the day, the forecast has the words of the plan beside its figures on a wide screen, and **Settings** are tighter on small screens.
 
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
@@ -48,11 +48,11 @@
   - **À venir** ne garde que les prochaines actions. Un appareil annulé se rétablit dans **Faire tourner**, et un départ confirmé s'annule depuis sa ligne ou dans **Faire tourner**.
   - Plus de message sous la maison dans **Maintenant** : un problème est compté sur **Réglages** et détaillé dans **Réglages › État**, et les avertissements du plan sont dans **Journée**.
   - La frise montre la charge complète de la batterie sur la ligne de celle-ci, et dessine de nouveau les liens entre deux appareils qui se suivent.
-  - Sur ordinateur, beaucoup moins de défilement : la maison se place à côté du coût du jour, et les **Réglages** sont plus resserrés sur les petits écrans.
+  - Sur ordinateur, beaucoup moins de défilement : la maison se place à côté du coût du jour, la prévision met le texte du plan à côté de ses chiffres sur un écran large, et les **Réglages** sont plus resserrés sur les petits écrans.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.
-  - Quand un jour coûte plus que sans soleil ni batterie, WattSlot ne dit plus que c'est « grâce » à eux. Il précise si le chiffre est mesuré jusqu'ici, attendu ou définitif, et ne cite la charge de la batterie sur le réseau que si elle l'explique.
+  - Quand un jour coûte plus que sans soleil ni batterie, WattSlot ne dit plus que c'est « grâce » à eux. Il précise si le chiffre est mesuré jusqu'ici, attendu ou définitif, et ne cite la charge de la batterie depuis le réseau que si elle l'explique.
   - Un appareil qui vient de s'arrêter est dit ainsi, et non plus « fin à confirmer ». Un cycle plus long que prévu dit de combien.
   - « Aujourd'hui » et « ce mois-ci » remplacent « en cours » dans les tableaux d'un appareil.
 
@@ -67,7 +67,7 @@
   - Le sens de la batterie est vérifié avant d'être montré. Après la mise à jour, **≈** ou un tiret peut s'afficher quelques minutes, à sa prochaine charge ou décharge.
 
 - **Corrigé : plan**
-  - La charge de la batterie sur le réseau n'est plus comptée dans la consommation prévue de la maison. L'économie estimée baisse un peu en conséquence.
+  - La charge de la batterie depuis le réseau n'est plus comptée dans la consommation prévue de la maison. L'économie estimée baisse un peu en conséquence.
   - Les autres départs proposés pour un appareil ne tombent jamais avant la fin de celui qu'il suit.
 
 - **Aussi** : la fenêtre *Quoi de neuf ?* n'affiche plus de barre de défilement inutile, et les bibliothèques du serveur sont à jour.
