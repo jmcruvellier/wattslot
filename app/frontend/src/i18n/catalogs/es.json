@@ -2821,6 +2821,7 @@
     "nothing_today": "Ningún inicio previsto",
     "measured_today": "{kwh} kWh hoy",
     "measured_since_eve": "{kwh} kWh desde ayer a las {time}",
+    "measured_since_yesterday": "{kwh} kWh desde ayer",
     "plan_of_day": "El plan de hoy aún no está calculado: esta es la jornada del {date}.",
     "to_check": "por comprobar",
     "list_total": "Total de los {count} aparatos medidos",

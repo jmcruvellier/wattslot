@@ -442,6 +442,16 @@ describe("nouveau design", () => {
     expect(card.querySelector("i")?.style.right).toBe("calc(95.4862%)"); // 1 h 05, pas l'heure qu'il est
   });
 
+  it("Appareils : fin prévue dépassée, l'heure de départ n'est écrite qu'une fois", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-16T23:10:00Z") }); // 1 h 10 le 17
+    const bar = (values = {}) => ({ start_hour: 0, end_hour: 1.16, energy_kwh: 0.86, action: null, mode: null, carried: false, ...values });
+    const row = { device: "Lave-linge", kind: "cycle", planned: [bar({ end_hour: 1.0833, carried: true })], actual: [bar({ running: true, since_hour: 22, whole_kwh: 2.14 })], phase: null, batteries: [], type: "WashingMachine", follows: null };
+    serve([WASHER], { "api/views/today": { ...TODAY, timeline: { ...TODAY.timeline, rows: [row], statuses: [] } }, "api/history/day": dayReport({ day: TODAY.day }) });
+    await open("#/home");
+    await waitFor(() => expect(document.querySelector(".nx-card")).toHaveTextContent("2,14 kWh depuis hier"));
+    expect(document.querySelector(".nx-card")?.textContent?.match(/22h/g)).toHaveLength(1);
+  });
+
   it("une heure de la journée s'ouvre d'un clic, d'un toucher bref ou au clavier ; glisser ne fait que lire", async () => {
     vi.stubGlobal(
       "ResizeObserver",
