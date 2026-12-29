@@ -85,6 +85,7 @@ class Indicators(BaseModel):
     clés de la v1 en alias, que l'API sérialiserait."""
 
     cost_eur: float
+    subscription_eur: float = 0.0  # part du jour, comprise dans le coût
     import_kwh: float
     export_kwh: float
     self_consumption_percent: float | None = None

@@ -540,6 +540,8 @@
       "cost_more": "environ {amount} de plus",
       "cost_none": "sans surcoût",
       "cost_unknown": "coût inconnu",
+      "cost_more_tiny": "moins de {amount} de plus",
+      "cost_saving_tiny": "moins de {amount} d'économie",
       "cost_saving": "environ {amount} d'économie",
       "week_as_set": "réglée telle quelle : {levels} %",
       "week_proposed": "proposé : {range}",

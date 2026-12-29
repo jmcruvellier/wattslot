@@ -2,7 +2,8 @@
 
 import pytest
 
-from wattslot import currency
+from wattslot import currency, notification_events
+from wattslot.planning.warning_texts import warning_text
 
 
 @pytest.mark.parametrize(
@@ -38,3 +39,41 @@ def test_amount_follows_the_language_and_the_smallest_unit() -> None:
 
 def test_a_price_is_not_an_amount() -> None:
     assert currency.per_kwh(0.0042, "fr", "EUR").replace("\u00a0", " ") == "0,004 €/kWh"
+
+
+def test_the_symbol_and_the_thousands_are_those_of_the_screen() -> None:
+    def said(lang: str, value: float = 1234.5) -> str:
+        text = currency.amount(value, lang, "EUR", signed=True)
+        return text.replace("\u00a0", " ").replace("\u202f", " ")
+
+    assert [said(lang) for lang in ("fr", "en", "de", "nl", "es", "it")] == [
+        "+1 234,50 €",
+        "+€1,234.50",
+        "+1.234,50 €",
+        "€ +1.234,50",
+        "+1234,50 €",
+        "+1234,50 €",
+    ]
+    assert said("es", 12345.675) == "+12.345,68 €"
+    assert said("nl", 0.004) == "< € 0,01"
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (None, "coût inconnu"),
+        (0.0, "sans surcoût"),
+        (0.004, "moins de 0,01 € de plus"),
+        (-0.004, "moins de 0,01 € d'économie"),
+        (0.13, "environ 0,13 € de plus"),
+        (-0.13, "environ 0,13 € d'économie"),
+    ],
+)
+def test_the_cost_of_a_full_charge(value: float | None, text: str) -> None:
+    assert notification_events._cost(value, "fr").replace("\u00a0", " ") == text
+
+
+def test_a_postponement_under_a_cent_is_not_free() -> None:
+    params = {"equipement": "Lave-linge", "jour": "2026-10-13", "cout_jour": 0.004, "cout_auj": 0}
+    text = warning_text({"code": "tache_reportee_cout", "params": params}, "fr")
+    assert ": < 0,01 € ce jour-là, contre 0,00 €" in text.replace("\u00a0", " ")

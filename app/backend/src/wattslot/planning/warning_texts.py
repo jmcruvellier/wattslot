@@ -118,6 +118,9 @@ def warning_text(warning: Mapping[str, Any] | str, lang: str = DEFAULT) -> str:
         return warning
     language = language_of(lang)
     code = str(warning.get("code", ""))
+    cost = warning.get("params", {}).get("cout_jour")
+    if code == "tache_reportee_cout" and cost is not None and 0 < float(cost) < currency.unit():
+        code = "tache_reportee_cout_minime"  # « environ < 0,01 € » se lit mal
     template = _text(language, "avertissement", code) or _text(DEFAULT, "avertissement", code)
     if template is None:
         return code

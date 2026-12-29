@@ -57,7 +57,7 @@ def test_tomorrow_s_range_without_discharge_and_the_other_options() -> None:
 
 
 def test_no_extra_cost_and_english() -> None:
-    [found] = events.full_charge(_advice(_grid(0.004)), EVENING, "en")
+    [found] = events.full_charge(_advice(_grid(0.0)), EVENING, "en")
     assert found.message.startswith("Tonight: grid charge from 4:00 to 6:00, no extra cost.")
 
 

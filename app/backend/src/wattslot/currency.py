@@ -35,7 +35,7 @@ class Currency:
 
 # Devises proposées dans les réglages ; une autre (code ISO 4217) s'affiche par son code.
 CURRENCIES: dict[str, Currency] = {
-    "EUR": Currency("€"),
+    "EUR": Currency("€", before_in_english=True),
     "CHF": Currency("CHF"),
     "GBP": Currency("£", before_in_english=True),
     "USD": Currency("$", before_in_english=True),
@@ -112,6 +112,22 @@ def state() -> CurrencyState:
     )
 
 
+def unit(code: str | None = None) -> float:
+    """Plus petite unité affichée : le centime, ou 1 pour une devise sans décimales."""
+    found = CURRENCIES.get(code or active())
+    return 10.0 ** -(found.decimals if found else 2)
+
+
+def _grouped(text: str, lang: str) -> str:
+    """Milliers séparés comme à l'écran : « 1 234,50 » ; l'espagnol et l'italien à partir de
+    10 000."""
+    whole, mark, rest = text.partition("." if lang == "en" else ",")
+    if len(whole) < (5 if lang in ("es", "it") else 4):
+        return text
+    separator = {"en": ",", "fr": "\u202f"}.get(lang, ".")
+    return f"{int(whole):,}".replace(",", separator) + mark + rest
+
+
 def scale(code: str | None = None) -> float:
     """Ordre de grandeur d'un euro dans la devise ; 1 pour une devise inconnue."""
     found = CURRENCIES.get(code or active())
@@ -146,7 +162,9 @@ def amount(
         exact, signed = (unit if exact > 0 else -unit), False
     shown = rounded(abs(exact), digits)
     sign = "" if not shown else "\u2212" if exact < 0 else "+" if signed else ""
-    text = number(float(shown), lang, digits)
+    text = _grouped(number(float(shown), lang, digits), lang)
+    if lang == "nl":  # « € 1,73 », signe après le symbole
+        return f"{mark}{found.symbol}\u00a0{sign}{text}"
     if lang == "en" and found.before_in_english:
         return f"{mark}{sign}{found.symbol}{text}"
     return f"{mark}{sign}{text}\u00a0{found.symbol}"

@@ -111,11 +111,11 @@ function SolarLine({ balance }: { balance: Balance }) {
 /** Coût, ce qu'il aurait été sans soleil ni batterie, et comment on le calcule. */
 function CostPane({ balance, state, costs, solar, battery, footnote, coverage, day, head }: { balance: Balance; state: CostState; costs?: DayReport["costs"]; solar: boolean; battery: boolean; footnote: string; coverage?: React.ReactNode; day?: DayReport; head?: React.ReactNode }) {
   const { t } = useI18n();
-  const { money, shown: shownIn } = useCurrency();
+  const { code, money } = useCurrency();
   const [how, setHow] = useState(false);
   const saved = balance.reference_cost_eur !== null && balance.cost_eur !== null ? balance.reference_cost_eur - balance.cost_eur : null;
   // Ce qui est écrit suit les coûts affichés ; la cause d'un surcoût se juge sur l'écart exact.
-  const shown = saved === null ? null : shownSaving(balance.cost_eur ?? 0, balance.reference_cost_eur ?? 0, shownIn);
+  const shown = saved === null ? null : shownSaving(balance.cost_eur ?? 0, balance.reference_cost_eur ?? 0, code);
   const more = shown !== null && shown.amount < 0;
   const charge = !more || saved === null || state === "partial" ? null : chargeBehind(-saved, balance, costs);
   const euro = (value: number | null) => (value === null ? "—" : money(value));
@@ -135,7 +135,7 @@ function CostPane({ balance, state, costs, solar, battery, footnote, coverage, d
             {own && saved !== null && <small>{t("next.instead_of", { amount: euro(balance.reference_cost_eur) })}</small>}
           </p>
           <p className="nx-cost-line">
-            {own && shown !== null && (
+            {own && shown !== null && shown.amount !== 0 && (
               <>
                 <b>
                   {t(more ? "next.extra" : "next.saved", { amount: euro(Math.abs(shown.amount)) })}
@@ -828,7 +828,7 @@ function Co2Row({ report }: { report: DayReport }) {
 
 function useDayFootnote(report: DayReport | undefined, now: number | null): string {
   const { language, t } = useI18n();
-  const { money, shown } = useCurrency();
+  const { code, money } = useCurrency();
   const { today } = useShell();
   const before = useApi<DayReport>(report?.when === "today" ? `api/history/day/${shiftDay(today, -1)}?lang=${language}` : null, 0);
   if (!report) return "";
@@ -838,7 +838,7 @@ function useDayFootnote(report: DayReport | undefined, now: number | null): stri
   const parts: string[] = [];
   const [cost, former] = [report.balance.cost_eur, before.data?.balance.cost_eur ?? null];
   if (cost !== null && former !== null && report.balance.hours_missing === 0 && before.data?.balance.hours_missing === 0) {
-    parts.push(gapText(cost, former, "yesterday", shown, money, t));
+    parts.push(gapText(cost, former, "yesterday", { code, money }, t));
   }
   // Dit au-dessus du coût dès qu'une heure est mesurée (``DayCostHead``).
   const until = report.measured ? null : (report.measured_until ?? now);
@@ -1035,7 +1035,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
 
 function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs: React.ReactNode; start: string | null }) {
   const { language, t } = useI18n();
-  const { money, shown: shownIn, symbol } = useCurrency();
+  const { code, money, symbol } = useCurrency();
   const { go } = usePanel();
   const { today } = useShell();
   const [tab, setTab] = useState<"energy" | "cost" | "devices">("energy");
@@ -1076,7 +1076,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
     const { cost_eur: cost, hours, hours_missing, hours_priced } = report.balance;
     const former = hours_missing === 0 && hours_priced === hours ? report.previous_cost_eur : null;
     if (former === null) return t("next.not_compared");
-    return gapText(cost, former, "before", shownIn, money, t);
+    return gapText(cost, former, "before", { code, money }, t);
   };
   const open_ = (value: string) => go(period === "month" ? { view: "report", period: "day", start: value } : { view: "report", period: "month", start: value });
   return (

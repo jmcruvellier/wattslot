@@ -288,8 +288,23 @@ def _live(
     return live.with_cycles(content, found)
 
 
-async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | None:
-    """Vue d'un jour, ``None`` sans plan (aussi pour le serveur MCP, lot 6.1)."""
+async def day_view_of(
+    state: Any, kind: DayKind, lang: str = "fr", counted: bool = True
+) -> DayView | None:
+    """Vue d'un jour, ``None`` sans plan (aussi pour le serveur MCP, lot 6.1). ``counted`` : coût
+    et échanges d'hier et d'aujourd'hui comptés comme le Bilan, qui s'en passe, lui."""
+    view = await _day_view(state, kind, lang)
+    past = kind in ("yesterday", "today")
+    if view is None or not counted or not past or getattr(state, "aggregator", None) is None:
+        return view
+    from wattslot import house_history
+
+    house = await house_history.house_of(state)
+    moment = datetime.now(UTC)
+    return await asyncio.to_thread(house_history.counted_indicators, state, house, view, moment)
+
+
+async def _day_view(state: Any, kind: DayKind, lang: str) -> DayView | None:
     if kind in LATER_KINDS:
         found = later_day(state, kind)
         if found is None:

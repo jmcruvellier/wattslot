@@ -147,7 +147,7 @@ def test_rendering_in_each_language() -> None:
         "Autre départ possible à 10h : +0,18\u00a0€ et +0,6 kWh soutirés par rapport à ce plan."
     )
     assert render(explanation, "en").endswith(
-        "+0.18\u00a0€ and +0.6 kWh imported compared with this plan."
+        "+€0.18 and +0.6 kWh imported compared with this plan."
     )
 
 

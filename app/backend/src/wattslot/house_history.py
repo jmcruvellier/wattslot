@@ -1463,19 +1463,21 @@ def day_accuracy(
     )
 
 
-def day_report(
-    state: Any,
-    house: House,
-    day: date,
-    view: DayView | None,
-    now: datetime,
-    initial: Mapping[str, Any] | None = None,
-) -> DayReport:
-    """``initial`` : première prévision de ce jour (``prevision_initiale``), si elle est gardée."""
+Known = Literal["past", "today", "future"]
+
+
+@dataclass(frozen=True)
+class DayFlows:
+    when: Known
+    raw: list[Flow]  # relevés seuls, depuis l'origine de l'énergie
+    flows: list[Flow]  # la journée : mesurée, puis prévue
+    limit: datetime  # fin de la partie mesurée
+
+
+def day_flows(state: Any, house: House, day: date, view: DayView | None, now: datetime) -> DayFlows:
+    """Heures de la journée, mesurées puis prévues : la base du Bilan et des indicateurs."""
     today = now.astimezone(house.zone).date()
-    when: Literal["past", "today", "future"] = (
-        "past" if day < today else "today" if day == today else "future"
-    )
+    when: Known = "past" if day < today else "today" if day == today else "future"
     start, end = day_bounds(day, day, house.zone)
     # Les heures à venir sont celles du plan ; l'origine de l'énergie suit la batterie mesurée.
     raw = house.metered(house.origin(start), end) if when != "future" else []
@@ -1491,7 +1493,42 @@ def day_report(
         attribute(flows, house.capacity_kwh, house.solar, bool(house.batteries))
     elif when != "past":
         flows += [Flow(m, measured=False) for m in _hours_between(limit, end, house.zone)]
-    flows = [flow for flow in flows if flow.start >= start]
+    return DayFlows(when, raw, [flow for flow in flows if flow.start >= start], limit)
+
+
+def counted_indicators(state: Any, house: House, view: DayView, now: datetime) -> DayView:
+    """Coût et échanges de la journée tels que le Bilan les compte. Le plan chiffre avec la
+    prévision toutes les heures à partir de son calcul, même passées depuis : le chauffe-eau parti
+    à 23 h manquait aux indicateurs de la veille (2,16 € contre 2,26 €, 29/12/2026). Sans mesure
+    ni prix, ceux du plan."""
+    if view.indicators is None:
+        return view
+    found = day_flows(state, house, view.day, view, now)
+    total = balance(found.flows, house, found.limit)
+    if total.cost_eur is None or total.import_kwh is None:
+        return view
+    values: dict[str, Any] = {
+        "cost_eur": total.cost_eur,
+        "subscription_eur": total.subscription_eur or 0.0,
+        "import_kwh": total.import_kwh,
+        "export_kwh": total.export_kwh or 0.0,
+        "self_consumption_percent": total.self_consumption_percent,
+    }
+    return view.model_copy(update={"indicators": view.indicators.model_copy(update=values)})
+
+
+def day_report(
+    state: Any,
+    house: House,
+    day: date,
+    view: DayView | None,
+    now: datetime,
+    initial: Mapping[str, Any] | None = None,
+) -> DayReport:
+    """``initial`` : première prévision de ce jour (``prevision_initiale``), si elle est gardée."""
+    start, end = day_bounds(day, day, house.zone)
+    found = day_flows(state, house, day, view, now)
+    when, raw, flows, limit = found.when, found.raw, found.flows, found.limit
     levels = house.levels(start - timedelta(hours=1), end) if when != "future" else {}
     points = {p.hour: p for p in view.hours} if view is not None else {}
     prices = house.prices_of(day)
@@ -1669,7 +1706,7 @@ async def day_route(request: Request, day: date, lang: str = "fr") -> DayReport:
     house = await house_of(state)
     now = datetime.now(UTC)
     kind = view_kind(day, now.astimezone(house.zone).date())
-    view = await day_view_of(state, kind, lang) if kind is not None else None
+    view = await day_view_of(state, kind, lang, counted=False) if kind is not None else None
     if view is not None and view.day != day:  # plan pas encore refait depuis minuit
         view = None
     initial = _initial_forecast(state, kind, day)

@@ -355,7 +355,7 @@ async def _consumption_forecasts(
     vues (consommation habituelle plus équipements placés)."""
 
     async def of(kind: Literal["today", "tomorrow"]) -> published_sensors.Forecast | None:
-        view = await views_routes.day_view_of(state, kind, "en")
+        view = await views_routes.day_view_of(state, kind, "en", counted=False)
         if view is None:
             return None
         # Aujourd'hui : la ligne « Journée » de l'écran, mesurée jusqu'au relevé puis prévue.

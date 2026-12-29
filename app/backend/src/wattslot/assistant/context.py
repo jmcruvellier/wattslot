@@ -106,7 +106,7 @@ async def _day(state: Any, day: date, lang: str, only: Sequence[str] | None = No
     house = await house_history.house_of(state)
     now = datetime.now(UTC)
     kind = house_history.view_kind(day, now.astimezone(house.zone).date())
-    view = await day_view_of(state, kind, lang) if kind is not None else None
+    view = await day_view_of(state, kind, lang, counted=False) if kind is not None else None
     if view is not None and view.day != day:
         view = None
     report = await anyio.to_thread.run_sync(

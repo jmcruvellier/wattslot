@@ -297,7 +297,7 @@ def _hold(data: PlanningInput, base: Result, run: Solve) -> FullChargeOption | N
         day=data.day,
         from_hour=low,
         to_hour=best_end,
-        cost_eur=round(_cost(best) - _cost(base), 2),
+        cost_eur=round(_cost(best) - _cost(base), 3),
         max_percent=round(max_percent(best, capacity) or 0.0, 1),
         full_hour=full_hour(best, capacity),
         end_percent=end_percent(best, capacity),
@@ -348,7 +348,7 @@ def _grid(data: PlanningInput, base: Result, run: Solve) -> FullChargeOption | N
         day=data.day,
         from_hour=start,
         to_hour=end,
-        cost_eur=round(_cost(result) - _cost(base), 2),
+        cost_eur=round(_cost(result) - _cost(base), 3),
         max_percent=round(max_percent(result, capacity) or 0.0, 1),
         # Pleine au plus tôt à la fin de la charge : le calcul la fait partir de minuit.
         full_hour=max(full_hour(result, capacity) or end, end),
@@ -358,12 +358,18 @@ def _grid(data: PlanningInput, base: Result, run: Solve) -> FullChargeOption | N
     )
 
 
+def _rank(option: FullChargeOption) -> float:
+    """Coût comparé au centime : à égalité, le jour le plus proche. ``cost_eur`` en garde plus,
+    pour dire « moins d'un centime » et non « sans surcoût »."""
+    return round(option.cost_eur or 0.0, 2)
+
+
 def _best(found: list[FullChargeOption], late: bool) -> FullChargeOption | None:
     if not found:
         return None
     if late:
         return found[0]  # au plus tôt
-    return min(found, key=lambda o: (o.cost_eur or 0.0, o.day.toordinal() if o.day else 0))
+    return min(found, key=lambda o: (_rank(o), o.day.toordinal() if o.day else 0))
 
 
 def search(
@@ -412,7 +418,7 @@ def search(
     options = [o for o in (_best(holds, late), _best(grids, late)) if o is not None]
     if not options:
         return FullChargeAdvice(due=due, status="impossible", late=late, from_grid=from_grid)
-    options.sort(key=lambda o: o.cost_eur or 0.0)
+    options.sort(key=_rank)
     if from_grid:
         options.append(_wait(days, due, late, run))
     return FullChargeAdvice(

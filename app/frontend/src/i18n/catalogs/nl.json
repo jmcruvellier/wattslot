@@ -540,6 +540,8 @@
       "cost_more": "ongeveer {amount} meer",
       "cost_none": "zonder meerkosten",
       "cost_unknown": "kosten onbekend",
+      "cost_more_tiny": "minder dan {amount} meer",
+      "cost_saving_tiny": "minder dan {amount} besparing",
       "cost_saving": "ongeveer {amount} besparing",
       "week_as_set": "zoals ingesteld: {levels} %",
       "week_proposed": "voorgesteld: {range}",
