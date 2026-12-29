@@ -15,6 +15,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from wattslot.planning.cancelled import Cancelled
 from wattslot.planning.merge import ANNOUNCED, is_launched
 from wattslot.planning.reference import ident, task_key
 from wattslot.runtime_settings import MEASURED_SPEED
@@ -159,6 +160,7 @@ class Timeline(BaseModel):
     unplanned: list[Unplanned]
     badge: Literal["on_time", "shifted"] | None = None  # au moins un équipement jugé
     cancelled: list[str] = []  # planifications annulées pour aujourd'hui (Aujourd'hui seule)
+    cancellations: list[Cancelled] = []  # les mêmes, chacune avec l'uid de sa demande
     links: list[Link] = []  # liaisons entre les cycles d'équipements qui se suivent
     carried_over: list[CarriedOver] = []  # suites mesurées des cycles de la veille
 

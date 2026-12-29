@@ -26,7 +26,8 @@ from pydantic import BaseModel
 from wattslot import home_model
 from wattslot.detection import Role
 from wattslot.planning.appliances import DEFAULT_RULES, RULES
-from wattslot.planning.declared import Launch, cycle_of
+from wattslot.planning.choices import cycle_of
+from wattslot.planning.declared import Launch
 from wattslot.planning.journal import ENDED_MARGIN
 from wattslot.views.display import Context
 from wattslot.views.timeline import DeviceStatus, Timeline

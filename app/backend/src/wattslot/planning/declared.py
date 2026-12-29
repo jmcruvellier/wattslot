@@ -28,14 +28,13 @@ La retirer ne touche ni à la demande, ni à son départ prévu, ni à son rappe
 """
 
 import sqlite3
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection
 from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from wattslot.planning.choices import request_of
-from wattslot.planning.reference import ident
+from wattslot.planning.choices import cycle_of, request_of
 from wattslot.planning.store import PlanStore
 from wattslot.published_sensors import republish
 
@@ -158,15 +157,6 @@ class Declared(BaseModel):
     device: str  # identité du cycle dans le plan du jour (« Sèche-linge #2 »)
     # Uid de la demande que l'écran montrait ; aucun : client d'avant la 1.1.0, le nom seul.
     request: str | None = None
-
-
-def cycle_of(planning: Iterable[Mapping[str, object]], request: str) -> str | None:
-    """Identité du cycle qui porte la demande ``request`` dans un plan gardé."""
-    for item in planning:
-        name, rank = item.get("equipement"), item.get("rang")
-        if item.get("demande") == request and isinstance(name, str):
-            return ident(name, rank if isinstance(rank, int) else None)
-    return None
 
 
 def _today(request: Request) -> date:

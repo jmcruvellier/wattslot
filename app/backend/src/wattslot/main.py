@@ -104,6 +104,7 @@ from wattslot.ontology import GRAPH_CONFIGURATION, GRAPH_HOME
 from wattslot.ontology import migration as ontology_migration
 from wattslot.planning import (
     cancelled,
+    choices,
     declared,
     ended,
     heater_air,
@@ -272,13 +273,16 @@ class RequestableDevice(BaseModel):
     placeable: bool = True
 
 
-class NewRequest(BaseModel):
-    device: str  # clé de l'équipement
+class RequestDates(BaseModel):
     latest: date | None = None  # date de la demande ; aucune : dès que possible
     # Date « au plus tard » (d'aujourd'hui à cette date) plutôt que « le » (ce jour-là).
     flexible: bool = False
     # Terminé avant cette heure, le jour où le cycle tourne ; aucune : pas de limite d'heure.
     finish_hour: int | None = Field(default=None, ge=1, le=24)
+
+
+class NewRequest(RequestDates):
+    device: str  # clé de l'équipement
     # Un cycle de plus : une demande s'ajoute à celle déjà ouverte, au lieu d'en changer la date.
     another: bool = False
 
@@ -1853,6 +1857,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             asked.flexible,
         )
 
+    @app.put("/api/requests/{request_id}")
+    def change_request(
+        request: Request, request_id: int, dates: RequestDates
+    ) -> user_requests.UserRequest:
+        """« Modifier la demande » : cette demande-là, et aucune autre du même appareil ; 404
+        inconnue, 409 close ou déjà lancée."""
+        database = request.app.state.database
+        found = user_requests.change(
+            database, request_id, dates.latest, dates.finish_hour, dates.flexible
+        )
+        if found is None:
+            if user_requests.get(database, request_id) is None:
+                raise HTTPException(status_code=404, detail="Demande inconnue")
+            raise HTTPException(status_code=409, detail="request_not_changeable")
+        return found
+
     def close_request(
         request: Request, request_id: int, status: user_requests.Status
     ) -> user_requests.UserRequest:
@@ -1867,6 +1887,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             request.app.state.database, uid, keep_moment=status is user_requests.Status.DONE
         )
         cancelled.forget_request(request.app.state.database, uid)
+        choices.forget_request(request.app.state.database, uid)
         if found is None:
             raise HTTPException(status_code=404, detail="Demande inconnue")
         if status is not user_requests.Status.DONE or before is None:

@@ -164,6 +164,8 @@ def test_routes(tmp_path: Path) -> None:
         assert (
             api.post("/api/planning/cancelled", json={"device": "Chauffe-eau"}).status_code == 201
         )
-        assert api.get("/api/planning/cancelled").json() == [{"device": "Chauffe-eau"}]
+        assert api.get("/api/planning/cancelled").json() == [
+            {"device": "Chauffe-eau", "request": None}
+        ]
         assert api.delete("/api/planning/cancelled/Chauffe-eau").status_code == 204
         assert api.delete("/api/planning/cancelled/Chauffe-eau").status_code == 404

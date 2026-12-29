@@ -367,7 +367,8 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
     timeline = with_waits(timeline, moment, context)
     view = view.model_copy(update={"timeline": timeline})
     actions = upcoming_actions(view.timeline, explanations, moment, context, details, launched)
-    dropped = cancelled.load(state.database, plan.day)
+    cancellations = cancelled.on_day(state.database, plan.day)
+    dropped = {row.device for row in cancellations}
     confirmed = confirmed_starts(view.timeline, launches, context)
     if actions:
         reminded = reminders.pending(state.database, plan.day)
@@ -393,7 +394,9 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
             "confirmed_starts": confirmed,
             "declared_launches": [start.device for start in confirmed],
             # Planifications annulées pour aujourd'hui, rétablies depuis la frise.
-            "timeline": view.timeline.model_copy(update={"cancelled": sorted(dropped)}),
+            "timeline": view.timeline.model_copy(
+                update={"cancelled": sorted(dropped), "cancellations": cancellations}
+            ),
         }
     )
 
