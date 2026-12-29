@@ -114,6 +114,7 @@ from wattslot.planning import (
     run_log,
     weather,
 )
+from wattslot.planning.apart import run_apart
 from wattslot.planning.assemble import TaskRules, build_input, rules_from_tasks, to_v1
 from wattslot.planning.cancelled import router as cancelled_routes
 from wattslot.planning.choices import router as choices_routes
@@ -121,7 +122,7 @@ from wattslot.planning.cycles import Segment
 from wattslot.planning.declared import router as declared_routes
 from wattslot.planning.explain import catalog as explain_catalog
 from wattslot.planning.journal import CycleJournal
-from wattslot.planning.runner import Context, RunReport, refresh_actual, run, stored_plan
+from wattslot.planning.runner import Context, RunReport, refresh_actual, stored_plan
 from wattslot.planning.scheduler import PlanningScheduler, SchedulerStatus
 from wattslot.planning.sources import (
     Forecasts,
@@ -451,7 +452,7 @@ def _scheduler(
             data_dir=data_dir,
         )
         used_before = memory.heap_used()  # sépare ce que gagne le calcul (``memory.py``)
-        report = await run(context, now)
+        report = await run_apart(context, now)
         await _notify(client, database, now, raw.zone, report, week_of, alerts_of)
         if after_run is not None:
             await after_run()  # capteurs publiés dans HA : la prévision vient de changer
@@ -1482,7 +1483,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return done
             try:
                 now = datetime.now(UTC)
-                report = await run(context, now, manual=True)
+                report = await run_apart(context, now, manual=True)
             except ForecastUnavailable as exc:
                 raise HTTPException(
                     status_code=409, detail=f"Aucune prévision solaire pour le {exc}"
@@ -1548,7 +1549,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 data_dir=settings.data_dir,
             )
             try:
-                report = await run(context, now, manual=True)
+                report = await run_apart(context, now, manual=True)
             except ForecastUnavailable as exc:
                 raise HTTPException(
                     status_code=409, detail=f"Aucune prévision solaire pour le {exc}"
