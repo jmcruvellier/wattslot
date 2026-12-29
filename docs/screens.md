@@ -41,7 +41,7 @@ Tap a cycle on the timeline, or its reason under **Up next**: its state, and wha
 
 - **Not today** keeps the request and takes it out of today's plan; **Restore** puts it back.
 - **Cancel the request** gives it up for good, after a confirmation. While the appliance runs, **Remove the request** does the same; the appliance keeps running.
-- Under the timeline: the requests *not placed yet*, then those cancelled for today with **Not today**. Tap one to open it.
+- **Requests**, a tab of the report of the day in **Day** and in **Report**, lists every request of the day shown: pending, in progress, set aside with **Not today**, finished or cancelled (folded). Each line has the most useful action; tap it for the others. On a phone, a link opens the list. Beyond seven days back, the tab is not shown.
 - A cancelled request, or one closed without a measured cycle, stays seven days in **Recent requests**, in the **Cycles** of the appliance.
 
 ### When you say it's finished
@@ -76,7 +76,7 @@ What a **day**, a **month** or a **year** cost, against what it would have cost 
 
 ![Report of a day](images/en/report-desktop-light.png)
 
-- **The detail** has a tab for consumption, the curve, the cost, the devices, and the forecast against what happened.
+- **The detail** has a tab for consumption, the curve, the cost, the devices, the forecast against what happened, and, for a day, its requests.
 - Under the house, **Solar production** says how much the panels produced and where it went: used directly, to the battery, to the grid. The house itself shows what the home consumed, so *Direct solar* is only part of the production.
 - Today's report counts the measured hours, then the forecast until midnight: this is the **Estimated end of day**. **Measured** keeps the measured hours only, in every tab except the forecast; it then gives the same figures as today's bar in the month.
 - A month and a year count measurements only. The day or month **in progress** has a dashed outline, and says until when it is measured; hatching is for missing measurements.

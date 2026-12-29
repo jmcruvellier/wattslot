@@ -13,6 +13,7 @@ import { capitalized } from "../plan/sky";
 import type { CardLine } from "../plan/types";
 import { chargeDone } from "./chargeLine";
 import CyclePanel from "./CyclePanel";
+import { RequestsPanel } from "./DayRequests";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
 import HistoryWait from "./HistoryWait";
 import { useHouse } from "./home";
@@ -47,6 +48,8 @@ export default function PanelView({ panel }: { panel: Panel }) {
       return <RunPanel />;
     case "start":
       return <CyclePanel key={panel.request ?? `${panel.cycle}-${panel.day}`} {...panel} />;
+    case "requests":
+      return <RequestsPanel key={panel.day} day={panel.day} />;
     case "edit":
       return <EditPanel key={panel.request} request={panel.request} />;
     case "hour":

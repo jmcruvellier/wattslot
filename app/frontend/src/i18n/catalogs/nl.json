@@ -2453,7 +2453,8 @@
     "tab": {
       "cost": "Kosten",
       "curve": "Curve",
-      "forecast": "Voorspeld"
+      "forecast": "Voorspeld",
+      "requests": "Aanvragen"
     },
     "the_detail": "De details",
     "source": {
@@ -3270,8 +3271,13 @@
       "off_short_many": "{count} geannuleerd",
       "last_cancelled": "geannuleerd",
       "last_unmeasured": "klaar, geen cyclus gemeten",
-      "off_today": "geannuleerd voor vandaag",
-      "off_short": "geannuleerd"
+      "off_short": "geannuleerd",
+      "group_waiting": "In afwachting",
+      "group_running": "Bezig",
+      "group_ended": "Klaar en geannuleerd",
+      "cancelled_at": "Aanvraag geannuleerd om {time}",
+      "limit_tomorrow": "Vandaag al voorbij: het apparaat draait op zijn vroegst morgen.",
+      "limit_over": "Dit tijdstip is vandaag al voorbij."
     }
   },
   "news": {

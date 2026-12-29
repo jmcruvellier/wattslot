@@ -2453,7 +2453,8 @@
     "tab": {
       "cost": "Cost",
       "curve": "Curve",
-      "forecast": "Forecast"
+      "forecast": "Forecast",
+      "requests": "Requests"
     },
     "the_detail": "The detail",
     "source": {
@@ -3270,8 +3271,13 @@
       "off_short_many": "{count} cancelled",
       "last_cancelled": "cancelled",
       "last_unmeasured": "finished, no cycle measured",
-      "off_today": "cancelled for today",
-      "off_short": "cancelled"
+      "off_short": "cancelled",
+      "group_waiting": "Pending",
+      "group_running": "In progress",
+      "group_ended": "Finished and cancelled",
+      "cancelled_at": "Request cancelled at {time}",
+      "limit_tomorrow": "Already past today: the appliance will run tomorrow at the earliest.",
+      "limit_over": "This time is already past today."
     }
   },
   "news": {

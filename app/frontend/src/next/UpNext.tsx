@@ -14,10 +14,10 @@ import { shortReason } from "../plan/shortReason";
 import { capitalized } from "../plan/sky";
 import type { DayView, NextAction } from "../plan/types";
 import { useNowMinute } from "./data";
+import { useDayRequests, type DayRequest } from "./DayRequests";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import type { DayRow } from "./model";
-import { useOffPlan, type OffPlanItem } from "./OffPlan";
 import { usePanel } from "./panel";
 import { useShell } from "./shell";
 import { Btn, Plain } from "./ui";
@@ -42,7 +42,13 @@ export default function UpNext({ view, tomorrow, rows }: { view: DayView; tomorr
   const { t } = useI18n();
   const minute = useNowMinute();
   const items = upcoming(view, tomorrow, rows, minute);
-  const rest = useOffPlan(view);
+  const { open } = usePanel();
+  const { rows: asked } = useDayRequests(view.day, view);
+  const rest: RestOf = {
+    waiting: asked.filter((item) => item.reading.step === "unplaced"),
+    off: asked.filter((item) => item.reading.step === "off"),
+    open: () => open({ kind: "requests", day: view.day }),
+  };
   const more = rest.waiting.length + rest.off.length > 0;
   const nameOf = (item: Upcoming) => (item.kind === "charge" ? t("plan.full_charge.title") : item.device);
   const kindOf = (item: Upcoming) =>
@@ -162,16 +168,13 @@ interface Shown {
   nameOf: (item: Upcoming) => string;
 }
 
-type RestOf = { waiting: OffPlanItem[]; off: OffPlanItem[] };
+type RestOf = { waiting: DayRequest[]; off: DayRequest[]; open: () => void };
 
-/** Ce qui n'a pas d'heure : une demande à placer s'ouvre ; une seule annulée est nommée, plusieurs ne
- * sont que comptées, et se lisent sous la frise du jour. */
-function useOffLine({ off }: RestOf) {
+/** Ce qui n'a pas d'heure se lit et se gère dans les demandes du jour. */
+function useOffLine({ off }: RestOf): string | null {
   const { t } = useI18n();
-  const { go } = usePanel();
   if (off.length === 0) return null;
-  const text = off.length === 1 ? `${off[0].name} : ${t("next.asked.off_short")}` : t("next.asked.off_short_many", { count: off.length });
-  return { text, open: () => (off.length === 1 ? off[0].open() : go({ view: "day", date: null })) };
+  return off.length === 1 ? `${off[0].name} : ${t("next.asked.off_short")}` : t("next.asked.off_short_many", { count: off.length });
 }
 
 /** Cadre étroit : sur une ligne, sous les cartes. */
@@ -181,14 +184,15 @@ function Rest(rest: RestOf) {
   return (
     <p className="nx-up-rest">
       {rest.waiting.map((item) => (
-        <Plain key={item.id} onClick={item.open}>
+        <Plain key={item.id} onClick={rest.open}>
           <DeviceGlyph kind={item.kind} size={16} />
           {item.name} <small>{t("next.asked.to_place")}</small>
         </Plain>
       ))}
       {line && (
-        <Plain onClick={line.open}>
-          <small>{line.text}</small>
+        <Plain onClick={rest.open}>
+          <small>{line}</small>
+          <Glyph name="chevron-right" size={14} />
         </Plain>
       )}
     </p>
@@ -238,7 +242,7 @@ function EventList({ items, current, onSelect, nameOf, kindOf, now, rest }: Show
         })}
         {rest.waiting.map((item) => (
           <li key={item.id}>
-            <Plain onClick={item.open}>
+            <Plain onClick={rest.open}>
               <DeviceGlyph kind={item.kind} size={18} />
               <b>{item.name}</b>
               <small>{t("next.asked.to_place")}</small>
@@ -247,8 +251,9 @@ function EventList({ items, current, onSelect, nameOf, kindOf, now, rest }: Show
         ))}
         {line && (
           <li>
-            <Plain className="nx-up-off" onClick={line.open}>
-              {line.text}
+            <Plain className="nx-up-off" onClick={rest.open}>
+              <span>{line}</span>
+              <Glyph name="chevron-right" size={14} />
             </Plain>
           </li>
         )}

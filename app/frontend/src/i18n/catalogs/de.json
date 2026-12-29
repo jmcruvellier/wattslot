@@ -2453,7 +2453,8 @@
     "tab": {
       "cost": "Kosten",
       "curve": "Kurve",
-      "forecast": "Prognose"
+      "forecast": "Prognose",
+      "requests": "Anfragen"
     },
     "the_detail": "Im Einzelnen",
     "source": {
@@ -3270,8 +3271,13 @@
       "off_short_many": "{count} abgesagt",
       "last_cancelled": "storniert",
       "last_unmeasured": "fertig, kein Zyklus gemessen",
-      "off_today": "für heute abgesagt",
-      "off_short": "abgesagt"
+      "off_short": "abgesagt",
+      "group_waiting": "Offen",
+      "group_running": "Läuft",
+      "group_ended": "Beendet und storniert",
+      "cancelled_at": "Anfrage um {time} storniert",
+      "limit_tomorrow": "Heute schon vorbei: Das Gerät läuft frühestens morgen.",
+      "limit_over": "Diese Uhrzeit ist heute schon vorbei."
     }
   },
   "news": {

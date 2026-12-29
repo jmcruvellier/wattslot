@@ -14,7 +14,6 @@ import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import Links from "./Links";
 import { dayLines, drawnEnds, hourReading, joints, labelSides, offPeak, rests, segLabel, speedOf, type DayRow, type Seg } from "./model";
-import OffPlan from "./OffPlan";
 import { useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
 import { useSize, type Line } from "./plotMath";
@@ -208,7 +207,6 @@ export default function Timeline({
           ))}
         </ul>
       </div>
-      <OffPlan view={view} />
     </div>
   );
 }

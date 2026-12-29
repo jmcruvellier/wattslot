@@ -9,7 +9,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { cycleLabels } from "../plan/cycleLabel";
 import { planAgain } from "../plan/declared";
 import { clock, hour } from "../plan/format";
-import { shiftDay } from "./data";
+import { shiftDay, useNowMinute } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel } from "./panel";
@@ -30,6 +30,14 @@ const NOON = 12;
 // « avant 24 h » ne limiterait rien.
 const FINISH_HOURS = Array.from({ length: 23 }, (_, index) => index + 1);
 
+/** Heures limites encore possibles : demandé pour aujourd'hui, une heure passée ne se tient plus. */
+const boundToday = ({ mode, day }: Wanted, today: string) => mode !== "asap" && day === today;
+const isOver = (finish: number, minute: number) => finish * 60 <= minute;
+/** Midi, sinon la dernière heure du jour : jamais une heure déjà passée ; aucune après 23 h. */
+const firstLimit = (minute: number): number | null => [NOON, FINISH_HOURS[FINISH_HOURS.length - 1]].find((h) => !isOver(h, minute)) ?? null;
+/** L'heure limite est passée, le jour même : la demande ne peut plus la tenir. */
+const tooLate = (wanted: Wanted, today: string, minute: number) => wanted.finish !== null && boundToday(wanted, today) && isOver(wanted.finish, minute);
+
 const datesOf = ({ mode, day, finish }: Wanted) => ({
   latest: mode === "asap" ? null : day,
   flexible: mode === "by",
@@ -39,6 +47,7 @@ const datesOf = ({ mode, day, finish }: Wanted) => ({
 export function RunPanel() {
   const { language, t } = useI18n();
   const { today, view } = useShell();
+  const minute = useNowMinute();
   const { open } = usePanel();
   const house = useHouse();
   const { requests, devices, failed } = useRequests();
@@ -118,10 +127,10 @@ export function RunPanel() {
       {chosen && unknown && <p>{t("requests.unknown_cycle")}</p>}
       {chosen && !unknown && (
         <>
-          <WhenFields value={wanted} today={today} onChange={setWanted} />
+          <WhenFields value={wanted} today={today} minute={minute} onChange={setWanted} />
           {state === "failed" && <p role="alert">{t("requests.failed")}</p>}
           <div className="nx-ask-actions">
-            <Btn primary disabled={state === "busy"} aria-busy={state === "busy"} onClick={() => void ask()}>
+            <Btn primary disabled={state === "busy" || tooLate(wanted, today, minute)} aria-busy={state === "busy"} onClick={() => void ask()}>
               {t(own.length > 0 ? "requests.add_cycle" : "requests.ask")}
             </Btn>
           </div>
@@ -160,6 +169,7 @@ export function EditPanel({ request: id }: { request: number }) {
 function EditForm({ request, name }: { request: UserRequest; name: string }) {
   const { t } = useI18n();
   const { today } = useShell();
+  const minute = useNowMinute();
   const { open } = usePanel();
   const house = useHouse();
   const latest = request.latest?.slice(0, 10);
@@ -191,13 +201,13 @@ function EditForm({ request, name }: { request: UserRequest; name: string }) {
           <p data-tone="dim">{t("requests.edit_title")}</p>
         </div>
       </header>
-      <WhenFields value={wanted} today={today} onChange={setWanted} />
+      <WhenFields value={wanted} today={today} minute={minute} onChange={setWanted} />
       {state === "failed" && <p role="alert">{t("requests.failed")}</p>}
       <div className="nx-ask-actions">
         <Btn disabled={state === "busy"} onClick={back}>
           {t("ui.close")}
         </Btn>
-        <Btn primary disabled={state === "busy"} aria-busy={state === "busy"} onClick={() => void send(() => putJson(url, datesOf(wanted)))}>
+        <Btn primary disabled={state === "busy" || tooLate(wanted, today, minute)} aria-busy={state === "busy"} onClick={() => void send(() => putJson(url, datesOf(wanted)))}>
           {t("settings.save")}
         </Btn>
       </div>
@@ -221,11 +231,17 @@ function EditForm({ request, name }: { request: UserRequest; name: string }) {
 }
 
 /** Quand : dès que possible, ce jour-là ou au plus tard ; les jours et l'heure limite à la demande. */
-function WhenFields({ value, today, onChange }: { value: Wanted; today: string; onChange: (value: Wanted) => void }) {
+function WhenFields({ value, today, minute, onChange: change }: { value: Wanted; today: string; minute: number; onChange: (value: Wanted) => void }) {
   const { language, t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const days = Array.from({ length: 7 }, (_, index) => shiftDay(today, index));
   const far = !days.includes(value.day);
+  const bound = boundToday(value, today);
+  const over = value.finish !== null && isOver(value.finish, minute);
+  // Ramenée à aujourd'hui, une demande n'emporte pas une heure limite déjà passée.
+  const onChange = (next: Wanted) => change(next.finish !== null && !tooLate(value, today, minute) && tooLate(next, today, minute) ? { ...next, finish: firstLimit(minute) } : next);
+  const hours = FINISH_HOURS.filter((h) => !bound || h === value.finish || !isOver(h, minute));
+  const first = bound || value.mode === "asap" ? (firstLimit(minute) ?? (bound ? null : NOON)) : NOON;
   const at = (day: string) => new Date(`${day}T12:00:00`);
   const calendar = () => {
     try {
@@ -285,15 +301,17 @@ function WhenFields({ value, today, onChange }: { value: Wanted; today: string; 
         )}
       </div>
       {value.finish === null ? (
-        <Plain className="nx-ask-quiet" onClick={() => onChange({ ...value, finish: NOON })}>
-          {t("next.asked.add_limit")}
-        </Plain>
+        first !== null && (
+          <Plain className="nx-ask-quiet" onClick={() => onChange({ ...value, finish: first })}>
+            {t("next.asked.add_limit")}
+          </Plain>
+        )
       ) : (
         <div className="nx-ask-limit">
           <label>
             <span>{t("requests.finish_before")}</span>
             <select value={value.finish} onChange={(event) => onChange({ ...value, finish: Number(event.target.value) })}>
-              {FINISH_HOURS.map((h) => (
+              {hours.map((h) => (
                 <option key={h} value={h}>
                   {hour(h, language)}
                 </option>
@@ -303,6 +321,8 @@ function WhenFields({ value, today, onChange }: { value: Wanted; today: string; 
           <Plain className="nx-ask-quiet" onClick={() => onChange({ ...value, finish: null })}>
             {t("next.asked.remove_limit")}
           </Plain>
+          {over && value.mode === "asap" && <small>{t("next.asked.limit_tomorrow")}</small>}
+          {over && bound && <small role="alert">{t("next.asked.limit_over")}</small>}
         </div>
       )}
     </>

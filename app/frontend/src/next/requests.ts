@@ -53,15 +53,6 @@ export function pending(requests: UserRequest[], view: DayView | undefined): Use
   return requests.filter((item) => item.status === "open" && !item.launched_on && !item.declared && !(item.cycle && started.has(item.cycle)));
 }
 
-/** Demandes d'un jour sans bloc sur sa frise. Aujourd'hui, aussi celles qui ne sont d'aucun jour. */
-export function unplaced(requests: UserRequest[], view: DayView, today: string): UserRequest[] {
-  const drawn = new Set(view.timeline.rows.flatMap((row) => row.planned.map((bar) => bar.request)));
-  const off = new Set(offOf(view).map((item) => item.request));
-  return pending(requests, view)
-    .filter((item) => (item.planned_day ?? today) === view.day && !(view.day === today && item.cycle) && !drawn.has(uidOf(item)) && !off.has(uidOf(item)))
-    .sort((a, b) => a.id - b.id);
-}
-
 export const notComputed = (request: UserRequest, view: DayView | undefined): boolean =>
   view?.computed_at != null && new Date(request.created_at) > new Date(view.computed_at);
 

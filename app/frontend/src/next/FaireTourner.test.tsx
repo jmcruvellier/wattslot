@@ -11,7 +11,8 @@ import { TODAY, WEEK } from "../plan/testViews";
 import type { DayView } from "../plan/types";
 import { forgetReads } from "./data";
 import NextApp from "./NextApp";
-import { closedAlone, unplaced, type UserRequest } from "./requests";
+import { askedOn } from "./cycleStep";
+import { closedAlone, type UserRequest } from "./requests";
 
 const DAY = "2026-10-17";
 const request = (id: number, extra: Partial<UserRequest> = {}): UserRequest => ({
@@ -112,6 +113,12 @@ const openSecond = async () => {
   await waitFor(() => expect(document.querySelector(".nx-cycle-head")).not.toBeNull());
 };
 
+/** Onglet « Demandes » du bilan de la journée. */
+const openTab = async () => {
+  window.location.hash = "#/planning";
+  fireEvent.click(await screen.findByRole("tab", { name: /^Demandes/ }));
+};
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-17T10:05:00Z") });
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR"]);
@@ -143,6 +150,43 @@ describe("« Faire tourner »", () => {
     await press("Demander");
     await waitFor(() => expect(sent).toEqual(['POST api/requests {"device":"dryer","latest":"2026-10-20","flexible":true,"finish_hour":12,"another":false}']));
     expect(await screen.findByText(/demandé au plus tard mardi 20 octobre/)).toBeInTheDocument();
+  });
+
+  it("heure limite : jamais proposée passée, ni gardée passée pour aujourd'hui", async () => {
+    vi.setSystemTime(new Date("2026-10-17T13:20:00Z")); // 15 h 20
+    const sent = server(TODAY, []);
+    show();
+    await press("Faire tourner");
+    await press("Lave-linge");
+    await press("Ce jour-là");
+    await press("Ajouter une heure limite");
+    const hours = () => [...screen.getByRole<HTMLSelectElement>("combobox", { name: "Terminé avant" }).options].map((item) => Number(item.value));
+    expect(screen.getByRole("combobox", { name: "Terminé avant" })).toHaveValue("23");
+    expect(hours()[0]).toBe(16);
+    // Demain, 10 h se tient ; revenir à aujourd'hui ne l'emporte pas.
+    await press("dimanche 18 octobre");
+    fireEvent.change(screen.getByRole("combobox", { name: "Terminé avant" }), { target: { value: "10" } });
+    await press("samedi 17 octobre");
+    expect(screen.getByRole("combobox", { name: "Terminé avant" })).toHaveValue("23");
+    // Dès que possible : 10 h vaut pour demain, et c'est dit.
+    await press("Dès que possible");
+    fireEvent.change(screen.getByRole("combobox", { name: "Terminé avant" }), { target: { value: "10" } });
+    expect(screen.getByText(/au plus tôt demain/)).toBeInTheDocument();
+    await press("Demander");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toContain('"finish_hour":10');
+  });
+
+  it("modifier une demande dont l'heure limite est passée : à changer avant d'enregistrer", async () => {
+    vi.setSystemTime(new Date("2026-10-17T13:20:00Z"));
+    server(twice([]), [request(4, { latest: DAY, flexible: false, finish_hour: 12, planned_day: DAY })]);
+    show();
+    await openTab();
+    await press("Modifier, Lave-linge");
+    expect(await screen.findByRole("alert")).toHaveTextContent("déjà passée");
+    expect(await button("Enregistrer")).toBeDisabled();
+    await press("Retirer");
+    expect(await button("Enregistrer")).toBeEnabled();
   });
 
   it("un appareil au cycle inconnu le dit, et ne se demande pas", async () => {
@@ -222,8 +266,8 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     view.timeline = { ...view.timeline, rows: view.timeline.rows.filter((row) => row.device !== "Lave-linge"), statuses: [], cancelled: names.map((item) => item.device), cancellations: names };
     const sent = server(view, PLACED.map((item) => ({ ...item, cycle: null, planned_day: null, start_min: null })));
     show();
-    await press(/Lave-linge #2\s*annulé pour aujourd'hui/);
-    await press("Rétablir");
+    await press(/^2 annulés$/);
+    await press("Rétablir, Lave-linge #2");
     await waitFor(() => expect(sent).toEqual(["DELETE api/planning/cancelled/Lave-linge #2?uid=app-2"]));
   });
 
@@ -233,34 +277,83 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     view.timeline.rows[view.timeline.rows.length - 1].planned = [bar("Lave-linge", "app-1", 10)];
     server(view, [request(1, { cycle: "Lave-linge", planned_day: DAY, launched_on: DAY }), request(4)]);
     show();
-    await waitFor(() => expect(document.querySelector(".nx-offplan button")).not.toBeNull());
-    fireEvent.click(document.querySelector(".nx-offplan button")!);
+    await openTab();
+    await press(/^Lave-linge\s*Pas encore placé$/);
     expect(await button("Modifier la demande")).toBeInTheDocument();
     expect(document.querySelector(".nx-cycle-head")).toHaveTextContent("Pas encore placé");
   });
 
-  it("sans bloc : la demande se lit sous la frise, et se modifie", async () => {
-    const view = twice([]);
-    view.timeline = { ...view.timeline, rows: view.timeline.rows.filter((row) => row.device !== "Lave-linge") };
-    server(view, [request(4)]);
+  it("l'onglet range les demandes par état, et « Retour » y ramène", async () => {
+    const view = twice([status("Lave-linge", 8, { status: "on_time", actual_start_min: 480 }), status("Lave-linge #2", 18)], [{ start_hour: 8, end_hour: 9.5, energy_kwh: 0.9, action: null, mode: null }]);
+    server(view, [
+      { ...PLACED[0], status: "done", closed_at: "2026-10-17T07:35:00Z" },
+      PLACED[1],
+      request(4),
+      request(5, { status: "cancelled", closed_at: "2026-10-17T08:54:00Z" }),
+      request(6, { status: "cancelled", closed_at: "2026-10-16T08:54:00Z" }),
+    ]);
     show();
-    const line = await waitFor(() => {
-      const found = document.querySelector<HTMLElement>(".nx-offplan button");
-      expect(found).toHaveTextContent("pas encore placé");
-      return found!;
-    });
-    fireEvent.click(line);
-    await press("Modifier la demande");
-    expect(await button("Enregistrer")).toBeInTheDocument();
+    await openTab();
+    // L'historique est replié, avec son nombre.
+    const old = await button(/^Terminées et annulées · 2/);
+    expect(old).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Demande annulée à 10h54")).toBeNull();
+    fireEvent.click(old);
+    const read = () => [...document.querySelectorAll(".nx-requests section")].map((part) => [part.querySelector("h3")!.textContent, ...[...part.querySelectorAll(".nx-requests-see small")].map((item) => item.textContent)]);
+    await waitFor(() =>
+      expect(read()).toEqual([
+        ["En attente", "Prévu de 18h à 19h30", "Pas encore placé"],
+        ["Terminées et annulées · 2 ", "Terminé, de 8h à 9h30", "Demande annulée à 10h54"],
+      ]),
+    );
+    expect(screen.getByRole("tab", { name: "Demandes · 2" })).toBeInTheDocument();
+    await press(/^Lave-linge\s*Pas encore placé$/);
+    expect(await button("Modifier la demande")).toBeInTheDocument();
+    await press("Retour");
+    expect(await screen.findByRole("tab", { name: "Demandes · 2" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("un cycle demandé en marche a son groupe, et compte encore ; « C'est terminé » vise sa demande", async () => {
+    const sent = server(twice([status("Lave-linge", 11.5, { actual_start_min: 690, running: true }), status("Lave-linge #2", 18)]), [{ ...PLACED[0], launched_on: DAY }, PLACED[1]]);
+    show();
+    await openTab();
+    expect(await screen.findByRole("tab", { name: "Demandes · 2" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "En cours" })).toHaveTextContent("Lave-linge #1En marche");
+    await press("C'est terminé, Lave-linge #1");
+    await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    expect(sent[0]).toContain("api/requests/1/");
+  });
+
+  it("« C'est lancé » d'une ligne vise sa demande", async () => {
+    const sent = server(twice(), PLACED);
+    show();
+    await openTab();
+    await press("C'est lancé, Lave-linge #2");
+    await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    expect(sent[0]).toContain("app-2");
+    expect(sent.join()).not.toContain("app-1");
+  });
+
+  it("Bilan, vue Jour : le même onglet ; sans quitter le jour", async () => {
+    server(twice(), PLACED);
+    window.location.hash = "#/report/day";
+    show();
+    fireEvent.click(await screen.findByRole("tab", { name: "Demandes · 2" }));
+    expect(await button("C'est lancé, Lave-linge #2")).toBeInTheDocument();
   });
 });
 
 describe("demandes sans bloc, ou closes", () => {
-  it("n'est sans bloc ni une demande placée, ni une annulée, ni une d'un autre jour", () => {
+  it("chaque demande se lit un seul jour, un cycle régulier compris", () => {
     const view = twice();
     view.timeline = { ...view.timeline, cancellations: [{ device: "Lave-linge #3", request: "app-3" }] };
-    const all = [...PLACED, request(3), request(4), request(5, { planned_day: "2026-10-18" }), request(6, { status: "cancelled" })];
-    expect(unplaced(all, view, DAY).map((item) => item.id)).toEqual([4]);
+    view.timeline.rows[view.timeline.rows.length - 1].planned.push(bar("Lave-linge #4", "recurrence:washer", 20));
+    const gone = { status: "cancelled" as const, closed_at: "2026-10-16T12:00:00Z" };
+    const all = [...PLACED, request(3), request(4), request(5, { planned_day: "2026-10-18" }), request(6, gone)];
+    const on = (day: string, plan?: DayView) => askedOn(day, DAY, plan, all, (key) => key).map((item) => item.id);
+    expect(on(DAY, view)).toEqual(["app-3", "app-1", "app-2", "app-4", "recurrence:washer"]);
+    expect(on("2026-10-18")).toEqual(["app-5"]);
+    expect(on("2026-10-16")).toEqual(["app-6"]);
   });
 
   it("une demande qui a donné un cycle mesuré n'est pas répétée", () => {

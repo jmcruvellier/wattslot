@@ -335,11 +335,11 @@ describe("« C'est lancé »", () => {
     expect(screen.queryByText("Lave-linge : annulé pour aujourd'hui.")).toBeNull();
     expect(document.querySelector(".nx-now > .nx-day-notice")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Lave-linge : annulé" }));
-    const restore = await screen.findByRole("button", { name: "Rétablir" });
-    expect(screen.getByText("Annulé pour aujourd'hui")).toBeInTheDocument();
+    const restore = await screen.findByRole("button", { name: "Rétablir, Lave-linge" });
+    expect(screen.getByRole("region", { name: "Pas aujourd'hui" })).toBeInTheDocument();
     await waitFor(() => expect(restore).toBeEnabled());
     fireEvent.click(restore);
-    await waitFor(() => expect(screen.queryByText("Annulé pour aujourd'hui")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Pas aujourd'hui" })).toBeNull());
     expect(sent.length).toBeGreaterThan(0);
   });
 });

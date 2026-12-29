@@ -41,7 +41,7 @@ Touchez un cycle sur la frise, ou sa raison sous **À venir** : son état, et ce
 
 - **Pas aujourd'hui** garde la demande et la retire du plan du jour ; **Rétablir** l'y remet.
 - **Annuler la demande** y renonce définitivement, après une confirmation. Pendant que l'appareil tourne, **Retirer la demande** fait de même ; l'appareil continue.
-- Sous la frise : les demandes *pas encore placées*, puis celles annulées pour aujourd'hui avec **Pas aujourd'hui**. Touchez-en une pour l'ouvrir.
+- **Demandes**, un onglet du bilan du jour dans **Journée** et dans **Bilan**, donne toutes les demandes du jour affiché : en attente, en cours, mises de côté avec **Pas aujourd'hui**, terminées ou annulées (repliées). Chaque ligne porte l'action la plus utile ; touchez-la pour les autres. Sur téléphone, un lien ouvre la liste. Au-delà de sept jours en arrière, l'onglet n'apparaît pas.
 - Une demande annulée, ou close sans cycle mesuré, reste sept jours dans **Dernières demandes**, dans les **Cycles** de l'appareil.
 
 ### Quand vous dites « C'est terminé »
@@ -76,7 +76,7 @@ Ce qu'ont coûté une **journée**, un **mois** ou une **année**, face à ce qu
 
 ![Bilan d'une journée](../images/fr/report-desktop-light.png)
 
-- **Le détail** a un onglet pour la consommation, la courbe, le coût, les appareils, et la prévision face à ce qui s'est passé.
+- **Le détail** a un onglet pour la consommation, la courbe, le coût, les appareils, la prévision face à ce qui s'est passé et, pour un jour, ses demandes.
 - Sous la maison, **Production solaire** dit ce que les panneaux ont produit et où c'est allé : consommé en direct, vers la batterie, vers le réseau. La maison montre ce qu'elle a consommé : *Soleil en direct* n'est donc qu'une partie de la production.
 - Le bilan d'aujourd'hui compte les heures mesurées, puis la prévision jusqu'à minuit : c'est la **Fin de journée estimée**. **Mesuré** ne garde que les heures mesurées, dans tous les onglets sauf la prévision ; il donne alors les mêmes chiffres que la colonne du jour dans le mois.
 - Un mois et une année ne comptent que des mesures. Le jour ou le mois **en cours** a un contour en pointillé, et dit jusqu'à quand il est mesuré ; les hachures sont pour les mesures absentes.

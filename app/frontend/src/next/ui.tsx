@@ -253,7 +253,7 @@ export function Split({
       <section className="nx-pane nx-left">{left}</section>
       <section className="nx-pane nx-right" aria-label={t("next.detail")}>
         {(shown || detail) && (
-          <Plain className={shown ? "nx-back" : "nx-back nx-back-phone"} onClick={() => (shown ? open(null) : onBack?.())}>
+          <Plain className={shown ? "nx-back" : "nx-back nx-back-phone"} onClick={() => (shown ? open((panel.kind === "start" && panel.back) || null) : onBack?.())}>
             <Glyph name="chevron-left" size={18} /> {t("next.back")}
           </Plain>
         )}

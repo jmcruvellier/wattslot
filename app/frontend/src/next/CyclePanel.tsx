@@ -9,20 +9,19 @@ import { useI18n } from "../i18n/I18nProvider";
 import { cancelTask, restoreTask } from "../plan/cancelled";
 import { cycleLabels } from "../plan/cycleLabel";
 import { confirmEnd, confirmStart, endKey, keyOfStart, planAgain, refresh, useSettled, useStarts, waitingFor, withdrawStart } from "../plan/declared";
-import { clock, power } from "../plan/format";
 import OtherStarts from "../plan/OtherStarts";
 import { capitalized } from "../plan/sky";
 import { startChoices } from "../plan/startChoices";
+import { readStep, stepText, type Step } from "./cycleStep";
 import { useDay, useNowMinute } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel } from "./panel";
-import { dayText, notComputed, offOf, uidOf, useRequests, wish } from "./requests";
+import { offOf, uidOf, useRequests, wish } from "./requests";
 import { useShell } from "./shell";
 import { Btn, Message, Plain } from "./ui";
 import { energyText } from "./units";
 
-type Step = "planned" | "late" | "confirmed" | "running" | "waiting" | "done" | "off" | "unplaced" | "later" | "dated" | "closed" | "gone";
 type Act = "launch" | "other" | "finished" | "withdraw" | "edit" | "not_today" | "cancel" | "remove" | "restore";
 
 /** Gestes de chaque état : ceux en boutons, puis ceux sous « … ». */
@@ -63,88 +62,18 @@ export default function CyclePanel({ cycle, day: opened, request: uid = null, ti
   const [other, setOther] = useState(times);
 
   const plan = view.data?.day === day ? view.data : undefined;
-  const bars = plan?.timeline.rows.flatMap((row) => row.planned.filter((bar) => !bar.carried).map((bar) => ({ row, bar, id: bar.cycle ?? row.device }))) ?? [];
-  // Le nom ne désigne le cycle que si aucune demande ne le dit : deux lessives portent le même.
-  const placed = bars.find((item) => (uid ? item.bar.request === uid : item.id === cycle)) ?? (uid && !asked ? bars.find((item) => item.id === cycle && !item.bar.request) : undefined);
-  const request = asked ?? (placed?.bar.request ? requests?.find((item) => uidOf(item) === placed.bar.request) : undefined);
+  const where = { cycle, uid, day, today, minute, plan, current, requests, off: dropped ? off : null };
+  const reading = readStep(where);
+  const { step, bars, placed, request, known, said } = reading;
   const owned = house.devices.find((item) => (request ? item.key === request.device : item.name === cycle.replace(/ #\d+$/, "")));
-  const known = placed?.id ?? off?.device ?? request?.cycle ?? (request ? null : cycle); // aucun : pas encore placée
   const id = known ?? owned?.name ?? cycle;
   const label = cycleLabels([...bars.map((item) => item.id), ...offOf(day === today ? current : undefined).map((item) => item.device), ...(known ? [known] : [])]).get(known ?? "") ?? id;
-  const status = day === today && known ? plan?.timeline.statuses.find((item) => item.device === known) : undefined;
-  const said = plan?.confirmed_starts?.find((item) => (uid && item.request ? item.request === uid : item.device === known));
-  const from = status?.actual_start_min ?? null;
-  const measured = from === null ? undefined : placed?.row.actual.find((item) => Math.abs(item.start_hour * 60 - from) < 1);
-
-  const step: Step =
-    request && request.status !== "open"
-      ? "closed"
-      : dropped
-        ? "off"
-        : status && from !== null
-          ? status.waiting && status.still_w == null
-            ? "waiting"
-            : status.running
-              ? "running"
-              : "done"
-          : request?.launched_on || placed?.bar.launched
-            ? "running"
-            : said
-              ? "confirmed"
-              : placed
-                ? day < today
-                  ? "gone"
-                  : day > today
-                    ? "later"
-                    : placed.bar.start_hour * 60 < minute
-                      ? "late"
-                      : "planned"
-                : request
-                  ? day > today
-                    ? "dated"
-                    : "unplaced"
-                  : "gone";
   // Le bouton qui en remplace un autre ne reçoit pas le second clic d'un double clic.
   const settled = useSettled(`${uid ?? id} ${step} ${asking ?? ""}`);
   if (!requests || (!plan && !request) || (!plan && view.loading)) {
     return <Message title={t(!requests || report.loading || view.loading ? "next.loading" : "next.unavailable")} />;
   }
 
-  const time = (at: number) => clock((at * 60) % 1440, language);
-  const end = placed ? placed.bar.end_hour : null;
-  const due = placed && from !== null ? from / 60 + placed.bar.end_hour - placed.bar.start_hour : null;
-  const state = (): string => {
-    switch (step) {
-      case "planned":
-        return t("next.asked.planned", { start: time(placed!.bar.start_hour), end: time(end!) });
-      case "later":
-        return t("next.asked.planned_day", { day: dayText(day, today, language, t), start: time(placed!.bar.start_hour), end: time(end!) });
-      case "late":
-        return t("next.asked.late", { time: time(placed!.bar.start_hour) });
-      case "confirmed":
-        return t("starts.state_at", { time: clock(said!.at_min, language) });
-      case "running":
-        return status?.still_w != null
-          ? `${t("next.row.running")}, ${t("starts.still", { power: power(status.still_w) })}`
-          : due !== null && due * 60 > minute
-            ? t("next.asked.running_until", { time: time(due) })
-            : t("next.row.running");
-      case "waiting":
-        return t("next.asked.end_unsure");
-      case "done":
-        return measured ? t("next.asked.done_span", { start: time(measured.start_hour), end: time(measured.end_hour) }) : t("next.row.done");
-      case "off":
-        return t("next.asked.off");
-      case "dated":
-        return t("requests.planned_on", { day: dayText(day, today, language, t) });
-      case "unplaced":
-        return t(request && notComputed(request, current) ? "requests.not_computed" : "next.asked.unplaced");
-      case "closed":
-        return t(request?.status === "done" ? "next.row.done" : "next.asked.cancelled");
-      case "gone":
-        return t("next.asked.gone");
-    }
-  };
   const tone = step === "late" ? "late" : ["off", "unplaced", "closed", "gone"].includes(step) ? "dim" : step === "done" ? "ok" : undefined;
 
   const run = async (action: () => Promise<unknown>, after: () => unknown) => {
@@ -199,7 +128,7 @@ export default function CyclePanel({ cycle, day: opened, request: uid = null, ti
         <DeviceGlyph kind={owned?.kind ?? null} size={34} />
         <div>
           <h2>{label}</h2>
-          <p data-tone={tone}>{capitalized(state())}</p>
+          <p data-tone={tone}>{capitalized(stepText(reading, where, language, t))}</p>
         </div>
       </header>
       {buttons.length + more.length > 0 && (

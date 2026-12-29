@@ -7964,8 +7964,14 @@ html:has(.nx-ask[data-large]) {
 
 .nx-ask-limit {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s2);
+}
+
+.nx-ask-limit > small {
+  flex-basis: 100%;
+  color: var(--text-dim);
 }
 
 .nx-ask-limit label {
@@ -7987,7 +7993,7 @@ html:has(.nx-ask[data-large]) {
 }
 
 .nx :is(.nx-ask-pending, .nx-last-requests) ul,
-.nx ul.nx-offplan,
+.nx .nx-requests ul,
 .nx .nx-more ul {
   display: grid;
   margin: 0;
@@ -7996,7 +8002,6 @@ html:has(.nx-ask[data-large]) {
 }
 
 .nx .nx-ask-pending button,
-.nx .nx-offplan button,
 .nx-last-requests li {
   display: flex;
   align-items: center;
@@ -8006,32 +8011,103 @@ html:has(.nx-ask[data-large]) {
   text-align: left;
 }
 
-:is(.nx-ask-pending button, .nx-last-requests li) > span,
-.nx-offplan :is(b, span) {
+:is(.nx-ask-pending button, .nx-last-requests li) > span {
   flex: 1;
 }
 
-:is(.nx-ask-pending, .nx-offplan, .nx-last-requests) small {
+:is(.nx-ask-pending, .nx-requests, .nx-last-requests) small {
   color: var(--text-dim);
   font-size: var(--sm);
 }
 
-/* ---- Sous la frise : sans bloc, puis annulé ---- */
-.nx ul.nx-offplan {
-  margin-top: 4px;
-  font-size: var(--sm);
+/* ---- Demandes d'un jour ---- */
+.nx-pane-head + .nx-requests {
+  margin-top: var(--s3);
 }
 
-.nx-offplan b {
+.nx-requests {
+  display: grid;
+  gap: var(--s4);
+}
+
+.nx .nx-requests h3 {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--sm);
+  font-weight: 500;
+}
+
+.nx .nx-requests h3 button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  color: inherit;
+  font: inherit;
+}
+
+.nx-requests h3 svg {
+  transform: rotate(90deg);
+}
+
+.nx-requests h3 [aria-expanded="true"] svg {
+  transform: rotate(-90deg);
+}
+
+.nx-requests li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 56px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+.nx-requests li:last-child {
+  border-bottom: 0;
+}
+
+.nx .nx-requests-see {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+  min-height: 56px;
+  text-align: left;
+}
+
+.nx-requests-see > span {
+  display: grid;
+  min-width: 0;
+}
+
+.nx-requests-see b {
   font-weight: 600;
 }
 
-.nx .nx-offplan [data-dim] button {
+.nx-requests [data-dim] b {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.nx .nx-requests small[data-tone="late"] {
+  color: var(--nx-alert);
+}
+
+.nx-requests li > .nx-btn {
+  flex: none;
+}
+
+.nx-requests li > svg {
+  flex: none;
   color: var(--text-dim);
 }
 
 .nx .nx-up-list .nx-up-off {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   color: var(--text-dim);
 }
 
