@@ -17,6 +17,7 @@ import { startChoices, type StartChoice } from "../plan/startChoices";
 import type { CardLine } from "../plan/types";
 import { stillDrawing, useStarts, waitingFor, withdrawStart } from "../plan/declared";
 import RequestsSection from "../start/RequestsSection";
+import Cancelled from "./Cancelled";
 import { chargeDone } from "./chargeLine";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
 import HistoryWait from "./HistoryWait";
@@ -128,6 +129,7 @@ function DayRequests() {
           waits={waitingFor(view)}
         />
       </div>
+      {(day === null || day === today) && <Cancelled />}
     </>
   );
 }

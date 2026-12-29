@@ -25,11 +25,10 @@ const pct = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 /** Temps et heures, à l'échelle du graphique dessous. Une heure sans relevé ni prévision reçue
- * garde un tiret ; 24 h ne fait que finir l'axe. Allégé (``light``) : « 12° », l'unité au survol. */
-function Weather({ weather, dashes, step, end, light = false }: { weather: DayWeather | null | undefined; dashes: boolean; step: number; end: boolean; light?: boolean }) {
+ * garde un tiret ; 24 h ne fait que finir l'axe. */
+function Weather({ weather, dashes, step, end }: { weather: DayWeather | null | undefined; dashes: boolean; step: number; end: boolean }) {
   const { language, t } = useI18n();
   const full = (weather?.hours.length ?? 0) > 0;
-  const unit = weather?.temperature_unit ?? "";
   return (
     <div className="nx-weather" data-sky={full ? "full" : dashes ? "none" : undefined}>
       {[...HOURS, 24].filter((h) => h % step === 0).map((hour) => {
@@ -37,11 +36,11 @@ function Weather({ weather, dashes, step, end, light = false }: { weather: DayWe
         const icon = item?.condition ? skyIcon(item.condition, item.night) : null;
         // Une heure passée sans relevé garde la dernière prévision reçue : elle se dit.
         const old = item !== null && item.past && item.source === "forecast";
-        const title = item ? [capitalized(skyLabel(t, item.condition, item.night)), light && item.temperature != null && `${kwh(item.temperature, 0)} ${unit}`, old && t("next.weather_forecast")].filter(Boolean).join(", ") : t("next.no_weather");
+        const title = item ? [capitalized(skyLabel(t, item.condition, item.night)), old && t("next.weather_forecast")].filter(Boolean).join(", ") : t("next.no_weather");
         return (
           <span key={hour} style={{ left: pct(hour) }} data-edge={hour === 24 && end ? "end" : undefined} data-empty={hour === 24 && !item} data-old={old || undefined} title={title}>
             {full && (icon ? <Glyph name={icon === "today" ? "sun" : icon} size={20} /> : <i />)}
-            {(full || dashes) && <b>{item?.temperature == null ? "—" : light ? `${kwh(item.temperature, 0)}°` : `${kwh(item.temperature, 0)} ${unit}`}</b>}
+            {(full || dashes) && <b>{item?.temperature == null ? "—" : `${kwh(item.temperature, 0)} ${weather?.temperature_unit ?? ""}`}</b>}
             <em>{wholeHour(hour, language)}</em>
           </span>
         );
@@ -170,7 +169,7 @@ export default function Timeline({
     <div ref={measure} className="nx-timeline" data-light={light || undefined} style={style}>
       <Legend lines={lines} series={series} note={without && t("next.charge.curves_without")} light={light} />
       <div className="nx-timeline-head">
-        <Weather weather={report?.weather} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} light={light} />
+        <Weather weather={report?.weather} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} />
       </div>
       <div className="nx-timeline-body" style={{ "--rows": Math.max(1, rows.length) } as CSSProperties}>
         <div key={Math.round(size.width / 40)} ref={text} className="nx-timeline-overlay" aria-hidden="true">

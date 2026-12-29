@@ -25,7 +25,7 @@ const action = (device: string, request: string, extra: Partial<NextAction> = {}
 });
 const QUEUE = [action("Lave-linge", "app-1"), action("Sèche-linge", "app-2")];
 
-function server({ queue = QUEUE, delay = 0, status = 201 } = {}) {
+function server({ queue = QUEUE, delay = 0, status = 201, timeline = TODAY.timeline } = {}) {
   const said: { device: string; request: string }[] = [];
   const sent: string[] = [];
   vi.stubGlobal(
@@ -49,7 +49,7 @@ function server({ queue = QUEUE, delay = 0, status = 201 } = {}) {
       if (url.startsWith("api/views/today")) {
         const next_action = queue.find((item) => !said.some((done) => done.request === item.request)) ?? null;
         const confirmed_starts = said.map((item) => ({ ...item, at_min: 602 }));
-        return Response.json({ ...TODAY, next_action, confirmed_starts });
+        return Response.json({ ...TODAY, next_action, confirmed_starts, timeline });
       }
       if (url.startsWith("api/views/week")) return Response.json(WEEK);
       if (url.startsWith("api/health")) return Response.json({ version: "1.1.0", mode: "standalone", read_only: false, connections: {} });
@@ -102,12 +102,34 @@ describe("« C'est lancé »", () => {
     expect(next).toBeDisabled();
     fireEvent.click(next);
     expect(sent).toEqual(["POST app-1"]);
-    // Le départ confirmé ne disparaît pas.
-    expect(screen.getByText(/départ confirmé à 10h02, pas encore détecté/)).toBeInTheDocument();
+    // « À venir » ne garde que les prochaines actions.
+    const up = document.querySelector(".nx-up") as HTMLElement;
+    expect(within(up).queryByText(/pas encore détecté/)).toBeNull();
+    expect(within(up).queryByRole("button", { name: "Annuler le départ" })).toBeNull();
     // Un vrai second départ reste possible, un peu après.
     await waitFor(() => expect(launch(next.closest(".nx-launch") as HTMLElement)).toBeEnabled(), { timeout: 3000 });
     fireEvent.click(next);
     await waitFor(() => expect(sent).toEqual(["POST app-1", "POST app-2"]));
+  });
+
+  it("départ confirmé, pas encore détecté : se lit et s'annule depuis le panneau de l'appareil", async () => {
+    // Rien de mesuré encore pour ce cycle.
+    const timeline = {
+      ...TODAY.timeline,
+      rows: TODAY.timeline.rows.map((row) => (row.device === "Lave-linge" ? { ...row, actual: [] } : row)),
+      statuses: TODAY.timeline.statuses.map((item) => (item.device === "Lave-linge" ? { ...item, status: "planned" as const, actual_start_min: null, actual_kwh: null } : item)),
+    };
+    const sent = server({ timeline });
+    show();
+    fireEvent.click(launch(await card("Lave-linge")));
+    await waitFor(() => expect(document.querySelector('.nx-row-name [data-state="confirmed"]')).toHaveTextContent("départ confirmé à 10h02, pas encore détecté"));
+    fireEvent.click(document.querySelector('.nx-rows .nx-seg[data-state="confirmed"]') as HTMLElement);
+    const withdraw = await screen.findByRole("button", { name: "Annuler le départ" });
+    expect(withdraw.closest(".nx-start-said")).toHaveTextContent("Départ confirmé à 10h02, pas encore détecté");
+    fireEvent.click(withdraw);
+    await waitFor(() => expect(sent).toEqual(["POST app-1", "DELETE app-1"]));
+    // De nouveau à lancer.
+    await waitFor(() => expect(within(document.querySelector(".nx-up") as HTMLElement).getByRole("heading", { name: "Lave-linge" })).toBeInTheDocument());
   });
 
   it("réseau lent : l'envoi se voit, et rien d'autre ne part", async () => {
@@ -283,7 +305,7 @@ describe("« C'est lancé »", () => {
     expect(await screen.findByText("1 / 3")).toBeInTheDocument();
   });
 
-  it("annulé pour aujourd'hui : se défait dans « À venir », sans ligne « À vérifier »", async () => {
+  it("annulé pour aujourd'hui : rien sous « À venir », se rétablit dans « Faire tourner »", async () => {
     const sent: string[] = [];
     let cancelled = ["Lave-linge"];
     vi.stubGlobal(
@@ -307,9 +329,12 @@ describe("« C'est lancé »", () => {
         <NextApp />
       </I18nProvider>,
     );
-    expect(await screen.findByText("Lave-linge : annulé pour aujourd'hui.")).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector(".nx-now .nx-launch-idle")).not.toBeNull());
+    expect(screen.queryByText("Lave-linge : annulé pour aujourd'hui.")).toBeNull();
     expect(document.querySelector(".nx-now > .nx-day-notice")).toBeNull();
-    const restore = screen.getByRole("button", { name: "Rétablir" });
+    fireEvent.click(screen.getByRole("button", { name: "Faire tourner" }));
+    expect(await screen.findByText("Lave-linge : annulé pour aujourd'hui.")).toBeInTheDocument();
+    const restore = screen.getByRole("button", { name: "Rétablir Lave-linge" });
     await waitFor(() => expect(restore).toBeEnabled());
     fireEvent.click(restore);
     await waitFor(() => expect(screen.queryByText("Lave-linge : annulé pour aujourd'hui.")).toBeNull());

@@ -1,13 +1,13 @@
 // « À venir » de Planning › Maintenant : ce qui reste aujourd'hui et la nuit suivante. Dans un cadre
 // large, l'événement choisi avec ses actions et la liste des autres ; dans un cadre étroit, une
-// carte par événement, à faire glisser. Chaque action porte la demande de sa carte.
+// carte par événement, à faire glisser. Chaque action porte la demande de sa carte. Rien d'autre
+// dessous : départ confirmé et annulation se lisent et se défont dans la planification de l'appareil.
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { postJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
-import { restoreTask } from "../plan/cancelled";
-import { confirmStart, keyOfStart, type StartTarget, useSettled, useStarts, withdrawStart } from "../plan/declared";
+import { confirmStart, keyOfStart, type StartTarget, useSettled, useStarts } from "../plan/declared";
 import { clock, power, wholeHour } from "../plan/format";
 import { useFullChargeActions, useOptionTexts } from "../plan/fullCharge";
 import { shortReason } from "../plan/shortReason";
@@ -94,7 +94,7 @@ export default function UpNext({ view, tomorrow, rows }: { view: DayView; tomorr
 
   let body: ReactNode;
   if (!current) {
-    body = <Nothing view={view} rows={rows} />;
+    body = <Nothing rows={rows} />;
   } else if (wide || items.length === 1) {
     body = (
       <div className="nx-launch nx-up-frame" data-late={isLate(current)} data-many={items.length > 1 || undefined} data-fresh={gone !== null || undefined}>
@@ -102,16 +102,10 @@ export default function UpNext({ view, tomorrow, rows }: { view: DayView; tomorr
           {card(current)}
         </div>
         {items.length > 1 && <EventList items={items} current={current.id} onSelect={select} nameOf={nameOf} kindOf={kindOf} now={minute} />}
-        <Undoable view={view} />
       </div>
     );
   } else {
-    body = (
-      <>
-        <Carousel items={items} current={current.id} onSelect={select} nameOf={nameOf} gone={gone} card={card} />
-        <Undoable view={view} />
-      </>
-    );
+    body = <Carousel items={items} current={current.id} onSelect={select} nameOf={nameOf} gone={gone} card={card} />;
   }
   return (
     <section className="nx-up" ref={box} aria-label={t("next.upcoming.title")}>
@@ -123,7 +117,7 @@ export default function UpNext({ view, tomorrow, rows }: { view: DayView; tomorr
 
 /** Rien à venir : une ligne. « Faire tourner » est dans la navigation, et là seulement. Sans aucun
  * appareil à placer, le seul geste utile est d'en ajouter un. */
-function Nothing({ view, rows }: { view: DayView; rows: DayRow[] }) {
+function Nothing({ rows }: { rows: DayRow[] }) {
   const { t } = useI18n();
   const { go } = usePanel();
   const house = useHouse();
@@ -143,7 +137,6 @@ function Nothing({ view, rows }: { view: DayView; rows: DayRow[] }) {
       ) : (
         <p>{t("next.upcoming.nothing")}</p>
       )}
-      <Undoable view={view} />
     </div>
   );
 }
@@ -465,50 +458,6 @@ function ChargeEvent({ item, today, settled }: { item: Upcoming & { kind: "charg
       )}
       {error && <p role="alert">{error}</p>}
     </>
-  );
-}
-
-/** Départs confirmés que les mesures ne montrent pas encore : ils restent sous les yeux, et se
- * reprennent. */
-function Undoable({ view }: { view: DayView }) {
-  const { language, t } = useI18n();
-  const starts = useStarts();
-  const list = view.confirmed_starts ?? [];
-  const cancelled = view.timeline.cancelled ?? [];
-  const settled = useSettled([...list.map((item) => item.device), ...cancelled].join("|"));
-  const { reloadView } = useShell();
-  const [restoring, setRestoring] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  if (list.length === 0 && cancelled.length === 0) return null;
-  const restore = (device: string) => {
-    setRestoring(device);
-    setFailed(false);
-    restoreTask(device)
-      .then(reloadView, () => setFailed(true))
-      .finally(() => setRestoring(null));
-  };
-  return (
-    <ul className="nx-launch-said">
-      {list.map((item) => (
-        <li key={item.device}>
-          <span>
-            <b>{item.device}</b> {t("starts.state_at", { time: clock(item.at_min, language) })}
-          </span>
-          <Btn disabled={!settled || starts.busy !== null} onClick={() => void withdrawStart({ cycle: item.device, request: item.request, name: item.device })}>
-            {t("starts.withdraw")}
-          </Btn>
-        </li>
-      ))}
-      {cancelled.map((device) => (
-        <li key={`cancelled-${device}`}>
-          <span>{t("next.alert.cancelled", { device })}</span>
-          <Btn disabled={!settled || restoring !== null} onClick={() => restore(device)}>
-            {t("next.alert.restore")}
-          </Btn>
-        </li>
-      ))}
-      {failed && <li role="alert">{t("next.failed")}</li>}
-    </ul>
   );
 }
 
