@@ -124,7 +124,7 @@ def _merge_pool(
 
 
 def _says_off(item: Mapping[str, Any]) -> bool:
-    """L'explication de l'élément dit-elle « à l'arrêt toute la journée » ?"""
+    """L'explication de l'élément dit-elle qu'aucune heure n'est prévue ?"""
     reasons = (item.get("explication") or {}).get("raisons") or []
     return any(isinstance(r, Mapping) and r.get("code") == "runtime_off" for r in reasons)
 

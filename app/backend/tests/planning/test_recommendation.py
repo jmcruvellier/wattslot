@@ -46,10 +46,11 @@ def test_text_from_the_explanations_in_both_languages(path: Path) -> None:
 
 @pytest.mark.parametrize("path", STATES, ids=[p.stem for p in STATES])
 def test_a_runtime_off_all_day_is_said_once(path: Path) -> None:
-    """« Piscine : à l'arrêt toute la journée. » : la raison ne le répète pas derrière."""
+    """« Piscine : aucune heure de marche prévue. » : la raison ne le répète pas derrière."""
     text = recommendation(output(path))
 
-    assert "à l'arrêt toute la journée. À l'arrêt toute la journée." not in text
+    assert "aucune heure de marche prévue. Aucune heure de marche prévue." not in text
+    assert "à l'arrêt" not in text  # lancée à la main, elle tourne quand même
 
 
 def test_a_battery_that_does_not_move_has_no_maximum() -> None:
@@ -131,7 +132,7 @@ def test_missing_parts_reports_and_warnings() -> None:
     text = recommendation(state)
 
     assert "Batterie : aucune information disponible." in text
-    assert "Piscine (filtration) : à l'arrêt toute la journée." in text
+    assert "Piscine (filtration) : aucune heure de marche prévue." in text
     assert "Reportés :" in text and "Avertissements :" in text
 
 

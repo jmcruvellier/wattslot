@@ -65,7 +65,7 @@ def test_a_runtime_off_all_day_says_so_in_each_language() -> None:
     objective = Reason(code="objective", params={"objective": "cost"})
     explanation = Explanation(reasons=[objective, Reason(code="runtime_off")])
 
-    assert render(explanation, "fr") == "À l'arrêt toute la journée."
+    assert render(explanation, "fr") == "Aucune heure de marche prévue."
     assert len({render(explanation, lang) for lang in LANGUAGES}) == len(LANGUAGES)
 
 
