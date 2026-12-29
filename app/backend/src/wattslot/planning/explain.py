@@ -100,6 +100,21 @@ def _common(
     return reasons
 
 
+def _after_min(task: Task, starts: Mapping[str, int], problem: Problem) -> int | None:
+    """Fin du cycle à suivre, None sans cycle à suivre : celui dont ``task`` dépend, même si son
+    départ choisi l'en dispense, ou le précédent du même équipement ; à placer ou déjà fixé."""
+    by_key = {t.key: t for t in problem.tasks}
+    by_name = {t.name: t for t in problem.tasks}
+    parents = (
+        by_key.get(task.depends_on or task.released_from or ""),
+        by_name.get(task.follows or ""),
+    )
+    ends = [p.end_at(starts[p.name]) for p in parents if p is not None and p.name in starts]
+    if task.after_end_min is not None:
+        ends.append(task.after_end_min)
+    return max(ends, default=None)
+
+
 def _alternatives(
     task: Task,
     starts: dict[str, int],
@@ -111,17 +126,12 @@ def _alternatives(
     """Meilleurs autres départs permis du cycle (contraintes dures, ordre avec les cycles liés),
     le reste du plan inchangé, et si le meilleur d'entre eux note mieux que le départ du plan.
     Le départ choisi par l'utilisateur n'en retire aucun."""
-    by_key = {t.key: t for t in problem.tasks}
-    by_name = {t.name: t for t in problem.tasks}
-    earliest = task.earliest_min
-    # Cycles à finir avant : celui dont il dépend, et le précédent du même équipement.
-    for parent in (by_key.get(task.depends_on or ""), by_name.get(task.follows or "")):
-        if parent is not None and parent.name in starts:
-            earliest = max(earliest, parent.end_at(starts[parent.name]))
+    earliest = max(task.earliest_min, _after_min(task, starts, problem) or 0)
     children = [
         starts[t.name]
         for t in problem.tasks
-        if (t.depends_on == task.key or t.follows == task.name) and t.name in starts
+        if (task.key in (t.depends_on, t.released_from) or t.follows == task.name)
+        and t.name in starts
     ]
     latest_end = min(children) if children else math.inf
     found: list[tuple[float, int, Indicators]] = []
@@ -290,6 +300,9 @@ def explain(
                 alternatives=alternatives,
                 chosen=chosen,
             )
+            after = _after_min(task, starts, problem)
+            if after is not None:
+                explanation.after_min = after
         if explanation.reasons:
             item = item.model_copy(
                 update={"explanation": explanation, "justification": render(explanation, "fr")}

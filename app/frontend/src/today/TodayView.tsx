@@ -557,6 +557,7 @@ function NextActionCard({
             chosen={chosen}
             onChanged={onChanged}
             freeFrom={minuteOfDay()} // heure libre, comme la frise
+            after={action.after_min}
           />
           {/* Annule la planification de l'équipement pour aujourd'hui, sans quitter l'écran. */}
           <Button icon="close" disabled={cancelling} onClick={() => void cancel()}>

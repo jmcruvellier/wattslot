@@ -676,6 +676,7 @@ export default function TimelineCard({
               }}
               day={day}
               freeFrom={nowMin}
+              after={choices?.[picked.device]?.after}
             />
           )}
           {day === undefined && !declared.includes(picked.device) && (

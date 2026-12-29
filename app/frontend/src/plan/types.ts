@@ -296,6 +296,7 @@ export interface DeviceExplanation {
     raisons?: { code: string; params?: Record<string, unknown> }[];
     alternatives?: PlanAlternative[];
     choisi?: boolean;
+    apres_min?: number | null; // fin du cycle à suivre : aucun départ proposé avant
   };
 }
 
@@ -352,6 +353,7 @@ export interface NextAction {
   // Autres départs à venir, proposés par le plan, et départ choisi par l'utilisateur.
   alternatives?: { start_min: number; end_min: number; cost_eur_delta: number; import_kwh_delta: number }[];
   chosen?: boolean;
+  after_min?: number | null; // fin du cycle à suivre : aucune heure de départ proposée avant
 }
 
 // Échanges d'une phase avec le réseau sur la journée (backend : views.day.PhaseDay).

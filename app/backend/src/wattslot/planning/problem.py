@@ -72,6 +72,9 @@ class Task:
     priority: int  # 1 : récurrente du jour ; 3 : à la demande
     earliest_min: int
     depends_on: str | None = None  # clé d'une autre tâche à placer, à finir avant
+    # La même, quand un départ choisi par l'utilisateur en dispense ce calcul : l'ordre vaut
+    # encore pour les autres départs proposés (``explain.py``).
+    released_from: str | None = None
     chosen_min: int | None = None  # départ choisi par l'utilisateur, imposé au calcul
     # Départ annoncé par le plan précédent : gardé tant qu'un autre ne fait pas gagner plus
     # que la marge du moteur. Sans effet s'il n'est plus possible.
@@ -1191,6 +1194,7 @@ def _resolve_dependencies(
         earliest = task.earliest_min
         depends = task.depends_on
         after_end = None
+        released = None
         if depends is not None and depends in ends:
             # Cycle suivi déjà fixé : sa fin sert aussi au délai maximal (``within_min``).
             after_end = ends[depends]
@@ -1200,12 +1204,13 @@ def _resolve_dependencies(
             # suivre, qui reste à placer. Sinon un sèche-linge choisi à 10 h derrière une
             # lessive demandée à 8 h 21 (fin au plus tôt à 10 h 21) n'était plus placé du tout,
             # et son ancien bloc restait affiché (constaté le 20/11/2026).
-            depends = None
+            released, depends = depends, None
         updated = Task(
             **{
                 **task.__dict__,
                 "earliest_min": earliest,
                 "depends_on": depends,
+                "released_from": released,
                 "after_end_min": after_end,
             }
         )

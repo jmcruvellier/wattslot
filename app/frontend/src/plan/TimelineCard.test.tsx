@@ -659,6 +659,9 @@ describe("frise des équipements", () => {
         chosen: true,
       },
     });
+    const [dryer, ...rest] = view.explanations;
+    const after = { ...view, explanations: [{ ...dryer, explanation: { ...dryer.explanation, apres_min: 756 } }, ...rest] };
+    expect(startChoices(after)["Sèche-linge"].after).toBe(756);
   });
 
   it("deux cycles du même équipement : une ligne, et chaque cycle a sa feuille et son Annuler", async () => {

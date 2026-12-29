@@ -13,6 +13,7 @@ import type { DayView } from "./types";
 export interface StartChoice {
   alternatives: OtherStart[];
   chosen: boolean;
+  after?: number; // fin (minute) du cycle à suivre, s'il y en a un
 }
 
 /** Minutes depuis minuit maintenant, comme l'agenda : les autres départs ne se proposent
@@ -45,6 +46,7 @@ export function startChoices(view: DayView): Record<string, StartChoice> {
             import_kwh_delta: other.ecart_soutirage_kwh,
           })),
         chosen: explanation?.choisi ?? false,
+        ...(explanation?.apres_min != null && { after: explanation.apres_min }),
       };
     }
   }

@@ -59,6 +59,8 @@ class Explanation(_V1):
     # depuis l'interface ; ``chosen`` : le départ du plan a été choisi par l'utilisateur.
     alternatives: list[Alternative] = []
     chosen: bool = _v1_key("choisi", default=False)
+    # Fin (minute du jour) du cycle que celui-ci doit suivre : aucun départ proposé avant.
+    after_min: int | None = _v1_key("apres_min", default=None)
 
 
 class Slot(_V1):
