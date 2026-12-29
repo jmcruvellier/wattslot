@@ -14,7 +14,7 @@ import { CycleActs } from "./CycleActs";
 import CyclePanel from "./CyclePanel";
 import { askedOn, factsOf, readStep, stepText, toneOf, type Asked, type Reading, type Step } from "./cycleStep";
 import { shiftDay, useDay, useNowMinute, type DayReport } from "./data";
-import { ranOf, type Ran } from "./doneCycles";
+import { pastMidnight, ranOf, type Ran } from "./doneCycles";
 import { DoneCard, DoneSummary } from "./DoneRequests";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
@@ -160,6 +160,7 @@ export function DayRequests({ day, plan, report, list, focus = null }: { day: st
   const title = off.length > 0 ? t("next.asked.nothing_else") : cancelled.length === 0 ? t("next.asked.all_done") : day === today ? t("next.asked.nothing_left") : null;
   const key = (row: DayRequest) => (row.id === focus?.id ? `${row.id} ${focus.at}` : row.id);
   const aimed = (rows: DayRequest[]) => rows.some((row) => row.id === focus?.id);
+  const crossed = [...ran.values()].some((item) => typeof item === "object" && pastMidnight(item));
   const shared = [...ran.values()].some((item) => typeof item === "object" && (item.cost_eur != null || item.solar_percent != null));
   return (
     <div className="nx-requests">
@@ -178,7 +179,7 @@ export function DayRequests({ day, plan, report, list, focus = null }: { day: st
               <Done key={key(row)} row={row} ran={ran.get(row.id)} day={day} focused={row.id === focus?.id} />
             ))}
           </ul>
-          {shared && <p className="nx-asks-how">{t("next.asked.shared")}</p>}
+          {(shared || crossed) && <p className="nx-asks-how">{[shared && t("next.asked.shared"), crossed && t("next.asked.crossed")].filter(Boolean).join(" ")}</p>}
         </Section>
       )}
       {cancelled.length > 0 && (

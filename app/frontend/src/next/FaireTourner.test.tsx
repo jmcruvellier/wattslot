@@ -408,6 +408,23 @@ describe("demandes terminées", () => {
     await waitFor(() => expect(card("Lave-linge")).toHaveTextContent("Terminé, de 8h01 à 9h36"));
   });
 
+  it("deux coûts sous le centime se lisent comme tels, et leur total est exact", async () => {
+    const small = { cost_eur: 0.0061, energy_kwh: 0.448, solar_percent: 91.2611 };
+    server(twice(RAN), [done(1), done(2)], [washed("08:00", "09:30", small), washed("09:30", "11:00", { cost_eur: 0.0058, energy_kwh: 0.94, solar_percent: 96.1524 })]);
+    show();
+    await openTab();
+    expect(await text(".nx-asks-sum")).toBe("Tout est terminé2Cycles mesurés1,39 kWhÉnergie95 %Solaire0,01 €Coût");
+    for (const name of ["Lave-linge #1", "Lave-linge #2"]) expect(card(name)).toHaveTextContent("< 0,01 €");
+  });
+
+  it("un cycle passé minuit dit le lendemain, et qu'il compte en entier", async () => {
+    server(once({ planned_start_min: 1320, actual_start_min: 1320 }), [done(1)], [washed("22:00", "23:00", { end: "2026-10-18T02:04:00+02:00", minutes: 244 })]);
+    show();
+    await openTab();
+    await waitFor(() => expect(card("Lave-linge")).toHaveTextContent("Terminé, de 22h à 2h04 le lendemain"));
+    expect(screen.getByText(/compte ici en entier/)).toBeInTheDocument();
+  });
+
   it("créneau annoncé inconnu : rien n'est dit du départ ; coût inconnu : absent, pas zéro", async () => {
     server(once({ announced: false }), [done(1)], [washed("08:00", "09:30", { cost_eur: null, solar_percent: null })]);
     show();

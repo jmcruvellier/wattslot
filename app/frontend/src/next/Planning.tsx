@@ -26,7 +26,7 @@ import { useShell } from "./shell";
 import Timeline from "./Timeline";
 import UpNext from "./UpNext";
 import { Btn, Message, Plain, Split, Tabs } from "./ui";
-import { energyText } from "./units";
+import { costText, energyText } from "./units";
 import { DayNav } from "./PeriodPicker";
 import { dayName } from "./periods";
 import { asReported, weekDays, WeekCurves, WeekTable } from "./WeekMore";
@@ -684,7 +684,7 @@ function WeekDetail({ day }: { day: string }) {
     if (known == null) return null;
     // Un cycle qui passe minuit : ses heures d'après sont comptées au lendemain.
     const over = report.data?.when !== "past" && row.segs.some((item) => item.end > 24);
-    return over ? t("next.before_midnight", { cost: money(known, { digits: 2 }) }) : money(known, { digits: 2 });
+    return over ? t("next.before_midnight", { cost: costText(money, known) }) : costText(money, known);
   };
   return (
     <div className="nx-week-detail">

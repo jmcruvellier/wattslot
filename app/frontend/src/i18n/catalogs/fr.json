@@ -3299,7 +3299,9 @@
         "duration": "Plus long que d'habitude : {value} au lieu de {usual}",
         "power_high": "Plus puissant que d'habitude : {value} au lieu de {usual}",
         "power_low": "Moins puissant que d'habitude : {value} au lieu de {usual}"
-      }
+      },
+      "next_day": "{time} le lendemain",
+      "crossed": "Un cycle qui passe minuit compte ici en entier ; le bilan du jour s'arrête à minuit."
     }
   },
   "news": {

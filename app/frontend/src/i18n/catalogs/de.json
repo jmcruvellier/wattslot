@@ -3299,7 +3299,9 @@
         "duration": "Länger als üblich: {value} statt {usual}",
         "power_high": "Mehr Leistung als üblich: {value} statt {usual}",
         "power_low": "Weniger Leistung als üblich: {value} statt {usual}"
-      }
+      },
+      "next_day": "{time} am Folgetag",
+      "crossed": "Ein Zyklus über Mitternacht zählt hier vollständig; die Tagesbilanz endet um Mitternacht."
     }
   },
   "news": {

@@ -654,7 +654,7 @@ def device_coverage(
     return _round(covered), _round(priced), _round(cost)
 
 
-def device_cost(
+def exact_cost(
     hours: Mapping[datetime, float], shares: Mapping[datetime, Share]
 ) -> tuple[float | None, float | None]:
     """(coût, part solaire en %) d'un équipement : chaque heure suit le partage de la maison à
@@ -675,8 +675,19 @@ def device_cost(
             continue
         cost += kwh * share.price
     return (
-        _round(cost) if priced else None,
-        round(100 * solar / energy, 1) if shared and energy > ZERO_KWH else None,
+        cost if priced else None,
+        100 * solar / energy if shared and energy > ZERO_KWH else None,
+    )
+
+
+def device_cost(
+    hours: Mapping[datetime, float], shares: Mapping[datetime, Share]
+) -> tuple[float | None, float | None]:
+    """``exact_cost``, arrondi pour l'affichage."""
+    cost, solar = exact_cost(hours, shares)
+    return (
+        _round(cost) if cost is not None else None,
+        round(solar, 1) if solar is not None else None,
     )
 
 
@@ -1251,7 +1262,7 @@ def day_cycles(
     for device, log, cycle in found:
         meter = {} if cycle.shape else house.consumption_of(device, start, end)
         hours = cycle_hours(cycle, house.zone, meter)
-        cost, solar = device_cost(hours, shares) if hours else (None, None)
+        cost, solar = exact_cost(hours, shares) if hours else (None, None)
         strange, usual = None, None
         if not cycle.hourly:
             before = [
@@ -1279,8 +1290,9 @@ def day_cycles(
                 unusual=strange if usual is not None else None,
                 usual_minutes=usual.minutes if usual is not None else None,
                 usual_w=usual.mean_w if usual is not None else None,
-                cost_eur=cost,
-                solar_percent=solar,
+                # L'écran les additionne avant d'arrondir : pas d'arrondi au millième ici.
+                cost_eur=round(cost, 6) if cost is not None else None,
+                solar_percent=round(solar, 4) if solar is not None else None,
             )
         )
     return sorted(cycles, key=lambda c: c.start)

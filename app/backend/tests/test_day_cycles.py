@@ -84,7 +84,7 @@ def test_a_cycle_follows_its_real_limits_inside_the_hours(monkeypatch: pytest.Mo
     hours_of = house_history.cycle_hours(cycle, PARIS, {})
     assert hours_of == pytest.approx({at(11).astimezone(UTC): 0.6, at(12).astimezone(UTC): 0.3})
     (found,) = report(monkeypatch, {"washer": [cycle]})
-    assert (found.cost_eur, found.solar_percent) == (0.045, 83.3)
+    assert (found.cost_eur, found.solar_percent) == (0.045, 83.3333)
 
 
 def test_devices_running_together_share_the_same_hours(monkeypatch: pytest.MonkeyPatch) -> None:

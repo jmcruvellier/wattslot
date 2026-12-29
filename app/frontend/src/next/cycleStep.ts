@@ -57,10 +57,16 @@ export function readStep({ cycle, uid, day, today, minute, plan, requests, off }
 
 export type Reading = ReturnType<typeof readStep>;
 
+/** Heure fractionnaire d'un cycle ; après minuit, le changement de jour est dit. */
+export const endText = (at: number, today: boolean, language: Language, t: T): string => {
+  const time = clock((at * 60) % 1440, language);
+  return at <= 24.01 ? time : today ? `${time} ${t("next.tomorrow_lower")}` : t("next.asked.next_day", { time });
+};
+
 /** L'état en quelques mots. ``dated`` : le jour affiché est déjà dit au-dessus. */
 export function stepText(reading: Reading, { day, today, minute, current }: Pick<Where, "day" | "today" | "minute" | "current">, language: Language, t: T, dated = false): string {
   const { step, placed, request, status, said, from, measured } = reading;
-  const time = (at: number) => clock((at * 60) % 1440, language);
+  const time = (at: number) => endText(at, day === today, language, t);
   const span = placed && { start: time(placed.bar.start_hour), end: time(placed.bar.end_hour) };
   const due = placed && from !== null ? from / 60 + placed.bar.end_hour - placed.bar.start_hour : null;
   const done = () => (measured ? t("next.asked.done_span", { start: time(measured.start_hour), end: time(measured.end_hour) }) : t("next.row.done"));

@@ -3299,7 +3299,9 @@
         "duration": "Longer than usual: {value} instead of {usual}",
         "power_high": "More power than usual: {value} instead of {usual}",
         "power_low": "Less power than usual: {value} instead of {usual}"
-      }
+      },
+      "next_day": "{time} the next day",
+      "crossed": "A cycle that runs past midnight counts in full here; the report of the day stops at midnight."
     }
   },
   "news": {

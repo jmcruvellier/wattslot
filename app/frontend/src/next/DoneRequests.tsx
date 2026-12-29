@@ -8,23 +8,23 @@ import { useI18n } from "../i18n/I18nProvider";
 import { clock, duration, kwh, percent, time as timeOf } from "../plan/format";
 import type { DayRequest } from "./DayRequests";
 import type { DayCycle } from "./data";
-import { startsOn, totalOf, type Ran } from "./doneCycles";
+import { endText } from "./cycleStep";
+import { pastMidnight, startsOn, totalOf, type Ran } from "./doneCycles";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel } from "./panel";
+import { useShell } from "./shell";
 import { Plain } from "./ui";
-import { energyText } from "./units";
+import { costText, energyText } from "./units";
 
 const isCycle = (ran: Ran | undefined): ran is DayCycle => typeof ran === "object";
 
 function useValues() {
   const { language, t } = useI18n();
   const { money } = useCurrency();
-  /** Un coût non nul ne se lit pas « 0,00 € ». */
-  const cost = (value: number) => (value > 0 && value < 0.005 ? `< ${money(0.01, { digits: 2 })}` : money(value, { digits: 2 }));
   const facts = ({ energy, solar, paid }: { energy: number; solar: number | null | undefined; paid: number | null | undefined }) => [
     { label: t("next.energy"), value: energyText(energy, 2) },
     ...(solar != null ? [{ label: t("next.asked.solar"), value: `${percent(solar)} %` }] : []),
-    ...(paid != null ? [{ label: t("next.tab.cost"), value: cost(paid) }] : []),
+    ...(paid != null ? [{ label: t("next.tab.cost"), value: costText(money, paid) }] : []),
   ];
   const length = (cycle: DayCycle) => (cycle.hourly ? t("next.about", { value: duration(cycle.minutes, language) }) : duration(cycle.minutes, language));
   return { facts, length };
@@ -51,10 +51,14 @@ export function DoneCard({ row, ran, day, file, focused, box }: { row: DayReques
   const cycle = isCycle(ran) ? ran : null;
   const bar = row.reading.measured; // mesuré aujourd'hui, pas encore dans l'historique
   const note = useNote(row, cycle);
-  const hour = (at: number) => clock((at * 60) % 1440, language);
+  const { today } = useShell();
+  const hour = (at: number) => endText(at, day === today, language, t);
   const closed = row.reading.request?.closed_at;
   // Les heures de la frise d'abord : elle arrondit à la minute, 11 h 00 min 43 s y est « 11h01 ».
-  const span = bar ? { start: hour(bar.start_hour), end: hour(bar.end_hour) } : cycle && { start: timeOf(cycle.start, language), end: timeOf(cycle.end, language) };
+  // Hier, elle s'arrête à minuit : la fin est alors celle du cycle.
+  const whole = bar && (!cycle || !pastMidnight(cycle));
+  const end = cycle && (pastMidnight(cycle) ? t("next.asked.next_day", { time: timeOf(cycle.end, language) }) : timeOf(cycle.end, language));
+  const span = whole ? { start: hour(bar.start_hour), end: hour(bar.end_hour) } : cycle && { start: bar ? hour(bar.start_hour) : timeOf(cycle.start, language), end: end! };
   const values = cycle
     ? [{ label: t("next.duration"), value: length(cycle) }, ...facts({ energy: cycle.energy_kwh, solar: cycle.solar_percent, paid: cycle.cost_eur })]
     : bar

@@ -67,4 +67,7 @@ export function totalOf(cycles: DayCycle[]): { energy: number; solar: number | n
   };
 }
 
+/** Le cycle finit un autre jour que celui de son départ. */
+export const pastMidnight = (cycle: DayCycle) => homeDay(new Date(cycle.end)) > homeDay(new Date(cycle.start)) && minuteOfDay(new Date(cycle.end)) > 0;
+
 export const startsOn = (cycle: DayCycle) => ({ day: homeDay(new Date(cycle.start)), minute: minuteOfDay(new Date(cycle.start)) });

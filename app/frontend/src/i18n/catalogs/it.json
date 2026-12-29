@@ -3299,7 +3299,9 @@
         "duration": "Più lungo del solito: {value} invece di {usual}",
         "power_high": "Più potenza del solito: {value} invece di {usual}",
         "power_low": "Meno potenza del solito: {value} invece di {usual}"
-      }
+      },
+      "next_day": "{time} del giorno dopo",
+      "crossed": "Un ciclo che supera la mezzanotte conta qui per intero; il bilancio del giorno si ferma a mezzanotte."
     }
   },
   "news": {

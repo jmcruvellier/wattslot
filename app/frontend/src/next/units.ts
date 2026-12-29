@@ -10,6 +10,12 @@ export function energyText(value: number | null | undefined, digits = 1): string
   return `${kwh(value, size > 0 && size < 0.05 ? Math.max(2, digits) : digits)} kWh`;
 }
 
+/** Coût d'un cycle ou d'un appareil. Sous le centime, dit comme tel : deux cycles à 0,006 € se
+ * lisaient « 0,01 € » chacun, et 0,01 € ensemble. */
+export function costText(money: (value: number, options?: { digits?: number }) => string, value: number): string {
+  return value > 0 && value < 0.01 ? `< ${money(0.01, { digits: 2 })}` : money(value, { digits: 2 });
+}
+
 /** Un jour en peu de mots : « 17 nov. », avec l'année quand ce n'est pas celle-ci. */
 export function shortDay(day: string, language: string): string {
   const year = day.slice(0, 4) !== String(new Date().getFullYear());

@@ -8216,11 +8216,23 @@ html:has(.nx-ask[data-large]) {
   grid-column: 1 / -1;
 }
 
+/* Colonnes égales tant que chaque valeur y tient : « 0,84 kWh » touchait la part solaire. */
 .nx .nx-ran {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
   gap: var(--s2);
   margin: 0;
+}
+
+/* Dans un encart, une valeur trop longue passe à la ligne plutôt que d'en sortir. */
+.nx .nx-done .nx-ran {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.nx .nx-done .nx-ran > * {
+  flex: 1 0 0;
+  min-width: max-content;
 }
 
 .nx .nx-ran > * {
