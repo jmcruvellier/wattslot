@@ -91,8 +91,8 @@ export function DeviceFile({ device: key, tab, row, state }: { device: string; t
     if (alone && which && shown === "months") return <EnergyMonth which={which} />;
     if (!data) return wait;
     if (shown === "today") return <OwnToday history={data} which={which} />;
-    if (shown === "check") return <CheckTab history={data} end={row?.state === "running" ? row.end : null} onChanged={reload} />;
-    if (shown === "cycles") return <CyclesTab history={data} end={row?.state === "running" ? row.end : null} />;
+    if (shown === "check") return <CheckTab history={data} end={row?.state === "running" ? row.end : null} due={row?.over?.due ?? null} onChanged={reload} />;
+    if (shown === "cycles") return <CyclesTab history={data} end={row?.state === "running" ? row.end : null} due={row?.over?.due ?? null} />;
     if (shown === "months") return <MonthsTab history={data} />;
     return <NotesTab history={data} language={language} onChanged={reload} />;
   };
@@ -374,7 +374,7 @@ function CycleFacts({ cycle, usual }: { cycle: CycleRecord; usual: Usual | null 
 }
 
 /** Ce qu'on sait du cycle en cours : ni « semblable aux précédents », ni inhabituel avant sa fin. */
-function CurrentLine({ latest, end }: { latest: LatestCycle; end: number | null }) {
+function CurrentLine({ latest, end, due }: { latest: LatestCycle; end: number | null; due: number | null }) {
   const { language, t } = useI18n();
   const cut = latest.unheard_since ? t("next.cycle_now_cut", { time: time(latest.unheard_since, language) }) : null;
   const text =
@@ -382,7 +382,9 @@ function CurrentLine({ latest, end }: { latest: LatestCycle; end: number | null 
       ? t("next.cycle_now_stopped", { time: latest.end ? time(latest.end, language) : "—" })
       : end !== null
         ? t("next.cycle_now_until", { time: clock(end * 60, language) })
-        : t("next.cycle_now");
+        : due !== null
+          ? t("next.cycle_now_over", { time: clock(due * 60, language) })
+          : t("next.cycle_now");
   return (
     <p className="nx-fine nx-cycle-state nx-latest" role="status">
       <Glyph name={cut || latest.state === "pending" ? "info" : "run"} size={18} />
@@ -428,7 +430,7 @@ function NoCycle({ latest }: { latest: LatestCycle | null | undefined }) {
 }
 
 /** Le cycle inhabituel à juger, ou le dernier : l'application compare, l'utilisateur décide. */
-function CheckTab({ history, end, onChanged }: { history: DeviceHistory; end: number | null; onChanged: () => void }) {
+function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; end: number | null; due: number | null; onChanged: () => void }) {
   const { language, t } = useI18n();
   const { devices } = useShell();
   const now = currentCycle(history.latest);
@@ -459,7 +461,7 @@ function CheckTab({ history, end, onChanged }: { history: DeviceHistory; end: nu
   };
   return (
     <div className="nx-check">
-      {running && history.latest ? <CurrentLine latest={history.latest} end={end} /> : <LatestLine latest={history.latest} />}
+      {running && history.latest ? <CurrentLine latest={history.latest} end={end} due={due} /> : <LatestLine latest={history.latest} />}
       {running && history.alert && (
         <p className="nx-fine nx-cycle-state" data-alert>
           <Glyph name="alert" size={18} />
@@ -616,7 +618,7 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
 
 const CYCLES_SHOWN = 30;
 
-function CyclesTab({ history, end }: { history: DeviceHistory; end: number | null }) {
+function CyclesTab({ history, end, due }: { history: DeviceHistory; end: number | null; due: number | null }) {
   const { language, t } = useI18n();
   // Un cycle est reconnu à son instant de départ : deux cycles du même jour restent distincts, et
   // le choix tient quand un nouveau cycle arrive en tête.
@@ -665,7 +667,7 @@ function CyclesTab({ history, end }: { history: DeviceHistory; end: number | nul
         options={{ value: cycle.start, items: all.map((item) => ({ value: item.start, label: name(item) })), onChange: (value) => choose(all.find((item) => item.start === value)) }}
       />
       {/* À plusieurs cycles, le tableau le dit ligne par ligne ; sauf l'absence de courbe. */}
-      {cycle.current && history.latest && <CurrentLine latest={history.latest} end={end} />}
+      {cycle.current && history.latest && <CurrentLine latest={history.latest} end={end} due={due} />}
       {!cycle.current && (together.length === 1 || cycle.hourly) && (
         <p className="nx-fine nx-cycle-state" data-alert={(cycle.unusual !== null && !cycle.hourly) || undefined}>
           <Glyph name={cycle.hourly ? "info" : cycle.unusual || cycle.uncertain ? "alert" : "check"} size={18} />

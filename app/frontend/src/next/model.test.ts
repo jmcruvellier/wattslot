@@ -51,8 +51,22 @@ describe("lignes d'un jour", () => {
     expect(found.segs).toMatchObject([{ start: 0, end: 1.0833, state: "running" }]);
     expect(segLabel(found.segs[0], t)).toMatch(/^1[.,]4 kWh$/);
     expect(elapsed(found, 0.12)).toBeCloseTo(2.12 / 3.0833, 3);
-    // Fin prévue dépassée : elle n'est plus annoncée.
-    expect(shown(1.3, [bar(0, 1.3, 0.9, { running: true, since_hour: 22, whole_kwh: 2.2 })])).toMatchObject({ end: null, when: "next.running_since_eve 22h" });
+    // Dépassée de moins de 5 minutes : elle tient. Ensuite, le dépassement est dit.
+    const late = (end: number) => [bar(0, end, 0.9, { running: true, since_hour: 22, whole_kwh: 2.2 })];
+    expect(shown(1.15, late(1.15))).toMatchObject({ end: 1.0833, when: "next.running_until 1h05" });
+    expect(shown(1.5333, late(1.53))).toMatchObject({ start: 22, end: null, over: { due: 1.0833, minutes: 27 }, when: "next.running_over next.running_since_eve 22h 27 min" });
+    expect(shown(1.5333, late(1.53)).segs).toMatchObject([{ start: 0, end: 1.53 }]);
+  });
+
+  it("cycle du jour plus long que prévu : le dépassement, pas une fin qui recule avec l'heure", () => {
+    const status = { device: "Voiture", running: true, waiting: false, actual_start_min: 600 } as DeviceStatus;
+    const shown = (now: number) => {
+      const day = view([row({ planned: [bar(9.5, 11, 0.8)], actual: [bar(10, now, 0.9, { running: true })] })]);
+      return dayRows(dayReport(), { ...day, timeline: { ...day.timeline, statuses: [status] } }, house(), now, "fr", t)[0];
+    };
+    expect(shown(11)).toMatchObject({ end: 11.5, when: "next.running_until 11h30" });
+    expect(shown(11)).not.toHaveProperty("over");
+    expect(shown(12.75)).toMatchObject({ start: 10, end: null, over: { due: 11.5, minutes: 75 }, when: "next.running_over next.running_since 10h 1h15" });
   });
 
   it("part écoulée d'un cycle qui passera minuit", () => {
@@ -139,6 +153,9 @@ describe("étiquettes des blocs", () => {
     // Le trait de l'heure courante couperait l'étiquette : de l'autre côté, s'il est libre.
     expect(labelSides([seg(8, 9)], 600, t, 6.8, 9.5)).toEqual(["left"]);
     expect(labelSides([seg(0, 1)], 600, t, 6.8, 1.5)).toEqual(["right"]);
+    // Une liaison part de sa fin : l'énergie passe à gauche, si elle y tient.
+    expect(labelSides([seg(8, 9)], 600, t, 6.8, null, [9])).toEqual(["left"]);
+    expect(labelSides([seg(0, 1)], 600, t, 6.8, null, [1])).toEqual(["right"]);
     // Un texte plus grand ne tient plus dans le même bloc.
     expect(labelSides([seg(2, 4.5)], 600, t, 6)).toEqual(["in"]);
     expect(labelSides([seg(2, 4.5)], 600, t, 9)).toEqual(["right"]);
