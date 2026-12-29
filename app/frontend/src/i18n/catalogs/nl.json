@@ -286,7 +286,7 @@
         "last_forecast": "Laatste prognose",
         "forecast_at": "Prognose van {time}",
         "reading": "Aflezing",
-        "full_sun": "Volle zon",
+        "full_sun": "Beste zon",
         "started": "gestart om {time}",
         "started_shifted": "gestart om {time} ({shift})",
         "not_started": "niet gestart ({start}–{end})",

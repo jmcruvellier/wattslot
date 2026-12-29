@@ -286,7 +286,7 @@
         "last_forecast": "Letzte Prognose",
         "forecast_at": "Prognose von {time}",
         "reading": "Ablesung",
-        "full_sun": "Volle Sonne",
+        "full_sun": "Beste Sonne",
         "started": "um {time} gestartet",
         "started_shifted": "um {time} gestartet ({shift})",
         "not_started": "nicht gestartet ({start}–{end})",

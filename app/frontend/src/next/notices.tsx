@@ -62,7 +62,8 @@ export function DayNotices({ notices }: { notices: PlanAlert[] }) {
 }
 
 /** Les heures où le soleil produit le plus, et le soleil de demain face à celui d'aujourd'hui.
- * Rien pour un jour couvert : aucune heure n'y est « de plein soleil ». */
+ * Ces heures viennent de la production prévue, comparée au maximum du jour même : elles ne disent
+ * pas que le ciel est dégagé. Rien pour un jour où les panneaux donneront peu. */
 export function SunText({ view }: { view: DayView | undefined }) {
   const { language, t } = useI18n();
   if (!view || view.solar === false || view.kind === "yesterday") return null;

@@ -286,7 +286,7 @@
         "last_forecast": "Última previsión",
         "forecast_at": "Previsión de las {time}",
         "reading": "Lectura",
-        "full_sun": "Pleno sol",
+        "full_sun": "Mejor sol",
         "started": "iniciado a las {time}",
         "started_shifted": "iniciado a las {time} ({shift})",
         "not_started": "no iniciado ({start}–{end})",
