@@ -21,7 +21,7 @@ import logging
 import sqlite3
 import time as time_module
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from statistics import median
@@ -32,7 +32,7 @@ import anyio.to_thread
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from wattslot import configuration, cycle_history, day_weather, home_model, quality
+from wattslot import configuration, cycle_history, day_weather, home_model, quality, user_requests
 from wattslot.aggregation import HOUR, QUARTER
 from wattslot.assistant.tools import live_tariff_context
 from wattslot.configuration import Behavior, Configuration
@@ -50,15 +50,26 @@ from wattslot.open_hours import (
     battery_groups,
     open_hours,
 )
-from wattslot.planning import actual, declared, ended, forecast_accuracy, live, weather
+from wattslot.planning import (
+    actual,
+    cancelled,
+    declared,
+    ended,
+    forecast_accuracy,
+    live,
+    weather,
+)
 from wattslot.planning.appliances import Cycle, significant
 from wattslot.planning.forecast_accuracy import FirstForecast, ForecastAccuracy, MeasuredHour
+from wattslot.planning.forecast_gaps import DEVICES_KEY, Decisions, Facts
 from wattslot.planning.journal import Appliance, CycleJournal, cycle_appliances
+from wattslot.planning.merge import GRID_CHARGE
 from wattslot.planning.open_meteo import position
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.store import PlanStore
 from wattslot.tariff import Tariff, TariffContext
 from wattslot.views.day import LATER_KINDS, DayView, Kind
+from wattslot.views.display import phase_hours, programmed_grid
 from wattslot.views.now import STALE_AFTER
 from wattslot.views.timeline import Bar
 
@@ -1433,20 +1444,91 @@ def day_costs(flows: Sequence[Flow], house: House) -> DayCosts | None:
     )
 
 
+def decisions_of(
+    database: sqlite3.Connection, home: HomeModel, day: date, plan: Mapping[str, Any]
+) -> Decisions:
+    """Ce qui a été décidé après la première prévision du jour, lu dans le plan gardé et dans les
+    demandes : un écart qui en vient n'est pas une erreur de prévision."""
+    initial = plan.get("prevision_initiale")
+    made = forecast_accuracy.made_at(initial) if isinstance(initial, Mapping) else None
+    if made is None:
+        return Decisions()
+    names = {device.key: device.name for device in home.devices}
+    chosen, replanned = set(), defaultdict(list)
+    for item in plan.get("planning", []):
+        name = item.get("equipement")
+        reasons = (item.get("explication") or {}).get("raisons") or []
+        if any(reason.get("code") == "chosen" for reason in reasons):
+            chosen.add(name)
+        announced = item.get("annonce") or item
+        start, end = announced.get("debut_min"), announced.get("fin_min")
+        # Un cycle lancé sans créneau annoncé est calé sur son départ réel : rien de décidé.
+        started = any(reason.get("code") == "launched" for reason in reasons)
+        if start is not None and end is not None and ("annonce" in item or not started):
+            replanned[name].append((start / 60, end / 60))
+    asked: dict[str, int] = {}
+    for request in user_requests.on_day(database, day, made.tzinfo):
+        local = request.created_at.astimezone(made.tzinfo)
+        if local > made and local.date() == day and request.device in names:
+            asked.setdefault(names[request.device], local.hour * 60 + local.minute)
+    charge: dict[int, Literal["programmed", "set"]] = {}
+    for hour, kwh in phase_hours(plan.get(GRID_CHARGE) or {}).items():
+        if kwh > 0:
+            charge[hour] = "set"
+    for hour in programmed_grid(plan):
+        charge[hour] = "programmed"
+    return Decisions(
+        chosen=frozenset(chosen),
+        asked=asked,
+        cancelled=frozenset(
+            row.device.rpartition(" #")[0] or row.device for row in cancelled.on_day(database, day)
+        ),
+        replanned=dict(replanned),
+        charge=charge,
+    )
+
+
 def day_accuracy(
-    initial: Mapping[str, Any] | None, report: DayReport, capacity_kwh: float
+    initial: Mapping[str, Any] | None,
+    report: DayReport,
+    capacity_kwh: float,
+    managed: Iterable[str] = (),
+    decisions: Decisions | None = None,
 ) -> ForecastAccuracy:
-    """Précision constatée d'un jour commencé, sur ses heures mesurées."""
+    """Précision constatée d'un jour commencé, sur ses heures mesurées. ``managed`` : clés des
+    appareils que le calcul place."""
+    closed = [h for h in report.hours if h.measured]
+    # Passage à l'heure d'hiver : 2 h existe deux fois, la prévision en vaut une. Leur moyenne.
+    times: dict[int, int] = defaultdict(int)
+    for h in closed:
+        times[h.hour] += 1
+
+    def mean(hour: int, value: Callable[[ReportHour], float | None]) -> float | None:
+        known = [v for h in closed if h.hour == hour and (v := value(h)) is not None]
+        return sum(known) / len(known) if len(known) == times[hour] else None
+
     measured = {
         h.hour: MeasuredHour(
-            production=h.production_kwh,
-            consumption=h.consumption_kwh,
+            production=mean(h.hour, lambda one: one.production_kwh),
+            consumption=mean(h.hour, lambda one: one.consumption_kwh),
             soc=h.soc_percent,
-            stored=h.stored_kwh,
+            stored=mean(h.hour, lambda one: one.stored_kwh),
         )
-        for h in report.hours
-        if h.measured
+        for h in closed
     }
+    names = {device.key: device.name for device in report.devices}
+    planned = (initial or {}).get(DEVICES_KEY)
+    facts = Facts(
+        devices={
+            names[key]: {hour: kwh / times[hour] for hour, kwh in hours.items() if times.get(hour)}
+            for key, hours in report.device_hours.items()
+            if key in names
+        },
+        managed=frozenset(names[key] for key in managed if key in names),
+        planned=planned if isinstance(planned, Mapping) else None,
+        grid_charge={hour: mean(hour, lambda one: one.grid_charge_kwh) or 0.0 for hour in measured},
+        decisions=decisions or Decisions(),
+    )
     return forecast_accuracy.assess(
         initial,
         measured,
@@ -1455,6 +1537,7 @@ def day_accuracy(
         battery=report.battery,
         capacity_kwh=capacity_kwh,
         start_percent=report.soc_start_percent if report.soc_start_measured else None,
+        facts=facts,
     )
 
 
@@ -1465,8 +1548,10 @@ def day_report(
     view: DayView | None,
     now: datetime,
     initial: Mapping[str, Any] | None = None,
+    decisions: Decisions | None = None,
 ) -> DayReport:
-    """``initial`` : première prévision de ce jour (``prevision_initiale``), si elle est gardée."""
+    """``initial`` : première prévision de ce jour (``prevision_initiale``), si elle est gardée ;
+    ``decisions`` : ce qui a été décidé ensuite."""
     today = now.astimezone(house.zone).date()
     when: Literal["past", "today", "future"] = (
         "past" if day < today else "today" if day == today else "future"
@@ -1610,7 +1695,13 @@ def day_report(
             for key, since in devices_until(state, house, limit, now).items()
         }
     if when != "future":
-        report.accuracy = day_accuracy(initial, report, house.capacity_kwh)
+        report.accuracy = day_accuracy(
+            initial,
+            report,
+            house.capacity_kwh,
+            configuration.keys_with(house.home, house.saved, configuration.SCHEDULED),
+            decisions,
+        )
         report.first_forecast = forecast_accuracy.first_forecast(initial)
     return report
 
@@ -1644,15 +1735,14 @@ def _weather_of(state: Any, day: date, now: datetime, zone: ZoneInfo) -> DayWeat
     return day_weather.weather_of(state.database, forecast, day, now, zone, where, live)
 
 
-def _initial_forecast(state: Any, kind: Kind | None, day: date) -> Mapping[str, Any] | None:
-    """Première prévision gardée avec le plan de ce jour (hier et aujourd'hui seulement)."""
+def _kept_plan(state: Any, kind: Kind | None, day: date) -> Mapping[str, Any] | None:
+    """Plan gardé de ce jour, avec sa première prévision (hier et aujourd'hui seulement)."""
     if kind not in ("yesterday", "today"):
         return None
     plan = PlanStore(state.database).load(kind)
     if plan is None or plan.day != day:
         return None
-    found = plan.content.get("prevision_initiale")
-    return found if isinstance(found, Mapping) else None
+    return plan.content if isinstance(plan.content, Mapping) else None
 
 
 @router.get("/api/history/day/{day}")
@@ -1667,8 +1757,12 @@ async def day_route(request: Request, day: date, lang: str = "fr") -> DayReport:
     view = await day_view_of(state, kind, lang) if kind is not None else None
     if view is not None and view.day != day:  # plan pas encore refait depuis minuit
         view = None
-    initial = _initial_forecast(state, kind, day)
-    return await anyio.to_thread.run_sync(day_report, state, house, day, view, now, initial)
+    plan = _kept_plan(state, kind, day) or {}
+    initial = plan.get("prevision_initiale")
+    decisions = decisions_of(state.database, house.home, day, plan) if initial else None
+    return await anyio.to_thread.run_sync(
+        day_report, state, house, day, view, now, initial, decisions
+    )
 
 
 # --- Bilan d'un mois, d'une année -------------------------------------------------------------

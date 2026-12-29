@@ -11,6 +11,10 @@ reviendrait à compter deux fois la même erreur. **La plus mauvaise des trois d
 une bonne prévision du soleil ne masque pas une consommation ou une batterie manquées. Il n'y a donc
 ni moyenne ni poids à choisir.
 
+À niveau égal, l'écart principal est celui qui dépasse le plus son propre seuil « faible » : 44
+points de batterie (3,7 fois 12 points) passent avant 25 % de consommation (1,3 fois 20 %). Des
+points et des pourcentages ne se comparent pas entre eux.
+
 **Mêmes heures des deux côtés** : aujourd'hui, seules les heures closes et mesurées se comparent aux
 mêmes heures de la première prévision.
 
@@ -23,9 +27,11 @@ mêmes heures de la première prévision.
   sur deux, et de 12 points trois jours sur quatre. Une bonne prévision fait nettement mieux
   (5 points) ; au-delà de 12, elle ne vaut pas mieux que « comme hier ».
 
-**Très petites énergies** : un écart se rapporte à la plus grande des deux valeurs, et au moins au
-quart de la consommation des mêmes heures. 0,2 kWh de soleil au lieu de 0,1 n'est pas une erreur
-de 100 % pour une maison qui en consomme 13.
+**Très petites énergies** : l'écart se rapporte à la prévision, comme le pourcentage affiché ; mais
+au moins au quart de la consommation des mêmes heures. 0,2 kWh de soleil au lieu de 0,1 n'est pas
+une erreur de 100 % pour une maison qui en consomme 13. L'écart est alors dit en kWh, sans
+pourcentage. (Jusqu'au 29/12/2026, le niveau se rapportait à la plus grande des deux valeurs :
++23,5 % était dit « moyenne » malgré la limite de 20 %.)
 
 **Batterie qui recale son niveau** : presque pleine, une batterie peut passer d'un coup de 74 % à
 100 % sans avoir reçu cette énergie (cinq fois en six mois). Ce saut n'est pas une erreur de
@@ -38,12 +44,15 @@ batterie ne se comparent que sur leurs heures mesurées ; s'il en manque trop, l
 pas jugée et c'est dit (``missing``).
 """
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel
+
+from wattslot.planning import forecast_gaps
+from wattslot.planning.forecast_gaps import DEVICES_KEY, Facts, GapRange
 
 HOURLY_KEY = "horaire"  # dans ``prevision_initiale``
 GOOD_PERCENT, FAIR_PERCENT = 10.0, 20.0
@@ -80,6 +89,13 @@ class AccuracyItem(BaseModel):
     # Écart en % du prévu ; aucun : rien n'était prévu, ou énergie trop petite pour en parler ainsi.
     percent: float | None = None
     level: Level | None = None  # aucun : rien à juger
+    # Batterie : écart signé du niveau à la dernière heure comparée, en points.
+    final_gap: float | None = None
+    # Quand l'écart s'est creusé, en kWh (batterie : ses échanges). Vide pour une grandeur bien
+    # prévue ; ``offset`` dit alors si des écarts contraires s'y compensent.
+    ranges: list[GapRange] = []
+    others: float | None = None  # écart des autres heures ; aucun pour la batterie
+    offset: bool = False
 
 
 class ForecastAccuracy(BaseModel):
@@ -94,6 +110,8 @@ class ForecastAccuracy(BaseModel):
     missing: list[Key] = []  # grandeurs trop peu mesurées pour être jugées
     recalibrated_points: float | None = None  # niveau recalé par la batterie elle-même
     recalibrated_hour: int | None = None
+    made_at: datetime | None = None  # calcul de la première prévision
+    by_device: bool = False  # elle garde les heures prévues de chaque appareil
 
 
 class FirstForecast(BaseModel):
@@ -159,16 +177,16 @@ def hourly(
 def _energy(key: Key, forecast: float, measured: float, consumption: float) -> AccuracyItem:
     gap = measured - forecast
     level: Level | None = None
-    small = max(forecast, measured) < SCALE_OF_CONSUMPTION * consumption
+    least = SCALE_OF_CONSUMPTION * consumption
     if max(forecast, measured) >= NOTHING_KWH:
-        error = 100 * abs(gap) / max(forecast, measured, SCALE_OF_CONSUMPTION * consumption)
+        error = 100 * abs(gap) / max(forecast, least)
         level = "good" if error <= GOOD_PERCENT else "fair" if error <= FAIR_PERCENT else "poor"
     return AccuracyItem(
         key=key,
         forecast=round(forecast, 3),
         measured=round(measured, 3),
         gap=round(gap, 3),
-        percent=round(100 * gap / forecast, 1) if forecast >= NOTHING_KWH and not small else None,
+        percent=round(100 * gap / forecast, 1) if forecast >= max(NOTHING_KWH, least) else None,
         level=level,
     )
 
@@ -181,7 +199,32 @@ def _battery(forecast: float, measured: float, gaps: Sequence[float]) -> Accurac
         measured=round(measured, 1),
         gap=round(gap, 1),
         level="good" if gap <= GOOD_POINTS else "fair" if gap <= FAIR_POINTS else "poor",
+        final_gap=round(gaps[-1], 1),
     )
+
+
+def _severity(item: AccuracyItem, consumption: float) -> tuple[int, float]:
+    """Rang de l'écart : son niveau, puis combien de fois il dépasse le seuil « faible »."""
+    if item.key == "battery":
+        size = item.gap / FAIR_POINTS
+    else:
+        base = max(item.forecast, SCALE_OF_CONSUMPTION * consumption)
+        size = 100 * abs(item.gap) / base / FAIR_PERCENT
+    return RANK[item.level or "good"], size
+
+
+def planned_flows(series: Mapping[str, Any]) -> tuple[dict[int, float], dict[int, float]] | None:
+    """(charge moins décharge, part achetée) de la batterie dans la première prévision, par heure :
+    ce que la maison achète sans le consommer. Aucun si ses échanges n'étaient pas gardés."""
+    if any(len(series.get(key) or ()) != 24 for key in ("soutire", "injecte")):
+        return None
+    net, bought = {}, {}
+    for h in range(24):
+        imported = float(series["soutire"][h])
+        house = float(series["consommation"][h]) - float(series["production"][h])
+        net[h] = imported - float(series["injecte"][h]) - house
+        bought[h] = max(0.0, min(net[h], imported))
+    return net, bought
 
 
 def recalibrations(
@@ -209,12 +252,18 @@ def recalibrations(
     return found
 
 
+def made_at(initial: Mapping[str, Any]) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(initial.get("heure_iso")))
+    except ValueError:
+        return None
+
+
 def _first_hour(initial: Mapping[str, Any]) -> int:
     """Première heure que la première prévision a pu annoncer : un calcul lancé en cours de
     journée ne prévoit pas ce qui est déjà passé."""
-    try:
-        moment = datetime.fromisoformat(str(initial.get("heure_iso")))
-    except ValueError:
+    moment = made_at(initial)
+    if moment is None:
         return 0
     return moment.hour if moment.minute < 30 else moment.hour + 1
 
@@ -227,8 +276,10 @@ def assess(
     battery: bool,
     capacity_kwh: float = 0.0,
     start_percent: float | None = None,
+    facts: Facts | None = None,
 ) -> ForecastAccuracy:
-    """Précision du jour ; ``measured`` : les seules heures closes et mesurées."""
+    """Précision du jour ; ``measured`` : les seules heures closes et mesurées. ``facts`` : ce qui
+    explique les écarts (``explain``) ; aucun, ils sont seulement mesurés."""
     if not initial:
         return ForecastAccuracy(status="no_forecast")
     first = _first_hour(initial)
@@ -291,7 +342,9 @@ def assess(
         return ForecastAccuracy(
             status="too_early" if today else "incomplete", hours=len(hours), missing=missing
         )
-    worst = max(judged, key=lambda item: RANK[item.level or "good"])
+    worst = max(judged, key=lambda item: _severity(item, scale))
+    if facts is not None and detailed:
+        items = explain(items, series, hours, measured, facts)  # type: ignore[arg-type]
     biggest = max(jumps, key=lambda h: abs(jumps[h]), default=None)
     return ForecastAccuracy(
         status="ok",
@@ -303,4 +356,65 @@ def assess(
         missing=missing,
         recalibrated_points=round(jumps[biggest]) if biggest is not None else None,
         recalibrated_hour=biggest,
+        made_at=made_at(initial),
+        by_device=isinstance(initial.get(DEVICES_KEY), Mapping),
     )
+
+
+def explain(
+    items: Sequence[AccuracyItem],
+    series: Mapping[str, Any],
+    hours: Sequence[int],
+    measured: Mapping[int, MeasuredHour],
+    facts: Facts,
+) -> list[AccuracyItem]:
+    """Ajoute à chaque grandeur mal prévue les plages où elle s'écarte, sur ses heures mesurées."""
+
+    def gaps(key: str, value: Callable[[MeasuredHour], float | None]) -> dict[int, float]:
+        return {
+            h: known - float(series[key][h])
+            for h in hours
+            if (known := value(measured[h])) is not None
+        }
+
+    production = gaps("production", lambda hour: hour.production)
+    consumption = gaps("consommation", lambda hour: hour.consumption)
+    flows = planned_flows(series)
+    facts = replace(
+        facts,
+        consumption={h: measured[h].consumption or 0.0 for h in hours},
+        consumption_gap=consumption,
+        production_gap=production,
+        planned_grid_charge=flows[1] if flows else {},
+        levels={
+            h: (soc, float(series["soc_pct"][h]))
+            for h in hours
+            if (soc := measured[h].soc) is not None
+        },
+    )
+    found = []
+    for item in items:
+        more: dict[str, Any] = {}
+        if item.key == "battery":
+            stored = {
+                h: known - flows[0][h]
+                for h in hours
+                if flows and (known := measured[h].stored) is not None
+            }
+            if item.level != "good":
+                more["ranges"], _ = forecast_gaps.explained(
+                    stored, forecast_gaps.battery_reasons(facts)
+                )
+        else:
+            own = production if item.key == "production" else consumption
+            if item.level == "good":
+                more["offset"] = forecast_gaps.offset(own, max(item.forecast, item.measured))
+            elif item.level is not None:
+                more["ranges"], more["others"] = forecast_gaps.explained(
+                    own,
+                    forecast_gaps.consumption_reasons(facts)
+                    if item.key == "consumption"
+                    else lambda _hours, _gap: [],
+                )
+        found.append(item.model_copy(update=more))
+    return found
