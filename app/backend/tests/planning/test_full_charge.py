@@ -370,3 +370,61 @@ def test_the_plan_curve_rises_during_a_programmed_grid_charge() -> None:
     hold = option.model_copy(update={"kind": "hold"})
     assert spread_grid_charge(state, data, after, hold) is state
     assert spread_grid_charge(state, data, data, option) is state
+
+
+def test_a_programmed_grid_charge_is_not_consumed_by_the_house() -> None:
+    """Plan entier : la « Maison » prévue ne compte pas la charge réseau, le réseau et la
+    batterie si, et chaque heure reste équilibrée (constaté le 29/12/2026)."""
+    from wattslot.planning.full_charge import FullChargeOption, spread_grid_charge, with_programmed
+    from wattslot.planning.runner import plan_state
+    from wattslot.views.display import battery_charge, grid_exchange
+
+    data = day(0.05, 0.5)
+    option = FullChargeOption(
+        kind="grid",
+        day=data.day,
+        from_hour=2,
+        to_hour=5,
+        energy_kwh=data.battery.capacity_kwh * 0.3,
+    )
+    after = with_programmed(data, option)
+    result = plan_day(from_input(after), explained=False)
+    raw = plan_state(after, result)
+    state = spread_grid_charge(raw, data, after, option)
+
+    usual = {h: data.production_kwh.get(h, 0.0) - data.net_kwh[h] for h in range(24)}
+    assert state["consommation_baseline_horaire"] == pytest.approx(usual)
+    assert raw["consommation_baseline_horaire"][3] > usual[3] + 0.1  # le calcul, lui, l'achète
+    assert grid_exchange(state) == grid_exchange(raw)
+    charge, bought = battery_charge(state), grid_exchange(state)[0]
+    for h in (2, 3, 4):
+        assert charge[h] == pytest.approx(data.net_kwh[h] - after.net_kwh[h])
+        assert bought[h] - charge[h] == pytest.approx(usual[h], abs=2e-3)
+    assert charge.get(5, 0.0) == battery_charge(raw).get(5, 0.0)
+
+
+def test_a_grid_charge_already_measured_is_not_counted_twice() -> None:
+    from wattslot.planning.merge import GRID_CHARGE
+    from wattslot.views.display import battery_charge
+
+    def state(charge: float, sun: float) -> dict[str, Any]:
+        moves = [{"heure": 2, "action": "charge", "energie_kwh": charge}]
+        return {
+            "planning": [{"equipement": "Batterie", "mouvements": moves}],
+            "production_solaire_horaire": {2: sun},
+            "consommation_baseline_horaire": {2: 0.3},
+            GRID_CHARGE: {2: 0.9},
+        }
+
+    assert battery_charge(state(0.8, 0.0)) == {2: pytest.approx(0.9)}  # mesuré, même charge
+    assert battery_charge(state(0.5, 0.8)) == {2: pytest.approx(1.4)}  # soleil et réseau
+
+
+def test_the_past_hours_of_a_grid_charge_stay_in_the_merged_plan() -> None:
+    from wattslot.planning.merge import GRID_CHARGE, merge_plans
+
+    old = {"date_cible": "2026-12-29", GRID_CHARGE: {2: 0.9, 3: 0.9, 4: 0.9}}
+    new = {"date_cible": "2026-12-29", GRID_CHARGE: {4: 0.7}}
+    assert merge_plans(new, old, 4)[GRID_CHARGE] == {2: 0.9, 3: 0.9, 4: 0.7}
+    # Annulée en cours de route : plus rien à venir.
+    assert merge_plans({"date_cible": "2026-12-29"}, old, 4)[GRID_CHARGE] == {2: 0.9, 3: 0.9}

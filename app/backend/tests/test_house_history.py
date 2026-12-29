@@ -560,6 +560,38 @@ def test_a_coming_day_starts_at_midnight_with_the_level_of_its_plan(tmp_path: Pa
     assert report.accuracy is None
 
 
+def test_a_planned_grid_charge_goes_to_the_battery_not_to_the_house(tmp_path: Path) -> None:
+    """Bilan prévu : l'achat qui charge la batterie n'est pas dans la « Maison » (29/12/2026)."""
+    from tests.test_views_day import state_of
+    from tests.v1_oracle import STATES
+
+    state_ = next(s for s in map(state_of, STATES) if (s.get("capacite_batterie_kwh") or 0) > 0)
+    drawn = {22: 0.9, 23: 0.9}
+    residual = {int(h): v for h, v in state_["residu_reseau_horaire"].items()}
+    charging = {
+        **state_,
+        "residu_reseau_horaire": {h: v - drawn.get(h, 0.0) for h, v in residual.items()},
+        "charge_reseau_horaire": drawn,
+    }
+    home = house(SOLAR, GRID, BATTERY)
+    reports = []
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        for content in (state_, charging):
+            view = _timeline_view(content)
+            now = datetime.combine(view.day - timedelta(days=1), datetime.min.time(), PARIS)
+            state = cast(Any, api.app).state
+            reports.append(house_history.day_report(state, home, view.day, view, now))
+    plain, found = reports
+
+    for h in drawn:
+        assert found.hours[h].consumption_kwh == plain.hours[h].consumption_kwh
+        assert found.hours[h].grid_charge_kwh == pytest.approx(0.9, abs=0.002)
+        assert found.hours[h].import_kwh == pytest.approx(
+            (plain.hours[h].import_kwh or 0) + 0.9, abs=0.002
+        )
+    assert found.balance.consumption_kwh == pytest.approx(plain.balance.consumption_kwh, abs=0.01)
+
+
 def test_the_report_and_the_timeline_agree_on_the_cycles() -> None:
     from wattslot.views.timeline import Bar
 

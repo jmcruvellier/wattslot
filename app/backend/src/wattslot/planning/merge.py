@@ -36,6 +36,9 @@ HOURLY_FIELDS = (
     "consommation_baseline_horaire",
 )
 
+# Achat prévu pour charger la batterie (``full_charge.set_apart``), absent sans charge réglée.
+GRID_CHARGE = "charge_reseau_horaire"
+
 # Échange prévu avec le réseau : fusionné à part (``merge_exchange``).
 RESIDUAL = "residu_reseau_horaire"
 
@@ -372,7 +375,7 @@ def merge_plans(
     if not old or old.get("date_cible") != new.get("date_cible"):
         return new
     merged = dict(new)
-    for field in HOURLY_FIELDS:
+    for field in (*HOURLY_FIELDS, *([GRID_CHARGE] if old.get(GRID_CHARGE) else [])):
         merged[field] = merge_hourly(old.get(field, {}), new.get(field, {}), first_hour)
     merged[RESIDUAL] = merge_exchange(old.get(RESIDUAL, {}), new.get(RESIDUAL, {}), first_hour)
     if PHASE_RESIDUAL in new:  # échange de chaque phase : heure par heure, comme le total

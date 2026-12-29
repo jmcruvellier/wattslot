@@ -33,6 +33,7 @@ from wattslot.views.cards import Cards, build_cards
 from wattslot.views.display import (
     BATTERY,
     Context,
+    battery_charge,
     day_summary,
     displayed_soc,
     find_item,
@@ -383,12 +384,11 @@ def build_day(
     battery = find_item(planning, BATTERY)
     curve = displayed_soc(state, actual, context)
     imports, exports = grid_exchange(state)
-    charge = [0.0] * 24
+    charge = battery_charge(state)
     discharge = [0.0] * 24
     for movement in battery.get("mouvements", []) if battery else []:
-        (charge if movement["action"] == "charge" else discharge)[movement["heure"]] += movement[
-            "energie_kwh"
-        ]
+        if movement["action"] != "charge":
+            discharge[movement["heure"]] += movement["energie_kwh"]
     off_peak = context.off_peak_hours()
     soc_actual = (actual or {}).get("soc_pct_fin_heure") or (actual or {}).get("soc_pct_reel")
     hours = []
@@ -401,7 +401,7 @@ def build_day(
                 consumption_kwh=round(curve.baseline.get(h, 0) + curve.planned.get(h, 0), 3),
                 grid_import_kwh=round(imports.get(h, 0.0), 3),
                 grid_export_kwh=round(exports.get(h, 0.0), 3),
-                battery_charge_kwh=round(charge[h], 3),
+                battery_charge_kwh=round(charge.get(h, 0.0), 3),
                 battery_discharge_kwh=round(discharge[h], 3),
                 soc_percent=curve.soc_percent[h] if battery else None,
                 production_actual_kwh=_value((actual or {}).get("production_reelle_horaire"), h),

@@ -28,7 +28,7 @@ celui de la batterie telle qu'elle est réglée.
 """
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any, Literal
@@ -37,6 +37,7 @@ from pydantic import BaseModel
 
 from wattslot.planning.engine import Goal, Objective, Result, plan_day
 from wattslot.planning.inputs import PlanningInput, RecentHistory
+from wattslot.planning.merge import GRID_CHARGE
 from wattslot.planning.plan import BATTERY, BatteryPlan
 from wattslot.planning.problem import from_input
 
@@ -192,6 +193,24 @@ def with_programmed(data: PlanningInput, option: FullChargeOption) -> PlanningIn
     return with_grid_charge(data, energy, (start, option.to_hour), efficiency)
 
 
+def set_apart(
+    state: Mapping[str, Any], before: PlanningInput, after: PlanningInput
+) -> dict[str, Any]:
+    """Plan gardé dont la consommation de la maison ne compte plus la charge réseau.
+
+    Le calcul l'ajoute à la consommation pour l'acheter (``with_grid_charge``) ; gardée telle
+    quelle, la « Maison » prévue montait de 0,9 kW pendant la charge, alors que la mesurée n'en
+    compte rien (constaté le 29/12/2026). L'achat prévu et les coûts ne changent pas."""
+    drawn = {h: v - after.net_kwh.get(h, 0.0) for h, v in before.net_kwh.items()}
+    drawn = {h: v for h, v in drawn.items() if v > 1e-9}
+    home = {int(h): float(v) for h, v in (state.get("consommation_baseline_horaire") or {}).items()}
+    return {
+        **state,
+        "consommation_baseline_horaire": {h: v - drawn.get(h, 0.0) for h, v in home.items()},
+        GRID_CHARGE: drawn,
+    }
+
+
 def spread_grid_charge(
     state: dict[str, Any], before: PlanningInput, after: PlanningInput, option: FullChargeOption
 ) -> dict[str, Any]:
@@ -206,6 +225,7 @@ def spread_grid_charge(
     start, end = max(option.from_hour, before.first_hour), option.to_hour
     if start >= end:
         return state
+    state = set_apart(state, before, after)
     floor = after.battery.capacity_kwh * after.battery.floor_percent / 100
 
     def pending(hour: int) -> float:
