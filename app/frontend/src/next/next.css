@@ -201,6 +201,13 @@ html[data-design="next"]:is([data-theme="ocean"], [data-theme="meadow"], [data-t
   --nx-on-primary: var(--accent-text);
 }
 
+/* Vitesses d'une marche continue (filtration), de la moins à la plus puissante. */
+html[data-design="next"] {
+  --nx-speed-0: #4f95ab;
+  --nx-speed-1: #8f70c9;
+  --nx-speed-2: #dc7350;
+}
+
 /* Cycles d'une même journée : la première couleur est celle du thème, les autres s'en distinguent
    aussi pour un daltonien. */
 html[data-design="next"],
@@ -2397,15 +2404,15 @@ html[data-design="next"] .nx select.nx-period-select {
 
 /* Vitesses d'une marche continue (filtration), de la moins à la plus puissante. */
 :is(.nx-seg, .nx-card-day i)[data-speed="0"] {
-  --tone: #4f95ab;
+  --tone: var(--nx-speed-0);
 }
 
 :is(.nx-seg, .nx-card-day i)[data-speed="1"] {
-  --tone: #8f70c9;
+  --tone: var(--nx-speed-1);
 }
 
 :is(.nx-seg, .nx-card-day i)[data-speed="2"] {
-  --tone: #dc7350;
+  --tone: var(--nx-speed-2);
 }
 
 .nx-seg[data-state="planned"] {

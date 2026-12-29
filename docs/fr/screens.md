@@ -75,7 +75,7 @@ Ce qu'ont coûté une **journée**, un **mois** ou une **année**, face à ce qu
 
 ## Appareils
 
-Les appareils que WattSlot sait placer sous **Pilotables**, les autres sous **Suivis uniquement**, puis ce qui produit et stocke. Pour chacun, son énergie aujourd'hui ou sur 30 jours.
+Les appareils que WattSlot sait placer sous **Pilotables**, les autres sous **Suivis uniquement**, puis ce qui produit et stocke. Pour chacun, son énergie aujourd'hui ou sur 30 jours. Un appareil à durée de fonctionnement à placer, comme une filtration de piscine, n'a pas de cycle : sa fiche montre sa puissance au fil de la journée, une couleur par vitesse.
 
 ![Appareils](../images/fr/devices-desktop-light.png)
 
