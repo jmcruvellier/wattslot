@@ -424,7 +424,7 @@ function ChargeEvent({ item, today, settled }: { item: Upcoming & { kind: "charg
   const when = optionWhen(option, item, today);
   const facts = proposed
     ? [cost, option.full_hour != null ? t("plan.full_charge.panel.full_at", { time: wholeHour(option.full_hour, language) }) : null]
-    : [t(item.state === "by_hand" ? "plan.full_charge.panel.counted_by_hand" : "plan.full_charge.panel.counted_script")];
+    : []; // confirmée : son état et sa plage suffisent ici, le reste est dans sa fiche
   return (
     <>
       <DeviceGlyph kind="Battery" size={46} className="nx-launch-icon" />
@@ -434,7 +434,7 @@ function ChargeEvent({ item, today, settled }: { item: Upcoming & { kind: "charg
           {[t(`next.upcoming.charge.${state}`), when === "today" ? null : t(`next.upcoming.${when}`)].filter(Boolean).join(", ")}
         </p>
         {item.options.length === 1 && <p className="nx-up-facts">{range}</p>}
-        <p className="nx-up-facts">{facts.filter(Boolean).join(" · ")}</p>
+        {facts.some(Boolean) && <p className="nx-up-facts">{facts.filter(Boolean).join(" · ")}</p>}
       </div>
       {item.options.length > 1 && (
         <div className="nx-up-options" role="group" aria-label={t("next.upcoming.choose_one")}>
