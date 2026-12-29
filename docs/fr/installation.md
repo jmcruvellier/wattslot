@@ -94,7 +94,7 @@ Ouvrez ensuite `http://<hôte>:8100` :
 - Une modification envoyée par un autre site est refusée.
 - La discussion avec les agents de Home Assistant depuis l'écran **Assistant** est désactivée : Assist peut commander vos appareils, n'importe qui sur votre réseau pourrait donc s'en servir. Définissez `WATTSLOT_HOME_ASSISTANT_CHAT=true` pour l'activer. Les modèles d'Open WebUI restent disponibles : ils n'utilisent que les outils de WattSlot.
 
-**Mettre à jour** : `docker compose pull && docker compose up -d` (ou téléchargez l'image et recréez le conteneur). Fixez une version (`ghcr.io/jmcruvellier/wattslot:1.1.0`) si vous préférez mettre à jour à la main.
+**Mettre à jour** : `docker compose pull && docker compose up -d` (ou téléchargez l'image et recréez le conteneur). Fixez une version (`ghcr.io/jmcruvellier/wattslot:1.1.1`) si vous préférez mettre à jour à la main.
 
 **Revenir à la version précédente** : avant la mise à jour, copiez les données, WattSlot arrêté :
 
@@ -104,7 +104,7 @@ docker run --rm -v wattslot-data:/data -v "$PWD":/backup --entrypoint tar \
   ghcr.io/jmcruvellier/wattslot:latest czf /backup/wattslot-data.tar.gz -C /data .
 ```
 
-Pour revenir, recréez le conteneur avec la version précédente (`ghcr.io/jmcruvellier/wattslot:1.0.4`) sur le même volume. La version 1.0.4 lit les données de la 1.1.0 : la mise à jour ne fait qu'ajouter des tables, que la 1.0.4 ignore et qui resservent si vous revenez à la 1.1.0. La copie sert en cas de souci. Pour l'utiliser, videz d'abord le volume, puis dépliez-y l'archive :
+Pour revenir, recréez le conteneur avec la version précédente (`ghcr.io/jmcruvellier/wattslot:1.0.4`) sur le même volume. La version 1.0.4 lit les données des versions 1.1.x : la mise à jour ne fait qu'ajouter des tables, que la 1.0.4 ignore et qui resservent si vous revenez à une version 1.1.x. La copie sert en cas de souci. Pour l'utiliser, videz d'abord le volume, puis dépliez-y l'archive :
 
 ```bash
 docker run --rm -v wattslot-data:/data -v "$PWD":/backup --entrypoint sh \

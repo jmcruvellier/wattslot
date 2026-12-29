@@ -3255,6 +3255,9 @@
         "former": "The previous interface stays available for a while in Settings › Display.",
         "action": "Discover the new WattSlot"
       },
+      "v1_1_1": {
+        "summary": "Lighter screens, clearer wording, and fixes around midnight, the measurements and the battery."
+      },
       "v1_0_4": {
         "summary": "Weather taken into account, heat pump water heaters, and help for a full battery charge in winter."
       },

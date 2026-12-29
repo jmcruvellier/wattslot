@@ -3255,6 +3255,9 @@
         "former": "De vorige interface blijft nog een tijd beschikbaar in Instellingen › Weergave.",
         "action": "Het nieuwe WattSlot ontdekken"
       },
+      "v1_1_1": {
+        "summary": "Lichtere schermen, duidelijkere teksten en correcties rond middernacht, de metingen en de batterij."
+      },
       "v1_0_4": {
         "summary": "Rekening met het weer, warmtepompboilers en hulp bij het volledig laden van de batterij in de winter."
       },

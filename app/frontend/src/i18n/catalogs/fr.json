@@ -3255,6 +3255,9 @@
         "former": "L'ancienne interface reste disponible quelque temps dans Réglages › Affichage.",
         "action": "Découvrir le nouveau WattSlot"
       },
+      "v1_1_1": {
+        "summary": "Écrans allégés, formulations plus justes et corrections autour de minuit, des mesures et de la batterie."
+      },
       "v1_0_4": {
         "summary": "Météo prise en compte, chauffe-eau thermodynamiques et aide à la charge complète de la batterie en hiver."
       },

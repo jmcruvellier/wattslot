@@ -3255,6 +3255,9 @@
         "former": "La interfaz anterior sigue disponible un tiempo en Ajustes › Pantalla.",
         "action": "Descubrir el nuevo WattSlot"
       },
+      "v1_1_1": {
+        "summary": "Pantallas más ligeras, textos más precisos y correcciones en torno a la medianoche, las medidas y la batería."
+      },
       "v1_0_4": {
         "summary": "Se tiene en cuenta el tiempo, termos con bomba de calor y ayuda para la carga completa de la batería en invierno."
       },

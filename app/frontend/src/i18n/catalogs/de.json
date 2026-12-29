@@ -3255,6 +3255,9 @@
         "former": "Die bisherige Oberfläche bleibt eine Zeit lang unter Einstellungen › Anzeige verfügbar.",
         "action": "Das neue WattSlot entdecken"
       },
+      "v1_1_1": {
+        "summary": "Übersichtlichere Bildschirme, genauere Formulierungen und Korrekturen rund um Mitternacht, Messungen und Batterie."
+      },
       "v1_0_4": {
         "summary": "Wetter berücksichtigt, Wärmepumpen-Warmwasserbereiter und Hilfe für die volle Batterieladung im Winter."
       },

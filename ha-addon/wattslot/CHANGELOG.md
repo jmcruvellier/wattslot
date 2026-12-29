@@ -1,5 +1,77 @@
 # Changelog
 
+## 1.1.1
+
+### English
+
+**WattSlot 1.1.1 makes the new interface lighter and corrects what the first days of 1.1.0 revealed, above all around midnight.**
+
+**Nothing to do when updating.** Your settings, your history and your plan are kept. The previous interface stays available in **Settings › Display › Interface**.
+
+- **Lighter screens**
+  - **Now**, **Day** and **Week**: quieter curves, more room for the timeline, and **Measured** and **Planned** on the right of every chart.
+  - **Coming up** keeps the next actions only. A cancelled appliance is restored from **Run a device**, and a confirmed start is undone from its line or in **Run a device**.
+  - No more messages under the house on **Now**: a problem is counted on **Settings** and listed in **Settings › Status**, and the warnings of the plan are in **Day**.
+  - The timeline shows the full charge of the battery on the battery's own line, and draws again the links between two appliances that follow each other.
+  - On a computer, much less scrolling: the house stands beside the cost of the day, and **Settings** are tighter on small screens.
+
+- **Clearer words**
+  - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
+  - When a day costs more than it would without the sun and the battery, WattSlot no longer says "thanks to" them. It says whether the figure is measured so far, expected or final, and names the charge of the battery from the grid only when that charge explains it.
+  - An appliance that has just stopped is said to have "just stopped", no longer "end to be confirmed". A cycle longer than expected says by how much.
+  - "Today" and "this month" replace "in progress" in the tables of an appliance.
+
+- **Fixed: midnight**
+  - The plan no longer disappears for a minute when the day changes, even if the calculation fails.
+  - A cycle that runs past midnight is followed to its end, with its real duration, energy and curve. The last 30 nights are measured again.
+
+- **Fixed: measurements**
+  - A pause of five minutes at most in a cycle is no longer taken for a stop.
+  - The curve of a running cycle no longer drops at each quarter of an hour.
+  - The house no longer falls to 0 W between two readings of a meter.
+  - The direction of the battery is checked before it is shown. After the update, **≈** or a dash can appear for a few minutes at its next charge or discharge.
+
+- **Fixed: plan**
+  - The charge of the battery from the grid is no longer counted in the expected consumption of the house. The estimated savings go down a little as a result.
+  - The other starts proposed for an appliance never come before the end of the one it follows.
+
+- **Also**: the *What's new* window no longer shows a needless scroll bar, and the server's libraries are up to date.
+
+### Français
+
+**WattSlot 1.1.1 allège la nouvelle interface et corrige ce que les premiers jours de la 1.1.0 ont révélé, surtout autour de minuit.**
+
+**Rien à faire à la mise à jour.** Vos réglages, votre historique et votre plan sont conservés. L'ancienne interface reste disponible dans **Réglages › Affichage › Interface**.
+
+- **Des écrans plus légers**
+  - **Maintenant**, **Journée** et **Semaine** : des courbes plus discrètes, plus de place pour la frise, et **Mesuré** et **Prévu** à droite de chaque graphique.
+  - **À venir** ne garde que les prochaines actions. Un appareil annulé se rétablit dans **Faire tourner**, et un départ confirmé s'annule depuis sa ligne ou dans **Faire tourner**.
+  - Plus de message sous la maison dans **Maintenant** : un problème est compté sur **Réglages** et détaillé dans **Réglages › État**, et les avertissements du plan sont dans **Journée**.
+  - La frise montre la charge complète de la batterie sur la ligne de celle-ci, et dessine de nouveau les liens entre deux appareils qui se suivent.
+  - Sur ordinateur, beaucoup moins de défilement : la maison se place à côté du coût du jour, et les **Réglages** sont plus resserrés sur les petits écrans.
+
+- **Des mots plus justes**
+  - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.
+  - Quand un jour coûte plus que sans soleil ni batterie, WattSlot ne dit plus que c'est « grâce » à eux. Il précise si le chiffre est mesuré jusqu'ici, attendu ou définitif, et ne cite la charge de la batterie sur le réseau que si elle l'explique.
+  - Un appareil qui vient de s'arrêter est dit ainsi, et non plus « fin à confirmer ». Un cycle plus long que prévu dit de combien.
+  - « Aujourd'hui » et « ce mois-ci » remplacent « en cours » dans les tableaux d'un appareil.
+
+- **Corrigé : minuit**
+  - Le plan ne disparaît plus pendant une minute au changement de jour, même si le calcul échoue.
+  - Un cycle qui passe minuit est suivi jusqu'à sa fin, avec sa durée, son énergie et sa courbe réelles. Les 30 dernières nuits sont mesurées à nouveau.
+
+- **Corrigé : mesures**
+  - Une pause de cinq minutes au plus pendant un cycle n'est plus prise pour un arrêt.
+  - La courbe d'un cycle en marche ne tombe plus à chaque quart d'heure.
+  - La maison ne descend plus à 0 W entre deux relevés d'un compteur.
+  - Le sens de la batterie est vérifié avant d'être montré. Après la mise à jour, **≈** ou un tiret peut s'afficher quelques minutes, à sa prochaine charge ou décharge.
+
+- **Corrigé : plan**
+  - La charge de la batterie sur le réseau n'est plus comptée dans la consommation prévue de la maison. L'économie estimée baisse un peu en conséquence.
+  - Les autres départs proposés pour un appareil ne tombent jamais avant la fin de celui qu'il suit.
+
+- **Aussi** : la fenêtre *Quoi de neuf ?* n'affiche plus de barre de défilement inutile, et les bibliothèques du serveur sont à jour.
+
 ## 1.1.0
 
 ### English

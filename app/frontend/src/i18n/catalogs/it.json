@@ -3255,6 +3255,9 @@
         "former": "L'interfaccia precedente resta disponibile per qualche tempo in Impostazioni › Aspetto.",
         "action": "Scoprire il nuovo WattSlot"
       },
+      "v1_1_1": {
+        "summary": "Schermate più leggere, testi più precisi e correzioni intorno alla mezzanotte, alle misure e alla batteria."
+      },
       "v1_0_4": {
         "summary": "Meteo preso in considerazione, scaldacqua a pompa di calore e aiuto per la carica completa della batteria in inverno."
       },
