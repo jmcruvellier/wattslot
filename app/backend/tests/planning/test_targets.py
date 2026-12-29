@@ -24,6 +24,8 @@ from wattslot.planning.runner import Context, run
 from wattslot.planning.store import PlanStore
 from wattslot.storage.database import MIGRATIONS, migrate, open_database
 
+PUBLISHED = 39  # migrations d'avant les demandes visées par leur identifiant
+
 
 def home(tmp_path: Path) -> Context:
     """Maison d'essai sans tâche dans la liste de Home Assistant : seules les demandes comptent."""
@@ -127,7 +129,7 @@ def test_the_choices_of_an_earlier_version_are_kept(tmp_path: Path) -> None:
     connection.execute(
         "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT)"
     )
-    for version, statement in enumerate(MIGRATIONS[:37], start=1):
+    for version, statement in enumerate(MIGRATIONS[:PUBLISHED], start=1):
         connection.execute(statement)
         connection.execute("INSERT INTO schema_migrations (version) VALUES (?)", (version,))
     day = TODAY.isoformat()

@@ -1,3 +1,4 @@
+import hashlib
 import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -214,3 +215,11 @@ def test_connection_of_a_finished_thread_is_closed(tmp_path: Path) -> None:
 def test_open_connections_is_unknown_for_a_plain_connection() -> None:
     assert database.open_connections(sqlite3.connect(":memory:")) is None
     assert database.open_connections(None) is None
+
+
+def test_a_migration_is_only_added_at_the_end() -> None:
+    """Les migrations déjà livrées ne changent ni de texte ni de place : insérée avant elles, une
+    nouvelle est sautée par les bases à jour, et une ancienne rejouée (29/12/2026, l'application
+    ne démarrait plus). Une migration s'ajoute à la fin ; ce condensé ne change jamais."""
+    delivered = "\n".join(" ".join(statement.split()) for statement in MIGRATIONS[:39])
+    assert hashlib.sha256(delivered.encode()).hexdigest()[:16] == "d87035fc2608a8ac"

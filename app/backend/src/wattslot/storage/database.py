@@ -25,6 +25,8 @@ BUSY_TIMEOUT_S = 30.0
 # Nom d'avant le renommage en WattSlot (lot 7.1) : la base est renommée à l'ouverture.
 LEGACY_DATABASE_FILENAME = "energy_optimizer.db"
 
+# Une nouvelle migration s'ajoute toujours à la fin : une base garde le numéro de la dernière faite.
+# Insérée au milieu, elle est sautée et une ancienne est rejouée (démarrage impossible, 29/12/2026).
 MIGRATIONS: tuple[str, ...] = (
     # 1 : réglages de l'application (clé → valeur JSON).
     """
@@ -329,7 +331,31 @@ MIGRATIONS: tuple[str, ...] = (
         ended_at TEXT NOT NULL
     )
     """,
-    # 38 à 43 : départ choisi et planification annulée gardés sous l'uid de leur demande
+    # 38 : énergie horaire des jours établis, un mois par compteur (``energy_hours.py``). Copie du
+    # graphe, refaite au besoin : la première année ouverte après un démarrage relisait des
+    # centaines de milliers d'agrégats (15 s et plus, 28/12/2026).
+    """
+    CREATE TABLE energy_months (
+        entity_id TEXT NOT NULL,
+        month TEXT NOT NULL,
+        mark TEXT NOT NULL,
+        hours BLOB NOT NULL,
+        PRIMARY KEY (entity_id, month)
+    ) WITHOUT ROWID
+    """,
+    # 39 : cycles qui passent minuit, mesurés d'un bout à l'autre et rangés au jour de leur départ
+    # (``journal.record_nights``). À part de ``appliance_days`` : le plan et l'habitude ne lisent
+    # que celle-ci. Une ligne sans cycle : rien ne passait ce minuit-là (29/12/2026).
+    """
+    CREATE TABLE appliance_nights (
+        device_key TEXT NOT NULL,
+        day TEXT NOT NULL,
+        source TEXT NOT NULL,
+        cycles TEXT NOT NULL,
+        PRIMARY KEY (device_key, day)
+    )
+    """,
+    # 40 à 45 : départ choisi et planification annulée gardés sous l'uid de leur demande
     # (``target`` ; à défaut le nom de l'appareil), et non sous le nom du cycle, dont le numéro
     # change : deux demandes du même appareil ne se remplacent plus (29/12/2026).
     """
@@ -365,30 +391,6 @@ MIGRATIONS: tuple[str, ...] = (
     FROM cancelled_tasks ORDER BY created_at
     """,
     "DROP TABLE cancelled_tasks",
-    # 38 : énergie horaire des jours établis, un mois par compteur (``energy_hours.py``). Copie du
-    # graphe, refaite au besoin : la première année ouverte après un démarrage relisait des
-    # centaines de milliers d'agrégats (15 s et plus, 28/12/2026).
-    """
-    CREATE TABLE energy_months (
-        entity_id TEXT NOT NULL,
-        month TEXT NOT NULL,
-        mark TEXT NOT NULL,
-        hours BLOB NOT NULL,
-        PRIMARY KEY (entity_id, month)
-    ) WITHOUT ROWID
-    """,
-    # 39 : cycles qui passent minuit, mesurés d'un bout à l'autre et rangés au jour de leur départ
-    # (``journal.record_nights``). À part de ``appliance_days`` : le plan et l'habitude ne lisent
-    # que celle-ci. Une ligne sans cycle : rien ne passait ce minuit-là (29/12/2026).
-    """
-    CREATE TABLE appliance_nights (
-        device_key TEXT NOT NULL,
-        day TEXT NOT NULL,
-        source TEXT NOT NULL,
-        cycles TEXT NOT NULL,
-        PRIMARY KEY (device_key, day)
-    )
-    """,
 )
 
 
