@@ -167,6 +167,19 @@ describe("capteurs par phase du réseau", () => {
     ]);
   });
 
+  it("garde un capteur sans phase choisi à la main, que HA ne propose pas", () => {
+    // Injection ajoutée, et capteur de soutirage remplacé : le proposé reste décoché.
+    const saved = grid([
+      { entity_id: "sensor.other_import", role: "EnergyImported", resets_daily: false },
+      { entity_id: "sensor.export", role: "EnergyExported", resets_daily: false },
+    ]);
+
+    const draft = buildDraft([proposal], saved);
+
+    expect(draft[0].sensors.find((s) => s.entity_id === "sensor.import")?.included).toBe(false);
+    expect(toModel(draft).devices[0].sensors).toEqual(saved.devices[0].sensors);
+  });
+
   it("n'enregistre pas de phase pour le capteur d'un autre équipement", () => {
     const draft = buildDraft([proposal], grid([])).map((d) => ({
       ...d,
