@@ -1,8 +1,8 @@
 /* « Quoi de neuf ? » et la page Nouveautés, dans les deux interfaces : couleurs de la nouvelle
    (--nx-…), sinon celles du thème de l'ancienne. */
 .news-dialog {
-  width: min(35rem, calc(100vw - 2rem));
-  max-height: min(46rem, calc(100dvh - 1.5rem));
+  width: min(max(35rem, 35em), calc(100vw - 2rem)); /* em : le texte grandit avec l'écran */
+  max-height: calc(100dvh - 1.5rem); /* sa hauteur est celle du texte : une barre seulement si l'écran est trop bas */
   margin: auto;
   padding: 0;
   overflow: hidden;
@@ -33,6 +33,8 @@
   min-height: 0;
   padding: 1.25rem 1.75rem 1rem;
   overflow-y: auto;
+  scrollbar-color: var(--nx-line-strong, var(--border)) transparent;
+  scrollbar-width: thin;
 }
 
 .news-body header {
@@ -138,7 +140,7 @@
   position: absolute;
   z-index: 1;
   top: 0.5rem;
-  right: 0.5rem;
+  right: 0.9rem; /* à côté de la barre, jamais dessus */
   display: grid;
   place-items: center;
   width: 44px;
