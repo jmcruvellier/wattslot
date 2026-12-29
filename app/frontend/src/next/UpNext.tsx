@@ -164,13 +164,13 @@ interface Shown {
 
 type RestOf = { waiting: OffPlanItem[]; off: OffPlanItem[] };
 
-/** Ce qui n'a pas d'heure : une demande à placer s'ouvre ; les annulées ne sont que comptées, et se
- * lisent sous la frise du jour, ou d'un toucher s'il n'y en a qu'une. */
+/** Ce qui n'a pas d'heure : une demande à placer s'ouvre ; une seule annulée est nommée, plusieurs ne
+ * sont que comptées, et se lisent sous la frise du jour. */
 function useOffLine({ off }: RestOf) {
   const { t } = useI18n();
   const { go } = usePanel();
   if (off.length === 0) return null;
-  const text = t(off.length === 1 ? "next.asked.off_short_one" : "next.asked.off_short_many", { count: off.length });
+  const text = off.length === 1 ? `${off[0].name} : ${t("next.asked.off_short")}` : t("next.asked.off_short_many", { count: off.length });
   return { text, open: () => (off.length === 1 ? off[0].open() : go({ view: "day", date: null })) };
 }
 

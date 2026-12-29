@@ -3266,13 +3266,12 @@
       "keep": "Keep",
       "more": "More actions",
       "saving": "Computing again…",
-      "off_one": "{count} cancelled for today",
-      "off_many": "{count} cancelled for today",
       "to_place": "to place",
-      "off_short_one": "{count} cancelled",
       "off_short_many": "{count} cancelled",
       "last_cancelled": "cancelled",
-      "last_unmeasured": "finished, no cycle measured"
+      "last_unmeasured": "finished, no cycle measured",
+      "off_today": "cancelled for today",
+      "off_short": "cancelled"
     }
   },
   "news": {

@@ -3266,13 +3266,12 @@
       "keep": "Behouden",
       "more": "Meer acties",
       "saving": "Nieuwe berekening…",
-      "off_one": "{count} geannuleerd voor vandaag",
-      "off_many": "{count} geannuleerd voor vandaag",
       "to_place": "in te plannen",
-      "off_short_one": "{count} geannuleerd",
       "off_short_many": "{count} geannuleerd",
       "last_cancelled": "geannuleerd",
-      "last_unmeasured": "klaar, geen cyclus gemeten"
+      "last_unmeasured": "klaar, geen cyclus gemeten",
+      "off_today": "geannuleerd voor vandaag",
+      "off_short": "geannuleerd"
     }
   },
   "news": {

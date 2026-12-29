@@ -3266,13 +3266,12 @@
       "keep": "Behalten",
       "more": "Weitere Aktionen",
       "saving": "Neue Berechnung…",
-      "off_one": "{count} für heute abgesagt",
-      "off_many": "{count} für heute abgesagt",
       "to_place": "einzuplanen",
-      "off_short_one": "{count} abgesagt",
       "off_short_many": "{count} abgesagt",
       "last_cancelled": "storniert",
-      "last_unmeasured": "fertig, kein Zyklus gemessen"
+      "last_unmeasured": "fertig, kein Zyklus gemessen",
+      "off_today": "für heute abgesagt",
+      "off_short": "abgesagt"
     }
   },
   "news": {

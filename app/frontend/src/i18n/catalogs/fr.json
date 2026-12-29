@@ -3266,13 +3266,12 @@
       "keep": "Garder",
       "more": "Autres actions",
       "saving": "Nouveau calcul…",
-      "off_one": "{count} annulé pour aujourd'hui",
-      "off_many": "{count} annulés pour aujourd'hui",
       "to_place": "à placer",
-      "off_short_one": "{count} annulé",
       "off_short_many": "{count} annulés",
       "last_cancelled": "annulée",
-      "last_unmeasured": "terminée, aucun cycle mesuré"
+      "last_unmeasured": "terminée, aucun cycle mesuré",
+      "off_today": "annulé pour aujourd'hui",
+      "off_short": "annulé"
     }
   },
   "news": {

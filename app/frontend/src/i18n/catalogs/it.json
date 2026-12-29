@@ -3266,13 +3266,12 @@
       "keep": "Conserva",
       "more": "Altre azioni",
       "saving": "Nuovo calcolo…",
-      "off_one": "{count} annullato per oggi",
-      "off_many": "{count} annullati per oggi",
       "to_place": "da pianificare",
-      "off_short_one": "{count} annullato",
       "off_short_many": "{count} annullati",
       "last_cancelled": "annullata",
-      "last_unmeasured": "terminata, nessun ciclo misurato"
+      "last_unmeasured": "terminata, nessun ciclo misurato",
+      "off_today": "annullato per oggi",
+      "off_short": "annullato"
     }
   },
   "news": {

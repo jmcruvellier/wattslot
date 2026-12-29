@@ -8030,10 +8030,6 @@ html:has(.nx-ask[data-large]) {
   color: var(--text-dim);
 }
 
-.nx-offplan button[aria-expanded="true"] > svg {
-  rotate: 180deg;
-}
-
 .nx .nx-up-list .nx-up-off {
   display: block;
   color: var(--text-dim);

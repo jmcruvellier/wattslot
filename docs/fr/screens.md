@@ -41,7 +41,7 @@ Touchez un cycle sur la frise, ou sa raison sous **À venir** : son état, et ce
 
 - **Pas aujourd'hui** garde la demande et la retire du plan du jour ; **Rétablir** l'y remet.
 - **Annuler la demande** y renonce définitivement, après une confirmation. Pendant que l'appareil tourne, **Retirer la demande** fait de même ; l'appareil continue.
-- Sous la frise : les demandes *pas encore placées*, puis celles annulées pour aujourd'hui. Touchez-en une pour l'ouvrir.
+- Sous la frise : les demandes *pas encore placées*, puis celles annulées pour aujourd'hui avec **Pas aujourd'hui**. Touchez-en une pour l'ouvrir.
 - Une demande annulée, ou close sans cycle mesuré, reste sept jours dans **Dernières demandes**, dans les **Cycles** de l'appareil.
 
 ### Quand vous dites « C'est terminé »

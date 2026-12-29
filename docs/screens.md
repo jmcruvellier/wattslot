@@ -41,7 +41,7 @@ Tap a cycle on the timeline, or its reason under **Up next**: its state, and wha
 
 - **Not today** keeps the request and takes it out of today's plan; **Restore** puts it back.
 - **Cancel the request** gives it up for good, after a confirmation. While the appliance runs, **Remove the request** does the same; the appliance keeps running.
-- Under the timeline: the requests *not placed yet*, then those cancelled for today. Tap one to open it.
+- Under the timeline: the requests *not placed yet*, then those cancelled for today with **Not today**. Tap one to open it.
 - A cancelled request, or one closed without a measured cycle, stays seven days in **Recent requests**, in the **Cycles** of the appliance.
 
 ### When you say it's finished

@@ -1,8 +1,6 @@
 // Sous la frise d'un jour : les demandes sans bloc, puis, discrètes, celles annulées pour
 // aujourd'hui. Chacune s'ouvre comme un bloc de la frise, avec ses actions.
 
-import { useState } from "react";
-
 import { useI18n } from "../i18n/I18nProvider";
 import type { DayView } from "../plan/types";
 import { useHouse } from "./home";
@@ -45,7 +43,6 @@ export function useOffPlan(view: DayView | undefined): { waiting: OffPlanItem[];
 export default function OffPlan({ view }: { view: DayView | undefined }) {
   const { t } = useI18n();
   const { waiting, off } = useOffPlan(view);
-  const [shown, setShown] = useState(false);
   if (waiting.length === 0 && off.length === 0) return null;
   return (
     <ul className="nx-offplan">
@@ -59,24 +56,16 @@ export default function OffPlan({ view }: { view: DayView | undefined }) {
           </Plain>
         </li>
       ))}
-      {off.length > 0 && (
-        <li data-dim>
-          <Plain aria-expanded={shown} onClick={() => setShown(!shown)}>
-            <span>{t(off.length === 1 ? "next.asked.off_one" : "next.asked.off_many", { count: off.length })}</span>
-            <Glyph name="down" size={16} />
+      {off.map((item) => (
+        <li key={item.id} data-dim>
+          <Plain onClick={item.open}>
+            <DeviceGlyph kind={item.kind} size={20} />
+            <span>{item.name}</span>
+            <small>{t("next.asked.off_today")}</small>
+            <Glyph name="chevron-right" size={16} />
           </Plain>
         </li>
-      )}
-      {shown &&
-        off.map((item) => (
-          <li key={item.id} data-dim>
-            <Plain onClick={item.open}>
-              <DeviceGlyph kind={item.kind} size={20} />
-              <span>{item.name}</span>
-              <Glyph name="chevron-right" size={16} />
-            </Plain>
-          </li>
-        ))}
+      ))}
     </ul>
   );
 }

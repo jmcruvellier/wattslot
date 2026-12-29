@@ -688,7 +688,9 @@ function LastRequests({ history }: { history: DeviceHistory }) {
       <ul>
         {alone.map((item) => (
           <li key={item.id}>
-            <span>{new Date(item.closed_at ?? item.created_at).toLocaleDateString(language, zoned({ day: "numeric", month: "short" }))}</span>
+            <span>
+              {new Date(item.closed_at ?? item.created_at).toLocaleDateString(language, zoned({ day: "numeric", month: "short" }))}, {time(item.closed_at ?? item.created_at, language)}
+            </span>
             <small>{t(item.status === "cancelled" ? "next.asked.last_cancelled" : "next.asked.last_unmeasured")}</small>
           </li>
         ))}
