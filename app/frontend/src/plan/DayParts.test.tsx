@@ -48,7 +48,7 @@ describe("vue d'un jour", () => {
     expect(line(weather, "Météo")).toHaveTextContent("MétéoJournée ensoleillée");
     expect(line(weather, "Mesuré au relevé")).toHaveTextContent("Mesuré au relevé6,5 kWh");
     expect(line(weather, "Dernière prévision")).toHaveTextContent("Dernière prévision6,0 kWh · +8 %");
-    expect(line(weather, "Meilleur soleil")).toHaveTextContent("Meilleur soleil8h – 18h");
+    expect(line(weather, "Production favorable")).toHaveTextContent("Production favorable8h – 18h");
     expect(within(weather).getByText("prévision fiable · +8 %")).toHaveClass("badge-ok");
 
     const equipment = screen.getByLabelText("Équipements");
