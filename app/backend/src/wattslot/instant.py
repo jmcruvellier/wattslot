@@ -291,7 +291,21 @@ def _mean(
         if start is None or now - since < SHORTEST:
             return None
         begin = since
-    return _over(steps, begin, now, grain)
+    end = now if start is None else _heard_to(steps, begin, now)
+    return _over(steps, begin, end, grain)
+
+
+def _heard_to(steps: Sequence[_Step], begin: datetime, now: datetime) -> datetime:
+    """Fin de la durée que le compteur a vraiment comptée. Entre deux avances il ne dit rien :
+    étaler son énergie jusqu'à maintenant faisait baisser la moyenne à chaque seconde. Silencieux
+    plus longtemps que son rythme, il ralentit ou s'arrête : le silence compte alors."""
+    moves = [step for step in steps if step[0] > begin]
+    if not moves:
+        return now
+    last = moves[0][0]
+    pace = (last - max(begin, moves[-1][3])) / len(moves)
+    patience = max(SHORTEST, min(pace * 2, last - begin))
+    return last if now - last <= patience else now
 
 
 def _over(steps: Sequence[_Step], start: datetime, end: datetime, grain: float) -> _Mean | None:

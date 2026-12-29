@@ -217,6 +217,43 @@ def test_the_house_uses_one_length_for_every_measure() -> None:
     assert found.readings["home"].minutes is not None
 
 
+@pytest.mark.parametrize("silence", [5, 60, 115])
+def test_the_house_does_not_fade_between_two_steps_of_a_counter(silence: int) -> None:
+    """Juste après un démarrage, le capteur du réseau n'a pas assez de recul : son compteur, qui
+    avance toutes les deux minutes, donne l'achat. Son énergie étalée jusqu'à maintenant, la maison
+    descendait de 302 à 0 W en une minute, batterie en charge (constaté le 29/12/2026)."""
+    recent = Recent()
+    for name, watts, every, late in (("bought", 1360, 120, silence), ("charged", 1000, 60, 15)):
+        for seconds in range(1200, -1, -every):
+            kwh = 100 + watts / 1000 * (1200 - seconds) / 3600
+            recent.note(f"sensor.{name}", kwh, ago(seconds + late))
+    recent.note("sensor.sold", 5, ago(1300))
+    recent.note("sensor.discharged", 5, ago(1300))
+    recent.note("sensor.battery_power", -1000, ago(1200))  # stable : HA ne le renvoie pas
+    recent.note("sensor.pv_w", 0, ago(1200))
+    recent.note("sensor.grid_power", 1360, ago(20))
+
+    found = read(recent, GRID_RATE | BATTERY_RATE)
+
+    assert found.readings["home"].minutes is not None
+    assert found.consumption_w == pytest.approx(360, abs=25)
+
+
+def test_a_counter_silent_for_too_long_is_at_rest() -> None:
+    """L'achat a cessé : passé le rythme du compteur, son silence compte."""
+    recent = Recent()
+    for name in ("sold", "charged", "discharged"):
+        recent.note(f"sensor.{name}", 5, ago(1300))
+    for seconds in range(1200, 419, -60):
+        recent.note("sensor.bought", 100 + (1200 - seconds) / 3600, ago(seconds))
+    counter(recent, "pv", 500)
+    home = HomeModel(devices=[device("sun", DeviceKind.SOLAR, ("pv", Role.ENERGY_PRODUCED)), GRID])
+
+    found = read(recent, home=home)
+
+    assert found.consumption_w is not None and found.consumption_w < 1000  # 1500 s'il durait
+
+
 def test_the_house_is_instant_when_every_sensor_is() -> None:
     recent = house()
     recent.note("sensor.grid_power", 250, ago(3))
