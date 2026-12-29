@@ -1,8 +1,8 @@
 // « Demandes » d'un jour, dans son bilan : un encart par demande encore ouverte, avec ses gestes ;
-// ce qu'un geste demande s'ouvre dans l'encart. Les demandes terminées ou annulées suivent, une
-// ligne chacune.
+// ce qu'un geste demande s'ouvre dans l'encart. Les terminées suivent, avec ce que leur cycle a
+// mesuré, puis les annulées, une ligne chacune.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
 import { zoned } from "../i18n/homeTime";
@@ -13,7 +13,9 @@ import type { DayView } from "../plan/types";
 import { CycleActs } from "./CycleActs";
 import CyclePanel from "./CyclePanel";
 import { askedOn, factsOf, readStep, stepText, toneOf, type Asked, type Reading, type Step } from "./cycleStep";
-import { shiftDay, useDay, useNowMinute } from "./data";
+import { shiftDay, useDay, useNowMinute, type DayReport } from "./data";
+import { ranOf, type Ran } from "./doneCycles";
+import { DoneCard, DoneSummary } from "./DoneRequests";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel, type RequestsFocus, type RequestsPanelOf } from "./panel";
@@ -21,8 +23,8 @@ import { KEPT_DAYS, offOf, useRequests, wish } from "./requests";
 import { useShell } from "./shell";
 import { Count, Message, Plain } from "./ui";
 
-const ENDED_SHOWN = 5; // au-delà, terminées et annulées se replient
-
+const DONE_SHOWN = 4; // au-delà, les encarts des terminées se replient sous ce qui reste à faire
+const CANCELLED_SHOWN = 5;
 
 type Group = "waiting" | "running" | "off" | "ended";
 const RANK: Record<Group, number> = { running: 0, waiting: 1, off: 2, ended: 3 };
@@ -44,6 +46,7 @@ const GROUP: Record<Step, Group> = {
 export interface DayRequest extends Asked {
   name: string;
   kind: string | null;
+  file: string | null; // clé de l'équipement, s'il est encore dans la maison
   group: Group;
   reading: Reading;
 }
@@ -62,7 +65,7 @@ export function useDayRequests(day: string, plan: DayView | undefined) {
     const reading = readStep({ cycle: item.cycle, uid: item.uid, day, today, minute, plan, current, requests, off: item.off });
     const request = reading.request;
     const owned = house.devices.find((one) => (request ? one.key === request.device : one.name === item.cycle.replace(/ #\d+$/, "")));
-    return { ...item, reading, group: GROUP[reading.step], name: reading.known ? (labels.get(reading.known) ?? reading.known) : (owned?.name ?? item.cycle), kind: owned?.kind ?? null };
+    return { ...item, reading, group: GROUP[reading.step], name: reading.known ? (labels.get(reading.known) ?? reading.known) : (owned?.name ?? item.cycle), kind: owned?.kind ?? null, file: owned?.key ?? null };
   });
   // Ce qui tourne d'abord ; dans chaque groupe, l'ordre du jour ; sans heure, à la suite, dans l'ordre des demandes.
   const at = (row: DayRequest) => row.reading.placed?.bar.start_hour ?? Infinity;
@@ -94,12 +97,41 @@ export function RequestsLink({ day, list }: { day: string; list: DayRequestList 
   );
 }
 
-// Jours dont l'historique est déplié : gardé d'un onglet à l'autre.
+// Groupes dépliés de chaque jour : gardés d'un onglet à l'autre.
 const unfolded = new Set<string>();
 
-export function DayRequests({ day, plan, list, focus = null }: { day: string; plan: DayView | undefined; list: DayRequestList; focus?: RequestsFocus | null }) {
-  const { t } = useI18n();
+/** Un groupe et son titre, qui le replie quand il est long. */
+function Section({ id, name, count, folds, forced, bare = false, children }: { id: string; name: string; count: number; folds: boolean; forced: boolean; bare?: boolean; children: ReactNode }) {
   const [, setShown] = useState(false);
+  const shown = !folds || forced || unfolded.has(id);
+  const fold = () => {
+    if (!unfolded.delete(id)) unfolded.add(id);
+    setShown(unfolded.has(id));
+  };
+  return (
+    <section aria-label={name}>
+      {(folds || !bare) && (
+        <h3>
+          {folds ? (
+            <Plain aria-expanded={shown} onClick={fold}>
+              {name} · {count} <Glyph name="chevron-right" size={16} />
+            </Plain>
+          ) : (
+            name
+          )}
+        </h3>
+      )}
+      {shown && children}
+    </section>
+  );
+}
+
+const isCancelled = ({ reading }: DayRequest) => reading.step === "gone" || (reading.step === "closed" && reading.request?.status === "cancelled");
+
+/** ``report`` : le bilan du même jour, d'où viennent les cycles mesurés. */
+export function DayRequests({ day, plan, report, list, focus = null }: { day: string; plan: DayView | undefined; report: DayReport | undefined; list: DayRequestList; focus?: RequestsFocus | null }) {
+  const { t } = useI18n();
+  const { today } = useShell();
   if (list.loading || list.failed) return <Message title={t(list.loading ? "next.loading" : "requests.error")} />;
   if (list.rows.length === 0) return <Message title={t("requests.none_day")} />;
   const cards = (rows: DayRequest[]) => (
@@ -113,14 +145,25 @@ export function DayRequests({ day, plan, list, focus = null }: { day: string; pl
   const active = list.rows.filter((row) => row.group === "running" || row.group === "waiting");
   const off = list.rows.filter((row) => row.group === "off");
   const ended = list.rows.filter((row) => row.group === "ended");
-  const folds = ended.length > ENDED_SHOWN && list.open > 0;
-  const shown = !folds || unfolded.has(day) || ended.some((row) => row.id === focus?.id);
-  const fold = () => {
-    if (!unfolded.delete(day)) unfolded.add(day);
-    setShown(unfolded.has(day));
+  const cancelled = ended.filter(isCancelled);
+  const done = ended.filter((row) => !isCancelled(row));
+  const own = report?.day === day ? report : undefined;
+  const ran = own ? ranOf(done.map((row) => ({ id: row.id, device: row.file, reading: row.reading })), own.cycles ?? []) : new Map<string, Ran>();
+  // Ce qui a tourné, dans l'ordre où cela a tourné.
+  const at = (row: DayRequest) => {
+    const cycle = ran.get(row.id);
+    return new Date(typeof cycle === "object" ? cycle.start : (row.reading.request?.closed_at ?? `${day}T23:59:59`)).getTime();
   };
+  if (own) done.sort((a, b) => at(a) - at(b));
+  const over = active.length === 0 && done.length + off.length > 0;
+  // Une demande annulée n'a pas été faite : le jour n'est pas dit « tout terminé ».
+  const title = off.length > 0 ? t("next.asked.nothing_else") : cancelled.length === 0 ? t("next.asked.all_done") : day === today ? t("next.asked.nothing_left") : null;
+  const key = (row: DayRequest) => (row.id === focus?.id ? `${row.id} ${focus.at}` : row.id);
+  const aimed = (rows: DayRequest[]) => rows.some((row) => row.id === focus?.id);
+  const shared = [...ran.values()].some((item) => typeof item === "object" && (item.cost_eur != null || item.solar_percent != null));
   return (
     <div className="nx-requests">
+      {over && <DoneSummary title={title} ran={[...ran.values()]} />}
       {active.length > 0 && <section aria-label={t("next.asked.group_open")}>{cards(active)}</section>}
       {off.length > 0 && (
         <section aria-label={t("next.asked.group_off")}>
@@ -128,28 +171,32 @@ export function DayRequests({ day, plan, list, focus = null }: { day: string; pl
           {cards(off)}
         </section>
       )}
-      {ended.length > 0 && (
-        <section aria-label={t("next.asked.group_ended")}>
-          <h3>
-            {folds ? (
-              <Plain aria-expanded={shown} onClick={fold}>
-                {t("next.asked.group_ended")} · {ended.length} <Glyph name="chevron-right" size={16} />
-              </Plain>
-            ) : (
-              t("next.asked.group_ended")
-            )}
-          </h3>
-          {shown && (
-            <ul className="nx-asks-ended">
-              {ended.map((row) => (
-                <Ended key={row.id === focus?.id ? `${row.id} ${focus.at}` : row.id} row={row} day={day} focused={row.id === focus?.id} />
-              ))}
-            </ul>
-          )}
-        </section>
+      {done.length > 0 && (
+        <Section id={`${day} done`} name={t("next.asked.group_done")} count={done.length} folds={done.length > DONE_SHOWN && list.open > 0} forced={aimed(done)} bare={over && off.length === 0}>
+          <ul className="nx-asks">
+            {done.map((row) => (
+              <Done key={key(row)} row={row} ran={ran.get(row.id)} day={day} focused={row.id === focus?.id} />
+            ))}
+          </ul>
+          {shared && <p className="nx-asks-how">{t("next.asked.shared")}</p>}
+        </Section>
+      )}
+      {cancelled.length > 0 && (
+        <Section id={`${day} cancelled`} name={t("next.asked.group_cancelled")} count={cancelled.length} folds={cancelled.length > CANCELLED_SHOWN && cancelled.length < list.rows.length} forced={aimed(cancelled)}>
+          <ul className="nx-asks-ended">
+            {cancelled.map((row) => (
+              <Cancelled key={key(row)} row={row} day={day} focused={row.id === focus?.id} />
+            ))}
+          </ul>
+        </Section>
       )}
     </div>
   );
+}
+
+function Done({ focused, ...props }: { row: DayRequest; ran: Ran | undefined; day: string; focused: boolean }) {
+  const box = useBrought(focused);
+  return <DoneCard {...props} file={props.row.file ?? undefined} focused={focused} box={box} />;
 }
 
 /** La demande visée depuis la frise ou « À venir » est amenée sous les yeux. */
@@ -164,15 +211,12 @@ function useBrought(focused: boolean) {
 function Card({ row, day, plan, focus }: { row: DayRequest; day: string; plan: DayView | undefined; focus: RequestsFocus | null }) {
   const { language, t } = useI18n();
   const { today, view: current } = useShell();
-  const house = useHouse();
   const minute = useNowMinute();
   const { requests } = useRequests();
   const box = useBrought(focus !== null);
   const { reading, name } = row;
-  const request = reading.request;
   const where = { cycle: row.cycle, uid: row.uid, day, today, minute, plan, current, requests, off: row.off };
   const facts = factsOf(reading, where, language, t);
-  const file = house.devices.find((item) => (request ? item.key === request.device : item.name === row.cycle.replace(/ #\d+$/, "")))?.key ?? null;
   return (
     <li ref={box} data-focus={focus !== null || undefined}>
       <DeviceGlyph kind={row.kind} size={26} />
@@ -181,39 +225,31 @@ function Card({ row, day, plan, focus }: { row: DayRequest; day: string; plan: D
         <span data-tone={toneOf(reading.step)}>{capitalized(stepText(reading, where, language, t, true))}</span>
         {facts && <small>{facts}</small>}
       </div>
-      <CycleActs where={where} reading={reading} label={name} file={file} times={focus?.times} card />
+      <CycleActs where={where} reading={reading} label={name} file={row.file} times={focus?.times} card />
     </li>
   );
 }
 
-/** Terminée, elle mène à son cycle mesuré ; annulée, elle n'en a pas et dit ce qui était demandé. */
-function Ended({ row, day, focused }: { row: DayRequest; day: string; focused: boolean }) {
+/** Annulée, elle n'a pas de cycle : dépliée, elle dit ce qui était demandé. */
+function Cancelled({ row, day, focused }: { row: DayRequest; day: string; focused: boolean }) {
   const { language, t } = useI18n();
   const { today, view: current } = useShell();
   const { open, go } = usePanel();
-  const house = useHouse();
   const minute = useNowMinute();
   const [shown, setShown] = useState(false);
   const box = useBrought(focused);
-  const { reading } = row;
-  const { request, step, from } = reading;
-  const file = house.devices.find((item) => (request ? item.key === request.device : item.name === row.cycle.replace(/ #\d+$/, "")))?.key;
-  const ran = file !== undefined && (step === "done" || request?.status === "done");
-  const see = () => {
-    if (!ran) return setShown(!shown);
-    open(null);
-    go({ view: "devices", device: file, tab: "cycles", at: from === null ? undefined : { day, minute: from } });
-  };
+  const { reading, file } = row;
+  const { request } = reading;
   const moment = (iso: string) => ({ date: new Date(iso).toLocaleDateString(language, zoned({ day: "numeric", month: "long" })), time: timeOf(iso, language) });
   return (
     <li ref={box} data-focus={focused || undefined}>
-      <Plain aria-expanded={ran ? undefined : shown} onClick={see}>
+      <Plain aria-expanded={shown} onClick={() => setShown(!shown)}>
         <DeviceGlyph kind={row.kind} size={20} />
         <b>{row.name}</b>
         <span>{capitalized(stepText(reading, { day, today, minute, current }, language, t, true))}</span>
         <Glyph name="chevron-right" size={16} />
       </Plain>
-      {shown && !ran && (
+      {shown && (
         <div>
           {request && (
             <p>
@@ -241,7 +277,7 @@ function Ended({ row, day, focused }: { row: DayRequest; day: string; focused: b
 export function RequestsPanel({ panel }: { panel: RequestsPanelOf }) {
   const { t } = useI18n();
   const { day, focus = null, cycle, times } = panel;
-  const { view } = useDay(day);
+  const { report, view } = useDay(day);
   const plan = view.data?.day === day ? view.data : undefined;
   const list = useDayRequests(day, plan);
   // Passée à un autre jour entre-temps, la demande visée se lit seule.
@@ -251,7 +287,7 @@ export function RequestsPanel({ panel }: { panel: RequestsPanelOf }) {
       <header className="nx-pane-head">
         <h2>{t("next.tab.requests")}</h2>
       </header>
-      <DayRequests day={day} plan={plan} list={list} focus={focus ? { id: focus, times: times ?? false, at: 0 } : null} />
+      <DayRequests day={day} plan={plan} report={report.data} list={list} focus={focus ? { id: focus, times: times ?? false, at: 0 } : null} />
     </div>
   );
 }

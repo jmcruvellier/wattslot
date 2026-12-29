@@ -3269,7 +3269,6 @@
       "to_place": "à placer",
       "last_cancelled": "annulée",
       "last_unmeasured": "terminée, aucun cycle mesuré",
-      "group_ended": "Terminées et annulées",
       "cancelled_at": "Annulée à {time}",
       "limit_tomorrow": "Déjà passée aujourd'hui : l'appareil tournera au plus tôt demain.",
       "limit_over": "Cette heure est déjà passée aujourd'hui.",
@@ -3281,7 +3280,26 @@
       "replan": "À replanifier à partir de demain",
       "energy": "{energy} prévus",
       "before": "avant {hour}",
-      "asked_at": "le {date} à {time}"
+      "asked_at": "le {date} à {time}",
+      "solar": "Solaire",
+      "cycles": "Cycles mesurés",
+      "group_done": "Terminées",
+      "group_cancelled": "Annulées",
+      "all_done": "Tout est terminé",
+      "nothing_left": "Plus rien à lancer",
+      "nothing_else": "Rien d'autre à lancer aujourd'hui",
+      "declared": "Déclarées sans mesure : {count}",
+      "declared_at": "Déclaré terminé à {time}",
+      "no_cycle": "Aucun cycle mesuré",
+      "on_time": "Parti à l'heure prévue",
+      "after_slot": "Prévu à {time}, parti {gap} plus tard",
+      "before_slot": "Prévu à {time}, parti {gap} plus tôt",
+      "shared": "Part solaire et coût calculés d'après les mesures horaires de la maison.",
+      "odd": {
+        "duration": "Plus long que d'habitude : {value} au lieu de {usual}",
+        "power_high": "Plus puissant que d'habitude : {value} au lieu de {usual}",
+        "power_low": "Moins puissant que d'habitude : {value} au lieu de {usual}"
+      }
     }
   },
   "news": {

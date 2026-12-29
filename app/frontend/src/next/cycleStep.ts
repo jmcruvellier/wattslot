@@ -37,9 +37,10 @@ export function readStep({ cycle, uid, day, today, minute, plan, requests, off }
   const placed = bars.find((item) => (uid ? item.bar.request === uid : item.id === cycle)) ?? (uid && !asked ? bars.find((item) => item.id === cycle && !item.bar.request) : undefined);
   const request = asked ?? (placed?.bar.request ? requests?.find((item) => uidOf(item) === placed.bar.request) : undefined);
   const known = placed?.id ?? off?.device ?? request?.cycle ?? (request ? null : cycle); // aucun : pas encore placée
-  const status = day === today && known ? plan?.timeline.statuses.find((item) => item.device === known) : undefined;
+  const slot = day <= today && known ? plan?.timeline.statuses.find((item) => item.device === known) : undefined; // hier : son plan est gardé
+  const status = day === today ? slot : undefined;
   const said = plan?.confirmed_starts?.find((item) => (uid && item.request ? item.request === uid : item.device === known));
-  const from = status?.actual_start_min ?? null;
+  const from = slot?.actual_start_min ?? null;
   const measured = from === null ? undefined : placed?.row.actual.find((item) => Math.abs(item.start_hour * 60 - from) < 1);
   const step = ((): Step => {
     if (request && request.status !== "open") return "closed";
@@ -51,7 +52,7 @@ export function readStep({ cycle, uid, day, today, minute, plan, requests, off }
     if (request) return day > today ? "dated" : "unplaced";
     return "gone";
   })();
-  return { step, bars, placed, request, known, status, said, from, measured };
+  return { step, bars, placed, request, known, status, slot, said, from, measured };
 }
 
 export type Reading = ReturnType<typeof readStep>;

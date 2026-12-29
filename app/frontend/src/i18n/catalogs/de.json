@@ -3269,7 +3269,6 @@
       "to_place": "einzuplanen",
       "last_cancelled": "storniert",
       "last_unmeasured": "fertig, kein Zyklus gemessen",
-      "group_ended": "Beendet und storniert",
       "cancelled_at": "Um {time} storniert",
       "limit_tomorrow": "Heute schon vorbei: Das Gerät läuft frühestens morgen.",
       "limit_over": "Diese Uhrzeit ist heute schon vorbei.",
@@ -3281,7 +3280,26 @@
       "replan": "Wird ab morgen neu geplant",
       "energy": "{energy} geplant",
       "before": "vor {hour}",
-      "asked_at": "am {date} um {time}"
+      "asked_at": "am {date} um {time}",
+      "solar": "Solar",
+      "cycles": "Gemessene Zyklen",
+      "group_done": "Beendet",
+      "group_cancelled": "Storniert",
+      "all_done": "Alles ist beendet",
+      "nothing_left": "Nichts mehr zu starten",
+      "nothing_else": "Heute nichts weiter zu starten",
+      "declared": "Ohne Messung als beendet gemeldet: {count}",
+      "declared_at": "Um {time} als beendet gemeldet",
+      "no_cycle": "Kein Zyklus gemessen",
+      "on_time": "Zur geplanten Zeit gestartet",
+      "after_slot": "Geplant um {time}, {gap} später gestartet",
+      "before_slot": "Geplant um {time}, {gap} früher gestartet",
+      "shared": "Solaranteil und Kosten werden aus den stündlichen Messungen des Hauses berechnet.",
+      "odd": {
+        "duration": "Länger als üblich: {value} statt {usual}",
+        "power_high": "Mehr Leistung als üblich: {value} statt {usual}",
+        "power_low": "Weniger Leistung als üblich: {value} statt {usual}"
+      }
     }
   },
   "news": {

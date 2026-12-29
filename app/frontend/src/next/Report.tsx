@@ -905,7 +905,7 @@ export function DaySummary({ day, heading, chosen, focus = null, onChoose }: { d
       />
       {tab === "requests" ? (
         <div className="nx-tab-body">
-          <DayRequests day={day} plan={plan} list={list} focus={focus} />
+          <DayRequests day={day} plan={plan} report={report.data} list={list} focus={focus} />
         </div>
       ) : report.data && counted ? (
         <div className="nx-tab-body">
@@ -1014,7 +1014,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
           />
           {tab === "requests" && (
             <div className="nx-tab-body">
-              <DayRequests day={day} plan={shown} list={list} focus={focus} />
+              <DayRequests day={day} plan={shown} report={report.data} list={list} focus={focus} />
             </div>
           )}
           {tab !== "requests" && report.data && counted && (

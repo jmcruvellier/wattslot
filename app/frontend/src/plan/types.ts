@@ -147,6 +147,7 @@ export interface DeviceStatus {
   planned_start_min: number;
   planned_end_min: number;
   planned_kwh: number;
+  announced?: boolean; // faux : le créneau annoncé avant le lancement n'est plus connu
   actual_start_min: number | null;
   actual_kwh: number | null;
   running: boolean;

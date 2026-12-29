@@ -8181,6 +8181,114 @@ html:has(.nx-ask[data-large]) {
   }
 }
 
+/* Terminée : l'encart entier mène à son cycle. */
+.nx .nx-asks > li.nx-done {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: stretch;
+  padding: 0;
+}
+
+.nx .nx-done > * {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 16px;
+  align-content: start;
+  align-items: start;
+  gap: var(--s2) var(--s3);
+  width: 100%;
+  padding: var(--s3);
+  border-radius: 8px;
+  text-align: left;
+}
+
+.nx-done > * > span:first-of-type {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.nx-done > * > svg:last-of-type {
+  align-self: center;
+  color: var(--text-dim);
+}
+
+.nx-done > * > :is(.nx-ran, .nx-done-note) {
+  grid-column: 1 / -1;
+}
+
+.nx .nx-ran {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s2);
+  margin: 0;
+}
+
+.nx .nx-ran > * {
+  display: grid;
+  align-content: start;
+}
+
+.nx .nx-ran :is(b, dd) {
+  margin: 0;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.nx .nx-ran :is(small, dt) {
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx-done-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx-done-note[data-odd] {
+  color: var(--nx-alert);
+}
+
+.nx .nx-asks-how {
+  margin: var(--s2) 0 0;
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx-asks-sum {
+  display: grid;
+  gap: var(--s3);
+}
+
+.nx .nx-asks-sum > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s2);
+  margin: 0;
+}
+
+.nx-asks-sum > p > svg {
+  color: var(--ok);
+}
+
+.nx-asks-sum > p > b {
+  font-weight: 650;
+}
+
+.nx .nx-asks-sum dd {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+@container requests (max-width: 419px) {
+  .nx .nx-asks-sum .nx-ran {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .nx-asks-ended > li {
   border-radius: 6px;
 }

@@ -3269,7 +3269,6 @@
       "to_place": "da pianificare",
       "last_cancelled": "annullata",
       "last_unmeasured": "terminata, nessun ciclo misurato",
-      "group_ended": "Terminate e annullate",
       "cancelled_at": "Annullata alle {time}",
       "limit_tomorrow": "Già passata oggi: l'apparecchio funzionerà al più presto domani.",
       "limit_over": "Quest'ora è già passata oggi.",
@@ -3281,7 +3280,26 @@
       "replan": "Da ripianificare a partire da domani",
       "energy": "{energy} previsti",
       "before": "entro le {hour}",
-      "asked_at": "il {date} alle {time}"
+      "asked_at": "il {date} alle {time}",
+      "solar": "Solare",
+      "cycles": "Cicli misurati",
+      "group_done": "Terminate",
+      "group_cancelled": "Annullate",
+      "all_done": "Tutto è terminato",
+      "nothing_left": "Niente più da avviare",
+      "nothing_else": "Nient'altro da avviare oggi",
+      "declared": "Dichiarate senza misura: {count}",
+      "declared_at": "Dichiarato terminato alle {time}",
+      "no_cycle": "Nessun ciclo misurato",
+      "on_time": "Partito all'ora prevista",
+      "after_slot": "Previsto alle {time}, partito {gap} più tardi",
+      "before_slot": "Previsto alle {time}, partito {gap} prima",
+      "shared": "Quota solare e costo sono calcolati dalle misure orarie della casa.",
+      "odd": {
+        "duration": "Più lungo del solito: {value} invece di {usual}",
+        "power_high": "Più potenza del solito: {value} invece di {usual}",
+        "power_low": "Meno potenza del solito: {value} invece di {usual}"
+      }
     }
   },
   "news": {

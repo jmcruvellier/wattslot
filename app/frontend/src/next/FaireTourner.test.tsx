@@ -9,7 +9,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import { forgetStarts } from "../plan/declared";
 import { TODAY, WEEK } from "../plan/testViews";
 import type { DayView } from "../plan/types";
-import { forgetReads } from "./data";
+import { forgetReads, type DayCycle } from "./data";
 import NextApp from "./NextApp";
 import { askedOn } from "./cycleStep";
 import { closedAlone, type UserRequest } from "./requests";
@@ -67,7 +67,7 @@ function twice(statuses = [status("Lave-linge", 14), status("Lave-linge #2", 18)
 }
 
 /** ``report`` : le bilan du jour est lu, et la frise de Journée se dessine. */
-function server(view: DayView, requests: UserRequest[], report = false) {
+function server(view: DayView, requests: UserRequest[], report: boolean | DayCycle[] = false) {
   const sent: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -81,7 +81,7 @@ function server(view: DayView, requests: UserRequest[], report = false) {
         if (url === "api/requests") return Response.json(request(9, body), { status: 201 });
         return Response.json({ errors: [], ...body });
       }
-      if (url.startsWith("api/history/day/")) return report ? Response.json(dayReport({ day: DAY })) : new Response("{}", { status: 404 });
+      if (url.startsWith("api/history/day/")) return report ? Response.json(dayReport({ day: DAY, cycles: Array.isArray(report) ? report : [] })) : new Response("{}", { status: 404 });
       if (url.startsWith("api/views/today")) return Response.json(view);
       if (url.startsWith("api/views/week")) return Response.json(WEEK);
       if (url.startsWith("api/requests/devices"))
@@ -288,7 +288,7 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     expect(card("Lave-linge")).toHaveTextContent("Pas encore placé");
   });
 
-  it("l'onglet : les ouvertes en encarts, les closes en lignes ; la pastille compte les ouvertes", async () => {
+  it("l'onglet : ouvertes et terminées en encarts, annulées en lignes ; la pastille compte les ouvertes", async () => {
     const view = twice([status("Lave-linge", 8, { status: "on_time", actual_start_min: 480 }), status("Lave-linge #2", 18)], [{ start_hour: 8, end_hour: 9.5, energy_kwh: 0.9, action: null, mode: null }]);
     server(view, [
       { ...PLACED[0], status: "done", closed_at: "2026-10-17T07:35:00Z" },
@@ -300,8 +300,10 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     show();
     await openTab();
     const read = (part: string) => [...document.querySelectorAll(part)].map((item) => item.textContent);
-    await waitFor(() => expect(read(".nx-asks > li > div:first-of-type > span")).toEqual(["Prévu de 18h à 19h30", "Pas encore placé"]));
-    expect(read(".nx-asks-ended button > span")).toEqual(["Terminé, de 8h à 9h30", "Annulée à 10h54"]);
+    await waitFor(() => expect(read(".nx-asks > li:not(.nx-done) > div:first-of-type > span")).toEqual(["Prévu de 18h à 19h30", "Pas encore placé"]));
+    expect(read(".nx-asks-ended button > span")).toEqual(["Annulée à 10h54"]);
+    expect(card("Lave-linge #1")).toHaveTextContent("Terminé, de 8h à 9h30");
+    expect(document.querySelector(".nx-asks-sum")).toBeNull(); // il reste à lancer
     expect(await screen.findByRole("tab", { name: "Demandes 2" })).toContainHTML("nx-count");
     // Annulée : ce qui était demandé, sans passer pour un cycle ; terminée : son cycle mesuré.
     await press(/^Lave-linge.*Annulée/);
@@ -367,6 +369,73 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     show();
     fireEvent.click(await screen.findByRole("tab", { name: "Demandes 2" }));
     expect(await button("C'est lancé, Lave-linge #2")).toBeInTheDocument();
+  });
+});
+
+describe("demandes terminées", () => {
+  const washed = (start: string, end: string, extra: Partial<DayCycle> = {}): DayCycle => ({ device: "washer", start: `${DAY}T${start}:00+02:00`, end: `${DAY}T${end}:00+02:00`, minutes: 90, energy_kwh: 0.9, mean_w: 600, cost_eur: 0.002, solar_percent: 90, ...extra });
+  const done = (id: number, extra: Partial<UserRequest> = {}) => request(id, { status: "done", launched_on: DAY, closed_at: `${DAY}T10:00:00Z`, ...extra });
+  const RAN = [status("Lave-linge", 8, { status: "on_time", actual_start_min: 480 }), status("Lave-linge #2", 10, { status: "shifted", shift_min: -30, actual_start_min: 570 })];
+  /** Une seule lessive, déjà faite. */
+  const once = (extra: Partial<(typeof TODAY)["timeline"]["statuses"][number]> = {}): DayView => {
+    const view = twice([RAN[0]]);
+    const rows = view.timeline.rows.map((row) => ({ ...row, planned: row.planned.filter((item) => item.request !== "app-2") }));
+    return { ...view, timeline: { ...view.timeline, rows, statuses: [{ ...RAN[0], ...extra }] } };
+  };
+  const text = async (part: string) => {
+    await waitFor(() => expect(document.querySelector(part)).not.toBeNull());
+    return document.querySelector(part)!.textContent!.replace(/\s+/g, " ");
+  };
+
+  it("chaque cycle a ses mesures, son écart au créneau annoncé, et le bilan les réunit", async () => {
+    server(twice(RAN), [done(1), done(2)], [washed("08:00", "09:30"), washed("09:30", "11:00", { energy_kwh: 0.3, solar_percent: 50, cost_eur: 0.04 })]);
+    show();
+    await openTab();
+    expect(await text(".nx-asks-sum")).toBe("Tout est terminé2Cycles mesurés1,20 kWhÉnergie80 %Solaire0,04 €Coût");
+    expect(card("Lave-linge #1").textContent!.replace(/\s+/g, " ")).toBe("Lave-linge #1Terminé, de 8h à 9h301h30 Durée0,90 kWh Énergie90 % Solaire< 0,01 € Coût Parti à l'heure prévue");
+    expect(card("Lave-linge #2")).toHaveTextContent("Prévu à 10h, parti 30 min plus tôt");
+    await press(/^Lave-linge #2/);
+    expect(window.location.hash).toBe(`#/home/device/washer/cycles/${DAY}/570`);
+  });
+
+  it("créneau annoncé inconnu : rien n'est dit du départ ; coût inconnu : absent, pas zéro", async () => {
+    server(once({ announced: false }), [done(1)], [washed("08:00", "09:30", { cost_eur: null, solar_percent: null })]);
+    show();
+    await openTab();
+    await waitFor(() => expect(card("Lave-linge")).toHaveTextContent("0,90 kWh"));
+    expect(card("Lave-linge")).not.toHaveTextContent(/prévu|€|%/);
+    // Un seul cycle : le bilan ne répète pas son encart.
+    expect(await text(".nx-asks-sum")).toBe("Tout est terminé");
+  });
+
+  it("déclarée sans mesure : aucune valeur, et la fiche plutôt que le cycle d'une autre", async () => {
+    server(once(), [done(1), done(3, { launched_on: null, created_at: `${DAY}T09:00:00Z` }), request(5, { status: "cancelled", closed_at: `${DAY}T08:54:00Z` })], [washed("08:00", "09:30"), washed("07:00", "07:30", { device: "dryer" })]);
+    show();
+    await openTab();
+    // Une annulée n'a pas été faite : « Tout est terminé » le laisserait croire.
+    expect(await text(".nx-asks-sum")).toBe("Plus rien à lancerDéclarées sans mesure : 1");
+    const own = [...document.querySelectorAll<HTMLElement>(".nx-done")].find((item) => item.textContent?.includes("Déclaré"))!;
+    expect(own.textContent).toBe("Lave-lingeDéclaré terminé à 12hAucun cycle mesuré");
+    fireEvent.click(own.querySelector("button")!);
+    expect(window.location.hash).toBe("#/home/device/washer");
+  });
+
+  it("seulement des reportées : « Rien d'autre à lancer aujourd'hui »", async () => {
+    const view = twice([RAN[0]]);
+    server({ ...view, timeline: { ...view.timeline, cancellations: [{ device: "Lave-linge #2", request: "app-2" }] } as DayView["timeline"] }, [done(1), PLACED[1]], [washed("08:00", "09:30")]);
+    show();
+    await openTab();
+    expect(await text(".nx-asks-sum")).toBe("Rien d'autre à lancer aujourd'hui");
+    expect(screen.getByRole("region", { name: "Reportées" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Terminées" })).toBeInTheDocument();
+  });
+
+  it("un écart à l'habitude passe avant l'heure de départ", async () => {
+    server(once(), [done(1)], [washed("08:00", "10:10", { minutes: 130, unusual: "duration", usual_minutes: 90, usual_w: 600 })]);
+    show();
+    await openTab();
+    await waitFor(() => expect(card("Lave-linge")).toHaveTextContent("Plus long que d'habitude : 2h10 au lieu de 1h30"));
+    expect(card("Lave-linge")).not.toHaveTextContent("Parti à l'heure");
   });
 });
 

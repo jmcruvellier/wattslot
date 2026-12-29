@@ -3269,7 +3269,6 @@
       "to_place": "in te plannen",
       "last_cancelled": "geannuleerd",
       "last_unmeasured": "klaar, geen cyclus gemeten",
-      "group_ended": "Klaar en geannuleerd",
       "cancelled_at": "Geannuleerd om {time}",
       "limit_tomorrow": "Vandaag al voorbij: het apparaat draait op zijn vroegst morgen.",
       "limit_over": "Dit tijdstip is vandaag al voorbij.",
@@ -3281,7 +3280,26 @@
       "replan": "Opnieuw te plannen vanaf morgen",
       "energy": "{energy} gepland",
       "before": "vóór {hour}",
-      "asked_at": "op {date} om {time}"
+      "asked_at": "op {date} om {time}",
+      "solar": "Zon",
+      "cycles": "Gemeten cycli",
+      "group_done": "Klaar",
+      "group_cancelled": "Geannuleerd",
+      "all_done": "Alles is klaar",
+      "nothing_left": "Niets meer te starten",
+      "nothing_else": "Vandaag niets anders te starten",
+      "declared": "Zonder meting als klaar gemeld: {count}",
+      "declared_at": "Om {time} als klaar gemeld",
+      "no_cycle": "Geen cyclus gemeten",
+      "on_time": "Op de geplande tijd gestart",
+      "after_slot": "Gepland om {time}, {gap} later gestart",
+      "before_slot": "Gepland om {time}, {gap} eerder gestart",
+      "shared": "Zonneaandeel en kosten zijn berekend uit de uurmetingen van het huis.",
+      "odd": {
+        "duration": "Langer dan gewoonlijk: {value} in plaats van {usual}",
+        "power_high": "Meer vermogen dan gewoonlijk: {value} in plaats van {usual}",
+        "power_low": "Minder vermogen dan gewoonlijk: {value} in plaats van {usual}"
+      }
     }
   },
   "news": {

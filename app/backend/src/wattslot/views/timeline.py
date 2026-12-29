@@ -113,6 +113,8 @@ class DeviceStatus(BaseModel):
     planned_start_min: int
     planned_end_min: int
     planned_kwh: float
+    # Créneau annoncé avant le lancement ; faux : plus connu, celui du plan suit le départ réel.
+    announced: bool = True
     actual_start_min: int | None = None
     actual_kwh: float | None = None
     running: bool = False
@@ -274,6 +276,7 @@ def planned_devices(
                 "debut_min": start,
                 "fin_min": end,
                 "energie_kwh": round(energy, 3),
+                **({"annonce": False} if is_launched(item) and ANNOUNCED not in item else {}),
                 **(
                     {"depuis_iso": (asked or {})[item["demande"]]}
                     if item.get("demande") in (asked or {})
@@ -419,6 +422,7 @@ def statuses(
             "planned_start_min": plan["debut_min"],
             "planned_end_min": plan["fin_min"],
             "planned_kwh": plan["energie_kwh"],
+            "announced": plan.get("annonce", True),
         }
         if cycle is not None:
             judged += 1

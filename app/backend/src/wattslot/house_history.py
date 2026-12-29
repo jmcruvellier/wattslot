@@ -680,6 +680,56 @@ def device_cost(
     )
 
 
+def cycle_hours(
+    cycle: Cycle, zone: ZoneInfo, meter: Mapping[datetime, float]
+) -> dict[datetime, float]:
+    """Énergie du cycle dans chaque heure (début en UTC), d'après sa forme gardée au quart
+    d'heure ; leur somme est l'énergie du cycle. Sans forme (reconstruit sur les heures) : au
+    prorata de ce que le compteur de l'appareil a relevé pendant ses heures (``meter``)."""
+
+    def hour_of(moment: datetime) -> datetime:
+        local = moment.astimezone(zone).replace(minute=0, second=0, microsecond=0)
+        return local.astimezone(UTC)
+
+    weights: dict[datetime, float] = defaultdict(float)
+    for index, part in enumerate(cycle.shape):
+        low = cycle.start + index * QUARTER_LENGTH
+        high = min(low + QUARTER_LENGTH, cycle.end)
+        if part <= 0 or high <= low:
+            continue
+        cut = min(max(hour_of(low) + timedelta(hours=1), low), high)  # l'heure suivante
+        share = (cut - low) / (high - low)
+        weights[hour_of(low)] += part * share
+        if share < 1:
+            weights[hour_of(cut)] += part * (1 - share)
+    if not weights:
+        first = hour_of(cycle.start)
+        weights.update({m: kwh for m, kwh in meter.items() if first <= m < cycle.end and kwh > 0})
+    total = sum(weights.values())
+    if total <= 0:
+        return {}
+    return {moment: cycle.energy_kwh * part / total for moment, part in weights.items()}
+
+
+class DayCycle(BaseModel):
+    """Cycle parti ce jour-là, qu'il finisse ou non le lendemain."""
+
+    device: str  # clé de l'équipement
+    start: datetime
+    end: datetime
+    minutes: int
+    energy_kwh: float
+    mean_w: int
+    hourly: bool = False  # reconstruit sur les heures : bornes à l'heure près
+    unusual: Literal["duration", "power_high", "power_low"] | None = None  # pas encore jugé
+    usual_minutes: int | None = None
+    usual_w: int | None = None
+    # Même calcul que ``DeviceEnergy``, sur la part du cycle dans chaque heure : le partage de la
+    # maison n'est connu qu'à l'heure. ``None`` tant qu'une de ses heures n'est pas connue.
+    cost_eur: float | None = None
+    solar_percent: float | None = None
+
+
 class Unmeasured(BaseModel):
     """Consommation de la maison qu'aucun équipement suivi n'explique."""
 
@@ -1109,6 +1159,7 @@ class DayReport(BaseModel):
     # Coût prévu de chaque ligne de la frise (vues d'aujourd'hui et à venir).
     planned_costs: dict[str, float] = {}
     rows: list[PastRow] = []  # jour passé sans vue gardée
+    cycles: list[DayCycle] = []  # cycles finis partis ce jour-là, dans l'ordre
     # Équipements dont les cycles de ce jour passé ne sont pas connus : ni vus, ni absents.
     cycles_unknown: list[str] = []
 
@@ -1172,6 +1223,67 @@ def past_rows(state: Any, house: House, day: date) -> list[PastRow]:
                 )
             )
     return rows
+
+
+def day_cycles(
+    state: Any, house: House, day: date, flows: Sequence[Flow], now: datetime
+) -> list[DayCycle]:
+    """Cycles finis de chaque équipement partis ``day``, avec leur coût et leur part solaire.
+    ``flows`` : heures de la maison, origines comprises ; relues jusqu'au lendemain si l'un des
+    cycles passe minuit."""
+    start, end = day_bounds(day, day, house.zone)
+    logs = cycle_logs(state, house)
+    found = [
+        (device, logs[device.key], cycle)
+        for device in house.home.devices
+        if device.key in logs and _behavior(house, device.key) is not Behavior.RUNTIME
+        for cycle in logs[device.key].between(day, day, house.zone)
+    ]
+    if not found:
+        return []
+    last = max(cycle.end for _, _, cycle in found)
+    if last > end:
+        end = day_bounds(day, last.astimezone(house.zone).date(), house.zone)[1]
+        flows = house.flows(start, end)
+    limit = measured_end(state, flows, now)
+    shares = shares_of([f for f in flows if limit is not None and f.start < limit], house)
+    cycles = []
+    for device, log, cycle in found:
+        meter = {} if cycle.shape else house.consumption_of(device, start, end)
+        hours = cycle_hours(cycle, house.zone, meter)
+        cost, solar = device_cost(hours, shares) if hours else (None, None)
+        strange, usual = None, None
+        if not cycle.hourly:
+            before = [
+                c
+                for c in log.measured
+                if cycle.start - timedelta(days=USUAL_DAYS) <= c.start < cycle.start
+            ]
+            strange = unusual(cycle, before)
+        if strange is not None:
+            usual = usual_of(before)
+            if any(
+                n.kind != "note" and cycle_of(n, [*before, cycle]) == cycle.start
+                for n in notes_of(state.database, device.key)
+            ):
+                strange = None  # déjà jugé par l'utilisateur
+        cycles.append(
+            DayCycle(
+                device=device.key,
+                start=cycle.start.astimezone(house.zone),
+                end=cycle.end.astimezone(house.zone),
+                minutes=round(cycle.minutes),
+                energy_kwh=_round(cycle.energy_kwh),
+                mean_w=round(_mean_w(cycle)),
+                hourly=cycle.hourly,
+                unusual=strange if usual is not None else None,
+                usual_minutes=usual.minutes if usual is not None else None,
+                usual_w=usual.mean_w if usual is not None else None,
+                cost_eur=cost,
+                solar_percent=solar,
+            )
+        )
+    return sorted(cycles, key=lambda c: c.start)
 
 
 def _hour_of(moment: datetime, zone: ZoneInfo) -> float:
@@ -1455,6 +1567,9 @@ def day_report(
         if view is not None and when != "past"
         else {},
         rows=past_rows(state, house, day) if when == "past" and view is None else [],
+        cycles=day_cycles(state, house, day, [f for f in raw if f.start >= start], now)
+        if when != "future"
+        else [],
         cycles_unknown=[
             device.name
             for device in house.home.devices

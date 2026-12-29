@@ -3269,7 +3269,6 @@
       "to_place": "to place",
       "last_cancelled": "cancelled",
       "last_unmeasured": "finished, no cycle measured",
-      "group_ended": "Finished and cancelled",
       "cancelled_at": "Cancelled at {time}",
       "limit_tomorrow": "Already past today: the appliance will run tomorrow at the earliest.",
       "limit_over": "This time is already past today.",
@@ -3281,7 +3280,26 @@
       "replan": "To be planned again from tomorrow",
       "energy": "{energy} planned",
       "before": "before {hour}",
-      "asked_at": "on {date} at {time}"
+      "asked_at": "on {date} at {time}",
+      "solar": "Solar",
+      "cycles": "Measured cycles",
+      "group_done": "Finished",
+      "group_cancelled": "Cancelled",
+      "all_done": "Everything is finished",
+      "nothing_left": "Nothing left to start",
+      "nothing_else": "Nothing else to start today",
+      "declared": "Declared without a measurement: {count}",
+      "declared_at": "Declared finished at {time}",
+      "no_cycle": "No cycle measured",
+      "on_time": "Started at the planned time",
+      "after_slot": "Planned at {time}, started {gap} later",
+      "before_slot": "Planned at {time}, started {gap} earlier",
+      "shared": "Solar share and cost are calculated from the hourly measurements of the home.",
+      "odd": {
+        "duration": "Longer than usual: {value} instead of {usual}",
+        "power_high": "More power than usual: {value} instead of {usual}",
+        "power_low": "Less power than usual: {value} instead of {usual}"
+      }
     }
   },
   "news": {
