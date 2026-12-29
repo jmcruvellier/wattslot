@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { chargeBehind, dayCostState } from "./cost";
+import { formatMoney, shownAmount } from "../i18n/money";
+import { chargeBehind, dayCostState, shownSaving } from "./cost";
 import { balance, dayReport } from "./testData";
 
 const costs = (battery_eur: number | null) => ({ bands: [], battery_kwh: 4, battery_eur });
@@ -29,5 +30,30 @@ describe("surcoût attribué à la charge de la batterie sur le réseau", () => 
     expect(chargeBehind(0.07, balance(), null)).toBeNull();
     expect(chargeBehind(0.07, balance({ hours_missing: 1 }), costs(0.55))).toBeNull();
     expect(chargeBehind(0.07, balance({ hours_priced: 23 }), costs(0.55))).toBeNull();
+  });
+});
+
+describe("économie écrite à côté des deux coûts", () => {
+  it("vaut la différence des montants affichés, pas l'écart exact arrondi", () => {
+    // 2,2151 € au lieu de 2,2449 € : écart exact 0,0298 €, lu « 2,22 € au lieu de 2,24 € ».
+    expect(shownSaving(2.2151, 2.2449)).toEqual({ amount: 0.02, percent: (0.02 / 2.24) * 100 });
+    expect(shownSaving(2.2449, 2.2151).amount).toBe(-0.02);
+    expect(shownSaving(1.004, 1.0)).toEqual({ amount: 0, percent: 0 });
+  });
+
+  it("ne divise pas par un coût de référence affiché nul", () => {
+    expect(shownSaving(0.2, 0.004)).toEqual({ amount: -0.2, percent: null });
+  });
+
+  it("retombe toujours sur les montants lus, et sa part reste à moins de deux points de la part exacte", () => {
+    const read = (value: number) => Math.round(Number(formatMoney("en", "EUR", value, { digits: 2 }).replace(/[^0-9.-]/g, "")) * 100);
+    for (let index = 0; index < 4000; index += 1) {
+      const [cost, reference] = [((index * 7919) % 90000) / 10000 - 1, 1 + ((index * 104729) % 90000) / 10000];
+      const { amount, percent } = shownSaving(cost, reference);
+      expect(read(amount)).toBe(read(reference) - read(cost));
+      const exact = (Math.abs(reference - cost) / reference) * 100;
+      if (exact <= 100) expect(Math.abs((percent ?? 0) - exact)).toBeLessThan(1.6);
+      expect(shownAmount(cost) * 100).toBeCloseTo(read(cost), 6);
+    }
   });
 });

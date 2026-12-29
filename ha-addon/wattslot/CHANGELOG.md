@@ -18,6 +18,7 @@
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
   - When a day costs more than it would without the sun and the battery, WattSlot no longer says "thanks to" them. It says whether the figure is measured so far, expected or final, and names the charge of the battery from the grid only when that charge explains it.
+  - The saving shown beside two costs is always the difference between the two amounts you read, and its percentage follows.
   - An appliance that has just stopped is said to have "just stopped", no longer "end to be confirmed". A cycle longer than expected says by how much.
   - "Today" and "this month" replace "in progress" in the tables of an appliance.
 
@@ -27,6 +28,7 @@
 
 - **Fixed: measurements**
   - A pause of five minutes at most in a cycle is no longer taken for a stop.
+  - A pool filtration started by hand is shown running at once, with each of its speeds, and no longer as finished.
   - The curve of a running cycle no longer drops at each quarter of an hour.
   - The house no longer falls to 0 W between two readings of a meter.
   - The direction of the battery is checked before it is shown. After the update, **≈** or a dash can appear for a few minutes at its next charge or discharge.
@@ -53,6 +55,7 @@
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.
   - Quand un jour coûte plus que sans soleil ni batterie, WattSlot ne dit plus que c'est « grâce » à eux. Il précise si le chiffre est mesuré jusqu'ici, attendu ou définitif, et ne cite la charge de la batterie depuis le réseau que si elle l'explique.
+  - L'économie affichée à côté de deux coûts est toujours la différence entre les deux montants que vous lisez, et son pourcentage suit.
   - Un appareil qui vient de s'arrêter est dit ainsi, et non plus « fin à confirmer ». Un cycle plus long que prévu dit de combien.
   - « Aujourd'hui » et « ce mois-ci » remplacent « en cours » dans les tableaux d'un appareil.
 
@@ -62,6 +65,7 @@
 
 - **Corrigé : mesures**
   - Une pause de cinq minutes au plus pendant un cycle n'est plus prise pour un arrêt.
+  - Une filtration de piscine lancée à la main est montrée en marche aussitôt, avec chacune de ses vitesses, et non plus terminée.
   - La courbe d'un cycle en marche ne tombe plus à chaque quart d'heure.
   - La maison ne descend plus à 0 W entre deux relevés d'un compteur.
   - Le sens de la batterie est vérifié avant d'être montré. Après la mise à jour, **≈** ou un tiret peut s'afficher quelques minutes, à sa prochaine charge ou décharge.

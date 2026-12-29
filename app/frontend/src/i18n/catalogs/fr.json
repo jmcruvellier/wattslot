@@ -2978,6 +2978,9 @@
     "sun_more": "{percent} % de soleil de plus qu'aujourd'hui",
     "sun_less": "{percent} % de soleil de moins qu'aujourd'hui",
     "sun_same": "Autant de soleil qu'aujourd'hui",
+    "sun_than_more": "{percent} % de plus qu'aujourd'hui",
+    "sun_than_less": "{percent} % de moins qu'aujourd'hui",
+    "sun_than_same": "comme aujourd'hui",
     "compare": {
       "title": "Première prévision et mesures, heure par heure",
       "choose": "Grandeur affichée",

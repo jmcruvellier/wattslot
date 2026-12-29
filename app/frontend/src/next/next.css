@@ -6160,7 +6160,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s1) var(--s4);
+  gap: var(--s1) var(--s3);
   font-size: var(--sm);
 }
 
@@ -6172,7 +6172,10 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   margin-left: auto;
 }
 
+/* Une phrase trop longue se coupe dans sa colonne : le lien reste sur la première ligne. */
 .nx-sun-text {
+  flex: 1 1 0;
+  min-width: min(100%, 20em);
   color: var(--text-dim);
 }
 

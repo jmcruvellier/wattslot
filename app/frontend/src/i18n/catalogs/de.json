@@ -2978,6 +2978,9 @@
     "sun_more": "{percent} % mehr Sonne als heute",
     "sun_less": "{percent} % weniger Sonne als heute",
     "sun_same": "So viel Sonne wie heute",
+    "sun_than_more": "{percent} % mehr als heute",
+    "sun_than_less": "{percent} % weniger als heute",
+    "sun_than_same": "wie heute",
     "compare": {
       "title": "Erste Prognose und Messwerte, Stunde für Stunde",
       "choose": "Angezeigte Größe",

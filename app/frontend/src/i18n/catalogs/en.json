@@ -2978,6 +2978,9 @@
     "sun_more": "{percent} % more sun than today",
     "sun_less": "{percent} % less sun than today",
     "sun_same": "As much sun as today",
+    "sun_than_more": "{percent} % more than today",
+    "sun_than_less": "{percent} % less than today",
+    "sun_than_same": "same as today",
     "compare": {
       "title": "First forecast and measurements, hour by hour",
       "choose": "Quantity shown",

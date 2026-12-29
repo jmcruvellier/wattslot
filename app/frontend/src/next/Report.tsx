@@ -7,6 +7,7 @@ import { useState, type CSSProperties } from "react";
 
 import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
+import { shownAmount } from "../i18n/money";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
 import { clock, percent, wholeHour } from "../plan/format";
@@ -14,7 +15,7 @@ import { QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
 import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
-import { chargeBehind, complete, dayCostState, type CostState } from "./cost";
+import { chargeBehind, complete, dayCostState, shownSaving, type CostState } from "./cost";
 import { GapKeys } from "./coverage";
 import HistoryWait from "./HistoryWait";
 import { EnergyList } from "./EnergyList";
@@ -113,13 +114,15 @@ function CostPane({ balance, state, costs, solar, battery, footnote, coverage, d
   const { money } = useCurrency();
   const [how, setHow] = useState(false);
   const saved = balance.reference_cost_eur !== null && balance.cost_eur !== null ? balance.reference_cost_eur - balance.cost_eur : null;
-  // Au centime près : « 0,00 € de plus » ne dirait rien.
-  const extra = saved !== null && saved <= -0.005 ? -saved : null;
-  const charge = extra === null || state === "partial" ? null : chargeBehind(extra, balance, costs);
+  // Ce qui est écrit suit les coûts affichés ; la cause d'un surcoût se juge sur l'écart exact.
+  const shown = saved === null ? null : shownSaving(balance.cost_eur ?? 0, balance.reference_cost_eur ?? 0);
+  const more = shown !== null && shown.amount < 0;
+  const charge = !more || saved === null || state === "partial" ? null : chargeBehind(-saved, balance, costs);
   const euro = (value: number | null) => (value === null ? "—" : money(value, { digits: 2 }));
   const own = solar || battery;
   const bought =
-    balance.cost_eur === null ? null : balance.cost_eur - (balance.subscription_eur ?? 0) + (balance.export_income_eur ?? 0);
+    // Au centime, comme les lignes qu'il complète : leur somme donne le total affiché.
+    balance.cost_eur === null ? null : shownAmount(balance.cost_eur) - shownAmount(balance.subscription_eur ?? 0) + shownAmount(balance.export_income_eur ?? 0);
   return (
     <div className="nx-cost">
       {coverage}
@@ -132,13 +135,13 @@ function CostPane({ balance, state, costs, solar, battery, footnote, coverage, d
             {own && saved !== null && <small>{t("next.instead_of", { amount: euro(balance.reference_cost_eur) })}</small>}
           </p>
           <p className="nx-cost-line">
-            {own && saved !== null && (
+            {own && shown !== null && (
               <>
                 <b>
-                  {t(extra === null ? "next.saved" : "next.extra", { amount: euro(Math.abs(saved)) })}
-                  {(balance.reference_cost_eur ?? 0) >= 0.01 && ` (${percent(Math.abs(saved / (balance.reference_cost_eur ?? 1)) * 100)} %)`}
+                  {t(more ? "next.extra" : "next.saved", { amount: euro(Math.abs(shown.amount)) })}
+                  {shown.percent !== null && ` (${percent(shown.percent)} %)`}
                 </b>{" "}
-                {extra === null
+                {!more
                   ? t(solar && battery ? "next.saved_both" : solar ? "next.saved_solar" : "next.saved_battery")
                   : [t(`next.extra_why.${state}`), charge !== null && t(`next.extra_why.charge_${state}`, { amount: euro(charge) })].filter(Boolean).join(" ")}{" "}
               </>

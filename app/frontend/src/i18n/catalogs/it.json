@@ -2978,6 +2978,9 @@
     "sun_more": "{percent} % di sole in più di oggi",
     "sun_less": "{percent} % di sole in meno di oggi",
     "sun_same": "Tanto sole quanto oggi",
+    "sun_than_more": "{percent} % in più di oggi",
+    "sun_than_less": "{percent} % in meno di oggi",
+    "sun_than_same": "come oggi",
     "compare": {
       "title": "Prima previsione e misure, ora per ora",
       "choose": "Grandezza mostrata",

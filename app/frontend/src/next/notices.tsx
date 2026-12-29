@@ -69,9 +69,11 @@ export function SunText({ view }: { view: DayView | undefined }) {
   if (!view || view.solar === false || view.kind === "yesterday") return null;
   const { quality, today_gap_percent: gap } = view.weather;
   const best = quality === "sunny" || quality === "mixed" ? sunWindow(view) : null;
+  // La production vient d'être nommée : « de moins qu'aujourd'hui » suffit à la suite.
+  const than = best ? "next.sun_than" : "next.sun";
   const texts = [
     best && t("next.full_sun", { start: wholeHour(best[0], language), end: wholeHour(best[1], language) }),
-    gap !== null && t(Math.abs(gap) < 1 ? "next.sun_same" : gap > 0 ? "next.sun_more" : "next.sun_less", { percent: percent(Math.abs(gap)) }),
+    gap !== null && t(Math.abs(gap) < 1 ? `${than}_same` : gap > 0 ? `${than}_more` : `${than}_less`, { percent: percent(Math.abs(gap)) }),
   ].filter(Boolean);
   return texts.length > 0 ? <span className="nx-sun-text">{texts.join(" · ")}</span> : null;
 }

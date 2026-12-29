@@ -2978,6 +2978,9 @@
     "sun_more": "{percent} % meer zon dan vandaag",
     "sun_less": "{percent} % minder zon dan vandaag",
     "sun_same": "Evenveel zon als vandaag",
+    "sun_than_more": "{percent} % meer dan vandaag",
+    "sun_than_less": "{percent} % minder dan vandaag",
+    "sun_than_same": "zoals vandaag",
     "compare": {
       "title": "Eerste voorspelling en metingen, uur per uur",
       "choose": "Getoonde grootheid",
