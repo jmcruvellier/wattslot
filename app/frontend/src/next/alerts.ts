@@ -1,10 +1,8 @@
-// Ce qui touche directement le plan du jour, dit en toutes lettres sous Maintenant et dans Journée :
-// avertissements du calcul, heure écartée des courbes, plan encore provisoire. Le reste a déjà sa
-// place : problèmes techniques dans Réglages › État (et leur nombre sur Réglages), cycle inhabituel
-// sur Appareils, lecture impossible dans l'en-tête, actions proposées dans « À venir ».
+// Avertissements du plan d'un jour, dits dans Journée : ceux du calcul, heure écartée des courbes,
+// plan encore provisoire. Maintenant n'en montre aucun. Le reste a déjà sa place : problèmes
+// techniques dans Réglages › État (et leur nombre sur Réglages), cycle inhabituel sur Appareils,
+// lecture impossible dans l'en-tête, actions proposées dans « À venir ».
 
-import type { Problem } from "../diagnostic/ProblemsSection";
-import { problemMessage } from "../diagnostic/problemMessage";
 import { wholeHour } from "../plan/format";
 import type { DayView, Notice } from "../plan/types";
 import type { Language } from "../i18n/translate";
@@ -29,15 +27,4 @@ export function planAlerts(view: DayView | undefined, language: Language, t: T):
   }
   if (view.history_pending) items.push({ code: "provisional", info: true, text: t("plan.provisional", { count: view.history_pending }) });
   return items;
-}
-
-// Un problème « Bloque le plan » arrête le calcul ; ces deux autres le faussent dès maintenant.
-const PLAN_CODES = new Set(["plan_stale", "battery_not_counted"]);
-
-/** Problèmes connus qui arrêtent ou faussent le plan : dits aussi sous Maintenant, avec leur texte
- * exact et l'accès à Réglages › État. Les autres se comptent sur Réglages, sans autre bandeau. */
-export function planProblems(problems: Problem[], language: Language, t: T): PlanAlert[] {
-  return problems
-    .filter((problem) => problem.severity === "blocking" || PLAN_CODES.has(problem.code))
-    .map((problem) => ({ code: problem.code, info: false, text: problemMessage(problem, language, t), route: { view: "settings", page: "status" } }));
 }
