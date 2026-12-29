@@ -1,7 +1,7 @@
 import type { Balance, DayReport } from "./data";
 
 /** Ce que vaut un coût : mesuré jusqu'ici, prévu en partie, définitif, ou mesuré avec des trous. */
-export type CostState = "so_far" | "expected" | "final" | "partial";
+export type CostState = "so_far" | "expected" | "final" | "final_period" | "partial";
 
 export const complete = (balance: Balance) => balance.hours_missing === 0 && balance.hours_priced === balance.hours;
 

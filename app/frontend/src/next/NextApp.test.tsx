@@ -577,9 +577,9 @@ describe("nouveau design", () => {
     };
     const costs = { bands: [], battery_kwh: 4, battery_eur: 0.55 };
     const charged = await show({ costs });
-    expect(charged).toMatch(/0,07.€ de plus \(3 %\) attendus sur la journée entière\. La charge de la batterie sur le réseau \(0,55.€\) ne serait pas compensée/);
+    expect(charged).toMatch(/0,07.€ de plus \(3 %\) prévus sur la journée\. La charge de la batterie depuis le réseau \(0,55.€\) ne serait pas compensée/);
     expect(charged).not.toContain("grâce");
-    expect(await show({ costs: { ...costs, battery_eur: 0 } })).toMatch(/de plus \(3 %\) attendus sur la journée entière\. Comment/);
+    expect(await show({ costs: { ...costs, battery_eur: 0 } })).toMatch(/de plus \(3 %\) prévus sur la journée\. Comment/);
   });
 
   it("appareils : l'énergie des cycles et celle hors cycle expliquent la différence avec la frise", async () => {

@@ -2463,10 +2463,11 @@
     "saved": "{amount} gespart",
     "extra": "{amount} mehr",
     "extra_why": {
-      "so_far": "bisher, über die bereits gemessenen Stunden.",
-      "expected": "erwartet über den ganzen Tag.",
-      "partial": "nur über die gemessenen Stunden.",
-      "final": "insgesamt, mit vollständigen Messungen.",
+      "so_far": "bisher.",
+      "expected": "für den Tag erwartet.",
+      "partial": "über die gemessenen Stunden.",
+      "final": "über den Tag.",
+      "final_period": "über den Zeitraum.",
       "charge_so_far": "Das Laden der Batterie aus dem Netz ({amount}) ist noch nicht ausgeglichen.",
       "charge_expected": "Das Laden der Batterie aus dem Netz ({amount}) wäre bis Mitternacht nicht ausgeglichen.",
       "charge_final": "Das Laden der Batterie aus dem Netz ({amount}) wurde an diesem Tag nicht ausgeglichen."

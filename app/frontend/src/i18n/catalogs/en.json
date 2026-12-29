@@ -2463,10 +2463,11 @@
     "saved": "{amount} saved",
     "extra": "{amount} more",
     "extra_why": {
-      "so_far": "so far, over the hours already measured.",
-      "expected": "expected over the whole day.",
-      "partial": "over the measured hours only.",
-      "final": "in total, with complete measurements.",
+      "so_far": "so far.",
+      "expected": "expected over the day.",
+      "partial": "over the measured hours.",
+      "final": "over the day.",
+      "final_period": "over the period.",
       "charge_so_far": "The charge of the battery from the grid ({amount}) has not paid off yet.",
       "charge_expected": "The charge of the battery from the grid ({amount}) would not pay off by midnight.",
       "charge_final": "The charge of the battery from the grid ({amount}) did not pay off that day."

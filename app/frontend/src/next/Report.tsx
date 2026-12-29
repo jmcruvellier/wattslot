@@ -1050,7 +1050,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
           {tabs}
           <PeriodPicker period={period} shown={shown} first={first} today={today} onChange={open} />
           {report ? (
-            <CostPane balance={report.balance} state={!complete(report.balance) ? "partial" : shown === current ? "so_far" : "final"} solar={report.solar} battery={report.battery} footnote={footnote()} coverage={coverage} />
+            <CostPane balance={report.balance} state={!complete(report.balance) ? "partial" : shown === current ? "so_far" : "final_period"} solar={report.solar} battery={report.battery} footnote={footnote()} coverage={coverage} />
           ) : (
             <HistoryWait period={period} start={shown} loading={read.loading} />
           )}

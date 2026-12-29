@@ -2463,10 +2463,11 @@
     "saved": "{amount} ahorrados",
     "extra": "{amount} más",
     "extra_why": {
-      "so_far": "por ahora, en las horas ya medidas.",
-      "expected": "previstos en todo el día.",
-      "partial": "solo en las horas medidas.",
-      "final": "en total, con medidas completas.",
+      "so_far": "por ahora.",
+      "expected": "previstos en el día.",
+      "partial": "en las horas medidas.",
+      "final": "en el día.",
+      "final_period": "en el período.",
       "charge_so_far": "La carga de la batería desde la red ({amount}) aún no está compensada.",
       "charge_expected": "La carga de la batería desde la red ({amount}) no quedaría compensada antes de medianoche.",
       "charge_final": "La carga de la batería desde la red ({amount}) no se compensó ese día."
