@@ -7279,13 +7279,6 @@ html:has(.nx-ask[data-large]) {
   }
 }
 
-/* Sous la maison : ce qui touche le plan du jour, seulement quand il y a quelque chose à dire. */
-.nx-now > :is(.nx-day-notice, .nx-day-notices) {
-  flex: none;
-  padding-block: var(--s2);
-  border-top: 1px solid var(--border);
-}
-
 .nx-day-notice > .nx-link {
   flex: none;
   margin-left: auto;

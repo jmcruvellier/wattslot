@@ -1273,7 +1273,7 @@ describe("nouveau design", () => {
     expect(document.querySelector('a[data-section="settings"] b')).toBeNull();
   });
 
-  describe("anomalies sous Maintenant", () => {
+  describe("anomalies : rien sous Maintenant", () => {
     const problem = (code: string, severity: string) => ({ code, severity, params: {}, target: null, doc: null });
     const notices = () => document.querySelectorAll(".nx-now > .nx-day-notice, .nx-now > .nx-day-notices");
     const badge = () => document.querySelector('a[data-section="settings"] b');
@@ -1295,14 +1295,16 @@ describe("nouveau design", () => {
       await waitFor(() => expect(document.querySelectorAll(".nx-set-page .problem")).toHaveLength(2));
     });
 
-    it("critique : la cause exacte sous Maintenant, avec l'accès à l'État", async () => {
-      serve([WASHER, SOLAR, BATTERY], { "api/diagnostic/problems": [problem("no_forecast", "blocking"), problem("disk_low", "watch")], "api/views/today": { ...TODAY, notices: [] } });
+    it("critique, avec un avertissement du plan : la pastille seule, la cause est dans l'État", async () => {
+      const warning = { code: "x", info: false, text: "Prévision solaire incomplète" };
+      serve([WASHER, SOLAR, BATTERY], { "api/diagnostic/problems": [problem("no_forecast", "blocking"), problem("disk_low", "watch")], "api/views/today": { ...TODAY, notices: [warning] } });
       await open();
+      await waitFor(() => expect(badge()).toHaveAttribute("data-level", "blocking"));
+      expect(notices()).toHaveLength(0);
+      expect(screen.queryByText("Aucune prévision solaire : pas de plan possible.")).toBeNull();
+      expect(screen.queryByText("Prévision solaire incomplète")).toBeNull();
+      await userEvent.setup().click(document.querySelector('a[data-section="settings"]')!);
       expect(await screen.findByText("Aucune prévision solaire : pas de plan possible.")).toBeInTheDocument();
-      expect(notices()).toHaveLength(1);
-      expect(badge()).toHaveAttribute("data-level", "blocking");
-      await userEvent.setup().click(within(notices()[0] as HTMLElement).getByRole("button", { name: "État" }));
-      expect(window.location.hash).toBe("#/settings/status");
     });
   });
 
