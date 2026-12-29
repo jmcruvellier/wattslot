@@ -1003,11 +1003,12 @@ class Aggregator:
             # étaient refaits, les cycles plus anciens étaient perdus (27/12/2026).
             target = self._ingestor.targets.get(entity_id)
             if (quarters or hours) and target is not None:
-                self._database.execute(
-                    "UPDATE appliance_days SET source = 'recheck' "
-                    "WHERE source = 'quarters' AND device_key = ?",
-                    (target.device,),
-                )
+                for table in ("appliance_days", "appliance_nights"):
+                    self._database.execute(
+                        f"UPDATE {table} SET source = 'recheck' "
+                        "WHERE source = 'quarters' AND device_key = ?",
+                        (target.device,),
+                    )
 
     def _history_status(self) -> HistoryStatus:
         rows = self._database.execute(

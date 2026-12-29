@@ -341,6 +341,18 @@ MIGRATIONS: tuple[str, ...] = (
         PRIMARY KEY (entity_id, month)
     ) WITHOUT ROWID
     """,
+    # 39 : cycles qui passent minuit, mesurés d'un bout à l'autre et rangés au jour de leur départ
+    # (``journal.record_nights``). À part de ``appliance_days`` : le plan et l'habitude ne lisent
+    # que celle-ci. Une ligne sans cycle : rien ne passait ce minuit-là (29/12/2026).
+    """
+    CREATE TABLE appliance_nights (
+        device_key TEXT NOT NULL,
+        day TEXT NOT NULL,
+        source TEXT NOT NULL,
+        cycles TEXT NOT NULL,
+        PRIMARY KEY (device_key, day)
+    )
+    """,
 )
 
 

@@ -12,7 +12,9 @@ méthode de la v1). Source :
 Le brut n'étant gardé que 3 jours, le journal garde les cycles au-delà : le profil sur 30 jours
 devient entièrement précis un mois après la mise en service. Un cycle coupé par minuit (déjà
 en marche au début de la journée, ou encore en marche à la fin) est écarté, comme les cycles
-coupés par la fenêtre en v1 ; l'historique le relit sur les heures (``night_cycles``).
+coupés par la fenêtre en v1. L'historique le garde quand même, mesuré d'un bout à l'autre, dans une
+table à part (``record_nights``) que le plan et l'habitude ne lisent pas ; à défaut de mesure fine,
+il le relit sur les heures (``night_cycles``).
 
 Une journée plus ancienne que les quarts d'heure gardés, et jamais inscrite, est reconstruite sur
 les **heures** du compteur (``hours``), pour l'historique seulement : ``cycles`` ne les rend pas,
@@ -260,6 +262,8 @@ class DayUnderWay:
     # Énergie de ``latest`` d'après sa seule puissance, pour sa courbe : un compteur qui n'avance
     # que par paliers est en retard sur un cycle en cours, et l'aplatirait.
     power_kwh: float | None = None
+    # Parti la veille et fini pour de bon : mesuré entier, pour l'historique seulement.
+    nights: tuple[Cycle, ...] = ()
 
 
 class CycleJournal:
@@ -277,9 +281,11 @@ class CycleJournal:
     def zone(self) -> ZoneInfo:
         return self._raw.zone
 
-    def _recorded(self, key: str, first: date, last: date) -> dict[date, str]:
+    def _recorded(
+        self, key: str, first: date, last: date, table: str = "appliance_days"
+    ) -> dict[date, str]:
         rows = self._database.execute(
-            "SELECT day, source FROM appliance_days WHERE device_key = ? AND day BETWEEN ? AND ?",
+            f"SELECT day, source FROM {table} WHERE device_key = ? AND day BETWEEN ? AND ?",
             (key, first.isoformat(), last.isoformat()),
         )
         return {date.fromisoformat(day): source for day, source in rows}
@@ -321,12 +327,84 @@ class CycleJournal:
                 rows.append((day, RAW, self._measure(appliance, power, counter, low, high)))
         self._write(appliance, rows)
 
-    def _write(self, appliance: Appliance, rows: Sequence[tuple[date, str, list[Cycle]]]) -> None:
+    def record_nights(self, appliance: Appliance, today: date) -> None:
+        """Inscrit au besoin les cycles qui passaient minuit, les ``PROFILE_DAYS`` derniers jours :
+        une fois leurs deux journées complètes, sur le brut s'il est là, sinon sur les quarts
+        d'heure. D'ici là, ``under_way`` donne celui de la nuit passée. Sans mesure des deux
+        côtés de minuit, rien n'est inscrit : l'historique garde ses heures (``night_cycles``)."""
+        days = [today - timedelta(days=k) for k in range(PROFILE_DAYS, 1, -1)]
+        known = self._recorded(appliance.key, days[0], days[-1], "appliance_nights")
+        raw = set(self._raw.days()[1:])
+        fine = {d for d in days if d in raw and d + timedelta(days=1) in raw}
+        missing = [
+            d for d in days if known.get(d) != RAW and (known.get(d) != QUARTERS or d in fine)
+        ]
+        if not missing:
+            return
+        zone, rows = self._raw.zone, []
+        coarse = [d for d in missing if d not in fine]
+        if coarse:
+            start = _bounds(coarse[0], zone)[0]
+            end = _bounds(coarse[-1] + timedelta(days=1), zone)[1]
+            power, counter = quarter_observations(self._reader, appliance, start, end)
+            seen = {t.astimezone(zone).date() for t, _ in power}
+            for day in coarse:
+                if day in seen and day + timedelta(days=1) in seen:
+                    rows.append((day, QUARTERS, self._crossing(appliance, power, counter, day)))
+        for day in missing:
+            if day in fine:
+                low, high = _bounds(day, zone)[0], _bounds(day + timedelta(days=1), zone)[1]
+                power, counter = _raw_observations(self._raw, appliance, low, high)
+                state = self._power_before(appliance, low)
+                if state is not None:
+                    power.insert(0, (low - timedelta(seconds=1), state))
+                rows.append((day, RAW, self._crossing(appliance, power, counter, day)))
+        self._write(appliance, rows, "appliance_nights")
+
+    def _crossing(
+        self,
+        appliance: Appliance,
+        power: list[Observation],
+        counter: list[Observation],
+        day: date,
+    ) -> list[Cycle]:
+        """Cycle parti le jour ``day`` et fini le lendemain, mesuré comme ceux d'une journée. Celui
+        dont le départ ou la fin sort de ces deux jours n'est pas entier : écarté."""
+        zone = self._raw.zone
+        low, midnight = _bounds(day, zone)
+        high = _bounds(day + timedelta(days=1), zone)[1]
+        found = self._measure(appliance, power, counter, low, high)
+        return [c for c in found if c.start < midnight <= c.end]
+
+    def nights(self, appliance: Appliance) -> list[Cycle]:
+        """Cycles inscrits qui passent minuit, pour l'historique (``cycle_history``)."""
+        rows = self._database.execute(
+            "SELECT cycles FROM appliance_nights WHERE device_key = ? AND cycles != '[]' "
+            "ORDER BY day",
+            (appliance.key,),
+        )
+        return self._separated_nights(appliance, [c for (text,) in rows for c in _decode(text)])
+
+    def _separated_nights(self, appliance: Appliance, cycles: Sequence[Cycle]) -> list[Cycle]:
+        """Leurs charges enchaînées séparées d'après l'habitude, comme les autres cycles."""
+        habit = self.habits(appliance) if cycles else None
+        return [
+            replace(load, night=True)
+            for cycle in cycles
+            for load in (separate(cycle, habit(cycle.start)).cycles if habit else (cycle,))
+        ]
+
+    def _write(
+        self,
+        appliance: Appliance,
+        rows: Sequence[tuple[date, str, list[Cycle]]],
+        table: str = "appliance_days",
+    ) -> None:
         if not rows:
             return
         with self._database:
             self._database.executemany(
-                "INSERT INTO appliance_days VALUES (?, ?, ?, ?) ON CONFLICT(device_key, day) "
+                f"INSERT INTO {table} VALUES (?, ?, ?, ?) ON CONFLICT(device_key, day) "
                 "DO UPDATE SET source = excluded.source, cycles = excluded.cycles",
                 [(appliance.key, day.isoformat(), source, _encode(c)) for day, source, c in rows],
             )
@@ -518,6 +596,9 @@ class CycleJournal:
         if not activity:
             return DayUnderWay()
         since_yesterday = power[0][1] >= rules.threshold_w  # comme ``measure_cycles``
+        nights: tuple[Cycle, ...] = ()
+        if since_yesterday:
+            nights = self._last_night(appliance, activity[0], low, now, rules.merge_min, ended)
         latest = activity[-1]
         latest = replace(
             latest,
@@ -547,18 +628,41 @@ class CycleJournal:
             running = latest
             if counter and not alone:  # parti la veille : déjà lu au compteur
                 running = apply_counter([latest], counter)[0]
-            return DayUnderWay(tuple(cycles), running, "running", alone, now, power_kwh)
+            return DayUnderWay(tuple(cycles), running, "running", alone, now, power_kwh, nights)
         if _confirmed(latest, ended) or now - latest.end > timedelta(minutes=rules.merge_min):
-            return DayUnderWay(tuple(cycles), latest if alone else None, "pending", alone, now)
+            # Parti la veille : mesuré entier, il n'attend plus rien ; sinon, ses heures.
+            kept = latest if alone and not nights else None
+            return DayUnderWay(tuple(cycles), kept, "pending", alone, now, nights=nights)
         waiting = latest if alone or not cycles else cycles.pop()
-        return DayUnderWay(tuple(cycles), waiting, "pending", alone, now)
+        return DayUnderWay(tuple(cycles), waiting, "pending", alone, now, nights=nights)
+
+    def _last_night(
+        self,
+        appliance: Appliance,
+        first: Cycle,
+        low: datetime,
+        now: datetime,
+        merge_min: float,
+        ended: datetime | None,
+    ) -> tuple[Cycle, ...]:
+        """Le cycle de la nuit passée (``first`` : sa part d'aujourd'hui), entier, une fois sa fin
+        établie. Rien si son départ n'est plus gardé."""
+        if first.running:
+            return ()
+        if now - first.end <= timedelta(minutes=merge_min) and not _confirmed(first, ended):
+            return ()
+        whole, counter = self._across_midnight(appliance, first, low, now)
+        if whole.start >= low:
+            return ()
+        if counter:
+            whole = apply_counter([whole], counter)[0]
+        return tuple(self._separated_nights(appliance, [whole]))
 
     def _across_midnight(
         self, appliance: Appliance, latest: Cycle, low: datetime, now: datetime
     ) -> tuple[Cycle, list[tuple[datetime, float]]]:
         """Le cycle déjà en marche à minuit (``low``), depuis son vrai départ la veille, et les
-        relevés de son compteur : pour le montrer entier, jamais pour l'inscrire. Tel quel si la
-        veille n'est plus gardée."""
+        relevés de son compteur. Tel quel si la veille n'est plus gardée."""
         rules = RULES.get(appliance.kind, DEFAULT_RULES)
         counters = [iri for _, iri in appliance.counter[:1]]
         read = self._raw.readings_of(
