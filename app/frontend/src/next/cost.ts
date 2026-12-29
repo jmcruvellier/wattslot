@@ -15,10 +15,17 @@ export function dayCostState(report: DayReport): CostState {
 /** Économie écrite à côté des deux coûts : leur différence telle qu'on la lit, au centime, et sa
  * part du coût de référence affiché. « 2,22 € au lieu de 2,24 € » dit 0,02 €, même si l'écart
  * exact arrondi donne 0,03 €. Négative : un surcoût. */
-export function shownSaving(cost: number, reference: number): { amount: number; percent: number | null } {
-  const [paid, without] = [shownAmount(cost), shownAmount(reference)];
-  const amount = shownAmount(without - paid);
+export function shownSaving(cost: number, reference: number, shownIn: (value: number) => number = shownAmount): { amount: number; percent: number | null } {
+  const [paid, without] = [shownIn(cost), shownIn(reference)];
+  const amount = shownIn(without - paid);
   return { amount, percent: without >= 0.01 ? (Math.abs(amount) / without) * 100 : null };
+}
+
+/** Écart avec hier ou la période d'avant : la différence des deux coûts tels qu'ils s'affichent. */
+export function gapText(cost: number, former: number, than: "yesterday" | "before", shownIn: (value: number) => number, money: (value: number) => string, t: (key: string, values?: Record<string, string>) => string): string {
+  const { amount } = shownSaving(cost, former, shownIn);
+  if (amount === 0) return t(`next.same_as_${than}`);
+  return t(`next.${amount > 0 ? "less" : "more"}_than_${than}`, { amount: money(Math.abs(amount)) });
 }
 
 /** Achat pour la batterie qui explique à lui seul un surcoût, sinon ``null`` : sans lui, le jour ne

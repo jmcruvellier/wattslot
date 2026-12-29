@@ -15,10 +15,11 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
 
-from wattslot.languages import number
+from wattslot.languages import number, rounded
 
 SETTINGS_KEY = "currency"
 DEFAULT = "EUR"
+NOTHING = 1e-9  # reste d'une soustraction : un montant nul
 
 
 @dataclass(frozen=True)
@@ -130,15 +131,25 @@ def amount(
     decimals: int | None = None,
     signed: bool = False,
 ) -> str:
-    """Montant dans la langue : « 1,73 € », « $1.73 », « 1,73 CHF », « +0,20 € »."""
+    """Montant dans la langue : « 1,73 € », « $1.73 », « 1,73 CHF », « +0,20 € ».
+
+    La règle et l'arrondi de l'interface (``formatMoney``) : zéro seulement si le montant est nul,
+    « < 0,01 € » sous la plus petite unité. ``decimals`` : un prix, qui s'arrondit seulement."""
     code = code or active()
     found = CURRENCIES.get(code, Currency(code))
     digits = found.decimals if decimals is None else decimals
-    text = number(value, lang, digits, signed=signed)
+    exact = 0.0 if abs(value) < NOTHING else value
+    unit = 10.0**-digits
+    mark = ""
+    if decimals is None and exact and abs(exact) < unit - NOTHING:
+        mark = "<\u00a0" if exact > 0 else ">\u00a0"
+        exact, signed = (unit if exact > 0 else -unit), False
+    shown = rounded(abs(exact), digits)
+    sign = "" if not shown else "\u2212" if exact < 0 else "+" if signed else ""
+    text = number(float(shown), lang, digits)
     if lang == "en" and found.before_in_english:
-        sign = text[0] if text[0] in "+-" else ""
-        return f"{sign}{found.symbol}{text[len(sign) :]}"
-    return f"{text}\u00a0{found.symbol}"
+        return f"{mark}{sign}{found.symbol}{text}"
+    return f"{mark}{sign}{text}\u00a0{found.symbol}"
 
 
 def per_kwh(value: float, lang: str, code: str | None = None, decimals: int = 3) -> str:

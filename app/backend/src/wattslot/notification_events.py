@@ -80,6 +80,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "full_charge.others": "Autres options dans Planning \u203a Semaine.",
         "full_charge.cost_more": "environ {amount} de plus",
         "full_charge.cost_none": "sans surcoût",
+        "full_charge.cost_unknown": "coût inconnu",
         "full_charge.cost_saving": "environ {amount} d'économie",
         "full_charge.impossible": (
             "Charge complète due {date} : pas possible d'ici là avec le soleil prévu, même "
@@ -138,6 +139,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "full_charge.others": "Other options in Planning \u203a Week.",
         "full_charge.cost_more": "about {amount} more",
         "full_charge.cost_none": "no extra cost",
+        "full_charge.cost_unknown": "unknown cost",
         "full_charge.cost_saving": "about {amount} saved",
         "full_charge.impossible": (
             "Full charge due {date}: not possible by then with the expected sun, even without "
@@ -198,6 +200,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "full_charge.others": "Weitere Optionen unter Planung \u203a Woche.",
         "full_charge.cost_more": "etwa {amount} mehr",
         "full_charge.cost_none": "ohne Mehrkosten",
+        "full_charge.cost_unknown": "Kosten unbekannt",
         "full_charge.cost_saving": "etwa {amount} gespart",
         "full_charge.impossible": (
             "Vollladung fällig am {date}: bis dahin mit der erwarteten Sonne nicht möglich, "
@@ -257,6 +260,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "full_charge.others": "Andere opties in Planning \u203a Week.",
         "full_charge.cost_more": "ongeveer {amount} meer",
         "full_charge.cost_none": "zonder meerkosten",
+        "full_charge.cost_unknown": "kosten onbekend",
         "full_charge.cost_saving": "ongeveer {amount} besparing",
         "full_charge.impossible": (
             "Volledige lading verwacht op {date}: tot dan niet mogelijk met de verwachte zon, "
@@ -316,6 +320,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "full_charge.others": "Otras opciones en Planificación \u203a Semana.",
         "full_charge.cost_more": "unos {amount} más",
         "full_charge.cost_none": "sin coste adicional",
+        "full_charge.cost_unknown": "coste desconocido",
         "full_charge.cost_saving": "unos {amount} de ahorro",
         "full_charge.impossible": (
             "Carga completa prevista para el {date}: no es posible hasta entonces con el sol "
@@ -375,6 +380,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "full_charge.others": "Altre opzioni in Pianificazione \u203a Settimana.",
         "full_charge.cost_more": "circa {amount} in più",
         "full_charge.cost_none": "senza costi aggiuntivi",
+        "full_charge.cost_unknown": "costo sconosciuto",
         "full_charge.cost_saving": "circa {amount} di risparmio",
         "full_charge.impossible": (
             "Carica completa prevista per {date}: non possibile entro allora con il sole "
@@ -427,11 +433,12 @@ def _hour(hour: int, lang: str) -> str:
 
 def _cost(value: float | None, lang: str) -> str:
     """Écart du plan du jour avec l'option : « sans surcoût » à un centime près."""
-    delta = value or 0.0
-    if abs(delta) < 0.01:
+    if value is None:
+        return text(lang, "full_charge.cost_unknown")
+    if abs(value) < 0.01:
         return text(lang, "full_charge.cost_none")
-    key = "full_charge.cost_more" if delta > 0 else "full_charge.cost_saving"
-    return text(lang, key, amount=currency.amount(abs(delta), lang))
+    key = "full_charge.cost_more" if value > 0 else "full_charge.cost_saving"
+    return text(lang, key, amount=currency.amount(abs(value), lang))
 
 
 def full_charge(advice: FullChargeAdvice | None, local: datetime, lang: str) -> list[Candidate]:

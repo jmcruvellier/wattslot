@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { formatMoney, shownAmount } from "../i18n/money";
-import { chargeBehind, dayCostState, shownSaving } from "./cost";
+import { chargeBehind, dayCostState, gapText, shownSaving } from "./cost";
 import { balance, dayReport } from "./testData";
 
 const costs = (battery_eur: number | null) => ({ bands: [], battery_kwh: 4, battery_eur });
@@ -46,7 +46,8 @@ describe("économie écrite à côté des deux coûts", () => {
   });
 
   it("retombe toujours sur les montants lus, et sa part reste à moins de deux points de la part exacte", () => {
-    const read = (value: number) => Math.round(Number(formatMoney("en", "EUR", value, { digits: 2 }).replace(/[^0-9.-]/g, "")) * 100);
+    // Sous le centime, « < 0,01 € » se lit comme son arrondi : 0 ou 1 centime.
+    const read = (value: number) => Math.abs(value) < 0.01 ? Math.round(shownAmount(value) * 100) : Math.round(Number(formatMoney("en", "EUR", value).replace("−", "-").replace(/[^0-9.-]/g, "")) * 100);
     for (let index = 0; index < 4000; index += 1) {
       const [cost, reference] = [((index * 7919) % 90000) / 10000 - 1, 1 + ((index * 104729) % 90000) / 10000];
       const { amount, percent } = shownSaving(cost, reference);
@@ -55,5 +56,16 @@ describe("économie écrite à côté des deux coûts", () => {
       if (exact <= 100) expect(Math.abs((percent ?? 0) - exact)).toBeLessThan(1.6);
       expect(shownAmount(cost) * 100).toBeCloseTo(read(cost), 6);
     }
+  });
+});
+
+describe("écart avec hier", () => {
+  const t = (key: string, values?: Record<string, string>) => [key, ...Object.values(values ?? {})].join(" ");
+  const read = (cost: number, former: number) => gapText(cost, former, "yesterday", shownAmount, (value) => value.toFixed(2), t);
+
+  it("est la différence des deux coûts affichés", () => {
+    expect(read(2.356, 2.261)).toBe("next.more_than_yesterday 0.10"); // 2,36 et 2,26 : pas 0,09
+    expect(read(2.123, 2.5)).toBe("next.less_than_yesterday 0.38");
+    expect(read(2.261, 2.259)).toBe("next.same_as_yesterday");
   });
 });

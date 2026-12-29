@@ -486,6 +486,12 @@ def _round(value: float) -> float:
     return round(value, 3)
 
 
+def _money(value: float) -> float:
+    """Un montant part sans être arrondi au millième : 0,0004 € n'est pas zéro, et 0,0149 € ne
+    s'arrondit pas deux fois. L'écran seul arrondit au centime."""
+    return round(value, 6)
+
+
 def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) -> Balance:
     """Bilan des heures données ; ``until`` : au-delà, une heure sans valeur n'est pas dite
     manquante (elle n'est pas encore passée)."""
@@ -575,11 +581,11 @@ def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) 
         found.grid_charge_kwh = _round(totals["grid_charge"])
         found.discharge_kwh = _round(totals["discharge"])
     if priced:
-        found.cost_eur = _round(totals["cost"] - totals["income"] + subscription)
-        found.subscription_eur = _round(subscription)
-        found.export_income_eur = _round(totals["income"])
+        found.cost_eur = _money(totals["cost"] - totals["income"] + subscription)
+        found.subscription_eur = _money(subscription)
+        found.export_income_eur = _money(totals["income"])
         if house.solar or house.batteries:
-            found.reference_cost_eur = _round(totals["reference"] + subscription)
+            found.reference_cost_eur = _money(totals["reference"] + subscription)
     if carbon:
         found.co2_kg = _round(totals["co2"])
         found.co2_import_kwh = _round(totals["co2_import"])
@@ -651,7 +657,7 @@ def device_coverage(
         if share.price is not None:
             priced += kwh
             cost += kwh * share.price
-    return _round(covered), _round(priced), _round(cost)
+    return _round(covered), _round(priced), _money(cost)
 
 
 def exact_cost(
@@ -686,7 +692,7 @@ def device_cost(
     """``exact_cost``, arrondi pour l'affichage."""
     cost, solar = exact_cost(hours, shares)
     return (
-        _round(cost) if cost is not None else None,
+        _money(cost) if cost is not None else None,
         round(solar, 1) if solar is not None else None,
     )
 
@@ -782,7 +788,7 @@ def unmeasured(
         return None
     return Unmeasured(
         energy_kwh=_round(energy),
-        cost_eur=_round(max(0.0, cost)) if priced else None,
+        cost_eur=_money(max(0.0, cost)) if priced else None,
         solar_percent=(
             round(min(100.0, max(0.0, 100 * solar / energy)), 1) if house.solar else None
         ),
@@ -1290,8 +1296,7 @@ def day_cycles(
                 unusual=strange if usual is not None else None,
                 usual_minutes=usual.minutes if usual is not None else None,
                 usual_w=usual.mean_w if usual is not None else None,
-                # L'écran les additionne avant d'arrondir : pas d'arrondi au millième ici.
-                cost_eur=round(cost, 6) if cost is not None else None,
+                cost_eur=_money(cost) if cost is not None else None,
                 solar_percent=round(solar, 4) if solar is not None else None,
             )
         )
@@ -1377,7 +1382,7 @@ def _planned_costs(view: DayView, flows: Sequence[Flow], house: House) -> dict[s
                 counted = True
                 cost += bar.energy_kwh * part / length * flow.grid_share * prices[0][hour]
         if counted:
-            found[row.device] = _round(cost)
+            found[row.device] = _money(cost)
     return found
 
 
@@ -1405,7 +1410,7 @@ def day_costs(flows: Sequence[Flow], house: House) -> DayCosts | None:
             CostBand(
                 kind="dynamic",
                 energy_kwh=_round(sum(spent.values())),
-                cost_eur=_round(sum(price * kwh for price, kwh in spent.items())),
+                cost_eur=_money(sum(price * kwh for price, kwh in spent.items())),
             )
         ]
     else:
@@ -1422,14 +1427,14 @@ def day_costs(flows: Sequence[Flow], house: House) -> DayCosts | None:
                 kind=kind(price),
                 price_eur_kwh=price,
                 energy_kwh=_round(spent.get(price, 0.0)),
-                cost_eur=_round(price * spent.get(price, 0.0)),
+                cost_eur=_money(price * spent.get(price, 0.0)),
             )
             for price in sorted(levels)
         ]
     return DayCosts(
         bands=bands,
         battery_kwh=_round(battery) if house.batteries else None,
-        battery_eur=_round(battery_cost) if house.batteries else None,
+        battery_eur=_money(battery_cost) if house.batteries else None,
     )
 
 
@@ -1520,10 +1525,10 @@ def day_report(
                 soc_percent=soc,
                 price_eur_kwh=price,
                 off_peak=price is not None and top is not None and price < top,
-                cost_eur=_round(_plus(flow.imported) * price)
+                cost_eur=_money(_plus(flow.imported) * price)
                 if price is not None and flow.imported is not None
                 else None,
-                income_eur=_round(_plus(flow.exported) * prices[1][hour])
+                income_eur=_money(_plus(flow.exported) * prices[1][hour])
                 if prices is not None and flow.exported is not None
                 else None,
                 stored_kwh=_round(_plus(flow.charged) - _plus(flow.discharged))

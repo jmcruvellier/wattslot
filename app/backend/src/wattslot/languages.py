@@ -5,6 +5,7 @@ Le français et l'anglais sont relus ; l'allemand, le néerlandais, l'espagnol e
 préparés puis « à relire » par des natifs (phase 7), comme les catalogues de l'interface.
 """
 
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 Language = Literal["fr", "en", "de", "nl", "es", "it"]
@@ -20,6 +21,12 @@ def language_of(lang: str | None) -> Language:
         if code == language:
             return language
     return DEFAULT
+
+
+def rounded(value: float, decimals: int) -> Decimal:
+    """Arrondi de l'écran (``Intl.NumberFormat``) : la valeur telle qu'elle s'écrit, la moitié vers
+    le haut. ``f"{0.015:.2f}"`` donne 0.01, l'interface 0,02 (29/12/2026)."""
+    return Decimal(repr(float(value))).quantize(Decimal(1).scaleb(-decimals), ROUND_HALF_UP)
 
 
 def number(value: float, lang: str, decimals: int, signed: bool = False) -> str:

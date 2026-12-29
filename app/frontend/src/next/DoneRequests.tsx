@@ -14,7 +14,7 @@ import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel } from "./panel";
 import { useShell } from "./shell";
 import { Plain } from "./ui";
-import { costText, energyText } from "./units";
+import { energyText } from "./units";
 
 const isCycle = (ran: Ran | undefined): ran is DayCycle => typeof ran === "object";
 
@@ -24,7 +24,7 @@ function useValues() {
   const facts = ({ energy, solar, paid }: { energy: number; solar: number | null | undefined; paid: number | null | undefined }) => [
     { label: t("next.energy"), value: energyText(energy, 2) },
     ...(solar != null ? [{ label: t("next.asked.solar"), value: `${percent(solar)} %` }] : []),
-    ...(paid != null ? [{ label: t("next.tab.cost"), value: costText(money, paid) }] : []),
+    ...(paid != null ? [{ label: t("next.tab.cost"), value: money(paid) }] : []),
   ];
   const length = (cycle: DayCycle) => (cycle.hourly ? t("next.about", { value: duration(cycle.minutes, language) }) : duration(cycle.minutes, language));
   return { facts, length };

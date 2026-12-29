@@ -26,7 +26,7 @@ import { useShell } from "./shell";
 import Timeline from "./Timeline";
 import UpNext from "./UpNext";
 import { Btn, Message, Plain, Split, Tabs } from "./ui";
-import { costText, energyText } from "./units";
+import { energyText } from "./units";
 import { DayNav } from "./PeriodPicker";
 import { dayName } from "./periods";
 import { asReported, weekDays, WeekCurves, WeekTable } from "./WeekMore";
@@ -138,7 +138,7 @@ function DayCost({ cost }: { cost: number | null }) {
   return (
     <Plain className="nx-band-fact" data-missing={cost === null ? "" : undefined} onClick={() => go({ view: "report", period: "day", start: null })}>
       <Glyph name="coins" size={60} />
-      <b>{cost === null ? "—" : money(cost, { digits: 2 })}</b>
+      <b>{cost === null ? "—" : money(cost)}</b>
       <small>{t("next.cost_planned")}</small>
     </Plain>
   );
@@ -684,7 +684,7 @@ function WeekDetail({ day }: { day: string }) {
     if (known == null) return null;
     // Un cycle qui passe minuit : ses heures d'après sont comptées au lendemain.
     const over = row.segs.some((item) => item.end > 24);
-    return over ? t("next.before_midnight", { cost: costText(money, known) }) : costText(money, known);
+    return over ? t("next.before_midnight", { cost: money(known) }) : money(known);
   };
   return (
     <div className="nx-week-detail">

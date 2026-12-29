@@ -19,7 +19,7 @@ import { energyText } from "./units";
 
 export default function HourPanel({ day, hour }: { day: string; hour: number }) {
   const { language, t } = useI18n();
-  const { money } = useCurrency();
+  const { money, price } = useCurrency();
   const { open } = usePanel();
   const minute = useNowMinute();
   const { report, view } = useDay(day);
@@ -53,7 +53,7 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
           <p className="nx-note">
             {[
               hourState(item, started, language, t),
-              item.price_eur_kwh !== null && `${twoPrices ? `${t(item.off_peak ? "next.source.off_peak" : "next.source.peak")}, ` : ""}${money(item.price_eur_kwh, { digits: 4 })}/kWh`,
+              item.price_eur_kwh !== null && `${twoPrices ? `${t(item.off_peak ? "next.source.off_peak" : "next.source.peak")}, ` : ""}${price(item.price_eur_kwh)}/kWh`,
               sky && [capitalized(skyLabel(t, sky.condition, sky.night)), temperature(sky.temperature, data.weather?.temperature_unit ?? "°C"), sky.past && sky.source === "forecast" && `(${t("next.weather_forecast")})`].filter(Boolean).join(" "),
             ]
               .filter(Boolean)
@@ -67,7 +67,7 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
               { label: t("next.consumption"), value: energy(item.consumption_kwh) },
               data.solar && { label: t("next.source.solar"), value: energy(item.solar_kwh) },
               data.battery && { label: t("next.from_battery"), value: energy(item.battery_kwh) },
-              { label: t("next.bought_grid"), value: energy(item.import_kwh), help: item.cost_eur == null ? undefined : money(item.cost_eur, { digits: 2 }) },
+              { label: t("next.bought_grid"), value: energy(item.import_kwh), help: item.cost_eur == null ? undefined : money(item.cost_eur) },
               (item.export_kwh ?? 0) >= 0.005 && { label: t("next.sent"), value: energy(item.export_kwh) },
               data.battery && { label: t("next.battery_at", { time: wholeHour(hour + 1, language) }), value: item.soc_percent === null ? "—" : `${percent(item.soc_percent)} %` },
             ]}
@@ -101,7 +101,7 @@ function OpenHourTable({ report, item, open }: { report: DayReport; item: Report
     [t("next.consumption"), mean("consumption"), same(item.consumption_kwh, "consumption"), energy(item.consumption_kwh), home],
     report.solar && [t("next.source.solar"), "—", "—", energy(item.solar_kwh)],
     report.battery && [t("next.from_battery"), "—", "—", energy(item.battery_kwh)],
-    [t("next.bought_grid"), mean("bought"), same(item.import_kwh, "bought"), energy(item.import_kwh), bought, item.cost_eur == null ? undefined : money(item.cost_eur, { digits: 2 })],
+    [t("next.bought_grid"), mean("bought"), same(item.import_kwh, "bought"), energy(item.import_kwh), bought, item.cost_eur == null ? undefined : money(item.cost_eur)],
     (sold >= 0.005 || (item.export_kwh ?? 0) >= 0.005) && [t("next.sent"), mean("sold"), same(item.export_kwh, "sold"), energy(item.export_kwh), sent],
     report.battery && [t("next.battery_level"), level(open.soc?.percent), "—", levelAt(item.soc_percent, item.hour, language, t), soc],
   ];

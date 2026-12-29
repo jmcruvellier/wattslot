@@ -44,12 +44,15 @@ export function useOptionTexts() {
     const range = t(option.kind === "grid" ? "plan.full_charge.range_grid" : "plan.full_charge.range", hours);
     // Écart du plan du jour : la charge de nuit peut coûter moins que les heures pleines
     // qu'elle évite (économie), ou autant (sans surcoût, à 1 centime près).
+    // Inconnu : dit comme tel, pas « sans surcoût ».
     const delta = option.cost_eur ?? 0;
-    const amount = money(Math.abs(delta), { digits: 2 });
+    const amount = money(Math.abs(delta));
     const cost =
-      Math.abs(delta) < 0.01
-        ? t("plan.full_charge.cost_none")
-        : t(delta > 0 ? "plan.full_charge.cost_more" : "plan.full_charge.cost_saving", { amount });
+      option.cost_eur === null
+        ? t("plan.full_charge.cost_unknown")
+        : Math.abs(delta) < 0.01
+          ? t("plan.full_charge.cost_none")
+          : t(delta > 0 ? "plan.full_charge.cost_more" : "plan.full_charge.cost_saving", { amount });
     const day = option.day ? longDay(option.day, language) : "";
     let line = t("plan.full_charge.option", { day, range, cost });
     if (option.kind === "wait") {
