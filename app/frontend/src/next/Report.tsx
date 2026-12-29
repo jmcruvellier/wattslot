@@ -382,13 +382,13 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
             {part.label}
           </SeriesKey>
         ))}
+        <GapKeys states={states} open={slots.some((slot) => slot.open !== undefined && slot.total !== null)} />
         {slots.some((slot) => slot.faded) && slots.some((slot) => !slot.faded) && (
           <span className="nx-key-planned" data-off={drawn.every((part) => series.hidden.has(part.key)) || undefined}>
             <i />
             {t("next.planned")}
           </span>
         )}
-        <GapKeys states={states} open={slots.some((slot) => slot.open !== undefined && slot.total !== null)} />
       </div>
       <Plot
         label={t("next.energy_chart")}

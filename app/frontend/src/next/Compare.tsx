@@ -89,7 +89,7 @@ export function CompareChart({ report }: { report: DayReport }) {
       <Tabs compact label={t("next.compare.choose")} value={which} onChange={setChosen} tabs={kinds.map((key) => ({ key, label: t(key === "home" ? "next.house" : `next.${key}`) }))} />
       {known ? (
         <>
-          <div className="nx-legend">
+          <div className="nx-legend" data-states>
             {lines.map((line) => (
               <span key={line.key} style={{ color }} data-dashed={line.key === "forecast" || undefined}>
                 <i />
