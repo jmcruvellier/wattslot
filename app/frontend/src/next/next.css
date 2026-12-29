@@ -2149,6 +2149,26 @@ html[data-design="next"] .nx select.nx-period-select {
   transform: translateX(-100%);
 }
 
+/* Liaisons entre équipements : derrière les blocs et les textes. Pointillé : pas encore lancé. */
+.nx-links {
+  position: absolute;
+  inset: 0 var(--after) 0 var(--before);
+  width: calc(100% - var(--after) - var(--before));
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.nx-links > path {
+  fill: none;
+  stroke: var(--text-dim);
+  stroke-width: 1.5;
+}
+
+.nx-links > path[data-planned="true"] {
+  stroke-dasharray: 4 3;
+}
+
 .nx-timeline-curves {
   position: relative;
   display: flex;
@@ -3627,6 +3647,15 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-card-day i[data-state="missed"] {
   border: 1.5px dashed var(--nx-alert);
   background: none;
+}
+
+/* Fin prévue d'un cycle qui dure plus longtemps : une entaille dans son bloc. */
+.nx-due {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--bg);
 }
 
 .nx-card-day u {

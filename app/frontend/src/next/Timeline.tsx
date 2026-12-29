@@ -12,6 +12,7 @@ import type { DayView } from "../plan/types";
 import { weatherAt, type DayReport, type DayWeather } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
+import Links from "./Links";
 import { dayLines, hourReading, labelSides, offPeak, segLabel, type DayRow, type Seg } from "./model";
 import { useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
@@ -152,6 +153,8 @@ export default function Timeline({
   const style = { "--before": `${before}px`, "--after": `${after}px`, "--count": rows.length } as CSSProperties;
   // Proposée, la charge complète n'est pas dans les courbes : cela se dit à côté d'elles.
   const without = level && rows.some((row) => row.charge && row.segs.some((item) => item.state === "proposed"));
+  // Fins de cycle d'où part une liaison : leur énergie s'écrit de l'autre côté si elle y tient.
+  const leaving = (row: DayRow) => (view?.timeline.links ?? []).filter((link) => link.source === row.device).map((link) => link.from_hour);
   return (
     <div ref={measure} className="nx-timeline" style={style}>
       <Legend lines={lines} series={series} note={without && t("next.charge.curves_without")} />
@@ -189,9 +192,10 @@ export default function Timeline({
         pickHint={t("next.hour_hint")}
           />
         </div>
+        {view && <Links timeline={view.timeline} rows={rows} />}
         <ul className="nx-rows">
           {rows.map((row) => (
-            <Row key={row.id} row={row} day={report?.day ?? view?.day ?? ""} width={track} char={font * 0.61} now={now} cost={cost?.(row) ?? null} />
+            <Row key={row.id} row={row} day={report?.day ?? view?.day ?? ""} width={track} char={font * 0.61} now={now} cost={cost?.(row) ?? null} left={leaving(row)} />
           ))}
         </ul>
       </div>
@@ -199,7 +203,7 @@ export default function Timeline({
   );
 }
 
-function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; width: number; char: number; now: number | null; cost: string | null }) {
+function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: string; width: number; char: number; now: number | null; cost: string | null; left: number[] }) {
   const { language, t } = useI18n();
   const { open, go } = usePanel();
   const file = () =>
@@ -210,7 +214,7 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
     } else if (row.type === "cycle" || row.charge) file();
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };
-  const sides = labelSides(row.segs, width, t, char, now);
+  const sides = labelSides(row.segs, width, t, char, now, left);
   // Un bloc trop court pour son énergie la donne au survol, au clavier et au toucher.
   const [read, setRead] = useState<number | null>(null);
   const shown = read === null ? undefined : row.segs[read];
@@ -247,6 +251,7 @@ function Row({ row, day, width, char, now, cost }: { row: DayRow; day: string; w
               {item.state === "running" && now !== null && (
                 <i style={{ width: `${Math.max(0, Math.min(1, (now - item.start) / (item.end - item.start))) * 100}%` }} />
               )}
+              {item.state === "running" && row.over && <s className="nx-due" style={{ left: `${((row.over.due - from) / (to - from)) * 100}%` }} />}
               {sides[index] && (
                 <span data-side={sides[index]}>
                   <em>{label}</em>

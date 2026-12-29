@@ -426,6 +426,19 @@ describe("nouveau design", () => {
     expect(document.querySelector(".nx-up-frame")).toBeNull();
   });
 
+  it("frise : le sèche-linge est relié au lave-linge qu'il suit", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY.day}T10:00:00Z`) });
+    const row = (device: string, type: string, start: number, end: number, follows: string | null) => ({
+      device, kind: "cycle", planned: [{ start_hour: start, end_hour: end, energy_kwh: 1, action: null, mode: null, carried: false }], actual: [], phase: null, batteries: [], type, follows,
+    });
+    const rows = [row("Lave-linge", "WashingMachine", 15, 16.6, null), row("Sèche-linge", "Dryer", 17, 19.5, "Lave-linge")];
+    const links = [{ source: "Lave-linge", target: "Sèche-linge", from_hour: 16.6, to_hour: 17, started: false }];
+    serve([WASHER, device("dryer", "Dryer", "Sèche-linge")], { "api/views/today": { ...TODAY, timeline: { ...TODAY.timeline, rows, links, statuses: [] } } });
+    await open();
+    const drawn = await screen.findByRole("img", { name: "Sèche-linge démarre après Lave-linge" });
+    expect(drawn.querySelectorAll('path[data-planned="true"]')).toHaveLength(1);
+  });
+
   it("Appareils, minuit passé : le cycle parti hier garde sa fin, son départ et toute son énergie", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-16T22:07:00Z") }); // 0 h 07 le 17
     const bar = (values = {}) => ({ start_hour: 0, end_hour: 0.12, energy_kwh: 0.09, action: null, mode: null, carried: false, ...values });
@@ -450,6 +463,10 @@ describe("nouveau design", () => {
     await open("#/home");
     await waitFor(() => expect(document.querySelector(".nx-card")).toHaveTextContent("2,14 kWh depuis hier"));
     expect(document.querySelector(".nx-card")?.textContent?.match(/22h/g)).toHaveLength(1);
+    // Le dépassement est écrit, et la fin prévue marquée sur la barre.
+    expect(document.querySelector(".nx-card")).toHaveTextContent("en marche · 5 min de plus");
+    expect(document.querySelector<HTMLElement>(".nx-card .nx-due")?.style.left).toMatch(/^4\.51/);
+    expect(document.querySelector(".nx-file")).toHaveTextContent("en cours depuis hier 22h, 5 min de plus que prévu");
   });
 
   it("une heure de la journée s'ouvre d'un clic, d'un toucher bref ou au clavier ; glisser ne fait que lire", async () => {

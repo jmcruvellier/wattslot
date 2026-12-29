@@ -2,7 +2,7 @@
 // ligne par équipement, d'après le bilan du jour (house_history) et la vue du plan. Le mesuré et
 // le prévu restent distincts, et une valeur inconnue reste nulle.
 
-import { clock, kwh, percent, power, wholeHour } from "../plan/format";
+import { clock, duration, kwh, percent, power, wholeHour } from "../plan/format";
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
 import type { BatteryCurve, Bar, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
@@ -26,7 +26,7 @@ export interface Seg {
   carried: boolean; // suite d'un cycle commencé la veille
   since?: number | null; // départ la veille, en heure d'horloge
   whole?: number | null; // parti la veille : l'énergie du cycle entier
-  until?: number | null; // en marche sans demande du jour : sa fin prévue, si elle est connue
+  due?: number | null; // en marche : sa fin prévue, si elle est connue, même dépassée
   text?: string; // à la place de l'énergie
 }
 
@@ -45,6 +45,7 @@ export interface DayRow {
   state: RowState;
   when: string; // « 10h à 13h », « en cours, jusqu'à 14h45 »
   start: number | null; // heure du départ retenu, pour l'ordre et les résumés
+  over?: { due: number; minutes: number }; // en marche au-delà de sa fin prévue, qui n'est plus annoncée
   eve?: { start: number; kwh: number | null }; // cycle parti la veille : son départ, toute son énergie
   end: number | null;
   follows: string | null;
@@ -52,6 +53,7 @@ export interface DayRow {
 }
 
 const EPS = 1 / 120;
+const OVER_MIN = 5; // en dessous, un cycle finit à l'heure
 
 function seg(bar: Bar, state: SegState, extra: Partial<Seg> = {}): Seg {
   return {
@@ -92,10 +94,12 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], confirmed: Readon
         continue;
       }
       // En cours : la fin prévue est le départ réel et la durée annoncée.
-      const end = status.running ? Math.max(actual.end_hour, actual.start_hour + length) : actual.end_hour;
+      const due = status.running ? actual.start_hour + length : null;
+      const end = Math.max(actual.end_hour, due ?? 0);
       segs.push(
         seg(actual, status.running ? "running" : "done", {
           end,
+          due,
           total: status.running ? Math.max(bar.energy_kwh, actual.energy_kwh) : null,
           cycle: bar.cycle ?? row.device,
         }),
@@ -112,10 +116,10 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], confirmed: Readon
     const running = now !== null && Boolean(bar.running);
     if (used.has(bar) || (!running && bar.energy_kwh < 0.05)) continue;
     const state = running ? (bar.waiting ? "waiting" : "running") : "done";
-    // Parti la veille : la fin prévue alors tient toujours, tant qu'elle n'est pas dépassée.
+    // Parti la veille : la fin prévue alors tient toujours.
     const carried = state === "running" && bar.start_hour < 0.1 ? row.planned.find((item) => item.carried) : undefined;
-    const until = carried && now !== null && carried.end_hour > Math.max(now, bar.end_hour) ? carried.end_hour : null;
-    segs.push(seg(bar, state, { end: until ?? bar.end_hour, cycle: null, since: bar.since_hour, whole: bar.whole_kwh, until }));
+    const due = carried?.end_hour ?? null;
+    segs.push(seg(bar, state, { end: Math.max(bar.end_hour, due ?? 0), cycle: null, since: bar.since_hour, whole: bar.whole_kwh, due }));
   }
   // Fin du cycle de la veille, tant que rien de mesuré ne la remplace.
   if (row.actual.length === 0) for (const bar of row.planned) if (bar.carried) segs.push(seg(bar, "planned"));
@@ -159,8 +163,9 @@ function apart(segs: Seg[]): Seg[] {
 
 /** Place de l'énergie de chaque bloc : dedans, à droite, à gauche, ou nulle part si elle
  * recouvrait un autre bloc ou une autre étiquette. ``char`` : largeur moyenne d'un caractère ;
- * ``now`` : trait de l'heure courante, évité si l'autre côté est libre. */
-export function labelSides(segs: Seg[], width: number, t: T, char = 6.8, now: number | null = null): ("in" | "right" | "left" | null)[] {
+ * ``now`` : trait de l'heure courante, et ``links`` : fins d'où part une liaison, évités si
+ * l'autre côté est libre. */
+export function labelSides(segs: Seg[], width: number, t: T, char = 6.8, now: number | null = null, links: number[] = []): ("in" | "right" | "left" | null)[] {
   const x = (hour: number) => (Math.max(0, Math.min(24, hour)) / 24) * width;
   let busy = 0; // bord droit de ce qui est déjà écrit
   return segs.map((item, index) => {
@@ -172,7 +177,8 @@ export function labelSides(segs: Seg[], width: number, t: T, char = 6.8, now: nu
     const limit = index + 1 < segs.length ? x(segs[index + 1].start) : width;
     const left = from - size - 12 >= previous;
     const crossed = now !== null && x(now) > to && x(now) < to + size + 12;
-    if (to + size + 12 <= limit && !(crossed && left)) {
+    const linked = links.some((hour) => Math.abs(hour - item.end) < 2 * EPS);
+    if (to + size + 12 <= limit && !((crossed || linked) && left)) {
       busy = to + size + 12;
       return "right";
     }
@@ -219,18 +225,16 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
         still: status.still_w,
         when: t("starts.still_said", { time: clock(status.ended_min ?? 0, language), power: power(status.still_w) }),
       };
-    if (running.cycle === null && running.until == null) {
-      const start = running.since ?? running.start;
-      const since = running.since != null ? "next.running_since_eve" : "next.running_since";
-      return { ...row, state: "running", start, end: null, when: t(since, { time: clock(start * 60, language) }) };
-    }
-    return {
-      ...row,
-      state: "running",
-      start: running.since ?? running.start,
-      end: running.end,
-      when: t("next.running_until", { time: clock(running.end * 60, language) }),
-    };
+    const start = running.since ?? running.start;
+    const due = running.due ?? null;
+    const minutes = due !== null && now !== null ? Math.round((now - due) * 60) : 0;
+    if (due !== null && minutes < OVER_MIN)
+      return { ...row, state: "running", start, end: due, when: t("next.running_until", { time: clock(due * 60, language) }) };
+    const since = t(running.since != null ? "next.running_since_eve" : "next.running_since", { time: clock(start * 60, language) });
+    if (due === null) return { ...row, state: "running", start, end: null, when: since };
+    // Plus long que prévu : dit, sans alerte. Sans cela, la fin prévue disparaissait sans un mot, ou
+    // reculait avec l'heure (29/12/2026).
+    return { ...row, state: "running", start, end: null, over: { due, minutes }, when: t("next.running_over", { since, length: duration(minutes, language) }) };
   }
   // Il ne consomme plus, mais une reprise continuerait le même cycle : ni « en marche » ni « terminé ».
   const waiting = segs.find((item) => item.state === "waiting");

@@ -7,7 +7,7 @@ import { useState } from "react";
 import type { HomeDevice } from "../home/types";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, kwh, longDate, percent, power, wholeHour } from "../plan/format";
+import { clock, duration, kwh, longDate, percent, power, wholeHour } from "../plan/format";
 import { useDay, useDayHour, type DeviceEnergy } from "./data";
 import { DeviceFile } from "./DeviceFile";
 import { EnergyList } from "./EnergyList";
@@ -198,7 +198,7 @@ function Card({ device, row, idle, alert, energy, past, current, onOpen }: { pas
         <b>{device.name}</b>
         {big ? (
           <span className="nx-card-when">
-            <strong>{big}</strong> <small data-tone={state}>{t(`next.row.${state}`)}</small>
+            <strong>{big}</strong> <small data-tone={state}>{[t(`next.row.${state}`), row?.over && t("next.over_short", { length: duration(row.over.minutes, language) })].filter(Boolean).join(" · ")}</small>
           </span>
         ) : (
           <span className="nx-card-idle">{idle}</span>
@@ -206,13 +206,13 @@ function Card({ device, row, idle, alert, energy, past, current, onOpen }: { pas
         {alert ? <small className="nx-to-check">{alert}</small> : <small>{[drawing, measured].filter(Boolean).join(" · ") || "\u00a0"}</small>}
       </span>
       {/* Rien de prévu ni de fait : pas de frise vide. */}
-      {row && row.segs.length > 0 && <Day segs={row.segs} hour={past ? null : hour} />}
+      {row && row.segs.length > 0 && <Day segs={row.segs} hour={past ? null : hour} due={row.over?.due ?? null} />}
     </Plain>
   );
 }
 
 /** Sa journée de 0h à 24h : fait, en cours, prévu. */
-function Day({ segs, hour: now }: { segs: Seg[]; hour: number | null }) {
+function Day({ segs, hour: now, due }: { segs: Seg[]; hour: number | null; due: number | null }) {
   const { language } = useI18n();
   const at = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`;
   return (
@@ -221,6 +221,7 @@ function Day({ segs, hour: now }: { segs: Seg[]; hour: number | null }) {
         {segs.map((item, index) => (
           <i key={index} data-state={item.state} style={{ left: at(item.start), right: `calc(100% - ${at(item.end)})` }} />
         ))}
+        {due !== null && <s className="nx-due" style={{ left: at(due) }} />}
         {now !== null && <u style={{ left: at(now) }} />}
       </span>
       {[0, 6, 12, 18, 24].map((hour) => (
