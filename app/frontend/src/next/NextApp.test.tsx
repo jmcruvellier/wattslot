@@ -514,6 +514,21 @@ describe("nouveau design", () => {
     expect(document.querySelector(".nx-file")).toHaveTextContent("en cours depuis hier 22h, 5 min de plus que prévu");
   });
 
+  it("frise : un cycle parti hier sans être prévu dit l'énergie du jour, et le cycle entier dans la bulle", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-17T05:00:00Z") }); // 7 h
+    const bar = { start_hour: 0, end_hour: 2.0695, energy_kwh: 1.591, action: null, mode: null, carried: false, since_hour: 22, whole_kwh: 2.908 };
+    const row = { device: "Lave-linge", kind: "cycle", planned: [], actual: [bar], phase: null, batteries: [], type: "WashingMachine", follows: null };
+    serve([WASHER], { "api/views/today": { ...TODAY, timeline: { ...TODAY.timeline, rows: [row], statuses: [] } }, "api/history/day": dayReport({ day: TODAY.day }) });
+    await open("#/plan/day");
+    const block = await screen.findByRole("button", { name: /1,6 kWh, 22h \(hier\) – 2h04, 2,91 kWh depuis hier$/ });
+    fireEvent.focus(block);
+    const bubble = document.querySelector(".nx-seg-reading");
+    expect(bubble).toHaveTextContent("22h (hier) – 2h04");
+    expect(bubble).toHaveTextContent("1,59 kWh aujourd'hui");
+    expect(bubble).toHaveTextContent("2,91 kWh depuis hier");
+    expect(block.closest(".nx-row")?.querySelector(".nx-row-name")).toHaveTextContent("22h (hier) à 2h04");
+  });
+
   it("une heure de la journée s'ouvre d'un clic, d'un toucher bref ou au clavier ; glisser ne fait que lire", async () => {
     vi.stubGlobal(
       "ResizeObserver",

@@ -192,7 +192,8 @@ export default function TimelineCard({
       : bar.mode
         ? t("plan.timeline.mode", { mode: bar.mode })
         : (cycleNames(row, timeline.statuses ?? []).get(bar) ?? row.device);
-    // Suite mesurée d'un cycle de la veille : le cycle entier, départ de la veille compris.
+    // Suite mesurée d'un cycle de la veille : son départ d'hier, l'énergie du jour, puis celle du
+    // cycle entier.
     const since = actual && bar.since_hour != null ? bar.since_hour : null;
     const tip =
       since !== null
@@ -202,12 +203,13 @@ export default function TimelineCard({
           : bar.carried
             ? "plan.timeline.tip_carried"
             : "plan.timeline.tip_planned";
-    return t(tip, {
+    const said = t(tip, {
       start: hour(barMinute(since ?? bar.start_hour) / 60, lang),
       end: hour(barMinute(bar.end_hour) / 60, lang),
       what,
-      kwh: kwh(since !== null ? (bar.whole_kwh ?? bar.energy_kwh) : bar.energy_kwh),
+      kwh: kwh(bar.energy_kwh),
     });
+    return since !== null && bar.whole_kwh != null ? `${said} (${t("next.measured_since_yesterday", { kwh: kwh(bar.whole_kwh) })})` : said;
   };
 
   // Ligne d'état sous le nom : le bilan du cycle de l'équipement (celui en cours, sinon le
@@ -236,7 +238,7 @@ export default function TimelineCard({
     const items = measured ? row.actual : row.planned;
     if (items.length === 0) return null;
     const sum = (action?: string) =>
-      kwh(items.reduce((total, bar) => (action && bar.action !== action ? total : total + (bar.whole_kwh ?? bar.energy_kwh)), 0), 1);
+      kwh(items.reduce((total, bar) => (action && bar.action !== action ? total : total + bar.energy_kwh), 0), 1);
     return t(measured ? "plan.timeline.state.measured" : "plan.timeline.state.energy", {
       kwh: row.kind === "battery" ? `+${sum("charge")} / −${sum("discharge")}` : sum(),
     });

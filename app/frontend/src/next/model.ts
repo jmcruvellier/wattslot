@@ -335,9 +335,9 @@ export function elapsed(row: DayRow, now: number): number {
 }
 
 /** « 10h à 13h » ; une fin après minuit dit « demain », ou « le lendemain » d'un jour passé. */
-export function span(start: number, end: number, language: Language, t: T, past = false): string {
+export function span(start: number, end: number, language: Language, t: T, past = false, since?: number | null): string {
   if (past && end > 24 + EPS) return t("next.span", { start: clock(start * 60, language), end: t("next.asked.next_day", { time: clock(end * 60, language) }) });
-  const params = { start: clock(start * 60, language), end: clock(end * 60, language) };
+  const params = { start: since == null ? clock(start * 60, language) : `${clock(since * 60, language)} (${t("next.eve")})`, end: clock(end * 60, language) };
   return t(end > 24 + EPS ? "next.span_next_day" : "next.span", params);
 }
 
@@ -396,7 +396,7 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
   const late = planned !== undefined && row.type === "cycle" && now !== null && planned.start + EPS < now;
   const state: RowState = late ? "late" : planned ? "planned" : chosen.state === "done" ? "done" : chosen.state === "missed" ? "missed" : "planned";
   const shown = row.type === "cycle" ? segs : [{ ...chosen, start: segs[0].start, end: Math.max(...segs.map((s) => s.end)) }];
-  const texts = shown.slice(0, 2).map((item) => span(item.start, item.end, language, t, past));
+  const texts = shown.slice(0, 2).map((item) => span(item.start, item.end, language, t, past, item.since));
   if (shown.length > 2) texts.push(t("next.more", { count: shown.length - 2 }));
   let when = texts.join(", ");
   if (state === "missed") when = t("next.not_started", { time: clock(chosen.start * 60, language) });
@@ -575,14 +575,18 @@ export function sum(...values: (number | null)[]): number | null {
 export function segLabel(item: Seg, t: T): string {
   if (item.text) return item.text;
   // Sous 1 kWh, un cycle au centième, comme sur sa fiche : 0,48 y devenait « 0,5 ».
-  const value = item.whole ?? item.kwh; // parti la veille : le cycle entier, pas sa part d'aujourd'hui
-  const digits = item.sign === 0 && value < 0.995 ? 2 : 1;
+  const digits = item.sign === 0 && item.kwh < 0.995 ? 2 : 1;
   const sign = item.sign > 0 ? "+" : item.sign < 0 ? "−" : "";
   if (item.state === "running" && item.total !== null) {
     return t("next.kwh_of", { done: kwh(item.kwh, digits), total: kwh(item.total, 1) });
   }
-  return `${sign}${kwh(value, digits)} kWh`;
+  return `${sign}${kwh(item.kwh, digits)} kWh`;
 }
+
+/** Cycle parti la veille : son bloc dit l'énergie du jour, comme les autres ; la bulle y ajoute celle
+ * du cycle entier. */
+export const eveTotal = (item: Seg, t: T): string | null =>
+  item.since == null || item.whole == null ? null : t("next.measured_since_yesterday", { kwh: kwh(item.whole) });
 
 /** Valeurs d'une heure du jour, pour la lecture au doigt. */
 export function hourReading(report: DayReport | undefined, x: number, lines: Line[], language: Parameters<typeof clock>[1], t: T): Reading | null {
