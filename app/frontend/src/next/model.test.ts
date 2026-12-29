@@ -54,7 +54,9 @@ describe("lignes d'un jour", () => {
     const found = pump([boost, silence, eco, again(true)], 13.33);
     expect(found).toMatchObject({ state: "running", start: 12.75, when: "next.running_since 12h45" });
     expect(found.segs.map((item) => [item.mode, item.speed, item.state])).toEqual([["Boost", 2, "done"], ["Silence", 0, "done"], ["Éco", 1, "done"], ["Silence", 0, "running"]]);
-    expect(pump([boost, silence, eco, again(false)], 14)).toMatchObject({ state: "done", segs: { length: 4 } });
+    // Finie, elle garde le départ de sa première vitesse ; une marche d'avant, séparée, n'en est pas.
+    expect(pump([boost, silence, eco, again(false)], 14)).toMatchObject({ state: "done", start: 12.75, end: 13.33, segs: { length: 4 } });
+    expect(pump([bar(9, 10, 0.1), eco, again(false)], 14)).toMatchObject({ state: "done", start: 13, end: 13.33 });
     // Pendant ses heures prévues : leur fin. Une marche d'avant, séparée, n'en est pas le départ.
     expect(pump([bar(9, 10, 0.1), again(true)], 13.33, [bar(13, 14, 0.1), bar(14, 15, 0.4)])).toMatchObject({ state: "running", start: 13.2, end: 15, when: "next.running_until 15h" });
     // Un sursaut seul n'est toujours pas une marche.

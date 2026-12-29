@@ -268,6 +268,13 @@ export function span(start: number, end: number, language: Language, t: T): stri
   return t(end > 24 + EPS ? "next.span_next_day" : "next.span", params);
 }
 
+/** Départ d'une marche continue : elle change de vitesse sans s'arrêter, il est celui du premier
+ * de ses blocs. */
+function runStart(segs: Seg[], last: Seg, start = last.start): number {
+  for (const item of segs.slice(0, segs.indexOf(last)).reverse()) if (follows(item.end, start)) start = item.start;
+  return start;
+}
+
 function describe(row: DayRow, language: Language, t: T, now: number | null, starts: readonly ConfirmedStart[] = [], statuses: readonly DeviceStatus[] = []): DayRow {
   const { segs } = row;
   if (segs.length === 0) return row;
@@ -285,9 +292,8 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
         still: status.still_w,
         when: t("starts.still_said", { time: clock(status.ended_min ?? 0, language), power: power(status.still_w) }),
       };
-    let start = running.since ?? running.start;
-    // Une marche continue change de vitesse sans s'arrêter : son départ est celui de la première.
-    if (row.type === "runtime") for (const item of segs.slice(0, segs.indexOf(running)).reverse()) if (follows(item.end, start)) start = item.start;
+    const begun = running.since ?? running.start;
+    const start = row.type === "runtime" ? runStart(segs, running, begun) : begun;
     const due = running.due ?? null;
     const minutes = due !== null && now !== null ? Math.round((now - due) * 60) : 0;
     if (due !== null && minutes < OVER_MIN)
@@ -322,7 +328,9 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
   let when = texts.join(", ");
   if (state === "missed") when = t("next.not_started", { time: clock(chosen.start * 60, language) });
   if (state === "late") when = t("next.late_since", { time: clock(chosen.start * 60, language) });
-  return { ...row, state, when, start: chosen.start, end: chosen.end };
+  // Sa dernière vitesse seule disait « 13h12, terminé » d'une filtration partie à 12h45 (29/12/2026).
+  const start = row.type === "runtime" && state === "done" ? runStart(segs, chosen) : chosen.start;
+  return { ...row, state, when, start, end: chosen.end };
 }
 
 /** Quand la batterie est pleine, ou son niveau le plus haut du jour. */

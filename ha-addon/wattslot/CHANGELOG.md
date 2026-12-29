@@ -29,6 +29,7 @@
 - **Fixed: measurements**
   - A pause of five minutes at most in a cycle is no longer taken for a stop.
   - A pool filtration started by hand is shown running at once, with each of its speeds, and no longer as finished. The words of the plan say that no running hours are planned, no longer that it is off all day.
+  - The tile of a finished pool filtration gives the start of the whole run, as its page does, no longer that of its last speed.
   - The curve of a running cycle no longer drops at each quarter of an hour, and ends on the power of the moment. The page of a pool filtration shows its power through the day, one colour for each speed.
   - The house no longer falls to 0 W between two readings of a meter.
   - The direction of the battery is checked before it is shown. After the update, **≈** or a dash can appear for a few minutes at its next charge or discharge.
@@ -66,6 +67,7 @@
 - **Corrigé : mesures**
   - Une pause de cinq minutes au plus pendant un cycle n'est plus prise pour un arrêt.
   - Une filtration de piscine lancée à la main est montrée en marche aussitôt, avec chacune de ses vitesses, et non plus terminée. Le texte du plan dit qu'aucune heure de marche n'est prévue, et non plus qu'elle est à l'arrêt toute la journée.
+  - La tuile d'une filtration terminée donne le départ de toute la marche, comme sa fiche, et non plus celui de sa dernière vitesse.
   - La courbe d'un cycle en marche ne tombe plus à chaque quart d'heure, et finit sur la puissance du moment. La fiche d'une filtration de piscine montre sa puissance au fil de la journée, une couleur par vitesse.
   - La maison ne descend plus à 0 W entre deux relevés d'un compteur.
   - Le sens de la batterie est vérifié avant d'être montré. Après la mise à jour, **≈** ou un tiret peut s'afficher quelques minutes, à sa prochaine charge ou décharge.
