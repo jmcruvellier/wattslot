@@ -33,13 +33,13 @@ from zoneinfo import ZoneInfo
 
 from wattslot import configuration as config
 from wattslot.aggregation import CounterState
-from wattslot.configuration import Behavior, Configuration
+from wattslot.configuration import Behavior, Configuration, DeviceSettings
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import is_entity_id
 from wattslot.home_model import LINES, HomeDevice, HomeModel, counted_sensors, sensor_iri
 from wattslot.planning.appliances import DEFAULT_RULES, RULES, SHORT_GAP_MIN, Observation
 from wattslot.planning.inputs import V1_POOL
-from wattslot.planning.journal import CycleJournal, appliances, real_cycles
+from wattslot.planning.journal import Appliance, CycleJournal, appliances, real_cycles
 from wattslot.planning.live import as_drawn
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.plan import POOL
@@ -417,6 +417,63 @@ def pool_segments(
     return runtime_segments(power, until, zone, [("silence", on_w), ("eco", eco_w)])
 
 
+def runtime_settings(
+    model: HomeModel, configuration: Configuration | None
+) -> list[tuple[Appliance, DeviceSettings | None]]:
+    """Durées à placer prises en compte (filtration…) : celles de la configuration, sinon la
+    piscine de la v1, sans réglage."""
+    if configuration is None:
+        return [(a, None) for a in appliances(model, frozenset({DeviceKind.POOL_PUMP}))]
+    effective = config.effective(model, configuration)
+    return [
+        (appliance, settings)
+        for appliance in appliances(model, frozenset(DeviceKind))
+        if (settings := effective.of(appliance.key)) is not None
+        and settings.planned
+        and settings.behavior is Behavior.RUNTIME
+    ]
+
+
+def runtimes_measured(
+    model: HomeModel,
+    configuration: Configuration | None,
+    points: Callable[[str], list[Observation]],
+    midnight: datetime,
+    until: datetime,
+    zone: ZoneInfo,
+) -> dict[str, list[dict[str, Any]]]:
+    """Fonctionnement réel du jour de chaque durée à placer, par nom ; ``points`` : les relevés
+    d'un capteur depuis la veille. Un équipement sans relevé aujourd'hui n'y est pas.
+
+    Le dernier morceau est dit en marche tant que l'arrêt n'a pas duré ``SHORT_GAP_MIN``, comme
+    un cycle : une filtration lancée à la main était « terminée » dès sa première minute
+    (constaté le 29/12/2026)."""
+    found: dict[str, list[dict[str, Any]]] = {}
+    for runtime, settings in runtime_settings(model, configuration):
+        if runtime.power:
+            power = [p for p in points(runtime.power[0][1]) if p[0] >= midnight]
+        else:
+            counted = points(runtime.counter[0][1]) if runtime.counter else []
+            before = [p for p in counted if p[0] < midnight]
+            today = [p for p in counted if p[0] >= midnight]
+            power = [(max(t, midnight), w) for t, w in counter_power(before[-1:] + today)]
+        if not power:
+            continue
+        on_w = RULES.get(runtime.kind, DEFAULT_RULES).threshold_w
+        if settings is None:
+            name, segments = POOL, pool_segments(power, until, zone, on_w)
+        else:
+            speeds = [(s.name, s.kw) for s in settings.runtime.speeds] if settings.runtime else []
+            thresholds = speed_thresholds(speeds, on_w) if speeds else [(MEASURED_SPEED, on_w)]
+            name, segments = runtime.name, runtime_segments(power, until, zone, thresholds)
+        if segments:
+            stopped = until - datetime.fromisoformat(segments[-1]["fin_iso"])
+            if stopped <= timedelta(minutes=SHORT_GAP_MIN):
+                segments[-1]["en_cours"] = True
+        found[name] = segments
+    return found
+
+
 # --- Assemblage ------------------------------------------------------------------------------
 
 
@@ -605,28 +662,9 @@ def actual_day(
             model, raw, until, configuration, day, declared, journal, ended
         ).items()
     }
-    # Durées à placer (filtration…) : celles de la configuration, sinon la piscine de la v1.
-    effective = config.effective(model, configuration) if configuration is not None else None
-    for runtime in appliances(model, frozenset(DeviceKind)):
-        settings = effective.of(runtime.key) if effective is not None else None
-        if effective is None and runtime.kind is not DeviceKind.POOL_PUMP:
-            continue
-        if effective is not None and (
-            settings is None or not settings.planned or settings.behavior is not Behavior.RUNTIME
-        ):
-            continue
-        if runtime.power:
-            points = split(runtime.power[0][1])[1]
-        else:
-            power = counter_power(counter(runtime.counter[0][1] if runtime.counter else None))
-            points = [(max(t, midnight), w) for t, w in power]
-        on_w = RULES.get(runtime.kind, DEFAULT_RULES).threshold_w
-        if settings is None:
-            equipment[POOL] = pool_segments(points, until, zone, on_w)
-            continue
-        speeds = [(s.name, s.kw) for s in settings.runtime.speeds] if settings.runtime else []
-        thresholds = speed_thresholds(speeds, on_w) if speeds else [(MEASURED_SPEED, on_w)]
-        equipment[runtime.name] = runtime_segments(points, until, zone, thresholds)
+    equipment |= runtimes_measured(
+        model, configuration, lambda iri: sorted(by_sensor.get(iri, [])), midnight, until, zone
+    )
 
     # Capteurs du réseau qui ne mesurent qu'une phase : soutirage et injection de chacune.
     by_phase: dict[str, dict[int, dict[int, float]]] = {}

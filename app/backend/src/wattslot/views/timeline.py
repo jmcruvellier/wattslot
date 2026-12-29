@@ -35,6 +35,9 @@ class Bar(BaseModel):
     energy_kwh: float
     action: Literal["charge", "discharge"] | None = None  # batterie
     mode: str | None = None  # vitesse de la filtration
+    # Rang de cette vitesse parmi celles réglées, 0 pour la moins puissante : sa couleur, quel
+    # que soit le nom que l'utilisateur lui a donné.
+    speed: int | None = None
     hourly: bool = False  # cycle passé reconstruit sur les heures : bornes à l'heure près
     # Fin d'un cycle commencé la veille avant minuit (débordement) : de 0 h à sa fin, rien à
     # lancer. Un cycle qui déborde a, lui, ``end_hour`` au-delà de 24.
@@ -316,6 +319,12 @@ def _shown_mode(mode: Any) -> str | None:
     return mode if isinstance(mode, str) and mode != MEASURED_SPEED else None
 
 
+def _speed(mode: Any, context: Context) -> int | None:
+    """Rang d'une vitesse ; aucun quand il n'y en a qu'une, rien n'est alors à distinguer."""
+    ordered = sorted(context.pool_speeds, key=lambda name: context.pool_speeds[name])
+    return ordered.index(mode) if len(ordered) > 1 and mode in ordered else None
+
+
 def _actual_bars(segments: Sequence[Mapping[str, Any]], context: Context) -> list[Bar]:
     """Barres mesurées. La fin est comptée depuis le début : une activité qui passe minuit (le
     chauffe-eau lancé à 22 h, en cours à minuit dans la vue Hier) finit au-delà de 24, comme un
@@ -337,6 +346,7 @@ def _actual_bars(segments: Sequence[Mapping[str, Any]], context: Context) -> lis
                 energy_kwh=round(segment.get("energie_kwh", 0.0), 3),
                 action=action,  # type: ignore[arg-type]
                 mode=_shown_mode(segment.get("mode")),
+                speed=_speed(segment.get("mode"), context),
                 running=bool(segment.get("en_cours")),
                 waiting=bool(segment.get("fin_a_confirmer")),
             )
@@ -835,6 +845,7 @@ def build_timeline(
                     (s["heure_fin"] - s["heure_debut"]) * context.speed_kw(s["mode"]), 3
                 ),
                 mode=_shown_mode(s["mode"]),
+                speed=_speed(s["mode"], context),
             )
             for s in item.get("segments", [])
             if s["mode"] != "off"

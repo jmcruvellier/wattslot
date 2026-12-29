@@ -13,7 +13,7 @@ import { weatherAt, type DayReport, type DayWeather } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import Links from "./Links";
-import { dayLines, hourReading, labelSides, offPeak, segLabel, type DayRow, type Seg } from "./model";
+import { dayLines, hourReading, labelSides, offPeak, segLabel, speedOf, type DayRow, type Seg } from "./model";
 import { useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
 import { useSize, type Line } from "./plotMath";
@@ -272,13 +272,14 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
           const label = segLabel(item, t);
           const from = Math.max(0, item.start);
           const to = Math.min(24, item.end);
-          const title = [row.name, item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), !(item.full && item.text) && label, times(item)].filter(Boolean).join(", ");
+          const title = [row.name, item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), item.mode, !(item.full && item.text) && label, times(item)].filter(Boolean).join(", ");
           return (
             <Plain
               key={`${item.start}-${item.state}-${item.sign}`}
               className="nx-seg"
               data-state={item.state}
               data-sign={item.sign}
+              data-speed={speedOf(item)}
               data-over={item.end > 24.01 ? "end" : item.carried ? "start" : undefined}
               style={{ left: pct(from), width: `${((to - from) / 24) * 100}%` }}
               aria-label={title}
@@ -304,7 +305,8 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
           <div className="nx-reading nx-seg-reading" role="status" style={middle > 12 ? { right: `${100 - (middle / 24) * 100}%` } : { left: pct(middle) }}>
             <strong>{times(shown)}</strong>
             <span>
-              {shown.full ? `${t("next.charge.row")}, ${t(shown.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed")}` : t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)}{" "}
+              {shown.full ? `${t("next.charge.row")}, ${t(shown.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed")}` : t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)}
+              {shown.mode ? ` · ${shown.mode}` : ""}{" "}
               {!shown.text && !(shown.full && shown.sign === 0) && <b>{segLabel(shown, t)}</b>}
             </span>
           </div>

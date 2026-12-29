@@ -15,7 +15,7 @@ import { groups, kindOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
 import { ownPower, useNow } from "./instant";
 import { groupKey, groupOf, partsOf, SOURCES, wholeNow, type Source } from "./installation";
-import { costOf, dayRows, type DayRow, type Seg } from "./model";
+import { costOf, dayRows, speedOf, type DayRow, type Seg } from "./model";
 import { usePanel } from "./panel";
 import { EnergyFile } from "./PanelView";
 import type { DeviceTab } from "./routes";
@@ -219,7 +219,7 @@ function Day({ segs, hour: now, due }: { segs: Seg[]; hour: number | null; due: 
     <span className="nx-card-day" aria-hidden="true">
       <span>
         {segs.map((item, index) => (
-          <i key={index} data-state={item.state} style={{ left: at(item.start), right: `calc(100% - ${at(item.end)})` }} />
+          <i key={index} data-state={item.state} data-speed={speedOf(item)} style={{ left: at(item.start), right: `calc(100% - ${at(item.end)})` }} />
         ))}
         {due !== null && <s className="nx-due" style={{ left: at(due) }} />}
         {now !== null && <u style={{ left: at(now) }} />}

@@ -29,6 +29,8 @@ export interface Seg {
   due?: number | null; // en marche : sa fin prévue, si elle est connue, même dépassée
   text?: string; // à la place de l'énergie
   full?: boolean; // charge complète, sur la ligne de la batterie
+  mode?: string | null; // vitesse d'une marche continue (filtration), telle que l'utilisateur l'a nommée
+  speed?: number | null; // son rang, 0 pour la moins puissante : sa couleur
 }
 
 export type RowState = "running" | "waiting" | "confirmed" | "planned" | "late" | "done" | "missed" | "none";
@@ -67,9 +69,13 @@ function seg(bar: Bar, state: SegState, extra: Partial<Seg> = {}): Seg {
     sign: bar.action === "charge" ? 1 : bar.action === "discharge" ? -1 : 0,
     cycle: bar.cycle ?? null,
     carried: bar.carried ?? false,
+    ...(bar.mode ? { mode: bar.mode, speed: bar.speed ?? null } : {}),
     ...extra,
   };
 }
+
+/** Couleur d'une vitesse : au-delà de la troisième, celle de la plus puissante. */
+export const speedOf = (item: Seg): number | undefined => (item.speed == null ? undefined : Math.min(item.speed, 2));
 
 /** Partie d'un bloc prévu qui reste à venir après ``from``, son énergie au prorata. */
 function remaining(bar: Bar, from: number): Bar | null {
@@ -130,9 +136,33 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], confirmed: Readon
 
 const SHOWN_KWH = 0.05;
 
+const PAUSE = 5 / 60; // une coupure plus courte ne sépare pas deux marches
+const follows = (end: number, start: number) => start - end <= PAUSE + EPS;
+
+/** Mesuré d'une durée à placer (filtration…), un bloc par vitesse. Une marche se juge entière :
+ * vingt minutes en silence, ou le démarrage en boost, ne font pas 0,05 kWh à elles seules, et une
+ * filtration lancée à la main n'apparaissait qu'une fois en éco (29/12/2026). */
+function runtimeSegs(row: TimelineRow, now: number | null): Seg[] {
+  const runs: Bar[][] = [];
+  for (const bar of [...row.actual].sort((a, b) => a.start_hour - b.start_hour)) {
+    const run = runs[runs.length - 1];
+    if (run && follows(run[run.length - 1].end_hour, bar.start_hour)) run.push(bar);
+    else runs.push([bar]);
+  }
+  const running = (bar: Bar) => now !== null && Boolean(bar.running);
+  // Sa fin prévue : celle des heures prévues qui se suivent depuis maintenant ; aucune sans elles.
+  let due: number | null = null;
+  for (const bar of [...row.planned].sort((a, b) => a.start_hour - b.start_hour)) {
+    if (now !== null && bar.start_hour <= (due ?? now) + EPS && bar.end_hour > now + EPS) due = Math.max(due ?? 0, bar.end_hour);
+  }
+  return runs
+    .filter((run) => run.some(running) || run.reduce((all, bar) => all + bar.energy_kwh, 0) >= SHOWN_KWH)
+    .flatMap((run) => run.map((bar) => (running(bar) ? seg(bar, "running", { due }) : seg(bar, "done"))));
+}
+
 function flowSegs(row: TimelineRow, now: number | null): Seg[] {
   // Sous 0,05 kWh, l'étiquette dirait « 0,0 kWh ».
-  const segs = row.actual.filter((bar) => bar.energy_kwh >= SHOWN_KWH).map((bar) => seg(bar, "done"));
+  const segs = row.kind === "runtime" ? runtimeSegs(row, now) : row.actual.filter((bar) => bar.energy_kwh >= SHOWN_KWH).map((bar) => seg(bar, "done"));
   if (now === null || row.actual.length === 0 || now > 0) {
     for (const bar of row.planned) {
       const left = now === null ? bar : remaining(bar, now);
@@ -227,7 +257,9 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
         still: status.still_w,
         when: t("starts.still_said", { time: clock(status.ended_min ?? 0, language), power: power(status.still_w) }),
       };
-    const start = running.since ?? running.start;
+    let start = running.since ?? running.start;
+    // Une marche continue change de vitesse sans s'arrêter : son départ est celui de la première.
+    if (row.type === "runtime") for (const item of segs.slice(0, segs.indexOf(running)).reverse()) if (follows(item.end, start)) start = item.start;
     const due = running.due ?? null;
     const minutes = due !== null && now !== null ? Math.round((now - due) * 60) : 0;
     if (due !== null && minutes < OVER_MIN)

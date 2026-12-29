@@ -23,7 +23,7 @@ Three things are always at hand:
 - **The home right now**: sun, home, battery and grid, read again every 10 seconds. WattSlot shows the last value Home Assistant received: a sensor that reports once a minute changes once a minute. The line under the house gives the age of the last reading. **≈** marks an average: without a power sensor, WattSlot works the power out of the energy meter, over up to 15 minutes. To see the power itself, declare it for the grid and the battery in Home Assistant's Energy dashboard. Tap one for its detail.
 - **Running now**: what is running or has just stopped. A pause of up to five minutes in the programme still counts as running.
 - **Problems and warnings** are not shown under the house: the problems of the app are counted on **Settings** in the menu and listed in **Settings › Status**; the warnings about the plan are in **Day**.
-- **The day as it unfolds**: the weather, the curves of the day (solid: measured; dashed: forecast; the grey bands are the off-peak hours) and one line per appliance. Each curve is solid up to the last reading of its sensors, even in the middle of an hour; totals and costs count full hours only. Tap an hour or an appliance for its detail.
+- **The day as it unfolds**: the weather, the curves of the day (solid: measured; dashed: forecast; the grey bands are the off-peak hours) and one line per appliance. Each curve is solid up to the last reading of its sensors, even in the middle of an hour; totals and costs count full hours only. Tap an hour or an appliance for its detail. The line of a pool pump with several speeds has one colour per speed, from the least to the most powerful: point at a block, or tap it, to read the name of its speed.
 
 ![Now, on a phone](images/en/now-phone-dark.png)
 
