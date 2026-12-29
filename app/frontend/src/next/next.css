@@ -7316,112 +7316,232 @@ html:has(.nx-ask[data-large]) {
   }
 }
 
-/* ---- Fil du jour allégé, à l'essai sur Maintenant ----
+/* ---- Planning allégé : Maintenant, Journée et Semaine ----
  * Le graphique cède un peu de sa hauteur aux lignes de la frise ; la grille, les heures creuses et
  * le remplissage du soleil passent derrière les courbes. Icônes, couleurs et tracés inchangés. */
-.nx-timeline[data-light] {
-  --plot-least: clamp(160px, 18.5vh, 490px);
+.nx {
   --faint: color-mix(in srgb, var(--border) 60%, transparent);
 }
 
-.nx-timeline[data-light] .nx-timeline-curves {
+.nx-timeline {
+  --plot-least: clamp(160px, 18.5vh, 490px);
+}
+
+/* Séparateurs et quadrillages du bilan du jour et de la semaine : au même ton que la frise. Les
+ * onglets, les boutons et les totaux gardent leur trait. */
+:is(.nx-summary > .nx-tab-body, .nx-week-detail, .nx-week-head, .nx-week-rows, .nx-week-curves, .nx-week-table) {
+  --border: var(--faint);
+}
+
+.nx-timeline .nx-timeline-curves {
   flex-grow: 5;
 }
 
 /* La place rendue va aux lignes, jusqu'à une hauteur utile ; au-delà, elle revient aux courbes. */
-.nx-timeline[data-light] .nx-rows {
+.nx-timeline .nx-rows {
   flex: 1 0 auto;
-  max-height: calc(var(--rows) * var(--sz) * 5.4);
+  max-height: calc(var(--rows) * var(--sz) * var(--row-room, 5.4));
   border-bottom-color: var(--faint);
 }
 
-.nx-timeline[data-light] .nx-row {
+.nx-timeline .nx-row {
   gap: 2px;
   border-top-color: var(--faint);
 }
 
-.nx-timeline[data-light] .nx-rows > .nx-row {
+.nx-timeline .nx-rows > .nx-row {
   padding-block: 2px calc(var(--s1) + 2px);
 }
 
-.nx-timeline[data-light] .nx-row-name span,
-.nx .nx-timeline[data-light] .nx-row-full {
+.nx-timeline .nx-row-name span,
+.nx .nx-timeline .nx-row-full {
   font-size: var(--xs);
 }
 
-.nx-timeline[data-light] .nx-seg > span {
+.nx-timeline .nx-seg > span {
   font-weight: 500;
 }
 
-.nx-timeline[data-light] .nx-rule {
+.nx-timeline .nx-rule {
   stroke: var(--faint);
 }
 
-.nx-timeline[data-light] .nx-timeline-overlay > i {
+.nx-timeline .nx-timeline-overlay > i {
   border-left-color: color-mix(in srgb, var(--border) 45%, transparent);
 }
 
-.nx-timeline[data-light] .nx-shade {
+:is(.nx-timeline, .nx-week-curves) .nx-shade {
   fill-opacity: 0.65;
 }
 
-.nx-timeline[data-light] .nx-plot stop:first-child {
+:is(.nx-timeline, .nx-week-curves) .nx-plot stop:first-child {
   stop-opacity: 0.34;
 }
 
-.nx-timeline[data-light] .nx-plot stop:last-child {
+:is(.nx-timeline, .nx-week-curves) .nx-plot stop:last-child {
   stop-opacity: 0.05;
 }
 
-.nx-timeline[data-light] .nx-weather {
+.nx-timeline .nx-weather {
   border-bottom-color: transparent;
 }
 
-.nx-timeline[data-light] .nx-weather b {
+.nx-timeline .nx-weather b {
   font-weight: 500;
 }
 
-.nx-timeline[data-light] .nx-weather em {
+.nx-timeline .nx-weather em {
   color: var(--text-dim);
 }
 
 /* À côté de l'Assistant ancré : le même partage, sans plafond pour les lignes, qui prennent ce que
  * les courbes laissent. */
 @media (min-width: 1430px) {
-  .nx:has(> .nx-ask:not([data-large])) .nx-timeline[data-light] .nx-timeline-curves {
+  .nx:has(> .nx-ask:not([data-large])) .nx-timeline .nx-timeline-curves {
     flex-grow: 5;
   }
 
-  .nx:has(> .nx-ask:not([data-large])) .nx-timeline[data-light] .nx-rows {
+  .nx:has(> .nx-ask:not([data-large])) .nx-timeline .nx-rows {
     max-height: none;
   }
 }
 
 @media (max-width: 899px) {
-  .nx-timeline[data-light] .nx-legend {
+  :is(.nx-timeline, .nx-week-curves) .nx-legend {
     column-gap: var(--s3);
   }
 
-  .nx-timeline[data-light] .nx-legend :is(span, .nx-series) {
+  :is(.nx-timeline, .nx-week-curves) .nx-legend :is(span, .nx-series) {
     gap: var(--s1);
   }
 
-  .nx-timeline[data-light] .nx-legend > .nx-legend-states {
+  :is(.nx-timeline, .nx-week-curves) .nx-legend > .nx-legend-states {
     gap: var(--s3);
   }
 
-  .nx-timeline[data-light] .nx-legend i {
+  :is(.nx-timeline, .nx-week-curves) .nx-legend i {
     width: 14px;
   }
 
-  .nx-timeline[data-light] {
+  .nx-thread .nx-timeline {
     --plot: clamp(194px, 52.8vw, 264px);
+  }
+
+  .nx-timeline {
     --plot-least: var(--plot);
     --plot-most: var(--plot);
   }
 
-  .nx-timeline[data-light] .nx-rows {
+  .nx-timeline .nx-rows {
     flex: none;
     max-height: none;
   }
+}
+
+/* Journée et Semaine : les lignes prennent moins de la place libre, et le graphique garde la sienne,
+ * même avec beaucoup d'appareils. */
+:is(.nx-day, .nx-week-detail) {
+  --row-room: 4.1;
+}
+
+@media (min-width: 900px) {
+  :is(.nx-day, .nx-week-detail) .nx-timeline {
+    --plot-least: clamp(180px, 21vh, 560px);
+  }
+
+  :is(.nx-day, .nx-week-detail) .nx-timeline .nx-rows > .nx-row {
+    gap: 0;
+    padding-block: 2px var(--s1);
+  }
+}
+
+/* Sept jours sur la même largeur : les bandes des heures creuses reviennent sept fois. */
+.nx-week-curves .nx-shade {
+  fill-opacity: 0.5;
+}
+
+.nx-week-curves .nx-line {
+  stroke-width: 1.7;
+}
+
+/* Charge complète à choisir : l'échéance, puis les options côte à côte. */
+.nx-week-charge {
+  display: grid;
+  gap: var(--s2);
+  padding-block: var(--s3) var(--s2);
+  font-size: var(--sm);
+  line-height: 1.35;
+}
+
+.nx-week-charge > p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  color: var(--text-dim);
+}
+
+.nx-week-charge svg {
+  flex: none;
+  color: var(--nx-battery);
+}
+
+.nx-week-charge > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr));
+  gap: var(--s2) var(--s4);
+}
+
+.nx-week-charge li {
+  display: grid;
+  align-content: start;
+  padding-left: var(--s3);
+  border-left: 2px solid var(--faint);
+}
+
+.nx-week-charge b {
+  font-weight: 600;
+}
+
+.nx-week-charge li > span {
+  color: var(--text-dim);
+}
+
+/* Téléphone : le jour et ses heures sur une ligne, le coût dessous. */
+@media (max-width: 599px) {
+  .nx-week-charge li {
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--s2);
+  }
+
+  .nx-week-charge li > span:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Bilan de la journée : l'espace sépare les parties, à la place des traits ; il suit la hauteur de
+ * l'écran. Un tableau ne garde que le trait de son en-tête et celui de son total. */
+.nx-summary {
+  --air: clamp(var(--s1), calc(6vh - 48px), var(--s5));
+}
+
+.nx-summary .nx-day-costs {
+  padding-top: var(--air);
+  border-top: 0;
+}
+
+.nx-summary .nx-day-totals {
+  padding-bottom: var(--air);
+  border-bottom: 0;
+}
+
+.nx-summary .nx-cost-basis {
+  margin-bottom: calc(var(--air) / 2);
+}
+
+.nx-summary .nx-cost-table tr:not([data-total], :has(+ [data-total])) > :is(th, td) {
+  border-bottom-color: transparent;
+}
+
+.nx-summary .nx-trust > div {
+  border-bottom: 0;
 }

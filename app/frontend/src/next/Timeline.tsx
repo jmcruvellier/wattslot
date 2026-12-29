@@ -96,11 +96,11 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
   );
 }
 
-/** Noms courts de la légende allégée, les mêmes que dans la lecture d'une heure ; le nom entier
+/** Noms courts de la légende de Planning, les mêmes que dans la lecture d'une heure ; le nom entier
  * reste au survol. */
 const SHORT: Record<string, string> = { sun: "next.sun", home: "next.house", battery: "next.battery" };
 
-export function Legend({ lines, series, note, light = false }: { lines: Line[]; series: Series; note?: string | false; light?: boolean }) {
+export function Legend({ lines, series, note, short = false }: { lines: Line[]; series: Series; note?: string | false; short?: boolean }) {
   const { t } = useI18n();
   const planned = lines.some((line) => line.points.some((point) => !point.measured && point.y !== null));
   const measured = lines.some((line) => line.points.some((point) => point.measured && point.y !== null));
@@ -111,7 +111,7 @@ export function Legend({ lines, series, note, light = false }: { lines: Line[]; 
       {lines.map((line) => (
         <SeriesKey key={line.key} id={line.key} name={line.label} series={series} alone={lines.length === 1} style={{ color: line.color }}>
           <i />
-          <em>{light && SHORT[line.key] ? t(SHORT[line.key]) : line.label}</em>
+          <em>{short && SHORT[line.key] ? t(SHORT[line.key]) : line.label}</em>
         </SeriesKey>
       ))}
       {note && <small className="nx-legend-note">{note}</small>}
@@ -141,14 +141,12 @@ export default function Timeline({
   rows,
   now,
   cost,
-  light = false,
 }: {
   report: DayReport | undefined;
   view: DayView | undefined;
   rows: DayRow[];
   now: number | null; // heure courante, aujourd'hui seulement
   cost?: (row: DayRow) => string | null; // coût de la marche, à côté de ses horaires
-  light?: boolean; // présentation allégée, à l'essai sur Maintenant : ``.nx-timeline[data-light]``
 }) {
   const { language, t } = useI18n();
   const house = useHouse();
@@ -166,8 +164,8 @@ export default function Timeline({
   // Fins de cycle d'où part une liaison : leur énergie s'écrit de l'autre côté si elle y tient.
   const leaving = (row: DayRow) => (view?.timeline.links ?? []).filter((link) => link.source === row.device).map((link) => link.from_hour);
   return (
-    <div ref={measure} className="nx-timeline" data-light={light || undefined} style={style}>
-      <Legend lines={lines} series={series} note={without && t("next.charge.curves_without")} light={light} />
+    <div ref={measure} className="nx-timeline" style={style}>
+      <Legend lines={lines} series={series} note={without && t("next.charge.curves_without")} short />
       <div className="nx-timeline-head">
         <Weather weather={report?.weather} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} />
       </div>

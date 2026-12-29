@@ -6,7 +6,7 @@ import { useState, type CSSProperties } from "react";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { clock, longDate, percent, power, time } from "../plan/format";
-import { FullChargeNotice, PlanFullChargePanel } from "../plan/fullCharge";
+import { PlanFullChargePanel } from "../plan/fullCharge";
 import { capitalized, skyIcon, skyLabel, temperature, temperatureRange } from "../plan/sky";
 import type { DayView, Notice, WeekDay } from "../plan/types";
 import plain from "./assets/house-plain.webp";
@@ -16,7 +16,7 @@ import { planAlerts, planProblems } from "./alerts";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type DayReport } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
-import { ChargeForecast, DayNotices, optionsOf, SunText, useFullChargeOn } from "./notices";
+import { ChargeForecast, DayNotices, optionsOf, SunText, useFullChargeOn, WeekCharge } from "./notices";
 import { unread, wholeNow, type Source } from "./installation";
 import { ageText, longText, ownPower, readingNote, useNow, watts, type LiveNow } from "./instant";
 import { cycleState, dayRows, elapsed, type DayRow, type RowState } from "./model";
@@ -107,7 +107,7 @@ export function NowScreen() {
             <h2>{t("next.thread")}</h2>
           </header>
           {report.data || (view && !report.loading) ? (
-            <Timeline report={report.data} view={view} rows={lines} now={hour} light />
+            <Timeline report={report.data} view={view} rows={lines} now={hour} />
           ) : (
             <Message title={t(report.loading ? "next.loading" : "next.unavailable")} />
           )}
@@ -471,7 +471,7 @@ export function WeekScreen() {
       left={
         <div className="nx-week">
           <Head tab="week" day={shell.today} title={title} />
-          {week.data?.full_charge && !week.data.full_charge_programmed && <FullChargeNotice advice={week.data.full_charge} />}
+          {week.data?.full_charge && !week.data.full_charge_programmed && <WeekCharge advice={week.data.full_charge} />}
           {(week.data?.notices ?? []).filter((notice) => !notice.info).map((notice, index) => (
             <p key={`${notice.code}-${index}`} className="nx-note">
               {notice.text}
@@ -665,7 +665,8 @@ function WeekDetail({ day }: { day: string }) {
   const shown = view.data?.day === day ? view.data : undefined;
   const now = day === today ? minute / 60 : null;
   const rows = dayRows(report.data, shown, house, now, language, t);
-  const lines = useFullChargeOn(rows, shown, now);
+  // Proposée, son énergie et son coût sont écrits juste dessous, avec ses boutons.
+  const lines = useFullChargeOn(rows, shown, now, !shown?.full_charge_programmed);
   const empty = report.data?.when === "future" && !report.loading && !view.loading && !shown;
   const costs = report.data?.planned_costs ?? {};
   const spent = new Map(report.data?.devices.map((item) => [item.key, item.cost_eur]));

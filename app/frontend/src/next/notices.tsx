@@ -4,13 +4,14 @@
 import { useI18n } from "../i18n/I18nProvider";
 import { kwh, percent, wholeHour } from "../plan/format";
 import { sunWindow } from "../plan/agendaEntries";
-import { actions, useOptionTexts } from "../plan/fullCharge";
-import type { DayView, FullChargeOption } from "../plan/types";
+import { actions, FullChargeNotice, useOptionTexts } from "../plan/fullCharge";
+import type { DayView, FullChargeAdvice, FullChargeOption } from "../plan/types";
 import type { PlanAlert } from "./alerts";
 import { chargeDone, withFullCharge } from "./chargeLine";
 import type { DayReport } from "./data";
 import { Glyph } from "./icons";
 import { dayTotals, type DayRow } from "./model";
+import { capitalized } from "../plan/sky";
 import { usePanel } from "./panel";
 import { Plain } from "./ui";
 
@@ -80,6 +81,42 @@ export function optionsOf(day: string, advice: DayView["full_charge"], programme
   return actions(advice)
     .filter((option) => option.day === day)
     .map((option) => ({ option, programmed: false }));
+}
+
+/** Charge complète à choisir, en tête de la Semaine : son échéance, puis les options côte à côte,
+ * chacune avec son jour, ses heures et son coût. Une seule option, ou aucune : une phrase. */
+export function WeekCharge({ advice }: { advice: FullChargeAdvice }) {
+  const { language, t } = useI18n();
+  const texts = useOptionTexts();
+  const options = advice.options ?? [];
+  if (advice.status !== "variant" || options.length < 2) return <FullChargeNotice advice={advice} />;
+  const due = new Date(`${advice.due}T12:00:00`).toLocaleDateString(language, { weekday: "long", day: "numeric" });
+  return (
+    <section className="nx-week-charge" aria-label={t("plan.full_charge.title")}>
+      <p>
+        <Glyph name="battery" size={18} />
+        {t(advice.late === true ? "plan.full_charge.choice_late" : "plan.full_charge.choice", { due })}
+      </p>
+      <ul>
+        {options.map((option, index) => {
+          const { day, range, cost, line } = texts(option);
+          return (
+            <li key={`${option.kind}-${index}`}>
+              {option.kind === "wait" ? (
+                <span>{capitalized(line)}</span>
+              ) : (
+                <>
+                  <b>{capitalized(day)}</b>
+                  <span>{range}</span>
+                  <span>{cost}</span>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 /** La batterie du jour sans la charge proposée, comme le plan et les courbes la montrent, puis avec
