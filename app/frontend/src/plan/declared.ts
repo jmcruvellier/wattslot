@@ -12,7 +12,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { ApiError, deleteRequest, postJson } from "../api";
 import { REQUESTS_EVENT } from "../start/pendingLatest";
-import { RUN_EVENT } from "./planView";
+import { reread } from "./planView";
 import type { DeviceStatus } from "./types";
 
 /** Le cycle confirmé : son identité, sa demande si l'écran la connaît, et son nom affiché. */
@@ -87,9 +87,15 @@ function changesPlan(cycle: string): boolean {
 }
 
 /** Vues, bilan et demandes relus tout de suite, sur tous les écrans ouverts. */
-function refresh() {
-  window.dispatchEvent(new Event(RUN_EVENT));
+function refresh(): Promise<void> {
+  const reads = reread();
   window.dispatchEvent(new Event(REQUESTS_EVENT));
+  return reads;
+}
+
+/** Nouveau calcul, une fois les écrans relus, puis relecture ; un échec attend celui de l'heure. */
+function recompute(reads: Promise<void>) {
+  void reads.then(() => postJson("api/planning/run", {})).then(refresh, () => undefined);
 }
 
 function answered<T>(promise: Promise<T>): Promise<T> {
@@ -107,14 +113,14 @@ async function send(target: StartTarget, run: () => Promise<unknown>, done: Star
     await answered(run());
     set({ busy: null, said: done === "confirmed" ? keyOfStart(target) : null });
     show(done, target);
-    if (changesPlan(target.cycle)) {
-      void postJson("api/planning/run", {}).then(refresh, () => undefined); // sinon, le calcul de l'heure
-    }
   } catch (error) {
     set({ busy: null });
     show(error instanceof ApiError && error.status === 409 ? "changed" : failed, target);
+    void refresh(); // après un échec aussi : l'écran montre l'état du serveur
+    return;
   }
-  refresh(); // après un échec aussi : l'écran montre l'état du serveur
+  const reads = refresh();
+  if (changesPlan(target.cycle)) recompute(reads);
 }
 
 export function confirmStart(target: StartTarget): Promise<void> {
@@ -141,9 +147,10 @@ export const endKey = (request: number): string => `end:${request}`;
 
 /** « Fait » : la demande est close et l'appareil a fini, sans attendre que la détection en soit
  * sûre. Rien ne lui est envoyé, ses mesures ne changent pas. Le plan est recalculé ensuite : ce
- * qui attendait sa fin peut avancer. */
-export async function confirmEnd(request: number, target: StartTarget): Promise<void> {
-  if (starts.busy !== null) return;
+ * qui attendait sa fin peut avancer. Vrai si le serveur l'a enregistré : l'écran le montre sans
+ * attendre de relire la liste. */
+export async function confirmEnd(request: number, target: StartTarget): Promise<boolean> {
+  if (starts.busy !== null) return false;
   set({ busy: endKey(request), said: null });
   try {
     const found = await answered(postJson<{ status: string; still_w?: number | null } | null>(`api/requests/${request}/done`, {}));
@@ -151,12 +158,15 @@ export async function confirmEnd(request: number, target: StartTarget): Promise<
     set({ busy: null });
     if (found?.still_w != null) show("ended_still", target, found.still_w);
     else show("ended", target);
-    if (target.cycle) void postJson("api/planning/run", {}).then(refresh, () => undefined); // sinon, le calcul de l'heure
   } catch {
     set({ busy: null });
     show("end_failed", target);
+    void refresh();
+    return false;
   }
-  refresh();
+  const reads = refresh();
+  if (target.cycle) recompute(reads);
+  return true;
 }
 
 /** Faux pendant `SETTLE_MS` quand `what` vient de changer : le bouton qui a pris la place d'un

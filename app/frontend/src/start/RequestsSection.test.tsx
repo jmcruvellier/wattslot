@@ -115,8 +115,34 @@ describe("RequestsSection", () => {
     fireEvent.click(button);
     expect(await screen.findByRole("button", { name: "Confirmation…" })).toBeDisabled();
     await waitFor(() => expect(document.querySelector(".start-notice")).toHaveTextContent("Terminé : Lave-vaisselle"));
-    expect(calls.filter((call) => call.startsWith("POST"))).toEqual(["POST api/requests/1/done", "POST api/planning/run"]);
+    await waitFor(() => expect(calls.filter((call) => call.startsWith("POST"))).toEqual(["POST api/requests/1/done", "POST api/planning/run"]));
     expect(within(document.querySelector(".start-notice") as HTMLElement).queryByRole("button", { name: "Annuler" })).toBeNull();
+  });
+
+  it("« Fait » : la ligne passe à « terminé » sans attendre que la liste soit relue", async () => {
+    // 29/12/2026 : « Terminé : Sèche Linge » affiché, sa ligne encore « en marche » pendant le calcul.
+    let reads = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === "api/requests/devices") return Response.json(DEVICES);
+      if (url === "api/requests") {
+        reads += 1;
+        return reads === 1 ? Response.json([{ ...OPEN, cycle: "Lave-vaisselle" }]) : new Promise(() => undefined);
+      }
+      return url.endsWith("/done") ? Response.json({ ...OPEN, status: "done", still_w: null }) : new Promise(() => undefined);
+    });
+    render(
+      <I18nProvider>
+        <RequestsSection day="2026-10-18" today running={["Lave-vaisselle"]} started={["Lave-vaisselle"]} />
+      </I18nProvider>,
+    );
+    vi.spyOn(Date.prototype, "toISOString").mockReturnValue("2026-10-18T12:00:00.000Z");
+    expect(await screen.findByText("en marche")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Fait" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Fait" })).toBeNull());
+    expect(screen.getByText("Lave-vaisselle").closest("li")).toHaveTextContent("terminé");
+    expect(screen.queryByText("en marche")).toBeNull();
+    expect(reads).toBe(2); // la relecture est partie, sans réponse
   });
 
   it("« C'est lancé » avant la fin de l'appareil qu'il suit : la question d'abord, rien d'envoyé", async () => {

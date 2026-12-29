@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, getJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, minuteOfDay } from "../i18n/homeTime";
-import { RUN_EVENT } from "../plan/planView";
+import { rereading, RUN_EVENT } from "../plan/planView";
 import type { DayKind, DayView, WeekView } from "../plan/types";
 
 const cache = new Map<string, unknown>();
@@ -51,7 +51,7 @@ export function useApi<T>(url: string | null, every = 60_000): Read<T> {
     const timer = every > 0 ? window.setInterval(tick, every) : null;
     const onShown = () => missed && tick();
     document.addEventListener("visibilitychange", onShown);
-    const onRun = () => void read();
+    const onRun = (event: Event) => rereading(event, read());
     window.addEventListener(RUN_EVENT, onRun);
     return () => {
       controller.abort();

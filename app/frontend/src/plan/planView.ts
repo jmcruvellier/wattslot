@@ -63,6 +63,31 @@ export function forgetPlanViews(): void {
  * relisent tout de suite, sans attendre leur prochain passage (30 s ou 1 min). */
 export const RUN_EVENT = "wattslot:run";
 
+/** Au-delà, un nouveau calcul n'attend plus les écrans : une lecture peut ne jamais répondre. */
+export const REREAD_MS = 3_000;
+
+/** Demande cette relecture, et attend celles que les écrans signalent (`rereading`) : un calcul
+ * lancé avant elles occupait le serveur, et l'écran montrait l'ancien état jusqu'à sa fin. */
+export async function reread(): Promise<void> {
+  const reads: Promise<unknown>[] = [];
+  window.dispatchEvent(new CustomEvent(RUN_EVENT, { detail: reads }));
+  if (reads.length === 0) return;
+  let timer: number | undefined;
+  await Promise.race([
+    Promise.allSettled(reads),
+    new Promise((resolve) => {
+      timer = window.setTimeout(resolve, REREAD_MS);
+    }),
+  ]);
+  window.clearTimeout(timer);
+}
+
+/** Signale à `reread` la lecture partie pour cet événement. */
+export function rereading(event: Event, read: Promise<unknown>): void {
+  const reads: unknown = (event as CustomEvent).detail;
+  if (Array.isArray(reads)) reads.push(read);
+}
+
 /** Onglet ouvert et sa vue, relue quand un nouveau calcul arrive ou sur `reload`. */
 export function usePlanView() {
   const { language } = useI18n();

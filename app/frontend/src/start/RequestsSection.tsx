@@ -199,6 +199,16 @@ export default function RequestsSection({
     setVersion((count) => count + 1);
   };
 
+  // « Fait » enregistré : la ligne le dit aussitôt. Relue seulement, elle restait « en marche »
+  // tant que le nouveau calcul occupait le serveur (29/12/2026).
+  const finish = async (request: UserRequest) => {
+    if (!(await confirmEnd(request.id, targetOf(request)))) return;
+    const done = { status: "done" as const, closed_at: new Date().toISOString() };
+    setLoad((now) =>
+      now.status === "ready" ? { ...now, requests: now.requests.map((r) => (r.id === request.id && r.status === "open" ? { ...r, ...done } : r)) } : now,
+    );
+  };
+
   const name = (request: UserRequest) => names.get(request.device) ?? request.device;
   // Demandes placées dans le plan du jour, en cours ou closes : le nom de leur cycle, numéroté
   // dès que l'équipement en a plusieurs — deux « Sèche-linge » sans numéro ne disaient pas
@@ -324,7 +334,7 @@ export default function RequestsSection({
                     </button>
                   )}
                   {!future && (
-                    <button type="button" disabled={locked} onClick={() => void confirmEnd(request.id, targetOf(request))}>
+                    <button type="button" disabled={locked} onClick={() => void finish(request)}>
                       {t(starts.busy === endKey(request.id) ? "starts.sending" : "requests.mark_done")}
                     </button>
                   )}
