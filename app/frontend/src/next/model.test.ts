@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { power, setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, cycleState, dayLines, dayRows, elapsed, floors, floorShares, hourReading, houseSoc, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, segLabel, shareText, sum, trend } from "./model";
+import { costOf, coverageOf, cycleState, dayLines, dayRows, elapsed, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, segLabel, shareText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -25,6 +25,26 @@ const BATTERY = row({
   kind: "battery",
   actual: [bar(8, 14, 5, { action: "charge" }), bar(10, 11, 0.7, { action: "discharge" })],
   planned: [bar(13, 15, 2, { action: "charge" }), bar(19, 23, 4, { action: "discharge" })],
+});
+
+describe("jointures des blocs d'une ligne", () => {
+  const joined = (...spans: [number, number][]) => joints(spans.map(([start, end]) => ({ start, end })));
+
+  it("coins droits où deux blocs se touchent, arrondis aux extrémités", () => {
+    expect(joined([8, 10], [10, 11], [11, 14])).toEqual(["end", "both", "start"]);
+    expect(joined([8, 10], [10.02, 11])).toEqual(["end", "start"]); // une minute d'écart
+    expect(joined([12.75, 12.76], [12.76, 13])).toEqual(["end", "start"]); // bloc d'une minute
+  });
+
+  it("des blocs séparés, ou seuls, gardent leurs coins", () => {
+    expect(joined([8, 10])).toEqual([undefined]);
+    expect(joined([8, 10], [10.25, 11])).toEqual([undefined, undefined]);
+  });
+
+  it("un bloc posé sur un autre : droit là où il le recouvre, l'autre garde ses extrémités", () => {
+    expect(joined([8, 14], [10, 11])).toEqual([undefined, "both"]);
+    expect(joined([8, 14], [13, 15])).toEqual(["end", "start"]);
+  });
 });
 
 describe("lignes d'un jour", () => {

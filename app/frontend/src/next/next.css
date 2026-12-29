@@ -2472,6 +2472,17 @@ html[data-design="next"] .nx select.nx-period-select {
   border-radius: 0 4px 4px 0;
 }
 
+/* Blocs qui se touchent : coins droits à la jointure, arrondis aux seules extrémités. */
+:is(.nx-seg, .nx-card-day i, .nx-seg > i):is([data-join="start"], [data-join="both"], [data-join="start"] > i, [data-join="both"] > i) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+:is(.nx-seg, .nx-card-day i):is([data-join="end"], [data-join="both"]) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 .nx-seg:hover {
   box-shadow: 0 0 0 1.5px var(--tone);
 }

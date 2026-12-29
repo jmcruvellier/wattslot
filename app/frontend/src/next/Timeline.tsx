@@ -13,7 +13,7 @@ import { weatherAt, type DayReport, type DayWeather } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import Links from "./Links";
-import { dayLines, hourReading, labelSides, offPeak, segLabel, speedOf, type DayRow, type Seg } from "./model";
+import { dayLines, hourReading, joints, labelSides, offPeak, segLabel, speedOf, type DayRow, type Seg } from "./model";
 import { useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
 import { useSize, type Line } from "./plotMath";
@@ -224,6 +224,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };
   const sides = labelSides(row.segs, width, t, char, now, left);
+  const joined = joints(row.segs);
   // Un bloc trop court pour son énergie la donne au survol, au clavier et au toucher.
   const [read, setRead] = useState<number | null>(null);
   const behind = row.behind ?? [];
@@ -278,6 +279,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
               data-state={item.state}
               data-sign={item.sign}
               data-speed={speedOf(item)}
+              data-join={joined[index]}
               data-over={item.end > 24.01 ? "end" : item.carried ? "start" : undefined}
               style={{ left: pct(from), width: `${((to - from) / 24) * 100}%` }}
               aria-label={title}

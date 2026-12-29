@@ -221,6 +221,18 @@ function apart(segs: Seg[]): Seg[] {
   });
 }
 
+const JOIN = 0.05; // trois minutes : à l'échelle d'un jour, deux blocs se touchent
+
+/** Côtés où un bloc en touche un autre, ou le recouvre : ses coins y sont droits, seules les
+ * extrémités d'une suite de blocs sont arrondies. */
+export function joints(segs: Pick<Seg, "start" | "end">[]): ("start" | "end" | "both" | undefined)[] {
+  return segs.map((item) => {
+    const before = segs.some((other) => other.start < item.start && other.end >= item.start - JOIN);
+    const after = segs.some((other) => other.end > item.end && other.start <= item.end + JOIN);
+    return before && after ? "both" : before ? "start" : after ? "end" : undefined;
+  });
+}
+
 /** Place de l'énergie de chaque bloc : dedans, à droite, à gauche, ou nulle part si elle
  * recouvrait un autre bloc ou une autre étiquette. ``char`` : largeur moyenne d'un caractère ;
  * ``now`` : trait de l'heure courante, et ``links`` : fins d'où part une liaison, évités si
