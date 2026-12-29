@@ -2644,6 +2644,15 @@ html[data-design="next"] .nx select.nx-period-select {
   transform: translate(0, -50%);
 }
 
+/* Puissance du moment, au bout de la courbe d'un cycle en cours : lisible par-dessus la plage. */
+.nx-live-label {
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: var(--sm);
+  font-weight: 600;
+}
+
 .nx-plot[data-pick] {
   cursor: pointer;
 }

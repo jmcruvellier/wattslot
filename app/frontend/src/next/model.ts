@@ -657,17 +657,24 @@ export function currentCycle(latest: LatestCycle | null | undefined): CycleRecor
   };
 }
 
-export function cycleShape(cycle: CycleRecord, usual: Usual | null): { points: LinePoint[]; band: { x: number; low: number; high: number }[] | undefined } {
+export function cycleShape(cycle: CycleRecord, usual: Usual | null, live: number | null = null): { points: LinePoint[]; band: { x: number; low: number; high: number }[] | undefined } {
   const end = cycle.minutes / 60;
   const [before, after] = [cycle.before_w ?? null, cycle.after_w ?? null];
   const rest = before ?? after ?? 0;
+  const running = cycle.current === "running";
   const points: LinePoint[] = [
     ...(before === null ? [] : [{ x: -0.25, y: before, measured: true }]),
     { x: 0, y: rest, measured: before !== null },
-    // Dernier quart d'heure entamé : sa moyenne est au milieu de sa partie en marche.
-    ...cycle.watts.map((watts, i) => ({ x: Math.min((i + 0.5) / 4, (i / 4 + end) / 2), y: watts, measured: true })),
-    // En marche : la courbe s'arrête à la dernière mesure, sans retomber ni se prolonger.
-    cycle.current === "running" ? { x: end, y: cycle.watts.at(-1) ?? rest, measured: true } : { x: end, y: after ?? rest, measured: after !== null },
+    // Dernier quart d'heure entamé : sa moyenne est au milieu de sa partie en marche. En marche, elle
+    // change encore : pointillé depuis la fin du quart d'heure d'avant.
+    ...cycle.watts.map((watts, i): LinePoint => {
+      const x = Math.min((i + 0.5) / 4, (i / 4 + end) / 2);
+      const open = running && i === cycle.watts.length - 1;
+      return { x, y: watts, measured: !open, span: running ? [i / 4, open ? end : (i + 1) / 4] : undefined };
+    }),
+    // En marche : la courbe finit sur la puissance du moment (``live``), celle que dit l'en-tête ;
+    // sans elle, sur la dernière moyenne. Elle ne retombe pas et ne se prolonge pas.
+    running ? { x: end, y: live ?? cycle.watts.at(-1) ?? rest, measured: false } : { x: end, y: after ?? rest, measured: after !== null },
     ...(after === null ? [] : [{ x: end + 0.25, y: after, measured: true }]),
   ];
   const last = usual?.high_w.length ?? 0;
