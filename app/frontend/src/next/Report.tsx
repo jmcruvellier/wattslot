@@ -962,7 +962,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
   const list = useDayRequests(day, shown);
   // Téléphone : six onglets n'y tiennent pas, les demandes s'ouvrent par leur lien.
   const asks = list.kept && !phone;
-  const { within, focus } = useRequestsTab(day, (id) => asks && list.rows.some((row) => row.id === id), () => setTab("requests"));
+  const { within, focus, forget } = useRequestsTab(day, (id) => asks && list.rows.some((row) => row.id === id), () => setTab("requests"));
   const tab = wanted === "requests" && !asks ? "consumption" : wanted;
   const { basis, choose, counted } = useBasis(day, report.data);
   const footnote = useDayFootnote(counted, minute / 60);
@@ -999,7 +999,10 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
           <Tabs
             label={t("next.the_detail")}
             value={tab}
-            onChange={setTab}
+            onChange={(next) => {
+              forget();
+              setTab(next);
+            }}
             tabs={[
               { key: "consumption", label: t("next.consumption") },
               { key: "curve", label: t("next.tab.curve") },

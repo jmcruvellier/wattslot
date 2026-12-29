@@ -142,7 +142,7 @@ export function DayRequests({ day, plan, list, focus = null }: { day: string; pl
           {shown && (
             <ul className="nx-asks-ended">
               {ended.map((row) => (
-                <Ended key={row.id} row={row} day={day} focused={row.id === focus?.id} />
+                <Ended key={row.id === focus?.id ? `${row.id} ${focus.at}` : row.id} row={row} day={day} focused={row.id === focus?.id} />
               ))}
             </ul>
           )}

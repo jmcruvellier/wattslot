@@ -74,8 +74,8 @@ const isPhone = () => window.matchMedia?.("(max-width: 899px)").matches ?? false
 
 /** Là où le volet de droite a déjà un onglet « Demandes » pour ce jour, le panneau s'y lit au lieu
  * de le remplacer : pas de niveau de plus. ``has`` : la demande visée est dans sa liste ; ``show``
- * choisit l'onglet. */
-export function useRequestsTab(day: string, has: (id: string) => boolean, show: () => void): { within: boolean; focus: RequestsFocus | null } {
+ * choisit l'onglet ; ``forget``, quand on en choisit un autre : y revenir ne la vise plus. */
+export function useRequestsTab(day: string, has: (id: string) => boolean, show: () => void): { within: boolean; focus: RequestsFocus | null; forget: () => void } {
   const { panel, open } = usePanel();
   const [focus, setFocus] = useState<(RequestsFocus & { day: string }) | null>(null);
   const asked = panel?.kind === "requests" && panel.day === day && !isPhone() && (!panel.focus || has(panel.focus)) ? panel : null;
@@ -88,5 +88,5 @@ export function useRequestsTab(day: string, has: (id: string) => boolean, show: 
   useLayoutEffect(() => {
     if (asked) open(null);
   }, [asked, open]);
-  return { within: asked !== null, focus: focus?.day === day ? focus : null };
+  return { within: asked !== null, focus: focus?.day === day ? focus : null, forget: () => setFocus(null) };
 }

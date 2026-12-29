@@ -334,6 +334,10 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     expect(screen.queryByRole("button", { name: "Retour" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Coût" }));
     expect(screen.getByRole("tab", { name: "Coût" })).toHaveAttribute("aria-selected", "true");
+    // Revenir à l'onglet ne la met plus en évidence ; toucher de nouveau son bloc, si.
+    fireEvent.click(screen.getByRole("tab", { name: "Demandes 2" }));
+    expect(document.querySelector(".nx-asks > li[data-focus]")).toBeNull();
+    await openSecond();
   });
 
   it("un cycle demandé en marche passe devant, et compte encore ; « C'est terminé » vise sa demande", async () => {

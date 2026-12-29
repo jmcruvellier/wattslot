@@ -299,7 +299,7 @@ export function DayScreen({ date }: { date: string | null }) {
   // Gardé ici : un détail ouvert à droite prend la place du bilan, « Retour » rend le même onglet.
   const [tab, setTab] = useState<SummaryTab>("cost");
   const asked = useDayRequests(day, shown);
-  const { within, focus } = useRequestsTab(day, (id) => asked.kept && asked.rows.some((row) => row.id === id), () => setTab("requests"));
+  const { within, focus, forget } = useRequestsTab(day, (id) => asked.kept && asked.rows.some((row) => row.id === id), () => setTab("requests"));
   const empty = report.data !== undefined && report.data.hours.every((h) => h.consumption_kwh === null && h.production_kwh === null) && rows.length === 0;
   return (
     <Split
@@ -327,7 +327,18 @@ export function DayScreen({ date }: { date: string | null }) {
           )}
         </div>
       }
-      right={<DaySummary day={day} heading={t("next.day_summary")} chosen={tab} focus={focus} onChoose={setTab} />}
+      right={
+        <DaySummary
+          day={day}
+          heading={t("next.day_summary")}
+          chosen={tab}
+          focus={focus}
+          onChoose={(next) => {
+            forget();
+            setTab(next);
+          }}
+        />
+      }
     />
   );
 }
