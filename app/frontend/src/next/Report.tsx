@@ -11,7 +11,7 @@ import { shownAmount } from "../i18n/money";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
 import { clock, percent, wholeHour } from "../plan/format";
-import { QualityBadge } from "../plan/QualityBadge";
+import { LevelPill, QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
 import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
@@ -628,15 +628,15 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
   const points = (value: number) => t("next.point_other", { count: percent(value) });
   const gap = (item: Accuracy["items"][number]) =>
     item.key === "battery" ? points(item.gap) : item.percent === null ? energyText(Math.abs(item.gap), 2) : `${item.gap < 0 ? "−" : "+"}${percent(Math.abs(item.percent))} %`;
+  const badge = t(`next.precision_level.${accuracy.level}`);
   const said = [
     t(today ? "next.precision_so_far" : "next.precision_day", { hours: accuracy.hours, time: wholeHour(accuracy.until ?? 24, language) }),
     worst && accuracy.level !== "good" && t(`next.precision_worst.${worst.key}`, { gap: gap(worst) }),
     accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percent(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) }),
     missing.length > 0 && t("next.precision_missing", { items: missing.map((key) => t(key === "battery" ? "next.battery" : `next.line.${key}`)).join(", ") }),
   ];
-  const detail = (
+  const how = (
     <span className="nx-precision">
-      <span>{said.filter(Boolean).join(" ")}</span>
       {accuracy.items.map((item) => (
         <span key={item.key}>
           {t(`next.precision_item.${item.key}`)} <b>{gap(item)}</b>
@@ -657,13 +657,15 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
     <div>
       <dt>
         {t("next.precision")}
-        {ok && <>{"\u00a0"}<Help text={detail} about={t("next.precision")} /></>}
+        {ok && <>{"\u00a0"}<Help text={how} about={t("next.precision")} /></>}
       </dt>
       <dd>
         {ok ? (
-          <b className="nx-level-badge" data-level={accuracy.level}>
-            {t(`next.precision_level.${accuracy.level}`)}
-          </b>
+          <LevelPill level={accuracy.level!} badge={badge} title={t("next.precision")} name={`${t("next.precision")} : ${badge}`}>
+            {said.filter(Boolean).map((line) => (
+              <p key={String(line)}>{line}</p>
+            ))}
+          </LevelPill>
         ) : (
           <small>{t(`next.precision_none.${accuracy.status === "ok" ? "incomplete" : accuracy.status}`)}</small>
         )}
