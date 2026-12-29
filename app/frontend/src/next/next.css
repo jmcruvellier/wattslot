@@ -7583,6 +7583,33 @@ html:has(.nx-ask[data-large]) {
   }
 }
 
+/* « Normal ? » sur téléphone : « Retour » prend 44 px en haut, la courbe se tasse d'autant avant
+ * que l'écran ne défile. */
+@media (max-width: 899px) {
+  .nx-main:has(.nx-check),
+  .nx-split:has(> .nx-right .nx-check),
+  .nx-split > .nx-right:has(.nx-check),
+  .nx-file:has(> .nx-tab-body > .nx-check),
+  .nx-file > .nx-tab-body:has(> .nx-check),
+  .nx-tab-body > .nx-check {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .nx-split:has(> .nx-right .nx-check),
+  .nx-split > .nx-right:has(.nx-check),
+  .nx-file > .nx-tab-body:has(> .nx-check),
+  .nx-tab-body > .nx-check {
+    flex: 1 0 auto;
+  }
+
+  .nx .nx-check > .nx-plot {
+    flex: 1 0 160px;
+    height: auto;
+    max-height: var(--plot);
+  }
+}
+
 /* Journée et Semaine : les lignes prennent moins de la place libre, et le graphique garde la sienne,
  * même avec beaucoup d'appareils. */
 :is(.nx-day, .nx-week-detail) {
