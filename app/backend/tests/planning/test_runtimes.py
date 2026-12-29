@@ -17,7 +17,7 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import HomeAssistantClient
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
 from wattslot.languages import LANGUAGES
-from wattslot.planning.actual import runtime_segments, speed_thresholds
+from wattslot.planning.actual import runtime_segments, runtimes_measured, speed_thresholds
 from wattslot.planning.assemble import configured, measured_speeds, southern
 from wattslot.planning.engine import Result, plan_day
 from wattslot.planning.explain import render
@@ -205,6 +205,52 @@ def test_real_modes_from_the_power_of_each_speed() -> None:
     found = runtime_segments(power, None, PARIS, thresholds)
 
     assert [s["mode"] for s in found] == ["low", "mid", "high"]
+
+
+def _pump(minutes: list[tuple[int, float]], until: int) -> list[tuple[str, bool]]:
+    """(vitesse, en marche) des morceaux d'une pompe à trois vitesses, relue ``until`` minutes
+    après 12 h ; ``minutes`` : ses relevés (minute, W)."""
+    noon = datetime(2026, 12, 29, 12, tzinfo=PARIS)
+    speeds = [
+        Speed(name="Silence", kw=0.13),
+        Speed(name="Éco", kw=0.415),
+        Speed(name="Boost", kw=0.8),
+    ]
+    settings = Configuration(
+        devices=[
+            DeviceSettings(
+                key="dehumidifier",
+                behavior=Behavior.RUNTIME,
+                runtime=RuntimeSettings(speeds=speeds),
+            )
+        ]
+    )
+    points = [(noon + timedelta(minutes=m), w) for m, w in minutes]
+    found = runtimes_measured(
+        HomeModel(devices=[DEHUMIDIFIER]),
+        settings,
+        lambda _: points,
+        noon.replace(hour=0),
+        noon + timedelta(minutes=until),
+        PARIS,
+    )
+    return [(s["mode"], bool(s.get("en_cours"))) for s in found.get("Déshumidificateur", [])]
+
+
+def test_a_pump_is_running_whatever_its_speed() -> None:
+    """29/12/2026 : lancée à la main en silence, puis en éco, puis en silence, elle était dite
+    terminée."""
+    started = [(45, 820.0), (46, 130.0)]
+    assert _pump(started, 47) == [("Boost", False), ("Silence", True)]
+    eco = [*started, (60, 420.0)]
+    assert _pump(eco, 65) == [("Boost", False), ("Silence", False), ("Éco", True)]
+    silent = [*eco, (72, 131.0)]
+    assert _pump(silent, 80)[-2:] == [("Éco", False), ("Silence", True)]
+    # Un arrêt de cinq minutes au plus peut être un changement de vitesse, comme pour un cycle.
+    stopped = [*silent, (90, 0.0)]
+    assert _pump(stopped, 95)[-1] == ("Silence", True)
+    assert _pump(stopped, 96)[-1] == ("Silence", False)
+    assert _pump([], 96) == []
 
 
 def test_a_home_with_a_dehumidifier_plans_it(tmp_path: Path) -> None:
