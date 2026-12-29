@@ -21,6 +21,7 @@ from wattslot.home_assistant import HomeSnapshot
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor, sensor_iri
 from wattslot.ingestion import Ingestor
 from wattslot.instant import (
+    DIRECTION_TRIES,
     DIRECTIONS_KEY,
     Directions,
     Instant,
@@ -488,19 +489,71 @@ def test_the_direction_is_kept_once_the_battery_rests_or_turns() -> None:
         _powered(-284),  # compteurs immobiles
         _powered(-284, out=40),  # la puissance n'explique pas l'énergie comptée
         _powered(-284, out=280, charged=280),  # les deux compteurs avancent
-        _powered(-12, out=12),  # trop peu
     ],
 )
-def test_without_proof_the_declared_direction_is_kept(recent: Recent) -> None:
-    assert (_battery_w(recent, Directions()) or 0) > 0
+def test_without_proof_the_battery_is_read_from_its_counters(recent: Recent) -> None:
+    """Le sens du capteur n'est pas vérifié : ce qu'il annonce n'est pas montré."""
+    rates = Directions().corrected(recent, HOME, BATTERY_RATE)
+    assert "battery" not in rates
+    assert read(recent, rates).battery_w == read(recent).battery_w
+
+
+def test_a_resting_battery_keeps_its_sensor() -> None:
+    recent = _powered(-12, out=12)
+    assert Directions().corrected(recent, HOME, BATTERY_RATE) == BATTERY_RATE
+
+
+def test_a_first_charge_is_never_shown_as_a_discharge() -> None:
+    """29/12/2026 : batterie au repos depuis l'installation, puis chargée à 1 kW par un capteur
+    positif en charge. L'écran la disait en décharge jusqu'à la troisième avance du compteur."""
+    recent = Recent()
+    for name in ("charged", "discharged"):
+        recent.note(f"sensor.{name}", 5, ago(1200))
+    recent.note("sensor.bought", 100, ago(1200))
+    recent.note("sensor.sold", 100, ago(1200))
+    recent.note("sensor.battery_power", 0, ago(1200))
+    directions = Directions()
+
+    def shown() -> int | None:
+        return read(recent, directions.corrected(recent, HOME, BATTERY_RATE)).battery_w
+
+    assert shown() == 0  # au repos, le sens ne compte pas
+    recent.note("sensor.battery_power", 996, ago(290))
+    seen = [shown()]
+    for step, seconds in enumerate(range(218, 0, -72), start=1):
+        recent.note("sensor.charged", 5 + 0.02 * step, ago(seconds))
+        seen.append(shown())
+
+    assert all(watts is None or watts >= 0 for watts in seen)
+    assert seen[-1] == 996  # sens reconnu : la valeur du capteur
+
+
+def test_counters_that_never_prove_a_direction_do_not_hide_the_sensor(tmp_path: Path) -> None:
+    """Compteurs au kWh près : après quelques avances sans verdict, le sens déclaré est gardé."""
+    database = open_database(tmp_path)
+    recent = Recent()
+    for name, value in (("battery_power", 200), ("discharged", 5), ("charged", 5)):
+        recent.note(f"sensor.{name}", value, ago(6000))
+    directions = Directions(database)
+    for step in range(1, DIRECTION_TRIES + 1):
+        assert "battery" not in directions.corrected(recent, HOME, BATTERY_RATE)
+        recent.note("sensor.discharged", 5 + step, ago(6000 - 1000 * step))
+
+    assert directions.corrected(recent, HOME, BATTERY_RATE) == BATTERY_RATE
+    assert Directions(database).corrected(recent, HOME, BATTERY_RATE) == BATTERY_RATE
+
+
+def test_the_grid_keeps_its_declared_direction_without_proof() -> None:
+    recent = house()
+    recent.note("sensor.grid_power", 700, ago(20))
+    assert Directions().corrected(recent, HOME, GRID_RATE) == GRID_RATE
 
 
 def test_a_power_that_changes_sign_proves_nothing() -> None:
     recent = house(out=280)
     for seconds in range(1200, 0, -20):
         recent.note("sensor.battery_power", -900 if seconds % 60 else 500, ago(seconds))
-    directions = Directions()
-    assert directions.corrected(recent, HOME, BATTERY_RATE) == BATTERY_RATE
+    assert "battery" not in Directions().corrected(recent, HOME, BATTERY_RATE)
 
 
 def test_a_step_is_counted_once_and_one_is_not_enough() -> None:
@@ -511,7 +564,7 @@ def test_a_step_is_counted_once_and_one_is_not_enough() -> None:
     recent.note("sensor.discharged", 5.02, ago(346))
     directions = Directions()
     for _ in range(5):
-        assert directions.corrected(recent, HOME, BATTERY_RATE) == BATTERY_RATE
+        assert "battery" not in directions.corrected(recent, HOME, BATTERY_RATE)
     recent.note("sensor.discharged", 5.04, ago(92))
     assert directions.corrected(recent, HOME, BATTERY_RATE)["battery"][0].sign == 1
 
@@ -520,7 +573,7 @@ def test_the_direction_survives_a_restart_and_can_still_change(tmp_path: Path) -
     database = open_database(tmp_path)
     resting = Recent()
     resting.note("sensor.battery_power", -284, ago(5))
-    assert _battery_w(resting, Directions(database)) == 284  # le sens déclaré, sans preuve
+    assert _battery_w(resting, Directions(database)) is None  # sans preuve, rien n'est dit
     _battery_w(_powered(-284, out=280), Directions(database))
 
     restarted = Directions(database)

@@ -55,8 +55,14 @@ ZERO_W = 1.0
 # Sens d'un capteur de puissance : avances de compteur concordantes pour en changer, et au plus
 # retenues (un sens établi résiste à quelques avances contraires).
 DIRECTION_PROOFS, DIRECTION_MEMORY = 2, 4
-# Capteurs reconnus de sens inverse (liste JSON dans ``app_settings``).
+# Avances de compteur sans verdict, étalées sur cette durée au moins, au bout desquelles on cesse
+# d'attendre : ces compteurs ne permettent pas de vérifier le sens (pas de 1 kWh, relevés trop en
+# retard).
+DIRECTION_TRIES, DIRECTION_WAIT = 5, timedelta(hours=1)
+# Capteurs reconnus de sens inverse, et capteurs dont le sens déclaré est gardé (listes JSON dans
+# ``app_settings``).
 DIRECTIONS_KEY = "inverted_power_sensors"
+CHECKED_KEY = "checked_power_sensors"
 ABSURD_W = 43_000.0  # au-delà d'un raccordement domestique : compteur remplacé ou faux saut
 
 IN, OUT = 1, -1
@@ -327,8 +333,13 @@ class Directions:
     l'inverse, et l'écran annonçait alors une charge pendant la décharge (constaté le 28/12/2026).
     Une avance de compteur ne prouve un sens que si la puissance n'a pas changé de signe pendant
     toute sa durée, qu'elle explique l'énergie comptée, et que l'autre compteur n'a pas bougé.
-    Sans preuve, le sens déclaré est gardé. Les valeurs ne sont jamais corrigées, et rien n'est
-    déduit de l'équilibre de la maison.
+    Les valeurs ne sont jamais corrigées, et rien n'est déduit de l'équilibre de la maison.
+
+    Tant que rien n'est prouvé, le capteur d'une batterie qui a des compteurs n'est pas utilisé dès
+    qu'il annonce une puissance : ses compteurs donnent la moyenne, dans le bon sens. Une batterie
+    neuve pour WattSlot « fournissait » sinon 1 kW pendant les premières minutes de sa charge, et
+    la consommation de la maison était fausse d'autant (constaté le 29/12/2026). Le réseau garde le
+    sens déclaré : ses compteurs, souvent en retard, ne le prouveraient pas toujours.
 
     Le sens reconnu est retenu dans la base, sans quoi l'erreur reviendrait à chaque démarrage le
     temps de nouvelles preuves. Celles-ci peuvent le contredire, comme en marche."""
@@ -336,15 +347,20 @@ class Directions:
     def __init__(self, database: sqlite3.Connection | None = None) -> None:
         self._database = database
         self._seen: dict[str, datetime] = {}  # dernière avance déjà comptée
-        self._inverted = self._load()
-        self._scores = dict.fromkeys(self._inverted, -DIRECTION_PROOFS)
+        self._tries: dict[str, tuple[int, datetime]] = {}  # avances sans verdict, première
+        self._inverted = self._load(DIRECTIONS_KEY)
+        self._checked = self._load(CHECKED_KEY) - self._inverted
+        self._scores = {
+            **dict.fromkeys(self._checked, DIRECTION_PROOFS),
+            **dict.fromkeys(self._inverted, -DIRECTION_PROOFS),
+        }
 
-    def _load(self) -> set[str]:
+    def _load(self, key: str) -> set[str]:
         if self._database is None:
             return set()
         try:
             row = self._database.execute(
-                "SELECT value FROM app_settings WHERE key = ?", (DIRECTIONS_KEY,)
+                "SELECT value FROM app_settings WHERE key = ?", (key,)
             ).fetchone()
             return set(json.loads(row[0])) if row else set()
         except (sqlite3.Error, ValueError):
@@ -356,10 +372,13 @@ class Directions:
             return
         try:
             with self._database:
-                self._database.execute(
+                self._database.executemany(
                     "INSERT INTO app_settings VALUES (?, ?) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                    (DIRECTIONS_KEY, json.dumps(sorted(self._inverted))),
+                    [
+                        (DIRECTIONS_KEY, json.dumps(sorted(self._inverted))),
+                        (CHECKED_KEY, json.dumps(sorted(self._checked))),
+                    ],
                 )
         except sqlite3.Error:
             logger.exception("Sens des capteurs de puissance impossible à retenir")
@@ -367,17 +386,30 @@ class Directions:
     def corrected(
         self, recent: Recent, home: HomeModel, rates: Mapping[str, tuple[Rate, ...]]
     ) -> dict[str, tuple[Rate, ...]]:
-        """``rates``, dans le sens que montrent les compteurs."""
-        for key, (_, flow) in flows_of(home, {}).items():
+        """``rates``, dans le sens que montrent les compteurs ; sans le capteur d'une batterie dont
+        le sens n'est pas encore vérifié."""
+        waiting = set()
+        for key, (device, flow) in flows_of(home, {}).items():
             declared = rates.get(key, ())
             if len(declared) == 1:  # plusieurs capteurs : on ne sait pas lequel a tort
                 self._learn(recent, declared[0], flow.counters)
+                if (
+                    device.kind is DeviceKind.BATTERY
+                    and flow.counters
+                    and declared[0].entity_id not in self._inverted | self._checked
+                    and any(  # au repos, le sens ne compte pas
+                        abs(value) * declared[0].factor >= STILL_W
+                        for _, value in recent.points(declared[0].entity_id)
+                    )
+                ):
+                    waiting.add(key)
         return {
             key: tuple(
                 replace(rate, sign=-rate.sign) if rate.entity_id in self._inverted else rate
                 for rate in own
             )
             for key, own in rates.items()
+            if key not in waiting
         }
 
     def _learn(self, recent: Recent, rate: Rate, counters: Sequence[tuple[str, int]]) -> None:
@@ -389,25 +421,39 @@ class Directions:
             if value > before
         )
         seen = self._seen.get(entity_id)
+        powers = recent.points(entity_id)
         for moment, energy, sign, earlier in steps:
             if seen is not None and moment <= seen:
                 continue
             self._seen[entity_id] = moment
-            if any(s != sign and e < moment and m > earlier for m, _, s, e in steps):
-                continue  # l'autre compteur a bougé aussi
-            agrees = _agrees(recent, rate, earlier, moment, energy * sign)
+            if not powers or powers[0][0] > earlier:
+                continue  # avance d'avant le premier relevé de puissance : elle n'apprend rien
+            # L'autre compteur a bougé aussi : rien de prouvé.
+            both = any(s != sign and e < moment and m > earlier for m, _, s, e in steps)
+            agrees = None if both else _agrees(recent, rate, earlier, moment, energy * sign)
             if agrees is None:
+                tries, first = self._tries.get(entity_id, (0, moment))
+                self._tries[entity_id] = tries + 1, first
+                if tries + 1 >= DIRECTION_TRIES and moment - first >= DIRECTION_WAIT:
+                    self._keep(entity_id)
                 continue
             score = self._scores.get(entity_id, 0) + (1 if agrees else -1)
             score = max(-DIRECTION_MEMORY, min(DIRECTION_MEMORY, score))
             self._scores[entity_id] = score
             if score <= -DIRECTION_PROOFS and entity_id not in self._inverted:
                 self._inverted.add(entity_id)
+                self._checked.discard(entity_id)
                 self._save()
                 logger.info("Puissance de sens inverse de ses compteurs : %s", entity_id)
-            elif score >= DIRECTION_PROOFS and entity_id in self._inverted:
+            elif score >= DIRECTION_PROOFS:
                 self._inverted.discard(entity_id)
-                self._save()
+                self._keep(entity_id)
+
+    def _keep(self, entity_id: str) -> None:
+        """Le sens déclaré est gardé, et retenu."""
+        if entity_id not in self._checked | self._inverted:
+            self._checked.add(entity_id)
+            self._save()
 
 
 def _agrees(

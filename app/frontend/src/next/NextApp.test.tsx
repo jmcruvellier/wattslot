@@ -426,6 +426,17 @@ describe("nouveau design", () => {
     expect(document.querySelector(".nx-up-frame")).toBeNull();
   });
 
+  it("charge complète confirmée : son état et sa plage, rien de plus dans le bloc", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY.day}T01:00:00Z`) }); // 3 h
+    const option = { kind: "grid", day: TODAY.day, from_hour: 2, to_hour: 6, cost_eur: 0.08, max_percent: 100, end_percent: 29 };
+    const full_charge = { due: TODAY.day, status: "variant", day: null, late: false, options: [option] };
+    serve([WASHER, BATTERY], { "api/views/today": { ...TODAY, full_charge, full_charge_programmed: option, full_charge_by_hand: true } });
+    await open();
+    const title = await screen.findByRole("heading", { name: "Charge complète" });
+    const text = title.closest(".nx-launch-text");
+    expect(text).toHaveTextContent(/^Charge complèteEn coursCharge réseau de 2h à 6h$/);
+  });
+
   it("frise : le sèche-linge est relié au lave-linge qu'il suit", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY.day}T10:00:00Z`) });
     const row = (device: string, type: string, start: number, end: number, follows: string | null) => ({
