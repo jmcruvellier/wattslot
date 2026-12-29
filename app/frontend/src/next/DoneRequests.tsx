@@ -53,7 +53,8 @@ export function DoneCard({ row, ran, day, file, focused, box }: { row: DayReques
   const note = useNote(row, cycle);
   const hour = (at: number) => clock((at * 60) % 1440, language);
   const closed = row.reading.request?.closed_at;
-  const span = cycle ? { start: timeOf(cycle.start, language), end: timeOf(cycle.end, language) } : bar && { start: hour(bar.start_hour), end: hour(bar.end_hour) };
+  // Les heures de la frise d'abord : elle arrondit à la minute, 11 h 00 min 43 s y est « 11h01 ».
+  const span = bar ? { start: hour(bar.start_hour), end: hour(bar.end_hour) } : cycle && { start: timeOf(cycle.start, language), end: timeOf(cycle.end, language) };
   const values = cycle
     ? [{ label: t("next.duration"), value: length(cycle) }, ...facts({ energy: cycle.energy_kwh, solar: cycle.solar_percent, paid: cycle.cost_eur })]
     : bar

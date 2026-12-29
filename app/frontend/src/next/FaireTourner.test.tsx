@@ -398,6 +398,16 @@ describe("demandes terminées", () => {
     expect(window.location.hash).toBe(`#/home/device/washer/cycles/${DAY}/570`);
   });
 
+  it("les heures sont celles de la frise, à la minute près", async () => {
+    const view = once();
+    const actual = [{ start_hour: 8.0119, end_hour: 9.5926, energy_kwh: 0.9, action: null, mode: null }];
+    const rows = view.timeline.rows.map((row) => (row.device === "Lave-linge" ? { ...row, actual } : row));
+    server({ ...view, timeline: { ...view.timeline, rows } }, [done(1)], [washed("08:00", "09:35", { start: `${DAY}T08:00:43+02:00`, end: `${DAY}T09:35:33+02:00` })]);
+    show();
+    await openTab();
+    await waitFor(() => expect(card("Lave-linge")).toHaveTextContent("Terminé, de 8h01 à 9h36"));
+  });
+
   it("créneau annoncé inconnu : rien n'est dit du départ ; coût inconnu : absent, pas zéro", async () => {
     server(once({ announced: false }), [done(1)], [washed("08:00", "09:30", { cost_eur: null, solar_percent: null })]);
     show();
