@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from wattslot.planning.appliances import Observation
 
 STEP = 300.0  # secondes
+NOISE = 10  # W : à l'arrêt, un capteur peut donner quelques watts négatifs
 LEAST = 60.0  # un pas à peine entamé n'a pas encore de moyenne sûre
 
 
@@ -71,10 +72,13 @@ def power_points(
         hour = round(middle.hour + middle.minute / 60 + middle.second / 3600, 4)
         if found and hour <= found[-1].hour:
             continue  # heure d'horloge répétée, au passage à l'heure d'hiver
+        watts = round(energy / known)
+        if -NOISE < watts < 0:
+            watts = 0  # sinon l'axe de la fiche descend sous zéro pour rien (29/12/2026)
         found.append(
             PowerPoint(
                 hour=hour,
-                watts=round(energy / known),
+                watts=watts,
                 mode=mode if rank is not None else None,
                 speed=rank,
             )

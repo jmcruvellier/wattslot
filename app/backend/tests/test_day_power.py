@@ -52,6 +52,12 @@ def test_nothing_is_invented_before_the_first_reading() -> None:
     assert power_points([], [], [], MIDNIGHT, minute(70)) == []
 
 
+def test_the_noise_of_a_sensor_at_rest_is_zero() -> None:
+    power = [(minute(0), -3.0), (minute(5), 130.0), (minute(10), -40.0)]
+    found = power_points(power, [], [], MIDNIGHT, minute(15))
+    assert [p.watts for p in found] == [0, 130, -40]  # au-delà du bruit, la mesure reste visible
+
+
 def test_hours_are_those_of_the_clock_when_the_time_changes() -> None:
     for day, last in ((date(2026, 3, 29), 4.0), (date(2026, 10, 25), 4.0)):
         midnight = datetime(day.year, day.month, day.day, tzinfo=PARIS)
