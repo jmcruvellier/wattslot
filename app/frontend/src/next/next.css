@@ -3467,6 +3467,53 @@ html[data-design="next"] .nx select.nx-period-select {
   font-size: var(--sm);
 }
 
+/* La fenêtre est hors de .nx : ses espacements ne viennent pas des variables du design. */
+.nx-gaps section {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.nx-gaps h4 {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  margin: 0;
+  font-size: inherit;
+  font-weight: 650;
+}
+
+.nx-gaps h4 b {
+  margin-inline-start: auto;
+}
+
+.nx-gaps p {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.nx-gaps ul {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nx-gap-line {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-gap-said {
+  display: block;
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+
 .nx-trend[data-tone="good"] {
   color: var(--ok);
 }

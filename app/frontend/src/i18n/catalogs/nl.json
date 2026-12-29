@@ -2927,7 +2927,43 @@
     "precision": "Waargenomen nauwkeurigheid",
     "precision_day": "Eerste prognose tegenover {hours} u gemeten.",
     "precision_so_far": "Om {time}, over de {hours} u al gemeten.",
-    "precision_how": "De slechtste grootheid bepaalt het resultaat. Energie: goed tot 10% verschil, matig tot 20%. Batterij: gemiddeld verschil van het niveau, goed tot 5 punten, matig tot 12. Inkoop, teruglevering, laden en ontladen volgen hieruit en tellen niet dubbel.",
+    "precision_how": "De slechtste grootheid bepaalt het resultaat. Energie: verschil ten opzichte van de prognose, goed tot 10%, matig tot 20%; bij weinig energie ten opzichte van een kwart van het verbruik en in kWh vermeld. Batterij: gemiddeld verschil van het niveau, goed tot 5 punten, matig tot 12. Bij gelijk niveau is het grootste verschil dat wat zijn grens het meest overschrijdt. Inkoop, teruglevering, laden en ontladen volgen hieruit en tellen niet dubbel.",
+    "gaps": {
+      "made": "Eerste prognose berekend om {time}.",
+      "energy": "Verwacht: {forecast} · Gemeten: {measured} · Verschil: {gap}",
+      "level": "Niveau om {time}: {forecast} verwacht, {measured} gemeten, verschil van {gap}.",
+      "mean": "Gemiddeld verschil over de dag: {gap}.",
+      "flows": "Laden min ontladen, tegenover de prognose:",
+      "others": "Overige uren",
+      "offset": "In totaal goed voorspeld: tegengestelde verschillen heffen elkaar in de loop van de dag op.",
+      "no_devices": "De eerste prognose van deze dag bewaart niet de geplande uren van elk apparaat: hoeveel van het verschil ze verklaren is niet bekend.",
+      "more": "Meer dan verwacht.",
+      "less": "Minder dan verwacht.",
+      "battery_more": "Meer geladen, of minder ontladen, dan verwacht.",
+      "battery_less": "Meer ontladen, of minder geladen, dan verwacht.",
+      "reason": {
+        "unplanned": "{device}: {kwh}, niet in de eerste prognose.",
+        "moved": "{device}: {kwh}, gepland van {start} tot {end}.",
+        "changed": "{device}: {kwh}, in plaats van {planned} gepland.",
+        "absent": "{device}: niet gedraaid, {planned} gepland op deze uren.",
+        "elsewhere": "{device}: {planned} gepland op deze uren, draaide op een ander moment.",
+        "running": "{device} aan: {kwh}.",
+        "unattributed": "{kwh} niet toegewezen aan de gevolgde apparaten, van {total} verbruikt.",
+        "grid_charge": "{kwh} geladen van het net, in plaats van {planned} gepland.",
+        "grid_charge_new": "{kwh} geladen van het net, niet in de eerste prognose.",
+        "flows": "Tegenover de prognose, op deze uren: verbruik {consumption}, zonneproductie {production}.",
+        "flows_home": "Tegenover de prognose, op deze uren: verbruik {consumption}.",
+        "level": "Batterij op {measured} om {time}, in plaats van {forecast} verwacht."
+      },
+      "decision": {
+        "chosen": "Tijd door u gekozen.",
+        "asked": "Aangevraagd om {time}, na deze prognose.",
+        "cancelled": "Geannuleerd voor deze dag.",
+        "replanned": "Verplaatst door een latere berekening.",
+        "programmed": "Volledige lading daarna gepland.",
+        "set": "Lading daarna ingesteld."
+      }
+    },
     "precision_missing": "Niet beoordeeld, te veel metingen ontbreken: {items}.",
     "recalibrated": "De batterij corrigeerde rond {time} zelf haar niveau met {points} punten: die sprong telt niet mee.",
     "confidence_level": {
@@ -2944,11 +2980,6 @@
       "production": "Grootste verschil, zon: {gap}.",
       "consumption": "Grootste verschil, verbruik: {gap}.",
       "battery": "Grootste verschil, batterij: gemiddeld {gap}."
-    },
-    "precision_item": {
-      "production": "Zonneproductie",
-      "consumption": "Verbruik",
-      "battery": "Batterij, gemiddeld verschil"
     },
     "precision_none": {
       "too_early": "Te vroeg: minstens 6 u metingen nodig.",

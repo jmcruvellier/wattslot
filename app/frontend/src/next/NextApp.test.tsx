@@ -641,7 +641,52 @@ describe("nouveau design", () => {
     await userEvent.click(within(row).getByRole("button", { name: "Aide : Précision constatée" }));
     expect(within(row).getByRole("tooltip")).toHaveTextContent(/^La plus mauvaise/); // la règle seule, sans chiffre du jour
     await userEvent.click(within(row).getByRole("button", { name: "Précision constatée : Moyenne" }));
-    expect(await screen.findByRole("dialog", { name: "Précision constatée" })).toHaveTextContent(/14 h déjà mesurées.*consommation.*16 %.*Consommation.*16 %.*10,0 kWh → 11,6 kWh/);
+    expect(await screen.findByRole("dialog", { name: "Précision constatée" })).toHaveTextContent(/14 h déjà mesurées.*consommation.*16 %.*Consommation.*16 %.*10,0 kWh.*11,6 kWh/);
+  });
+
+  it("Prévu : la fenêtre dit quand l'écart s'est creusé et ce que les mesures en disent", async () => {
+    const accuracy = {
+      status: "ok",
+      level: "poor",
+      worst: "battery",
+      hours: 23,
+      until: 23,
+      made_at: "2026-12-29T00:01:00+01:00",
+      by_device: true,
+      items: [
+        { key: "production", forecast: 5.7, measured: 6.2, gap: 0.5, percent: 8.1, level: "good", offset: true },
+        {
+          key: "consumption", forecast: 12.85, measured: 16.1, gap: 3.25, percent: 25.3, level: "poor", others: -0.52,
+          ranges: [
+            { start_hour: 4, end_hour: 6, gap_kwh: 2.87, reasons: [{ code: "unattributed", kwh: 3.37, total_kwh: 3.95 }] },
+            { start_hour: 13, end_hour: 15, gap_kwh: 0.9, reasons: [{ code: "moved", device: "Sèche-linge", kwh: 0.65, planned_kwh: 0, start_hour: 10, end_hour: 12, decision: "asked", at_min: 501 }] },
+          ],
+        },
+        {
+          key: "battery", forecast: 12, measured: 38, gap: 44, percent: null, level: "poor", final_gap: 26, others: null,
+          ranges: [
+            { start_hour: 2, end_hour: 6, gap_kwh: 3.97, reasons: [{ code: "grid_charge", kwh: 3.97, planned_kwh: 0, decision: "set" }] },
+            { start_hour: 6, end_hour: 9, gap_kwh: -0.885, reasons: [] },
+          ],
+        },
+      ],
+      recalibrated_points: null,
+      recalibrated_hour: null,
+    };
+    serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ accuracy } as never) });
+    await open("#/planning");
+    await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Précision constatée : Faible" }));
+    const dialog = await screen.findByRole("dialog", { name: "Précision constatée" });
+    const [battery, consumption, production] = [...dialog.querySelectorAll<HTMLElement>(".nx-gaps section")];
+    expect(battery).toHaveTextContent(/Batterie44 pts.*Niveau à 23h : 12 % prévu, 38 % mesuré, écart de \+26 pts.*2h – 6h\+4,0 kWh4,0 kWh chargés depuis le réseau, absents de la première prévision\. Charge réglée ensuite\./);
+    expect(battery).toHaveTextContent(/6h – 9h−0,9 kWhPlus de décharge/);
+    expect(battery).not.toHaveTextContent("Autres heures");
+    expect(consumption).toHaveTextContent(/4h – 6h\+2,9 kWh3,4 kWh non attribués aux appareils suivis, sur 4,0 kWh consommés/);
+    expect(consumption).toHaveTextContent(/Sèche-linge : 0,7 kWh, prévu de 10h à 12h\. Demandé à 8h21, après cette prévision\./);
+    expect(consumption).toHaveTextContent(/Autres heures−0,5 kWh/);
+    expect(production).toHaveTextContent(/des écarts contraires se compensent/);
+    expect(production.querySelector("ul")).toBeNull();
   });
 
   it("Prévu et Bilan écrivent la même énergie pour la journée", async () => {

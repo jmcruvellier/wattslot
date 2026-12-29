@@ -208,10 +208,49 @@ export interface Accuracy {
   worst: "production" | "consumption" | "battery" | null;
   hours: number;
   until: number | null;
-  items: { key: "production" | "consumption" | "battery"; forecast: number; measured: number; gap: number; percent: number | null; level: Level | null }[];
+  items: AccuracyItem[];
   missing?: ("production" | "consumption" | "battery")[]; // trop peu mesurées pour être jugées
   recalibrated_points: number | null;
   recalibrated_hour: number | null;
+  made_at?: string | null; // calcul de la première prévision
+  by_device?: boolean; // elle garde les heures prévues de chaque appareil
+}
+
+export interface AccuracyItem {
+  key: "production" | "consumption" | "battery";
+  forecast: number;
+  measured: number;
+  gap: number; // batterie : écart moyen du niveau, en points
+  percent: number | null;
+  level: Level | null;
+  final_gap?: number | null; // batterie : écart signé du niveau de fin
+  ranges?: GapRange[]; // quand l'écart s'est creusé ; batterie : ses échanges
+  others?: number | null; // écart des autres heures
+  offset?: boolean; // bien prévue au total, avec des écarts contraires
+}
+
+export interface GapRange {
+  start_hour: number;
+  end_hour: number;
+  gap_kwh: number;
+  reasons: GapReason[];
+}
+
+/** Un fait mesuré pendant une plage, jamais une cause supposée (``forecast_gaps.py``). */
+export interface GapReason {
+  code: "unplanned" | "moved" | "more" | "less" | "absent" | "elsewhere" | "running" | "unattributed" | "grid_charge" | "grid_charge_less" | "flows" | "level";
+  device?: string | null;
+  kwh?: number | null;
+  planned_kwh?: number | null;
+  total_kwh?: number | null;
+  consumption_kwh?: number | null;
+  production_kwh?: number | null;
+  level_percent?: number | null;
+  planned_percent?: number | null;
+  start_hour?: number | null;
+  end_hour?: number | null;
+  decision?: "chosen" | "asked" | "cancelled" | "replanned" | "programmed" | "set" | null;
+  at_min?: number | null;
 }
 
 /** Temps d'un jour : chaque heure relevée, ou la dernière prévision reçue pour elle. */

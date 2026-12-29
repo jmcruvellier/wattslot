@@ -2927,7 +2927,43 @@
     "precision": "Tatsächliche Genauigkeit",
     "precision_day": "Erste Prognose gegenüber {hours} h Messung.",
     "precision_so_far": "Um {time}, über die {hours} h bisher gemessen.",
-    "precision_how": "Die schlechteste Größe bestimmt das Ergebnis. Energie: gut bis 10 % Abweichung, mittel bis 20 %. Batterie: mittlere Abweichung des Ladestands, gut bis 5 Punkte, mittel bis 12. Kauf, Einspeisung, Laden und Entladen folgen daraus und zählen nicht doppelt.",
+    "precision_how": "Die schlechteste Größe bestimmt das Ergebnis. Energie: Abweichung bezogen auf die Prognose, gut bis 10 %, mittel bis 20 %; bei kleiner Energie bezogen auf ein Viertel des Verbrauchs und in kWh angegeben. Batterie: mittlere Abweichung des Ladestands, gut bis 5 Punkte, mittel bis 12. Bei gleicher Stufe gilt die Abweichung als größte, die ihre Grenze am weitesten überschreitet. Kauf, Einspeisung, Laden und Entladen folgen daraus und zählen nicht doppelt.",
+    "gaps": {
+      "made": "Erste Prognose berechnet um {time}.",
+      "energy": "Prognose: {forecast} · Gemessen: {measured} · Abweichung: {gap}",
+      "level": "Ladestand um {time}: {forecast} prognostiziert, {measured} gemessen, Abweichung {gap}.",
+      "mean": "Mittlere Abweichung über den Tag: {gap}.",
+      "flows": "Laden minus Entladen, gegenüber der Prognose:",
+      "others": "Übrige Stunden",
+      "offset": "Insgesamt gut prognostiziert: Entgegengesetzte Abweichungen gleichen sich im Tagesverlauf aus.",
+      "no_devices": "Die erste Prognose dieses Tages enthält nicht die geplanten Stunden jedes Geräts: Ihr Anteil an der Abweichung ist nicht bekannt.",
+      "more": "Mehr als prognostiziert.",
+      "less": "Weniger als prognostiziert.",
+      "battery_more": "Mehr geladen oder weniger entladen als prognostiziert.",
+      "battery_less": "Mehr entladen oder weniger geladen als prognostiziert.",
+      "reason": {
+        "unplanned": "{device}: {kwh}, nicht in der ersten Prognose.",
+        "moved": "{device}: {kwh}, geplant von {start} bis {end}.",
+        "changed": "{device}: {kwh} statt geplanter {planned}.",
+        "absent": "{device}: nicht gelaufen, {planned} zu diesen Stunden geplant.",
+        "elsewhere": "{device}: {planned} zu diesen Stunden geplant, lief zu einer anderen Zeit.",
+        "running": "{device} in Betrieb: {kwh}.",
+        "unattributed": "{kwh} keinem erfassten Gerät zugeordnet, von {total} Verbrauch.",
+        "grid_charge": "{kwh} aus dem Netz geladen statt geplanter {planned}.",
+        "grid_charge_new": "{kwh} aus dem Netz geladen, nicht in der ersten Prognose.",
+        "flows": "Gegenüber der Prognose, zu diesen Stunden: Verbrauch {consumption}, Solarproduktion {production}.",
+        "flows_home": "Gegenüber der Prognose, zu diesen Stunden: Verbrauch {consumption}.",
+        "level": "Batterie bei {measured} um {time} statt prognostizierter {forecast}."
+      },
+      "decision": {
+        "chosen": "Zeit von Ihnen gewählt.",
+        "asked": "Um {time} angefordert, nach dieser Prognose.",
+        "cancelled": "Für diesen Tag abgesagt.",
+        "replanned": "Von einer späteren Berechnung verschoben.",
+        "programmed": "Vollladung danach geplant.",
+        "set": "Ladung danach eingestellt."
+      }
+    },
     "precision_missing": "Nicht bewertet, zu viele Messwerte fehlen: {items}.",
     "recalibrated": "Die Batterie hat ihren Ladestand gegen {time} selbst um {points} Punkte korrigiert: Dieser Sprung zählt nicht.",
     "confidence_level": {
@@ -2944,11 +2980,6 @@
       "production": "Größte Abweichung, Sonne: {gap}.",
       "consumption": "Größte Abweichung, Verbrauch: {gap}.",
       "battery": "Größte Abweichung, Batterie: {gap} im Mittel."
-    },
-    "precision_item": {
-      "production": "Solarproduktion",
-      "consumption": "Verbrauch",
-      "battery": "Batterie, mittlere Abweichung"
     },
     "precision_none": {
       "too_early": "Zu früh: mindestens 6 h Messung nötig.",

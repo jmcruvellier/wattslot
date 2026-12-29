@@ -2927,7 +2927,43 @@
     "precision": "Précision constatée",
     "precision_day": "Première prévision face à {hours} h mesurées.",
     "precision_so_far": "À {time}, sur les {hours} h déjà mesurées.",
-    "precision_how": "La plus mauvaise des grandeurs donne le résultat. Énergies : bonne jusqu'à 10 % d'écart, moyenne jusqu'à 20 %. Batterie : écart moyen du niveau, bonne jusqu'à 5 points, moyenne jusqu'à 12. Achats, envois, charge et décharge en découlent : ils ne sont pas comptés une seconde fois.",
+    "precision_how": "La plus mauvaise des grandeurs donne le résultat. Énergies : écart rapporté à la prévision, bonne jusqu'à 10 %, moyenne jusqu'à 20 % ; pour une petite énergie, il est rapporté au quart de la consommation et dit en kWh. Batterie : écart moyen du niveau, bonne jusqu'à 5 points, moyenne jusqu'à 12. À niveau égal, l'écart principal est celui qui dépasse le plus son seuil. Achats, envois, charge et décharge en découlent : ils ne sont pas comptés une seconde fois.",
+    "gaps": {
+      "made": "Première prévision calculée à {time}.",
+      "energy": "Prévu : {forecast} · Mesuré : {measured} · Écart : {gap}",
+      "level": "Niveau à {time} : {forecast} prévu, {measured} mesuré, écart de {gap}.",
+      "mean": "Écart moyen sur la journée : {gap}.",
+      "flows": "Charge moins décharge, face à la prévision :",
+      "others": "Autres heures",
+      "offset": "Bien prévue au total : des écarts contraires se compensent dans la journée.",
+      "no_devices": "La première prévision de ce jour ne garde pas les heures prévues de chaque appareil : ce qu'ils expliquent de l'écart n'est pas connu.",
+      "more": "Plus que prévu.",
+      "less": "Moins que prévu.",
+      "battery_more": "Plus de charge, ou moins de décharge, que prévu.",
+      "battery_less": "Plus de décharge, ou moins de charge, que prévu.",
+      "reason": {
+        "unplanned": "{device} : {kwh}, absent de la première prévision.",
+        "moved": "{device} : {kwh}, prévu de {start} à {end}.",
+        "changed": "{device} : {kwh}, au lieu de {planned} prévus.",
+        "absent": "{device} : pas de marche, {planned} prévus à ces heures.",
+        "elsewhere": "{device} : {planned} prévus à ces heures, a tourné à un autre moment.",
+        "running": "{device} en marche : {kwh}.",
+        "unattributed": "{kwh} non attribués aux appareils suivis, sur {total} consommés.",
+        "grid_charge": "{kwh} chargés depuis le réseau, au lieu de {planned} prévus.",
+        "grid_charge_new": "{kwh} chargés depuis le réseau, absents de la première prévision.",
+        "flows": "Face à la prévision, à ces heures : consommation {consumption}, production solaire {production}.",
+        "flows_home": "Face à la prévision, à ces heures : consommation {consumption}.",
+        "level": "Batterie à {measured} à {time}, au lieu de {forecast} prévus."
+      },
+      "decision": {
+        "chosen": "Heure choisie par vous.",
+        "asked": "Demandé à {time}, après cette prévision.",
+        "cancelled": "Annulé pour ce jour.",
+        "replanned": "Déplacé par un calcul suivant.",
+        "programmed": "Charge complète programmée ensuite.",
+        "set": "Charge réglée ensuite."
+      }
+    },
     "precision_missing": "Pas jugé, trop de mesures manquent : {items}.",
     "recalibrated": "La batterie a corrigé elle-même son niveau de {points} points vers {time} : ce saut n'est pas compté.",
     "confidence_level": {
@@ -2944,11 +2980,6 @@
       "production": "Écart principal, soleil : {gap}.",
       "consumption": "Écart principal, consommation : {gap}.",
       "battery": "Écart principal, batterie : {gap} en moyenne."
-    },
-    "precision_item": {
-      "production": "Production solaire",
-      "consumption": "Consommation",
-      "battery": "Batterie, écart moyen"
     },
     "precision_none": {
       "too_early": "Trop tôt : il faut au moins 6 h mesurées.",

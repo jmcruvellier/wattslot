@@ -2927,7 +2927,43 @@
     "precision": "Observed accuracy",
     "precision_day": "First forecast against {hours} h measured.",
     "precision_so_far": "At {time}, over the {hours} h measured so far.",
-    "precision_how": "The worst quantity gives the result. Energy: good up to 10% off, fair up to 20%. Battery: mean gap of the level, good up to 5 points, fair up to 12. Purchases, exports, charging and discharging follow from these, so they are not counted twice.",
+    "precision_how": "The worst quantity gives the result. Energy: gap relative to the forecast, good up to 10%, fair up to 20%; for a small energy, it is relative to a quarter of the consumption and given in kWh. Battery: mean gap of the level, good up to 5 points, fair up to 12. At the same level, the main gap is the one furthest above its limit. Purchases, exports, charging and discharging follow from these, so they are not counted twice.",
+    "gaps": {
+      "made": "First forecast calculated at {time}.",
+      "energy": "Forecast: {forecast} · Measured: {measured} · Gap: {gap}",
+      "level": "Level at {time}: {forecast} forecast, {measured} measured, a gap of {gap}.",
+      "mean": "Mean gap over the day: {gap}.",
+      "flows": "Charge minus discharge, against the forecast:",
+      "others": "Other hours",
+      "offset": "Well forecast in total: opposite gaps cancel out during the day.",
+      "no_devices": "The first forecast of this day does not keep the planned hours of each device: how much of the gap they explain is not known.",
+      "more": "More than forecast.",
+      "less": "Less than forecast.",
+      "battery_more": "More charging, or less discharging, than forecast.",
+      "battery_less": "More discharging, or less charging, than forecast.",
+      "reason": {
+        "unplanned": "{device}: {kwh}, not in the first forecast.",
+        "moved": "{device}: {kwh}, planned from {start} to {end}.",
+        "changed": "{device}: {kwh}, instead of {planned} planned.",
+        "absent": "{device}: did not run, {planned} planned at these hours.",
+        "elsewhere": "{device}: {planned} planned at these hours, ran at another time.",
+        "running": "{device} running: {kwh}.",
+        "unattributed": "{kwh} not attributed to the tracked devices, out of {total} consumed.",
+        "grid_charge": "{kwh} charged from the grid, instead of {planned} planned.",
+        "grid_charge_new": "{kwh} charged from the grid, not in the first forecast.",
+        "flows": "Against the forecast, at these hours: consumption {consumption}, solar production {production}.",
+        "flows_home": "Against the forecast, at these hours: consumption {consumption}.",
+        "level": "Battery at {measured} at {time}, instead of {forecast} forecast."
+      },
+      "decision": {
+        "chosen": "Time chosen by you.",
+        "asked": "Requested at {time}, after this forecast.",
+        "cancelled": "Cancelled for this day.",
+        "replanned": "Moved by a later calculation.",
+        "programmed": "Full charge scheduled later.",
+        "set": "Charge set later."
+      }
+    },
     "precision_missing": "Not judged, too many measurements missing: {items}.",
     "recalibrated": "The battery corrected its own level by {points} points around {time}: this jump is not counted.",
     "confidence_level": {
@@ -2944,11 +2980,6 @@
       "production": "Main gap, solar: {gap}.",
       "consumption": "Main gap, consumption: {gap}.",
       "battery": "Main gap, battery: {gap} on average."
-    },
-    "precision_item": {
-      "production": "Solar production",
-      "consumption": "Consumption",
-      "battery": "Battery, mean gap"
     },
     "precision_none": {
       "too_early": "Too early: at least 6 h of readings are needed.",

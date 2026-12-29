@@ -2927,7 +2927,43 @@
     "precision": "Precisión observada",
     "precision_day": "Primera previsión frente a {hours} h medidas.",
     "precision_so_far": "A las {time}, sobre las {hours} h ya medidas.",
-    "precision_how": "La peor magnitud da el resultado. Energía: buena hasta un 10 % de diferencia, media hasta un 20 %. Batería: diferencia media del nivel, buena hasta 5 puntos, media hasta 12. Compras, envíos, carga y descarga derivan de ellas: no se cuentan dos veces.",
+    "precision_how": "La peor magnitud da el resultado. Energía: diferencia respecto a la previsión, buena hasta un 10 %, media hasta un 20 %; para una energía pequeña, respecto a la cuarta parte del consumo y expresada en kWh. Batería: diferencia media del nivel, buena hasta 5 puntos, media hasta 12. A igual nivel, la mayor diferencia es la que más supera su límite. Compras, envíos, carga y descarga derivan de ellas: no se cuentan dos veces.",
+    "gaps": {
+      "made": "Primera previsión calculada a las {time}.",
+      "energy": "Previsto: {forecast} · Medido: {measured} · Diferencia: {gap}",
+      "level": "Nivel a las {time}: {forecast} previsto, {measured} medido, diferencia de {gap}.",
+      "mean": "Diferencia media del día: {gap}.",
+      "flows": "Carga menos descarga, frente a la previsión:",
+      "others": "Otras horas",
+      "offset": "Bien prevista en total: diferencias opuestas se compensan durante el día.",
+      "no_devices": "La primera previsión de este día no guarda las horas previstas de cada aparato: no se sabe qué parte de la diferencia explican.",
+      "more": "Más de lo previsto.",
+      "less": "Menos de lo previsto.",
+      "battery_more": "Más carga, o menos descarga, de lo previsto.",
+      "battery_less": "Más descarga, o menos carga, de lo previsto.",
+      "reason": {
+        "unplanned": "{device}: {kwh}, ausente de la primera previsión.",
+        "moved": "{device}: {kwh}, previsto de {start} a {end}.",
+        "changed": "{device}: {kwh}, en lugar de {planned} previstos.",
+        "absent": "{device}: no funcionó, {planned} previstos a estas horas.",
+        "elsewhere": "{device}: {planned} previstos a estas horas, funcionó en otro momento.",
+        "running": "{device} en marcha: {kwh}.",
+        "unattributed": "{kwh} no atribuidos a los aparatos seguidos, de {total} consumidos.",
+        "grid_charge": "{kwh} cargados desde la red, en lugar de {planned} previstos.",
+        "grid_charge_new": "{kwh} cargados desde la red, ausentes de la primera previsión.",
+        "flows": "Frente a la previsión, a estas horas: consumo {consumption}, producción solar {production}.",
+        "flows_home": "Frente a la previsión, a estas horas: consumo {consumption}.",
+        "level": "Batería al {measured} a las {time}, en lugar del {forecast} previsto."
+      },
+      "decision": {
+        "chosen": "Hora elegida por usted.",
+        "asked": "Pedido a las {time}, después de esta previsión.",
+        "cancelled": "Cancelado para este día.",
+        "replanned": "Desplazado por un cálculo posterior.",
+        "programmed": "Carga completa programada después.",
+        "set": "Carga configurada después."
+      }
+    },
     "precision_missing": "Sin evaluar, faltan demasiadas mediciones: {items}.",
     "recalibrated": "La batería corrigió su propio nivel en {points} puntos hacia las {time}: este salto no se cuenta.",
     "confidence_level": {
@@ -2944,11 +2980,6 @@
       "production": "Mayor diferencia, sol: {gap}.",
       "consumption": "Mayor diferencia, consumo: {gap}.",
       "battery": "Mayor diferencia, batería: {gap} de media."
-    },
-    "precision_item": {
-      "production": "Producción solar",
-      "consumption": "Consumo",
-      "battery": "Batería, diferencia media"
     },
     "precision_none": {
       "too_early": "Demasiado pronto: se necesitan al menos 6 h medidas.",

@@ -8,15 +8,17 @@ import { useState, type CSSProperties } from "react";
 import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { shownAmount } from "../i18n/money";
+import { minuteOfDay } from "../i18n/homeTime";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
 import { clock, percent, wholeHour } from "../plan/format";
-import { LevelMark, LevelPill, QualityBadge } from "../plan/QualityBadge";
+import { LevelPill, QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
 import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
 import { chargeBehind, complete, dayCostState, shownSaving, type CostState } from "./cost";
 import { GapKeys } from "./coverage";
+import { Gaps, gapText } from "./Gaps";
 import HistoryWait from "./HistoryWait";
 import { EnergyList } from "./EnergyList";
 import { DayRequests, RequestsLink, useDayRequests } from "./DayRequests";
@@ -626,13 +628,11 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
   const ok = accuracy.status === "ok" && accuracy.level !== null;
   const worst = accuracy.items.find((item) => item.key === accuracy.worst);
   const missing = accuracy.missing ?? [];
-  const points = (value: number) => t("next.point_other", { count: percent(value) });
-  const gap = (item: Accuracy["items"][number]) =>
-    item.key === "battery" ? points(item.gap) : item.percent === null ? energyText(Math.abs(item.gap), 2) : `${item.gap < 0 ? "−" : "+"}${percent(Math.abs(item.percent))} %`;
   const badge = t(`next.precision_level.${accuracy.level}`);
   const said = [
     t(today ? "next.precision_so_far" : "next.precision_day", { hours: accuracy.hours, time: wholeHour(accuracy.until ?? 24, language) }),
-    worst && accuracy.level !== "good" && t(`next.precision_worst.${worst.key}`, { gap: gap(worst) }),
+    accuracy.made_at && t("next.gaps.made", { time: clock(minuteOfDay(new Date(accuracy.made_at)), language) }),
+    worst && accuracy.level !== "good" && t(`next.precision_worst.${worst.key}`, { gap: gapText(worst, t) }),
     accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percent(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) }),
     missing.length > 0 && t("next.precision_missing", { items: missing.map((key) => t(key === "battery" ? "next.battery" : `next.line.${key}`)).join(", ") }),
   ];
@@ -648,21 +648,7 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
             {said.filter(Boolean).map((line) => (
               <p key={String(line)}>{line}</p>
             ))}
-            <ul className="quality-factors">
-              {accuracy.items.map((item) => (
-                <li key={item.key}>
-                  <LevelMark level={item.level} />
-                  <span>
-                    <span className="quality-line">
-                      {t(`next.precision_item.${item.key}`)} <b>{gap(item)}</b>
-                    </span>
-                    <span className="quality-line">
-                      {item.key === "battery" ? `${percent(item.forecast)} → ${percent(item.measured)} %` : `${energyText(item.forecast)} → ${energyText(item.measured)}`}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <Gaps accuracy={accuracy} />
           </LevelPill>
         ) : (
           <small>{t(`next.precision_none.${accuracy.status === "ok" ? "incomplete" : accuracy.status}`)}</small>
