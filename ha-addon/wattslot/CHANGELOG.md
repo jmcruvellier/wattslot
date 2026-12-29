@@ -10,10 +10,15 @@
 
 - **Lighter screens**
   - **Now**, **Day** and **Week**: quieter curves, more room for the timeline, and **Measured** and **Planned** on the right of every chart.
-  - **Coming up** keeps the next actions only. A cancelled appliance is restored from **Run a device**, and a confirmed start is undone from its line or in **Run a device**.
+  - **Coming up** keeps the next actions only. A postponed appliance is put back from the **Requests** of the day, and a confirmed start is undone from its line or by tapping its cycle.
   - No more messages under the house on **Now**: a problem is counted on **Settings** and listed in **Settings › Status**, and the warnings of the plan are in **Day**.
   - The timeline shows the full charge of the battery on the battery's own line, and draws again the links between two appliances that follow each other.
   - On a computer, much less scrolling: the house stands beside the cost of the day, the forecast has the words of the plan beside its figures on a wide screen, and **Settings** are tighter on small screens.
+
+- **New: the requests of the day**
+  - A **Requests** tab in **Day** and in **Report** gathers what is still to start, postponed, finished and cancelled, with the actions of each request in place. Its badge counts the ones still open.
+  - A finished request gives the real times, duration, energy, solar share and cost of its cycle, and opens it. When nothing is left to start, a summary adds up the day.
+  - **Run a device** asks for an appliance in one tap, and tapping a cycle on the timeline shows what you can do with it.
 
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
@@ -48,10 +53,15 @@
 
 - **Des écrans plus légers**
   - **Maintenant**, **Journée** et **Semaine** : des courbes plus discrètes, plus de place pour la frise, et **Mesuré** et **Prévu** à droite de chaque graphique.
-  - **À venir** ne garde que les prochaines actions. Un appareil annulé se rétablit dans **Faire tourner**, et un départ confirmé s'annule depuis sa ligne ou dans **Faire tourner**.
+  - **À venir** ne garde que les prochaines actions. Un appareil reporté se remet depuis les **Demandes** du jour, et un départ confirmé s'annule depuis sa ligne ou en touchant son cycle.
   - Plus de message sous la maison dans **Maintenant** : un problème est compté sur **Réglages** et détaillé dans **Réglages › État**, et les avertissements du plan sont dans **Journée**.
   - La frise montre la charge complète de la batterie sur la ligne de celle-ci, et dessine de nouveau les liens entre deux appareils qui se suivent.
   - Sur ordinateur, beaucoup moins de défilement : la maison se place à côté du coût du jour, la prévision met le texte du plan à côté de ses chiffres sur un écran large, et les **Réglages** sont plus resserrés sur les petits écrans.
+
+- **Nouveau : les demandes du jour**
+  - Un onglet **Demandes**, dans **Journée** et dans **Bilan**, réunit ce qui reste à lancer, ce qui est reporté, terminé ou annulé, avec les actions de chaque demande sur place. Sa pastille compte celles qui restent ouvertes.
+  - Une demande terminée donne les heures réelles, la durée, l'énergie, la part solaire et le coût de son cycle, et l'ouvre. Quand plus rien n'est à lancer, un résumé fait le total du jour.
+  - **Faire tourner** demande un appareil d'un toucher, et toucher un cycle sur la frise montre ce que vous pouvez en faire.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.
