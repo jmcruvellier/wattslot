@@ -24,7 +24,8 @@ export interface Line {
 /** Ce que montre la lecture au doigt. */
 export interface Reading {
   title: string;
-  rows: { key?: string; label: string; value: string; color?: string }[];
+  columns?: [string, string]; // titres de ``value`` et ``planned``, dans l'heure entamée
+  rows: { key?: string; label: string; value: string; planned?: string; until?: string; color?: string }[];
 }
 
 /** Place du nom de chaque repère vertical : centré sur son trait. Deux repères trop proches gardent

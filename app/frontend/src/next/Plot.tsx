@@ -55,21 +55,37 @@ const BADGE = 34; // demi-largeur de l'heure courante, écrite là par la frise
 function Tip({ reading, ...place }: { reading: Reading; x: number; y: number; lift: number; width: number; height: number; avoid: number[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [own, setOwn] = useState<{ width: number; height: number } | null>(null);
-  const text = reading.title + reading.rows.map((row) => row.label + row.value).join();
+  const text = reading.title + reading.rows.map((row) => row.label + (row.until ?? "") + row.value + (row.planned ?? "")).join();
   useLayoutEffect(() => {
     if (box.current) setOwn({ width: box.current.offsetWidth, height: box.current.offsetHeight });
   }, [text]);
   const colored = reading.rows.some((row) => row.color);
   const { left, top } = placeTip(place, own ?? { width: 0, height: 0 });
   return (
-    <div ref={box} className="nx-reading" role="status" style={{ left, top, visibility: own ? undefined : "hidden" }}>
+    <div ref={box} className="nx-reading" role="status" data-pair={reading.columns !== undefined || undefined} style={{ left, top, visibility: own ? undefined : "hidden" }}>
       <strong>{reading.title}</strong>
-      {reading.rows.map((row) => (
-        <span key={row.label}>
-          {colored && <i style={{ background: row.color ?? "none" }} />}
-          {row.label} <b>{row.value}</b>
+      {reading.columns && (
+        <span>
+          <em /> <small>{reading.columns[0]}</small> <small>{reading.columns[1]}</small>
         </span>
-      ))}
+      )}
+      {reading.rows.map((row) =>
+        reading.columns ? (
+          <span key={row.label}>
+            <em>
+              {colored && <i style={{ background: row.color ?? "none" }} />}
+              {row.label}
+              {row.until && <small>{row.until}</small>}
+            </em>{" "}
+            <b>{row.value}</b> <small>{row.planned}</small>
+          </span>
+        ) : (
+          <span key={row.label}>
+            {colored && <i style={{ background: row.color ?? "none" }} />}
+            {row.label} <b>{row.value}</b>
+          </span>
+        ),
+      )}
     </div>
   );
 }

@@ -5,12 +5,13 @@
 // la prévision. La suite est la prévision, au milieu de ce qui reste s'il reste assez de place.
 // Le tracé et son lissage ne changent pas ; ``span`` dit où finit la mesure.
 
-import { clock, wholeHour } from "../plan/format";
+import { clock, percent, wholeHour } from "../plan/format";
 import type { DayReport, OpenHour, OpenLevel, OpenMean, ReportHour } from "./data";
-import type { LinePoint } from "./plotMath";
+import type { LinePoint, Reading } from "./plotMath";
 
 type Mean = "production" | "consumption" | "bought" | "sold";
 
+const APART = 0.05; // mesure arrêtée plus tôt que les autres, à trois minutes près
 const FULL = 0.02; // heure mesurée jusqu'au bout, à une minute près
 const CLOSE = 0.2; // valeur prévue trop près de la dernière mesurée pour en faire un point : une marche
 
@@ -54,21 +55,66 @@ export function openNet(open: OpenHour | undefined): OpenMean | undefined {
   return { ...bought, kwh: bought.kwh - sold.kwh, kw: bought.kw - sold.kw, last_kw: bought.last_kw - sold.last_kw };
 }
 
+type Language = Parameters<typeof clock>[1];
 type T = (key: string, values?: Record<string, string | number>) => string;
 
-/** « Mesuré », « Prévu » ou « Mesuré jusqu'à 14h48 ». */
-export function hourState(item: { measured: boolean }, open: OpenHour | undefined, language: Parameters<typeof clock>[1], t: T): string {
+/** Fin de ce qui est mesuré dans l'heure entamée ; ``null`` : rien encore. */
+function endOf(open: OpenHour | undefined): number | null {
   const ends = [open?.production, open?.consumption, open?.soc].map((one) => one?.until).filter((end): end is number => end != null);
-  if (!open || ends.length === 0) return t(item.measured ? "next.measured" : "next.planned");
-  const until = Math.max(...ends);
-  const time = until >= open.hour + 1 - FULL ? wholeHour(open.hour + 1, language) : clock(until * 60, language);
-  return `${t("next.measured")} ${t("next.until", { time })}`;
+  return open && ends.length > 0 ? Math.min(open.hour + 1, Math.max(...ends)) : null;
 }
 
-/** Valeur d'une heure : dans l'heure entamée, ce qui est mesuré, puis ce que le plan y prévoit. */
-export function hourValue(planned: number | null, open: { kwh?: number; percent?: number; until: number } | null | undefined, hour: number, inOpen: boolean, text: (value: number | null) => string, t: T): string {
-  const said = () => `${t("next.planned")} ${text(planned)}`;
-  if (!open) return inOpen && planned !== null ? said() : text(planned);
-  const value = text(open.kwh ?? open.percent ?? null);
-  return planned === null || open.until >= hour + 1 - FULL ? value : `${value} · ${said()}`;
+const timeOf = (until: number, hour: number, language: Language) => (until >= hour + 1 - FULL ? wholeHour(hour + 1, language) : clock(until * 60, language));
+
+/** « Mesuré », « Prévu » ou « Mesuré jusqu'à 14h48 ». */
+export function hourState(item: { measured: boolean }, open: OpenHour | undefined, language: Language, t: T): string {
+  const until = endOf(open);
+  if (!open || until === null) return t(item.measured ? "next.measured" : "next.planned");
+  return `${t("next.measured")} ${t("next.until", { time: timeOf(until, open.hour, language) })}`;
+}
+
+/** « jusqu'à 14h05 », pour une mesure arrêtée avant les autres : l'heure du titre n'est pas la sienne. */
+export function ownEnd(own: { until: number } | null | undefined, open: OpenHour, language: Language, t: T): string | undefined {
+  return own && (endOf(open) ?? 0) - own.until > APART ? t("next.until", { time: clock(own.until * 60, language) }) : undefined;
+}
+
+/** Prévision d'une heure ramenée à ce qui en est mesuré, répartie également : « ≈ ». Une énergie de
+ * neuf minutes à côté de celle d'une heure se lisait comme un retard (29/12/2026). */
+export function sameSpan(planned: number | null, own: { until: number } | null | undefined, open: OpenHour, text: (value: number) => string): string {
+  const until = own?.until ?? endOf(open);
+  if (planned === null || until === null) return "—";
+  const share = Math.min(1, Math.max(0, until - open.hour));
+  return share >= 1 - FULL ? text(planned) : `≈ ${text(planned * share)}`;
+}
+
+/** Niveau prévu : celui de la fin de l'heure, et il le dit. */
+export const levelAt = (planned: number | null, hour: number, language: Language, t: T): string =>
+  planned === null ? "—" : t("next.level_at", { percent: percent(planned), time: wholeHour(hour + 1, language) });
+
+export interface HourLine {
+  key?: string;
+  label: string;
+  planned: number | null; // mesuré si l'heure est close
+  own: OpenMean | OpenLevel | null | undefined; // ce qui est mesuré de l'heure entamée
+  level?: boolean; // niveau de batterie : un état, pas une quantité
+  color?: string;
+}
+
+/** Lecture d'une heure. Entamée, elle a deux colonnes qui portent sur les mêmes minutes. */
+export function readHour(day: string | null, item: { measured: boolean }, hour: number, open: OpenHour | undefined, lines: HourLine[], energy: (value: number | null) => string, language: Language, t: T): Reading {
+  const until = endOf(open);
+  const said = (end: string) => `${day === null ? "" : `${day}, `}${wholeHour(hour, language)} – ${end}`;
+  const text = (line: HourLine, value: number | null) => (line.level ? `${percent(value)} %` : energy(value)).replace(/^-/, "−");
+  const row = ({ key, label, color }: HourLine) => ({ key, label, color });
+  if (!open || until === null) return { title: `${said(wholeHour(hour + 1, language))} · ${hourState(item, open, language, t)}`, rows: lines.map((line) => ({ ...row(line), value: text(line, line.planned) })) };
+  return {
+    title: said(timeOf(until, hour, language)),
+    columns: [t("next.measured"), t("next.planned")],
+    rows: lines.map((line) => ({
+      ...row(line),
+      until: ownEnd(line.own, open, language, t),
+      value: line.own ? text(line, "percent" in line.own ? line.own.percent : line.own.kwh) : "—",
+      planned: line.level ? levelAt(line.planned, hour, language, t) : sameSpan(line.planned, line.own, open, (value) => text(line, value)),
+    })),
+  };
 }

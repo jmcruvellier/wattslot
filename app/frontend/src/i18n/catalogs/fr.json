@@ -3204,8 +3204,10 @@
       "draws": "{power} en ce moment",
       "read": "Relevé {when}"
     },
+    "hour_planned_same": "Prévu, même durée",
+    "level_at": "{percent} % à {time}",
     "hour_planned_whole": "Prévu, heure entière",
-    "hour_open_note": "Heure en cours : l'énergie mesurée s'arrête au dernier relevé, la prévision couvre l'heure entière.",
+    "hour_open_note": "Heure en cours : « même durée » ramène la prévision de l'heure entière aux minutes déjà mesurées, en la répartissant également.",
     "total_consumption_measured": "Consommation mesurée",
     "basis": {
       "label": "Ce que compte le bilan",

@@ -2,14 +2,14 @@
 // ligne par équipement, d'après le bilan du jour (house_history) et la vue du plan. Le mesuré et
 // le prévu restent distincts, et une valeur inconnue reste nulle.
 
-import { clock, duration, kwh, percent, power, wholeHour } from "../plan/format";
+import { clock, duration, kwh, percent, power } from "../plan/format";
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
 import type { BatteryCurve, Bar, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
 import { shiftDay, type Balance, type CycleRecord, type LatestCycle, type PowerPoint, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
 import { pastBars } from "./doneCycles";
 import { keyOf, kindOf, type House } from "./home";
-import { hourState, hourValue, levelPoints, meanPoints, openMean, openNet, openOf } from "./openHours";
+import { levelPoints, meanPoints, openMean, openNet, openOf, readHour, type HourLine } from "./openHours";
 import type { Line, LinePoint, Reading } from "./plotMath";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
@@ -596,16 +596,14 @@ export function hourReading(report: DayReport | undefined, x: number, lines: Lin
   const open = openOf(report, item);
   const energy = (value: number | null) => `${kwh(value, 2)} kWh`;
   const has = (key: string) => lines.find((line) => line.key === key);
-  const rows: Reading["rows"] = [];
   const [sun, home, battery] = [has("sun"), has("home"), has("battery")];
-  if (sun) rows.push({ key: "sun", label: t("next.sun"), value: hourValue(item.production_kwh, open?.production, hour, !!open, energy, t), color: sun.color });
-  if (home) rows.push({ key: "home", label: t("next.house"), value: hourValue(item.consumption_kwh, open?.consumption, hour, !!open, energy, t), color: home.color });
-  if (battery) rows.push({ key: "battery", label: t("next.battery"), value: hourValue(item.soc_percent, open?.soc, hour, !!open, (value) => `${percent(value)} %`, t), color: battery.color });
-  rows.push({ label: t("next.grid"), value: hourValue(net(item.import_kwh, item.export_kwh), openNet(open), hour, !!open, energy, t).replace(/-/g, "−"), color: "var(--nx-big-grid)" });
-  return {
-    title: `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)} · ${hourState(item, open, language, t)}`,
-    rows,
-  };
+  const rows: HourLine[] = [
+    ...(sun ? [{ key: "sun", label: t("next.sun"), planned: item.production_kwh, own: open?.production, color: sun.color }] : []),
+    ...(home ? [{ key: "home", label: t("next.house"), planned: item.consumption_kwh, own: open?.consumption, color: home.color }] : []),
+    ...(battery ? [{ key: "battery", label: t("next.battery"), planned: item.soc_percent, own: open?.soc, level: true, color: battery.color }] : []),
+    { label: t("next.grid"), planned: net(item.import_kwh, item.export_kwh), own: openNet(open), color: "var(--nx-big-grid)" },
+  ];
+  return readHour(null, item, hour, open, rows, energy, language, t);
 }
 
 const net = (bought: number | null, sold: number | null) => (bought === null && sold === null ? null : (bought ?? 0) - (sold ?? 0));

@@ -8,7 +8,7 @@ import { capitalized } from "../plan/sky";
 import type { WeekDay, WeekView } from "../plan/types";
 import type { DayReport } from "./data";
 import { COLORS, dayTotals } from "./model";
-import { hourState, hourValue, levelPoints, meanPoints, openMean, openOf } from "./openHours";
+import { levelPoints, meanPoints, openMean, openOf, readHour } from "./openHours";
 import Plot from "./Plot";
 import type { Line, LinePoint } from "./plotMath";
 import { useSeries } from "./series";
@@ -82,17 +82,14 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
           const day = days[Math.min(days.length - 1, Math.floor(x / 24))];
           const hour = Math.floor(x) % 24;
           const item = at(x);
-          const title = `${dayName(day, language)}, ${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)}`;
-          if (!item) return { title, rows: [{ label: t("next.no_plan"), value: "" }] };
-          return {
-            title: `${title} · ${hourState(item, item.open, language, t)}`,
-            rows: lines.map((line) => {
-              const value = item[line.key as "sun" | "home" | "battery"];
-              const own = item.open?.[({ sun: "production", home: "consumption", battery: "soc" } as const)[line.key as "sun" | "home" | "battery"]];
-              const text = (one: number | null) => (line.key === "battery" ? `${percent(one)} %` : energyText(one, 2));
-              return { key: line.key, label: line.label, value: hourValue(value, own, hour, !!item.open, text, t), color: line.color };
-            }),
-          };
+          const title = dayName(day, language);
+          if (!item) return { title: `${title}, ${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)}`, rows: [{ label: t("next.no_plan"), value: "" }] };
+          const rows = lines.map((line) => {
+            const key = line.key as "sun" | "home" | "battery";
+            const own = item.open?.[({ sun: "production", home: "consumption", battery: "soc" } as const)[key]];
+            return { key, label: line.label, planned: item[key], own, level: key === "battery", color: line.color };
+          });
+          return readHour(title, item, hour, item.open, rows, (value) => energyText(value, 2), language, t);
         }}
       />
     </div>

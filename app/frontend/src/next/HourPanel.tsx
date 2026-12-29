@@ -13,7 +13,7 @@ import { useDay, useNowMinute, weatherAt, type DayReport, type OpenHour, type Re
 import { keyOf, kindOf, useHouse } from "./home";
 import { DeviceGlyph } from "./icons";
 import { usePanel } from "./panel";
-import { hourState, openMean, openOf } from "./openHours";
+import { hourState, levelAt, openMean, openOf, ownEnd, sameSpan } from "./openHours";
 import { Facts, Message, PeriodNav, Plain } from "./ui";
 import { energyText } from "./units";
 
@@ -83,8 +83,9 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
   );
 }
 
-/** L'heure entamée : ce qui est déjà mesuré, à côté de ce que le plan prévoit pour l'heure entière.
- * Deux colonnes, jamais une somme : une énergie partielle ne se compare pas à celle d'une heure. */
+/** L'heure entamée : ce qui est déjà mesuré, à côté de la prévision sur les mêmes minutes, puis de
+ * celle de l'heure entière. Jamais une somme : une énergie partielle ne se compare pas à celle d'une
+ * heure. */
 function OpenHourTable({ report, item, open }: { report: DayReport; item: ReportHour; open: OpenHour }) {
   const { language, t } = useI18n();
   const { money } = useCurrency();
@@ -92,14 +93,17 @@ function OpenHourTable({ report, item, open }: { report: DayReport; item: Report
   const level = (value: number | null | undefined) => (value == null ? "—" : `${percent(value)} %`);
   const mean = (key: Parameters<typeof openMean>[1]) => energy(openMean(open, key)?.kwh);
   const sold = open.sold?.kwh ?? 0;
-  const rows: (false | [string, string, string, string?])[] = [
-    report.solar && [t("next.solar_production"), mean("production"), energy(item.production_kwh)],
-    [t("next.consumption"), mean("consumption"), energy(item.consumption_kwh)],
-    report.solar && [t("next.source.solar"), "—", energy(item.solar_kwh)],
-    report.battery && [t("next.from_battery"), "—", energy(item.battery_kwh)],
-    [t("next.bought_grid"), mean("bought"), energy(item.import_kwh), item.cost_eur == null ? undefined : money(item.cost_eur, { digits: 2 })],
-    (sold >= 0.005 || (item.export_kwh ?? 0) >= 0.005) && [t("next.sent"), mean("sold"), energy(item.export_kwh)],
-    report.battery && [t("next.battery_level"), level(open.soc?.percent), level(item.soc_percent)],
+  const same = (planned: number | null | undefined, key: Parameters<typeof openMean>[1]) => sameSpan(planned ?? null, openMean(open, key), open, energy);
+  const ends = [open.production, open.consumption, open.bought, open.sold, open.soc];
+  const [sun, home, bought, sent, soc] = ends.map((own) => ownEnd(own, open, language, t));
+  const rows: (false | [string, string, string, string, string?, string?])[] = [
+    report.solar && [t("next.solar_production"), mean("production"), same(item.production_kwh, "production"), energy(item.production_kwh), sun],
+    [t("next.consumption"), mean("consumption"), same(item.consumption_kwh, "consumption"), energy(item.consumption_kwh), home],
+    report.solar && [t("next.source.solar"), "—", "—", energy(item.solar_kwh)],
+    report.battery && [t("next.from_battery"), "—", "—", energy(item.battery_kwh)],
+    [t("next.bought_grid"), mean("bought"), same(item.import_kwh, "bought"), energy(item.import_kwh), bought, item.cost_eur == null ? undefined : money(item.cost_eur, { digits: 2 })],
+    (sold >= 0.005 || (item.export_kwh ?? 0) >= 0.005) && [t("next.sent"), mean("sold"), same(item.export_kwh, "sold"), energy(item.export_kwh), sent],
+    report.battery && [t("next.battery_level"), level(open.soc?.percent), "—", levelAt(item.soc_percent, item.hour, language, t), soc],
   ];
   return (
     <>
@@ -108,6 +112,7 @@ function OpenHourTable({ report, item, open }: { report: DayReport; item: Report
           <tr>
             <td />
             <th scope="col">{hourState(item, open, language, t)}</th>
+            <th scope="col">{t("next.hour_planned_same")}</th>
             <th scope="col">{t("next.hour_planned_whole")}</th>
           </tr>
         </thead>
@@ -119,10 +124,12 @@ function OpenHourTable({ report, item, open }: { report: DayReport; item: Report
                   <th scope="row">{row[0]}</th>
                   <td>
                     <b>{row[1]}</b>
+                    {row[4] && <small>{row[4]}</small>}
                   </td>
+                  <td>{row[2]}</td>
                   <td>
-                    {row[2]}
-                    {row[3] && <small>{row[3]}</small>}
+                    {row[3]}
+                    {row[5] && <small>{row[5]}</small>}
                   </td>
                 </tr>
               ),

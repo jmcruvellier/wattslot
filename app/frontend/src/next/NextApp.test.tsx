@@ -359,7 +359,7 @@ describe("nouveau design", () => {
     expect(screen.queryByText("Coût estimé en fin de journée")).toBeNull();
   });
 
-  it("Détail de l'heure en cours : le mesuré à côté de la prévision de l'heure entière", async () => {
+  it("Détail de l'heure en cours : le mesuré à côté de la prévision sur la même durée, puis de l'heure entière", async () => {
     const hours = Array.from({ length: 24 }, (_, hour) =>
       reportHour(hour, { measured: hour < 15, production_kwh: 0.33, consumption_kwh: 0.36, import_kwh: 0, solar_kwh: 0.3, battery_kwh: 0.06, soc_percent: 40 }),
     );
@@ -373,12 +373,12 @@ describe("nouveau design", () => {
     await user.keyboard("{ArrowRight}".repeat(16) + "{Enter}");
     const pane = (await screen.findByRole("heading", { name: "Détail de l'heure" })).closest(".nx-hour")! as HTMLElement;
     const table = await within(pane).findByRole("table");
-    expect(within(table).getAllByRole("columnheader").map((item) => item.textContent)).toEqual(["Mesuré jusqu'à 15h41", "Prévu, heure entière"]);
+    expect(within(table).getAllByRole("columnheader").map((item) => item.textContent)).toEqual(["Mesuré jusqu'à 15h41", "Prévu, même durée", "Prévu, heure entière"]);
     const row = (name: string) => within(within(table).getByRole("rowheader", { name }).closest("tr")!).getAllByRole("cell").map((item) => item.textContent);
-    expect(row("Production solaire")).toEqual(["0,20 kWh", "0,33 kWh"]);
-    expect(row("Consommation")).toEqual(["0,29 kWh", "0,36 kWh"]);
-    expect(row("Acheté au réseau")).toEqual(["0,01 kWh", "0,00 kWh"]);
-    expect(row("Batterie")).toEqual(["—", "40 %"]); // pas de relevé : rien n'est inventé
+    expect(row("Production solaire")).toEqual(["0,20 kWh", "≈ 0,23 kWh", "0,33 kWh"]);
+    expect(row("Consommation")).toEqual(["0,29 kWh", "≈ 0,25 kWh", "0,36 kWh"]);
+    expect(row("Acheté au réseau")).toEqual(["0,01 kWh", "≈ 0,00 kWh", "0,00 kWh"]);
+    expect(row("Batterie")).toEqual(["—", "—", "40 % à 16h"]); // pas de relevé : rien n'est inventé
     // Une heure close garde sa seule valeur.
     await user.click(within(pane).getByRole("button", { name: /Précédent/ }));
     expect(within(pane).queryByRole("table")).toBeNull();
