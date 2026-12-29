@@ -28,6 +28,7 @@ export interface PlotProps {
   shadeLabel?: string;
   gaps?: { from: number; to: number; partial: boolean }[]; // sans mesure, ou mesuré en partie
   marks?: { x: number; label: string; key?: string }[]; // repères verticaux nommés ; masqués avec leur série
+  live?: { x: number; y: number; label: string; key: string }; // valeur du moment, au bout de la courbe ``key``
   bounds?: number[]; // limites de jours
   now?: number | null;
   ticks: { x: number; label: string; short?: string }[]; // axe horizontal ; le nom court quand la place manque
@@ -87,6 +88,7 @@ export default function Plot({
   shadeLabel,
   gaps = [],
   marks: noted = [],
+  live,
   bounds = [],
   now = null,
   ticks,
@@ -153,6 +155,12 @@ export default function Plot({
     [padL, size.width],
     10 * zoom,
   );
+  // Point du moment : sa valeur à droite. Au bord du cadre, à gauche, mais au-dessus de la courbe,
+  // ou au-dessous si elle vient de plus haut : elle ne la cache pas.
+  const lively = live && lines.find((line) => line.key === live.key);
+  const beside = live && sx(live.x) + (live.label.length * 8 + 14) * zoom > padL + width ? "before" : "after";
+  const drawn = lively?.points.at(-2)?.y ?? 0;
+  const aside = !live || beside === "after" ? 0 : (drawn > live.y ? 20 : -20) * zoom;
   const levels: number[] = [];
   for (let value = Math.ceil(bottom / step - 1e-6) * step; value <= top + step / 1000; value += step) levels.push(Math.abs(value) < 1e-9 ? 0 : value);
   const digits = step < 0.1 ? (Math.abs(step * 100 - Math.round(step * 100)) < 1e-6 ? 2 : 3) : step % 1 === 0 ? 0 : step * 10 % 1 === 0 ? 1 : 2;
@@ -305,6 +313,7 @@ export default function Plot({
           {marks.map((mark) => (
             <line key={mark.x} className="nx-markline" x1={sx(mark.x)} x2={sx(mark.x)} y1={padT - 4} y2={padT + height} />
           ))}
+          {live && lively && <circle className="nx-dot" cx={sx(live.x)} cy={scale(lively)(live.y)} r={5 * zoom} style={{ color: lively.color }} />}
           {now !== null && !overlay && <line className="nx-nowline" x1={sx(now)} x2={sx(now)} y1={padT} y2={padT + height} />}
           {at !== null && <line className="nx-readline" x1={sx(at)} x2={sx(at)} y1={padT} y2={padT + height} />}
         </svg>
@@ -352,6 +361,15 @@ export default function Plot({
               {mark.label}
             </span>
           ))}
+          {live && lively && (
+            <span
+              className="nx-axis nx-mark-label nx-live-label"
+              data-side={beside}
+              style={{ top: Math.max(padT + 9 * zoom, Math.min(padT + height - 9 * zoom, scale(lively)(live.y) + aside)), left: sx(live.x) + (beside === "after" ? 9 : -4) * zoom, color: lively.color }}
+            >
+              {live.label}
+            </span>
+          )}
           {!hideTicks &&
             ticks.map((tick) => (
               <span key={tick.x} className="nx-axis nx-tick" style={{ top: padT + height + 13 * zoom, left: sx(tick.x) }}>

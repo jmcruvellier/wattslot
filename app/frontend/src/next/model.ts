@@ -6,7 +6,7 @@ import { clock, duration, kwh, percent, power, wholeHour } from "../plan/format"
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
 import type { BatteryCurve, Bar, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
-import { shiftDay, type Balance, type CycleRecord, type LatestCycle, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
+import { shiftDay, type Balance, type CycleRecord, type LatestCycle, type PowerPoint, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
 import { keyOf, kindOf, type House } from "./home";
 import { hourState, hourValue, levelPoints, meanPoints, openMean, openNet, openOf } from "./openHours";
 import type { Line, LinePoint, Reading } from "./plotMath";
@@ -76,6 +76,34 @@ function seg(bar: Bar, state: SegState, extra: Partial<Seg> = {}): Seg {
 
 /** Couleur d'une vitesse : au-delà de la troisième, celle de la plus puissante. */
 export const speedOf = (item: Seg): number | undefined => (item.speed == null ? undefined : Math.min(item.speed, 2));
+
+export const speedColor = (speed: number | null | undefined): string | null => (speed == null ? null : `var(--nx-speed-${Math.min(speed, 2)})`);
+
+/** Vitesses vues dans la journée, de la moins à la plus puissante. */
+export function powerSpeeds(points: PowerPoint[]): PowerPoint[] {
+  const seen = new Map(points.filter((point) => point.speed !== null).map((point) => [point.speed, point]));
+  return [...seen.values()].sort((a, b) => (a.speed ?? 0) - (b.speed ?? 0));
+}
+
+/** La courbe du jour coupée à chaque changement de vitesse. Le trait qui relie deux
+ * vitesses est à la plus puissante : un pic garde sa couleur des deux côtés. Rien ne les relie là où
+ * les mesures manquent. */
+export function powerRuns(points: PowerPoint[]): { from: number; point: PowerPoint; points: LinePoint[] }[] {
+  const runs: { from: number; point: PowerPoint; points: LinePoint[] }[] = [];
+  let last: PowerPoint | null = null;
+  for (const point of points) {
+    const at = { x: point.hour, y: point.watts, measured: true };
+    const joined = last !== null && point.hour - last.hour < 0.125; // un pas de cinq minutes, le dernier compris
+    const run = runs[runs.length - 1];
+    if (last && joined && (last.speed === point.speed || point.watts < last.watts)) run.points.push(at);
+    if (!last || !joined || last.speed !== point.speed) {
+      const before = last !== null && joined && point.watts >= last.watts ? [{ x: last.hour, y: last.watts, measured: true }] : [];
+      runs.push({ from: point.hour, point, points: [...before, at] });
+    }
+    last = point;
+  }
+  return runs;
+}
 
 /** Partie d'un bloc prévu qui reste à venir après ``from``, son énergie au prorata. */
 function remaining(bar: Bar, from: number): Bar | null {
@@ -657,17 +685,24 @@ export function currentCycle(latest: LatestCycle | null | undefined): CycleRecor
   };
 }
 
-export function cycleShape(cycle: CycleRecord, usual: Usual | null): { points: LinePoint[]; band: { x: number; low: number; high: number }[] | undefined } {
+export function cycleShape(cycle: CycleRecord, usual: Usual | null, live: number | null = null): { points: LinePoint[]; band: { x: number; low: number; high: number }[] | undefined } {
   const end = cycle.minutes / 60;
   const [before, after] = [cycle.before_w ?? null, cycle.after_w ?? null];
   const rest = before ?? after ?? 0;
+  const running = cycle.current === "running";
   const points: LinePoint[] = [
     ...(before === null ? [] : [{ x: -0.25, y: before, measured: true }]),
     { x: 0, y: rest, measured: before !== null },
-    // Dernier quart d'heure entamé : sa moyenne est au milieu de sa partie en marche.
-    ...cycle.watts.map((watts, i) => ({ x: Math.min((i + 0.5) / 4, (i / 4 + end) / 2), y: watts, measured: true })),
-    // En marche : la courbe s'arrête à la dernière mesure, sans retomber ni se prolonger.
-    cycle.current === "running" ? { x: end, y: cycle.watts.at(-1) ?? rest, measured: true } : { x: end, y: after ?? rest, measured: after !== null },
+    // Dernier quart d'heure entamé : sa moyenne est au milieu de sa partie en marche. En marche, elle
+    // change encore : pointillé depuis la fin du quart d'heure d'avant.
+    ...cycle.watts.map((watts, i): LinePoint => {
+      const x = Math.min((i + 0.5) / 4, (i / 4 + end) / 2);
+      const open = running && i === cycle.watts.length - 1;
+      return { x, y: watts, measured: !open, span: running ? [i / 4, open ? end : (i + 1) / 4] : undefined };
+    }),
+    // En marche : la courbe finit sur la puissance du moment (``live``), celle que dit l'en-tête ;
+    // sans elle, sur la dernière moyenne. Elle ne retombe pas et ne se prolonge pas.
+    running ? { x: end, y: live ?? cycle.watts.at(-1) ?? rest, measured: false } : { x: end, y: after ?? rest, measured: after !== null },
     ...(after === null ? [] : [{ x: end + 0.25, y: after, measured: true }]),
   ];
   const last = usual?.high_w.length ?? 0;

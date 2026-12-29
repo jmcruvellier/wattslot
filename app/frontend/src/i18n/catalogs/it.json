@@ -2857,6 +2857,7 @@
     "only_whole_sun": "Misure di questo solo impianto. La previsione esiste solo per l'insieme dei pannelli.",
     "only_whole_battery": "Misure di questa sola batteria. Il piano di carica è calcolato per l'insieme.",
     "only_whole_grid": "Misure di questo solo allacciamento. La previsione esiste solo per l'insieme.",
+    "day_power": "Potenza di oggi",
     "own_hours": "Energia di ogni ora",
     "stored": "Energia accumulata",
     "until": "fino alle {time}",

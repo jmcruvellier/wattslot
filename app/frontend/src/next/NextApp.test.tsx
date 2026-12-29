@@ -869,7 +869,8 @@ describe("nouveau design", () => {
         await show("check", { cycles: [last], latest: running });
         const chart = await screen.findByRole("group", { name: "Puissance du cycle" });
         expect(state()).toHaveTextContent(/^Cycle en cours$/);
-        expect(chart.querySelectorAll(".nx-line:not([d=''])")).toHaveLength(1);
+        expect(chart.querySelectorAll(".nx-line:not([d=''])")).toHaveLength(2); // clos, puis en cours
+        expect(chart.querySelector(".nx-live-label")).toBeNull(); // capteur muet
         expect(chart.querySelector(".nx-band")).not.toBeNull();
         expect([...chart.querySelectorAll(".nx-mark-label")].map((item) => item.textContent)).toEqual(["40 min", "2h30 d'habitude"]);
         expect(facts()).toHaveTextContent(/Durée écoulée.*40 min.*sur 2h30 d'habitude.*Énergie à ce stade.*0,48 kWh.*sur 1,04 kWh d'habitude.*Moyenne à ce stade.*720 W.*d'habitude 407 W/);
@@ -879,9 +880,24 @@ describe("nouveau design", () => {
       it("la courbe s'arrête à la dernière mesure", async () => {
         await show("check", { cycles: [last], latest: running });
         const chart = await screen.findByRole("group", { name: "Puissance du cycle" });
-        const numbers = (chart.querySelector(".nx-line:not([d=''])")!.getAttribute("d")!.match(/-?[\d.]+/g) ?? []).map(Number);
+        const numbers = (chart.querySelector(".nx-line-planned:not([d=''])")!.getAttribute("d")!.match(/-?[\d.]+/g) ?? []).map(Number);
         const mark = Number(chart.querySelector(".nx-markline")!.getAttribute("x1"));
         expect(Math.max(...numbers.filter((_, i) => i % 2 === 0))).toBeCloseTo(mark, 0);
+      });
+
+      it.each(["check", "cycles"])("%s : la courbe finit sur la puissance que dit l'en-tête", async (tab) => {
+        const at = "2026-06-10T10:40:00Z";
+        const values = { key: "washer", name: "Lave-linge", kind: "WashingMachine", behavior: "CycleBehavior", usual, alert: null, days: [], months: [], notes: [], cycles: [last], latest: running };
+        await show(tab, values);
+        serve([WASHER], { "api/history/devices/": values, "api/instant": { moment: at, devices: { washer: { power_w: 393, reading: { at } } } } });
+        window.dispatchEvent(new Event(RUN_EVENT));
+        await waitFor(() => expect(document.querySelector(".nx-live-label")).toHaveTextContent("393 W"));
+        expect(screen.getByText(/393 W en ce moment/)).toBeInTheDocument();
+        const chart = screen.getByRole("group", { name: "Puissance du cycle" });
+        const [x, y] = (chart.querySelector(".nx-line-planned")!.getAttribute("d")!.match(/-?[\d.]+/g) ?? []).map(Number).slice(-2);
+        const dot = chart.querySelector(".nx-dot")!;
+        expect(Number(dot.getAttribute("cx"))).toBeCloseTo(x, 0);
+        expect(Number(dot.getAttribute("cy"))).toBeCloseTo(y, 0);
       });
 
       it("arrêté : dernière courbe gardée, fin à confirmer ; mesures interrompues dites", async () => {
@@ -901,7 +917,7 @@ describe("nouveau design", () => {
         await show("check", { cycles: [], usual: null, latest: running });
         const chart = await screen.findByRole("group", { name: "Puissance du cycle" });
         expect(chart.querySelector(".nx-band")).toBeNull();
-        expect(chart.querySelectorAll(".nx-line:not([d=''])")).toHaveLength(1);
+        expect(chart.querySelectorAll(".nx-line:not([d=''])")).toHaveLength(2);
         expect(facts()).not.toHaveTextContent("d'habitude");
       });
 

@@ -2857,6 +2857,7 @@
     "only_whole_sun": "Metingen van alleen deze installatie. De voorspelling bestaat alleen voor alle panelen samen.",
     "only_whole_battery": "Metingen van alleen deze batterij. Het laadplan wordt voor alle samen berekend.",
     "only_whole_grid": "Metingen van alleen deze aansluiting. De voorspelling bestaat alleen voor het geheel.",
+    "day_power": "Vermogen vandaag",
     "own_hours": "Energie per uur",
     "stored": "Opgeslagen energie",
     "until": "tot {time}",

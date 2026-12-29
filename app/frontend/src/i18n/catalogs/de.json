@@ -2857,6 +2857,7 @@
     "only_whole_sun": "Messwerte nur dieser Anlage. Die Prognose gibt es nur für alle Module zusammen.",
     "only_whole_battery": "Messwerte nur dieser Batterie. Der Ladeplan wird für alle zusammen berechnet.",
     "only_whole_grid": "Messwerte nur dieses Anschlusses. Die Prognose gibt es nur für alles zusammen.",
+    "day_power": "Leistung heute",
     "own_hours": "Energie jeder Stunde",
     "stored": "Gespeicherte Energie",
     "until": "bis {time}",

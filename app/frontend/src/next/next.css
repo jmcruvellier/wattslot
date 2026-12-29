@@ -201,6 +201,13 @@ html[data-design="next"]:is([data-theme="ocean"], [data-theme="meadow"], [data-t
   --nx-on-primary: var(--accent-text);
 }
 
+/* Vitesses d'une marche continue (filtration), de la moins à la plus puissante. */
+html[data-design="next"] {
+  --nx-speed-0: #4f95ab;
+  --nx-speed-1: #8f70c9;
+  --nx-speed-2: #dc7350;
+}
+
 /* Cycles d'une même journée : la première couleur est celle du thème, les autres s'en distinguent
    aussi pour un daltonien. */
 html[data-design="next"],
@@ -1968,6 +1975,13 @@ html[data-design="next"] .nx select.nx-period-select {
   border-right: 1px solid var(--nx-line-strong);
 }
 
+/* Le trait sépare deux appareils : rien après le dernier. */
+.nx .nx-later-item:last-child {
+  margin-right: 0;
+  padding-right: 0;
+  border-right: 0;
+}
+
 .nx-later-item span {
   display: grid;
   flex: 1;
@@ -2397,15 +2411,15 @@ html[data-design="next"] .nx select.nx-period-select {
 
 /* Vitesses d'une marche continue (filtration), de la moins à la plus puissante. */
 :is(.nx-seg, .nx-card-day i)[data-speed="0"] {
-  --tone: #4f95ab;
+  --tone: var(--nx-speed-0);
 }
 
 :is(.nx-seg, .nx-card-day i)[data-speed="1"] {
-  --tone: #8f70c9;
+  --tone: var(--nx-speed-1);
 }
 
 :is(.nx-seg, .nx-card-day i)[data-speed="2"] {
-  --tone: #dc7350;
+  --tone: var(--nx-speed-2);
 }
 
 .nx-seg[data-state="planned"] {
@@ -2642,6 +2656,15 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-mark-label[data-side="after"] {
   transform: translate(0, -50%);
+}
+
+/* Puissance du moment, au bout de la courbe d'un cycle en cours : lisible par-dessus la plage. */
+.nx-live-label {
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: var(--sm);
+  font-weight: 600;
 }
 
 .nx-plot[data-pick] {
@@ -5922,6 +5945,13 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     flex: 1 1 40%;
     gap: var(--s2);
     margin-right: var(--s2);
+  }
+
+  /* Deux par rangée : pas de trait non plus au bout de la première. */
+  .nx .nx-later-item:nth-child(2n) {
+    margin-right: 0;
+    padding-right: 0;
+    border-right: 0;
   }
 
   .nx {

@@ -2857,6 +2857,7 @@
     "only_whole_sun": "Mediciones solo de esta instalación. La previsión solo existe para el conjunto de los paneles.",
     "only_whole_battery": "Mediciones solo de esta batería. El plan de carga se calcula para el conjunto.",
     "only_whole_grid": "Mediciones solo de esta conexión. La previsión solo existe para el conjunto.",
+    "day_power": "Potencia de hoy",
     "own_hours": "Energía de cada hora",
     "stored": "Energía guardada",
     "until": "hasta las {time}",

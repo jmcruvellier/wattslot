@@ -78,7 +78,7 @@ What a **day**, a **month** or a **year** cost, against what it would have cost 
 
 ## Devices
 
-Appliances WattSlot can schedule under **Controllable**, the others under **Monitored only**, then what produces and stores. For each one, its energy today or over 30 days.
+Appliances WattSlot can schedule under **Controllable**, the others under **Monitored only**, then what produces and stores. For each one, its energy today or over 30 days. An appliance with a running time to schedule, such as a pool pump, has no cycles: its sheet shows its power through the day, one colour per speed.
 
 ![Devices](images/en/devices-desktop-light.png)
 

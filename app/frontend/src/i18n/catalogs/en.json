@@ -2857,6 +2857,7 @@
     "only_whole_sun": "Measurements of this installation only. The forecast exists only for all the panels together.",
     "only_whole_battery": "Measurements of this battery only. The charging plan is calculated for all of them together.",
     "only_whole_grid": "Measurements of this connection only. The forecast exists only for the whole.",
+    "day_power": "Power today",
     "own_hours": "Energy of each hour",
     "stored": "Energy stored",
     "until": "until {time}",

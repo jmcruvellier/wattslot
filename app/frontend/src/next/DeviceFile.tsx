@@ -13,7 +13,7 @@ import { clock, duration, kwh, longDate, percent, power, time, wholeHour } from 
 import { capitalized } from "../plan/sky";
 import { useFocus } from "./assistant/context";
 import { GapKeys } from "./coverage";
-import { useApi, useNowMinute, type CycleRecord, type DayReport, type DaySum, type DeviceHistory, type LatestAnswer, type LatestCycle, type NoteKind, type Usual } from "./data";
+import { useApi, useNowMinute, type CycleRecord, type DayReport, type DaySum, type DeviceHistory, type LatestAnswer, type LatestCycle, type NoteKind, type PowerPoint, type Usual } from "./data";
 import { shortDay } from "./units";
 import { DeviceEditor } from "./editors";
 import { kindOf, settingsOf, useHouse } from "./home";
@@ -21,7 +21,7 @@ import { DeviceGlyph, Glyph } from "./icons";
 import { ownPower, readingNote, type LiveNow } from "./instant";
 import { WithNow } from "./WithNow";
 import { groupKey, ownNow, partsOf, sourceOf, type Source } from "./installation";
-import { COLORS, costOf, currentCycle, cycleShape, gapsOf, periodCells, STACK, type DayRow } from "./model";
+import { COLORS, costOf, currentCycle, cycleShape, gapsOf, periodCells, powerRuns, powerSpeeds, speedColor, STACK, type DayRow } from "./model";
 import { usePanel } from "./panel";
 import { EnergyMonth, EnergyToday } from "./PanelView";
 import Plot from "./Plot";
@@ -126,7 +126,7 @@ function useHistory(key: string, active: boolean) {
   }, [missing, reload]);
   if (live?.latest && live.latest !== last) setLast(live.latest);
   const latest = live === undefined ? data?.latest : (live.latest ?? (behind ? last : null));
-  return { data: data && { ...data, latest: latest ?? null }, loading, reload };
+  return { data: data && { ...data, latest: latest ?? null, power: live?.power?.length ? live.power : data.power }, loading, reload };
 }
 
 /** Aujourd'hui, heure par heure, d'après les seuls capteurs de l'équipement. */
@@ -136,6 +136,7 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
   const { devices } = useShell();
   const minute = useNowMinute();
   const hours = history.today ?? [];
+  const curve = history.power ?? [];
   const series = useSeries();
   const sides = which ? OWN_SIDES[which] : [{ label: "next.consumption", color: COLORS.home }];
   const at = (hour: number) => hours.find((item) => item.hour === hour);
@@ -202,7 +203,7 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
           </WithNow>
         </>
       )}
-      <h3>{t("next.own_hours")}</h3>
+      <h3>{t(curve.length > 0 ? "next.day_power" : "next.own_hours")}</h3>
       {back && (
         <div className="nx-keys">
           {sides.map((side, i) => (
@@ -213,7 +214,9 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
           ))}
         </div>
       )}
-      {known ? (
+      {curve.length > 0 ? (
+        <DayPower points={curve} ticks={ticks} now={minute / 60} />
+      ) : known ? (
         <Plot
           label={t("next.own_hours")}
           unit="kWh"
@@ -253,6 +256,48 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
   );
 }
 
+/** Puissance du jour d'une marche continue, d'une couleur par vitesse, comme sur la frise. */
+function DayPower({ points, ticks, now }: { points: PowerPoint[]; ticks: { x: number; label: string }[]; now: number }) {
+  const { language, t } = useI18n();
+  const color = (point: PowerPoint) => speedColor(point.speed) ?? "var(--text-dim)";
+  const speeds = powerSpeeds(points);
+  const plain = speeds.length === 0; // une seule vitesse, ou à l'arrêt depuis minuit
+  return (
+    <>
+      {!plain && (
+        <div className="nx-keys">
+          {speeds.map((point) => (
+            <span key={point.speed}>
+              <i style={{ background: color(point) }} />
+              {point.mode}
+            </span>
+          ))}
+        </div>
+      )}
+      <Plot
+        label={t("next.day_power")}
+        unit="W"
+        domain={[0, 24]}
+        min={100}
+        ticks={ticks}
+        now={now}
+        lines={powerRuns(points).map((run) => ({
+          key: String(run.from),
+          label: run.point.mode ?? t("next.consumption"),
+          color: plain ? COLORS.home : color(run.point),
+          unit: "W",
+          points: run.points,
+        }))}
+        stops={points.map((point) => point.hour)}
+        read={(x) => {
+          const point = points.find((item) => item.hour === x);
+          return point ? { title: clock(point.hour * 60, language), rows: [{ label: point.mode ?? t("next.consumption"), value: `${kwh(point.watts, 0)} W`, color: plain ? COLORS.home : color(point) }] } : null;
+        }}
+      />
+    </>
+  );
+}
+
 const QUARTER = 0.25;
 
 const CYCLE_COLORS = 5;
@@ -260,10 +305,16 @@ const SIDE_KEYS = ["energy", "returned"];
 /** Couleur d'un cycle parmi ceux de sa journée : elle suit son rang, pas le choix. */
 const cycleColor = (index: number) => `var(--nx-cycle-${(index % CYCLE_COLORS) + 1})`;
 
+/** Un cycle en marche finit sur la puissance du moment, relue avec celle de l'en-tête. */
+function CycleChart({ device, ...props }: { device: string; cycles: CycleRecord[]; chosen: CycleRecord; usual: Usual | null }) {
+  if (!props.cycles.some((item) => item.current === "running")) return <CyclePlot {...props} live={null} />;
+  return <WithNow>{(now) => <CyclePlot {...props} live={ownPower(now, device)} />}</WithNow>;
+}
+
 /** Puissance d'un cycle, quart d'heure par quart d'heure, sur la plage de ses cycles d'avant. Les
  * cycles d'une même journée se superposent, chacun depuis son départ. Un cycle reconstitué n'a pas
  * de courbe : la plage habituelle reste seule, et sa durée approchée n'étire pas l'axe. */
-function CycleChart({ cycles: all, chosen, usual }: { cycles: CycleRecord[]; chosen: CycleRecord; usual: Usual | null }) {
+function CyclePlot({ cycles: all, chosen, usual, live }: { cycles: CycleRecord[]; chosen: CycleRecord; usual: Usual | null; live: number | null }) {
   const { language, t } = useI18n();
   const several = all.length > 1;
   const series = useSeries();
@@ -283,13 +334,14 @@ function CycleChart({ cycles: all, chosen, usual }: { cycles: CycleRecord[]; cho
     label: name(i),
     color: several ? cycleColor(rank(i)) : "var(--nx-accent)",
     unit: "W",
-    points: cycleShape(item, usual).points,
+    points: cycleShape(item, usual, live).points,
     weight: !several ? undefined : item === chosen ? ("strong" as const) : ("light" as const),
   }));
   const point = (index: number) => (index + 0.5) * QUARTER;
   const every = hours > 6 ? 2 : hours > 2 ? 1 : 0.5;
   const ticks = Array.from({ length: Math.floor(hours / every) + 1 }, (_, i) => ({ x: i * every, label: i === 0 ? "0" : duration(Math.round(i * every * 60), language) }));
   const current = cycles.find((item) => item.current);
+  const direct = current?.current === "running" && live !== null ? { key: current.start, x: current.minutes / 60, y: live, label: power(live) } : undefined;
   const long = usual !== null && (chosen.hourly || cycles.some((item) => Math.abs(usual.minutes - item.minutes) > 5));
   return (
     <>
@@ -326,6 +378,7 @@ function CycleChart({ cycles: all, chosen, usual }: { cycles: CycleRecord[]; cho
           ...(current ? [{ key: current.start, x: current.minutes / 60, label: duration(current.minutes, language) }] : []),
           ...(long ? [{ key: "usual", x: usual.minutes / 60, label: t("next.usual_length", { length: duration(usual.minutes, language) }) }] : []),
         ]}
+        live={direct}
         stops={Array.from({ length: steps }, (_, i) => point(i))}
         read={(x) => {
           const i = Math.floor(x / QUARTER);
@@ -333,6 +386,8 @@ function CycleChart({ cycles: all, chosen, usual }: { cycles: CycleRecord[]; cho
             title: t("next.after", { length: duration(i * 15, language) }),
             rows: [
               ...cycles.map((item, n) => ({ key: item.start, label: name(n), value: item.watts[i] === undefined ? "—" : `${kwh(item.watts[i], 0)} W`, color: lines[n].color })),
+              // Quart d'heure entamé : sa moyenne n'est pas la puissance au bout de la courbe.
+              ...(direct && i === (current?.watts.length ?? 0) - 1 ? [{ key: direct.key, label: t("next.right_now"), value: direct.label }] : []),
               ...(usual?.high_w[i] !== undefined ? [{ key: "usual", label: t("next.usual"), value: `${kwh(usual.low_w[i], 0)} – ${kwh(usual.high_w[i], 0)} W` }] : []),
             ],
           };
@@ -537,7 +592,7 @@ function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; en
           {cycle.hourly ? t("next.cycle_hourly") : usual ? t("next.as_usual", { count: usual.cycles }) : t("next.not_enough_cycles")}
         </p>
       )}
-      {!cycle.hourly && <CycleChart cycles={[cycle]} chosen={cycle} usual={usual} />}
+      {!cycle.hourly && <CycleChart device={history.key} cycles={[cycle]} chosen={cycle} usual={usual} />}
       <CycleFacts cycle={cycle} usual={usual} />
       {(cycle.split || cycle.uncertain) && <p className="nx-note">{t(cycle.split ? "next.cycle_split" : "next.cycle_uncertain")}</p>}
     </div>
@@ -687,7 +742,7 @@ function CyclesTab({ history, end, due }: { history: DeviceHistory; end: number 
           </span>
         </p>
       )}
-      <CycleChart cycles={together} chosen={cycle} usual={usual} />
+      <CycleChart device={history.key} cycles={together} chosen={cycle} usual={usual} />
       {together.length > 1 ? (
         <CycleTable device={history.key} cycles={together} chosen={cycle} usual={usual} onChoose={choose} />
       ) : (

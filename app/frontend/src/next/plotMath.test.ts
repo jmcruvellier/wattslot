@@ -71,6 +71,37 @@ describe("courbe d'un cycle", () => {
     expect(points[0]).toMatchObject({ x: 0, measured: false });
     expect(points.at(-1)).toMatchObject({ x: 50 / 60, measured: false });
   });
+
+  describe("en marche", () => {
+    const running: CycleRecord = { ...cycle, minutes: 27, watts: [320, 373], before_w: 2, current: "running" };
+    const drawn = (item: CycleRecord, live: number | null) => curve(cycleShape(item, usual, live).points, (x) => x * 100, (y) => 1000 - y, 1000);
+    const xs = (path: string) => (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number).filter((_, i) => i % 2 === 0);
+
+    it("finit sur la puissance du moment, sans toucher aux moyennes", () => {
+      const { points } = cycleShape(running, usual, 393);
+      expect(points.at(-1)).toEqual({ x: 27 / 60, y: 393, measured: false });
+      expect(points.slice(2, -1).map((item) => [item.y, item.measured])).toEqual([[320, true], [373, false]]);
+    });
+
+    it("trait plein jusqu'au dernier quart d'heure clos, pointillé ensuite", () => {
+      const { solid, dashed } = drawn(running, 393);
+      expect(Math.max(...xs(solid))).toBeCloseTo(25, 0);
+      expect([Math.min(...xs(dashed)), Math.max(...xs(dashed))]).toEqual([25, 45]);
+    });
+
+    it("premier quart d'heure : tout est provisoire depuis le départ", () => {
+      const { solid, dashed } = drawn({ ...running, minutes: 8, watts: [250] }, 300);
+      expect(Math.max(...xs(solid))).toBe(0);
+      expect(Math.min(...xs(dashed))).toBe(0);
+    });
+
+    it("puissance du moment inconnue : la dernière moyenne ; arrêté : elle ne compte plus", () => {
+      expect(cycleShape(running, usual).points.at(-1)).toMatchObject({ y: 373, measured: false });
+      const stopped = cycleShape({ ...running, current: "pending" }, usual, 393).points;
+      expect(stopped.some((item) => item.y === 393)).toBe(false);
+      expect(stopped.find((item) => item.y === 373)?.measured).toBe(true);
+    });
+  });
 });
 
 describe("nombres entiers sur l'axe de droite", () => {

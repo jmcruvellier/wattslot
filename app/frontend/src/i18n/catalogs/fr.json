@@ -2857,6 +2857,7 @@
     "only_whole_sun": "Mesures de cette installation seule. La prévision n'existe que pour l'ensemble des panneaux.",
     "only_whole_battery": "Mesures de cette batterie seule. Le plan de charge est calculé pour l'ensemble.",
     "only_whole_grid": "Mesures de ce raccordement seul. La prévision n'existe que pour l'ensemble.",
+    "day_power": "Puissance du jour",
     "own_hours": "Énergie de chaque heure",
     "stored": "Énergie gardée",
     "until": "jusqu'à {time}",
