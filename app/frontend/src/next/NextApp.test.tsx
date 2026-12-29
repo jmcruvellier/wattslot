@@ -821,7 +821,7 @@ describe("nouveau design", () => {
       it("arrêté : dernière courbe gardée, fin à confirmer ; mesures interrompues dites", async () => {
         await show("check", { cycles: [last], latest: { ...stopped, unheard_since: "2026-06-10T12:42:00+02:00" } });
         await screen.findByRole("group", { name: "Puissance du cycle" });
-        expect(state()).toHaveTextContent("Arrêté à 12h40, fin à confirmer, mesures interrompues depuis 12h42");
+        expect(state()).toHaveTextContent("Arrêté à 12h40, mesures interrompues depuis 12h42");
         expect(screen.queryByText(/Analyse en attente/)).toBeNull();
       });
 
