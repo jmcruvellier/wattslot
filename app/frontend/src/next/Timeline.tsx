@@ -152,7 +152,7 @@ export default function Timeline({
   const shades = offPeak(report?.hours ?? []);
   const style = { "--before": `${before}px`, "--after": `${after}px`, "--count": rows.length } as CSSProperties;
   // Proposée, la charge complète n'est pas dans les courbes : cela se dit à côté d'elles.
-  const without = level && rows.some((row) => row.charge && row.segs.some((item) => item.state === "proposed"));
+  const without = level && rows.some((row) => [...row.segs, ...(row.behind ?? [])].some((item) => item.state === "proposed"));
   // Fins de cycle d'où part une liaison : leur énergie s'écrit de l'autre côté si elle y tient.
   const leaving = (row: DayRow) => (view?.timeline.links ?? []).filter((link) => link.source === row.device).map((link) => link.from_hour);
   return (
@@ -207,32 +207,62 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
   const { language, t } = useI18n();
   const { open, go } = usePanel();
   const file = () =>
-    row.charge ? open({ kind: "charge", day }) : row.key ? go({ view: "devices", device: row.key, tab: null }) : open({ kind: "energy", which: "battery" });
+    row.key ? go({ view: "devices", device: row.key, tab: null }) : open({ kind: "energy", which: "battery" });
   const act = (item: Seg) => {
-    if (row.type === "cycle" && item.cycle && (item.state === "planned" || item.state === "confirmed" || item.state === "missed") && !item.carried) {
+    if (item.full) open({ kind: "charge", day });
+    else if (row.type === "cycle" && item.cycle && (item.state === "planned" || item.state === "confirmed" || item.state === "missed") && !item.carried) {
       open({ kind: "start", cycle: item.cycle, day });
-    } else if (row.type === "cycle" || row.charge) file();
+    } else if (row.type === "cycle") file();
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };
   const sides = labelSides(row.segs, width, t, char, now, left);
   // Un bloc trop court pour son énergie la donne au survol, au clavier et au toucher.
   const [read, setRead] = useState<number | null>(null);
-  const shown = read === null ? undefined : row.segs[read];
+  const behind = row.behind ?? [];
+  const shown = read === null ? undefined : (row.segs[read] ?? behind[read - row.segs.length]);
   const times = (item: Seg) => `${item.since != null ? `${clock(item.since * 60, language)} (${t("next.eve")})` : clock(item.start * 60, language)} – ${clock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`;
   const middle = shown ? (Math.max(0, shown.start) + Math.min(24, shown.end)) / 2 : 0;
+  const name = (
+    <Plain className="nx-row-name" onClick={file}>
+      {!row.sub && <DeviceGlyph kind={row.kind} size={24} />}
+      <b title={row.name}>{row.name}</b>
+      <span data-state={row.state}>{[row.when, cost].filter(Boolean).join(" · ")}</span>
+    </Plain>
+  );
   return (
-    <li className="nx-row" data-kind={row.kind ?? "OtherLoad"} data-sub={row.sub} data-charge={row.charge}>
-      <Plain className="nx-row-name" onClick={file}>
-        {(!row.sub || row.charge) && <DeviceGlyph kind={row.kind} size={24} />}
-        <b title={row.name}>{row.name}</b>
-        <span data-state={row.state}>{[row.when, cost].filter(Boolean).join(" · ")}</span>
-      </Plain>
+    <li className="nx-row" data-kind={row.kind ?? "OtherLoad"} data-sub={row.sub}>
+      {row.full?.length ? (
+        <div className="nx-row-head">
+          {name}
+          {row.full.map((text) => (
+            <Plain key={text} className="nx-row-full" onClick={() => open({ kind: "charge", day })}>
+              {text}
+            </Plain>
+          ))}
+        </div>
+      ) : (
+        name
+      )}
       <div className="nx-track">
+        {behind.map((item, index) => (
+          <Plain
+            key={`behind-${item.start}-${item.state}`}
+            className="nx-seg nx-seg-behind"
+            data-state={item.state}
+            style={{ left: pct(item.start), width: `${((item.end - item.start) / 24) * 100}%` }}
+            aria-label={`${row.name}, ${t("next.charge.row")}, ${t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed")}, ${times(item)}`}
+            onPointerEnter={() => setRead(row.segs.length + index)}
+            onPointerLeave={(event) => event.pointerType === "mouse" && setRead(null)}
+            onFocus={() => setRead(row.segs.length + index)}
+            onBlur={() => setRead(null)}
+            onClick={() => act(item)}
+          />
+        ))}
         {row.segs.map((item, index) => {
           const label = segLabel(item, t);
           const from = Math.max(0, item.start);
           const to = Math.min(24, item.end);
-          const title = `${row.name}, ${label}, ${times(item)}`;
+          const title = [row.name, item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), !(item.full && item.text) && label, times(item)].filter(Boolean).join(", ");
           return (
             <Plain
               key={`${item.start}-${item.state}-${item.sign}`}
@@ -264,7 +294,8 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
           <div className="nx-reading nx-seg-reading" role="status" style={middle > 12 ? { right: `${100 - (middle / 24) * 100}%` } : { left: pct(middle) }}>
             <strong>{times(shown)}</strong>
             <span>
-              {t(row.charge ? `next.row.${shown.state}` : shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)} <b>{segLabel(shown, t)}</b>
+              {shown.full ? `${t("next.charge.row")}, ${t(shown.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed")}` : t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)}{" "}
+              {!shown.text && !(shown.full && shown.sign === 0) && <b>{segLabel(shown, t)}</b>}
             </span>
           </div>
         )}

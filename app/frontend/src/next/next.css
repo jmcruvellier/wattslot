@@ -2304,6 +2304,34 @@ html[data-design="next"] .nx select.nx-period-select {
   min-height: 26px;
 }
 
+/* Le nom ouvre la batterie, la charge complète sa propre fiche ; elle passe dessous faute de place. */
+.nx-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s3);
+}
+
+.nx .nx-row-head > .nx-row-name {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.nx .nx-row-full {
+  position: relative;
+  z-index: 5;
+  min-height: 26px;
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: var(--sm);
+  line-height: 1.25;
+  text-align: right;
+}
+
+.nx .nx-row-full:hover {
+  color: var(--text);
+}
+
 .nx-row-name b {
   flex: none;
   max-width: 60%;
@@ -6100,11 +6128,17 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   list-style: none;
 }
 
-/* Charge complète : proposée en pointillé, sans fond ; programmée cernée d'un trait plein. Ni l'une
-   ni l'autre n'a la teinte pleine de ce qui est mesuré. */
+/* Charge complète, hachurée : proposée en pointillé, à peine teintée ; confirmée cernée d'un trait
+   plein. Ni l'une ni l'autre n'a la teinte pleine de ce qui est mesuré. */
 .nx-seg[data-state="proposed"] {
   border: 1.5px dotted var(--tone);
-  background: var(--bg);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--tone) 12%, var(--bg)) 0 4px, var(--bg) 4px 9px);
+}
+
+/* Des blocs du plan aux mêmes heures : elle les encadre, derrière eux. */
+.nx .nx-seg-behind {
+  top: -3px;
+  bottom: -3px;
 }
 
 .nx-seg[data-state="programmed"] {

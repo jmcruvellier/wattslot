@@ -450,6 +450,24 @@ describe("nouveau design", () => {
     expect(drawn.querySelectorAll('path[data-planned="true"]')).toHaveLength(1);
   });
 
+  it("frise : la charge complète confirmée est sur la ligne de la batterie, et ouvre sa fiche", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY.day}T01:00:00Z`) }); // 3 h
+    const bar = (start: number, end: number, kwh: number) => ({ start_hour: start, end_hour: end, energy_kwh: kwh, action: "charge", mode: null, carried: false });
+    const row = { device: "Batterie", kind: "battery", planned: [bar(9, 15, 2.8)], actual: [bar(2, 3, 0.8)], phase: null, batteries: [], type: null, follows: null };
+    const option = { kind: "grid", day: TODAY.day, from_hour: 2, to_hour: 6, cost_eur: 0.08, max_percent: 100, energy_kwh: 4 };
+    serve([WASHER, BATTERY], { "api/views/today": { ...TODAY, timeline: { ...TODAY.timeline, rows: [row], statuses: [] }, full_charge: null, full_charge_programmed: option, full_charge_by_hand: true } });
+    await open();
+    const line = await waitFor(() => {
+      const found = document.querySelectorAll<HTMLElement>(".nx-row");
+      expect(found).toHaveLength(1);
+      return found[0];
+    });
+    expect([...line.querySelectorAll(".nx-seg")].map((item) => item.getAttribute("data-state"))).toEqual(["done", "programmed", "planned"]);
+    expect(within(line).getByRole("button", { name: /Charge complète, .*\+3,0 kWh, 3h – 6h/ })).toBeInTheDocument();
+    await userEvent.click(within(line).getByRole("button", { name: /^Charge complète réglée à la main/ }));
+    await waitFor(() => expect(document.querySelector(".nx-charge-panel")).toHaveTextContent("Charge complète"));
+  });
+
   it("Appareils, minuit passé : le cycle parti hier garde sa fin, son départ et toute son énergie", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-16T22:07:00Z") }); // 0 h 07 le 17
     const bar = (values = {}) => ({ start_hour: 0, end_hour: 0.12, energy_kwh: 0.09, action: null, mode: null, carried: false, ...values });
