@@ -218,7 +218,7 @@
       "failed": "Der Vorgang ist fehlgeschlagen: siehe Diagnose."
     },
     "freshness": {
-      "stale_today": "⚠️ Letzte Berechnung vor {hours} h {minutes}: Die automatischen Berechnungen scheinen unterbrochen.",
+      "stale_today": "⚠️ Letzte Berechnung vor {duration}: Die automatischen Berechnungen scheinen unterbrochen.",
       "stopped_yesterday": "⚠️ Die Berechnungen von gestern endeten um {time}: Die automatischen Berechnungen wurden wohl unterbrochen."
     },
     "notices": "Hinweise zum Plan",

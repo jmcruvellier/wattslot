@@ -15,8 +15,8 @@ from pydantic import BaseModel, Field
 
 from wattslot import house_history
 from wattslot.assistant.tools import cost_text, now_text
-from wattslot.languages import number
-from wattslot.planning.explain import catalog, duration_text
+from wattslot.languages import duration, energy_text, percent
+from wattslot.planning.explain import catalog
 from wattslot.planning.warning_texts import long_date
 
 Screen = Literal["now", "day", "week", "period", "device", "cycle", "battery", "home", "settings"]
@@ -31,7 +31,7 @@ class ScreenContext(BaseModel):
 
 
 def _energy(value: float, lang: str) -> str:
-    return f"{number(value, lang, 2)}\u00a0kWh"
+    return energy_text(value, lang)
 
 
 def balance_facts(
@@ -72,7 +72,7 @@ def _cycle(cycle: house_history.CycleRecord, history: Any, lang: str) -> list[st
 
     def measures(of: house_history.CycleRecord | house_history.Usual) -> dict[str, str]:
         return {
-            "duration": duration_text(of.minutes, lang),
+            "duration": duration(of.minutes, lang),
             "energy": _energy(of.energy_kwh, lang),
             "power": f"{of.mean_w} W",
         }
@@ -144,7 +144,7 @@ async def _device(state: Any, context: ScreenContext, lang: str) -> tuple[str, l
         last = history.cycles[0]
         facts.append(
             texts["assistant.context.fact.last_cycle"].format(
-                duration=duration_text(last.minutes, lang),
+                duration=duration(last.minutes, lang),
                 energy=_energy(last.energy_kwh, lang),
                 **_moment(last.start, house.zone, lang),
             )
@@ -155,7 +155,7 @@ async def _device(state: Any, context: ScreenContext, lang: str) -> tuple[str, l
         if history.latest.minutes is not None and history.latest.energy_kwh is not None:
             facts.append(
                 texts["assistant.context.fact.cycle_so_far"].format(
-                    duration=duration_text(history.latest.minutes, lang),
+                    duration=duration(history.latest.minutes, lang),
                     energy=_energy(history.latest.energy_kwh, lang),
                 )
             )
@@ -170,7 +170,7 @@ async def _battery(state: Any, lang: str) -> list[str]:
     level = view.now.soc_percent if view is not None and view.now is not None else None
     facts = []
     if level is not None:
-        value = f"{number(level, lang, 0)}\u00a0%"
+        value = percent(level, lang)
         facts.append(texts["assistant.context.fact.level"].format(value=value))
     house = await house_history.house_of(state)
     today = datetime.now(UTC).astimezone(house.zone).date()

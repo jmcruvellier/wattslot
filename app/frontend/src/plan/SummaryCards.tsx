@@ -7,7 +7,7 @@
 // et Production ; sans carte de production (maison sans solaire), Réseau et Consommation trois.
 
 import { useI18n } from "../i18n/I18nProvider";
-import { hour, kwh, percent } from "./format";
+import { hour, kwh, percentText } from "./format";
 import type { CardLine, DayView, LineKey, Trend } from "./types";
 import Icon from "../ui/Icon";
 import type { IconName } from "../ui/iconPaths";
@@ -30,10 +30,10 @@ export function TrendMark({ trend, label, className }: { trend: Trend; label?: s
   const tone = trend.favorable === null ? "trend-neutral" : trend.favorable ? "trend-good" : "trend-bad";
   const text = {
     none: "—",
-    stable: "● 0%",
+    stable: `● ${percentText(0)}`,
     infinite: "▲", // estimé nul : pas de pourcentage
-    up: `▲ +${percent(trend.percent ?? 0)}%`,
-    down: `▼ ${percent(trend.percent ?? 0)}%`,
+    up: `▲ +${percentText(trend.percent ?? 0)}`,
+    down: `▼ ${percentText(trend.percent ?? 0)}`,
   }[trend.direction];
   return (
     <span className={["trend", tone, className].filter(Boolean).join(" ")} title={label}>
@@ -47,12 +47,12 @@ function detail(line: CardLine, column: "estimated" | "measured", capacity: numb
   if (value === null) return "";
   if (line.key === "soc") {
     const pct = column === "measured" && line.measured_percent !== null ? line.measured_percent : capacity ? (value / capacity) * 100 : null;
-    return pct === null ? "" : `${percent(pct)} %`;
+    return pct === null ? "" : `${percentText(pct)}`;
   }
   if (line.key === "soc_max") {
     const pct = column === "measured" && line.measured_percent !== null ? line.measured_percent : capacity ? (value / capacity) * 100 : null;
     const at = column === "estimated" ? line.estimated_hour : line.measured_hour;
-    return [pct === null ? null : `${percent(pct)} %`, at === null ? null : hour(at, language)].filter(Boolean).join(" · ");
+    return [pct === null ? null : `${percentText(pct)}`, at === null ? null : hour(at, language)].filter(Boolean).join(" · ");
   }
   return "";
 }
@@ -93,8 +93,8 @@ export default function SummaryCards({ view }: { view: DayView }) {
   if (view.kind === "tomorrow" || !view.cards) {
     const s = view.summary;
     const values: Record<LineKey, [number, string]> = {
-      soc: [s.soc_end_kwh, `${percent(s.soc_end_percent)} % · 24h`],
-      soc_max: [s.soc_max_kwh, `${percent(s.soc_max_percent)} % · ${hour(s.soc_max_hour, language === "fr" ? "fr" : "en")}`],
+      soc: [s.soc_end_kwh, `${percentText(s.soc_end_percent)} · 24h`],
+      soc_max: [s.soc_max_kwh, `${percentText(s.soc_max_percent)} · ${hour(s.soc_max_hour, language === "fr" ? "fr" : "en")}`],
       charge: [s.charge_kwh, ""],
       discharge: [s.discharge_kwh, ""],
       grid_import: [s.grid_import_kwh, ""],

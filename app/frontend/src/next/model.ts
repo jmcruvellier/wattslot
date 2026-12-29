@@ -2,7 +2,7 @@
 // ligne par équipement, d'après le bilan du jour (house_history) et la vue du plan. Le mesuré et
 // le prévu restent distincts, et une valeur inconnue reste nulle.
 
-import { clock, duration, kwh, percent, power } from "../plan/format";
+import { clock, duration, kwh, percent, percentText, power, shareText } from "../plan/format";
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
 import type { BatteryCurve, Bar, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
@@ -639,9 +639,8 @@ export function floors(balance: Balance, t: (key: string) => string): Floor[] {
 }
 
 /** Part d'un étage, d'après les valeurs non arrondies. Rien n'est retouché pour faire 100. */
-export function shareText(value: number, total: number): string {
-  const share = total > 0 ? (value / total) * 100 : 0;
-  return share > 0 && share < 0.5 ? "< 1 %" : `${percent(share)} %`;
+export function partText(value: number, total: number): string {
+  return shareText(total > 0 ? (value / total) * 100 : 0);
 }
 
 /** Totaux d'une journée d'après son bilan : la seule source des chiffres mesurés, puis prévus, pour
@@ -671,7 +670,7 @@ export function trend(key: LineKey, forecast: number | null, measured: number | 
   const relative = !level && Math.abs(forecast) >= 0.05;
   const size = level ? Math.round(Math.abs(gap)) : relative ? Math.round(Math.abs(gap / forecast) * 100) : Math.round(Math.abs(gap) * 10) / 10;
   if (size === 0) return { text: "–", tone: "same" };
-  const amount = level ? t(size === 1 ? "next.point_one" : "next.point_other", { count: size }) : relative ? `${kwh(size, 0)} %` : `${kwh(size, 1)} kWh`;
+  const amount = level ? t(size === 1 ? "next.point_one" : "next.point_other", { count: size }) : relative ? percentText(size) : `${kwh(size, 1)} kWh`;
   const wished = key === "production" || level ? 1 : key === "consumption" || key === "grid_import" ? -1 : 0;
   return { text: `${gap > 0 ? "↑ +" : "↓ −"}${amount}`, tone: wished === 0 ? "same" : gap * wished > 0 ? "good" : "bad" };
 }

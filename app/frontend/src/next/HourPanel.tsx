@@ -5,7 +5,7 @@
 import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, kwh, longDate, percent, wholeHour } from "../plan/format";
+import { clock, duration, kwh, longDate, percentText, wholeHour } from "../plan/format";
 import { hourDetails, type Detail } from "../plan/hourDetail";
 import { capitalized, skyLabel, temperature } from "../plan/sky";
 import type { Bar, Timeline } from "../plan/types";
@@ -69,7 +69,7 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
               data.battery && { label: t("next.from_battery"), value: energy(item.battery_kwh) },
               { label: t("next.bought_grid"), value: energy(item.import_kwh), help: item.cost_eur == null ? undefined : money(item.cost_eur) },
               (item.export_kwh ?? 0) >= 0.005 && { label: t("next.sent"), value: energy(item.export_kwh) },
-              data.battery && { label: t("next.battery_at", { time: wholeHour(hour + 1, language) }), value: item.soc_percent === null ? "—" : `${percent(item.soc_percent)} %` },
+              data.battery && { label: t("next.battery_at", { time: wholeHour(hour + 1, language) }), value: item.soc_percent === null ? "—" : percentText(item.soc_percent) },
             ]}
           />
           )}
@@ -90,7 +90,7 @@ function OpenHourTable({ report, item, open }: { report: DayReport; item: Report
   const { language, t } = useI18n();
   const { money } = useCurrency();
   const energy = (value: number | null | undefined) => energyText(value ?? null, 2);
-  const level = (value: number | null | undefined) => (value == null ? "—" : `${percent(value)} %`);
+  const level = (value: number | null | undefined) => (value == null ? "—" : percentText(value));
   const mean = (key: Parameters<typeof openMean>[1]) => energy(openMean(open, key)?.kwh);
   const sold = open.sold?.kwh ?? 0;
   const same = (planned: number | null | undefined, key: Parameters<typeof openMean>[1]) => sameSpan(planned ?? null, openMean(open, key), open, energy);
@@ -172,7 +172,7 @@ function Devices({ lines, timeline, own }: { lines: Detail[]; timeline: Partial<
                     <small>
                       {t("next.measured")} {text(actual)}
                       {(shift !== 0 || gap !== null) &&
-                        ` (${[shift !== 0 && `${shift > 0 ? "+" : "−"}${Math.abs(shift)} min`, gap !== null && `${gap > 0 ? "+" : "−"}${Math.abs(gap)} %`].filter(Boolean).join(", ")})`}
+                        ` (${[shift !== 0 && `${shift > 0 ? "+" : "−"}${duration(Math.abs(shift), language)}`, gap !== null && `${gap > 0 ? "+" : "−"}${percentText(Math.abs(gap))}`].filter(Boolean).join(", ")})`}
                     </small>
                   )}
                   {planned && (

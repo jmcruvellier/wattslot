@@ -106,7 +106,7 @@ def test_series_and_summary_are_those_of_the_v1(path: Path, with_actual: bool) -
     expected = v1("dashboard._resume_journee", state, soc)
     # Totaux arrondis au Wh : la somme des flottants de Python 3.12 (compensée) peut changer le
     # dernier chiffre par rapport aux résultats figés de la v1, calculés en 3.11.
-    assert view.summary.model_dump() == pytest.approx(
+    assert view.summary.model_dump(exclude={"consumption_kwh"}) == pytest.approx(
         {
             "soc_end_kwh": expected["soc_final_kwh"],
             "soc_end_percent": expected["soc_final_pct"],

@@ -9,7 +9,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import type { Language } from "../i18n/translate";
 import { sunWindow } from "./agendaEntries";
 import { cycleLabels } from "./cycleLabel";
-import { clock, duration, hour, kwh, percent, power, time } from "./format";
+import { clock, duration, hour, kwh, percentText, power, time } from "./format";
 import { useState, type ReactNode } from "react";
 
 import { actions, useOptionTexts } from "./fullCharge";
@@ -105,7 +105,7 @@ function DepartureBanner({
   const { language, t } = useI18n();
   const charge = departure.full_charge;
   const tone = { ok: "ok", reliable: "ok", medium: "medium", large: "bad", approximate: "bad" } as const;
-  const level = (energy: number | null, share: number | null) => `${kwh(energy)} kWh · ${percent(share)} %`;
+  const level = (energy: number | null, share: number | null) => `${kwh(energy)} kWh · ${percentText(share)}`;
   const rows: [string, ReactNode][] = [
     [t(`plan.banner.rows.src_${departure.source}`), level(departure.soc_kwh, departure.soc_percent)],
   ];
@@ -132,7 +132,7 @@ function DepartureBanner({
     <Tile
       label={t("plan.banner.departure_title")}
       title={t("plan.banner.departure_tile")}
-      value={`${percent(departure.soc_percent)} %`}
+      value={`${percentText(departure.soc_percent)}`}
       badge={departure.badge && <Badge tone={tone[departure.badge]}>{t(`plan.banner.departure_badge.${departure.badge}`)}</Badge>}
     >
       <Rows rows={rows} />

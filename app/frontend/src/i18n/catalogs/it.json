@@ -153,7 +153,7 @@
       "consumption_actual": "Consumo misurato",
       "soc": "Livello di carica previsto",
       "soc_actual": "Livello di carica misurato",
-      "floor": "Minimo {pct} %",
+      "floor": "Minimo {pct}%",
       "import_actual": "Prelievo misurato",
       "export_actual": "Surplus misurato",
       "grid": "Rete prevista (prelievo − surplus)",
@@ -166,7 +166,7 @@
       "seconds": "calcolo in {seconds} s",
       "production": "Produzione",
       "soc": "Livello di carica",
-      "soc_value": "{start} → {end} %",
+      "soc_value": "{start} → {end}%",
       "soc_max": "massimo",
       "import": "Prelievo dalla rete",
       "import_peak": "di cui ore di punta",
@@ -218,7 +218,7 @@
       "failed": "L'operazione non è riuscita: veda la diagnostica."
     },
     "freshness": {
-      "stale_today": "⚠️ Ultimo calcolo {hours} h {minutes} fa: i calcoli automatici sembrano interrotti.",
+      "stale_today": "⚠️ Ultimo calcolo {duration} fa: i calcoli automatici sembrano interrotti.",
       "stopped_yesterday": "⚠️ I calcoli di ieri si sono fermati alle {time}: i calcoli automatici devono essere stati interrotti."
     },
     "notices": "Avvisi del piano",
@@ -356,7 +356,7 @@
         "no_cycle": "non avviato",
         "measured": "{kwh} kWh misurati",
         "energy": "{kwh} kWh previsti",
-        "full_proposed": "100 % proposto"
+        "full_proposed": "100% proposto"
       },
       "battery_measured": "{name} (misurato)",
       "no_surplus": "Nessun surplus solare previsto (produzione {production} kWh, consumo {consumption} kWh): nessun apparecchio programmato.",
@@ -421,7 +421,7 @@
           "missing": "{hours} ore su 24 senza abbastanza letture (meno di 3 giorni): il loro consumo conta come zero."
         },
         "consumption_regularity": {
-          "text": "Regolarità: il consumo varia di circa il {percent} % da un giorno all'altro.",
+          "text": "Regolarità: il consumo varia di circa il {percent}% da un giorno all'altro.",
           "good": "Si prevede bene.",
           "fair": "Sono possibili differenze da un giorno all'altro.",
           "poor": "Un giorno può essere molto diverso dalla media."
@@ -499,8 +499,8 @@
       "battery_discharge_of": "{battery}: subentra",
       "heading": "La giornata",
       "launched": "avviato",
-      "battery_full": "Batteria piena, 100 %",
-      "charge_end": "Batteria al {pct} %",
+      "battery_full": "Batteria piena, 100%",
+      "charge_end": "Batteria al {pct}%",
       "charge_end_detail": "fine della carica dalla rete"
     },
     "discarded": "Misura impossibile scartata alle {hours}: probabilmente un'interruzione di un sensore.",
@@ -543,11 +543,11 @@
       "cost_more_tiny": "meno di {amount} in più",
       "cost_saving_tiny": "meno di {amount} di risparmio",
       "cost_saving": "circa {amount} di risparmio",
-      "week_as_set": "così com'è impostata: {levels} %",
+      "week_as_set": "così com'è impostata: {levels}%",
       "week_proposed": "proposto: {range}",
       "day_proposed_grid": "Carica dalla rete proposta fino alle {to}",
       "day_proposed_hold": "Proposto: nessuna scarica fino alle {to}",
-      "day_full": "Batteria piena, 100 % (con la proposta)",
+      "day_full": "Batteria piena, 100% (con la proposta)",
       "day_programmed_grid": "Carica dalla rete programmata fino alle {to}",
       "day_programmed_hold": "Nessuna scarica programmata fino alle {to}",
       "day_programmed_detail": "dallo script",
@@ -739,7 +739,7 @@
         },
         "plan_gap": {
           "title": "Scostamento dal piano",
-          "help": "Un ciclo previsto non è iniziato 30 minuti dopo il suo orario, oppure la produzione solare si scosta di oltre il 25 % dalla previsione."
+          "help": "Un ciclo previsto non è iniziato 30 minuti dopo il suo orario, oppure la produzione solare si scosta di oltre il 25% dalla previsione."
         },
         "battery_full": {
           "title": "Batteria piena prima di mezzogiorno",
@@ -747,7 +747,7 @@
         },
         "forecast_drop": {
           "title": "La previsione di domani cala",
-          "help": "La produzione prevista per domani cala di oltre il 30 % rispetto alla previsione più alta vista finora."
+          "help": "La produzione prevista per domani cala di oltre il 30% rispetto alla previsione più alta vista finora."
         },
         "week": {
           "title": "Programma della settimana",
@@ -1694,9 +1694,9 @@
       "internal_error": "Errore durante {component}: {error}",
       "live_readings_refused": "Home Assistant rifiuta di inviare le letture dei sensori: {error}",
       "writes_behind": "{count} misure attendono di essere salvate: il dispositivo non riesce più a stare al passo.",
-      "disk_low": "Restano solo {free} GB liberi ({percent} %) sul disco dei dati di WattSlot.",
+      "disk_low": "Restano solo {free} GB liberi ({percent}%) sul disco dei dati di WattSlot.",
       "backup_space": "Restano solo {free} GB liberi sul disco dei dati: un backup di WattSlot richiede circa {needed} GB e potrebbe non riuscire.",
-      "memory_high": "WattSlot usa {used} MB di memoria da 15 minuti, il {percent} % del limite del suo container.",
+      "memory_high": "WattSlot usa {used} MB di memoria da 15 minuti, il {percent}% del limite del suo container.",
       "memory_heavy": "WattSlot usa {used} MB di memoria da 15 minuti, molto più del solito.",
       "plan_slow": "L'ultimo calcolo del piano ha richiesto {minutes} minuti, molto più del solito.",
       "no_statistics": "Nessuno storico in Home Assistant per: {devices}.",
@@ -1763,7 +1763,7 @@
     "day": "Giorno",
     "forecast": "Previsto",
     "measured": "Misurato",
-    "ratio": "In questi giorni la produzione misurata è il {percent} % della previsione.",
+    "ratio": "In questi giorni la produzione misurata è il {percent}% della previsione.",
     "no_ratio": "Non c'è ancora abbastanza produzione misurata per confrontare.",
     "reason": {
       "no_panels": "Nessun pannello descritto: nessuna previsione Open-Meteo da confrontare.",
@@ -2932,7 +2932,7 @@
     "precision": "Precisione osservata",
     "precision_day": "Prima previsione rispetto a {hours} h misurate.",
     "precision_so_far": "Alle {time}, sulle {hours} h già misurate.",
-    "precision_how": "La grandezza peggiore dà il risultato. Energia: buona fino al 10 % di scarto, media fino al 20 %. Batteria: scarto medio del livello, buona fino a 5 punti, media fino a 12. Acquisti, immissioni, carica e scarica ne derivano: non sono contati due volte.",
+    "precision_how": "La grandezza peggiore dà il risultato. Energia: buona fino al 10% di scarto, media fino al 20%. Batteria: scarto medio del livello, buona fino a 5 punti, media fino a 12. Acquisti, immissioni, carica e scarica ne derivano: non sono contati due volte.",
     "precision_missing": "Non valutato, mancano troppe misure: {items}.",
     "recalibrated": "La batteria ha corretto da sola il suo livello di {points} punti verso le {time}: questo salto non è contato.",
     "confidence_level": {
@@ -2980,11 +2980,11 @@
     "week_battery": "Batteria",
     "week_table_note": "In kWh, previsti dal piano. Batteria: livello all'inizio, poi a fine giornata.",
     "full_sun": "Produzione solare favorevole dalle {start} alle {end}",
-    "sun_more": "{percent} % di sole in più di oggi",
-    "sun_less": "{percent} % di sole in meno di oggi",
+    "sun_more": "{percent}% di sole in più di oggi",
+    "sun_less": "{percent}% di sole in meno di oggi",
     "sun_same": "Tanto sole quanto oggi",
-    "sun_than_more": "{percent} % in più di oggi",
-    "sun_than_less": "{percent} % in meno di oggi",
+    "sun_than_more": "{percent}% in più di oggi",
+    "sun_than_less": "{percent}% in meno di oggi",
     "sun_than_same": "come oggi",
     "compare": {
       "title": "Prima previsione e misure, ora per ora",
@@ -3210,7 +3210,7 @@
       "read": "Letto {when}"
     },
     "hour_planned_same": "Previsto, stessa durata",
-    "level_at": "{percent} % alle {time}",
+    "level_at": "{percent}% alle {time}",
     "hour_planned_whole": "Previsto, ora intera",
     "hour_open_note": "Ora in corso: «stessa durata» riporta la previsione dell'ora intera ai minuti già misurati, ripartendola in modo uniforme.",
     "total_consumption_measured": "Consumo misurato",
@@ -3230,7 +3230,7 @@
     },
     "day_estimate": "stimato per la giornata: {value}",
     "day_basis": "Energia misurata fino alle {time}; la stima riguarda l'intera giornata.",
-    "first_read": "Prima lettura dello storico: {percent} %",
+    "first_read": "Prima lettura dello storico: {percent}%",
     "first_read_once": "I mesi passati si leggono una sola volta, poi restano salvati.",
     "help_about": "Aiuto: {what}",
     "asked": {

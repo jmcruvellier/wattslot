@@ -23,7 +23,7 @@ import {
 } from "recharts";
 
 import { useI18n } from "../i18n/I18nProvider";
-import { axisTick, hour, kwh, percent, slotEnd } from "./format";
+import { axisTick, hour, kwh, percentText, slotEnd } from "./format";
 import { energyPoints, gridTooltipLine, instantLabel, socPoints } from "./dayPoints";
 import { useChartLegends } from "./legends";
 import type { HourPoint, WeekPoint } from "./types";
@@ -138,7 +138,7 @@ export function SocChart({
           ))}
           {axes(lang)}
           <YAxis tick={TICK} stroke="var(--text-dim)" tickFormatter={axisTick("%")} domain={[0, 100]} width="auto" />
-          <Tooltip contentStyle={TOOLTIP} labelFormatter={(x) => instantLabel(Number(x), lang)} formatter={(v) => `${percent(Number(v))} %`} />
+          <Tooltip contentStyle={TOOLTIP} labelFormatter={(x) => instantLabel(Number(x), lang)} formatter={(v) => `${percentText(Number(v))}`} />
           {legends && <Legend wrapperStyle={LEGEND} />}
           <Line connectNulls legendType="plainline" type="monotone" dataKey="soc" name={t("plan.series.soc")} stroke="var(--battery)" strokeDasharray="5 4" dot={false} />
           <Line legendType="plainline" type="monotone" dataKey="socActual" name={t("plan.series.soc_actual")} stroke="var(--battery)" dot={false} />
@@ -301,7 +301,7 @@ export function WeekChart({
             labelFormatter={(index) => label(Number(index))}
             formatter={(value, _name, item) =>
               soc
-                ? `${percent(Number(value))} % (${kwh(Number((item.payload as { soc_kwh: number | null }).soc_kwh ?? 0))} kWh)`
+                ? `${percentText(Number(value))} (${kwh(Number((item.payload as { soc_kwh: number | null }).soc_kwh ?? 0))} kWh)`
                 : `${kwh(Number(value))} kWh`
             }
           />

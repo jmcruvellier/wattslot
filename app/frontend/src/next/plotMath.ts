@@ -61,11 +61,12 @@ export function useSize(): [{ width: number; height: number; zoom: number }, (no
   return [size, useCallback((element: HTMLElement | null) => setNode(element), [])];
 }
 
-/** Pas d'axe rond (1, 2, 2,5 ou 5 × 10ⁿ) pour au plus ``count`` graduations. */
-export function niceStep(max: number, count: number): number {
-  const raw = max / Math.max(1, count);
+/** Pas d'axe rond (1, 2, 2,5 ou 5 × 10ⁿ) pour au plus ``count`` graduations. ``least`` : plus petit
+ * pas, dont il reste un multiple ; le centime d'un montant, « 0,025 € » n'étant pas un prix à lire. */
+export function niceStep(max: number, count: number, least = 0): number {
+  const raw = Math.max(max / Math.max(1, count), least);
   const power = 10 ** Math.floor(Math.log10(raw));
-  return ([1, 2, 2.5, 5, 10].find((factor) => factor * power >= raw - 1e-9) ?? 10) * power;
+  return ([1, 2, 2.5, 5, 10].find((factor) => factor * power >= raw - 1e-9 && (least === 0 || Math.abs((factor * power) / least - Math.round((factor * power) / least)) < 1e-6)) ?? 10) * power;
 }
 
 /** Tangentes d'une courbe monotone (Fritsch-Carlson) : elle passe par les points sans les

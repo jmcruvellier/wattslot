@@ -4,7 +4,7 @@
 import { useState } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, percent, wholeHour } from "../plan/format";
+import { clock, percent, percentText, wholeHour } from "../plan/format";
 import type { BatteryCurve, DayView } from "../plan/types";
 import type { DayReport, FirstForecast, OpenLevel, ReportHour } from "./data";
 import { COLORS } from "./model";
@@ -69,7 +69,7 @@ export function CompareChart({ report }: { report: DayReport }) {
     { key: "measured", label: t("next.measured"), color, unit: "", weight: "strong", points: HOURS.flatMap((hour) => seen(hour)) },
   ];
   const known = lines[0].points.some((point) => point.y !== null);
-  const text = (value: number | null | undefined) => (value == null ? "—" : level ? `${percent(value)} %` : energyText(value, 2));
+  const text = (value: number | null | undefined) => (value == null ? "—" : level ? percentText(value) : energyText(value, 2));
   const soFar = (hour: number) => {
     const open = openAt(hour);
     const own = level ? open?.soc : which === "grid" ? openNet(open) : openMean(open, which === "sun" ? "production" : "consumption");
@@ -196,7 +196,7 @@ export function BatteryPhases({ view, report }: { view: DayView; report: DayRepo
               const open = hour === openHour(curve.now) ? curve.now : null;
               const value = curve.actual[hour] ?? curve.planned?.[hour] ?? null;
               const state = open ? `${t("next.measured")} ${t("next.until", { time: clock(open.until * 60, language) })}` : t(curve.actual[hour] != null ? "next.measured" : "next.planned");
-              return { key: line.key, label: line.label, value: value === null && !open ? "—" : `${percent(open?.percent ?? value)} % · ${state}`, color: line.color };
+              return { key: line.key, label: line.label, value: value === null && !open ? "—" : `${percentText(open?.percent ?? value)} · ${state}`, color: line.color };
             }),
           };
         }}

@@ -26,10 +26,11 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from wattslot import currency
-from wattslot.languages import number
+from wattslot.languages import clock, number
 from wattslot.planning.full_charge import FullChargeAdvice
 from wattslot.planning.warning_texts import catalog as warning_catalog
-from wattslot.planning.warning_texts import hour_minutes, long_date
+from wattslot.planning.warning_texts import hour as round_hour
+from wattslot.planning.warning_texts import long_date
 from wattslot.views.day import build_day
 from wattslot.views.display import BATTERY, Context, find_item
 from wattslot.views.week import WeekView
@@ -420,16 +421,6 @@ def text(lang: str, key: str, **params: Any) -> str:
     return TEXTS[lang if lang in TEXTS else "fr"][key].format(**params)
 
 
-def clock(minutes: float, lang: str) -> str:
-    """« 10h05 » / « 10:05 »."""
-    h, m = divmod(round(minutes), 60)
-    return f"{h % 24}h{m:02d}" if lang == "fr" else f"{h % 24}:{m:02d}"
-
-
-def _signed(value: float) -> str:
-    return f"{value:+.0f}"
-
-
 @dataclass(frozen=True)
 class Candidate:
     key: str
@@ -648,7 +639,7 @@ def plan_gap(
                     ),
                     measured=number(weather.measured_kwh or 0, lang, 1),
                     estimated=number(weather.estimated_kwh or 0, lang, 1),
-                    gap=_signed(weather.gap_percent),
+                    gap=number(weather.gap_percent, lang, 0, signed=True),
                     time=clock(reading_min, lang),
                 ),
             )
@@ -701,7 +692,7 @@ def forecast_drop(
                 "forecast_drop",
                 kwh=number(kwh, lang, 1),
                 reference=number(reference_kwh, lang, 1),
-                gap=_signed(gap),
+                gap=number(gap, lang, 0, signed=True),
             ),
         )
     ]
@@ -718,9 +709,11 @@ def _short_date(day: date, lang: str) -> str:
 def _end(minutes: int, lang: str) -> str:
     """Fin d'un cycle : son heure, et « le lendemain » passé minuit. Un cycle de 23 h fini à
     0 h 15 se lisait « 23h-24h15 » en français, « 23:00-0:15 » ailleurs (10/12/2026)."""
-    if minutes <= 24 * 60:
-        return hour_minutes(minutes, lang)
-    return text(lang, "week.next_day", time=hour_minutes(minutes - 24 * 60, lang))
+    if minutes < 24 * 60:
+        return clock(minutes, lang)
+    if minutes == 24 * 60:
+        return round_hour(24, lang)
+    return text(lang, "week.next_day", time=clock(minutes - 24 * 60, lang))
 
 
 def week(view: WeekView, local: datetime, lang: str) -> str | None:
@@ -743,7 +736,7 @@ def week(view: WeekView, local: datetime, lang: str) -> str | None:
                 lang,
                 "week.device",
                 device=d.device,
-                start=hour_minutes(d.start_min, lang),
+                start=clock(d.start_min, lang),
                 end=_end(d.end_min, lang),
             )
             for d in devices

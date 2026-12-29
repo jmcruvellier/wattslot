@@ -370,19 +370,19 @@ describe("TodayView", () => {
     mockApi({ ...TODAY, weather: { ...TODAY.weather, production_kwh: 16.5 }, now: NOW, next_action: null });
     renderView();
     const battery = within((await screen.findByRole("heading", { name: "Batterie" })).closest("section") as HTMLElement);
-    expect(battery.getByText("Maintenant").closest("div")).toHaveTextContent("Maintenant▲ +25%64 %");
+    expect(battery.getByText("Maintenant").closest("div")).toHaveTextContent("Maintenant▲ +25 %64 %");
     expect(battery.getByText("À minuit (prévu)").closest("div")).toHaveTextContent("À minuit (prévu)");
     const sun = within(screen.getByRole("heading", { name: "Soleil" }).closest("section") as HTMLElement);
     expect(sun.getByText("Journée estimée maintenant").closest("div")).toHaveTextContent(
-      "Journée estimée maintenant▲ +25%16,5 kWh",
+      "Journée estimée maintenant▲ +25 %16,5 kWh",
     );
     expect(sun.getByText("Déjà produit").closest("div")).toHaveTextContent("Déjà produit14,0 kWh");
     // Tendances de TODAY, en pilule sur la ligne mesurée : SoC au relevé, soleil sur la journée.
     expect(screen.getAllByTitle("Écart avec la prévision au relevé")).toHaveLength(1);
-    expect(battery.getByText("▲ +25%")).toHaveClass("trend-pill");
+    expect(battery.getByText("▲ +25 %")).toHaveClass("trend-pill");
     // Soleil : la tendance de la journée (9,0 → 9,5 kWh dans TODAY), pas celle au relevé (+8 %).
-    expect(sun.getByText("▲ +25%")).toHaveClass("trend-pill");
-    expect(screen.queryByText("▲ +8%")).toBeNull();
+    expect(sun.getByText("▲ +25 %")).toHaveClass("trend-pill");
+    expect(screen.queryByText("▲ +8 %")).toBeNull();
     // Ce que chaque tendance compare à la mesure (23/11/2026 : « −11 % » entre deux 7,3 kWh) : sa
     // référence juste sous la ligne mesurée, dans le même encadré (27/11/2026).
     const reference = battery.getByText("Prévu par le plan à cette heure").closest(".indicator-compared");
@@ -432,7 +432,7 @@ describe("TodayView", () => {
     );
     // TODAY : 0,5 kWh mesurés par heure jusqu'à 14 h ; journée 9,6 kWh, première prévision 9,0.
     expect(consumption.getByText("Déjà consommé").closest("div")).toHaveTextContent("Déjà consommé7,0 kWh");
-    expect(consumption.getByText("Journée estimée maintenant").closest("div")).toHaveTextContent("▲ +25%9,6 kWh");
+    expect(consumption.getByText("Journée estimée maintenant").closest("div")).toHaveTextContent("▲ +25 %9,6 kWh");
     const reference = consumption.getByText("Première prévision du jour").closest(".indicator-compared");
     expect(reference).toHaveTextContent("Première prévision du jour9,0 kWh");
     expect(reference).not.toContainElement(consumption.getByText("Déjà consommé"));

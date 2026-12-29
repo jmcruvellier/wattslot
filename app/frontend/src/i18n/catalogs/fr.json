@@ -218,7 +218,7 @@
       "failed": "L'opération a échoué : voir le diagnostic."
     },
     "freshness": {
-      "stale_today": "⚠️ Dernier calcul il y a {hours} h {minutes} : les calculs automatiques semblent interrompus.",
+      "stale_today": "⚠️ Dernier calcul il y a {duration} : les calculs automatiques semblent interrompus.",
       "stopped_yesterday": "⚠️ Les calculs d'hier se sont arrêtés à {time} : les calculs automatiques ont dû s'interrompre."
     },
     "notices": "Avertissements du plan",

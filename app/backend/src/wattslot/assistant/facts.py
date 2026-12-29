@@ -41,19 +41,12 @@ from wattslot.assistant.context import ScreenContext, balance_facts, flow_facts
 from wattslot.assistant.open_webui import HistoryLine
 from wattslot.assistant.outlook import WORDS as DAY_WORDS
 from wattslot.assistant.outlook import Outlook, day_asked, outlook
-from wattslot.assistant.tools import (
-    _plain,
-    clock,
-    cycles_text,
-    energy_text,
-    period_of,
-    tariff_of_day,
-)
+from wattslot.assistant.tools import _plain, clock, cycles_text, period_of, tariff_of_day
 from wattslot.assistant.words import WORDS, Words
 from wattslot.detection import DeviceKind
 from wattslot.home_model import HomeDevice
-from wattslot.languages import Language
-from wattslot.planning.explain import catalog, duration_text
+from wattslot.languages import Language, duration, energy_text
+from wattslot.planning.explain import catalog
 from wattslot.planning.warning_texts import catalog as date_catalog
 from wattslot.planning.warning_texts import long_date
 
@@ -348,7 +341,7 @@ def _device(
         if mean is not None and "duration" in topics:
             found.append(
                 texts["assistant.facts.mean"].format(
-                    duration=duration_text(mean.minutes, lang),
+                    duration=duration(mean.minutes, lang),
                     energy=energy_text(mean.kwh, lang),
                     count=mean.count,
                 )

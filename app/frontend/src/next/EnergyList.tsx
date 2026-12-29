@@ -4,7 +4,7 @@
 import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { percent } from "../plan/format";
+import { sharePart } from "../plan/format";
 import type { DeviceEnergy } from "./data";
 import { kindOf, settingsOf, useHouse } from "./home";
 import { DeviceGlyph } from "./icons";
@@ -51,7 +51,7 @@ export function EnergyList({
             item.cycles === 0 && t("next.cycles_none"),
             item.cycles_since && t("next.cycles_since", { date: shortDay(item.cycles_since, language) }),
             item.cycles === null && item.energy_kwh !== null && settingsOf(house, item.key)?.behavior === "CycleBehavior" && t("next.cycles_unknown"),
-            item.solar_percent !== null && house.solar ? t("next.solar_share", { percent: percent(item.solar_percent) }) : null,
+            item.solar_percent !== null && house.solar ? t("next.solar_share", { percent: sharePart(item.solar_percent) }) : null,
           ].filter(Boolean);
           return (
             <li key={item.key}>
@@ -69,7 +69,7 @@ export function EnergyList({
                 {priced && (
                   <span className="nx-energy-cost">
                     {cost === null ? <small>{item.energy_kwh === null ? "—" : t("next.cost_unknown")}</small> : <strong>{money(cost)}</strong>}
-                    {cost !== null && share < 1 && <small>{t("next.cost_share", { percent: percent(Math.floor(share * 100)) })}</small>}
+                    {cost !== null && share < 1 && <small>{t("next.cost_share", { percent: sharePart(share * 100) })}</small>}
                   </span>
                 )}
               </Plain>

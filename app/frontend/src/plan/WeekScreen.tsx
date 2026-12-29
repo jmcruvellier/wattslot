@@ -11,7 +11,7 @@ import { Fragment, Suspense, useState, type ReactNode } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
 import { BATTERY_DEVICE, deviceLabel } from "./batteryLabel";
-import { clock, kwh, percent, time } from "./format";
+import { clock, kwh, percent, percentText, time } from "./format";
 import { availableWeekCards, shownCards, type ViewLayout, type WeekCardId } from "./layout";
 import { actions, FullChargeNotice, useOptionTexts } from "./fullCharge";
 import { skyIcon, skyLabel, temperatureRange } from "./sky";
@@ -116,7 +116,7 @@ function WeekTable({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) =
                     <td>
                       {t("plan.week.soc_value", { start: percent(day.soc_start_percent), end: percent(day.soc_end_percent) })}
                       <small className="dim week-wide-block">
-                        {t("plan.week.soc_max")} {percent(day.soc_max_percent)} %
+                        {t("plan.week.soc_max")} {percentText(day.soc_max_percent)}
                       </small>
                     </td>
                   )}
@@ -136,7 +136,7 @@ function WeekTable({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) =
                             ? `${[skyLabel(t, day.sky.condition), temperatureRange(t, day.sky)].filter(Boolean).join(" · ")} · `
                             : day.weather && `${t(`plan.week.weather.${day.weather}`)} · `)}
                         {withBattery &&
-                          `${t("plan.week.soc_max")} ${percent(day.soc_max_percent)} % · `}
+                          `${t("plan.week.soc_max")} ${percentText(day.soc_max_percent)} · `}
                         {t("plan.week.import_peak")} {kwh(day.grid_import_peak_kwh)} kWh
                         {withSolar && ` · ${t("plan.week.export")} ${kwh(day.grid_export_kwh)} kWh`}
                       </p>
@@ -249,7 +249,7 @@ function WeekAgenda({ view, onOpen }: { view: WeekView; onOpen: (kind: DayKind) 
                 {withBattery && proposed && (
                   <>
                     <span className="week-proposed-levels">
-                      {`${percent(day.soc_start_percent)} → ${percent(proposed.max_percent)} → ${percent(proposed.end_percent ?? day.soc_end_percent)} %`}
+                      {`${percent(day.soc_start_percent)} → ${percent(proposed.max_percent)} → ${percentText(proposed.end_percent ?? day.soc_end_percent)}`}
                     </span>
                     <span className="week-as-set">{t("plan.full_charge.week_as_set", { levels })}</span>
                   </>
@@ -327,14 +327,14 @@ function WeekSummary({ view }: { view: WeekView }) {
         {levels.length > 0 && (
           <div className="indicator">
             <dt>{t("plan.week.lowest")}</dt>
-            <dd>{percent(Math.min(...levels))} %</dd>
+            <dd>{percentText(Math.min(...levels))}</dd>
           </div>
         )}
         {top && (
           <div className="indicator">
             <dt>{t("plan.week.highest")}</dt>
             <dd>
-              {percent(top.soc_max_percent)} % · {weekday(top.day)}
+              {percentText(top.soc_max_percent)} · {weekday(top.day)}
             </dd>
           </div>
         )}

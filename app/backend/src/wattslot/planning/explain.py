@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from wattslot import currency
-from wattslot.languages import language_of, number
+from wattslot.languages import clock, duration, language_of, number
 from wattslot.planning.plan import (
     Alternative,
     BatteryPlan,
@@ -372,28 +372,10 @@ def _param(name: str, value: Any, lang: str) -> str:
     if name == "constraints":
         return labels_in(str(value), lang)
     if name in ("duration", "other_duration"):
-        return duration_text(int(value), lang)
+        return duration(int(value), lang)
     if name == "other_at":
         return clock(int(value), lang)
     return str(value)
-
-
-def duration_text(minutes: int, lang: str) -> str:
-    """Durée d'un créneau : « 4 h 40 » en français, « 4 h 40 min » ailleurs ; « 3 h » ronde."""
-    hours, rest = divmod(minutes, 60)
-    if rest == 0:
-        return f"{hours} h"
-    return f"{hours} h {rest:02d}" if lang == "fr" else f"{hours} h {rest:02d} min"
-
-
-def clock(minutes: int, lang: str) -> str:
-    """Heure d'un texte du plan, écrite comme sur l'écran : « 10h » et « 11h20 » en français,
-    « 10:00 » et « 11:20 » dans les autres langues. Après minuit, l'heure du lendemain :
-    « 1h », pas « 25h »."""
-    hours, rest = divmod(int(minutes) % (24 * 60), 60)
-    if lang == "fr":
-        return f"{hours}h{rest:02d}" if rest else f"{hours}h"
-    return f"{hours}:{rest:02d}"
 
 
 # Heure d'un démarrage constaté, gardée dans le plan sous la forme « 10h00 ».

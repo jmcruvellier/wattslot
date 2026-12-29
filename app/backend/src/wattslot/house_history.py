@@ -1514,7 +1514,20 @@ def counted_indicators(state: Any, house: House, view: DayView, now: datetime) -
         "export_kwh": total.export_kwh or 0.0,
         "self_consumption_percent": total.self_consumption_percent,
     }
-    return view.model_copy(update={"indicators": view.indicators.model_copy(update=values)})
+    # Les énergies du résumé aussi : l'Assistant annonçait 22,51 kWh de soleil et 22,28 kWh
+    # consommés, à côté des 22,98 et 22,50 kWh du Bilan.
+    summary = {
+        "grid_import_kwh": total.import_kwh,
+        "grid_export_kwh": total.export_kwh or 0.0,
+        "consumption_kwh": total.consumption_kwh,
+        **({} if total.production_kwh is None else {"production_kwh": total.production_kwh}),
+    }
+    return view.model_copy(
+        update={
+            "indicators": view.indicators.model_copy(update=values),
+            "summary": view.summary.model_copy(update=summary),
+        }
+    )
 
 
 def day_report(

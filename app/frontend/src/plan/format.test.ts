@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { axisTick, clock, hour, setNumberLanguage, slotEnd, wholeHour } from "./format";
+import table from "../i18n/numbers.json";
+import type { Language } from "../i18n/translate";
+import { axisTick, clock, duration, hour, kwh, percentText, setNumberLanguage, shareText, slotEnd, wholeHour } from "./format";
 
 describe("graduations des axes", () => {
   afterEach(() => setNumberLanguage("en"));
@@ -41,5 +43,28 @@ describe("heures", () => {
     // « 23h–0h » se lisait sous un axe fini par « 24h ».
     expect(slotEnd(23, "fr")).toBe("24h");
     expect(slotEnd(23, "en")).toBe("24:00");
+  });
+});
+
+describe("énergies, pourcentages, heures et durées", () => {
+  afterEach(() => setNumberLanguage("en"));
+
+  it("écrit la table partagée avec le serveur", () => {
+    // Relue aussi par ``tests/test_languages.py``.
+    const write: Record<string, (value: number, digits: number, language: Language) => string> = {
+      energy: (value, digits) => `${kwh(value, digits)} kWh`,
+      percent: (value) => percentText(value),
+      clock: (value, _, language) => clock(value, language),
+      duration: (value, _, language) => duration(value, language),
+    };
+    for (const [language, kind, value, digits, text] of table as [Language, string, number, number, string][]) {
+      setNumberLanguage(language);
+      expect(write[kind](value, digits, language), `${language} ${kind} ${value}`).toBe(text.replaceAll("\u00a0", " "));
+    }
+  });
+
+  it("ne dit ni rien ni tout d'une part qui ne l'est pas", () => {
+    setNumberLanguage("fr");
+    expect([0, 0.2, 0.5, 99.4, 99.7, 100, null].map(shareText)).toEqual(["0 %", "< 1 %", "1 %", "99 %", "> 99 %", "100 %", "—"]);
   });
 });

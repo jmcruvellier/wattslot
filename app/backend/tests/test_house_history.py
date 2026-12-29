@@ -772,8 +772,14 @@ def test_the_indicators_of_the_day_are_those_of_the_report(
             datetime(2026, 6, 6, 1, tzinfo=PARIS),
         ):
             total = house_history.day_report(state, home, day, view, moment).balance
-            found = house_history.counted_indicators(state, home, view, moment).indicators
+            counted = house_history.counted_indicators(state, home, view, moment)
+            found, energy = counted.indicators, counted.summary
             assert found is not None
+            assert (energy.production_kwh, energy.consumption_kwh, energy.grid_import_kwh) == (
+                total.production_kwh,
+                total.consumption_kwh,
+                total.import_kwh,
+            )
             assert (found.cost_eur, found.import_kwh) == (total.cost_eur, total.import_kwh)
             assert found.self_consumption_percent == total.self_consumption_percent
             assert found.end_soc_percent == 38.0  # le reste vient du plan
