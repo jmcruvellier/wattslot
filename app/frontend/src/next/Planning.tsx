@@ -683,7 +683,7 @@ function WeekDetail({ day }: { day: string }) {
     const known = report.data?.when === "past" ? (row.key ? spent.get(row.key) : undefined) : (costs[row.device] ?? (row.key ? spent.get(row.key) : undefined));
     if (known == null) return null;
     // Un cycle qui passe minuit : ses heures d'après sont comptées au lendemain.
-    const over = report.data?.when !== "past" && row.segs.some((item) => item.end > 24);
+    const over = row.segs.some((item) => item.end > 24);
     return over ? t("next.before_midnight", { cost: costText(money, known) }) : costText(money, known);
   };
   return (

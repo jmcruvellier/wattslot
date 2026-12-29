@@ -237,7 +237,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
   const idle = rests(row);
   const pause = read === null ? undefined : idle[read - row.segs.length - behind.length];
   const shown = read === null ? undefined : (row.segs[read] ?? behind[read - row.segs.length]);
-  const times = (item: Pick<Seg, "start" | "end" | "since">) => `${item.since != null ? `${clock(item.since * 60, language)} (${t("next.eve")})` : clock(item.start * 60, language)} – ${clock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`;
+  const times = (item: Pick<Seg, "start" | "end" | "since">) => `${item.since != null ? `${clock(item.since * 60, language)} (${t("next.eve")})` : clock(item.start * 60, language)} – ${item.end > 24.01 && day < today ? t("next.asked.next_day", { time: clock(item.end * 60, language) }) : `${clock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`}`;
   const said = shown ?? pause;
   const middle = said ? (Math.max(0, said.start) + Math.min(24, said.end)) / 2 : 0;
   const name = (

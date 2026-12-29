@@ -2,6 +2,7 @@
 
 import { homeDay, minuteOfDay } from "../i18n/homeTime";
 import type { Reading } from "./cycleStep";
+import type { Bar } from "../plan/types";
 import type { DayCycle } from "./data";
 
 const SAME_START_MIN = 5; // la frise et l'historique peuvent couper un départ à quelques minutes près
@@ -69,5 +70,19 @@ export function totalOf(cycles: DayCycle[]): { energy: number; solar: number | n
 
 /** Le cycle finit un autre jour que celui de son départ. */
 export const pastMidnight = (cycle: DayCycle) => homeDay(new Date(cycle.end)) > homeDay(new Date(cycle.start)) && minuteOfDay(new Date(cycle.end)) > 0;
+
+/** Barres d'un jour passé. Plus rien n'y est en cours, et celle qui touche minuit va jusqu'à la vraie
+ * fin de son cycle, avec toute son énergie : un chauffe-eau fini à 2h04 se lisait encore « en cours
+ * depuis 22h » le lendemain (28/12/2026). */
+export function pastBars(bars: Bar[], device: string | null, cycles: DayCycle[] | undefined): Bar[] {
+  return bars.map((bar) => {
+    const over = { ...bar, running: false, waiting: false };
+    if (bar.end_hour < 23.99 || bar.end_hour > 24.01) return over;
+    const cycle = cycles?.find((item) => item.device === device && pastMidnight(item) && Math.abs(minuteOfDay(new Date(item.start)) - bar.start_hour * 60) <= SAME_START_MIN);
+    if (!cycle) return over;
+    const end = new Date(cycle.end);
+    return { ...over, end_hour: 24 + minuteOfDay(end) / 60 + end.getSeconds() / 3600, energy_kwh: cycle.energy_kwh };
+  });
+}
 
 export const startsOn = (cycle: DayCycle) => ({ day: homeDay(new Date(cycle.start)), minute: minuteOfDay(new Date(cycle.start)) });
