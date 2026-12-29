@@ -233,6 +233,15 @@ export function joints(segs: Pick<Seg, "start" | "end">[]): ("start" | "end" | "
   });
 }
 
+/** Fin dessinée de chaque bloc : jusqu'au bloc suivant s'ils se touchent, sans fente d'une minute
+ * entre deux relevés. Les heures écrites restent celles du bloc. */
+export function drawnEnds(segs: Pick<Seg, "start" | "end">[]): number[] {
+  return segs.map((item) => {
+    const next = segs.map((other) => other.start).filter((start) => start > item.end && start <= item.end + JOIN);
+    return next.length ? Math.min(...next) : item.end;
+  });
+}
+
 /** Place de l'énergie de chaque bloc : dedans, à droite, à gauche, ou nulle part si elle
  * recouvrait un autre bloc ou une autre étiquette. ``char`` : largeur moyenne d'un caractère ;
  * ``now`` : trait de l'heure courante, et ``links`` : fins d'où part une liaison, évités si

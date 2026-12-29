@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { power, setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, cycleState, dayLines, dayRows, elapsed, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, segLabel, shareText, sum, trend } from "./model";
+import { costOf, coverageOf, cycleState, dayLines, dayRows, drawnEnds, elapsed, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, segLabel, shareText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -44,6 +44,12 @@ describe("jointures des blocs d'une ligne", () => {
   it("un bloc posé sur un autre : droit là où il le recouvre, l'autre garde ses extrémités", () => {
     expect(joined([8, 14], [10, 11])).toEqual([undefined, "both"]);
     expect(joined([8, 14], [13, 15])).toEqual(["end", "start"]);
+  });
+
+  it("dessinés sans fente d'une minute, mais un vrai repos reste visible", () => {
+    const ends = (...spans: [number, number][]) => drawnEnds(spans.map(([start, end]) => ({ start, end })));
+    expect(ends([8, 10], [10.03, 11], [11.25, 12])).toEqual([10.03, 11, 12]);
+    expect(ends([8, 14], [13, 15])).toEqual([14, 15]); // qui se recouvrent : inchangés
   });
 });
 

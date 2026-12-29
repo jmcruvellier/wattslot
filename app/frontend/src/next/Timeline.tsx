@@ -13,7 +13,7 @@ import { weatherAt, type DayReport, type DayWeather } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import Links from "./Links";
-import { dayLines, hourReading, joints, labelSides, offPeak, segLabel, speedOf, type DayRow, type Seg } from "./model";
+import { dayLines, drawnEnds, hourReading, joints, labelSides, offPeak, segLabel, speedOf, type DayRow, type Seg } from "./model";
 import { useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
 import { useSize, type Line } from "./plotMath";
@@ -225,6 +225,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
   };
   const sides = labelSides(row.segs, width, t, char, now, left);
   const joined = joints(row.segs);
+  const ends = drawnEnds(row.segs);
   // Un bloc trop court pour son énergie la donne au survol, au clavier et au toucher.
   const [read, setRead] = useState<number | null>(null);
   const behind = row.behind ?? [];
@@ -270,7 +271,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
         {row.segs.map((item, index) => {
           const label = segLabel(item, t);
           const from = Math.max(0, item.start);
-          const to = Math.min(24, item.end);
+          const to = Math.min(24, ends[index]);
           const title = [row.name, item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), item.mode, !(item.full && item.text) && label, times(item)].filter(Boolean).join(", ");
           return (
             <Plain
