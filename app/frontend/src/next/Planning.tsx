@@ -11,8 +11,7 @@ import { capitalized, skyIcon, skyLabel, temperature, temperatureRange } from ".
 import type { DayView, Notice, WeekDay } from "../plan/types";
 import plain from "./assets/house-plain.webp";
 import solar from "./assets/house-solar.webp";
-import { toLookAt } from "../nav/status";
-import { planAlerts, planProblems } from "./alerts";
+import { planAlerts } from "./alerts";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type DayReport } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
@@ -98,7 +97,6 @@ export function NowScreen() {
           </div>
           <Moment view={view} loading={shell.viewLoading} />
           <Later rows={rows} />
-          <NowNotices view={view} />
         </div>
       }
       right={
@@ -280,14 +278,6 @@ function Later({ rows }: { rows: DayRow[] }) {
       </div>
     </div>
   );
-}
-
-/** Ce qui touche le plan du jour ; une tâche reportée n'est pas un problème : elle se lit dans Journée. */
-function NowNotices({ view }: { view: DayView | undefined }) {
-  const { language, t } = useI18n();
-  const { status } = useShell();
-  const plan = planAlerts(view, language, t).filter((notice) => !notice.info || notice.code === "provisional");
-  return <DayNotices notices={[...planProblems(toLookAt(status), language, t), ...plan]} />;
 }
 
 // ------------------------------------------------------------------- Journée

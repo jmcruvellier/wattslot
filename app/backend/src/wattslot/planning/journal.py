@@ -42,6 +42,7 @@ from wattslot.planning.appliances import (
     DEFAULT_RULES,
     PARASITIC_KWH,
     RULES,
+    SHORT_GAP_MIN,
     Cycle,
     Observation,
     Profile,
@@ -573,9 +574,10 @@ class CycleJournal:
         relevés, même règle : l'inscription de la nuit donne les mêmes). Rien n'est inscrit.
 
         Un cycle arrêté n'est rendu qu'après la fenêtre de fusion de l'équipement : avant, une
-        reprise le continuerait. ``ended`` : fin confirmée par l'utilisateur (« Fait »), qui en
-        dispense. ``now`` : instant jusqu'où la maison a été mesurée ; pendant une coupure, rien
-        ne prouve qu'il n'a pas repris."""
+        reprise le continuerait. Une coupure courte (``_briefly_paused``) le laisse en marche.
+        ``ended`` : fin confirmée par l'utilisateur (« Fait »), qui en dispense. ``now`` : instant
+        jusqu'où la maison a été mesurée ; pendant une coupure, rien ne prouve qu'il n'a pas
+        repris."""
         rules = RULES.get(appliance.kind, DEFAULT_RULES)
         zone = self._raw.zone
         low = datetime.combine(now.astimezone(zone).date(), time(), zone)
@@ -634,6 +636,11 @@ class CycleJournal:
             kept = latest if alone and not nights else None
             return DayUnderWay(tuple(cycles), kept, "pending", alone, now, nights=nights)
         waiting = latest if alone or not cycles else cycles.pop()
+        if _briefly_paused(waiting, now):
+            # Une des charges de l'activité seulement : la courbe suit alors sa propre énergie.
+            own_kwh = power_kwh if waiting.start == latest.start else None
+            waiting = replace(waiting, running=True)
+            return DayUnderWay(tuple(cycles), waiting, "running", alone, now, own_kwh, nights)
         return DayUnderWay(tuple(cycles), waiting, "pending", alone, now, nights=nights)
 
     def _last_night(
@@ -760,6 +767,13 @@ def _confirmed(cycle: Cycle, ended: datetime | None) -> bool:
     return ended is not None and cycle.start <= ended and cycle.end <= ended + ENDED_MARGIN
 
 
+def _briefly_paused(cycle: Cycle, now: datetime) -> bool:
+    """Sous le seuil depuis ``SHORT_GAP_MIN`` minutes au plus : une coupure courte, pas encore un
+    arrêt. Un lave-linge s'arrête quelques dizaines de secondes entre deux brassages ; un seul
+    relevé sous 15 W le disait « vient de s'arrêter » (constaté le 29/12/2026)."""
+    return now - cycle.end <= timedelta(minutes=SHORT_GAP_MIN)
+
+
 def _paused_as_running(
     cycles: list[Cycle], now: datetime, merge_min: float, ended: datetime | None = None
 ) -> list[Cycle]:
@@ -846,7 +860,7 @@ def real_cycles(
         if cycles and appliance.counter:
             _, counter = _raw_observations(raw, appliance, midnight - timedelta(days=1), now)
             cycles = apply_counter(cycles, counter)
-        stopped = bool(cycles) and not cycles[-1].running
+        stopped = bool(cycles) and not cycles[-1].running and not _briefly_paused(cycles[-1], now)
         cycles = _paused_as_running(cycles, now, rules.merge_min, (ended or {}).get(appliance.name))
         found[appliance.name] = tuple(
             Segment(
