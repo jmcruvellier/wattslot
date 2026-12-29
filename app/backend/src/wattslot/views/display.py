@@ -26,6 +26,7 @@ from wattslot.planning.cycles import (
     remaining_hourly,
 )
 from wattslot.planning.inputs import V1_POOL
+from wattslot.planning.merge import GRID_CHARGE
 from wattslot.planning.occurrences import Wanted, attribute
 from wattslot.planning.reference import task_key
 from wattslot.planning.simulation import simulate
@@ -357,6 +358,25 @@ def grid_exchange(state: Mapping[str, Any]) -> tuple[dict[int, float], dict[int,
     )
 
 
+def battery_charge(state: Mapping[str, Any]) -> dict[int, float]:
+    """Charge prévue de la batterie par heure (kWh) : les mouvements du plan, et la charge réseau
+    réglée, que le calcul compte à part. Pour l'heure du calcul, un mouvement contient déjà ce
+    qui est mesuré : au-delà du surplus solaire, c'est de la charge réseau, pas une de plus."""
+    battery = find_item(state.get("planning", []), BATTERY)
+    found: dict[int, float] = {}
+    for movement in battery.get("mouvements", []) if battery else []:
+        if movement["action"] == "charge":
+            hour = int(movement["heure"])
+            found[hour] = found.get(hour, 0.0) + movement["energie_kwh"]
+    production = state.get("production_solaire_horaire") or {}
+    home = state.get("consommation_baseline_horaire") or {}
+    for h, drawn in phase_hours(state.get(GRID_CHARGE) or {}).items():
+        charge = found.get(h, 0.0)
+        surplus = max(0.0, _hour(production, h) - _hour(home, h))
+        found[h] = max(charge, min(charge, surplus) + drawn)
+    return found
+
+
 def phase_hours(values: Mapping[Any, Any]) -> dict[int, float]:
     """Série horaire aux heures entières (les clés du JSON sont du texte)."""
     return {int(h): float(v) for h, v in values.items() if v is not None}
@@ -387,7 +407,7 @@ def day_summary(state: Mapping[str, Any], soc_percent: Sequence[float]) -> dict[
         "soc_max_kwh": round(soc_max / 100 * capacity, 3),
         "soc_max_percent": round(soc_max, 1),
         "soc_max_hour": max_hour,
-        "charge_kwh": round(sum(m["energie_kwh"] for m in movements if m["action"] == "charge"), 3),
+        "charge_kwh": round(sum(battery_charge(state).values()), 3),
         "discharge_kwh": round(
             sum(m["energie_kwh"] for m in movements if m["action"] == "decharge"), 3
         ),
