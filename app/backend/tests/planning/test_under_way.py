@@ -127,9 +127,9 @@ def test_cycles_that_follow_one_another(day: Day) -> None:
 
 
 def test_a_house_gone_silent_proves_no_end(day: Day) -> None:
-    """``now`` est le dernier instant mesuré : coupée à 11 h 35, la maison ne dit rien de plus."""
+    """``now`` est le dernier instant mesuré : coupée à 11 h 36, la maison ne dit rien de plus."""
     day.run(local(TODAY, 10), 90)
-    assert day.at(11, 35).state == "pending" and day.at(11, 35).done == ()
+    assert day.at(11, 36).state == "pending" and day.at(11, 36).done == ()
 
 
 def test_no_reading_today_says_nothing(tmp_path: Path) -> None:

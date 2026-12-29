@@ -97,6 +97,31 @@ def test_a_stopped_cycle_waits_everywhere_then_ends(day: Day) -> None:
     assert not {"en_cours", "fin_a_confirmer"} & bar.keys() and file(day, 12, 1) is None
 
 
+def test_a_short_pause_is_not_a_stop(day: Day) -> None:
+    """29/12/2026 : quelques secondes sous le seuil entre deux brassages, et le lave-linge était
+    dit « vient de s'arrêter » alors qu'il tournait."""
+    day.run(local(TODAY, 10), 90)
+    for minute in (31, 35):
+        (bar,) = drawn(day, 11, minute)
+        shown = file(day, 11, minute)
+        assert bar["en_cours"] and "fin_a_confirmer" not in bar, minute
+        assert shown is not None and shown.state == "running" and shown.end is None, minute
+        assert bar["energie_kwh"] == pytest.approx(shown.energy_kwh, abs=0.01)
+        assert shown.watts == pytest.approx([600] * 6, abs=2)
+    # Au-delà, il est bien dit arrêté, à l'heure de sa dernière activité.
+    (bar,) = drawn(day, 11, 36)
+    shown = file(day, 11, 36)
+    assert bar["fin_a_confirmer"] and shown is not None and shown.state == "pending"
+    assert shown.end == local(TODAY, 11, 30)
+
+
+def test_done_during_a_short_pause_ends_at_once(day: Day) -> None:
+    day.run(local(TODAY, 10), 90)
+    said = local(TODAY, 11, 31).astimezone(UTC)
+    (bar,) = drawn(day, 11, 32, said)
+    assert "en_cours" not in bar and file(day, 11, 32, ended=said) is None
+
+
 def test_a_paused_cycle_goes_on_as_the_same_one(day: Day) -> None:
     day.run(local(TODAY, 10), 30)
     first = file(day, 10, 45)
