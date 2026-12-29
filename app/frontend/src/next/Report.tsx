@@ -232,7 +232,7 @@ function DayCostHead({ report, measured }: { report: DayReport; measured: boolea
  * répartit pas entre les heures : il est dans les postes seulement. */
 function DayCosts({ report }: { report: DayReport }) {
   const { language, t } = useI18n();
-  const { money, price: priceText, symbol } = useCurrency();
+  const { axis, money, price: priceText, symbol } = useCurrency();
   const pick = useHourPick(report);
   const series = useSeries();
   const { hours, balance, costs } = report;
@@ -273,7 +273,7 @@ function DayCosts({ report }: { report: DayReport }) {
       <Plot
         label={t("next.cost_by_hour")}
         unit={symbol}
-        money
+        money={axis}
         domain={[0, 24]}
         ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
         stops={hours.map((item) => item.hour + 0.5)}
@@ -1036,7 +1036,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
 
 function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs: React.ReactNode; start: string | null }) {
   const { language, t } = useI18n();
-  const { code, money, symbol } = useCurrency();
+  const { axis, code, money, symbol } = useCurrency();
   const { go } = usePanel();
   const { today } = useShell();
   const [tab, setTab] = useState<"energy" | "cost" | "devices">("energy");
@@ -1147,7 +1147,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
                   <Plot
                     label={t(period === "month" ? "next.cost_by_day" : "next.cost_by_month")}
                     unit={symbol}
-        money
+        money={axis}
                     domain={[0, size]}
                     ticks={ticks}
                     stops={cells.map((cell) => cell.from + 0.5)}

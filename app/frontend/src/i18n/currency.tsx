@@ -50,6 +50,8 @@ export function useCurrency() {
       unit: unitOf(code),
       /** Prix d'une heure, sans l'unité, quatre décimales. */
       price: (value: number) => formatPrice(language, code, value, 4),
+      /** Graduation d'un axe de montants. */
+      axis: (value: number, digits: number) => formatPrice(language, code, value, digits),
       /** Prix du kWh, deux ou trois décimales : « 0,25 €/kWh », « 0,138 €/kWh ». */
       perKwh: (value: number) => `${formatPrice(language, code, value, 2, 3)}/kWh`,
     }),
