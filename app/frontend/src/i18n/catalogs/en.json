@@ -3281,7 +3281,7 @@
       "replan": "To be planned again from tomorrow",
       "energy": "{energy} planned",
       "before": "before {hour}",
-      "asked_at": "Request made on {date} at {time}."
+      "asked_at": "on {date} at {time}"
     }
   },
   "news": {

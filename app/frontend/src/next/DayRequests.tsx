@@ -217,7 +217,7 @@ function Ended({ row, day, focused }: { row: DayRequest; day: string; focused: b
         <div>
           {request && (
             <p>
-              {capitalized(wish(request, today, language, t, "for"))}. {t("next.asked.asked_at", moment(request.created_at))}
+              {capitalized(wish(request, today, language, t))} ({t("next.asked.asked_at", moment(request.created_at))}).
             </p>
           )}
           {file && (

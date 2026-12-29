@@ -3281,7 +3281,7 @@
       "replan": "Wird ab morgen neu geplant",
       "energy": "{energy} geplant",
       "before": "vor {hour}",
-      "asked_at": "Anfrage vom {date} um {time}."
+      "asked_at": "am {date} um {time}"
     }
   },
   "news": {

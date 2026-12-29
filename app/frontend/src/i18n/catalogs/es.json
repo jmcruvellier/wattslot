@@ -3281,7 +3281,7 @@
       "replan": "Por replanificar a partir de mañana",
       "energy": "{energy} previstos",
       "before": "antes de las {hour}",
-      "asked_at": "Solicitud hecha el {date} a las {time}."
+      "asked_at": "el {date} a las {time}"
     }
   },
   "news": {

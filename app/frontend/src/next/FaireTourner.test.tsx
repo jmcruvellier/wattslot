@@ -305,7 +305,7 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     expect(await screen.findByRole("tab", { name: "Demandes 2" })).toContainHTML("nx-count");
     // Annulée : ce qui était demandé, sans passer pour un cycle ; terminée : son cycle mesuré.
     await press(/^Lave-linge.*Annulée/);
-    expect(screen.getByText(/^Dès que possible\. Demande faite le/)).toBeInTheDocument();
+    expect(screen.getByText(/^Demandé dès que possible \(le .+ à .+\)\.$/)).toBeInTheDocument();
     await press(/^Lave-linge.*Terminé, de/);
     expect(window.location.hash).toBe("#/home/device/washer/cycles/2026-10-17/480");
   });

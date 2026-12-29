@@ -3281,7 +3281,7 @@
       "replan": "Opnieuw te plannen vanaf morgen",
       "energy": "{energy} gepland",
       "before": "vóór {hour}",
-      "asked_at": "Aangevraagd op {date} om {time}."
+      "asked_at": "op {date} om {time}"
     }
   },
   "news": {
