@@ -2532,6 +2532,7 @@
       "grid_export": "Enviado a la red",
       "charge": "Cargado",
       "discharge": "Descargado",
+      "idle": "En reposo",
       "soc": "Batería al final del día",
       "soc_max": "Batería en su máximo"
     },

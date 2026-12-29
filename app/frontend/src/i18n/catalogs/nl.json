@@ -2532,6 +2532,7 @@
       "grid_export": "Aan het net geleverd",
       "charge": "Geladen",
       "discharge": "Ontladen",
+      "idle": "In rust",
       "soc": "Batterij aan het einde van de dag",
       "soc_max": "Batterij op zijn hoogst"
     },

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { power, setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, cycleState, dayLines, dayRows, drawnEnds, elapsed, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, segLabel, shareText, sum, trend } from "./model";
+import { costOf, coverageOf, cycleState, dayLines, dayRows, drawnEnds, elapsed, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, rests, segLabel, shareText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -50,6 +50,48 @@ describe("jointures des blocs d'une ligne", () => {
     const ends = (...spans: [number, number][]) => drawnEnds(spans.map(([start, end]) => ({ start, end })));
     expect(ends([8, 10], [10.03, 11], [11.25, 12])).toEqual([10.03, 11, 12]);
     expect(ends([8, 14], [13, 15])).toEqual([14, 15]); // qui se recouvrent : inchangés
+  });
+});
+
+describe("repos d'une batterie", () => {
+  const charge = bar(8, 11, 3, { action: "charge" });
+  const planned = bar(19, 22, 3, { action: "discharge" });
+  const resting = (report: Parameters<typeof dayReport>[0], now: number | null = 14.5, day = view([{ ...BATTERY, actual: [charge], planned: [planned] }])) =>
+    rests(dayRows(dayReport(report), day, house(), now, "fr", t)[0]).map((item) => [item.start, item.end, item.planned]);
+  const open = [{ hour: 14, soc: { percent: 50, until: 14.4 } }];
+
+  it("mesuré jusqu'au dernier relevé, prévu à partir de maintenant", () => {
+    expect(resting({ open_hours: open })).toEqual([[0, 8, false], [11, 14.4, false], [14.5, 19, true], [22, 24, true]]);
+  });
+
+  it("une heure sans relevé n'est jamais dite au repos", () => {
+    const hours = Array.from({ length: 24 }, (_, hour) => reportHour(hour, hour === 3 ? { soc_percent: null } : hour === 12 ? { measured: false, soc_percent: null } : {}));
+    expect(resting({ hours })).toEqual([[0, 3, false], [4, 8, false], [11, 12, false], [13, 14, false], [14.5, 19, true], [22, 24, true]]);
+  });
+
+  it("un jour passé ne montre que le mesuré, un jour à venir que le prévu", () => {
+    const all = (measured: boolean) => Array.from({ length: 24 }, (_, hour) => reportHour(hour, { measured }));
+    expect(resting({ when: "past", hours: all(true) }, null)).toEqual([[0, 8, false], [11, 24, false]]);
+    expect(resting({ when: "future", hours: all(false) }, null, view([{ ...BATTERY, actual: [], planned: [planned] }]))).toEqual([[0, 19, true], [22, 24, true]]);
+  });
+
+  it("ni sous une charge complète, ni pour une fente entre deux blocs", () => {
+    const span = (start: number, end: number) => ({ start, end }) as never;
+    expect(rests({ known: [{ start: 0, end: 12, planned: true }], segs: [span(2, 4), span(4.03, 6)], behind: [span(5, 9)] })).toEqual([
+      { start: 0, end: 2, planned: true },
+      { start: 9, end: 12, planned: true },
+    ]);
+  });
+
+  it("un groupe se juge sur ses propres relevés", () => {
+    const group = { ...BATTERY, phase: 2, actual: [charge], planned: [planned] };
+    const curve = { phase: 2, key: null, name: null, planned: Array.from({ length: 24 }, () => 40), actual: Array.from({ length: 24 }, (_, hour) => (hour < 12 ? 40 : null)), midnight_percent: 40 };
+    expect(resting({}, 14.5, { ...view([group]), battery_curves: [curve] })).toEqual([[0, 8, false], [11, 12, false], [14.5, 19, true], [22, 24, true]]);
+    expect(resting({}, 14.5, { ...view([group]), battery_curves: [] })).toEqual([]);
+  });
+
+  it("un appareil n'a pas de repos", () => {
+    expect(rests(dayRows(dayReport(), view([row({ actual: [bar(8, 9, 1)] })]), house(), 14.5, "fr", t)[0])).toEqual([]);
   });
 });
 
