@@ -456,6 +456,8 @@ pre {
 
 .quality-mark {
   flex: none;
+  width: 1em; /* les trois signes n'ont pas la même largeur */
+  text-align: center;
   font-size: 1rem;
 }
 

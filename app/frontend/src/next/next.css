@@ -3422,18 +3422,6 @@ html[data-design="next"] .nx select.nx-period-select {
   font-size: var(--sm);
 }
 
-/* Dans la bulle : une ligne par grandeur, puis la règle. */
-.nx-precision {
-  display: grid;
-  gap: var(--s2);
-}
-
-.nx .nx-precision small {
-  display: block;
-  color: var(--text-dim);
-  font-size: inherit;
-}
-
 .nx-trend[data-tone="good"] {
   color: var(--ok);
 }

@@ -624,9 +624,9 @@ describe("nouveau design", () => {
     expect(row).toHaveTextContent("Moyenne");
     expect(row).not.toHaveTextContent("déjà mesurées"); // le détail attend dans sa fenêtre
     await userEvent.click(within(row).getByRole("button", { name: "Aide : Précision constatée" }));
-    expect(within(row).getByRole("tooltip")).toHaveTextContent(/Consommation.*16 %.*10,0 kWh → 11,6 kWh, moyenne.*La plus mauvaise/);
+    expect(within(row).getByRole("tooltip")).toHaveTextContent(/^La plus mauvaise/); // la règle seule, sans chiffre du jour
     await userEvent.click(within(row).getByRole("button", { name: "Précision constatée : Moyenne" }));
-    expect(await screen.findByRole("dialog", { name: "Précision constatée" })).toHaveTextContent(/14 h déjà mesurées.*consommation.*16 %/);
+    expect(await screen.findByRole("dialog", { name: "Précision constatée" })).toHaveTextContent(/14 h déjà mesurées.*consommation.*16 %.*Consommation.*16 %.*10,0 kWh → 11,6 kWh/);
   });
 
   it("Prévu et Bilan écrivent la même énergie pour la journée", async () => {

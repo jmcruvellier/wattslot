@@ -57,6 +57,17 @@ function factorText(factor: QualityFactor, t: (key: string, params?: Record<stri
   }
 }
 
+/** Le niveau d'un critère, en tête de sa ligne ; sans niveau, sa place reste vide. */
+export function LevelMark({ level }: { level: QualityLevel | null }) {
+  const { t } = useI18n();
+  if (!level) return <span className="quality-mark" />;
+  return (
+    <span className={`quality-mark ${TONE[level]}`} role="img" aria-label={t(`plan.quality.levels.${level}`)}>
+      {MARK[level]}
+    </span>
+  );
+}
+
 /** Un niveau en pastille à contour ; un clic ouvre son détail, qui le redit en tête. */
 export function LevelPill({ level, badge, title, name, aside, children }: { level: QualityLevel; badge: string; title: string; name: string; aside?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -96,9 +107,7 @@ export function QualityBadge({ quality, confidence = false }: { quality: Forecas
       <ul className="quality-factors">
         {quality.factors.map((factor) => (
           <li key={factor.code}>
-            <span className={`quality-mark ${TONE[factor.level]}`} role="img" aria-label={t(`plan.quality.levels.${factor.level}`)}>
-              {MARK[factor.level]}
-            </span>
+            <LevelMark level={factor.level} />
             <span>
               {factorText(factor, t).map((line) => (
                 <span key={line} className="quality-line">

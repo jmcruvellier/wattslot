@@ -11,7 +11,7 @@ import { shownAmount } from "../i18n/money";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
 import { clock, percent, wholeHour } from "../plan/format";
-import { LevelPill, QualityBadge } from "../plan/QualityBadge";
+import { LevelMark, LevelPill, QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
 import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
@@ -635,29 +635,11 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
     accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percent(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) }),
     missing.length > 0 && t("next.precision_missing", { items: missing.map((key) => t(key === "battery" ? "next.battery" : `next.line.${key}`)).join(", ") }),
   ];
-  const how = (
-    <span className="nx-precision">
-      {accuracy.items.map((item) => (
-        <span key={item.key}>
-          {t(`next.precision_item.${item.key}`)} <b>{gap(item)}</b>
-          <small>
-            {[
-              item.key === "battery" ? `${percent(item.forecast)} → ${percent(item.measured)} %` : `${energyText(item.forecast)} → ${energyText(item.measured)}`,
-              item.level && t(`next.precision_level.${item.level}`).toLowerCase(),
-            ]
-              .filter(Boolean)
-              .join(", ")}
-          </small>
-        </span>
-      ))}
-      <span>{t("next.precision_how")}</span>
-    </span>
-  );
   return (
     <div>
       <dt>
         {t("next.precision")}
-        {ok && <>{"\u00a0"}<Help text={how} about={t("next.precision")} /></>}
+        {ok && <>{"\u00a0"}<Help text={t("next.precision_how")} about={t("next.precision")} /></>}
       </dt>
       <dd>
         {ok ? (
@@ -665,6 +647,21 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
             {said.filter(Boolean).map((line) => (
               <p key={String(line)}>{line}</p>
             ))}
+            <ul className="quality-factors">
+              {accuracy.items.map((item) => (
+                <li key={item.key}>
+                  <LevelMark level={item.level} />
+                  <span>
+                    <span className="quality-line">
+                      {t(`next.precision_item.${item.key}`)} <b>{gap(item)}</b>
+                    </span>
+                    <span className="quality-line">
+                      {item.key === "battery" ? `${percent(item.forecast)} → ${percent(item.measured)} %` : `${energyText(item.forecast)} → ${energyText(item.measured)}`}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
           </LevelPill>
         ) : (
           <small>{t(`next.precision_none.${accuracy.status === "ok" ? "incomplete" : accuracy.status}`)}</small>
