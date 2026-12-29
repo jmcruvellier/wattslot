@@ -2568,6 +2568,14 @@ html[data-design="next"] .nx select.nx-period-select {
   transform: translate(-50%, -50%);
 }
 
+.nx-mark-label[data-side="before"] {
+  transform: translate(-100%, -50%);
+}
+
+.nx-mark-label[data-side="after"] {
+  transform: translate(0, -50%);
+}
+
 .nx-plot[data-pick] {
   cursor: pointer;
 }

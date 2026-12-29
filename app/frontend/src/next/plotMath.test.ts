@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { clockHours, weatherAt, type CycleRecord, type DayWeather, type Usual } from "./data";
 import { cycleShape, dayLines, hourReading } from "./model";
-import { countAxis, curve, envelope, placeTip, type LinePoint } from "./plotMath";
+import { countAxis, curve, envelope, nameMarks, placeTip, type LinePoint } from "./plotMath";
 import { dayReport, reportHour } from "./testData";
 
 /** Ordonnées le long d'un contour « M… C… L… C… Z » : bord haut, puis bord bas remis à l'endroit. */
@@ -233,5 +233,44 @@ describe("heures d'un jour", () => {
     expect(weatherAt(weather, 6)?.temperature).toBe(12);
     expect(weatherAt(weather, 7)).toBeNull();
     expect(weatherAt(null, 6)).toBeNull();
+  });
+});
+
+describe("noms des repères", () => {
+  const now = (x: number) => ({ x, wide: 26 });
+  const usual = (x: number) => ({ x, wide: 100 });
+  const place = (...marks: { x: number; wide: number }[]) => nameMarks(marks, [50, 600], 10);
+
+  it("éloignés : chacun centré sur son trait", () => {
+    expect(place(now(200), usual(400))).toEqual([{ left: 200 }, { left: 400 }]);
+  });
+
+  it("proches : chacun contre son trait, avant comme après la durée habituelle", () => {
+    expect(place(now(380), usual(400))).toEqual([
+      { left: 380, side: "before" },
+      { left: 400, side: "after" },
+    ]);
+    expect(place(now(420), usual(400))).toEqual([
+      { left: 420, side: "after" },
+      { left: 400, side: "before" },
+    ]);
+  });
+
+  it("presque confondus : l'écart minimum, partagé", () => {
+    expect(place(now(398), usual(402))).toEqual([
+      { left: 395, side: "before" },
+      { left: 405, side: "after" },
+    ]);
+  });
+
+  it("au bord du cadre : aucun ne sort ni ne recouvre l'autre", () => {
+    expect(place(now(560), usual(570))).toEqual([
+      { left: 490, side: "before" },
+      { left: 500, side: "after" },
+    ]);
+    expect(place(usual(60), now(80))).toEqual([
+      { left: 100, side: "before" },
+      { left: 110, side: "after" },
+    ]);
   });
 });

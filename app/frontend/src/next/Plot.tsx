@@ -5,7 +5,7 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 import { kwh } from "../plan/format";
-import { countAxis, curve, envelope, niceStep, placeTip, useSize, type Line, type Reading } from "./plotMath";
+import { countAxis, curve, envelope, nameMarks, niceStep, placeTip, useSize, type Line, type Reading } from "./plotMath";
 
 export interface Column {
   from: number;
@@ -148,18 +148,11 @@ export default function Plot({
     const left = x1 - x0 < wide ? undefined : [x0, x1 - wide].find(free);
     return named && left !== undefined ? [{ key: from, left }] : [];
   });
-  // Noms des repères, centrés ; deux voisins s'écartent au lieu de se recouvrir.
-  const room = (label: string) => (label.length * SHADE_CHAR * zoom) / 2;
-  const sorted = [...marks].sort((a, b) => a.x - b.x);
-  const markAt = new Map(sorted.map((mark) => [mark, Math.min(size.width - room(mark.label), Math.max(padL + room(mark.label), sx(mark.x)))]));
-  sorted.slice(1).forEach((mark, i) => {
-    const before = sorted[i];
-    const least = room(before.label) + room(mark.label) + 10 * zoom;
-    const [a, b] = [markAt.get(before) ?? 0, markAt.get(mark) ?? 0];
-    if (b - a >= least) return;
-    const start = Math.max(room(before.label), Math.min(size.width - room(mark.label) - least, (a + b - least) / 2));
-    markAt.set(before, start).set(mark, start + least);
-  });
+  const markNames = nameMarks(
+    marks.map((mark) => ({ x: sx(mark.x), wide: mark.label.length * SHADE_CHAR * zoom })),
+    [padL, size.width],
+    10 * zoom,
+  );
   const levels: number[] = [];
   for (let value = Math.ceil(bottom / step - 1e-6) * step; value <= top + step / 1000; value += step) levels.push(Math.abs(value) < 1e-9 ? 0 : value);
   const digits = step < 0.1 ? (Math.abs(step * 100 - Math.round(step * 100)) < 1e-6 ? 2 : 3) : step % 1 === 0 ? 0 : step * 10 % 1 === 0 ? 1 : 2;
@@ -354,8 +347,8 @@ export default function Plot({
               {shadeLabel}
             </span>
           ))}
-          {marks.map((mark) => (
-            <span key={mark.x} className="nx-axis nx-mark-label" style={{ top: 9 * zoom, left: markAt.get(mark) }}>
+          {marks.map((mark, i) => (
+            <span key={mark.x} className="nx-axis nx-mark-label" data-side={markNames[i].side} style={{ top: 9 * zoom, left: markNames[i].left }}>
               {mark.label}
             </span>
           ))}
