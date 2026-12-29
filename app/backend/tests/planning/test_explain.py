@@ -252,7 +252,7 @@ def test_rendering_in_the_currency_of_the_home() -> None:
             "At the cheapest hours ($0.138/kWh). Other possible start at 10:00: \u2212$0.18 and "
             "+0.6 kWh imported compared with this plan."
         )
-        assert "(0,138\u00a0$/kWh)" in render(explanation, "fr")
+        assert "(0,138\u00a0$US/kWh)" in render(explanation, "fr")
         currency.use_saved("CHF")
         assert "\u22120,18\u00a0CHF" in render(explanation, "de")
     finally:

@@ -41,6 +41,13 @@
   - The house no longer falls to 0 W between two readings of a meter.
   - The direction of the battery is checked before it is shown. After the update, **≈** or a dash can appear for a few minutes at its next charge or discharge.
 
+- **Fixed: costs**
+  - Every amount follows one rule, on the screens, in the Assistant and in the notifications: *€0.00* only when nothing was paid, *< €0.01* under one cent, and a cost that is not known is never shown as zero.
+  - The cost of the day is the same everywhere. The previous interface and the Assistant kept the forecast for the last hours of the plan, even once measured: the cost of a finished day could be several cents off. The `cost_eur` and `grid_import_kwh` attributes of `sensor.wattslot_plan_today` follow.
+  - "Rest of the day" no longer counts the subscription of the whole day.
+  - A postponed appliance or a full charge of the battery that costs less than one cent more says so, instead of "no extra cost".
+  - The comparison with yesterday is the difference between the two amounts you read, or "Same cost as yesterday".
+
 - **Fixed: plan**
   - The charge of the battery from the grid is no longer counted in the expected consumption of the house. The estimated savings go down a little as a result.
   - The other starts proposed for an appliance never come before the end of the one it follows.
@@ -85,6 +92,13 @@
   - La courbe d'un cycle en marche ne tombe plus à chaque quart d'heure, et finit sur la puissance du moment. La fiche d'une filtration de piscine montre sa puissance au fil de la journée, une couleur par vitesse ; les quelques watts négatifs d'un capteur au repos comptent pour zéro.
   - La maison ne descend plus à 0 W entre deux relevés d'un compteur.
   - Le sens de la batterie est vérifié avant d'être montré. Après la mise à jour, **≈** ou un tiret peut s'afficher quelques minutes, à sa prochaine charge ou décharge.
+
+- **Corrigé : coûts**
+  - Tous les montants suivent une seule règle, sur les écrans, dans l'Assistant et dans les notifications : *0,00 €* seulement quand rien n'a été payé, *< 0,01 €* sous un centime, et un coût inconnu n'est jamais montré comme nul.
+  - Le coût du jour est le même partout. L'ancienne interface et l'Assistant gardaient la prévision pour les dernières heures du plan, même une fois mesurées : le coût d'une journée finie pouvait s'écarter de plusieurs centimes. Les attributs `cost_eur` et `grid_import_kwh` de `sensor.wattslot_plan_today` suivent.
+  - « Reste de la journée » ne compte plus l'abonnement de la journée entière.
+  - Un appareil reporté ou une charge complète de la batterie qui coûte moins d'un centime de plus le dit, au lieu de « sans surcoût ».
+  - La comparaison avec hier est la différence entre les deux montants que vous lisez, ou « Même coût qu'hier ».
 
 - **Corrigé : plan**
   - La charge de la batterie depuis le réseau n'est plus comptée dans la consommation prévue de la maison. L'économie estimée baisse un peu en conséquence.

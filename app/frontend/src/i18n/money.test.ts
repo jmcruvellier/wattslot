@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { currencySymbol, formatMoney, formatPrice, shownAmount } from "./money";
+import amounts from "./amounts.json";
+import type { Language } from "./translate";
 
 const normal = (text: string) => text.replace(/\s/g, " ");
 
@@ -36,6 +38,12 @@ describe("formatMoney", () => {
   });
 
   it("un prix n'est pas un montant", () => expect(normal(formatPrice("fr", "EUR", 0.0042, 4))).toBe("0,0042 €"));
+
+  it("écrit les montants de la table partagée avec le serveur", () => {
+    // Relue aussi par ``tests/test_amounts.py`` : les textes du serveur suivent l'écran.
+    const table = amounts as [Language, string, number, boolean, string][];
+    for (const [language, code, value, signed, text] of table) expect(formatMoney(language, code, value, { signed }), `${language} ${code} ${value}`).toBe(text);
+  });
 
   it("donne le symbole de la devise", () => {
     expect(currencySymbol("fr", "EUR")).toBe("€");

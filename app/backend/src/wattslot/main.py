@@ -423,7 +423,8 @@ async def _day_plan(state: Any) -> published_sensors.DayPlan | None:
         else None,
         cycles=tuple(cycles),
         grid_import_kwh=view.indicators.import_kwh if view.indicators else None,
-        cost_eur=view.indicators.cost_eur if view.indicators else None,
+        # Au millième, comme avant : un attribut lu par des automatisations.
+        cost_eur=round(view.indicators.cost_eur, 3) if view.indicators else None,
     )
 
 

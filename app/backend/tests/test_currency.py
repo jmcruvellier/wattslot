@@ -23,7 +23,7 @@ def test_amounts_follow_the_language_and_the_currency() -> None:
     assert currency.amount(1.734, "en", "USD") == "$1.73"
     assert currency.amount(-0.2, "en", "GBP", signed=True) == "\u2212£0.20"
     assert currency.amount(0.2, "de", "CHF", signed=True) == "+0,20\u00a0CHF"
-    assert currency.amount(1234.5, "fr", "HUF") == "1\u202f235\u00a0Ft"  # sans décimales
+    assert currency.amount(1234.5, "fr", "HUF") == "1\u202f235\u00a0HUF"  # sans décimales
     assert currency.amount(3.0, "it", "XYZ") == "3,00\u00a0XYZ"  # code inconnu : le code
     assert currency.per_kwh(0.138252, "en", "AUD") == "A$0.138/kWh"
 

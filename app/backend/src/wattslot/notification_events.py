@@ -447,7 +447,7 @@ def _cost(value: float | None, lang: str) -> str:
     """Écart du plan du jour avec l'option : « sans surcoût » seulement s'il est nul."""
     if value is None:
         return text(lang, "full_charge.cost_unknown")
-    if abs(value) < 0.0005:  # le calcul compare des coûts au millième
+    if abs(value) < currency.NOTHING:
         return text(lang, "full_charge.cost_none")
     key = "full_charge.cost_more" if value > 0 else "full_charge.cost_saving"
     unit = currency.unit()

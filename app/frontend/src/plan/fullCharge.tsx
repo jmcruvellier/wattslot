@@ -50,7 +50,7 @@ export function useOptionTexts() {
     const cost =
       option.cost_eur === null
         ? t("plan.full_charge.cost_unknown")
-        : Math.abs(delta) < 0.0005 // le calcul compare des coûts au millième
+        : Math.abs(delta) < 1e-9
           ? t("plan.full_charge.cost_none")
           : t(`plan.full_charge.${delta > 0 ? "cost_more" : "cost_saving"}${Math.abs(delta) < unit ? "_tiny" : ""}`, { amount });
     const day = option.day ? longDay(option.day, language) : "";

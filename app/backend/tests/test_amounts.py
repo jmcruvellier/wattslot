@@ -1,5 +1,8 @@
 """Montants écrits par le serveur : la règle de l'interface (``i18n/money.test.ts``)."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from wattslot import currency, notification_events
@@ -31,7 +34,7 @@ def test_amount_follows_the_language_and_the_smallest_unit() -> None:
 
     assert said(0.004, "en", "USD") == "< $0.01"
     assert said(-1.5, "en", "USD") == "\u2212$1.50"
-    assert said(0.4, "fr", "HUF") == "< 1 Ft"
+    assert said(0.4, "fr", "HUF") == "< 1 HUF"
     assert said(0.2, "fr", "EUR", signed=True) == "+0,20 €"
     assert said(0, "fr", "EUR", signed=True) == "0,00 €"
     assert said(0.004, "fr", "EUR", signed=True) == "< 0,01 €"
@@ -77,3 +80,10 @@ def test_a_postponement_under_a_cent_is_not_free() -> None:
     params = {"equipement": "Lave-linge", "jour": "2026-10-13", "cout_jour": 0.004, "cout_auj": 0}
     text = warning_text({"code": "tache_reportee_cout", "params": params}, "fr")
     assert ": < 0,01 € ce jour-là, contre 0,00 €" in text.replace("\u00a0", " ")
+
+
+def test_the_server_writes_the_amounts_of_the_shared_table() -> None:
+    """La même table est relue par l'interface : les deux écrivent les mêmes montants."""
+    table = Path(__file__).parents[2] / "frontend" / "src" / "i18n" / "amounts.json"
+    for lang, code, value, signed, text in json.loads(table.read_text(encoding="utf-8")):
+        assert currency.amount(value, lang, code, signed=signed) == text

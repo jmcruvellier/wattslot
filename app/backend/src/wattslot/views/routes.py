@@ -292,10 +292,9 @@ async def day_view_of(
     state: Any, kind: DayKind, lang: str = "fr", counted: bool = True
 ) -> DayView | None:
     """Vue d'un jour, ``None`` sans plan (aussi pour le serveur MCP, lot 6.1). ``counted`` : coût
-    et échanges d'hier et d'aujourd'hui comptés comme le Bilan, qui s'en passe, lui."""
+    et échanges comptés comme le Bilan, qui s'en passe, lui."""
     view = await _day_view(state, kind, lang)
-    past = kind in ("yesterday", "today")
-    if view is None or not counted or not past or getattr(state, "aggregator", None) is None:
+    if view is None or not counted or getattr(state, "aggregator", None) is None:
         return view
     from wattslot import house_history
 
