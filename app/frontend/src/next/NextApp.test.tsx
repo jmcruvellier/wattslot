@@ -455,7 +455,7 @@ describe("nouveau design", () => {
     const bar = (start: number, end: number, kwh: number) => ({ start_hour: start, end_hour: end, energy_kwh: kwh, action: "charge", mode: null, carried: false });
     const row = { device: "Batterie", kind: "battery", planned: [bar(9, 15, 2.8)], actual: [bar(2, 3, 0.8)], phase: null, batteries: [], type: null, follows: null };
     const option = { kind: "grid", day: TODAY.day, from_hour: 2, to_hour: 6, cost_eur: 0.08, max_percent: 100, energy_kwh: 4 };
-    serve([WASHER, BATTERY], { "api/views/today": { ...TODAY, timeline: { ...TODAY.timeline, rows: [row], statuses: [] }, full_charge: null, full_charge_programmed: option, full_charge_by_hand: true } });
+    serve([WASHER, BATTERY], { "api/views/today": { ...TODAY, timeline: { ...TODAY.timeline, rows: [row], statuses: [] }, full_charge: null, full_charge_programmed: option, full_charge_by_hand: true }, "api/history/day": dayReport({ day: TODAY.day, view: "today" }) });
     await open();
     const line = await waitFor(() => {
       const found = document.querySelectorAll<HTMLElement>(".nx-row");
@@ -464,8 +464,24 @@ describe("nouveau design", () => {
     });
     expect([...line.querySelectorAll(".nx-seg")].map((item) => item.getAttribute("data-state"))).toEqual(["done", "programmed", "planned"]);
     expect(within(line).getByRole("button", { name: /Charge complète, .*\+3,0 kWh, 3h – 6h/ })).toBeInTheDocument();
-    await userEvent.click(within(line).getByRole("button", { name: /^Charge complète réglée à la main/ }));
-    await waitFor(() => expect(document.querySelector(".nx-charge-panel")).toHaveTextContent("Charge complète"));
+    // Sur la frise, son état et ses heures ; ce qu'elle a déjà reçu est dans son panneau.
+    await userEvent.click(within(line).getByRole("button", { name: "Charge complète réglée à la main, 2h – 6h" }));
+    await waitFor(() => expect(document.querySelector(".nx-charge-panel")).toHaveTextContent(/Charge complète.*Chargé : 0,8 sur 4,0 kWh/));
+  });
+
+  it("Maintenant, fil allégé : noms courts, le nom entier au survol, icônes gardées, « Mesuré » et « Prévu » ensemble à la fin", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY.day}T10:00:00Z`) });
+    serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ day: TODAY.day }) });
+    await open();
+    const legend = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(".nx-thread .nx-legend");
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(within(legend).getByRole("button", { name: "Soleil" })).toHaveAttribute("title", "Masquer : Production solaire");
+    expect(within(legend).getByRole("button", { name: "Maison" })).toHaveAttribute("title", "Masquer : Consommation");
+    expect(legend.lastElementChild).toHaveClass("nx-legend-states");
+    for (const name of document.querySelectorAll(".nx-thread .nx-rows > .nx-row .nx-row-name")) expect(name.querySelector("svg, img")).not.toBeNull();
   });
 
   it("Appareils, minuit passé : le cycle parti hier garde sa fin, son départ et toute son énergie", async () => {

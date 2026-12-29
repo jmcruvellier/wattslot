@@ -25,10 +25,11 @@ const pct = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 /** Temps et heures, à l'échelle du graphique dessous. Une heure sans relevé ni prévision reçue
- * garde un tiret ; 24 h ne fait que finir l'axe. */
-function Weather({ weather, dashes, step, end }: { weather: DayWeather | null | undefined; dashes: boolean; step: number; end: boolean }) {
+ * garde un tiret ; 24 h ne fait que finir l'axe. Allégé (``light``) : « 12° », l'unité au survol. */
+function Weather({ weather, dashes, step, end, light = false }: { weather: DayWeather | null | undefined; dashes: boolean; step: number; end: boolean; light?: boolean }) {
   const { language, t } = useI18n();
   const full = (weather?.hours.length ?? 0) > 0;
+  const unit = weather?.temperature_unit ?? "";
   return (
     <div className="nx-weather" data-sky={full ? "full" : dashes ? "none" : undefined}>
       {[...HOURS, 24].filter((h) => h % step === 0).map((hour) => {
@@ -36,11 +37,11 @@ function Weather({ weather, dashes, step, end }: { weather: DayWeather | null | 
         const icon = item?.condition ? skyIcon(item.condition, item.night) : null;
         // Une heure passée sans relevé garde la dernière prévision reçue : elle se dit.
         const old = item !== null && item.past && item.source === "forecast";
-        const title = item ? [capitalized(skyLabel(t, item.condition, item.night)), old && t("next.weather_forecast")].filter(Boolean).join(", ") : t("next.no_weather");
+        const title = item ? [capitalized(skyLabel(t, item.condition, item.night)), light && item.temperature != null && `${kwh(item.temperature, 0)} ${unit}`, old && t("next.weather_forecast")].filter(Boolean).join(", ") : t("next.no_weather");
         return (
           <span key={hour} style={{ left: pct(hour) }} data-edge={hour === 24 && end ? "end" : undefined} data-empty={hour === 24 && !item} data-old={old || undefined} title={title}>
             {full && (icon ? <Glyph name={icon === "today" ? "sun" : icon} size={20} /> : <i />)}
-            {(full || dashes) && <b>{item?.temperature == null ? "—" : `${kwh(item.temperature, 0)} ${weather?.temperature_unit ?? ""}`}</b>}
+            {(full || dashes) && <b>{item?.temperature == null ? "—" : light ? `${kwh(item.temperature, 0)}°` : `${kwh(item.temperature, 0)} ${unit}`}</b>}
             <em>{wholeHour(hour, language)}</em>
           </span>
         );
@@ -96,7 +97,11 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
   );
 }
 
-export function Legend({ lines, series, note }: { lines: Line[]; series: Series; note?: string | false }) {
+/** Noms courts de la légende allégée, les mêmes que dans la lecture d'une heure ; le nom entier
+ * reste au survol. */
+const SHORT: Record<string, string> = { sun: "next.sun", home: "next.house", battery: "next.battery" };
+
+export function Legend({ lines, series, note, light = false }: { lines: Line[]; series: Series; note?: string | false; light?: boolean }) {
   const { t } = useI18n();
   const planned = lines.some((line) => line.points.some((point) => !point.measured && point.y !== null));
   const measured = lines.some((line) => line.points.some((point) => point.measured && point.y !== null));
@@ -107,22 +112,26 @@ export function Legend({ lines, series, note }: { lines: Line[]; series: Series;
       {lines.map((line) => (
         <SeriesKey key={line.key} id={line.key} name={line.label} series={series} alone={lines.length === 1} style={{ color: line.color }}>
           <i />
-          <em>{line.label}</em>
+          <em>{light && SHORT[line.key] ? t(SHORT[line.key]) : line.label}</em>
         </SeriesKey>
       ))}
-      {measured && (
-        <span className="nx-legend-state" data-off={off(true)}>
-          <i />
-          <em>{t("next.measured")}</em>
-        </span>
-      )}
-      {planned && (
-        <span className="nx-legend-state" data-dashed data-off={off(false)}>
-          <i />
-          <em>{t("next.planned")}</em>
-        </span>
-      )}
       {note && <small className="nx-legend-note">{note}</small>}
+      {(measured || planned) && (
+        <span className="nx-legend-states">
+          {measured && (
+            <span className="nx-legend-state" data-off={off(true)}>
+              <i />
+              <em>{t("next.measured")}</em>
+            </span>
+          )}
+          {planned && (
+            <span className="nx-legend-state" data-dashed data-off={off(false)}>
+              <i />
+              <em>{t("next.planned")}</em>
+            </span>
+          )}
+        </span>
+      )}
     </div>
   );
 }
@@ -133,12 +142,14 @@ export default function Timeline({
   rows,
   now,
   cost,
+  light = false,
 }: {
   report: DayReport | undefined;
   view: DayView | undefined;
   rows: DayRow[];
   now: number | null; // heure courante, aujourd'hui seulement
   cost?: (row: DayRow) => string | null; // coût de la marche, à côté de ses horaires
+  light?: boolean; // présentation allégée, à l'essai sur Maintenant : ``.nx-timeline[data-light]``
 }) {
   const { language, t } = useI18n();
   const house = useHouse();
@@ -156,10 +167,10 @@ export default function Timeline({
   // Fins de cycle d'où part une liaison : leur énergie s'écrit de l'autre côté si elle y tient.
   const leaving = (row: DayRow) => (view?.timeline.links ?? []).filter((link) => link.source === row.device).map((link) => link.from_hour);
   return (
-    <div ref={measure} className="nx-timeline" style={style}>
-      <Legend lines={lines} series={series} note={without && t("next.charge.curves_without")} />
+    <div ref={measure} className="nx-timeline" data-light={light || undefined} style={style}>
+      <Legend lines={lines} series={series} note={without && t("next.charge.curves_without")} light={light} />
       <div className="nx-timeline-head">
-        <Weather weather={report?.weather} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} />
+        <Weather weather={report?.weather} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} light={light} />
       </div>
       <div className="nx-timeline-body" style={{ "--rows": Math.max(1, rows.length) } as CSSProperties}>
         <div key={Math.round(size.width / 40)} ref={text} className="nx-timeline-overlay" aria-hidden="true">

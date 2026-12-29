@@ -17,7 +17,8 @@ import { startChoices } from "../plan/startChoices";
 import type { CardLine } from "../plan/types";
 import { stillDrawing, useStarts, waitingFor, withdrawStart } from "../plan/declared";
 import RequestsSection from "../start/RequestsSection";
-import { shiftDay, useApi, useDay, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
+import { chargeDone } from "./chargeLine";
+import { shiftDay, useApi, useDay, useDayHour, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
 import HistoryWait from "./HistoryWait";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
@@ -25,7 +26,7 @@ import { readingNote, useNow, watts as wattsOf, type LiveNow } from "./instant";
 import { WithNow } from "./WithNow";
 import { ownNow, partsOf, wholeNow } from "./installation";
 import { BatteryPhases } from "./Compare";
-import { COLORS, dayLines, dayTotals, hourReading, houseSoc, offPeak, STACK } from "./model";
+import { COLORS, dayLines, dayRows, dayTotals, hourReading, houseSoc, offPeak, STACK } from "./model";
 import { usePanel, type Panel, type Which } from "./panel";
 import Plot, { type Column } from "./Plot";
 import { DaySummary } from "./Report";
@@ -135,7 +136,14 @@ function ChargePanel({ day }: { day: string }) {
   const { language, t } = useI18n();
   const { reloadView } = useShell();
   const { view, report } = useDay(day);
+  const house = useHouse();
+  const { today } = useShell();
+  const { hour, past } = useDayHour(day);
   const shown = view.data?.day === day ? view.data : undefined;
+  // En cours : ce que la batterie a déjà reçu, que la frise allégée ne dit plus à côté du nom.
+  const option = shown?.full_charge_programmed?.day === day ? shown.full_charge_programmed : null;
+  const now = day === today && !past ? hour : null;
+  const done = option && chargeDone(dayRows(report.data, shown, house, now, language, t), option, now);
   const known = shown && (shown.full_charge_programmed?.day === day || (shown.full_charge?.options ?? []).some((option) => option.day === day && option.kind !== "wait"));
   return (
     <div className="nx-charge-panel">
@@ -153,6 +161,11 @@ function ChargePanel({ day }: { day: string }) {
         />
       ) : (
         <Message title={t(report.loading || view.loading ? "next.loading" : "next.charge.nothing")} />
+      )}
+      {done != null && option?.energy_kwh != null && (
+        <p className="nx-note">
+          {t("next.line.charge")} : {t("next.kwh_of", { done: kwh(done, 1), total: kwh(option.energy_kwh, 1) })}
+        </p>
       )}
     </div>
   );

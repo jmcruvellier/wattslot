@@ -70,7 +70,7 @@ export function NowScreen() {
   const { hour, past } = useDayHour(today);
   const { report } = useDay(today);
   const rows = dayRows(report.data, view, house, hour, language, t);
-  const lines = useFullChargeOn(rows, view, hour);
+  const lines = useFullChargeOn(rows, view, hour, true);
   // Lue pour les départs de la nuit ; elle ne change qu'avec un calcul, qui la fait relire.
   const tomorrow = useApi<DayView>(`api/views/tomorrow?lang=${language}`, 5 * 60_000);
   return (
@@ -107,7 +107,7 @@ export function NowScreen() {
             <h2>{t("next.thread")}</h2>
           </header>
           {report.data || (view && !report.loading) ? (
-            <Timeline report={report.data} view={view} rows={lines} now={hour} />
+            <Timeline report={report.data} view={view} rows={lines} now={hour} light />
           ) : (
             <Message title={t(report.loading ? "next.loading" : "next.unavailable")} />
           )}

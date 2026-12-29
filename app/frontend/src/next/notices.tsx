@@ -125,8 +125,9 @@ export function ChargeForecast({ view, report }: { view: DayView; report: DayRep
 }
 
 /** Lignes de la frise, avec la charge complète du jour sur celle de la batterie. Proposée,
- * confirmée et mesurée ne se confondent jamais. */
-export function useFullChargeOn(rows: DayRow[], view: DayView | undefined, now: number | null): DayRow[] {
+ * confirmée et mesurée ne se confondent jamais. ``brief`` : son état et ses heures seulement, le
+ * reste est dans son panneau. */
+export function useFullChargeOn(rows: DayRow[], view: DayView | undefined, now: number | null, brief = false): DayRow[] {
   const { language, t } = useI18n();
   const texts = useOptionTexts();
   if (!view || view.kind === "yesterday") return rows;
@@ -136,7 +137,7 @@ export function useFullChargeOn(rows: DayRow[], view: DayView | undefined, now: 
       const range = `${wholeHour(option.from_hour ?? 0, language)} – ${wholeHour(option.to_hour ?? 0, language)}`;
       const how = t(`next.charge.${programmed ? (view.full_charge_by_hand ? "by_hand" : "programmed") : "proposed"}`, { range });
       const done = programmed ? chargeDone(rows, option, now) : null;
-      const more = [
+      const more = brief ? [] : [
         done !== null && option.energy_kwh != null && t("next.kwh_of", { done: kwh(done, 1), total: kwh(option.energy_kwh, 1) }),
         option.kind === "hold" && t("plan.timeline.proposed_hold"), !programmed && texts(option).cost,
       ].filter(Boolean);

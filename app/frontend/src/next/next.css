@@ -2250,6 +2250,20 @@ html[data-design="next"] .nx select.nx-period-select {
   color: var(--text-dim);
 }
 
+/* « Mesuré » et « Prévu » disent comment lire les courbes, pas lesquelles : à droite, à part des
+ * séries, et toujours ensemble quand la légende passe à la ligne. */
+.nx-legend > .nx-legend-states {
+  gap: var(--s1) var(--s4);
+}
+
+:is(.nx-legend > .nx-legend-states, .nx-keys > .nx-key-planned) {
+  margin-left: auto;
+}
+
+.nx-legend[data-states] {
+  justify-content: flex-end;
+}
+
 .nx-rows {
   display: flex;
   flex: none;
@@ -7306,5 +7320,115 @@ html:has(.nx-ask[data-large]) {
 @media (min-width: 900px) {
   .nx .nx-set-problems {
     display: none;
+  }
+}
+
+/* ---- Fil du jour allégé, à l'essai sur Maintenant ----
+ * Le graphique cède un peu de sa hauteur aux lignes de la frise ; la grille, les heures creuses et
+ * le remplissage du soleil passent derrière les courbes. Icônes, couleurs et tracés inchangés. */
+.nx-timeline[data-light] {
+  --plot-least: clamp(160px, 18.5vh, 490px);
+  --faint: color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.nx-timeline[data-light] .nx-timeline-curves {
+  flex-grow: 5;
+}
+
+/* La place rendue va aux lignes, jusqu'à une hauteur utile ; au-delà, elle revient aux courbes. */
+.nx-timeline[data-light] .nx-rows {
+  flex: 1 0 auto;
+  max-height: calc(var(--rows) * var(--sz) * 5.4);
+  border-bottom-color: var(--faint);
+}
+
+.nx-timeline[data-light] .nx-row {
+  gap: 2px;
+  border-top-color: var(--faint);
+}
+
+.nx-timeline[data-light] .nx-rows > .nx-row {
+  padding-block: 2px calc(var(--s1) + 2px);
+}
+
+.nx-timeline[data-light] .nx-row-name span,
+.nx .nx-timeline[data-light] .nx-row-full {
+  font-size: var(--xs);
+}
+
+.nx-timeline[data-light] .nx-seg > span {
+  font-weight: 500;
+}
+
+.nx-timeline[data-light] .nx-rule {
+  stroke: var(--faint);
+}
+
+.nx-timeline[data-light] .nx-timeline-overlay > i {
+  border-left-color: color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+.nx-timeline[data-light] .nx-shade {
+  fill-opacity: 0.65;
+}
+
+.nx-timeline[data-light] .nx-plot stop:first-child {
+  stop-opacity: 0.34;
+}
+
+.nx-timeline[data-light] .nx-plot stop:last-child {
+  stop-opacity: 0.05;
+}
+
+.nx-timeline[data-light] .nx-weather {
+  border-bottom-color: transparent;
+}
+
+.nx-timeline[data-light] .nx-weather b {
+  font-weight: 500;
+}
+
+.nx-timeline[data-light] .nx-weather em {
+  color: var(--text-dim);
+}
+
+/* À côté de l'Assistant ancré : le même partage, sans plafond pour les lignes, qui prennent ce que
+ * les courbes laissent. */
+@media (min-width: 1430px) {
+  .nx:has(> .nx-ask:not([data-large])) .nx-timeline[data-light] .nx-timeline-curves {
+    flex-grow: 5;
+  }
+
+  .nx:has(> .nx-ask:not([data-large])) .nx-timeline[data-light] .nx-rows {
+    max-height: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .nx-timeline[data-light] .nx-legend {
+    column-gap: var(--s3);
+  }
+
+  .nx-timeline[data-light] .nx-legend :is(span, .nx-series) {
+    gap: var(--s1);
+  }
+
+  .nx-timeline[data-light] .nx-legend > .nx-legend-states {
+    gap: var(--s3);
+  }
+
+  .nx-timeline[data-light] .nx-legend i {
+    width: 14px;
+  }
+
+  .nx-timeline[data-light] {
+    --plot: clamp(194px, 52.8vw, 264px);
+    --plot-least: var(--plot);
+    --plot-most: var(--plot);
+  }
+
+  .nx-timeline[data-light] .nx-rows {
+    flex: none;
+    max-height: none;
   }
 }
