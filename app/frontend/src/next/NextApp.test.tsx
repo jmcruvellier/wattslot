@@ -620,7 +620,13 @@ describe("nouveau design", () => {
     await open("#/planning");
     await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
     const label = await screen.findByText("Précision constatée");
-    expect(label.parentElement).toHaveTextContent(/Moyenne.*14 h déjà mesurées.*consommation.*16 %/);
+    const row = label.closest("div")!;
+    expect(row).toHaveTextContent("Moyenne");
+    expect(row).not.toHaveTextContent("déjà mesurées"); // le détail attend dans sa fenêtre
+    await userEvent.click(within(row).getByRole("button", { name: "Aide : Précision constatée" }));
+    expect(within(row).getByRole("tooltip")).toHaveTextContent(/^La plus mauvaise/); // la règle seule, sans chiffre du jour
+    await userEvent.click(within(row).getByRole("button", { name: "Précision constatée : Moyenne" }));
+    expect(await screen.findByRole("dialog", { name: "Précision constatée" })).toHaveTextContent(/14 h déjà mesurées.*consommation.*16 %.*Consommation.*16 %.*10,0 kWh → 11,6 kWh/);
   });
 
   it("Prévu et Bilan écrivent la même énergie pour la journée", async () => {
@@ -638,7 +644,10 @@ describe("nouveau design", () => {
     await open("#/planning");
     await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
     const label = await screen.findByText("Précision constatée");
-    expect(label.parentElement).not.toHaveTextContent(/Bonne|Moyenne|Faible|Mauvaise/);
+    const row = label.closest("div")!;
+    expect(row).toHaveTextContent("Trop tôt");
+    expect(row).not.toHaveTextContent(/Bonne|Moyenne|Faible|Mauvaise/);
+    expect(within(row).queryByRole("button")).toBeNull();
   });
 
   it("Cycles : une barre choisit son cycle, les flèches et la liste suivent", async () => {

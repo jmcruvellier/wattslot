@@ -3422,20 +3422,10 @@ html[data-design="next"] .nx select.nx-period-select {
   font-size: var(--sm);
 }
 
-.nx-precision {
-  grid-column: 1 / -1;
-}
-
-.nx-level-badge {
-  font-weight: 650;
-}
-
-.nx-level-badge[data-level="good"],
 .nx-trend[data-tone="good"] {
   color: var(--ok);
 }
 
-.nx-level-badge[data-level="poor"],
 .nx-trend[data-tone="bad"] {
   color: var(--danger);
 }
