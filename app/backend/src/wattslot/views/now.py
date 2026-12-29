@@ -125,6 +125,8 @@ class NextAction(BaseModel):
     # l'utilisateur (« Revenir au choix du calcul »).
     alternatives: list[OtherStart] = []
     chosen: bool = False
+    # Fin prévue du cycle qu'il doit suivre : aucune heure de départ proposée avant.
+    after_min: int | None = None
     # « Me le rappeler » (lot 6b.3) : rappel posé, et service de notification réglé.
     reminder: bool = False
     can_remind: bool = False
@@ -560,5 +562,6 @@ def _action(
             if a.start_min > now_min
         ],
         chosen=bool(detail and detail.chosen),
+        after_min=detail.after_min if detail else None,
         waits_for=waits_for(timeline, first, now_min),
     )

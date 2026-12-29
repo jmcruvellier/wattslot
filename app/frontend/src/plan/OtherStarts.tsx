@@ -28,6 +28,7 @@ export default function OtherStarts({
   onChanged,
   day,
   freeFrom,
+  after,
 }: {
   device: string;
   alternatives: OtherStart[];
@@ -35,12 +36,13 @@ export default function OtherStarts({
   onChanged: () => void;
   day?: string; // jour du plan (AAAA-MM-JJ) ; aucun : aujourd'hui
   freeFrom?: number; // heure libre proposée après cette minute ; aucune : pas d'heure libre
+  after?: number | null; // fin du cycle à suivre (sèche-linge après lave-linge) : aucune heure libre avant
 }) {
   const { language, t } = useI18n();
   const { money } = useCurrency();
   const [state, setState] = useState<"idle" | "running" | "failed">("idle");
   const [free, setFree] = useState<number | null>(null);
-  const hours = freeFrom === undefined ? [] : HOURS.filter((h) => h * 60 > freeFrom);
+  const hours = freeFrom === undefined ? [] : HOURS.filter((h) => h * 60 > freeFrom && h * 60 >= (after ?? 0));
   if (alternatives.length === 0 && !chosen && hours.length === 0) return null;
   const choose = (start_min: number) =>
     postJson("api/planning/choices", day ? { device, start_min, day } : { device, start_min });

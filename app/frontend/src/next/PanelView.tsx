@@ -13,7 +13,7 @@ import { PlanFullChargePanel } from "../plan/fullCharge";
 import OtherStarts from "../plan/OtherStarts";
 import PhasesCard from "../plan/PhasesCard";
 import { capitalized } from "../plan/sky";
-import { startChoices } from "../plan/startChoices";
+import { startChoices, type StartChoice } from "../plan/startChoices";
 import type { CardLine } from "../plan/types";
 import { stillDrawing, useStarts, waitingFor, withdrawStart } from "../plan/declared";
 import RequestsSection from "../start/RequestsSection";
@@ -175,7 +175,7 @@ function StartPanel({ cycle, day }: { cycle: string; day: string }) {
   if (!plan) return <Message title={t(report.loading || view.loading ? "next.loading" : "next.unavailable")} />;
   const row = plan.timeline.rows.find((item) => item.device === device);
   const bar = row?.planned.find((item) => (item.cycle ?? device) === cycle && !item.carried);
-  const choice = startChoices(plan)[cycle] ?? { alternatives: [], chosen: false };
+  const choice: StartChoice = startChoices(plan)[cycle] ?? { alternatives: [], chosen: false };
   const explained = plan.explanations.find((item) => item.device === cycle);
   const cancelled = plan.timeline.cancelled?.includes(cycle) ?? false;
   const said = plan.confirmed_starts?.find((item) => item.device === cycle);
@@ -232,6 +232,7 @@ function StartPanel({ cycle, day }: { cycle: string; day: string }) {
           onChanged={changed}
           day={day === today ? undefined : day}
           freeFrom={day === today ? minute : -1}
+          after={choice.after}
         />
       </div>}
       {day === today && !said && (

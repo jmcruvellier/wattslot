@@ -14,7 +14,7 @@ from tests.v1_oracle import STATES, load
 from wattslot.planning import choices
 from wattslot.planning.engine import Objective, indicators, load_kwh, plan_day, simulate_plan
 from wattslot.planning.explain import ALTERNATIVES, explain
-from wattslot.planning.inputs import CycleProfile, from_v1
+from wattslot.planning.inputs import CycleProfile, PlanningInput, from_v1
 from wattslot.planning.plan import Indicators, Slot
 from wattslot.planning.problem import Task, from_input
 from wattslot.storage.database import open_database
@@ -242,3 +242,49 @@ def test_a_chosen_start_wins_over_the_cycle_to_follow() -> None:
     washer_end = (free["Lave-linge"] or 0) + 120
     assert washer_end > 600 and (free["Sèche-linge"] or 0) >= washer_end  # la suite, sans choix
     assert starts({"Sèche-linge": 600})["Sèche-linge"] == 600
+
+
+def _washer_then_dryer(first_hour: int) -> PlanningInput:
+    data = from_v1(load(next(p for p in STATES if "synthetic_sunny_h00" in p.stem))[0])
+    return replace(
+        data,
+        first_hour=first_hour,
+        cycle_profiles={
+            **data.cycle_profiles,
+            "Lave-linge": CycleProfile(0.51, 96.0),
+            "Sèche-linge": CycleProfile(1.0, 152.0),
+        },
+    )
+
+
+def _explained(data: PlanningInput, chosen: dict[str, int]) -> dict[str, Slot]:
+    day = plan_day(from_input(replace(data, chosen_starts=chosen))).day
+    return {i.device: i for i in day.items if isinstance(i, Slot)}
+
+
+def test_a_chosen_start_keeps_the_order_in_the_other_starts() -> None:
+    """29/12/2026 : lave-linge avancé à 11 h (fini à 12 h 36), sèche-linge choisi à 17 h. Le choix
+    dispensait le sèche-linge de suivre le lave-linge : 10 h, 11 h et 12 h étaient proposées."""
+    slots = _explained(_washer_then_dryer(10), {"Lave-linge": 660, "Sèche-linge": 1020})
+    washer, dryer = slots["Lave-linge"], slots["Sèche-linge"]
+    assert (washer.start_min, washer.end_min, dryer.start_min) == (660, 756, 1020)
+    assert dryer.explanation is not None and washer.explanation is not None
+    others = [other.start_min for other in dryer.explanation.alternatives]
+    assert others and min(others) >= 756
+    assert dryer.explanation.after_min == 756
+    # L'autre sens : le lave-linge ne se voit pas proposer de finir après le départ du sèche-linge.
+    assert washer.explanation.alternatives
+    assert all(other.start_min + 96 <= 1020 for other in washer.explanation.alternatives)
+    assert washer.explanation.after_min is None
+
+
+def test_the_order_is_said_without_a_choice_and_when_a_choice_breaks_it() -> None:
+    data = _washer_then_dryer(8)
+    free = _explained(data, {})
+    dryer = free["Sèche-linge"].explanation
+    assert dryer is not None and dryer.after_min == free["Lave-linge"].end_min
+    # Choisi avant la fin du lave-linge : le choix est tenu, les autres départs restent après.
+    broken = _explained(data, {"Lave-linge": 660, "Sèche-linge": 600})["Sèche-linge"]
+    assert broken.start_min == 600 and broken.explanation is not None
+    assert broken.explanation.after_min == 756
+    assert all(other.start_min >= 756 for other in broken.explanation.alternatives)

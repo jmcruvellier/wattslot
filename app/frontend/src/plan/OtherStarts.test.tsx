@@ -76,6 +76,23 @@ describe("autres départs", () => {
     ]);
   });
 
+  it("heure libre : jamais avant la fin du cycle à suivre", () => {
+    const hours = (after?: number) => {
+      const { unmount } = render(
+        <I18nProvider>
+          <OtherStarts device="Sèche-linge" alternatives={[]} chosen onChanged={vi.fn()} freeFrom={604} after={after} />
+        </I18nProvider>,
+      );
+      const found = screen.getAllByRole("option").map((item) => item.textContent);
+      unmount();
+      return found;
+    };
+    expect(hours()[0]).toBe("11h");
+    expect(hours(756)[0]).toBe("13h"); // lave-linge fini à 12h36
+    expect(hours(780)[0]).toBe("13h"); // fini à 13h pile : 13h reste possible
+    expect(hours(300)[0]).toBe("11h"); // déjà fini : l'heure qu'il est
+  });
+
   it("ne montre rien sans autre départ ni choix", () => {
     const { container } = render(
       <I18nProvider>
