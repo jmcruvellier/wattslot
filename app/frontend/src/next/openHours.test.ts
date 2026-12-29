@@ -103,12 +103,37 @@ describe("courbes mesurées dans l'heure entamée", () => {
     expect(change(points(report, "sun"))).toEqual([14, 14]);
   });
 
-  it("la lecture dit ce qui est mesuré et ce qui est prévu", () => {
+  it("la lecture compare le mesuré et le prévu sur les mêmes minutes", () => {
     const report = day([open(14.8)]);
     const reading = hourReading(report, 14.5, dayLines(report, HOUSE, t), "fr", t)!;
-    expect(reading.title).toContain("next.measured next.until(14h48)");
-    expect(reading.rows.map((row) => row.value)).toEqual(["0.96 kWh · next.planned 1.00 kWh", "0.32 kWh · next.planned 0.60 kWh", "54 % · next.planned 54 %", "−0.64 kWh · next.planned −0.40 kWh"]);
+    expect(reading.title).toBe("14h – 14h48");
+    expect(reading.columns).toEqual(["next.measured", "next.planned"]);
+    expect(reading.rows.map((row) => [row.value, row.planned])).toEqual([
+      ["0.96 kWh", "≈ 0.80 kWh"],
+      ["0.32 kWh", "≈ 0.48 kWh"],
+      ["54 %", "next.level_at(54,15h)"], // un niveau : celui de la fin de l'heure
+      ["−0.64 kWh", "≈ −0.32 kWh"],
+    ]);
     expect(hourReading(report, 15.5, dayLines(report, HOUSE, t), "fr", t)!.title).toContain("next.planned");
+  });
+
+  it("chaque prévision suit la mesure d'à côté ; sans mesure ou sans prévision, un tiret", () => {
+    const report = day([{ hour: 14, production: mean(1.2, 14.8), consumption: mean(0.4, 14.25) }]);
+    const rows = () => hourReading(report, 14.5, dayLines(report, HOUSE, t), "fr", t)!.rows.map((row) => [row.value, row.planned]);
+    expect(rows().slice(0, 2)).toEqual([["0.96 kWh", "≈ 0.80 kWh"], ["0.10 kWh", "≈ 0.15 kWh"]]);
+    expect(rows()[2][0]).toBe("—"); // capteur muet
+    // La maison s'arrête avant l'heure du titre : sa ligne le dit.
+    expect(hourReading(report, 14.5, dayLines(report, HOUSE, t), "fr", t)!.rows.map((row) => row.until)).toEqual([undefined, "next.until(14h15)", undefined, undefined]);
+    report.hours = report.hours.map((item) => (item.hour === 14 ? { ...item, production_kwh: null, soc_percent: null } : item));
+    expect(rows()[0]).toEqual(["0.96 kWh", "—"]);
+    expect(rows()[2]).toEqual(["—", "—"]);
+  });
+
+  it("une heure mesurée jusqu'au bout se compare à sa prévision entière, sans « ≈ »", () => {
+    const report = day([open(15)]);
+    const reading = hourReading(report, 14.5, dayLines(report, HOUSE, t), "fr", t)!;
+    expect(reading.title).toBe("14h – 15h");
+    expect(reading.rows[0]).toMatchObject({ value: "1.20 kWh", planned: "1.00 kWh" });
   });
 
   it("achat moins vente : seulement jusqu'au même moment", () => {

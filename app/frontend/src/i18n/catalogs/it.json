@@ -3204,8 +3204,10 @@
       "draws": "{power} in questo momento",
       "read": "Letto {when}"
     },
+    "hour_planned_same": "Previsto, stessa durata",
+    "level_at": "{percent} % alle {time}",
     "hour_planned_whole": "Previsto, ora intera",
-    "hour_open_note": "Ora in corso: l'energia misurata si ferma all'ultima lettura, la previsione copre l'ora intera.",
+    "hour_open_note": "Ora in corso: «stessa durata» riporta la previsione dell'ora intera ai minuti già misurati, ripartendola in modo uniforme.",
     "total_consumption_measured": "Consumo misurato",
     "basis": {
       "label": "Che cosa conta il bilancio",

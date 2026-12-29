@@ -68,7 +68,7 @@ Les jours à venir : le temps, le soleil attendu, les appareils à lancer et le 
 
 Un **ⓘ** à côté d'un titre ouvre une courte explication : touchez-le, ou survolez-le.
 
-Touchez le nom d'une courbe ou d'une couleur, au-dessus d'un graphique, pour la masquer ; touchez-le de nouveau pour la remettre. L'échelle du graphique ne bouge pas, et les chiffres sous votre doigt laissent de côté ce qui est masqué. Touchez une heure pour ouvrir son détail : pour l'heure en cours, ce qui est déjà mesuré est à côté de la prévision pour l'heure entière. *Mesuré* et *Prévu* ne sont pas des courbes à part : ils expliquent les traits, et restent.
+Touchez le nom d'une courbe ou d'une couleur, au-dessus d'un graphique, pour la masquer ; touchez-le de nouveau pour la remettre. L'échelle du graphique ne bouge pas, et les chiffres sous votre doigt laissent de côté ce qui est masqué. Touchez une heure pour ouvrir son détail : pour l'heure en cours, ce qui est déjà mesuré est à côté de la prévision sur les mêmes minutes (« ≈ » : celle de l'heure entière, répartie également), puis de celle de l'heure entière. *Mesuré* et *Prévu* ne sont pas des courbes à part : ils expliquent les traits, et restent.
 
 ## Bilan
 

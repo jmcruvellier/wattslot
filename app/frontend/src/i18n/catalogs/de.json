@@ -3204,8 +3204,10 @@
       "draws": "{power} gerade jetzt",
       "read": "Gemessen {when}"
     },
+    "hour_planned_same": "Geplant, gleiche Dauer",
+    "level_at": "{percent} % um {time}",
     "hour_planned_whole": "Geplant, ganze Stunde",
-    "hour_open_note": "Laufende Stunde: Die gemessene Energie endet beim letzten Messwert, die Prognose gilt für die ganze Stunde.",
+    "hour_open_note": "Laufende Stunde: „gleiche Dauer“ rechnet die Prognose der ganzen Stunde gleichmäßig auf die bereits gemessenen Minuten um.",
     "total_consumption_measured": "Gemessener Verbrauch",
     "basis": {
       "label": "Was diese Bilanz zählt",

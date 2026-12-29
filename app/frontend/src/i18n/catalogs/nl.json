@@ -3204,8 +3204,10 @@
       "draws": "{power} op dit moment",
       "read": "Gemeten {when}"
     },
+    "hour_planned_same": "Gepland, zelfde duur",
+    "level_at": "{percent} % om {time}",
     "hour_planned_whole": "Gepland, heel uur",
-    "hour_open_note": "Lopend uur: de gemeten energie stopt bij de laatste meting, de prognose geldt voor het hele uur.",
+    "hour_open_note": "Lopend uur: ‘zelfde duur’ brengt de prognose voor het hele uur terug tot de al gemeten minuten, gelijkmatig verdeeld.",
     "total_consumption_measured": "Gemeten verbruik",
     "basis": {
       "label": "Wat dit overzicht telt",

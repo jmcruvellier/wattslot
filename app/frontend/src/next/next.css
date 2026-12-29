@@ -2772,6 +2772,40 @@ html[data-design="next"] .nx select.nx-period-select {
   padding-left: var(--s3);
 }
 
+/* Heure entamée : mesuré et prévu en colonnes, sur les mêmes minutes. */
+.nx-reading[data-pair] {
+  grid-template-columns: repeat(3, auto);
+}
+
+.nx-reading[data-pair] strong {
+  grid-column: 1 / -1;
+}
+
+.nx-reading[data-pair] span {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.nx-reading[data-pair] em {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-style: normal;
+}
+
+.nx-reading[data-pair] small {
+  padding-left: var(--s3);
+  color: var(--text-dim);
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.nx-reading[data-pair] em small {
+  padding: 0;
+}
+
 .nx-keys {
   display: flex;
   flex-wrap: wrap;
@@ -3134,6 +3168,16 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-open-hour td:last-child {
   color: var(--text-dim);
+}
+
+.nx-open-hour td {
+  white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .nx-open-hour :is(th, td) {
+    font-size: var(--sm);
+  }
 }
 
 .nx-open-hour td small {

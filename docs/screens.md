@@ -68,7 +68,7 @@ The days ahead: the weather, the sun expected, the appliances to start and the h
 
 An **ⓘ** beside a title opens a short explanation: tap it, or point at it.
 
-Tap the name of a curve or of a colour, above a chart, to hide it; tap again to bring it back. The scale of the chart does not move, and the figures under your finger leave out what is hidden. Tap an hour to open its detail: for the hour in progress, what is measured so far stands beside the forecast for the whole hour. *Measured* and *Forecast* are not curves of their own: they explain the lines, and stay.
+Tap the name of a curve or of a colour, above a chart, to hide it; tap again to bring it back. The scale of the chart does not move, and the figures under your finger leave out what is hidden. Tap an hour to open its detail: for the hour in progress, what is measured so far stands beside the forecast over the same minutes (“≈”: the one for the whole hour, spread evenly), then the one for the whole hour. *Measured* and *Forecast* are not curves of their own: they explain the lines, and stay.
 
 ## Report
 
