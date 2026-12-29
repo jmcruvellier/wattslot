@@ -266,7 +266,7 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     view.timeline = { ...view.timeline, rows: view.timeline.rows.filter((row) => row.device !== "Lave-linge"), statuses: [], cancelled: names.map((item) => item.device), cancellations: names };
     const sent = server(view, PLACED.map((item) => ({ ...item, cycle: null, planned_day: null, start_min: null })));
     show();
-    await press(/^2 annulés$/);
+    await openTab();
     await press("Rétablir, Lave-linge #2");
     await waitFor(() => expect(sent).toEqual(["DELETE api/planning/cancelled/Lave-linge #2?uid=app-2"]));
   });

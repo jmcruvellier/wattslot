@@ -1792,6 +1792,10 @@ html[data-design="next"] .nx select.nx-period-select {
     justify-content: center;
     text-align: center;
   }
+
+  .nx-now-band .nx-launch-idle + .nx-up-rest {
+    justify-content: center;
+  }
 }
 
 .nx-moment {
@@ -8101,13 +8105,6 @@ html:has(.nx-ask[data-large]) {
 
 .nx-requests li > svg {
   flex: none;
-  color: var(--text-dim);
-}
-
-.nx .nx-up-list .nx-up-off {
-  display: flex;
-  align-items: center;
-  gap: 4px;
   color: var(--text-dim);
 }
 

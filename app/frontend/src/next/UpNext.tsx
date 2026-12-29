@@ -46,10 +46,9 @@ export default function UpNext({ view, tomorrow, rows }: { view: DayView; tomorr
   const { rows: asked } = useDayRequests(view.day, view);
   const rest: RestOf = {
     waiting: asked.filter((item) => item.reading.step === "unplaced"),
-    off: asked.filter((item) => item.reading.step === "off"),
     open: () => open({ kind: "requests", day: view.day }),
   };
-  const more = rest.waiting.length + rest.off.length > 0;
+  const more = rest.waiting.length > 0;
   const nameOf = (item: Upcoming) => (item.kind === "charge" ? t("plan.full_charge.title") : item.device);
   const kindOf = (item: Upcoming) =>
     item.kind === "charge"
@@ -168,19 +167,13 @@ interface Shown {
   nameOf: (item: Upcoming) => string;
 }
 
-type RestOf = { waiting: DayRequest[]; off: DayRequest[]; open: () => void };
-
-/** Ce qui n'a pas d'heure se lit et se gère dans les demandes du jour. */
-function useOffLine({ off }: RestOf): string | null {
-  const { t } = useI18n();
-  if (off.length === 0) return null;
-  return off.length === 1 ? `${off[0].name} : ${t("next.asked.off_short")}` : t("next.asked.off_short_many", { count: off.length });
-}
+/** Demandes à placer : sans heure, elles se gèrent dans les demandes du jour. Celles annulées n'ont
+ * rien à faire ici : elles ne viennent pas. */
+type RestOf = { waiting: DayRequest[]; open: () => void };
 
 /** Cadre étroit : sur une ligne, sous les cartes. */
 function Rest(rest: RestOf) {
   const { t } = useI18n();
-  const line = useOffLine(rest);
   return (
     <p className="nx-up-rest">
       {rest.waiting.map((item) => (
@@ -189,18 +182,11 @@ function Rest(rest: RestOf) {
           {item.name} <small>{t("next.asked.to_place")}</small>
         </Plain>
       ))}
-      {line && (
-        <Plain onClick={rest.open}>
-          <small>{line}</small>
-          <Glyph name="chevron-right" size={14} />
-        </Plain>
-      )}
     </p>
   );
 }
 
 function EventList({ items, current, onSelect, nameOf, kindOf, now, rest }: Shown & { kindOf: (item: Upcoming) => string | null; now: number; rest: RestOf }) {
-  const line = useOffLine(rest);
   const { language, t } = useI18n();
   const list = useRef<HTMLUListElement>(null);
   // Le choisi reste en vue dans la liste, sans faire bouger la page.
@@ -249,14 +235,6 @@ function EventList({ items, current, onSelect, nameOf, kindOf, now, rest }: Show
             </Plain>
           </li>
         ))}
-        {line && (
-          <li>
-            <Plain className="nx-up-off" onClick={rest.open}>
-              <span>{line}</span>
-              <Glyph name="chevron-right" size={14} />
-            </Plain>
-          </li>
-        )}
       </ul>
     </div>
   );
