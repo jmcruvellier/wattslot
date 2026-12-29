@@ -17,7 +17,7 @@ import { automationFor, BEHAVIORS, type Configuration, type ConfigurationIssue, 
 import DeviceSettings from "./DeviceSettings";
 import { kindChoice, toModel, type DraftDevice, type DraftSensor } from "./draft";
 import { ConfigurationIssues } from "./SettingsSheet";
-import { DEVICE_KINDS, PHASES, type DeviceKind, type DeviceType, type EntityChoice, type Issue, type Phase } from "./types";
+import { DEVICE_KINDS, PHASES, type DeviceKind, type DeviceType, type EntityChoice, type Issue, type Phase, type Role } from "./types";
 import Select from "../ui/Select";
 
 // Phases que mesure un capteur du réseau (pas « les trois phases » : c'est le total).
@@ -125,6 +125,9 @@ export default function DeviceSheet({
     const entity = (choices ?? []).find((e) => e.roles.includes(role) && !used.has(e.entity_id));
     if (!entity) return;
     const measured = new Set(draft.sensors.filter((s) => s.role === role).map((s) => s.phase));
+    addSensor(entity, role, LINES.find((line) => !measured.has(line)) ?? "PhaseL1");
+  };
+  const addSensor = (entity: EntityChoice, role: Role, phase: Phase | null) =>
     edit({
       sensors: [
         ...draft.sensors,
@@ -137,11 +140,19 @@ export default function DeviceSheet({
           excluded: false,
           issues: [],
           included: true,
-          phase: LINES.find((line) => !measured.has(line)) ?? "PhaseL1",
+          phase,
         },
       ],
     });
-  };
+  // Maison à panneaux dont le réseau n'a aucun capteur d'injection, même décoché : la fiche le
+  // demande (le diagnostic y mène), sans en choisir un à la place de l'utilisateur.
+  const needsExport = (sensors: DraftSensor[]) =>
+    draft.kind === "GridConnection" &&
+    home.some((d) => d.included && d.kind === "SolarInstallation") &&
+    !sensors.some((sensor) => sensor.role === "EnergyExported");
+  const [exportMissing] = useState(needsExport(device.sensors));
+  const linked = new Set(draft.sensors.map((sensor) => sensor.entity_id));
+  const exportChoices = (choices ?? []).filter((e) => e.roles.includes("EnergyExported") && !linked.has(e.entity_id));
 
   return (
     <Sheet open wide title={draft.name.trim() || device.name} onClose={onClose}>
@@ -183,7 +194,7 @@ export default function DeviceSheet({
           <Hint text={t("home.phase_hint")} />
         </div>
       )}
-      <details className="expert-form home-fiche-details" open={!included || sensorIssues || phaseMeters}>
+      <details className="expert-form home-fiche-details" open={!included || sensorIssues || phaseMeters || exportMissing}>
         <summary>{t("home.fiche.details")}</summary>
         <label>
           {t("home.name")} <input value={draft.name} onChange={(event) => edit({ name: event.target.value })} />
@@ -302,6 +313,28 @@ export default function DeviceSheet({
             );
           })}
         </ul>
+        {!byPhase && needsExport(draft.sensors) && exportChoices.length > 0 && (
+          <>
+            <label>
+              {t("home.add_export")}{" "}
+              <Select
+                value=""
+                onChange={(event) => {
+                  const entity = exportChoices.find((e) => e.entity_id === event.target.value);
+                  if (entity) addSensor(entity, "EnergyExported", null);
+                }}
+              >
+                <option value="">{t("home.add_export_choose")}</option>
+                {exportChoices.map((entity) => (
+                  <option key={entity.entity_id} value={entity.entity_id}>
+                    {entity.name ? `${entity.name} (${entity.entity_id})` : entity.entity_id}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <Hint text={t("home.add_export_hint")} />
+          </>
+        )}
         {byPhase && choices && (
           <p>
             <Button variant="quiet" onClick={() => addPhaseSensor("EnergyImported")}>

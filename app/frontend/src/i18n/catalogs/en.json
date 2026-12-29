@@ -1043,6 +1043,9 @@
     "phase_hint": "The phase of the breaker that feeds the device.",
     "sensor_phase": "What {entity} measures",
     "sensor_phase_total": "All three phases (total)",
+    "add_export": "Add an export sensor",
+    "add_export_choose": "choose…",
+    "add_export_hint": "The meter of the energy sent to the grid (kWh). Without it, your surplus is counted as consumption.",
     "add_phase_import": "Add an import sensor for one phase",
     "add_phase_export": "Add an export sensor for one phase",
     "sensor_phase_hint": "With an import sensor for each of the three phases (three-phase meter, a clamp on each phase…), the plan knows the consumption of each phase and counts it in its limit. Keep the total sensor if there is one."

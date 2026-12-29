@@ -1043,6 +1043,9 @@
     "phase_hint": "De fase van de automaat die het toestel voedt.",
     "sensor_phase": "Wat {entity} meet",
     "sensor_phase_total": "De drie fasen (totaal)",
+    "add_export": "Injectiesensor toevoegen",
+    "add_export_choose": "kiezen…",
+    "add_export_hint": "De meter van de energie die naar het net gaat (kWh). Zonder deze sensor wordt uw overschot als verbruik geteld.",
     "add_phase_import": "Afnamesensor voor één fase toevoegen",
     "add_phase_export": "Injectiesensor voor één fase toevoegen",
     "sensor_phase_hint": "Met een afnamesensor voor elk van de drie fasen (driefasige meter, een stroomklem per fase…) kent de planning het verbruik van elke fase en telt ze het mee in haar limiet. Behoud de totaalsensor als die er is."

@@ -62,10 +62,11 @@ function draftSensors(proposal: DeviceProposal, existing: HomeDevice | undefined
     // Capteur déjà enregistré : ce qu'il mesure chez l'utilisateur ; sinon ce que dit son nom.
     phase: saved?.has(sensorKey(sensor)) ? (saved.get(sensorKey(sensor))?.phase ?? null) : (sensor.phase ?? null),
   }));
-  // Capteurs par phase ajoutés à la main : jamais proposés par HA, gardés avec l'équipement.
+  // Capteurs choisis à la main (injection, phase, remplacement) : jamais proposés par HA, gardés
+  // avec l'équipement. Sans cela, le prochain enregistrement de la maison les retirait.
   const known = new Set(proposal.sensors.map(sensorKey));
   const added = (existing?.sensors ?? [])
-    .filter((sensor) => sensor.phase != null && !known.has(sensorKey(sensor)))
+    .filter((sensor) => !known.has(sensorKey(sensor)))
     .map((sensor) => ({ ...sensor, name: null, unit: null, excluded: false, issues: [], included: true }));
   return [...proposed, ...added];
 }

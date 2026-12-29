@@ -418,6 +418,39 @@ describe("maison en triphasé", () => {
     expect(within(sheet).queryByRole("button", { name: "Ajouter un capteur de soutirage par phase" })).toBeNull();
   });
 
+  it("ajoute en monophasé le capteur d'injection qui manque à une maison à panneaux", async () => {
+    const solar = { key: "solar", kind: "SolarInstallation" as const, name: "Panneaux", capacity_kwh: null, sensors: [] };
+    const sent = mockApi({ ...HOME, devices: [...HOME.devices, solar] });
+    renderHome();
+    await openDevices();
+    await userEvent.click(screen.getByText("Réseau", { selector: "summary .ui-row-label" }));
+    await userEvent.click(screen.getByRole("button", { name: "Réseau" }));
+    const sheet = screen.getByRole("dialog", { name: "Réseau" });
+
+    const add = await within(sheet).findByLabelText("Ajouter un capteur d'injection");
+    expect(add.closest("details")).toHaveAttribute("open");
+    expect(add).toHaveValue(""); // aucun capteur choisi à la place de l'utilisateur
+    await userEvent.selectOptions(add, "sensor.new_plug_energy");
+    expect(within(sheet).queryByLabelText("Ajouter un capteur d'injection")).toBeNull();
+    await userEvent.click(within(sheet).getByRole("button", { name: "Enregistrer les réglages" }));
+
+    expect(await screen.findByText("Réglages enregistrés.")).toBeInTheDocument();
+    const grid = (sent[0].body as HomeModel).devices.find((d) => d.key === "grid")!;
+    expect(grid.sensors).toContainEqual({ entity_id: "sensor.new_plug_energy", role: "EnergyExported", resets_daily: false });
+  });
+
+  it("ne demande pas de capteur d'injection sans panneaux", async () => {
+    mockApi();
+    renderHome();
+    await openDevices();
+    await userEvent.click(screen.getByText("Réseau", { selector: "summary .ui-row-label" }));
+    await userEvent.click(screen.getByRole("button", { name: "Réseau" }));
+    const sheet = screen.getByRole("dialog", { name: "Réseau" });
+
+    await within(sheet).findAllByLabelText("Choisir le capteur Énergie achetée au réseau");
+    expect(within(sheet).queryByLabelText("Ajouter un capteur d'injection")).toBeNull();
+  });
+
   it("dit en une ligne comment la maison est raccordée", async () => {
     mockApi({ ...THREE_PHASE, meter_sums_phases: false });
     renderHome();
