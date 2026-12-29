@@ -42,6 +42,25 @@ describe("lignes d'un jour", () => {
     expect(shown({})).toMatchObject({ state: "done", end: 13 });
   });
 
+  it("filtration lancée à la main : en marche depuis son départ, chaque vitesse visible, même courte", () => {
+    // 29/12/2026 : silence, éco, silence ; seul l'éco paraissait, et la carte disait « terminé ».
+    const pump = (actual: Bar[], now: number, planned: Bar[] = []) => dayRows(dayReport(), view([row({ kind: "runtime", actual, planned })]), house(), now, "fr", t)[0];
+    const boost = bar(12.75, 12.77, 0.014, { mode: "Boost", speed: 2 });
+    const silence = bar(12.77, 13, 0.03, { mode: "Silence", speed: 0 });
+    const eco = bar(13, 13.2, 0.084, { mode: "Éco", speed: 1 });
+    const again = (running: boolean) => bar(13.2, 13.33, 0.018, { mode: "Silence", speed: 0, running });
+
+    expect(pump([boost, { ...silence, running: true }], 13)).toMatchObject({ state: "running", start: 12.75, end: null, when: "next.running_since 12h45" });
+    const found = pump([boost, silence, eco, again(true)], 13.33);
+    expect(found).toMatchObject({ state: "running", start: 12.75, when: "next.running_since 12h45" });
+    expect(found.segs.map((item) => [item.mode, item.speed, item.state])).toEqual([["Boost", 2, "done"], ["Silence", 0, "done"], ["Éco", 1, "done"], ["Silence", 0, "running"]]);
+    expect(pump([boost, silence, eco, again(false)], 14)).toMatchObject({ state: "done", segs: { length: 4 } });
+    // Pendant ses heures prévues : leur fin. Une marche d'avant, séparée, n'en est pas le départ.
+    expect(pump([bar(9, 10, 0.1), again(true)], 13.33, [bar(13, 14, 0.1), bar(14, 15, 0.4)])).toMatchObject({ state: "running", start: 13.2, end: 15, when: "next.running_until 15h" });
+    // Un sursaut seul n'est toujours pas une marche.
+    expect(pump([boost], 14).segs).toEqual([]);
+  });
+
   it("parti la veille : sa fin prévue, son départ d'hier et l'énergie du cycle entier", () => {
     // 29/12/2026, 0 h 07 : « 22h en marche, 0,09 kWh aujourd'hui », sans fin.
     const actual = [bar(0, 0.12, 0.09, { running: true, since_hour: 22, whole_kwh: 1.42 })];

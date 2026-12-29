@@ -2395,6 +2395,19 @@ html[data-design="next"] .nx select.nx-period-select {
   color: var(--text);
 }
 
+/* Vitesses d'une marche continue (filtration), de la moins à la plus puissante. */
+:is(.nx-seg, .nx-card-day i)[data-speed="0"] {
+  --tone: #4f95ab;
+}
+
+:is(.nx-seg, .nx-card-day i)[data-speed="1"] {
+  --tone: #8f70c9;
+}
+
+:is(.nx-seg, .nx-card-day i)[data-speed="2"] {
+  --tone: #dc7350;
+}
+
 .nx-seg[data-state="planned"] {
   border: 1.5px dashed var(--tone);
   background: color-mix(in srgb, var(--tone) 12%, var(--bg));
@@ -3682,6 +3695,14 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-card-day i[data-state="missed"] {
   border: 1.5px dashed var(--nx-alert);
   background: none;
+}
+
+.nx-card-day i[data-speed]:is([data-state="done"], [data-state="running"]) {
+  background: var(--tone);
+}
+
+.nx-card-day i[data-speed][data-state="planned"] {
+  border-color: var(--tone);
 }
 
 /* Fin prévue d'un cycle qui dure plus longtemps : une entaille dans son bloc. */

@@ -12,9 +12,10 @@ import pytest
 from tests.planning.test_journal import ENERGY, MODEL, POWER, TODAY, local
 from tests.planning.test_under_way import BEFORE, WASHER, Day
 from wattslot.aggregation import QUARTER, Aggregate
+from wattslot.configuration import Behavior, Configuration, DeviceSettings
 from wattslot.cycle_history import CycleLog, with_today
 from wattslot.home_model import sensor_iri
-from wattslot.house_history import LatestCycle, cycle_records, latest_cycle
+from wattslot.house_history import LatestCycle, _live_runtimes, cycle_records, latest_cycle
 from wattslot.planning import live
 from wattslot.planning.appliances import Cycle
 from wattslot.storage.raw import Reading
@@ -330,3 +331,18 @@ def test_a_cycle_over_before_midnight_does_not_come_back(tmp_path: Path) -> None
     points = [(22, 0, 700.0), (23, 0, 700.0), (23, 40, 0.0)]
     day.raw.write([Reading(POWER, iri, watts, local(BEFORE, h, m)) for h, m, watts in points])
     assert day.at(0, 1).latest is None and drawn(day, 0, 1) == []
+
+
+def test_a_continuous_run_is_read_at_the_same_moment(day: Day) -> None:
+    """29/12/2026 : une filtration lancée à la main n'apparaissait qu'à la relecture du plan."""
+    saved = Configuration(devices=[DeviceSettings(key=WASHER.key, behavior=Behavior.RUNTIME)])
+
+    def bars(hour: int, minute: int) -> list[dict[str, Any]]:
+        until = local(TODAY, hour, minute).astimezone(UTC)
+        return _live_runtimes(SimpleNamespace(raw=day.raw), MODEL, saved, until).get(NAME, [])
+
+    day.run(local(TODAY, 10), 30, 130.0)
+    (running,) = bars(10, 3)
+    assert running["en_cours"] and running["debut_iso"] == local(TODAY, 10).isoformat()
+    (over,) = bars(10, 40)
+    assert "en_cours" not in over and over["energie_kwh"] == pytest.approx(0.065, abs=0.001)

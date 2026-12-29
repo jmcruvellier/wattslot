@@ -185,6 +185,7 @@ export interface Bar {
   hourly?: boolean; // cycle ancien reconstruit sur les heures : bornes à l'heure près
   action: "charge" | "discharge" | null;
   mode: string | null;
+  speed?: number | null; // rang de cette vitesse parmi celles réglées, 0 pour la moins puissante
   running?: boolean; // barre mesurée d'un appareil encore en marche
   waiting?: boolean; // il ne consomme plus, sa fin est à confirmer
   carried?: boolean; // fin d'un cycle commencé la veille avant minuit : rien à lancer

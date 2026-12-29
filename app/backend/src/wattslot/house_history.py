@@ -49,7 +49,7 @@ from wattslot.open_hours import (
     battery_groups,
     open_hours,
 )
-from wattslot.planning import declared, ended, forecast_accuracy, live, weather
+from wattslot.planning import actual, declared, ended, forecast_accuracy, live, weather
 from wattslot.planning.appliances import Cycle, significant
 from wattslot.planning.forecast_accuracy import FirstForecast, ForecastAccuracy, MeasuredHour
 from wattslot.planning.journal import Appliance, CycleJournal, cycle_appliances
@@ -845,6 +845,24 @@ def _with_today(
     }
 
 
+def _live_runtimes(
+    state: Any, home: HomeModel, saved: configuration.Configuration, until: datetime
+) -> dict[str, list[dict[str, Any]]]:
+    """Durées à placer (filtration…) relues comme les cycles : la frise ne les suivait qu'à chaque
+    relecture du plan, jusqu'à un quart d'heure après leur départ (29/12/2026)."""
+    zone = state.raw.zone
+    midnight = datetime.combine(until.astimezone(zone).date(), time(), zone)
+    sensors = {
+        iri
+        for runtime, _ in actual.runtime_settings(home, saved)
+        for _, iri in (*runtime.power[:1], *runtime.counter[:1])
+    }
+    read = state.raw.readings_of(sorted(sensors), midnight - timedelta(days=1), until)
+    return actual.runtimes_measured(
+        home, saved, lambda iri: read.get(iri, []), midnight, until, zone
+    )
+
+
 def live_cycles(
     state: Any, day: date, until: datetime, ends: Mapping[str, datetime]
 ) -> dict[str, list[dict[str, Any]]]:
@@ -854,7 +872,8 @@ def live_cycles(
 
     def build() -> dict[str, list[dict[str, Any]]]:
         journal = CycleJournal(state.database, state.raw, state.aggregator)
-        return live.cycles_until(home, saved, state.raw, journal, until, launches, ends)
+        cycles = live.cycles_until(home, saved, state.raw, journal, until, launches, ends)
+        return cycles | _live_runtimes(state, home, saved, until)
 
     minute = until.replace(second=0, microsecond=0)
     key = (
@@ -871,15 +890,16 @@ def live_cycles(
 
 
 def devices_until(state: Any, house: House, limit: datetime, now: datetime) -> dict[str, float]:
-    """Énergie d'aujourd'hui des appareils à cycles entre la dernière heure close (``limit``) et le
-    dernier relevé : l'écran des appareils dit la même mesure que leur cycle en cours."""
+    """Énergie d'aujourd'hui des appareils pilotables entre la dernière heure close (``limit``) et
+    le dernier relevé : l'écran des appareils dit la même mesure que leur marche en cours."""
     until = live.heard_until(state, now)
     if until is None or until <= limit:
         return {}
     lost = {device.key for device in house.home.devices if house.lost(device)}
+    runtimes = [runtime for runtime, _ in actual.runtime_settings(house.home, house.saved)]
     counters = {
         a.key: [iri for _, iri in a.counter[:1]]
-        for a in cycle_appliances(house.home, house.saved)
+        for a in (*cycle_appliances(house.home, house.saved), *runtimes)
         if a.counter and a.key not in lost
     }
 
