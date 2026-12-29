@@ -23,7 +23,7 @@ import logging
 import sqlite3
 import time
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as day_time
@@ -76,6 +76,7 @@ from wattslot.planning.inputs import (
     NextDay,
     PlanningInput,
     RecentHistory,
+    TaskRequest,
     with_battery,
 )
 from wattslot.planning.journal import CycleJournal
@@ -87,7 +88,7 @@ from wattslot.planning.merge import (
     pool_modes,
     soc_at_hour_start,
 )
-from wattslot.planning.occurrences import numbered
+from wattslot.planning.occurrences import numbered, today_tasks
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.plan import Plan, Reason
 from wattslot.planning.problem import characteristics, from_input, with_corrected_forecast
@@ -388,14 +389,16 @@ async def day_forecast(forecasts: Forecasts, ctx: Context, day: date, today: dat
     )
 
 
-def pinned_days(database: sqlite3.Connection, today: date) -> dict[str, date]:
-    """Jour du premier départ choisi de chaque appareil, d'aujourd'hui à J+6."""
+def pinned_days(
+    database: sqlite3.Connection, today: date, tasks: Iterable[TaskRequest]
+) -> dict[str, date]:
+    """Jour du premier départ choisi de chaque cycle de ``tasks``, d'aujourd'hui à J+6."""
     found: dict[str, date] = {}
     days = (today + timedelta(days=k) for k in range(HORIZON_DAYS + 1))
     for day, chosen in sorted(choices.load_days(database, days).items()):
         for name in chosen:
             found.setdefault(name, day)
-    return found
+    return choices.by_cycle(found, tasks)
 
 
 def programmed_by_hand(database: sqlite3.Connection) -> bool:
@@ -513,7 +516,7 @@ async def with_assignments(
         store.assignments(today),
         launched_keys(data),
         delays=data.max_delay_days,
-        pinned=pinned_days(ctx.database, today),
+        pinned=pinned_days(ctx.database, today, data.waiting_tasks),
         launched=launched_uids(data),
         constraints=data.constraints,
         weights={day: day_weights(data, day, objective) for day in surplus},
@@ -799,9 +802,14 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     # Et pour « Annuler » : la demande suivante du même appareil est placée. Les demandes
     # ouvertes sont lues avant que les annulations n'écartent leurs tâches du calcul.
     cancelled.forget_closed(ctx.database, today, open_uids)
+    chosen_today = choices.load(ctx.database, today)
     data = replace(
         overnight.with_carried(data, carried),
-        chosen_starts=choices.load(ctx.database, today),
+        # Au cycle que chaque demande a dans le plan précédent, dont les blocs sont repris.
+        chosen_starts={
+            choices.cycle_of((old or {}).get("planning", []), target) or target: start
+            for target, start in chosen_today.items()
+        },
         # Heures annoncées : le plan précédent du jour, sinon celui de demain calculé hier.
         announced_starts=announced_starts(
             old
@@ -817,8 +825,10 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     # durée à placer ; le calcul de demain les reprendra.
     # Plusieurs cycles d'un même équipement : chaque tâche du jour prend son rang, avant les
     # annulations, qui désignent un cycle par ce rang (les autres gardent le leur).
+    data = replace(data, ranks={**cancelled.ranks(ctx.database, today), **data.ranks})
     data = numbered(data)
-    data = cancelled.without_cancelled(data, cancelled.load(ctx.database, today))
+    data = replace(data, chosen_starts=choices.by_cycle(chosen_today, today_tasks(data)))
+    data = cancelled.without_cancelled(data, cancelled.targets(ctx.database, today))
     data, reports = await with_assignments(data, forecasts, ctx, store, objective)
     user_requests.mark_launched(ctx.database, launched_uids(data), today)
     try:
@@ -1022,7 +1032,6 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             heater_duration_scales=durations,
             min_gaps=data.min_gaps,
             previous_ends=heater_gap.ends_of_plan(merged_plan),
-            chosen_starts=choices.load(ctx.database, tomorrow),
             announced_starts=announced_starts(
                 previous_tomorrow.content
                 if previous_tomorrow is not None and previous_tomorrow.day == tomorrow
@@ -1034,6 +1043,12 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             runtimes=tuple(
                 replace(r, days_off=0) if r.days_off is not None and r.name in running else r
                 for r in data_t.runtimes
+            ),
+        )
+        data_t = replace(
+            data_t,
+            chosen_starts=choices.by_cycle(
+                choices.load(ctx.database, tomorrow), today_tasks(numbered(data_t))
             ),
         )
         data_t = overnight.with_carried(data_t, overnight.carried_from(merged_plan))

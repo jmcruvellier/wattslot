@@ -55,6 +55,7 @@ function server({ queue = QUEUE, delay = 0, status = 201, timeline = TODAY.timel
       if (url.startsWith("api/health")) return Response.json({ version: "1.1.0", mode: "standalone", read_only: false, connections: {} });
       if (url.startsWith("api/home/entities")) return Response.json([]);
       if (url.startsWith("api/home")) return Response.json({ devices: [], types: [], supply: null });
+      if (url.startsWith("api/requests")) return Response.json([]);
       return new Response("{}", { status: 404 });
     }),
   );
@@ -125,7 +126,7 @@ describe("« C'est lancé »", () => {
     await waitFor(() => expect(document.querySelector('.nx-row-name [data-state="confirmed"]')).toHaveTextContent("départ confirmé à 10h02, pas encore détecté"));
     fireEvent.click(document.querySelector('.nx-rows .nx-seg[data-state="confirmed"]') as HTMLElement);
     const withdraw = await screen.findByRole("button", { name: "Annuler le départ" });
-    expect(withdraw.closest(".nx-start-said")).toHaveTextContent("Départ confirmé à 10h02, pas encore détecté");
+    expect(withdraw.closest(".nx-start")).toHaveTextContent("Départ confirmé à 10h02, pas encore détecté");
     fireEvent.click(withdraw);
     await waitFor(() => expect(sent).toEqual(["POST app-1", "DELETE app-1"]));
     // De nouveau à lancer.
@@ -305,7 +306,7 @@ describe("« C'est lancé »", () => {
     expect(await screen.findByText("1 / 3")).toBeInTheDocument();
   });
 
-  it("annulé pour aujourd'hui : rien sous « À venir », se rétablit dans « Faire tourner »", async () => {
+  it("annulé pour aujourd'hui : rien dans « À venir », se remet dans les demandes du jour", async () => {
     const sent: string[] = [];
     let cancelled = ["Lave-linge"];
     vi.stubGlobal(
@@ -321,6 +322,7 @@ describe("« C'est lancé »", () => {
         if (url.startsWith("api/health")) return Response.json({ version: "1.1.0", mode: "standalone", read_only: false, connections: {} });
         if (url.startsWith("api/home/entities")) return Response.json([]);
         if (url.startsWith("api/home")) return Response.json({ devices: [], types: [], supply: null });
+        if (url.startsWith("api/requests")) return Response.json([]);
         return new Response("{}", { status: 404 });
       }),
     );
@@ -332,12 +334,14 @@ describe("« C'est lancé »", () => {
     await waitFor(() => expect(document.querySelector(".nx-now .nx-launch-idle")).not.toBeNull());
     expect(screen.queryByText("Lave-linge : annulé pour aujourd'hui.")).toBeNull();
     expect(document.querySelector(".nx-now > .nx-day-notice")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Faire tourner" }));
-    expect(await screen.findByText("Lave-linge : annulé pour aujourd'hui.")).toBeInTheDocument();
-    const restore = screen.getByRole("button", { name: "Rétablir Lave-linge" });
+    expect(document.querySelector(".nx-up")).not.toHaveTextContent("Lave-linge");
+    window.location.hash = "#/planning";
+    fireEvent.click(await screen.findByRole("tab", { name: "Demandes 1" }));
+    const restore = await screen.findByRole("button", { name: "Remettre aujourd'hui, Lave-linge" });
+    expect(screen.getByRole("region", { name: "Reportées" })).toBeInTheDocument();
     await waitFor(() => expect(restore).toBeEnabled());
     fireEvent.click(restore);
-    await waitFor(() => expect(screen.queryByText("Lave-linge : annulé pour aujourd'hui.")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Reportées" })).toBeNull());
     expect(sent.length).toBeGreaterThan(0);
   });
 });

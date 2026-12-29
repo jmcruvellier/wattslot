@@ -13,7 +13,7 @@ import { useDay } from "./data";
 import { DeviceGlyph, Glyph } from "./icons";
 import { keyOf, kindOf, useHouse } from "./home";
 import { DayNotices } from "./notices";
-import { usePanel } from "./panel";
+import { cyclePanel, usePanel } from "./panel";
 import { Btn, Facts, Message, Plain } from "./ui";
 import { energyText } from "./units";
 
@@ -41,6 +41,7 @@ export default function WhyPanel({ day }: { day: string }) {
     const key = keyOf(house, name.replace(/ #\d+$/, ""));
     return key ? kindOf(house, key) : view.timeline.rows.find((row) => row.device === name)?.kind === "battery" ? "Battery" : null;
   };
+  const requestOf = (cycle: string) => view.timeline.rows.flatMap((row) => row.planned).find((bar) => bar.cycle === cycle)?.request ?? null;
   const placed = new Set(view.timeline.rows.filter((row) => row.kind === "cycle").flatMap((row) => [row.device, ...row.planned.map((bar) => bar.cycle)]));
   return (
     <div className="nx-why">
@@ -82,7 +83,7 @@ export default function WhyPanel({ day }: { day: string }) {
                   <b>{item.device}</b>
                   <p>{item.text}</p>
                   {view.kind !== "yesterday" && placed.has(item.device) && (
-                    <Plain className="nx-link" onClick={() => open({ kind: "start", cycle: item.device, day })}>
+                    <Plain className="nx-link" onClick={() => open(cyclePanel({ cycle: item.device, day, request: requestOf(item.device), times: true }))}>
                       {t("next.other_starts")} <Glyph name="chevron-right" size={15} />
                     </Plain>
                   )}

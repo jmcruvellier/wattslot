@@ -15,6 +15,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from wattslot.planning.cancelled import Cancelled
 from wattslot.planning.merge import ANNOUNCED, is_launched
 from wattslot.planning.reference import ident, task_key
 from wattslot.runtime_settings import MEASURED_SPEED
@@ -51,6 +52,7 @@ class Bar(BaseModel):
     # à partir de son deuxième cycle de la journée, ce nom et son rang (« Lave-linge #2 »).
     # C'est elle que prennent le départ choisi, « Annuler » et « C'est lancé ».
     cycle: str | None = None
+    request: str | None = None  # uid de la demande de ce cycle, que visent ses actions
     # Barre prévue d'un cycle déjà lancé : elle montre le créneau annoncé avant le lancement,
     # qui peut être loin du réel ; ni à venir, ni à déplacer.
     launched: bool = False
@@ -111,6 +113,8 @@ class DeviceStatus(BaseModel):
     planned_start_min: int
     planned_end_min: int
     planned_kwh: float
+    # Créneau annoncé avant le lancement ; faux : plus connu, celui du plan suit le départ réel.
+    announced: bool = True
     actual_start_min: int | None = None
     actual_kwh: float | None = None
     running: bool = False
@@ -159,6 +163,7 @@ class Timeline(BaseModel):
     unplanned: list[Unplanned]
     badge: Literal["on_time", "shifted"] | None = None  # au moins un équipement jugé
     cancelled: list[str] = []  # planifications annulées pour aujourd'hui (Aujourd'hui seule)
+    cancellations: list[Cancelled] = []  # les mêmes, chacune avec l'uid de sa demande
     links: list[Link] = []  # liaisons entre les cycles d'équipements qui se suivent
     carried_over: list[CarriedOver] = []  # suites mesurées des cycles de la veille
 
@@ -271,6 +276,7 @@ def planned_devices(
                 "debut_min": start,
                 "fin_min": end,
                 "energie_kwh": round(energy, 3),
+                **({"annonce": False} if is_launched(item) and ANNOUNCED not in item else {}),
                 **(
                     {"depuis_iso": (asked or {})[item["demande"]]}
                     if item.get("demande") in (asked or {})
@@ -416,6 +422,7 @@ def statuses(
             "planned_start_min": plan["debut_min"],
             "planned_end_min": plan["fin_min"],
             "planned_kwh": plan["energie_kwh"],
+            "announced": plan.get("annonce", True),
         }
         if cycle is not None:
             judged += 1
@@ -787,6 +794,7 @@ def build_timeline(
             end_hour=end / 60,
             energy_kwh=round(item.get("energie_kwh", 0.0), 3),
             cycle=ident(item["equipement"], item.get("rang")),
+            request=item.get("demande"),
             launched=is_launched(item),
         )
         # Plusieurs cycles du même équipement dans la journée : une seule ligne, une barre

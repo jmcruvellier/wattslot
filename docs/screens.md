@@ -8,7 +8,7 @@ The previous interface is still there for a while: **Settings › Display › In
 
 Three things are always at hand:
 
-- **Run a device** asks for an appliance (as soon as possible, on a day, before an hour) and shows **My requests**, day by day or all together.
+- **Run a device** asks for an appliance (as soon as possible, on a day, before an hour). Pick the appliance, then when. An appliance already asked for can take one more cycle, or you change one of its pending requests. The requests themselves are followed on the planning.
 - **Data up to date**, at the top, says whether the figures can be trusted; a colour and other words show a problem. Tap it for four separate ages (live measurements, history, weather forecast, plan) and two actions: **Refresh the data** reads again the measurements already received, **Recompute the plan** computes a new plan. Refreshing never changes the plan.
 - **Assistant** opens the assistant beside the screen you are looking at: see [Assistant](assistant.md).
 
@@ -31,15 +31,24 @@ Three things are always at hand:
 
 **It's started** confirms the start of the appliance shown, and of that one only. A message says *Start confirmed*, with **Undo**. The appliance stays in sight as *start confirmed, not detected yet* until the measurements show it running.
 
-If you tapped by mistake, **Undo the start** takes back the confirmation, on this screen or in **Run a device › My requests**, as long as the appliance has not been seen running. The request and its planned time stay as they were. To give up the request itself, use **Cancel the request**.
+If you tapped by mistake, **Undo the start** takes back the confirmation, on this screen or by tapping the cycle on the timeline, as long as the appliance has not been seen running. The request and its planned time stay as they were. To give up the request itself, use **Cancel the request**, under **…**.
 
 Every screen uses the same words: *planned*, *start confirmed* (you said so), *running* (the measurements show it), *finished*. If an appliance follows another one that has not finished, WattSlot asks before confirming.
 
-### When you say it's done
+### Tap a cycle to act on it
 
-**Done**, in **Run a device › My requests**, closes the request and tells the app the appliance has finished. WattSlot then stops waiting: normally it lets a pause of the programme go by before calling it over (20 to 30 minutes, depending on the appliance). Every screen follows at once, and an appliance that starts after this one no longer asks its question.
+Tap a cycle on the timeline, or its reason under **Up next**: its request is highlighted in **Requests**, with its state and what you can do now. **It's started** and **Another time** are buttons; **…** holds the rest: **It's finished**, **Edit the request**, **Postpone to tomorrow**, **Cancel the request**. What an action still needs to ask opens in place. With several requests for one appliance, each action changes only the one shown.
 
-**Done** changes no measurement: the length, the energy and the statistics of the cycle stay those the meter gives. It sends nothing to the appliance. If the appliance still draws power, a message says so and it stays shown as running; it is finished when the measurements say so.
+- **Postpone to tomorrow** keeps the request and takes it out of today's plan: it moves under **Postponed** and will be planned again from tomorrow. **Put back today** returns it to today's plan. For a cycle without a request, the action is called **Not today**.
+- **Cancel the request** gives it up for good, after a confirmation. While the appliance runs, **Remove the request** does the same; the appliance keeps running.
+- **Requests**, a tab of the report of the day in **Day** and in **Report**, lists every request of the day shown: the open ones, each with its times, planned energy and actions, then those postponed, finished and cancelled. The badge on the tab counts the ones still open, postponed included. A finished request gives the real times of its cycle, its duration, energy, solar share and cost, and says whether it started at the announced time or is out of the ordinary; tap it to open that cycle. The solar share and the cost are calculated from the hourly measurements of the home: they come once the hour is closed, and an unknown value is not shown. A cycle that runs past midnight counts in full on the day it started, while the report of the day stops at midnight. A request you declared finished without any measured cycle says so. When nothing is left to start, a summary adds up the measured cycles of the day. Tap a cancelled request to read again what was asked. On a phone, a link opens the list. Beyond seven days back, the tab is not shown.
+- A cancelled request, or one closed without a measured cycle, stays seven days in **Recent requests**, in the **Cycles** of the appliance.
+
+### When you say it's finished
+
+**It's finished**, once you have tapped the cycle, closes the request and tells the app the appliance has finished. WattSlot then stops waiting: normally it lets a pause of the programme go by before calling it over (20 to 30 minutes, depending on the appliance). Every screen follows at once, and an appliance that starts after this one no longer asks its question.
+
+**It's finished** changes no measurement: the length, the energy and the statistics of the cycle stay those the meter gives. It sends nothing to the appliance. If the appliance still draws power, a message says so and it stays shown as running; it is finished when the measurements say so.
 
 ### Day
 
@@ -67,7 +76,7 @@ What a **day**, a **month** or a **year** cost, against what it would have cost 
 
 ![Report of a day](images/en/report-desktop-light.png)
 
-- **The detail** has a tab for consumption, the curve, the cost, the devices, and the forecast against what happened.
+- **The detail** has a tab for consumption, the curve, the cost, the devices, the forecast against what happened, and, for a day, its requests.
 - Under the house, **Solar production** says how much the panels produced and where it went: used directly, to the battery, to the grid. The house itself shows what the home consumed, so *Direct solar* is only part of the production.
 - Today's report counts the measured hours, then the forecast until midnight: this is the **Estimated end of day**. **Measured** keeps the measured hours only, in every tab except the forecast; it then gives the same figures as today's bar in the month.
 - A month and a year count measurements only. The day or month **in progress** has a dashed outline, and says until when it is measured; hatching is for missing measurements.
@@ -86,7 +95,7 @@ Tap an appliance to open its page:
 
 - **Normal?** compares its last cycle with its usual ones: shape, length, energy and power.
 - **Cycles** lists the cycles, by day. A **detailed cycle** has its measured curve. A **rebuilt cycle** comes from the hourly history: its times are to the hour and it has no curve.
-- A cycle that has just stopped is there as soon as its end is certain: about half an hour after the power drops, at once if you said **Done**. Until then, **Normal?** and **Cycles** say *Analysis waiting to be finalised*, with provisional figures, and the page updates by itself.
+- A cycle that has just stopped is there as soon as its end is certain: about half an hour after the power drops, at once if you said **It's finished**. Until then, **Normal?** and **Cycles** say *Analysis waiting to be finalised*, with provisional figures, and the page updates by itself.
 - **Month** gives the energy, the cost and the number of cycles of each month and of the last days. `≥` means *at least*: part of the measurements is missing. A month with no known cycle says so, instead of showing zero.
 - **Log** keeps what you want to remember: a repair, a cleaning, an unusual cycle.
 - **Settings** holds its rules (see [Your home and its rules](your-home.md)), its sensors, its name and its type.

@@ -221,6 +221,28 @@ describe("lignes d'un jour", () => {
   });
 });
 
+describe("cycle passé minuit, relu le lendemain", () => {
+  const HEATER = "Chauffe-eau";
+  const heater = row({ device: HEATER, actual: [bar(22, 24, 1.3, { running: true })] });
+  const home = () => house({ devices: [{ key: "heater", name: HEATER, type: "WaterHeater" }] } as never);
+  // Heures de la machine de test, comme sans fuseau de la maison réglé.
+  const cycle = (device: string) => ({ device, start: new Date(2026, 9, 17, 22, 0).toISOString(), end: new Date(2026, 9, 18, 2, 4).toISOString(), minutes: 244, energy_kwh: 2.9, mean_w: 700, cost_eur: 0.4, solar_percent: 0 });
+  const read = (report: Parameters<typeof dayReport>[0], day: ReturnType<typeof view> | undefined, now: number | null = null) => dayRows(dayReport(report), day, home(), now, "fr", t)[0];
+
+  it("dit sa vraie fin et son énergie entière, avec ou sans vue du plan gardée", () => {
+    const rows = [{ key: "heater", device: HEATER, kind: "cycle", type: null, actual: [bar(22, 24, 1.3)] }];
+    for (const found of [read({ when: "past", cycles: [cycle("heater")] } as never, view([heater])), read({ when: "past", view: null, rows, cycles: [cycle("heater")] } as never, undefined)]) {
+      expect([found.state, found.when]).toEqual(["done", "next.span 22h next.asked.next_day 2h04"]);
+      expect(found.segs.map((item) => [item.state, Math.round(item.end * 100), item.kwh])).toEqual([["done", 2607, 2.9]]);
+    }
+  });
+
+  it("n'est plus « en cours » même si sa fin n'est pas retrouvée ; aujourd'hui, il le reste", () => {
+    expect(read({ when: "past", cycles: [cycle("other")] } as never, view([heater])).state).toBe("done");
+    expect(read({}, view([row({ device: HEATER, actual: [bar(22, 23, 1, { running: true })] })]), 23).state).toBe("running");
+  });
+});
+
 describe("puissance du jour d'une filtration", () => {
   const at = (hour: number, watts: number, mode: string | null = null, speed: number | null = null) => ({ hour, watts, mode, speed });
   const points = [at(9, 0), at(9.08, 130, "Silence", 0), at(9.16, 131, "Silence", 0), at(9.24, 420, "Éco", 1), at(11, 130, "Silence", 0)];

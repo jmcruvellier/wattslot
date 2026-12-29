@@ -19,10 +19,11 @@ import { chargeBehind, complete, dayCostState, shownSaving, type CostState } fro
 import { GapKeys } from "./coverage";
 import HistoryWait from "./HistoryWait";
 import { EnergyList } from "./EnergyList";
+import { DayRequests, RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
 import { COLORS, coverageOf, dayTotals, floors, floorShares, namePlaces, NAME_LINES, gapsOf, shareText, STACK, sum, trend, type Coverage } from "./model";
-import { useHourPick, usePanel } from "./panel";
+import { useHourPick, usePanel, useRequestsTab, type RequestsFocus } from "./panel";
 import { WeatherStrip } from "./Planning";
 import Plot from "./Plot";
 import { useSize } from "./plotMath";
@@ -848,6 +849,7 @@ function useDayFootnote(report: DayReport | undefined, now: number | null): stri
 }
 
 type DayTab = "cost" | "consumption" | "devices" | "forecast";
+export type SummaryTab = DayTab | "requests";
 
 /** ``whole`` : le jour entier, prévision comprise ; ``report`` : ce que le bilan en compte. */
 function DayTabContent({ tab, whole, report, view, footnote }: { tab: DayTab; whole: DayReport; report: DayReport; view: DayView | undefined; footnote: string }) {
@@ -869,12 +871,18 @@ function useBasis(day: string, report: DayReport | undefined): { basis: Basis; c
   return { basis, choose: (next) => setChosen({ day, basis: next }), counted };
 }
 
-/** Bilan d'un jour, à droite de Journée (et plein écran sur téléphone). */
-export function DaySummary({ day, heading }: { day: string; heading: string }) {
+/** Bilan d'un jour, à droite de Journée (et plein écran sur téléphone). ``onChoose`` : l'écran
+ * garde l'onglet choisi, et montre celui des demandes ; le téléphone les ouvre à part. */
+export function DaySummary({ day, heading, chosen, focus = null, onChoose }: { day: string; heading: string; chosen?: SummaryTab; focus?: RequestsFocus | null; onChoose?: (tab: SummaryTab) => void }) {
   const { t } = useI18n();
   const minute = useNowMinute();
-  const [tab, setTab] = useState<DayTab>("cost");
+  const [own, setOwn] = useState<SummaryTab>("cost");
   const { report, view } = useDay(day);
+  const plan = view.data?.day === day ? view.data : undefined;
+  const list = useDayRequests(day, plan);
+  const asks = onChoose !== undefined && list.kept;
+  const wanted = chosen ?? own;
+  const tab = wanted === "requests" && !asks ? "cost" : wanted;
   const { basis, choose, counted } = useBasis(day, report.data);
   const footnote = useDayFootnote(counted, minute / 60);
   const future = report.data?.when === "future";
@@ -886,18 +894,23 @@ export function DaySummary({ day, heading }: { day: string; heading: string }) {
       <Tabs
         label={heading}
         value={tab}
-        onChange={setTab}
+        onChange={onChoose ?? setOwn}
         tabs={[
           { key: "cost", label: t("next.tab.cost") },
           { key: "consumption", label: t("next.consumption") },
           { key: "devices", label: t("next.nav.devices") },
           { key: "forecast", label: t("next.tab.forecast") },
+          ...(asks ? [{ key: "requests" as const, label: t("next.tab.requests"), count: { value: list.open, title: t("next.asked.open_count", { count: list.open }) } }] : []),
         ]}
       />
-      {report.data && counted ? (
+      {tab === "requests" ? (
+        <div className="nx-tab-body">
+          <DayRequests day={day} plan={plan} report={report.data} list={list} focus={focus} />
+        </div>
+      ) : report.data && counted ? (
         <div className="nx-tab-body">
           {(tab === "cost" || tab === "consumption") && <BasisTabs report={report.data} basis={basis} onChange={choose} />}
-          <DayTabContent tab={tab} whole={report.data} report={counted} view={view.data?.day === day ? view.data : undefined} footnote={footnote} />
+          <DayTabContent tab={tab} whole={report.data} report={counted} view={plan} footnote={footnote} />
         </div>
       ) : (
         <Message title={t(report.loading ? "next.loading" : "next.unavailable")} />
@@ -942,10 +955,15 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
   const { today } = useShell();
   const minute = useNowMinute();
   const day = start ?? today;
-  const [tab, setTab] = useState<"consumption" | "curve" | "cost" | "devices" | "forecast">("consumption");
+  const [wanted, setTab] = useState<"consumption" | "curve" | "cost" | "devices" | "forecast" | "requests">("consumption");
   const [phone, setPhone] = useState(false);
   const { report, view } = useDay(day);
   const shown = view.data?.day === day ? view.data : undefined;
+  const list = useDayRequests(day, shown);
+  // Téléphone : six onglets n'y tiennent pas, les demandes s'ouvrent par leur lien.
+  const asks = list.kept && !phone;
+  const { within, focus, forget } = useRequestsTab(day, (id) => asks && list.rows.some((row) => row.id === id), () => setTab("requests"));
+  const tab = wanted === "requests" && !asks ? "consumption" : wanted;
   const { basis, choose, counted } = useBasis(day, report.data);
   const footnote = useDayFootnote(counted, minute / 60);
   const time = useMeasuredTime(report.data);
@@ -954,6 +972,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
   return (
     <Split
       name="report"
+      within={within}
       detail={phone}
       onBack={() => setPhone(false)}
       left={
@@ -968,27 +987,37 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
             <Message title={t(report.loading ? "next.loading" : "next.unavailable")} />
           )}
           <PhoneMore onOpen={() => setPhone(true)} />
+          <RequestsLink day={day} list={list} />
         </div>
       }
       right={
         <div className="nx-summary">
           <header className="nx-pane-head nx-pane-head-stacked">
             <h2>{t("next.the_detail")}</h2>
-            <small>{[name, report.data?.measured && tab !== "forecast" && (basis === "measured" ? `${t("next.measured")} ${t("next.until", { time })}` : t("next.basis.estimated"))].filter(Boolean).join(" · ")}</small>
+            <small>{[name, report.data?.measured && tab !== "forecast" && tab !== "requests" && (basis === "measured" ? `${t("next.measured")} ${t("next.until", { time })}` : t("next.basis.estimated"))].filter(Boolean).join(" · ")}</small>
           </header>
           <Tabs
             label={t("next.the_detail")}
             value={tab}
-            onChange={setTab}
+            onChange={(next) => {
+              forget();
+              setTab(next);
+            }}
             tabs={[
               { key: "consumption", label: t("next.consumption") },
               { key: "curve", label: t("next.tab.curve") },
               { key: "cost", label: t("next.tab.cost") },
               { key: "devices", label: t("next.nav.devices") },
               { key: "forecast", label: t("next.tab.forecast") },
+              ...(asks ? [{ key: "requests" as const, label: t("next.tab.requests"), count: { value: list.open, title: t("next.asked.open_count", { count: list.open }) } }] : []),
             ]}
           />
-          {report.data && counted && (
+          {tab === "requests" && (
+            <div className="nx-tab-body">
+              <DayRequests day={day} plan={shown} report={report.data} list={list} focus={focus} />
+            </div>
+          )}
+          {tab !== "requests" && report.data && counted && (
             <div className="nx-tab-body">
               {tab === "curve" && (
                 <div className="nx-consumption">

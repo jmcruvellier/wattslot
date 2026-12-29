@@ -242,6 +242,25 @@ def ask(
     return request
 
 
+def change(
+    database: sqlite3.Connection,
+    request_id: int,
+    latest: date | None,
+    finish_hour: int | None = None,
+    flexible: bool = False,
+) -> UserRequest | None:
+    """Change la date et l'heure limite d'une demande précise, celle que l'écran montre ;
+    ``None`` si elle est inconnue, close ou déjà lancée. ``ask`` change la plus récente de
+    l'appareil : avec deux demandes, ce n'était pas toujours celle qu'on avait ouverte."""
+    with database:
+        cursor = database.execute(
+            "UPDATE requests SET latest = ?, finish_hour = ?, flexible = ? "
+            "WHERE id = ? AND status = 'open' AND launched_on IS NULL",
+            (latest.isoformat() if latest else None, finish_hour, int(flexible), request_id),
+        )
+    return get(database, request_id) if cursor.rowcount else None
+
+
 def waiting(database: sqlite3.Connection, device: str) -> bool:
     """``device`` a-t-il une demande ouverte pas encore lancée : redemander change alors sa
     date, sauf à ajouter un cycle (``ask`` avec ``another``)."""

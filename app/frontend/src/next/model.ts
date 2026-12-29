@@ -7,6 +7,7 @@ import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
 import type { BatteryCurve, Bar, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
 import { shiftDay, type Balance, type CycleRecord, type LatestCycle, type PowerPoint, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
+import { pastBars } from "./doneCycles";
 import { keyOf, kindOf, type House } from "./home";
 import { hourState, hourValue, levelPoints, meanPoints, openMean, openNet, openOf } from "./openHours";
 import type { Line, LinePoint, Reading } from "./plotMath";
@@ -23,6 +24,7 @@ export interface Seg {
   state: SegState;
   sign: 1 | -1 | 0; // batterie : charge, décharge
   cycle: string | null; // identité du cycle, pour ses actions
+  request?: string | null; // uid de sa demande
   carried: boolean; // suite d'un cycle commencé la veille
   since?: number | null; // départ la veille, en heure d'horloge
   whole?: number | null; // parti la veille : l'énergie du cycle entier
@@ -76,6 +78,7 @@ function seg(bar: Bar, state: SegState, extra: Partial<Seg> = {}): Seg {
     state,
     sign: bar.action === "charge" ? 1 : bar.action === "discharge" ? -1 : 0,
     cycle: bar.cycle ?? null,
+    request: bar.request ?? null,
     carried: bar.carried ?? false,
     ...(bar.mode ? { mode: bar.mode, speed: bar.speed ?? null } : {}),
     ...extra,
@@ -134,7 +137,7 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], confirmed: Readon
       used.add(actual);
       const length = bar.end_hour - bar.start_hour;
       if (status.waiting && status.still_w == null) {
-        segs.push(seg(actual, now === null ? "done" : "waiting", { cycle: bar.cycle ?? row.device }));
+        segs.push(seg(actual, now === null ? "done" : "waiting", { cycle: bar.cycle ?? row.device, request: bar.request ?? null }));
         continue;
       }
       // En cours : la fin prévue est le départ réel et la durée annoncée.
@@ -146,6 +149,7 @@ function cycleSegs(row: TimelineRow, statuses: DeviceStatus[], confirmed: Readon
           due,
           total: status.running ? Math.max(bar.energy_kwh, actual.energy_kwh) : null,
           cycle: bar.cycle ?? row.device,
+          request: bar.request ?? null,
         }),
       );
     } else if (!bar.launched) {
@@ -330,8 +334,9 @@ export function elapsed(row: DayRow, now: number): number {
   return Math.max(0, Math.min(1, (at - start) / (row.end - start)));
 }
 
-/** « 10h à 13h » ; une fin après minuit dit « demain ». */
-export function span(start: number, end: number, language: Language, t: T): string {
+/** « 10h à 13h » ; une fin après minuit dit « demain », ou « le lendemain » d'un jour passé. */
+export function span(start: number, end: number, language: Language, t: T, past = false): string {
+  if (past && end > 24 + EPS) return t("next.span", { start: clock(start * 60, language), end: t("next.asked.next_day", { time: clock(end * 60, language) }) });
   const params = { start: clock(start * 60, language), end: clock(end * 60, language) };
   return t(end > 24 + EPS ? "next.span_next_day" : "next.span", params);
 }
@@ -343,7 +348,7 @@ function runStart(segs: Seg[], last: Seg, start = last.start): number {
   return start;
 }
 
-function describe(row: DayRow, language: Language, t: T, now: number | null, starts: readonly ConfirmedStart[] = [], statuses: readonly DeviceStatus[] = []): DayRow {
+function describe(row: DayRow, language: Language, t: T, now: number | null, starts: readonly ConfirmedStart[] = [], statuses: readonly DeviceStatus[] = [], past = false): DayRow {
   const { segs } = row;
   if (segs.length === 0) return row;
   const running = segs.find((item) => item.state === "running");
@@ -391,7 +396,7 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
   const late = planned !== undefined && row.type === "cycle" && now !== null && planned.start + EPS < now;
   const state: RowState = late ? "late" : planned ? "planned" : chosen.state === "done" ? "done" : chosen.state === "missed" ? "missed" : "planned";
   const shown = row.type === "cycle" ? segs : [{ ...chosen, start: segs[0].start, end: Math.max(...segs.map((s) => s.end)) }];
-  const texts = shown.slice(0, 2).map((item) => span(item.start, item.end, language, t));
+  const texts = shown.slice(0, 2).map((item) => span(item.start, item.end, language, t, past));
   if (shown.length > 2) texts.push(t("next.more", { count: shown.length - 2 }));
   let when = texts.join(", ");
   if (state === "missed") when = t("next.not_started", { time: clock(chosen.start * 60, language) });
@@ -456,12 +461,14 @@ export function dayRows(
     const alone = kept.filter((row) => row.kind === "battery").length === 1;
     return kept.map((row) => {
       const found = base(row.key, row.device, row.device, row.kind, row.key, kindOf(house, row.key) ?? row.type);
-      const bars = row.actual.filter((bar) => bar.energy_kwh >= (SHOWN_KWH));
-      const next = describe({ ...found, segs: apart(bars.map((bar) => seg(bar, "done"))).sort((a, b) => a.start - b.start) }, language, t, null);
+      const measured = past && row.kind === "cycle" ? pastBars(row.actual, row.key, report?.cycles) : row.actual;
+      const bars = measured.filter((bar) => bar.energy_kwh >= (SHOWN_KWH));
+      const next = describe({ ...found, segs: apart(bars.map((bar) => seg(bar, "done"))).sort((a, b) => a.start - b.start) }, language, t, null, [], [], past);
       return row.kind === "battery" ? { ...next, when: alone ? peakText(report, language, t) : "", known: alone ? knownHours(report, null) : [] } : next;
     });
   }
   const limit = past ? 24 : now;
+  const statuses = past ? view.timeline.statuses.map((item) => ({ ...item, running: false, waiting: false })) : view.timeline.statuses;
   const starts = view.confirmed_starts ?? [];
   const confirmed = new Set(starts.map((item) => item.device));
   // Batteries en bas, comme dans la maquette : les appareils à lancer d'abord.
@@ -469,9 +476,10 @@ export function dayRows(
   const ordered = view.timeline.rows
     .filter((row) => row.kind !== "battery" || house.battery)
     .sort((a, b) => Number(a.kind === "battery") - Number(b.kind === "battery"));
-  return ordered.flatMap((row) => {
-    const battery = row.kind === "battery";
-    const key = battery ? null : keyOf(house, row.device);
+  return ordered.flatMap((given) => {
+    const battery = given.kind === "battery";
+    const key = battery ? null : keyOf(house, given.device);
+    const row = past && given.kind === "cycle" ? { ...given, actual: pastBars(given.actual, key, report?.cycles) } : given;
     const found = base(
       battery ? `battery-${row.phase ?? "all"}` : row.device,
       rowLabel(row, t),
@@ -480,8 +488,8 @@ export function dayRows(
       key,
       battery ? "Battery" : ((key && kindOf(house, key)) ?? row.type ?? null),
     );
-    const segs = row.kind === "cycle" ? cycleSegs(row, view.timeline.statuses, confirmed, limit) : flowSegs(row, limit);
-    const next = { ...describe({ ...found, segs }, language, t, past ? null : now, starts, view.timeline.statuses), follows: row.follows ?? null };
+    const segs = row.kind === "cycle" ? cycleSegs(row, statuses, confirmed, limit) : flowSegs(row, limit);
+    const next = { ...describe({ ...found, segs }, language, t, past ? null : now, starts, statuses, past), follows: row.follows ?? null };
     if (!battery) return [next];
     next.when =
       row.phase == null ? peakText(report, language, t) : batteryText(curveLevels(view, (curve) => curve.phase === row.phase && curve.key === null), language, t);

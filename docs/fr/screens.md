@@ -8,7 +8,7 @@ L'ancienne interface reste disponible quelque temps : **Réglages › Affichage 
 
 Trois choses sont toujours à portée :
 
-- **Faire tourner** demande un appareil (dès que possible, tel jour, avant telle heure) et montre **Mes demandes**, jour par jour ou toutes ensemble.
+- **Faire tourner** demande un appareil (dès que possible, tel jour, avant telle heure). Choisissez l'appareil, puis quand. Un appareil déjà demandé peut recevoir un cycle de plus, ou vous modifiez une de ses demandes en attente. Les demandes elles-mêmes se suivent dans Planning.
 - **Données à jour**, en haut, dit si les chiffres sont fiables ; une couleur et d'autres mots signalent un problème. Touchez-le pour voir quatre âges distincts (mesures instantanées, mesures historiques, prévisions météo, planning) et deux actions : **Rafraîchir les données** relit les mesures déjà reçues, **Recalculer le planning** calcule un nouveau plan. Rafraîchir ne change jamais le plan.
 - **Assistant** ouvre l'assistant à côté de l'écran que vous regardez : voir [Assistant](assistant.md).
 
@@ -31,15 +31,24 @@ Trois choses sont toujours à portée :
 
 **C'est lancé** confirme le départ de l'appareil affiché, et de lui seul. Un message dit *Départ confirmé*, avec **Annuler**. L'appareil reste sous vos yeux, *départ confirmé, pas encore détecté*, jusqu'à ce que les mesures le montrent en marche.
 
-Si vous avez touché par erreur, **Annuler le départ** retire la confirmation, sur cet écran ou dans **Faire tourner › Mes demandes**, tant que l'appareil n'a pas été vu en marche. La demande et son heure prévue restent comme elles étaient. Pour renoncer à la demande elle-même, utilisez **Annuler la demande**.
+Si vous avez touché par erreur, **Annuler le départ** retire la confirmation, sur cet écran ou en touchant le cycle sur la frise, tant que l'appareil n'a pas été vu en marche. La demande et son heure prévue restent comme elles étaient. Pour renoncer à la demande elle-même, utilisez **Annuler la demande**, sous **…**.
 
 Tous les écrans emploient les mêmes mots : *prévu*, *départ confirmé* (vous l'avez dit), *en marche* (les mesures le montrent), *terminé*. Si un appareil en suit un autre qui n'a pas fini, WattSlot demande avant de confirmer.
 
-### Quand vous dites « Fait »
+### Toucher un cycle pour agir
 
-**Fait**, dans **Faire tourner › Mes demandes**, clôt la demande et dit à l'application que l'appareil a fini. WattSlot n'attend alors plus : d'ordinaire, il laisse passer une pause du programme avant de le dire terminé (20 à 30 minutes selon l'appareil). Tous les écrans suivent aussitôt, et un appareil qui démarre après celui-ci ne pose plus sa question.
+Touchez un cycle sur la frise, ou sa raison sous **À venir** : sa demande est mise en évidence dans **Demandes**, avec son état et ce que vous pouvez faire maintenant. **C'est lancé** et **Autre horaire** sont des boutons ; **…** contient le reste : **C'est terminé**, **Modifier la demande**, **Reporter à demain**, **Annuler la demande**. Ce qu'une action demande encore s'ouvre sur place. Avec plusieurs demandes d'un même appareil, chaque action ne change que celle affichée.
 
-**Fait** ne change aucune mesure : la durée, l'énergie et les statistiques du cycle restent celles du compteur. Rien n'est envoyé à l'appareil. S'il consomme encore, un message le dit et il reste affiché en marche ; il est terminé quand les mesures le disent.
+- **Reporter à demain** garde la demande et la retire du plan du jour : elle passe sous **Reportées** et sera replanifiée à partir de demain. **Remettre aujourd'hui** l'y remet. Pour un cycle sans demande, l'action s'appelle **Pas aujourd'hui**.
+- **Annuler la demande** y renonce définitivement, après une confirmation. Pendant que l'appareil tourne, **Retirer la demande** fait de même ; l'appareil continue.
+- **Demandes**, un onglet du bilan du jour dans **Journée** et dans **Bilan**, donne toutes les demandes du jour affiché : les demandes ouvertes, chacune avec ses horaires, son énergie prévue et ses actions, puis les demandes reportées, terminées et annulées. La pastille de l'onglet compte celles encore ouvertes, reportées comprises. Une demande terminée donne les heures réelles de son cycle, sa durée, son énergie, sa part solaire et son coût, et dit s'il est parti à l'heure annoncée ou s'il sort de l'habitude ; touchez-la pour ouvrir ce cycle. La part solaire et le coût sont calculés d'après les mesures horaires de la maison : ils arrivent une fois l'heure close, et une valeur inconnue n'est pas affichée. Un cycle qui passe minuit compte en entier le jour de son départ, alors que le bilan du jour s'arrête à minuit. Une demande que vous avez déclarée terminée sans qu'aucun cycle n'ait été mesuré le dit. Quand il ne reste rien à lancer, un bilan réunit les cycles mesurés du jour. Touchez une demande annulée pour relire ce qui était demandé. Sur téléphone, un lien ouvre la liste. Au-delà de sept jours en arrière, l'onglet n'apparaît pas.
+- Une demande annulée, ou close sans cycle mesuré, reste sept jours dans **Dernières demandes**, dans les **Cycles** de l'appareil.
+
+### Quand vous dites « C'est terminé »
+
+**C'est terminé**, une fois le cycle touché, clôt la demande et dit à l'application que l'appareil a fini. WattSlot n'attend alors plus : d'ordinaire, il laisse passer une pause du programme avant de le dire terminé (20 à 30 minutes selon l'appareil). Tous les écrans suivent aussitôt, et un appareil qui démarre après celui-ci ne pose plus sa question.
+
+**C'est terminé** ne change aucune mesure : la durée, l'énergie et les statistiques du cycle restent celles du compteur. Rien n'est envoyé à l'appareil. S'il consomme encore, un message le dit et il reste affiché en marche ; il est terminé quand les mesures le disent.
 
 ### Journée
 
@@ -67,7 +76,7 @@ Ce qu'ont coûté une **journée**, un **mois** ou une **année**, face à ce qu
 
 ![Bilan d'une journée](../images/fr/report-desktop-light.png)
 
-- **Le détail** a un onglet pour la consommation, la courbe, le coût, les appareils, et la prévision face à ce qui s'est passé.
+- **Le détail** a un onglet pour la consommation, la courbe, le coût, les appareils, la prévision face à ce qui s'est passé et, pour un jour, ses demandes.
 - Sous la maison, **Production solaire** dit ce que les panneaux ont produit et où c'est allé : consommé en direct, vers la batterie, vers le réseau. La maison montre ce qu'elle a consommé : *Soleil en direct* n'est donc qu'une partie de la production.
 - Le bilan d'aujourd'hui compte les heures mesurées, puis la prévision jusqu'à minuit : c'est la **Fin de journée estimée**. **Mesuré** ne garde que les heures mesurées, dans tous les onglets sauf la prévision ; il donne alors les mêmes chiffres que la colonne du jour dans le mois.
 - Un mois et une année ne comptent que des mesures. Le jour ou le mois **en cours** a un contour en pointillé, et dit jusqu'à quand il est mesuré ; les hachures sont pour les mesures absentes.
@@ -86,7 +95,7 @@ Touchez un appareil pour ouvrir sa fiche :
 
 - **Normal ?** compare son dernier cycle à ses cycles habituels : forme, durée, énergie et puissance.
 - **Cycles** liste les cycles, par jour. Un **cycle détaillé** a sa courbe mesurée. Un **cycle reconstitué** vient de l'historique horaire : ses heures sont à l'heure près et il n'a pas de courbe.
-- Un cycle qui vient de s'arrêter y est dès que sa fin est certaine : environ une demi-heure après la chute de puissance, aussitôt si vous avez dit **Fait**. D'ici là, **Normal ?** et **Cycles** disent *Analyse en attente de finalisation*, avec des chiffres provisoires, et la page se met à jour d'elle-même.
+- Un cycle qui vient de s'arrêter y est dès que sa fin est certaine : environ une demi-heure après la chute de puissance, aussitôt si vous avez dit **C'est terminé**. D'ici là, **Normal ?** et **Cycles** disent *Analyse en attente de finalisation*, avec des chiffres provisoires, et la page se met à jour d'elle-même.
 - **Mois** donne l'énergie, le coût et le nombre de cycles de chaque mois et des derniers jours. `≥` veut dire *au moins* : une partie des mesures manque. Un mois sans cycle connu le dit, au lieu d'afficher zéro.
 - **Carnet** garde ce dont vous voulez vous souvenir : une réparation, un nettoyage, un cycle inhabituel.
 - **Réglages** contient ses règles (voir [Votre maison et ses règles](your-home.md)), ses capteurs, son nom et son type.

@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
 
-from wattslot.planning import full_charge, heater_gap, overnight
+from wattslot.planning import choices, full_charge, heater_gap, overnight
 from wattslot.planning.engine import (
     Goal,
     ImpossibleDataError,
@@ -37,6 +37,7 @@ from wattslot.planning.engine import (
 from wattslot.planning.forecast_quality import BaselineQuality
 from wattslot.planning.full_charge import FullChargeOption
 from wattslot.planning.inputs import CarriedCycle, PlanningInput, with_battery
+from wattslot.planning.occurrences import numbered, today_tasks
 from wattslot.planning.problem import from_input
 from wattslot.planning.recurrence import tasks_of_day
 
@@ -118,7 +119,6 @@ def next_day_input(
             t for t in first.waiting_tasks if t.uid is not None and assignments.get(t.uid) == day
         ),
         assignments=first.assignments,
-        chosen_starts=dict(chosen or {}),
         carried=carried,
         min_gaps=first.min_gaps,  # écart d'un chauffe-eau après la veille (17/12/2026)
         previous_ends=dict(previous_ends or {}),
@@ -152,6 +152,7 @@ def next_day_input(
             for name in dict.fromkeys(unsupported)
         ),
     )
+    data = replace(data, chosen_starts=choices.by_cycle(chosen or {}, today_tasks(numbered(data))))
     # Les groupes de batteries par phase repartent du même total, réparti selon leur capacité.
     return with_battery(data, data.battery, spread=True)
 

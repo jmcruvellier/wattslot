@@ -98,7 +98,7 @@ def test_the_choice_of_a_closed_request_is_forgotten(tmp_path: Path) -> None:
 
     assert choices.forget_closed(database, day, {"app-45", "app-47"}) == 1
 
-    assert choices.load(database, day) == {"Sèche Linge": 600, "Chauffe-Eau": 720}
+    assert choices.load(database, day) == {"app-45": 600, "Chauffe-Eau": 720}
 
 
 def test_a_choice_keeps_the_request_of_its_block() -> None:
@@ -127,7 +127,7 @@ def test_routes(tmp_path: Path) -> None:
             == 201
         )
         assert api.get("/api/planning/choices").json() == [
-            {"device": "Chauffe-eau", "start_min": 1200, "day": None}
+            {"device": "Chauffe-eau", "start_min": 1200, "day": None, "request": None}
         ]
         assert (
             api.post(
@@ -165,7 +165,9 @@ def test_routes_for_the_following_days(tmp_path: Path) -> None:
         body = {"device": "Chauffe-eau", "start_min": 60, "day": tomorrow}
         assert api.post("/api/planning/choices", json=body).status_code == 201
         assert api.get("/api/planning/choices").json() == []
-        assert api.get("/api/planning/choices", params={"day": tomorrow}).json() == [body]
+        assert api.get("/api/planning/choices", params={"day": tomorrow}).json() == [
+            {**body, "request": None}
+        ]
         late = {**body, "day": (last + timedelta(days=1)).isoformat()}
         assert api.post("/api/planning/choices", json=late).status_code == 422
         early = {**body, "day": (today - timedelta(days=1)).isoformat()}

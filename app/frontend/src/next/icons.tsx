@@ -57,6 +57,13 @@ const OWN = {
     </>
   ),
   alert: <path d="M12 3 2 21h20L12 3zM12 9v5m0 3v.5" />,
+  more: (
+    <g fill="currentColor" stroke="none">
+      <circle cx="5" cy="12" r="1.8" />
+      <circle cx="12" cy="12" r="1.8" />
+      <circle cx="19" cy="12" r="1.8" />
+    </g>
+  ),
   calendar: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="2" />

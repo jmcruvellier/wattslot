@@ -52,7 +52,7 @@ Other hypervisors have the same setting (for example *host-passthrough* with lib
 - **WattSlot recommends only.** It starts no appliance and does not control the battery, apart from the [experimental script](battery.md#applying-an-option-with-a-script-experimental) if you set one up.
 - **Three-phase homes are experimental**: checked on simulated homes, hardly yet on real ones. See [Three-phase homes](your-home.md#three-phase-homes).
 - **An average is not a power.** Without a power sensor, **≈** marks an average over up to 15 minutes: it follows a change late.
-- **Done cannot be undone.** **It's started** can, until the appliance is seen running.
+- **It's finished cannot be undone.** **It's started** can, until the appliance is seen running.
 - **Hours without measurements** are counted and left out of the totals, but WattSlot does not say whether the sensor, Home Assistant or WattSlot itself was stopped.
 - **The weather, the forecast accuracy and the carbon footprint** of past hours start with the update to 1.1.0.
 - **The first report after the update** can take a minute or more, depending on your hardware and the length of your history: WattSlot adds up the past months once and for all.

@@ -8,13 +8,13 @@ import Help from "../common/Help";
 import { deleteRequest, postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { homeDay, hourOfDay, zoned } from "../i18n/homeTime";
+import { homeDay, hourOfDay, minuteOfDay, zoned } from "../i18n/homeTime";
 import { clock, duration, kwh, longDate, percent, power, time, wholeHour } from "../plan/format";
 import { capitalized } from "../plan/sky";
 import { useFocus } from "./assistant/context";
 import { GapKeys } from "./coverage";
 import { useApi, useNowMinute, type CycleRecord, type DayReport, type DaySum, type DeviceHistory, type LatestAnswer, type LatestCycle, type NoteKind, type PowerPoint, type Usual } from "./data";
-import { shortDay } from "./units";
+import { costText, shortDay } from "./units";
 import { DeviceEditor } from "./editors";
 import { kindOf, settingsOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
@@ -25,6 +25,7 @@ import { COLORS, costOf, currentCycle, cycleShape, gapsOf, periodCells, powerRun
 import { usePanel } from "./panel";
 import { EnergyMonth, EnergyToday } from "./PanelView";
 import Plot from "./Plot";
+import { closedAlone, useRequests } from "./requests";
 import type { DeviceTab } from "./routes";
 import { useSeries } from "./series";
 import { SeriesKey } from "./SeriesKey";
@@ -47,7 +48,7 @@ const OWN_SIDES: Record<Source, { label: string; color: string }[]> = {
   ],
 };
 
-export function DeviceFile({ device: key, tab, row, state }: { device: string; tab: DeviceTab | null; row: DayRow | undefined; state: string }) {
+export function DeviceFile({ device: key, tab, at, row, state }: { device: string; tab: DeviceTab | null; at?: { day: string; minute: number }; row: DayRow | undefined; state: string }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { devices } = useShell();
@@ -92,7 +93,7 @@ export function DeviceFile({ device: key, tab, row, state }: { device: string; t
     if (!data) return wait;
     if (shown === "today") return <OwnToday history={data} which={which} />;
     if (shown === "check") return <CheckTab history={data} end={row?.state === "running" ? row.end : null} due={row?.over?.due ?? null} onChanged={reload} />;
-    if (shown === "cycles") return <CyclesTab history={data} end={row?.state === "running" ? row.end : null} due={row?.over?.due ?? null} />;
+    if (shown === "cycles") return <CyclesTab key={at && `${at.day} ${at.minute}`} at={at} history={data} end={row?.state === "running" ? row.end : null} due={row?.over?.due ?? null} />;
     if (shown === "months") return <MonthsTab history={data} />;
     return <NotesTab history={data} language={language} onChanged={reload} />;
   };
@@ -673,12 +674,40 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
 
 const CYCLES_SHOWN = 30;
 
-function CyclesTab({ history, end, due }: { history: DeviceHistory; end: number | null; due: number | null }) {
+/** Demandes closes qu'aucun cycle mesuré ne montre : sans elles, rien ne dirait plus qu'elles ont
+ * existé. Celles qui ont donné un cycle sont dans la liste des cycles, et là seulement. */
+function LastRequests({ history }: { history: DeviceHistory }) {
+  const { language, t } = useI18n();
+  const { requests } = useRequests();
+  const starts = [...history.cycles.map((item) => item.start), ...(history.latest?.start ? [history.latest.start] : [])];
+  const alone = closedAlone(requests ?? [], history.key, starts, homeDay);
+  if (alone.length === 0) return null;
+  return (
+    <section className="nx-last-requests">
+      <h3>{t("requests.recent")}</h3>
+      <ul>
+        {alone.map((item) => (
+          <li key={item.id}>
+            <span>
+              {new Date(item.closed_at ?? item.created_at).toLocaleDateString(language, zoned({ day: "numeric", month: "short" }))}, {time(item.closed_at ?? item.created_at, language)}
+            </span>
+            <small>{t(item.status === "cancelled" ? "next.asked.last_cancelled" : "next.asked.last_unmeasured")}</small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function CyclesTab({ history, end, due, at }: { at?: { day: string; minute: number }; history: DeviceHistory; end: number | null; due: number | null }) {
   const { language, t } = useI18n();
   // Un cycle est reconnu à son instant de départ : deux cycles du même jour restent distincts, et
   // le choix tient quand un nouveau cycle arrive en tête.
-  const [start, setStart] = useState<string | null>(null);
+  const [picked, setStart] = useState<string | null | undefined>(undefined); // rien de choisi : celui visé par l'adresse
   const { cycles, usual } = history;
+  const near = (item: CycleRecord) => (at && homeDay(new Date(item.start)) === at.day ? Math.abs(minuteOfDay(new Date(item.start)) - at.minute) : Infinity);
+  const aimed = [...cycles].sort((a, b) => near(a) - near(b))[0];
+  const start = picked === undefined ? (aimed && near(aimed) < 5 ? aimed.start : null) : picked;
   // Le tableau d'une journée à plusieurs cycles est plus haut que les trois valeurs d'un seul :
   // l'histogramme reste sous le doigt.
   const bars = useRef<HTMLHeadingElement>(null);
@@ -698,7 +727,14 @@ function CyclesTab({ history, end, due }: { history: DeviceHistory; end: number 
   const all = now ? [now, ...cycles] : cycles;
   const index = Math.max(0, all.findIndex((item) => item.start === start));
   useFocus(history.key, all[index]?.current ? undefined : all[index]?.start);
-  if (all.length === 0) return <NoCycle latest={history.latest} />;
+  if (all.length === 0) {
+    return (
+      <>
+        <NoCycle latest={history.latest} />
+        <LastRequests history={history} />
+      </>
+    );
+  }
   const cycle = all[index];
   // Sur le plus récent, la page suit les nouveaux ; sur un autre, elle y reste.
   const choose = (item: CycleRecord | undefined) => item && setStart(item === all[0] ? null : item.start);
@@ -812,6 +848,7 @@ function CyclesTab({ history, end, due }: { history: DeviceHistory; end: number 
       {(rebuilt || cycles.some((item) => item.split || item.uncertain)) && (
         <p className="nx-note nx-cycle-note nx-room" data-room={rebuilt ? t("next.cycle_hourly") : undefined}><span>{cycle.hourly ? t("next.cycle_hourly") : cycle.split ? t("next.cycle_split") : cycle.uncertain ? t("next.cycle_uncertain") : ""}</span></p>
       )}
+      <LastRequests history={history} />
     </div>
   );
 }
@@ -927,7 +964,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
                   ...(returned ? [{ key: "returned", label: t(sides[1].label), value: energy(cell.sum.returned_kwh), color: sides[1].color }] : []),
                   ...done,
                   ...(cost !== null
-                    ? [{ label: t("next.tab.cost"), value: [money(cost, { digits: 2 }), share < 1 && t("next.cost_share", { percent: percent(Math.floor(share * 100)) })].filter(Boolean).join(" ") }]
+                    ? [{ label: t("next.tab.cost"), value: [costText(money, cost), share < 1 && t("next.cost_share", { percent: percent(Math.floor(share * 100)) })].filter(Boolean).join(" ") }]
                     : []),
                   ...(cell.state === "partial" && cell.sum.hours !== undefined ? [{ label: t("next.hours_measured"), value: `${cell.sum.hours} h` }] : []),
                 ],
@@ -973,7 +1010,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
                       {priced && (
                         <td>
                           {cost !== null && share < 1 && <small>{t("next.cost_share", { percent: percent(Math.floor(share * 100)) })} </small>}
-                          {cost !== null ? money(cost, { digits: 2 }) : state === "missing" ? "" : <small>{t("next.cost_unknown")}</small>}
+                          {cost !== null ? costText(money, cost) : state === "missing" ? "" : <small>{t("next.cost_unknown")}</small>}
                         </td>
                       )}
                     </tr>

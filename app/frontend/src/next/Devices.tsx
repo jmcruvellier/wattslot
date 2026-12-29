@@ -30,7 +30,7 @@ type Sort = "energy" | "cost" | "name";
 /** À regarder, en marche ou à lancer d'abord ; ce qui n'a rien de prévu à la fin. */
 const RANK: Record<DayRow["state"], number> = { running: 1, waiting: 2, late: 3, missed: 4, confirmed: 5, planned: 6, done: 7, none: 8 };
 
-export function DevicesScreen({ device, tab }: { device: string | null; tab: DeviceTab | null }) {
+export function DevicesScreen({ device, tab, at }: { device: string | null; tab: DeviceTab | null; at?: { day: string; minute: number } }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const shell = useShell();
@@ -158,6 +158,7 @@ export function DevicesScreen({ device, tab }: { device: string | null; tab: Dev
             key={chosen}
             device={chosen}
             tab={device === chosen ? tab : null}
+            at={device === chosen ? at : undefined}
             row={rowOf(chosen)}
             state={
               found.placed.some((item) => item.key === chosen)

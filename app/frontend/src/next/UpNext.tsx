@@ -14,10 +14,11 @@ import { shortReason } from "../plan/shortReason";
 import { capitalized } from "../plan/sky";
 import type { DayView, NextAction } from "../plan/types";
 import { useNowMinute } from "./data";
+import { useDayRequests, type DayRequest } from "./DayRequests";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import type { DayRow } from "./model";
-import { usePanel } from "./panel";
+import { cyclePanel, usePanel } from "./panel";
 import { useShell } from "./shell";
 import { Btn, Plain } from "./ui";
 import { applianceOf, followed, isLate, NO_CHOICE, optionWhen, priority, upcoming, type Upcoming, type When } from "./upcoming";
@@ -41,6 +42,13 @@ export default function UpNext({ view, tomorrow, rows }: { view: DayView; tomorr
   const { t } = useI18n();
   const minute = useNowMinute();
   const items = upcoming(view, tomorrow, rows, minute);
+  const { open } = usePanel();
+  const { rows: asked } = useDayRequests(view.day, view);
+  const rest: RestOf = {
+    waiting: asked.filter((item) => item.reading.step === "unplaced"),
+    open: () => open({ kind: "requests", day: view.day }),
+  };
+  const more = rest.waiting.length > 0;
   const nameOf = (item: Upcoming) => (item.kind === "charge" ? t("plan.full_charge.title") : item.device);
   const kindOf = (item: Upcoming) =>
     item.kind === "charge"
@@ -94,18 +102,29 @@ export default function UpNext({ view, tomorrow, rows }: { view: DayView; tomorr
 
   let body: ReactNode;
   if (!current) {
-    body = <Nothing rows={rows} />;
+    body = (
+      <>
+        <Nothing rows={rows} />
+        {more && <Rest {...rest} />}
+      </>
+    );
   } else if (wide || items.length === 1) {
     body = (
-      <div className="nx-launch nx-up-frame" data-late={isLate(current)} data-many={items.length > 1 || undefined} data-fresh={gone !== null || undefined}>
+      <div className="nx-launch nx-up-frame" data-late={isLate(current)} data-many={items.length > 1 || (wide && more) || undefined} data-fresh={gone !== null || undefined}>
         <div className="nx-up-main" key={current.id}>
           {card(current)}
         </div>
-        {items.length > 1 && <EventList items={items} current={current.id} onSelect={select} nameOf={nameOf} kindOf={kindOf} now={minute} />}
+        {(items.length > 1 || (wide && more)) && <EventList items={items} current={current.id} onSelect={select} nameOf={nameOf} kindOf={kindOf} now={minute} rest={rest} />}
       </div>
     );
+    if (!wide && more) body = (<>{body}<Rest {...rest} /></>);
   } else {
-    body = <Carousel items={items} current={current.id} onSelect={select} nameOf={nameOf} gone={gone} card={card} />;
+    body = (
+      <>
+        <Carousel items={items} current={current.id} onSelect={select} nameOf={nameOf} gone={gone} card={card} />
+        {more && <Rest {...rest} />}
+      </>
+    );
   }
   return (
     <section className="nx-up" ref={box} aria-label={t("next.upcoming.title")}>
@@ -148,7 +167,26 @@ interface Shown {
   nameOf: (item: Upcoming) => string;
 }
 
-function EventList({ items, current, onSelect, nameOf, kindOf, now }: Shown & { kindOf: (item: Upcoming) => string | null; now: number }) {
+/** Demandes à placer : sans heure, elles se gèrent dans les demandes du jour. Celles annulées n'ont
+ * rien à faire ici : elles ne viennent pas. */
+type RestOf = { waiting: DayRequest[]; open: () => void };
+
+/** Cadre étroit : sur une ligne, sous les cartes. */
+function Rest(rest: RestOf) {
+  const { t } = useI18n();
+  return (
+    <p className="nx-up-rest">
+      {rest.waiting.map((item) => (
+        <Plain key={item.id} onClick={rest.open}>
+          <DeviceGlyph kind={item.kind} size={16} />
+          {item.name} <small>{t("next.asked.to_place")}</small>
+        </Plain>
+      ))}
+    </p>
+  );
+}
+
+function EventList({ items, current, onSelect, nameOf, kindOf, now, rest }: Shown & { kindOf: (item: Upcoming) => string | null; now: number; rest: RestOf }) {
   const { language, t } = useI18n();
   const list = useRef<HTMLUListElement>(null);
   // Le choisi reste en vue dans la liste, sans faire bouger la page.
@@ -188,6 +226,15 @@ function EventList({ items, current, onSelect, nameOf, kindOf, now }: Shown & { 
             </Fragment>
           );
         })}
+        {rest.waiting.map((item) => (
+          <li key={item.id}>
+            <Plain onClick={rest.open}>
+              <DeviceGlyph kind={item.kind} size={18} />
+              <b>{item.name}</b>
+              <small>{t("next.asked.to_place")}</small>
+            </Plain>
+          </li>
+        ))}
       </ul>
     </div>
   );
@@ -293,7 +340,7 @@ function LaunchEvent({
   const askedReady = useSettled(asking ? key : "");
   const time = moment(item.at, item.when, t, language);
   const other = (
-    <Btn onClick={() => open({ kind: "start", cycle: device, day: item.day })}>{t("today.next.other_time")}</Btn>
+    <Btn onClick={() => open(cyclePanel({ cycle: device, day: item.day, request: item.request, times: true }))}>{t("next.asked.other_time")}</Btn>
   );
   const explained = item.day === view.day ? view.explanations.find((one) => one.device === device)?.explanation : undefined;
   const reason = explained ? shortReason(explained, t) : null;
@@ -304,7 +351,7 @@ function LaunchEvent({
         <h2>{device}</h2>
         <p className="nx-launch-time">{t(late ? "next.launch_late" : item.when === "today" ? "next.launch_at" : "next.upcoming.launch_when", { time })}</p>
         <Before action={action} rows={rows} device={device} />
-        <Plain className="nx-launch-why" onClick={() => open({ kind: "start", cycle: device, day: item.day })}>
+        <Plain className="nx-launch-why" onClick={() => open(cyclePanel({ cycle: device, day: item.day, request: item.request, times: true }))}>
           {reason ? capitalized(reason) : t("next.why")} <Glyph name="down" size={15} />
         </Plain>
       </div>

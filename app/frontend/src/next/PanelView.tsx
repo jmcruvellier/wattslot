@@ -1,24 +1,19 @@
 // Contenu du panneau de droite ouvert depuis un écran : le détail d'une mesure de la maison, la
-// demande d'un appareil, les points à voir, les autres départs d'un cycle, le bilan du jour.
+// demande d'un appareil, les points à voir, un cycle et ses actions, le bilan du jour.
 
 import { lazy, Suspense, useState } from "react";
 
 import type { HomeDevice } from "../home/types";
 import { useI18n } from "../i18n/I18nProvider";
 import { BatteryList } from "../plan/BatteryList";
-import { cancelTask, restoreTask } from "../plan/cancelled";
-import { cycleLabels } from "../plan/cycleLabel";
-import { clock, kwh, longDate, percent, time, wholeHour } from "../plan/format";
+import { kwh, longDate, percent, time, wholeHour } from "../plan/format";
 import { PlanFullChargePanel } from "../plan/fullCharge";
-import OtherStarts from "../plan/OtherStarts";
 import PhasesCard from "../plan/PhasesCard";
 import { capitalized } from "../plan/sky";
-import { startChoices, type StartChoice } from "../plan/startChoices";
 import type { CardLine } from "../plan/types";
-import { stillDrawing, useStarts, waitingFor, withdrawStart } from "../plan/declared";
-import RequestsSection from "../start/RequestsSection";
-import Cancelled from "./Cancelled";
 import { chargeDone } from "./chargeLine";
+import CyclePanel from "./CyclePanel";
+import { RequestsPanel } from "./DayRequests";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
 import HistoryWait from "./HistoryWait";
 import { useHouse } from "./home";
@@ -30,6 +25,7 @@ import { BatteryPhases } from "./Compare";
 import { COLORS, dayLines, dayRows, dayTotals, hourReading, houseSoc, offPeak, STACK } from "./model";
 import { usePanel, type Panel, type Which } from "./panel";
 import Plot, { type Column } from "./Plot";
+import { EditPanel, RunPanel } from "./RunPanel";
 import { DaySummary } from "./Report";
 import type { DeviceTab } from "./routes";
 import { useSeries } from "./series";
@@ -37,12 +33,11 @@ import { SeriesKey } from "./SeriesKey";
 import { useShell } from "./shell";
 import { CoverageNote, PeriodPicker } from "./PeriodPicker";
 import { periodName, periodStart, shiftPeriod, useFirstPeriod } from "./periods";
-import { Btn, Facts, FileFrame, Inline, Message, Plain } from "./ui";
+import { Facts, FileFrame, Message, Plain } from "./ui";
 import { energyText } from "./units";
 
 const HourPanel = lazy(() => import("./HourPanel"));
 const WhyPanel = lazy(() => import("./WhyPanel"));
-const RequestSheet = lazy(() => import("../start/RequestSheet"));
 
 export default function PanelView({ panel }: { panel: Panel }) {
   const { t } = useI18n();
@@ -52,7 +47,11 @@ export default function PanelView({ panel }: { panel: Panel }) {
     case "run":
       return <RunPanel />;
     case "start":
-      return <StartPanel key={`${panel.cycle}-${panel.day}`} cycle={panel.cycle} day={panel.day} />;
+      return <CyclePanel key={panel.request ?? `${panel.cycle}-${panel.day}`} {...panel} />;
+    case "requests":
+      return <RequestsPanel key={panel.day} panel={panel} />;
+    case "edit":
+      return <EditPanel key={panel.request} request={panel.request} />;
     case "hour":
       return (
         <Suspense fallback={<Message title={t("next.loading")} />}>
@@ -70,68 +69,6 @@ export default function PanelView({ panel }: { panel: Panel }) {
     case "summary":
       return <DaySummary day={panel.day} heading={t("next.day_summary")} />;
   }
-}
-
-function RunPanel() {
-  const { t } = useI18n();
-  const { open } = usePanel();
-  const [version, setVersion] = useState(0); // « Fermer » après l'envoi : un formulaire neuf
-  return (
-    <div className="nx-run">
-      <Suspense fallback={<Message title={t("next.loading")} />}>
-        <Inline key={version}>
-          <RequestSheet
-            onClose={() => {
-              setVersion((count) => count + 1);
-              open(null);
-            }}
-          />
-        </Inline>
-      </Suspense>
-      <DayRequests />
-    </div>
-  );
-}
-
-/** Mes demandes : celles d'un jour au choix, ou toutes. Un départ déjà vu dans les mesures compte
- * comme lancé, même si le calcul ne l'a pas encore noté sur la demande. */
-function DayRequests() {
-  const { language, t } = useI18n();
-  const { today, view } = useShell();
-  const [day, setDay] = useState<string | null>(today);
-  const started = (view?.timeline.statuses ?? []).filter((status) => status.actual_start_min !== null).map((status) => status.device);
-  const name = (value: string, index: number) =>
-    index === 0 ? t("plan.tabs.today") : index === 1 ? t("plan.tabs.tomorrow") : capitalized(new Date(`${value}T12:00:00`).toLocaleDateString(language, { weekday: "long", day: "numeric" }));
-  return (
-    <>
-      <label className="nx-requests-day">
-        {t("next.requests_of")}
-        <select value={day ?? ""} onChange={(event) => setDay(event.target.value || null)}>
-          {Array.from({ length: 7 }, (_, index) => shiftDay(today, index)).map((value, index) => (
-            <option key={value} value={value}>
-              {name(value, index)}
-            </option>
-          ))}
-          <option value="">{t("next.requests_all")}</option>
-        </select>
-      </label>
-      <div className="nx-former">
-        <RequestsSection
-          key={day ?? "all"}
-          day={day ?? undefined}
-          today={day === today}
-          future={day === null || day > today}
-          computedAt={view?.computed_at ?? null}
-          started={started}
-          running={(view?.timeline.statuses ?? []).filter((status) => status.running).map((status) => status.device)}
-          still={stillDrawing(view)}
-          unsure={(view?.timeline.statuses ?? []).filter((status) => status.waiting && status.still_w == null).map((status) => status.device)}
-          waits={waitingFor(view)}
-        />
-      </div>
-      {(day === null || day === today) && <Cancelled />}
-    </>
-  );
 }
 
 function ChargePanel({ day }: { day: string }) {
@@ -168,107 +105,6 @@ function ChargePanel({ day }: { day: string }) {
         <p className="nx-note">
           {t("next.line.charge")} : {t("next.kwh_of", { done: kwh(done, 1), total: kwh(option.energy_kwh, 1) })}
         </p>
-      )}
-    </div>
-  );
-}
-
-/** Autres départs d'un cycle, heure libre, et annulation pour aujourd'hui. */
-function StartPanel({ cycle, day }: { cycle: string; day: string }) {
-  const { language, t } = useI18n();
-  const { today, reloadView } = useShell();
-  const { open, go } = usePanel();
-  const house = useHouse();
-  const minute = useNowMinute();
-  const starts = useStarts();
-  const { report, view } = useDay(day);
-  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
-  const plan = view.data?.day === day ? view.data : undefined;
-  const label = cycleLabels([cycle]).get(cycle) ?? cycle;
-  const device = cycle.replace(/ #\d+$/, "");
-  const key = house.devices.find((item) => item.name === device)?.key ?? null;
-  if (!plan) return <Message title={t(report.loading || view.loading ? "next.loading" : "next.unavailable")} />;
-  const row = plan.timeline.rows.find((item) => item.device === device);
-  const bar = row?.planned.find((item) => (item.cycle ?? device) === cycle && !item.carried);
-  const choice: StartChoice = startChoices(plan)[cycle] ?? { alternatives: [], chosen: false };
-  const explained = plan.explanations.find((item) => item.device === cycle);
-  const cancelled = plan.timeline.cancelled?.includes(cycle) ?? false;
-  const said = plan.confirmed_starts?.find((item) => item.device === cycle);
-  const changed = () => {
-    reloadView();
-    view.reload();
-    report.reload();
-  };
-  const act = (run: () => Promise<unknown>) => {
-    setState("busy");
-    run().then(
-      () => {
-        setState("idle");
-        changed();
-      },
-      () => setState("failed"),
-    );
-  };
-  return (
-    <div className="nx-start">
-      <header className="nx-pane-head nx-pane-head-stacked">
-        <h2>{label}</h2>
-        <small>{capitalized(longDate(day, language))}</small>
-      </header>
-      {bar && (
-        <Facts
-          items={[
-            { label: t("next.start_planned"), value: clock(bar.start_hour * 60, language) },
-            { label: t("next.end_planned"), value: clock(bar.end_hour * 60, language), help: bar.end_hour > 24.01 ? t("next.tomorrow_lower") : undefined },
-            { label: t("next.energy_planned"), value: energyText(bar.energy_kwh) },
-          ]}
-        />
-      )}
-      {explained && (
-        <>
-          <h3>{t("next.why")}</h3>
-          <p>{explained.text}</p>
-        </>
-      )}
-      {said && (
-        <div className="nx-start-said">
-          <p>{capitalized(t("starts.state_at", { time: clock(said.at_min, language) }))}</p>
-          <Btn disabled={starts.busy !== null} onClick={() => void withdrawStart({ cycle, request: said.request, name: label })}>
-            {t("starts.withdraw")}
-          </Btn>
-        </div>
-      )}
-      {!said && <h3>{t("next.other_starts")}</h3>}
-      {!said && <div className="nx-former">
-        <OtherStarts
-          device={cycle}
-          alternatives={choice.alternatives}
-          chosen={choice.chosen}
-          onChanged={changed}
-          day={day === today ? undefined : day}
-          freeFrom={day === today ? minute : -1}
-          after={choice.after}
-        />
-      </div>}
-      {day === today && !said && (
-        <p>
-          <Btn disabled={state === "busy"} onClick={() => act(() => (cancelled ? restoreTask(cycle) : cancelTask(cycle)))}>
-            {t(cancelled ? "next.alert.restore" : "today.next.cancel")}
-          </Btn>
-        </p>
-      )}
-      {state === "busy" && <p role="status">{t("plan.choice.running")}</p>}
-      {state === "failed" && <p role="alert">{t("next.failed")}</p>}
-      {key && (
-        <Plain
-          className="nx-link"
-          onClick={() => {
-            open(null);
-            go({ view: "devices", device: key, tab: null });
-          }}
-        >
-          {t("next.open_file")} <Glyph name="chevron-right" size={16} />
-        </Plain>
       )}
     </div>
   );

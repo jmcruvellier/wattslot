@@ -5,12 +5,14 @@
 
 import { deleteRequest, postJson } from "../api";
 
-export async function cancelTask(device: string): Promise<void> {
-  await postJson("api/planning/cancelled", { device });
+/** ``request`` : uid de la demande que l'écran montrait, si le cycle en a une. */
+export async function cancelTask(device: string, request?: string | null): Promise<void> {
+  await postJson("api/planning/cancelled", request ? { device, request } : { device });
   await postJson("api/planning/run", {}); // nouveau plan sans cet équipement
 }
 
-export async function restoreTask(device: string): Promise<void> {
-  await deleteRequest(`api/planning/cancelled/${encodeURIComponent(device)}`);
+export async function restoreTask(device: string, request?: string | null): Promise<void> {
+  const uid = request ? `?uid=${encodeURIComponent(request)}` : "";
+  await deleteRequest(`api/planning/cancelled/${encodeURIComponent(device)}${uid}`);
   await postJson("api/planning/run", {});
 }

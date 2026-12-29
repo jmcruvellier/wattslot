@@ -240,6 +240,22 @@ export interface SoFar {
   costs: DayCosts | null;
 }
 
+/** Cycle fini parti ce jour-là, même s'il a fini le lendemain. */
+export interface DayCycle {
+  device: string; // clé de l'équipement
+  start: string;
+  end: string;
+  minutes: number;
+  energy_kwh: number;
+  mean_w: number;
+  hourly?: boolean; // reconstruit sur les heures : bornes à l'heure près
+  unusual?: CycleRecord["unusual"]; // pas encore jugé par l'utilisateur
+  usual_minutes?: number | null;
+  usual_w?: number | null;
+  cost_eur?: number | null; // calculés d'après le partage de la maison heure par heure
+  solar_percent?: number | null; // aucun tant qu'une de ses heures n'est pas connue
+}
+
 export interface DayReport {
   day: string;
   when: "past" | "today" | "future";
@@ -268,6 +284,7 @@ export interface DayReport {
   unmeasured: Unmeasured | null;
   planned_costs: Record<string, number>;
   rows: PastRow[];
+  cycles?: DayCycle[]; // cycles finis partis ce jour-là
   cycles_unknown?: string[]; // équipements dont les cycles de ce jour ne sont pas connus
 }
 

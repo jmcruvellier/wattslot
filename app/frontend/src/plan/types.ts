@@ -147,6 +147,7 @@ export interface DeviceStatus {
   planned_start_min: number;
   planned_end_min: number;
   planned_kwh: number;
+  announced?: boolean; // faux : le créneau annoncé avant le lancement n'est plus connu
   actual_start_min: number | null;
   actual_kwh: number | null;
   running: boolean;
@@ -197,6 +198,7 @@ export interface Bar {
   // cycle de la journée, ce nom et son rang (« Lave-linge #2 ») ; c'est elle que prennent le
   // départ choisi et « Annuler ».
   cycle?: string | null;
+  request?: string | null; // uid de la demande de ce cycle, s'il en a une
   // Barre prévue d'un cycle déjà lancé : le créneau annoncé avant son lancement, qui peut
   // être loin du réel ; ni à venir, ni à déplacer.
   launched?: boolean;
@@ -263,6 +265,7 @@ export interface Timeline {
   unplanned: Unplanned[];
   badge: "on_time" | "shifted" | null;
   cancelled?: string[]; // planifications annulées pour aujourd'hui (vue Aujourd'hui seule)
+  cancellations?: { device: string; request?: string | null }[]; // les mêmes, avec leur demande
   links?: TimelineLink[]; // liaisons entre les cycles d'équipements qui se suivent
   carried_over?: CarriedOver[]; // suites mesurées des cycles de la veille
 }

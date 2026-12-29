@@ -25,6 +25,8 @@ BUSY_TIMEOUT_S = 30.0
 # Nom d'avant le renommage en WattSlot (lot 7.1) : la base est renommée à l'ouverture.
 LEGACY_DATABASE_FILENAME = "energy_optimizer.db"
 
+# Une nouvelle migration s'ajoute toujours à la fin : une base garde le numéro de la dernière faite.
+# Insérée au milieu, elle est sautée et une ancienne est rejouée (démarrage impossible, 29/12/2026).
 MIGRATIONS: tuple[str, ...] = (
     # 1 : réglages de l'application (clé → valeur JSON).
     """
@@ -353,6 +355,42 @@ MIGRATIONS: tuple[str, ...] = (
         PRIMARY KEY (device_key, day)
     )
     """,
+    # 40 à 45 : départ choisi et planification annulée gardés sous l'uid de leur demande
+    # (``target`` ; à défaut le nom de l'appareil), et non sous le nom du cycle, dont le numéro
+    # change : deux demandes du même appareil ne se remplacent plus (29/12/2026).
+    """
+    CREATE TABLE start_choices (
+        day TEXT NOT NULL,
+        target TEXT NOT NULL,
+        device TEXT NOT NULL,
+        start_min INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        request TEXT,
+        PRIMARY KEY (day, target)
+    )
+    """,
+    """
+    INSERT OR IGNORE INTO start_choices (day, target, device, start_min, created_at, request)
+    SELECT day, COALESCE(request, device), device, start_min, created_at, request
+    FROM chosen_starts ORDER BY created_at DESC
+    """,
+    "DROP TABLE chosen_starts",
+    """
+    CREATE TABLE day_cancellations (
+        day TEXT NOT NULL,
+        target TEXT NOT NULL,
+        device TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        request TEXT,
+        PRIMARY KEY (day, target)
+    )
+    """,
+    """
+    INSERT OR IGNORE INTO day_cancellations (day, target, device, created_at, request)
+    SELECT day, COALESCE(request, device), device, created_at, request
+    FROM cancelled_tasks ORDER BY created_at
+    """,
+    "DROP TABLE cancelled_tasks",
 )
 
 
