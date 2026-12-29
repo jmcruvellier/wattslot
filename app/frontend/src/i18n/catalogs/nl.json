@@ -2462,6 +2462,15 @@
     "instead_of": "in plaats van {amount}",
     "saved": "{amount} bespaard",
     "extra": "{amount} meer",
+    "extra_why": {
+      "so_far": "tot nu toe, over de al gemeten uren.",
+      "expected": "verwacht over de hele dag.",
+      "partial": "alleen over de gemeten uren.",
+      "final": "in totaal, met volledige metingen.",
+      "charge_so_far": "Het laden van de batterij vanaf het net ({amount}) is nog niet terugverdiend.",
+      "charge_expected": "Het laden van de batterij vanaf het net ({amount}) zou vóór middernacht niet terugverdiend zijn.",
+      "charge_final": "Het laden van de batterij vanaf het net ({amount}) is die dag niet terugverdiend."
+    },
     "saved_both": "dankzij de zon en de batterij.",
     "saved_solar": "dankzij de zon.",
     "saved_battery": "dankzij de batterij.",

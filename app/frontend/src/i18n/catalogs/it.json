@@ -2462,6 +2462,15 @@
     "instead_of": "invece di {amount}",
     "saved": "{amount} risparmiati",
     "extra": "{amount} in più",
+    "extra_why": {
+      "so_far": "per ora, sulle ore già misurate.",
+      "expected": "previsti sull'intera giornata.",
+      "partial": "solo sulle ore misurate.",
+      "final": "in totale, con misure complete.",
+      "charge_so_far": "La carica della batteria dalla rete ({amount}) non è ancora compensata.",
+      "charge_expected": "La carica della batteria dalla rete ({amount}) non sarebbe compensata entro mezzanotte.",
+      "charge_final": "La carica della batteria dalla rete ({amount}) non è stata compensata quel giorno."
+    },
     "saved_both": "grazie al sole e alla batteria.",
     "saved_solar": "grazie al sole.",
     "saved_battery": "grazie alla batteria.",

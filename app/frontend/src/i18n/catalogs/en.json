@@ -2462,6 +2462,15 @@
     "instead_of": "instead of {amount}",
     "saved": "{amount} saved",
     "extra": "{amount} more",
+    "extra_why": {
+      "so_far": "so far, over the hours already measured.",
+      "expected": "expected over the whole day.",
+      "partial": "over the measured hours only.",
+      "final": "in total, with complete measurements.",
+      "charge_so_far": "The charge of the battery from the grid ({amount}) has not paid off yet.",
+      "charge_expected": "The charge of the battery from the grid ({amount}) would not pay off by midnight.",
+      "charge_final": "The charge of the battery from the grid ({amount}) did not pay off that day."
+    },
     "saved_both": "thanks to the sun and the battery.",
     "saved_solar": "thanks to the sun.",
     "saved_battery": "thanks to the battery.",

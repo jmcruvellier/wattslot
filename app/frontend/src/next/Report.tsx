@@ -14,6 +14,7 @@ import { QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
 import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
+import { chargeBehind, complete, dayCostState, type CostState } from "./cost";
 import { GapKeys } from "./coverage";
 import HistoryWait from "./HistoryWait";
 import { EnergyList } from "./EnergyList";
@@ -107,11 +108,14 @@ function SolarLine({ balance }: { balance: Balance }) {
 }
 
 /** Coût, ce qu'il aurait été sans soleil ni batterie, et comment on le calcule. */
-function CostPane({ balance, solar, battery, footnote, coverage, day, head }: { balance: Balance; solar: boolean; battery: boolean; footnote: string; coverage?: React.ReactNode; day?: DayReport; head?: React.ReactNode }) {
+function CostPane({ balance, state, costs, solar, battery, footnote, coverage, day, head }: { balance: Balance; state: CostState; costs?: DayReport["costs"]; solar: boolean; battery: boolean; footnote: string; coverage?: React.ReactNode; day?: DayReport; head?: React.ReactNode }) {
   const { t } = useI18n();
   const { money } = useCurrency();
   const [how, setHow] = useState(false);
   const saved = balance.reference_cost_eur !== null && balance.cost_eur !== null ? balance.reference_cost_eur - balance.cost_eur : null;
+  // Au centime près : « 0,00 € de plus » ne dirait rien.
+  const extra = saved !== null && saved <= -0.005 ? -saved : null;
+  const charge = extra === null || state === "partial" ? null : chargeBehind(extra, balance, costs);
   const euro = (value: number | null) => (value === null ? "—" : money(value, { digits: 2 }));
   const own = solar || battery;
   const bought =
@@ -131,10 +135,12 @@ function CostPane({ balance, solar, battery, footnote, coverage, day, head }: { 
             {own && saved !== null && (
               <>
                 <b>
-                  {t(saved >= 0 ? "next.saved" : "next.extra", { amount: euro(Math.abs(saved)) })}
+                  {t(extra === null ? "next.saved" : "next.extra", { amount: euro(Math.abs(saved)) })}
                   {(balance.reference_cost_eur ?? 0) >= 0.01 && ` (${percent(Math.abs(saved / (balance.reference_cost_eur ?? 1)) * 100)} %)`}
                 </b>{" "}
-                {t(solar && battery ? "next.saved_both" : solar ? "next.saved_solar" : "next.saved_battery")}{" "}
+                {extra === null
+                  ? t(solar && battery ? "next.saved_both" : solar ? "next.saved_solar" : "next.saved_battery")
+                  : [t(`next.extra_why.${state}`), charge !== null && t(`next.extra_why.charge_${state}`, { amount: euro(charge) })].filter(Boolean).join(" ")}{" "}
               </>
             )}
             <Plain className="nx-link" aria-expanded={how} onClick={() => setHow(!how)}>
@@ -834,7 +840,7 @@ type DayTab = "cost" | "consumption" | "devices" | "forecast";
 /** ``whole`` : le jour entier, prévision comprise ; ``report`` : ce que le bilan en compte. */
 function DayTabContent({ tab, whole, report, view, footnote }: { tab: DayTab; whole: DayReport; report: DayReport; view: DayView | undefined; footnote: string }) {
   const { t } = useI18n();
-  if (tab === "cost") return <CostPane balance={report.balance} solar={report.solar} battery={report.battery} footnote={footnote} day={report} head={<DayCostHead report={whole} measured={report.basis === "measured"} />} />;
+  if (tab === "cost") return <CostPane balance={report.balance} state={dayCostState(report)} costs={report.costs} solar={report.solar} battery={report.battery} footnote={footnote} day={report} head={<DayCostHead report={whole} measured={report.basis === "measured"} />} />;
   if (tab === "consumption") return <ConsumptionPane report={report} />;
   if (tab === "devices") {
     return <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={(report.measured ?? report).balance.consumption_kwh} note={report.when === "today" ? t("next.devices_so_far") : report.when === "future" ? t("next.devices_planned") : undefined} />;
@@ -945,7 +951,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
           <WeatherStrip report={report.data} />
           <BasisTabs report={report.data} basis={basis} onChange={choose} />
           {report.data && counted ? (
-            <CostPane balance={counted.balance} solar={counted.solar} battery={counted.battery} footnote={footnote} head={<DayCostHead report={report.data} measured={basis === "measured"} />} />
+            <CostPane balance={counted.balance} state={dayCostState(counted)} costs={counted.costs} solar={counted.solar} battery={counted.battery} footnote={footnote} head={<DayCostHead report={report.data} measured={basis === "measured"} />} />
           ) : (
             <Message title={t(report.loading ? "next.loading" : "next.unavailable")} />
           )}
@@ -1044,7 +1050,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
           {tabs}
           <PeriodPicker period={period} shown={shown} first={first} today={today} onChange={open} />
           {report ? (
-            <CostPane balance={report.balance} solar={report.solar} battery={report.battery} footnote={footnote()} coverage={coverage} />
+            <CostPane balance={report.balance} state={!complete(report.balance) ? "partial" : shown === current ? "so_far" : "final"} solar={report.solar} battery={report.battery} footnote={footnote()} coverage={coverage} />
           ) : (
             <HistoryWait period={period} start={shown} loading={read.loading} />
           )}
