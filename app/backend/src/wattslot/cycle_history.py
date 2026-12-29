@@ -7,7 +7,7 @@ chauffe-eau, alertes), qui ne lit que les cycles mesurés au quart d'heure ou pl
 journée sans quart d'heure est reconstruite sur les heures du compteur (``CycleJournal.complete``).
 Un tel cycle est connu à l'heure près et deux charges enchaînées y comptent pour une : le compte
 est alors un minimum (``at_least``). Un cycle qui passe minuit, écarté de la mesure de ses deux
-journées, y est relu de la même façon.
+journées, garde ici la sienne (``Cycle.night``) ; à défaut, il est relu sur les heures.
 
 Une journée absente du journal n'est pas une journée sans cycle : elle est inconnue.
 """
@@ -58,7 +58,9 @@ class Tally:
 @dataclass(frozen=True)
 class CycleLog:
     cycles: tuple[Cycle, ...] = ()  # cycles montrés, du plus ancien au plus récent
-    measured: tuple[Cycle, ...] = ()  # tous ceux mesurés au quart d'heure ou plus fin
+    # Tous ceux mesurés au quart d'heure ou plus fin, dont vient l'habitude : sans ceux qui
+    # passent minuit, mesurés aussi mais dans ``cycles`` seulement (``Cycle.night``).
+    measured: tuple[Cycle, ...] = ()
     sources: Mapping[date, str] = field(default_factory=dict)
     # Journée en cours : déjà dans ``cycles`` et ``measured`` pour ses cycles établis.
     under_way: DayUnderWay = field(default_factory=DayUnderWay)
@@ -110,15 +112,23 @@ def with_today(log: CycleLog, under_way: DayUnderWay) -> CycleLog:
     """L'historique avec les cycles établis d'aujourd'hui. Un cycle relu sur les heures cède la
     place à celui que la journée en cours mesure."""
     done = under_way.done
-    older = [c for c in log.cycles if not any(c.start < d.end and d.start < c.end for d in done)]
     measured = (*log.measured, *done)
     kept = set(shown(measured)) if done else set()
+    nights = apart(as_big_as(under_way.nights, measured), measured)
+    older = apart(log.cycles, [*done, *nights])
     return replace(
         log,
-        cycles=tuple(sorted([*older, *(d for d in done if d in kept)], key=lambda c: c.start)),
+        cycles=tuple(
+            sorted([*older, *nights, *(d for d in done if d in kept)], key=lambda c: c.start)
+        ),
         measured=measured,
         under_way=under_way,
     )
+
+
+def apart(cycles: Sequence[Cycle], others: Sequence[Cycle]) -> list[Cycle]:
+    """Ceux qui n'ont aucun moment commun avec ``others`` : une marche ne compte qu'une fois."""
+    return [c for c in cycles if not any(c.start < o.end and o.start < c.end for o in others)]
 
 
 def as_big_as(cycles: Sequence[Cycle], measured: Sequence[Cycle]) -> list[Cycle]:
@@ -128,8 +138,14 @@ def as_big_as(cycles: Sequence[Cycle], measured: Sequence[Cycle]) -> list[Cycle]
         cycle
         for cycle in cycles
         if cycle.energy_kwh
-        >= CYCLE_FRACTION
-        * max((m.energy_kwh for m in measured if abs(m.start - cycle.start) <= AROUND), default=0.0)
+        >= max(
+            MIN_CYCLE_KWH,
+            CYCLE_FRACTION
+            * max(
+                (m.energy_kwh for m in measured if abs(m.start - cycle.start) <= AROUND),
+                default=0.0,
+            ),
+        )
     ]
 
 
@@ -146,6 +162,7 @@ def cycle_log(state: Any, journal: CycleJournal, appliance: Appliance) -> CycleL
     une fois par jour, et après chaque reprise de l'historique de HA, qui peut la remplir."""
     today = datetime.now(UTC).astimezone(journal.zone).date()
     journal.record_recent(appliance, today)
+    journal.record_nights(appliance, today)
     tried: dict[str, tuple[Any, ...]] | None = getattr(state, "cycles_completed", None)
     if tried is None:
         tried = state.cycles_completed = {}
@@ -160,9 +177,13 @@ def cycle_log(state: Any, journal: CycleJournal, appliance: Appliance) -> CycleL
     begin = date(2000, 1, 1)
     measured = journal.cycles(appliance, begin, today)
     rebuilt = journal.hourly_cycles(appliance, begin, today)
-    rebuilt += as_big_as(journal.night_cycles(appliance, begin, today, measured), measured)
+    nights = apart(as_big_as(journal.nights(appliance), measured), measured)
+    rebuilt += as_big_as(
+        journal.night_cycles(appliance, begin, today, [*measured, *nights]), measured
+    )
+    kept = shown([*measured, *apart(rebuilt, nights)])
     return CycleLog(
-        cycles=shown([*measured, *rebuilt]),
+        cycles=tuple(sorted([*kept, *nights], key=lambda c: c.start)),
         measured=tuple(measured),
         sources=journal.known_days(appliance),
     )

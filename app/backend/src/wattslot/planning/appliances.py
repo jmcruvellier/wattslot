@@ -76,6 +76,9 @@ class Cycle:
     # Reconstruit sur les heures du compteur : connu à l'heure près, peut-être plusieurs charges.
     # Pour l'historique seulement, jamais pour apprendre une habitude.
     hourly: bool = False
+    # Passe minuit, mesuré d'un bout à l'autre (``appliance_nights``). Pour l'historique seulement :
+    # l'habitude n'en apprend rien.
+    night: bool = False
 
     @property
     def minutes(self) -> float:

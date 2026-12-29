@@ -2118,7 +2118,8 @@ def cycle_records(
     log: cycle_history.CycleLog | None = None,
 ) -> list[CycleRecord]:
     """Cycles du plus récent au plus ancien, chacun comparé à ceux qui le précèdent. ``log`` :
-    ceux que montre l'historique, les mêmes que comptent les bilans."""
+    ceux que montre l'historique, les mêmes que comptent les bilans. Un cycle qui passe minuit
+    est comparé aux autres, mais aucun ne l'est à lui : l'habitude n'en vient pas."""
     ordered = sorted(cycles, key=lambda c: c.start)
     # Du plus ancien au plus récent : le dernier jugement compte.
     verdicts = {
@@ -2134,7 +2135,7 @@ def cycle_records(
             minutes=round(c.minutes),
             energy_kwh=_round(c.energy_kwh),
             mean_w=round(_mean_w(c)),
-            unusual=unusual(c, _before(ordered, index)),
+            unusual=unusual(c, [b for b in _before(ordered, index) if not b.night]),
             verdict=verdicts.get(c.start),
             watts=cycle_watts(c),
             split=c.split,
@@ -2310,6 +2311,7 @@ def device_history(state: Any, house: House, device: HomeDevice, now: datetime) 
     # Mesurés au quart d'heure ou mieux : les seuls dont viennent l'habitude et les alertes.
     cycles = [c for c in log.measured if c.start >= start] if log is not None else []
     rebuilt = [c for c in log.cycles if c.hourly and c.start >= start] if log is not None else []
+    nights = [c for c in log.cycles if c.night and c.start >= start] if log is not None else []
     notes = notes_of(state.database, device.key)
     if log is not None:
         for monthly, sums in ((False, days), (True, months)):
@@ -2331,7 +2333,9 @@ def device_history(state: Any, house: House, device: HomeDevice, now: datetime) 
         behavior=behavior.value if behavior is not None else None,
         cycles=sorted(
             [
-                *with_rest(house, device, cycle_records(cycles, notes, house.zone, log)),
+                *with_rest(
+                    house, device, cycle_records([*cycles, *nights], notes, house.zone, log)
+                ),
                 *hourly_records(rebuilt, notes, house.zone),
             ],
             key=lambda c: c.start,

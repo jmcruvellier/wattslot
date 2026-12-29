@@ -14,8 +14,9 @@ from tests.planning.test_under_way import BEFORE, WASHER, Day
 from wattslot.aggregation import QUARTER, Aggregate
 from wattslot.cycle_history import CycleLog, with_today
 from wattslot.home_model import sensor_iri
-from wattslot.house_history import LatestCycle, latest_cycle
+from wattslot.house_history import LatestCycle, cycle_records, latest_cycle
 from wattslot.planning import live
+from wattslot.planning.appliances import Cycle
 from wattslot.storage.raw import Reading
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -138,6 +139,87 @@ def test_a_cycle_across_midnight_is_drawn_from_its_real_start(tmp_path: Path) ->
     # Il n'entre pour autant ni dans les cycles établis, ni dans l'habitude.
     log = with_today(CycleLog(), day.at(0, 20))
     assert log.cycles == () and log.measured == ()
+
+
+def test_a_cycle_across_midnight_keeps_its_own_measure(tmp_path: Path) -> None:
+    """Chauffe-eau parti à 22 h, arrêté à 2 h 04 : l'historique le disait de 5 h, sans courbe, et
+    seulement après 4 h ; d'ici là, sa fiche le disait encore à confirmer (29/12/2026)."""
+    day = Day(tmp_path, asleep=False)
+    day.run(local(BEFORE, 22), 244)
+    waiting = with_today(CycleLog(), day.at(2, 20))
+    assert waiting.cycles == () and waiting.under_way.latest is not None
+
+    hourly = Cycle(local(BEFORE, 22), local(TODAY, 3), 2.4, hourly=True)
+    found = day.at(2, 40)
+    log = with_today(CycleLog(cycles=(hourly,)), found)
+    (night,) = log.cycles
+    assert (night.start, night.end) == (local(BEFORE, 22), local(TODAY, 2, 4))
+    assert night.minutes == 244 and night.energy_kwh == pytest.approx(2.44, abs=0.02)
+    assert len(night.shape) == 17 and night.night and not night.hourly
+    now = local(TODAY, 2, 40).astimezone(UTC)
+    assert latest_cycle(log, day.raw.zone, now) is None  # plus rien n'attend
+    assert log.tally(BEFORE, BEFORE, TODAY, PARIS).count == 0  # veille inconnue du journal ici
+    # Ni le plan ni l'habitude ne le voient.
+    assert found.done == () and log.measured == ()
+
+    # Une autre marche le même jour ne le fait pas disparaître.
+    day.run(local(TODAY, 10), 90)
+    later = with_today(CycleLog(), day.at(10, 40))
+    assert later.cycles == (night,) and later.under_way.state == "running"
+
+
+def test_the_night_is_recorded_apart_once_both_days_are_over(tmp_path: Path) -> None:
+    day = Day(tmp_path, asleep=False)
+    day._power(BEFORE - timedelta(days=1), [(local(BEFORE - timedelta(days=1), 12), 0.0)])
+    day.run(local(BEFORE, 22), 244)
+    after = TODAY + timedelta(days=1)
+    day.journal.record_nights(WASHER, TODAY)
+    assert day.journal.nights(WASHER) == []  # la seconde journée n'est pas finie
+    day.journal.record_nights(WASHER, after)
+    (night,) = day.journal.nights(WASHER)
+    assert (night.start, night.end) == (local(BEFORE, 22), local(TODAY, 2, 4)) and night.night
+    assert night.energy_kwh == pytest.approx(2.44, abs=0.02) and len(night.shape) == 17
+    day.journal.record(WASHER, [BEFORE, TODAY])
+    assert day.journal.cycles(WASHER, BEFORE, TODAY) == []
+    assert day.journal.profile(WASHER, after).cycles == ()
+    # Relu : la même ligne, rien de plus.
+    changes = day.database.total_changes
+    day.journal.record_nights(WASHER, after)
+    assert day.database.total_changes == changes
+
+
+def test_an_older_night_is_measured_on_the_quarters(tmp_path: Path) -> None:
+    day = Day(tmp_path)
+    start = datetime.combine(TODAY - timedelta(days=10), datetime.min.time(), PARIS)
+    for k in range(192):
+        on = 88 <= k < 105  # de 22 h à 2 h 15
+        for entity, values in ((POWER, {"mean": 600.0 * on}), (ENERGY, {"energy_kwh": 0.15 * on})):
+            day.reader.data[entity].append(
+                Aggregate(
+                    entity_id=entity,
+                    period=QUARTER,
+                    start=start + timedelta(minutes=15 * k),
+                    **values,
+                )
+            )
+    day.journal.record_nights(WASHER, TODAY)
+    (night,) = day.journal.nights(WASHER)
+    assert night.start == start + timedelta(hours=22) and night.minutes == 255
+    assert night.energy_kwh == pytest.approx(2.55, abs=0.01)
+
+
+def test_a_night_is_compared_but_teaches_nothing() -> None:
+    def cycle(day: int, minutes: int, night: bool = False) -> Cycle:
+        start = local(TODAY - timedelta(days=day), 10)
+        return Cycle(start, start + timedelta(minutes=minutes), minutes / 100, night=night)
+
+    usual = [cycle(k, 90) for k in range(20, 8, -1)]
+    nights, last = [cycle(k, 250, True) for k in (7, 6, 5, 4, 3)], cycle(1, 250)
+    alone = {r.start: r for r in cycle_records([*usual, last], [], PARIS)}
+    log = CycleLog(cycles=(*usual, *nights, last), measured=(*usual, last))
+    mixed = {r.start: r for r in cycle_records([*usual, *nights, last], [], PARIS, log)}
+    assert all(mixed[c.start].unusual == "duration" for c in nights)
+    assert mixed[last.start] == alone[last.start] and alone[last.start].unusual == "duration"
 
 
 def test_an_unfinished_cycle_is_in_no_statistics(day: Day) -> None:
