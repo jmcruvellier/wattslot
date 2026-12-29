@@ -188,7 +188,8 @@ function Card({ device, row, idle, alert, energy, past, current, onOpen }: { pas
   const drawing = live !== null && row?.still == null && (state === "running" || state === "waiting") ? power(live) : null;
   // Parti la veille : l'énergie du cycle entier. Celle du jour seule disait « 0,09 kWh » après deux
   // heures de marche (29/12/2026).
-  const eve = row?.eve?.kwh != null ? t("next.measured_since_eve", { kwh: kwh(row.eve.kwh), time: at(row.eve.start) }) : null;
+  // Son heure de départ, sauf si elle est déjà écrite en grand au-dessus.
+  const eve = row?.eve?.kwh == null ? null : big === at(row.eve.start) ? t("next.measured_since_yesterday", { kwh: kwh(row.eve.kwh) }) : t("next.measured_since_eve", { kwh: kwh(row.eve.kwh), time: at(row.eve.start) });
   const measured = eve ?? (energy === undefined ? null : energy === null ? t("next.no_measure_lower") : past ? `${kwh(energy)} kWh` : t("next.measured_today", { kwh: kwh(energy) }));
   return (
     <Plain className="nx-card" aria-current={current} data-state={alert ? "alert" : state} onClick={() => onOpen(device.key)}>
