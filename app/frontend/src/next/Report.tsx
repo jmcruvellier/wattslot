@@ -622,53 +622,52 @@ function Trend({ line, capacity }: { line: CardLine; capacity: number | null }) 
  * quand elles manquent. */
 function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) {
   const { language, t } = useI18n();
-  const [how, setHow] = useState(false);
   const ok = accuracy.status === "ok" && accuracy.level !== null;
   const worst = accuracy.items.find((item) => item.key === accuracy.worst);
   const missing = accuracy.missing ?? [];
   const points = (value: number) => t("next.point_other", { count: percent(value) });
   const gap = (item: Accuracy["items"][number]) =>
     item.key === "battery" ? points(item.gap) : item.percent === null ? energyText(Math.abs(item.gap), 2) : `${item.gap < 0 ? "−" : "+"}${percent(Math.abs(item.percent))} %`;
+  const said = [
+    t(today ? "next.precision_so_far" : "next.precision_day", { hours: accuracy.hours, time: wholeHour(accuracy.until ?? 24, language) }),
+    worst && accuracy.level !== "good" && t(`next.precision_worst.${worst.key}`, { gap: gap(worst) }),
+    accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percent(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) }),
+    missing.length > 0 && t("next.precision_missing", { items: missing.map((key) => t(key === "battery" ? "next.battery" : `next.line.${key}`)).join(", ") }),
+  ];
+  const detail = (
+    <span className="nx-precision">
+      <span>{said.filter(Boolean).join(" ")}</span>
+      {accuracy.items.map((item) => (
+        <span key={item.key}>
+          {t(`next.precision_item.${item.key}`)} <b>{gap(item)}</b>
+          <small>
+            {[
+              item.key === "battery" ? `${percent(item.forecast)} → ${percent(item.measured)} %` : `${energyText(item.forecast)} → ${energyText(item.measured)}`,
+              item.level && t(`next.precision_level.${item.level}`).toLowerCase(),
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </small>
+        </span>
+      ))}
+      <span>{t("next.precision_how")}</span>
+    </span>
+  );
   return (
     <div>
-      <dt>{t("next.precision")}</dt>
+      <dt>
+        {t("next.precision")}
+        {ok && <>{"\u00a0"}<Help text={detail} about={t("next.precision")} /></>}
+      </dt>
       <dd>
         {ok ? (
-          <>
-            <b className="nx-level-badge" data-level={accuracy.level}>
-              {t(`next.precision_level.${accuracy.level}`)}
-            </b>
-            <small>
-              {t(today ? "next.precision_so_far" : "next.precision_day", { hours: accuracy.hours, time: wholeHour(accuracy.until ?? 24, language) })}{" "}
-              {worst && accuracy.level !== "good" && t(`next.precision_worst.${worst.key}`, { gap: gap(worst) })}{" "}
-              {accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percent(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) })}{" "}
-              {missing.length > 0 && t("next.precision_missing", { items: missing.map((key) => t(key === "battery" ? "next.battery" : `next.line.${key}`)).join(", ") })}
-            </small>
-            <Plain className="nx-link" aria-expanded={how} onClick={() => setHow(!how)}>
-              {t(how ? "next.precision_close" : "next.how")}
-            </Plain>
-          </>
+          <b className="nx-level-badge" data-level={accuracy.level}>
+            {t(`next.precision_level.${accuracy.level}`)}
+          </b>
         ) : (
           <small>{t(`next.precision_none.${accuracy.status === "ok" ? "incomplete" : accuracy.status}`)}</small>
         )}
       </dd>
-      {ok && how && (
-        <div className="nx-precision">
-          <Facts
-            items={accuracy.items.map((item) => ({
-              label: t(`next.precision_item.${item.key}`),
-              value: gap(item),
-              help: [
-                item.key === "battery" ? `${percent(item.forecast)} → ${percent(item.measured)} %` : `${energyText(item.forecast)} → ${energyText(item.measured)}`,
-                item.level && t(`next.precision_level.${item.level}`).toLowerCase(),
-              ]
-                .filter(Boolean)
-                .join(", "),
-            }))}
-          />
-          <p className="nx-note">{t("next.precision_how")}</p>
-        </div>
-      )}
     </div>
   );
 }

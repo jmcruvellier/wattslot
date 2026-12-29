@@ -2932,7 +2932,6 @@
     "precision_day": "Prima previsione rispetto a {hours} h misurate.",
     "precision_so_far": "Alle {time}, sulle {hours} h già misurate.",
     "precision_how": "La grandezza peggiore dà il risultato. Energia: buona fino al 10 % di scarto, media fino al 20 %. Batteria: scarto medio del livello, buona fino a 5 punti, media fino a 12. Acquisti, immissioni, carica e scarica ne derivano: non sono contati due volte.",
-    "precision_close": "Nascondi il calcolo",
     "precision_missing": "Non valutato, mancano troppe misure: {items}.",
     "recalibrated": "La batteria ha corretto da sola il suo livello di {points} punti verso le {time}: questo salto non è contato.",
     "confidence_level": {

@@ -2932,7 +2932,6 @@
     "precision_day": "Primera previsión frente a {hours} h medidas.",
     "precision_so_far": "A las {time}, sobre las {hours} h ya medidas.",
     "precision_how": "La peor magnitud da el resultado. Energía: buena hasta un 10 % de diferencia, media hasta un 20 %. Batería: diferencia media del nivel, buena hasta 5 puntos, media hasta 12. Compras, envíos, carga y descarga derivan de ellas: no se cuentan dos veces.",
-    "precision_close": "Ocultar el cálculo",
     "precision_missing": "Sin evaluar, faltan demasiadas mediciones: {items}.",
     "recalibrated": "La batería corrigió su propio nivel en {points} puntos hacia las {time}: este salto no se cuenta.",
     "confidence_level": {

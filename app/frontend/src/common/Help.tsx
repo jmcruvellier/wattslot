@@ -1,13 +1,13 @@
 // Explication secondaire, hors de l'écran tant qu'on ne la demande pas : au survol, au clavier ou
 // d'un toucher sur le « i ». Un second toucher, Échap ou un clic ailleurs la referme.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
 
 const EDGE = 8; // px gardés entre la bulle et le bord de l'écran
 
-export default function Help({ text, about, label }: { text: string; about: string; label?: string }) {
+export default function Help({ text, about, label }: { text: ReactNode; about: string; label?: string }) {
   const { t } = useI18n();
   const id = useId();
   const box = useRef<HTMLSpanElement>(null);

@@ -2932,7 +2932,6 @@
     "precision_day": "First forecast against {hours} h measured.",
     "precision_so_far": "At {time}, over the {hours} h measured so far.",
     "precision_how": "The worst quantity gives the result. Energy: good up to 10% off, fair up to 20%. Battery: mean gap of the level, good up to 5 points, fair up to 12. Purchases, exports, charging and discharging follow from these, so they are not counted twice.",
-    "precision_close": "Hide the calculation",
     "precision_missing": "Not judged, too many measurements missing: {items}.",
     "recalibrated": "The battery corrected its own level by {points} points around {time}: this jump is not counted.",
     "confidence_level": {
