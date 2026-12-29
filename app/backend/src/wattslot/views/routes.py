@@ -340,6 +340,7 @@ async def day_view_of(state: Any, kind: DayKind, lang: str = "fr") -> DayView | 
                 following.get("donnees_reelles_cache"),
                 following.get("suite_veille") or [],
                 house_context(state, today.day),
+                running_at_midnight(content.get("donnees_reelles_cache")),
             )
     previous_day = None
     if kind == "today":

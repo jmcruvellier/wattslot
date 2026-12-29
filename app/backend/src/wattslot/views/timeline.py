@@ -470,6 +470,7 @@ def split_carried(
     actual: Mapping[str, Any] | None,
     carried: Sequence[Mapping[str, Any]],
     context: Context,
+    heads: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> tuple[Mapping[str, Any] | None, dict[str, list[Mapping[str, Any]]]]:
     """(mesures du jour sans la suite des cycles de la veille, cette suite par équipement).
 
@@ -478,7 +479,12 @@ def split_carried(
     (``overnight.with_carried``). Le bilan la prenait pour le lancement du cycle prévu le
     soir : « lancé à 0 h » sous un chauffe-eau replanifié à 22 h, puis « hors planning »
     (constaté le 07/12/2026). Elle reste sur la frise, sous le crochet de la suite, et la vue
-    Hier la reprend pour finir le cycle (``completed``)."""
+    Hier la reprend pour finir le cycle (``completed``).
+
+    ``heads`` (``running_at_midnight`` de la veille) : un cycle qui n'était pas prévu n'a pas de
+    fin prévue. Encore en marche à minuit, il continue dans la première activité du jour, si elle
+    commence avec lui : « 0h01 à 2h04, 1,6 kWh », hors planning, pour un chauffe-eau parti la
+    veille à 22 h (29/12/2026)."""
     measured = (actual or {}).get("equipements_reels_horaire")
     ends: dict[str, int] = {}
     for item in carried:
@@ -487,14 +493,18 @@ def split_carried(
             ends[key] = max(ends.get(key, 0), int(item["fin_min"]))
         except (KeyError, TypeError, ValueError):
             continue
-    if not measured or not ends:
+    if not measured or not (ends or heads):
         return actual, {}
 
     def continues(name: str, segment: Mapping[str, Any]) -> bool:
         try:
-            return _minutes(segment["debut_iso"], context) < ends.get(task_key(name), 0)
+            start = _minutes(segment["debut_iso"], context)
+            if start < ends.get(task_key(name), 0):
+                return True
+            first = min(_minutes(s["debut_iso"], context) for s in measured[name])
         except (KeyError, TypeError, ValueError):
             return False
+        return name in (heads or {}) and start == first and start < MIDNIGHT_HOURS * 60
 
     kept: dict[str, list[Mapping[str, Any]]] = {}
     removed: dict[str, list[Mapping[str, Any]]] = {}
@@ -506,11 +516,12 @@ def split_carried(
 
 
 def running_at_midnight(actual: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
-    """Mesures d'un jour passé : par équipement, l'activité encore en cours à minuit (son départ
-    et son énergie jusqu'à minuit), pour que la vue du lendemain dise le cycle entier."""
+    """Mesures d'un jour passé : par équipement, le cycle encore en cours à minuit (son départ
+    et son énergie jusqu'à minuit), pour que la vue du lendemain dise le cycle entier. Une durée
+    à placer (la filtration, dont les activités ont un mode) n'est pas un cycle."""
     found: dict[str, Mapping[str, Any]] = {}
     for name, segments in ((actual or {}).get("equipements_reels_horaire") or {}).items():
-        running = [s for s in segments if s.get("en_cours")]
+        running = [s for s in segments if s.get("en_cours") and "mode" not in s]
         if running:
             found[name] = running[-1]
     return found
@@ -873,8 +884,20 @@ def build_timeline(
     empty = None
     if not any_planned:
         empty = "no_surplus" if production_kwh < consumption_kwh else "nothing"
-    own_day, suites = split_carried(actual, state.get("suite_veille") or [], context)
     heads = previous_day or {}
+    # Le calcul a pu prendre la suite d'un cycle pas prévu pour le cycle du jour : ce bloc, dit
+    # lancé, garde alors sa mesure.
+    launched_at_midnight = {
+        item["equipement"]
+        for item in planning
+        if is_launched(item) and cycle_bounds(item)[0] < MIDNIGHT_HOURS * 60
+    }
+    own_day, suites = split_carried(
+        actual,
+        state.get("suite_veille") or [],
+        context,
+        {name: head for name, head in heads.items() if name not in launched_at_midnight},
+    )
     for row in rows:
         if row.device in suites and row.device in heads:
             _joined(row, suites[row.device], heads[row.device], context)

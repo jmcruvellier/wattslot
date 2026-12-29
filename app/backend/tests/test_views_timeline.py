@@ -1,7 +1,7 @@
 """Frise des vues (lot 5.1, PR 2) : barres prévues identiques à la v1 sur les 13 états, et bilan
 des équipements (repris du JavaScript de la page de la v1) cas par cas."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +16,7 @@ from wattslot.views.timeline import (
     build_timeline,
     planned_devices,
     running_at_midnight,
+    split_carried,
     statuses,
 )
 
@@ -392,6 +393,82 @@ def test_today_tells_the_whole_cycle_started_the_day_before() -> None:
     bar = next(row for row in timeline.rows if row.device == "Chauffe-eau").actual[0]
     assert (bar.start_hour, bar.since_hour, bar.whole_kwh) == (0.0167, None, None)
     assert timeline.carried_over[0].since_min is None
+
+
+def unplanned_across_midnight() -> tuple[dict[str, Any], dict[str, Any]]:
+    """29/12/2026 : chauffe-eau parti la veille à 22 h sans être au plan (les deux jours)."""
+    midnight = datetime(2026, 10, 17, 0, 0, tzinfo=PARIS)
+    start = midnight - timedelta(hours=2)
+    eve = [segment(start.isoformat(), midnight.isoformat(), 1.317, running=True)]
+    return (
+        {"equipements_reels_horaire": {"Chauffe-eau": eve}},
+        {"equipements_reels_horaire": {"Chauffe-eau": [segment(iso(0, 1), iso(2, 4), 1.591)]}},
+    )
+
+
+def test_the_suite_of_a_cycle_nobody_planned_tells_the_whole_cycle() -> None:
+    """La frise disait « 0h01 à 2h04, 1,6 kWh », hors planning, comme un départ du jour."""
+    eve, actual = unplanned_across_midnight()
+    context = Context(zone=PARIS, appliances=("Chauffe-eau",))
+    state: dict[str, Any] = {"planning": []}
+    heads = running_at_midnight(eve)
+
+    timeline = build_timeline(state, actual, 7.0, 10.0, 8.0, context, previous_day=heads)
+    bar = timeline.rows[0].actual[0]
+    assert (bar.start_hour, bar.since_hour, bar.whole_kwh) == (0.0, 22.0, 2.908)
+    assert timeline.unplanned == []
+    over = timeline.carried_over[0]
+    assert (over.since_min, over.end_min, over.whole_kwh) == (1320, 124, 2.908)
+
+    # Le cycle prévu ce soir n'est pas lancé pour autant ; un autre passage de la nuit reste à part.
+    state = {"planning": [cycle("Chauffe-eau", 22, 24)]}
+    day = actual["equipements_reels_horaire"]["Chauffe-eau"]
+    day.append(segment(iso(5), iso(6), 0.8))
+    timeline = build_timeline(state, actual, 7.0, 10.0, 8.0, context, previous_day=heads)
+    assert timeline.statuses[0].actual_start_min == 5 * 60
+    assert [bar.since_hour for bar in timeline.rows[0].actual] == [22.0, None]
+
+    # Fini à minuit pile, puis relancé plus tard : ce n'est plus lui.
+    del day[0]
+    timeline = build_timeline(state, actual, 7.0, 10.0, 8.0, context, previous_day=heads)
+    assert timeline.carried_over == []
+    assert timeline.rows[0].actual[0].since_hour is None
+
+
+def test_yesterday_finishes_a_cycle_nobody_planned() -> None:
+    eve, actual = unplanned_across_midnight()
+    context = Context(zone=PARIS, appliances=("Chauffe-eau",))
+    _, suite = split_carried(actual, [], context, running_at_midnight(eve))
+
+    timeline = build_timeline({"planning": []}, eve, 24.0, 10.0, 8.0, context, suite)
+    bar = timeline.rows[0].actual[0]
+    assert (bar.start_hour, bar.end_hour, bar.energy_kwh, bar.running) == (
+        22.0,
+        26.0667,
+        2.908,
+        False,
+    )
+
+
+def test_a_suite_the_plan_took_for_the_launch_of_the_day_keeps_its_measure() -> None:
+    eve, actual = unplanned_across_midnight()
+    block = {**cycle("Chauffe-eau", 0, 3), "debut_min": 1, "fin_min": 181}
+    block["explication"] = {"raisons": [{"code": "launched"}]}
+    timeline = build_timeline(
+        {"planning": [block]},
+        actual,
+        7.0,
+        10.0,
+        8.0,
+        Context(zone=PARIS),
+        previous_day=running_at_midnight(eve),
+    )
+    assert (timeline.statuses[0].actual_start_min, timeline.carried_over) == (1, [])
+
+
+def test_a_filtration_running_at_midnight_is_not_a_cycle_of_the_day_before() -> None:
+    running = {**segment(iso(20), iso(23, 59), 0.6, running=True), "mode": "Éco"}
+    assert running_at_midnight({"equipements_reels_horaire": {"Piscine": [running]}}) == {}
 
 
 def test_several_cycles_of_one_device_share_a_row() -> None:

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { power, setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, cycleState, dayLines, dayRows, drawnEnds, elapsed, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, rests, segLabel, shareText, sum, trend } from "./model";
+import { costOf, coverageOf, cycleState, dayLines, dayRows, drawnEnds, elapsed, eveTotal, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, rests, segLabel, shareText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -131,14 +131,16 @@ describe("lignes d'un jour", () => {
     expect(pump([boost], 14).segs).toEqual([]);
   });
 
-  it("parti la veille : sa fin prévue, son départ d'hier et l'énergie du cycle entier", () => {
+  it("parti la veille : sa fin prévue, son départ d'hier, l'énergie du jour et celle du cycle entier", () => {
     // 29/12/2026, 0 h 07 : « 22h en marche, 0,09 kWh aujourd'hui », sans fin.
     const actual = [bar(0, 0.12, 0.09, { running: true, since_hour: 22, whole_kwh: 1.42 })];
     const shown = (now: number, bars = actual) => dayRows(dayReport(), view([row({ planned: [bar(0, 1.0833, 0.76, { carried: true })], actual: bars })]), house(), now, "fr", t)[0];
     const found = shown(0.12);
     expect(found).toMatchObject({ state: "running", start: 22, end: 1.0833, when: "next.running_until 1h05", eve: { start: 22, kwh: 1.42 } });
     expect(found.segs).toMatchObject([{ start: 0, end: 1.0833, state: "running" }]);
-    expect(segLabel(found.segs[0], t)).toMatch(/^1[.,]4 kWh$/);
+    // Le bloc dit l'énergie du jour ; la bulle, celle du cycle entier.
+    expect(segLabel(found.segs[0], t)).toMatch(/^0[.,]09 kWh$/);
+    expect(eveTotal(found.segs[0], t)).toMatch(/^next.measured_since_yesterday 1[.,]42$/);
     expect(elapsed(found, 0.12)).toBeCloseTo(2.12 / 3.0833, 3);
     // Dépassée de moins de 5 minutes : elle tient. Ensuite, le dépassement est dit.
     const late = (end: number) => [bar(0, end, 0.9, { running: true, since_hour: 22, whole_kwh: 2.2 })];

@@ -13,7 +13,7 @@ import { weatherAt, type DayReport, type DayWeather } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import Links from "./Links";
-import { dayLines, drawnEnds, hourReading, joints, labelSides, offPeak, rests, segLabel, speedOf, type DayRow, type Seg } from "./model";
+import { dayLines, drawnEnds, eveTotal, hourReading, joints, labelSides, offPeak, rests, segLabel, speedOf, type DayRow, type Seg } from "./model";
 import { cyclePanel, useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
 import { useSize, type Line } from "./plotMath";
@@ -297,7 +297,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
           const label = segLabel(item, t);
           const from = Math.max(0, item.start);
           const to = Math.min(24, ends[index]);
-          const title = [row.name, item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), item.mode, !(item.full && item.text) && label, times(item)].filter(Boolean).join(", ");
+          const title = [row.name, item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), item.mode, !(item.full && item.text) && label, times(item), eveTotal(item, t)].filter(Boolean).join(", ");
           return (
             <Plain
               key={`${item.start}-${item.state}-${item.sign}`}
@@ -334,8 +334,9 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
             {shown && <span>
               {shown.full ? `${t("next.charge.row")}, ${t(shown.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed")}` : t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)}
               {shown.mode ? ` · ${shown.mode}` : ""}{" "}
-              {!shown.text && !(shown.full && shown.sign === 0) && <b>{segLabel(shown, t)}</b>}
+              {!shown.text && !(shown.full && shown.sign === 0) && <b>{eveTotal(shown, t) ? t("next.measured_today", { kwh: kwh(shown.kwh) }) : segLabel(shown, t)}</b>}
             </span>}
+            {shown && eveTotal(shown, t) && <span>{eveTotal(shown, t)}</span>}
           </div>
         )}
       </div>
