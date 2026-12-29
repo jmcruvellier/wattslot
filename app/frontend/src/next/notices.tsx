@@ -2,11 +2,12 @@
 // repliés derrière le premier, et les options de charge complète de sa batterie.
 
 import { useI18n } from "../i18n/I18nProvider";
-import { percent, wholeHour } from "../plan/format";
+import { kwh, percent, wholeHour } from "../plan/format";
 import { sunWindow } from "../plan/agendaEntries";
 import { actions, useOptionTexts } from "../plan/fullCharge";
 import type { DayView, FullChargeOption } from "../plan/types";
 import type { PlanAlert } from "./alerts";
+import { chargeDone, withFullCharge } from "./chargeLine";
 import type { DayReport } from "./data";
 import { Glyph } from "./icons";
 import { dayTotals, type DayRow } from "./model";
@@ -123,47 +124,23 @@ export function ChargeForecast({ view, report }: { view: DayView; report: DayRep
   );
 }
 
-/** Lignes de la frise pour la charge complète : à part de la batterie du plan, qui ne la compte
- * que programmée. Proposée, programmée et mesurée ne se confondent jamais. */
-export function useChargeRows(view: DayView | undefined): DayRow[] {
+/** Lignes de la frise, avec la charge complète du jour sur celle de la batterie. Proposée,
+ * confirmée et mesurée ne se confondent jamais. */
+export function useFullChargeOn(rows: DayRow[], view: DayView | undefined, now: number | null): DayRow[] {
   const { language, t } = useI18n();
   const texts = useOptionTexts();
-  if (!view || view.kind === "yesterday") return [];
-  return optionsOf(view.day, view.full_charge, view.full_charge_programmed).flatMap(({ option, programmed }) => {
-    const { from_hour: from, to_hour: to } = option;
-    if (from === null || to === null) return [];
-    const state = programmed ? "programmed" : "proposed";
-    const range = `${wholeHour(from, language)} – ${wholeHour(to, language)}`;
-    const how = t(`next.charge.${programmed && view.full_charge_by_hand ? "by_hand" : state}`, { range });
-    return [
-      {
-        id: `charge-${option.kind}`,
-        name: t("next.charge.row"),
-        device: "",
-        key: null,
-        kind: "Battery",
-        type: "battery" as const,
-        sub: true,
-        charge: true,
-        segs: [
-          {
-            start: from,
-            end: to,
-            kwh: option.energy_kwh ?? 0,
-            total: null,
-            state,
-            sign: option.kind === "grid" ? (1 as const) : (0 as const),
-            cycle: null,
-            carried: false,
-            text: option.kind === "hold" ? t("plan.timeline.proposed_hold") : undefined,
-          },
-        ],
-        state: "planned" as const,
-        when: programmed ? how : `${how}, ${texts(option).cost}`,
-        start: from,
-        end: to,
-        follows: null,
-      },
-    ];
-  });
+  if (!view || view.kind === "yesterday") return rows;
+  const options = optionsOf(view.day, view.full_charge, view.full_charge_programmed)
+    .filter(({ option }) => option.from_hour !== null && option.to_hour !== null)
+    .map(({ option, programmed }) => {
+      const range = `${wholeHour(option.from_hour ?? 0, language)} – ${wholeHour(option.to_hour ?? 0, language)}`;
+      const how = t(`next.charge.${programmed ? (view.full_charge_by_hand ? "by_hand" : "programmed") : "proposed"}`, { range });
+      const done = programmed ? chargeDone(rows, option, now) : null;
+      const more = [
+        done !== null && option.energy_kwh != null && t("next.kwh_of", { done: kwh(done, 1), total: kwh(option.energy_kwh, 1) }),
+        option.kind === "hold" && t("plan.timeline.proposed_hold"), !programmed && texts(option).cost,
+      ].filter(Boolean);
+      return { option, confirmed: programmed, text: [`${t("next.charge.row")} ${how}`, ...more].join(", ") };
+    });
+  return options.length === 0 ? rows : withFullCharge(rows, options, now, t("next.charge.row"));
 }

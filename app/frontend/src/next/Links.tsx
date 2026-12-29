@@ -34,7 +34,7 @@ export default function Links({ timeline, rows }: { timeline: Timeline; rows: Da
     return () => observer.disconnect();
   }, [order]);
 
-  const place = (device: string) => rows.findIndex((row) => row.device === device && !row.sub && !row.charge);
+  const place = (device: string) => rows.findIndex((row) => row.device === device && !row.sub);
   const drawn = [...linkShapes(timeline)].flatMap(([target, shapes]) => {
     const source = timeline.rows.find((row) => row.device === target)?.follows;
     const [from, to] = [source ? place(source) : -1, place(target)];

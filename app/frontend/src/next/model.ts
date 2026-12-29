@@ -28,6 +28,7 @@ export interface Seg {
   whole?: number | null; // parti la veille : l'énergie du cycle entier
   due?: number | null; // en marche : sa fin prévue, si elle est connue, même dépassée
   text?: string; // à la place de l'énergie
+  full?: boolean; // charge complète, sur la ligne de la batterie
 }
 
 export type RowState = "running" | "waiting" | "confirmed" | "planned" | "late" | "done" | "missed" | "none";
@@ -40,7 +41,8 @@ export interface DayRow {
   kind: string | null;
   type: TimelineRow["kind"];
   sub: boolean; // une batterie parmi plusieurs
-  charge?: boolean; // option de charge complète, à part du plan de la batterie
+  behind?: Seg[]; // charge complète, derrière des blocs prévus aux mêmes heures
+  full?: string[]; // charge complète du jour, à dire à côté du nom
   segs: Seg[];
   state: RowState;
   when: string; // « 10h à 13h », « en cours, jusqu'à 14h45 »

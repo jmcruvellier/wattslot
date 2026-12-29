@@ -16,7 +16,7 @@ import { planAlerts, planProblems } from "./alerts";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type DayReport } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
-import { ChargeForecast, DayNotices, optionsOf, SunText, useChargeRows } from "./notices";
+import { ChargeForecast, DayNotices, optionsOf, SunText, useFullChargeOn } from "./notices";
 import { unread, wholeNow, type Source } from "./installation";
 import { ageText, longText, ownPower, readingNote, useNow, watts, type LiveNow } from "./instant";
 import { cycleState, dayRows, elapsed, type DayRow, type RowState } from "./model";
@@ -70,7 +70,7 @@ export function NowScreen() {
   const { hour, past } = useDayHour(today);
   const { report } = useDay(today);
   const rows = dayRows(report.data, view, house, hour, language, t);
-  const charge = useChargeRows(view);
+  const lines = useFullChargeOn(rows, view, hour);
   // Lue pour les départs de la nuit ; elle ne change qu'avec un calcul, qui la fait relire.
   const tomorrow = useApi<DayView>(`api/views/tomorrow?lang=${language}`, 5 * 60_000);
   return (
@@ -107,7 +107,7 @@ export function NowScreen() {
             <h2>{t("next.thread")}</h2>
           </header>
           {report.data || (view && !report.loading) ? (
-            <Timeline report={report.data} view={view} rows={[...rows, ...charge]} now={hour} />
+            <Timeline report={report.data} view={view} rows={lines} now={hour} />
           ) : (
             <Message title={t(report.loading ? "next.loading" : "next.unavailable")} />
           )}
@@ -304,7 +304,7 @@ export function DayScreen({ date }: { date: string | null }) {
   // Le même jour qu'à l'écran seulement : une réponse d'hier ne s'affiche pas sous demain.
   const shown = view.data?.day === day ? view.data : undefined;
   const rows = dayRows(report.data, shown, house, now, language, t);
-  const charge = useChargeRows(shown);
+  const lines = useFullChargeOn(rows, shown, now);
   const empty = report.data !== undefined && report.data.hours.every((h) => h.consumption_kwh === null && h.production_kwh === null) && rows.length === 0;
   return (
     <Split
@@ -321,7 +321,7 @@ export function DayScreen({ date }: { date: string | null }) {
           )}
           {empty && <Message title={t(report.data?.when === "future" ? "next.no_plan_day" : "next.no_measure_day")} />}
           {report.data && !empty && <DayIntro day={day} report={report.data} view={shown} />}
-          {report.data && !empty && <Timeline report={report.data} view={shown} rows={[...rows, ...charge]} now={now} />}
+          {report.data && !empty && <Timeline report={report.data} view={shown} rows={lines} now={now} />}
           {report.data && !empty && <PastCycles report={report.data} />}
           {report.data && !empty && (
             <Plain className="nx-phone-link" onClick={() => open({ kind: "summary", day })}>
@@ -665,7 +665,7 @@ function WeekDetail({ day }: { day: string }) {
   const shown = view.data?.day === day ? view.data : undefined;
   const now = day === today ? minute / 60 : null;
   const rows = dayRows(report.data, shown, house, now, language, t);
-  const charge = useChargeRows(shown);
+  const lines = useFullChargeOn(rows, shown, now);
   const empty = report.data?.when === "future" && !report.loading && !view.loading && !shown;
   const costs = report.data?.planned_costs ?? {};
   const spent = new Map(report.data?.devices.map((item) => [item.key, item.cost_eur]));
@@ -692,7 +692,7 @@ function WeekDetail({ day }: { day: string }) {
       {shown && <DayNotices notices={planAlerts(shown, language, t)} />}
       {empty && <Message title={t("next.no_plan")} />}
       {report.loading && <Message title={t("next.loading")} />}
-      {report.data && !empty && <Timeline report={report.data} view={shown} rows={[...rows, ...charge]} now={now} cost={cost} />}
+      {report.data && !empty && <Timeline report={report.data} view={shown} rows={lines} now={now} cost={cost} />}
       {shown && report.data && (
         <div className="nx-charge">
           <PlanFullChargePanel view={shown} onChanged={reloadView} />
