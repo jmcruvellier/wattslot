@@ -27,6 +27,26 @@ export interface Reading {
   rows: { key?: string; label: string; value: string; color?: string }[];
 }
 
+/** Place du nom de chaque repère vertical : centré sur son trait. Deux repères trop proches gardent
+ * chacun son nom contre son trait, l'un à gauche et l'autre à droite (29/12/2026 : écartés en bloc,
+ * ils ne tombaient plus en face). ``left`` est le bord que ``side`` désigne, ou le milieu. */
+export function nameMarks(marks: { x: number; wide: number }[], [low, high]: [number, number], gap: number): { left: number; side?: "before" | "after" }[] {
+  const found: { left: number; side?: "before" | "after" }[] = marks.map(({ x, wide }) => ({ left: Math.min(high - wide / 2, Math.max(low + wide / 2, x)) }));
+  const order = marks.map((_, i) => i).sort((a, b) => marks[a].x - marks[b].x);
+  order.slice(1).forEach((after, i) => {
+    const before = order[i];
+    const [a, b] = [marks[before], marks[after]];
+    if (found[before].side || found[after].left - found[before].left >= (a.wide + b.wide) / 2 + gap) return;
+    // Traits presque confondus : juste de quoi ne pas se toucher. Au bord du cadre, il passe d'abord.
+    const middle = (a.x + b.x) / 2;
+    const start = Math.max(a.wide + gap, Math.min(high - b.wide, Math.max(b.x, middle + gap / 2)));
+    const end = Math.max(a.wide, Math.min(start - gap, a.x, middle - gap / 2));
+    found[before] = { left: end, side: "before" };
+    found[after] = { left: start, side: "after" };
+  });
+  return found;
+}
+
 /** Taille d'un cadre, et l'agrandissement du texte qui s'y écrit (1 jusqu'à 15 px). */
 export function useSize(): [{ width: number; height: number; zoom: number }, (node: HTMLElement | null) => void] {
   const [node, setNode] = useState<HTMLElement | null>(null);
