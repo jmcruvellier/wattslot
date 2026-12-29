@@ -119,25 +119,32 @@ function CostPane({ balance, solar, battery, footnote, coverage, day, head }: { 
   return (
     <div className="nx-cost">
       {coverage}
-      {head}
-      <p className="nx-cost-value">
-        <strong>{euro(balance.cost_eur)}</strong>
-        {own && saved !== null && <small>{t("next.instead_of", { amount: euro(balance.reference_cost_eur) })}</small>}
-      </p>
-      <p className="nx-cost-line">
-        {own && saved !== null && (
-          <>
-            <b>
-              {t(saved >= 0 ? "next.saved" : "next.extra", { amount: euro(Math.abs(saved)) })}
-              {(balance.reference_cost_eur ?? 0) >= 0.01 && ` (${percent(Math.abs(saved / (balance.reference_cost_eur ?? 1)) * 100)} %)`}
-            </b>{" "}
-            {t(solar && battery ? "next.saved_both" : solar ? "next.saved_solar" : "next.saved_battery")}{" "}
-          </>
-        )}
-        <Plain className="nx-link" aria-expanded={how} onClick={() => setHow(!how)}>
-          {t(how ? "next.how_close" : "next.how")}
-        </Plain>
-      </p>
+      {/* Volet étroit et téléphone : l'un sous l'autre. Bilan de la journée : la maison à côté du coût. */}
+      <div className="nx-cost-top">
+        <div className="nx-cost-text">
+          {head}
+          <p className="nx-cost-value">
+            <strong>{euro(balance.cost_eur)}</strong>
+            {own && saved !== null && <small>{t("next.instead_of", { amount: euro(balance.reference_cost_eur) })}</small>}
+          </p>
+          <p className="nx-cost-line">
+            {own && saved !== null && (
+              <>
+                <b>
+                  {t(saved >= 0 ? "next.saved" : "next.extra", { amount: euro(Math.abs(saved)) })}
+                  {(balance.reference_cost_eur ?? 0) >= 0.01 && ` (${percent(Math.abs(saved / (balance.reference_cost_eur ?? 1)) * 100)} %)`}
+                </b>{" "}
+                {t(solar && battery ? "next.saved_both" : solar ? "next.saved_solar" : "next.saved_battery")}{" "}
+              </>
+            )}
+            <Plain className="nx-link" aria-expanded={how} onClick={() => setHow(!how)}>
+              {t(how ? "next.how_close" : "next.how")}
+            </Plain>
+          </p>
+        </div>
+        {!how && <StackedHouse balance={balance} />}
+        {!how && <SolarLine balance={balance} />}
+      </div>
       {how ? (
         <div className="nx-how">
           <Facts
@@ -158,11 +165,7 @@ function CostPane({ balance, solar, battery, footnote, coverage, day, head }: { 
           )}
         </div>
       ) : (
-        <>
-          <StackedHouse balance={balance} />
-          <SolarLine balance={balance} />
-          {day && <DayCosts report={day} />}
-        </>
+        day && <DayCosts report={day} />
       )}
       {(footnote || (!coverage && balance.hours_missing > 0)) && (
         <footer className="nx-foot">
