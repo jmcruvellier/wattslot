@@ -43,6 +43,8 @@
 - **An assistant within reach**: a panel on every screen. When you ask only for figures, WattSlot answers itself, without the language model.
 - **Clearer confirmations**: "It's started" counts for one appliance only, and can be undone.
 
+**Version 1.1.1** makes these screens lighter, with less scrolling on a computer, and corrects cycles that run past midnight, short pauses and the battery's measurements.
+
 Nothing to do when updating: your settings, your history and your plan are kept. **Prefer the previous interface?** It stays available in every 1.1.x version, in **Settings → Display → Interface**, and you can switch back and forth without losing anything. See [the screens](docs/screens.md), [where each thing has moved](docs/classic-screens.md#where-to-find-it-in-the-new-interface) and the [changelog](ha-addon/wattslot/CHANGELOG.md).
 
 | | Light | Dark |

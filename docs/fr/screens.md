@@ -45,6 +45,8 @@ Tous les écrans emploient les mêmes mots : *prévu*, *départ confirmé* (vous
 
 La même journée en entier, pour hier, aujourd'hui, demain ou tout jour du calendrier : les courbes d'un côté, le bilan de la journée de l'autre. **Pourquoi ce plan ?** explique les choix du calcul et la fiabilité de la prévision.
 
+**Production solaire favorable de … à …** donne les heures où les panneaux devraient produire au moins la moitié du maximum de ce jour-là. Elle ne dit rien du ciel : ces heures existent aussi un jour nuageux.
+
 ![Journée](../images/fr/day-desktop-light.png)
 
 ### Semaine
@@ -69,6 +71,7 @@ Ce qu'ont coûté une **journée**, un **mois** ou une **année**, face à ce qu
 - Sous la maison, **Production solaire** dit ce que les panneaux ont produit et où c'est allé : consommé en direct, vers la batterie, vers le réseau. La maison montre ce qu'elle a consommé : *Soleil en direct* n'est donc qu'une partie de la production.
 - Le bilan d'aujourd'hui compte les heures mesurées, puis la prévision jusqu'à minuit : c'est la **Fin de journée estimée**. **Mesuré** ne garde que les heures mesurées, dans tous les onglets sauf la prévision ; il donne alors les mêmes chiffres que la colonne du jour dans le mois.
 - Un mois et une année ne comptent que des mesures. Le jour ou le mois **en cours** a un contour en pointillé, et dit jusqu'à quand il est mesuré ; les hachures sont pour les mesures absentes.
+- Quand le coût dépasse ce qu'il aurait été sans soleil ni batterie, la phrase dit ce que vaut le chiffre : *pour l'instant*, *prévus sur la journée*, *sur la journée* ou *sur les heures mesurées* quand il en manque. La charge de la batterie depuis le réseau n'est donnée comme cause que si elle explique l'écart à elle seule, sans aucune heure manquante.
 - **Comment c'est calculé** donne les prix et les heures derrière les chiffres.
 - Ce qui n'est pas mesuré est écrit comme tel : les heures sans mesure sont absentes des totaux et comptées, jamais estimées sans le dire.
 - Une journée garde ses mesures aussi longtemps que l'historique horaire (15 mois par défaut).

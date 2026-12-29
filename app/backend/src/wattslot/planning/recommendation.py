@@ -103,7 +103,8 @@ def _battery(day: DayPlan, lang: str) -> str:
 def _runtime(item: RuntimePlan, lang: str) -> str:
     active = [s for s in item.segments if s.mode != "off"]
     if not active:
-        # La ligne dit déjà « à l'arrêt toute la journée » : la raison ne le répète pas.
+        # Ce que le plan prévoit, pas ce que fait l'appareil : lancée à la main, une filtration
+        # était dite « à l'arrêt toute la journée » (29/12/2026). La raison ne le répète pas.
         return _text(lang, "runtime_off", device=item.device) + _why(
             item.explanation, lang, without=("runtime_off",)
         )

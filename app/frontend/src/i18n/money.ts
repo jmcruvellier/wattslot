@@ -29,6 +29,11 @@ export function formatMoney(
   }).format(value);
 }
 
+const CENTS = new Intl.NumberFormat("en", { maximumFractionDigits: 2, useGrouping: false });
+
+/** Montant tel qu'il s'affiche, au centime : même arrondi que ``formatMoney`` à deux décimales. */
+export const shownAmount = (value: number): number => Number(CENTS.format(value));
+
 /** Symbole de la devise dans la langue : « € », « $ », « CHF ». */
 export function currencySymbol(language: Language, code: string): string {
   const parts = new Intl.NumberFormat(language, { style: "currency", currency: code }).formatToParts(0);

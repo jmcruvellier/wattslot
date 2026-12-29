@@ -39,6 +39,8 @@ THEMES = {"light": "ivory", "dark": "graphite"}
 DEVICES = {"phone": (390, 844), "desktop": (1440, 900)}
 NOW_MS = 1781094600000  # 10/06/2026 14:30 à Paris (``demo_home.NOW``), horloge du navigateur
 TIME_ZONE = "Europe/Paris"
+PALETTE_GAP = 8  # écart de gris (sur 255) au-delà duquel une couleur est dite changée
+PALETTE_SHIFTED = 0.001  # part de l'image, au-delà de laquelle la palette est abandonnée
 
 
 @dataclass(frozen=True)
@@ -202,14 +204,16 @@ def demo_server(python: str, data: Path, port: int) -> Iterator[str]:
 
 def compress(path: Path) -> None:
     """Palette de 256 couleurs sans tramage : rendu identique pour une interface en aplats, PNG
-    2 à 3 fois plus léger."""
-    from PIL import Image
+    2 à 3 fois plus léger. Une photo (la maison de « Maintenant ») prend presque toute la palette
+    et change la couleur des blocs de la frise : l'image garde alors toutes ses couleurs."""
+    from PIL import Image, ImageChops
 
     with Image.open(path) as image:
-        reduced = image.convert("RGB").quantize(
-            colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
-        )
-    reduced.save(path, "PNG", optimize=True)
+        full = image.convert("RGB")
+    reduced = full.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    gap = ImageChops.difference(full, reduced.convert("RGB")).convert("L").histogram()
+    shifted = sum(gap[PALETTE_GAP:]) / (full.width * full.height)
+    (full if shifted > PALETTE_SHIFTED else reduced).save(path, "PNG", optimize=True)
 
 
 def capture(app_url: str, language: str, shots: tuple[Shot, ...]) -> list[Path]:

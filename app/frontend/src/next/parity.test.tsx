@@ -11,7 +11,7 @@ import type { FullChargeOption, LineKey } from "../plan/types";
 import { co2Fact, co2Text } from "./co2";
 import { CompareChart, forecastAt } from "./Compare";
 import NextApp from "./NextApp";
-import { ChargeForecast, optionsOf } from "./notices";
+import { ChargeForecast, optionsOf, WeekCharge } from "./notices";
 import { balance, dayReport, reportHour } from "./testData";
 import { asReported } from "./WeekMore";
 
@@ -84,7 +84,7 @@ describe("parité avec la 1.0.4", () => {
     window.localStorage.setItem("wattslot.legends", "hide");
     serve({ "api/views/today": TODAY });
     await open("#/planning");
-    const legend = (await screen.findAllByText("Production solaire")).map((item) => item.closest(".nx-legend")).find(Boolean) as HTMLElement;
+    const legend = (await screen.findAllByText("Soleil")).map((item) => item.closest(".nx-legend")).find(Boolean) as HTMLElement;
     const timeline = legend.closest(".nx-timeline") as HTMLElement;
     expect(timeline.firstElementChild).toBe(legend);
     expect(within(legend).getByText("Mesuré")).toBeInTheDocument();
@@ -133,6 +133,22 @@ describe("parité avec la 1.0.4", () => {
     expect(optionsOf("2026-06-10", advice, null)).toEqual([{ option: option("hold"), programmed: false }]);
     expect(optionsOf("2026-06-11", advice, option("grid", "2026-06-11"))).toEqual([{ option: option("grid", "2026-06-11"), programmed: true }]);
     expect(optionsOf("2026-06-10", advice, option("grid", "2026-06-11"))).toEqual([]);
+  });
+
+  it("charge complète à choisir : l'échéance, puis chaque option avec son jour, ses heures et son coût", () => {
+    const option = (kind: FullChargeOption["kind"], day: string | null, cost_eur: number): FullChargeOption => ({ kind, day, from_hour: kind === "wait" ? null : 2, to_hour: kind === "wait" ? null : 6, cost_eur, max_percent: 100 });
+    const advice = { due: "2026-06-13", status: "variant" as const, day: null, late: false, options: [option("grid", "2026-06-11", 0.42), option("hold", "2026-06-12", 0.18), option("wait", null, 0)] };
+    const { rerender } = render(<I18nProvider><WeekCharge advice={advice} /></I18nProvider>);
+    const choice = screen.getByRole("region", { name: "Charge complète" });
+    expect(choice).toHaveTextContent(/due samedi 13/);
+    const items = within(choice).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent(/Jeudi 11.*2h à 6h.*0,42\s€/);
+    expect(items[1]).toHaveTextContent(/Vendredi 12.*2h à 6h.*0,18\s€/);
+    expect(items[2]).toHaveTextContent(/^Attendre/);
+    rerender(<I18nProvider><WeekCharge advice={{ ...advice, options: advice.options.slice(0, 1) }} /></I18nProvider>);
+    expect(screen.queryByRole("region", { name: "Charge complète" })).toBeNull(); // une seule option : une phrase
+    expect(screen.getByText(/0,42\s€/)).toBeInTheDocument();
   });
 
   it("une charge proposée : la batterie prévue sans elle et avec elle, plus rien une fois confirmée", () => {

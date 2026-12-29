@@ -286,7 +286,7 @@
         "last_forecast": "Letzte Prognose",
         "forecast_at": "Prognose von {time}",
         "reading": "Ablesung",
-        "full_sun": "Volle Sonne",
+        "full_sun": "Günstige Produktion",
         "started": "um {time} gestartet",
         "started_shifted": "um {time} gestartet ({shift})",
         "not_started": "nicht gestartet ({start}–{end})",
@@ -2465,6 +2465,16 @@
     "instead_of": "statt {amount}",
     "saved": "{amount} gespart",
     "extra": "{amount} mehr",
+    "extra_why": {
+      "so_far": "bisher.",
+      "expected": "für den Tag erwartet.",
+      "partial": "über die gemessenen Stunden.",
+      "final": "über den Tag.",
+      "final_period": "über den Zeitraum.",
+      "charge_so_far": "Das Laden der Batterie aus dem Netz ({amount}) ist noch nicht ausgeglichen.",
+      "charge_expected": "Das Laden der Batterie aus dem Netz ({amount}) wäre bis Mitternacht nicht ausgeglichen.",
+      "charge_final": "Das Laden der Batterie aus dem Netz ({amount}) wurde an diesem Tag nicht ausgeglichen."
+    },
     "saved_both": "dank Sonne und Batterie.",
     "saved_solar": "dank der Sonne.",
     "saved_battery": "dank der Batterie.",
@@ -2968,10 +2978,13 @@
     "week_sent": "Überschuss",
     "week_battery": "Batterie",
     "week_table_note": "In kWh, vom Plan vorhergesagt. Batterie: Stand am Anfang, dann am Ende des Tages.",
-    "full_sun": "Beste Sonne von {start} bis {end}",
+    "full_sun": "Günstige Solarproduktion von {start} bis {end}",
     "sun_more": "{percent} % mehr Sonne als heute",
     "sun_less": "{percent} % weniger Sonne als heute",
     "sun_same": "So viel Sonne wie heute",
+    "sun_than_more": "{percent} % mehr als heute",
+    "sun_than_less": "{percent} % weniger als heute",
+    "sun_than_same": "wie heute",
     "compare": {
       "title": "Erste Prognose und Messwerte, Stunde für Stunde",
       "choose": "Angezeigte Größe",
@@ -3249,6 +3262,9 @@
         "kept": "Ihre Einstellungen und Ihr Verlauf bleiben erhalten.",
         "former": "Die bisherige Oberfläche bleibt eine Zeit lang unter Einstellungen › Anzeige verfügbar.",
         "action": "Das neue WattSlot entdecken"
+      },
+      "v1_1_1": {
+        "summary": "Übersichtlichere Bildschirme, genauere Formulierungen und Korrekturen rund um Mitternacht, Messungen und Batterie."
       },
       "v1_0_4": {
         "summary": "Wetter berücksichtigt, Wärmepumpen-Warmwasserbereiter und Hilfe für die volle Batterieladung im Winter."

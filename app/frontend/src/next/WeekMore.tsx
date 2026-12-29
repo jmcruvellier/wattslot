@@ -65,7 +65,7 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
   const label = t("next.week_chart");
   return (
     <div className="nx-week-curves">
-      <Legend lines={lines} series={series} note={battery && !week.full_charge_programmed && actions(week.full_charge).length > 0 && t("next.charge.curves_without")} />
+      <Legend lines={lines} series={series} note={battery && !week.full_charge_programmed && actions(week.full_charge).length > 0 && t("next.charge.curves_without")} short />
       <Plot
         label={label}
         unit="kW"

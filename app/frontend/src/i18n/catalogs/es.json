@@ -286,7 +286,7 @@
         "last_forecast": "Última previsión",
         "forecast_at": "Previsión de las {time}",
         "reading": "Lectura",
-        "full_sun": "Pleno sol",
+        "full_sun": "Producción favorable",
         "started": "iniciado a las {time}",
         "started_shifted": "iniciado a las {time} ({shift})",
         "not_started": "no iniciado ({start}–{end})",
@@ -2465,6 +2465,16 @@
     "instead_of": "en lugar de {amount}",
     "saved": "{amount} ahorrados",
     "extra": "{amount} más",
+    "extra_why": {
+      "so_far": "por ahora.",
+      "expected": "previstos en el día.",
+      "partial": "en las horas medidas.",
+      "final": "en el día.",
+      "final_period": "en el período.",
+      "charge_so_far": "La carga de la batería desde la red ({amount}) aún no está compensada.",
+      "charge_expected": "La carga de la batería desde la red ({amount}) no quedaría compensada antes de medianoche.",
+      "charge_final": "La carga de la batería desde la red ({amount}) no se compensó ese día."
+    },
     "saved_both": "gracias al sol y a la batería.",
     "saved_solar": "gracias al sol.",
     "saved_battery": "gracias a la batería.",
@@ -2968,10 +2978,13 @@
     "week_sent": "Excedente",
     "week_battery": "Batería",
     "week_table_note": "En kWh, previstos por el plan. Batería: nivel al principio y luego al final del día.",
-    "full_sun": "Mejor sol de {start} a {end}",
+    "full_sun": "Producción solar favorable de {start} a {end}",
     "sun_more": "{percent} % más de sol que hoy",
     "sun_less": "{percent} % menos de sol que hoy",
     "sun_same": "Tanto sol como hoy",
+    "sun_than_more": "{percent} % más que hoy",
+    "sun_than_less": "{percent} % menos que hoy",
+    "sun_than_same": "como hoy",
     "compare": {
       "title": "Primera previsión y medidas, hora por hora",
       "choose": "Magnitud mostrada",
@@ -3249,6 +3262,9 @@
         "kept": "Sus ajustes y su historial se conservan.",
         "former": "La interfaz anterior sigue disponible un tiempo en Ajustes › Pantalla.",
         "action": "Descubrir el nuevo WattSlot"
+      },
+      "v1_1_1": {
+        "summary": "Pantallas más ligeras, textos más precisos y correcciones en torno a la medianoche, las medidas y la batería."
       },
       "v1_0_4": {
         "summary": "Se tiene en cuenta el tiempo, termos con bomba de calor y ayuda para la carga completa de la batería en invierno."

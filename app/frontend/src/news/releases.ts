@@ -21,6 +21,7 @@ export interface NewsRelease {
 }
 
 export const NEWS: readonly NewsRelease[] = [
+  { version: "1.1.1", key: "v1_1_1", date: null, announce: false, items: [], notes: [] },
   {
     version: "1.1.0",
     key: "v1_1_0",

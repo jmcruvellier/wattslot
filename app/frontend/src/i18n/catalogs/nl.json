@@ -286,7 +286,7 @@
         "last_forecast": "Laatste prognose",
         "forecast_at": "Prognose van {time}",
         "reading": "Aflezing",
-        "full_sun": "Volle zon",
+        "full_sun": "Gunstige productie",
         "started": "gestart om {time}",
         "started_shifted": "gestart om {time} ({shift})",
         "not_started": "niet gestart ({start}–{end})",
@@ -2465,6 +2465,16 @@
     "instead_of": "in plaats van {amount}",
     "saved": "{amount} bespaard",
     "extra": "{amount} meer",
+    "extra_why": {
+      "so_far": "tot nu toe.",
+      "expected": "verwacht over de dag.",
+      "partial": "over de gemeten uren.",
+      "final": "over de dag.",
+      "final_period": "over de periode.",
+      "charge_so_far": "Het laden van de batterij van het net ({amount}) is nog niet terugverdiend.",
+      "charge_expected": "Het laden van de batterij van het net ({amount}) zou vóór middernacht niet terugverdiend zijn.",
+      "charge_final": "Het laden van de batterij van het net ({amount}) is die dag niet terugverdiend."
+    },
     "saved_both": "dankzij de zon en de batterij.",
     "saved_solar": "dankzij de zon.",
     "saved_battery": "dankzij de batterij.",
@@ -2968,10 +2978,13 @@
     "week_sent": "Overschot",
     "week_battery": "Batterij",
     "week_table_note": "In kWh, voorspeld door het plan. Batterij: niveau aan het begin, daarna aan het einde van de dag.",
-    "full_sun": "Beste zon van {start} tot {end}",
+    "full_sun": "Gunstige zonneproductie van {start} tot {end}",
     "sun_more": "{percent} % meer zon dan vandaag",
     "sun_less": "{percent} % minder zon dan vandaag",
     "sun_same": "Evenveel zon als vandaag",
+    "sun_than_more": "{percent} % meer dan vandaag",
+    "sun_than_less": "{percent} % minder dan vandaag",
+    "sun_than_same": "zoals vandaag",
     "compare": {
       "title": "Eerste voorspelling en metingen, uur per uur",
       "choose": "Getoonde grootheid",
@@ -3249,6 +3262,9 @@
         "kept": "Uw instellingen en uw geschiedenis blijven bewaard.",
         "former": "De vorige interface blijft nog een tijd beschikbaar in Instellingen › Weergave.",
         "action": "Het nieuwe WattSlot ontdekken"
+      },
+      "v1_1_1": {
+        "summary": "Lichtere schermen, duidelijkere teksten en correcties rond middernacht, de metingen en de batterij."
       },
       "v1_0_4": {
         "summary": "Rekening met het weer, warmtepompboilers en hulp bij het volledig laden van de batterij in de winter."

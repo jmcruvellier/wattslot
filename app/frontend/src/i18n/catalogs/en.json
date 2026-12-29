@@ -286,7 +286,7 @@
         "last_forecast": "Latest forecast",
         "forecast_at": "Forecast of {time}",
         "reading": "Reading",
-        "full_sun": "Peak sun",
+        "full_sun": "Favourable production",
         "started": "started at {time}",
         "started_shifted": "started at {time} ({shift})",
         "not_started": "not started ({start}–{end})",
@@ -2465,6 +2465,16 @@
     "instead_of": "instead of {amount}",
     "saved": "{amount} saved",
     "extra": "{amount} more",
+    "extra_why": {
+      "so_far": "so far.",
+      "expected": "expected over the day.",
+      "partial": "over the measured hours.",
+      "final": "over the day.",
+      "final_period": "over the period.",
+      "charge_so_far": "The charge of the battery from the grid ({amount}) has not paid off yet.",
+      "charge_expected": "The charge of the battery from the grid ({amount}) would not pay off by midnight.",
+      "charge_final": "The charge of the battery from the grid ({amount}) did not pay off that day."
+    },
     "saved_both": "thanks to the sun and the battery.",
     "saved_solar": "thanks to the sun.",
     "saved_battery": "thanks to the battery.",
@@ -2968,10 +2978,13 @@
     "week_sent": "Surplus",
     "week_battery": "Battery",
     "week_table_note": "In kWh, forecast by the plan. Battery: level at the start, then at the end of the day.",
-    "full_sun": "Best sun from {start} to {end}",
+    "full_sun": "Favourable solar production from {start} to {end}",
     "sun_more": "{percent} % more sun than today",
     "sun_less": "{percent} % less sun than today",
     "sun_same": "As much sun as today",
+    "sun_than_more": "{percent} % more than today",
+    "sun_than_less": "{percent} % less than today",
+    "sun_than_same": "same as today",
     "compare": {
       "title": "First forecast and measurements, hour by hour",
       "choose": "Quantity shown",
@@ -3249,6 +3262,9 @@
         "kept": "Your settings and your history are kept.",
         "former": "The previous interface stays available for a while in Settings › Display.",
         "action": "Discover the new WattSlot"
+      },
+      "v1_1_1": {
+        "summary": "Lighter screens, clearer wording, and fixes around midnight, the measurements and the battery."
       },
       "v1_0_4": {
         "summary": "Weather taken into account, heat pump water heaters, and help for a full battery charge in winter."

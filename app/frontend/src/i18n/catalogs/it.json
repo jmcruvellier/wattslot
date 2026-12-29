@@ -286,7 +286,7 @@
         "last_forecast": "Ultima previsione",
         "forecast_at": "Previsione delle {time}",
         "reading": "Lettura",
-        "full_sun": "Pieno sole",
+        "full_sun": "Produzione favorevole",
         "started": "avviato alle {time}",
         "started_shifted": "avviato alle {time} ({shift})",
         "not_started": "non avviato ({start}–{end})",
@@ -2465,6 +2465,16 @@
     "instead_of": "invece di {amount}",
     "saved": "{amount} risparmiati",
     "extra": "{amount} in più",
+    "extra_why": {
+      "so_far": "per ora.",
+      "expected": "previsti nella giornata.",
+      "partial": "sulle ore misurate.",
+      "final": "nella giornata.",
+      "final_period": "nel periodo.",
+      "charge_so_far": "La carica della batteria dalla rete ({amount}) non è ancora compensata.",
+      "charge_expected": "La carica della batteria dalla rete ({amount}) non sarebbe compensata entro mezzanotte.",
+      "charge_final": "La carica della batteria dalla rete ({amount}) non è stata compensata quel giorno."
+    },
     "saved_both": "grazie al sole e alla batteria.",
     "saved_solar": "grazie al sole.",
     "saved_battery": "grazie alla batteria.",
@@ -2968,10 +2978,13 @@
     "week_sent": "Surplus",
     "week_battery": "Batteria",
     "week_table_note": "In kWh, previsti dal piano. Batteria: livello all'inizio, poi a fine giornata.",
-    "full_sun": "Sole pieno dalle {start} alle {end}",
+    "full_sun": "Produzione solare favorevole dalle {start} alle {end}",
     "sun_more": "{percent} % di sole in più di oggi",
     "sun_less": "{percent} % di sole in meno di oggi",
     "sun_same": "Tanto sole quanto oggi",
+    "sun_than_more": "{percent} % in più di oggi",
+    "sun_than_less": "{percent} % in meno di oggi",
+    "sun_than_same": "come oggi",
     "compare": {
       "title": "Prima previsione e misure, ora per ora",
       "choose": "Grandezza mostrata",
@@ -3249,6 +3262,9 @@
         "kept": "Le sue impostazioni e il suo storico sono conservati.",
         "former": "L'interfaccia precedente resta disponibile per qualche tempo in Impostazioni › Aspetto.",
         "action": "Scoprire il nuovo WattSlot"
+      },
+      "v1_1_1": {
+        "summary": "Schermate più leggere, testi più precisi e correzioni intorno alla mezzanotte, alle misure e alla batteria."
       },
       "v1_0_4": {
         "summary": "Meteo preso in considerazione, scaldacqua a pompa di calore e aiuto per la carica completa della batteria in inverno."

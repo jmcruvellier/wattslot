@@ -94,7 +94,7 @@ Then open `http://<host>:8100`:
 - A change sent by another site is refused.
 - Chatting with Home Assistant's agents from the **Assistant** screen is off: Assist can control your devices, so anyone on your network could use it. Set `WATTSLOT_HOME_ASSISTANT_CHAT=true` to turn it on. Open WebUI models stay available: they only use WattSlot's tools.
 
-**Updating**: `docker compose pull && docker compose up -d` (or pull the image and recreate the container). Pin a version (`ghcr.io/jmcruvellier/wattslot:1.1.0`) if you prefer to update by hand.
+**Updating**: `docker compose pull && docker compose up -d` (or pull the image and recreate the container). Pin a version (`ghcr.io/jmcruvellier/wattslot:1.1.1`) if you prefer to update by hand.
 
 **Going back to the previous version**: before updating, copy the data, with WattSlot stopped:
 
@@ -104,7 +104,7 @@ docker run --rm -v wattslot-data:/data -v "$PWD":/backup --entrypoint tar \
   ghcr.io/jmcruvellier/wattslot:latest czf /backup/wattslot-data.tar.gz -C /data .
 ```
 
-Then to go back, recreate the container with the previous version (`ghcr.io/jmcruvellier/wattslot:1.0.4`) on the same volume. Version 1.0.4 reads the data of 1.1.0: the update only adds tables, which 1.0.4 ignores, and they are used again if you come back to 1.1.0. The copy is there in case something goes wrong. To use it, empty the volume first, then unpack the archive into it:
+Then to go back, recreate the container with the previous version (`ghcr.io/jmcruvellier/wattslot:1.0.4`) on the same volume. Version 1.0.4 reads the data of versions 1.1.x: the update only adds tables, which 1.0.4 ignores, and they are used again if you come back to 1.1.x. The copy is there in case something goes wrong. To use it, empty the volume first, then unpack the archive into it:
 
 ```bash
 docker run --rm -v wattslot-data:/data -v "$PWD":/backup --entrypoint sh \

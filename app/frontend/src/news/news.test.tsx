@@ -127,11 +127,11 @@ describe("page Nouveautés", () => {
   it("la version en cours en tête, les précédentes avec leurs notes", async () => {
     render(
       <I18nProvider>
-        <NewsList version="1.1.0" />
+        <NewsList version={NEWS[0].version} />
       </I18nProvider>,
     );
     const titles = await screen.findAllByRole("heading", { level: 2 });
-    expect(titles.map((item) => item.textContent)).toEqual(["Version 1.1.0 (la vôtre)", ...NEWS.slice(1).map((item) => `Version ${item.version}`)]);
+    expect(titles.map((item) => item.textContent)).toEqual([`Version ${NEWS[0].version} (la vôtre)`, ...NEWS.slice(1).map((item) => `Version ${item.version}`)]);
     // Une version sans date n'est pas publiée : ses notes n'existent pas encore.
     const tags = screen.getAllByRole("link").map((link) => link.getAttribute("href")?.split("/releases/tag/")[1]);
     expect(tags).toEqual(NEWS.filter((item) => item.date).map((item) => `v${item.version}`));

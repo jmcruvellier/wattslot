@@ -565,6 +565,38 @@ describe("nouveau design", () => {
     expect(document.body).toHaveTextContent(/0,87.€ évités \(28 %\)/);
   });
 
+  it("surcoût : sa portée, et la charge de la batterie seulement quand elle l'explique", async () => {
+    const spent = balance({ cost_eur: 2.22, reference_cost_eur: 2.15 });
+    const show = async (values: Parameters<typeof dayReport>[0]) => {
+      serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ balance: spent, ...values }) });
+      const view = await open("#/report/day");
+      await waitFor(() => expect(document.querySelector(".nx-cost-line")).not.toBeNull());
+      const text = document.querySelector(".nx-cost-line")!.textContent;
+      view?.unmount();
+      return text;
+    };
+    const costs = { bands: [], battery_kwh: 4, battery_eur: 0.55 };
+    const charged = await show({ costs });
+    expect(charged).toMatch(/0,07.€ de plus \(3 %\) prévus sur la journée\. La charge de la batterie depuis le réseau \(0,55.€\) ne serait pas compensée/);
+    expect(charged).not.toContain("grâce");
+    expect(await show({ costs: { ...costs, battery_eur: 0 } })).toMatch(/de plus \(3 %\) prévus sur la journée\. Comment/);
+  });
+
+  it("prévu : le texte du plan à côté des chiffres, sauf s'il ne tient qu'une phrase", async () => {
+    const show = async (recommendation: string) => {
+      serve([WASHER, SOLAR, BATTERY], { "api/views/today": { ...TODAY, recommendation, battery_curves: [] } });
+      const view = await open("#/planning");
+      await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
+      await waitFor(() => expect(document.querySelector(".nx-plan-text")).not.toBeNull());
+      const beside = document.querySelector(".nx-forecast-cols")!.hasAttribute("data-beside");
+      expect(document.querySelector(".nx-plan-text")).toHaveTextContent(recommendation.trim());
+      view.unmount();
+      return beside;
+    };
+    expect(await show("Objectif : le coût le plus bas.")).toBe(false);
+    expect(await show("Lave-linge à 13h, sur le surplus solaire. ".repeat(10))).toBe(true);
+  });
+
   it("appareils : l'énergie des cycles et celle hors cycle expliquent la différence avec la frise", async () => {
     const used = (values = {}) => ({ key: "washer", name: "Lave-linge", kind: "WashingMachine", energy_kwh: 1.07, returned_kwh: null, cost_eur: 0.1, cycles: 1, solar_percent: null, cycles_kwh: 0.94, ...values });
     serve([WASHER], { "api/history/day": dayReport({ devices: [used()] as never }) });

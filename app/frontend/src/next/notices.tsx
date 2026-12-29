@@ -4,13 +4,14 @@
 import { useI18n } from "../i18n/I18nProvider";
 import { kwh, percent, wholeHour } from "../plan/format";
 import { sunWindow } from "../plan/agendaEntries";
-import { actions, useOptionTexts } from "../plan/fullCharge";
-import type { DayView, FullChargeOption } from "../plan/types";
+import { actions, FullChargeNotice, useOptionTexts } from "../plan/fullCharge";
+import type { DayView, FullChargeAdvice, FullChargeOption } from "../plan/types";
 import type { PlanAlert } from "./alerts";
 import { chargeDone, withFullCharge } from "./chargeLine";
 import type { DayReport } from "./data";
 import { Glyph } from "./icons";
 import { dayTotals, type DayRow } from "./model";
+import { capitalized } from "../plan/sky";
 import { usePanel } from "./panel";
 import { Plain } from "./ui";
 
@@ -61,15 +62,18 @@ export function DayNotices({ notices }: { notices: PlanAlert[] }) {
 }
 
 /** Les heures où le soleil produit le plus, et le soleil de demain face à celui d'aujourd'hui.
- * Rien pour un jour couvert : aucune heure n'y est « de plein soleil ». */
+ * Ces heures viennent de la production prévue, comparée au maximum du jour même : elles ne disent
+ * pas que le ciel est dégagé. Rien pour un jour où les panneaux donneront peu. */
 export function SunText({ view }: { view: DayView | undefined }) {
   const { language, t } = useI18n();
   if (!view || view.solar === false || view.kind === "yesterday") return null;
   const { quality, today_gap_percent: gap } = view.weather;
   const best = quality === "sunny" || quality === "mixed" ? sunWindow(view) : null;
+  // La production vient d'être nommée : « de moins qu'aujourd'hui » suffit à la suite.
+  const than = best ? "next.sun_than" : "next.sun";
   const texts = [
     best && t("next.full_sun", { start: wholeHour(best[0], language), end: wholeHour(best[1], language) }),
-    gap !== null && t(Math.abs(gap) < 1 ? "next.sun_same" : gap > 0 ? "next.sun_more" : "next.sun_less", { percent: percent(Math.abs(gap)) }),
+    gap !== null && t(Math.abs(gap) < 1 ? `${than}_same` : gap > 0 ? `${than}_more` : `${than}_less`, { percent: percent(Math.abs(gap)) }),
   ].filter(Boolean);
   return texts.length > 0 ? <span className="nx-sun-text">{texts.join(" · ")}</span> : null;
 }
@@ -80,6 +84,42 @@ export function optionsOf(day: string, advice: DayView["full_charge"], programme
   return actions(advice)
     .filter((option) => option.day === day)
     .map((option) => ({ option, programmed: false }));
+}
+
+/** Charge complète à choisir, en tête de la Semaine : son échéance, puis les options côte à côte,
+ * chacune avec son jour, ses heures et son coût. Une seule option, ou aucune : une phrase. */
+export function WeekCharge({ advice }: { advice: FullChargeAdvice }) {
+  const { language, t } = useI18n();
+  const texts = useOptionTexts();
+  const options = advice.options ?? [];
+  if (advice.status !== "variant" || options.length < 2) return <FullChargeNotice advice={advice} />;
+  const due = new Date(`${advice.due}T12:00:00`).toLocaleDateString(language, { weekday: "long", day: "numeric" });
+  return (
+    <section className="nx-week-charge" aria-label={t("plan.full_charge.title")}>
+      <p>
+        <Glyph name="battery" size={18} />
+        {t(advice.late === true ? "plan.full_charge.choice_late" : "plan.full_charge.choice", { due })}
+      </p>
+      <ul>
+        {options.map((option, index) => {
+          const { day, range, cost, line } = texts(option);
+          return (
+            <li key={`${option.kind}-${index}`}>
+              {option.kind === "wait" ? (
+                <span>{capitalized(line)}</span>
+              ) : (
+                <>
+                  <b>{capitalized(day)}</b>
+                  <span>{range}</span>
+                  <span>{cost}</span>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 /** La batterie du jour sans la charge proposée, comme le plan et les courbes la montrent, puis avec
