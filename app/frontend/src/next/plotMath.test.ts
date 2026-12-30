@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { clockHours, weatherAt, type CycleRecord, type DayWeather, type Usual } from "./data";
 import { cycleShape, dayLines, hourReading } from "./model";
-import { countAxis, curve, envelope, nameMarks, placeTip, type LinePoint, niceStep } from "./plotMath";
+import { countAxis, curve, envelope, nameMarks, placeTip, type LinePoint, niceStep, toEdges } from "./plotMath";
 import { dayReport, reportHour } from "./testData";
 
 /** Ordonnées le long d'un contour « M… C… L… C… Z » : bord haut, puis bord bas remis à l'endroit. */
@@ -25,6 +25,28 @@ function edges(path: string): { top: [number, number][]; bottom: [number, number
   const [there, back] = path.replace("Z", "").split("L");
   return { top: walk(there, pair(there)), bottom: walk(back, pair(back)).reverse() };
 }
+
+describe("courbe jusqu'aux bords du jour", () => {
+  const hour = (at: number, y: number | null, until = at + 1): LinePoint => ({ x: (at + until) / 2, y, measured: true, span: [at, until] });
+  const ends = (points: LinePoint[], from = 0) => {
+    const known = toEdges(points, from, 24).filter((point) => point.y !== null);
+    return [known[0]?.x, known[known.length - 1]?.x];
+  };
+  const day = Array.from({ length: 24 }, (_, at) => hour(at, 1));
+
+  it("un jour entier va de 0h à 24h, aux valeurs de ses heures du bord", () => {
+    const found = toEdges(day.map((point, at) => ({ ...point, y: at })), 0, 24);
+    expect(found).toHaveLength(26);
+    expect([found[0], found[25]]).toMatchObject([{ x: 0, y: 0 }, { x: 24, y: 23 }]);
+  });
+
+  it("une prévision faite à 6h commence à 6h, une mesure en cours s'arrête où elle en est", () => {
+    expect(ends(day.slice(6), 6)).toEqual([6, 24]);
+    expect(ends([hour(0, 1), hour(1, 1), hour(2, 1, 2.4), hour(3, null)])).toEqual([0, 2.2]);
+    expect(ends(day.map((point, at) => (at < 3 ? { ...point, y: null } : point)))).toEqual([3.5, 24]);
+    expect(toEdges([hour(0, null)], 0, 24)).toHaveLength(1);
+  });
+});
 
 describe("plage habituelle lissée", () => {
   const sx = (x: number) => x * 100;

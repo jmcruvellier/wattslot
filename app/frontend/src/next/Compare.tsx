@@ -11,7 +11,7 @@ import { COLORS } from "./model";
 import { levelPoints, meanPoints, openMean, openNet, openOf } from "./openHours";
 import type { Which } from "./panel";
 import Plot from "./Plot";
-import type { Line, LinePoint } from "./plotMath";
+import { toEdges, type Line, type LinePoint } from "./plotMath";
 import { useSeries } from "./series";
 import { SeriesKey } from "./SeriesKey";
 import { Tabs } from "./ui";
@@ -64,11 +64,18 @@ export function CompareChart({ report }: { report: DayReport }) {
     if (level) return levelPoints({ ...point, measured: point.y !== null }, open?.soc);
     return meanPoints(point, which === "grid" ? openNet(open) : openMean(open, which === "sun" ? "production" : "consumption"));
   };
+  // Le jour entier, de 0h à 24h : la prévision commençait à 0h30 et finissait à 23h30 (31/12/2026).
+  // La batterie part de son niveau au début de la première heure.
+  const start = first.first_hour;
+  const midnight = report.soc_start_measured === false ? null : report.soc_start_percent;
+  const whole = (points: LinePoint[], from: number, before: number | null): LinePoint[] =>
+    level ? [{ x: from, y: before, measured: points[0].measured }, ...points] : toEdges(points, from, 24);
+  const planned = HOURS.map((hour): LinePoint => ({ x: hour + shift, y: forecastAt(first, which, hour), measured: false, span: [hour, hour + 1] }));
   const lines: Line[] = [
-    { key: "forecast", label: t("next.first_forecast"), color, unit: "", points: HOURS.map((hour) => ({ x: hour + shift, y: forecastAt(first, which, hour), measured: false })) },
-    { key: "measured", label: t("next.measured"), color, unit: "", weight: "strong", points: HOURS.flatMap((hour) => seen(hour)) },
+    { key: "forecast", label: t("next.first_forecast"), color, unit: "", points: whole(planned.slice(start), start, start === 0 ? report.soc_start_percent : (measured.get(start - 1) ?? null)) },
+    { key: "measured", label: t("next.measured"), color, unit: "", weight: "strong", points: whole(HOURS.flatMap((hour) => seen(hour)), 0, midnight) },
   ];
-  const known = lines[0].points.some((point) => point.y !== null);
+  const known = planned.some((point) => point.y !== null);
   const text = (value: number | null | undefined) => (value == null ? "—" : level ? percentText(value) : energyText(value, 2));
   const soFar = (hour: number) => {
     const open = openAt(hour);
