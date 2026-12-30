@@ -1,6 +1,6 @@
 # Vidéo promotionnelle WattSlot : scénario FR/EN
 
-Écrit par Codex, vérifié par Claude dans le code et l'inventaire le 30/12/2026. **À valider par Jean-Marc. Rien n'est filmé ni enregistré.**
+Écrit par Codex, vérifié par Claude dans le code et l'inventaire le 30/12/2026. **Validé par Jean-Marc le 30/12/2026. Rien n'est filmé ni enregistré.**
 
 | | |
 |---|---|
@@ -100,11 +100,11 @@ On arrive en pleine lessive, avec une question concrète et une réponse en moin
 
 ### Plan 08 · 01:11–01:22 · Une prévision vérifiable
 
-- **Image** : Ordinateur, même état à 18h30. Bilan › Jour › Prévu. Isoler l’onglet et le titre de précision. Montrer le principe de la lecture horaire sans tableau comparatif chiffré, sans classement mis en valeur et sans ouvrir une explication d’écart. Si la première prévision n’est pas exploitable, garder le titre de l’onglet puis illustrer la distinction entre traits pleins et pointillés dans Maintenant.
+- **Image** : Ordinateur, même état à 18h30. Bilan › Jour › Prévu. Cadrer la courbe « Première prévision et mesures, heure par heure » du soleil : pointillé prévu, trait plein mesuré, presque confondus, avec le creux du passage nuageux de 10h. Ne pas cadrer « Précision constatée » : elle affiche « Faible », parce que les machines ont été demandées après la première prévision.
 - **Voix FR** : « WattSlot recalcule le plan chaque heure. Il garde aussi la première prévision du jour. Vous pouvez vérifier si elle était juste. »
 - **Voix EN** : “WattSlot updates the plan every hour. It also keeps the day’s first forecast, so you can check how accurate it was.”
-- **Écran FR** : Interface « Prévu », « Précision constatée » si disponible. Incrustation « La première prévision est conservée ».
-- **Écran EN** : “Forecast”, “Observed accuracy” when available. Overlay “The original forecast is saved”.
+- **Écran FR** : Interface « Première prévision et mesures, heure par heure », « Première prévision », « Mesuré ». Incrustation « La première prévision est conservée ».
+- **Écran EN** : the same chart, native labels. Overlay “The original forecast is saved”.
 - **Son, transition** : Brève respiration. Retour au cadrage de la maison illustrée, puis raccord vers le toit de la seconde maison.
 - **Preuves** : F-17, F-46, M-04, M-22. S-07 uniquement pour la disponibilité de l’archive, sans produire d’écart.
 
@@ -232,11 +232,21 @@ Ordre conseillé : B2 à B4, puis A5 et A8, car le montage en dépend.
 6. « 14h45 » s'écrit comme dans l'interface.
 7. Sans panneaux, l'intérêt suppose un prix qui varie : la voix parle d'un contrat à heures creuses.
 
-## 8. À vérifier avant de filmer
+## 8. Constaté sur la démonstration (30/12/2026)
 
-- Le bouton « Autre horaire » et tous les libellés sur la 1.1.1 publiée.
-- La continuité de la maison A entre 14h30, 14h45 et 18h30, et sa première prévision archivée.
-- Le résultat réel du calcul de la maison B.
-- L'écart de coût réellement proposé au plan 05.
+États calculés par le vrai moteur, en français et en anglais, à l'aide de la branche locale `outils/demonstration-video` :
+
+| Prises | Commande (`python -m tools.demo generate …`) | Constaté |
+|---|---|---|
+| A1 à A5 | `--now 14:30` | Lavage jusqu'à 14h45, sèche-linge à 14h45, lave-vaisselle à 15h. Autres départs : 16h à 0,00 €, 17h à +0,09 €, 21h à +0,23 € |
+| A6 | `--now 14:45` | Lave-linge « arrêté à 14h34 », sèche-linge à lancer, bouton « C'est lancé » présent |
+| A7, A8 | `--now 18:30` | Soleil en direct 72 %, batterie 7 %, heures creuses 10 %, heures pleines 11 % |
+| B1 à B4 | `--no-solar --now 19:30` | Trois touchers, calcul en une seconde environ. Lave-vaisselle à 21h, fini à 23h, raison « Heures creuses » |
+
+**Plan 05** : montrer 17h et +0,09 €, car 16h ne coûte rien de plus.
+
+## 9. À vérifier avant de filmer
+
+- Refaire ces états sur la 1.1.1 publiée, avec la version de `highspy` du projet.
 - La durée des voix, lues à haute voix.
 - Le droit d'utiliser les maisons dessinées hors de l'application.
