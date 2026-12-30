@@ -816,6 +816,27 @@ def measured_values(span: "SpanReport") -> dict[str, Any]:
     return found
 
 
+def estimate_texts(span: "SpanReport", lang: str) -> dict[str, str]:
+    """Équipements déclarés sans capteur, chacun dit estimé dans sa valeur même : rangée à part, la
+    mention n'était pas lue (voir ``add_device_notes``)."""
+    texts = catalog(lang)
+    names = {device.key: device.name for device in span.devices}
+    found = {}
+    for one in span.estimates:
+        if one.parent in names:
+            inside = texts["assistant.facts.estimated_inside"]
+            found[" / ".join(one.names)] = inside.format(device=names[one.parent])
+            continue
+        said = [texts["assistant.facts.estimated"].format(value=energy_text(one.energy_kwh, lang))]
+        if len(one.names) > 1:
+            said.append(texts["assistant.facts.estimated_shared"])
+        if one.cost_eur is not None:
+            cost = currency.amount(one.cost_eur, lang)
+            said.append(texts["assistant.facts.estimated_cost"].format(value=cost))
+        found[" / ".join(one.names)] = " ; ".join(said)
+    return found
+
+
 def together(span: "SpanReport", energy: "DeviceEnergy", lang: str) -> str | None:
     """Ce qu'un équipement et celui d'en amont ont consommé ensemble, tout fait : même averti,
     qwen3 additionnait les deux (5 fois sur 5 au banc du 30/12/2026)."""
@@ -894,7 +915,8 @@ def add_device_notes(result: dict[str, Any], span: "SpanReport", lang: str) -> N
     if span.tracked_kwh is not None:
         result["all_tracked_devices"] = energy_text(span.tracked_kwh, lang)
     if span.unmeasured is not None:
-        result["whole_home_not_measured"] = texts["assistant.facts.whole_home"].format(
+        key = "whole_home_estimated" if span.estimates else "whole_home"
+        result["whole_home_not_measured"] = texts[f"assistant.facts.{key}"].format(
             value=energy_text(span.unmeasured.energy_kwh, lang)
         )
 
@@ -922,6 +944,8 @@ async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, An
         "measured": _energy_texts(measured, lang),
     }
     add_device_notes(result, span, lang)
+    if guessed := estimate_texts(span, lang):
+        result["estimated_without_sensor"] = guessed
     if span.balance.cost_eur is not None:
         result["cost"] = cost_text(span.balance.cost_eur, span.balance.subscription_eur, lang)
     if span.balance.hours_missing:

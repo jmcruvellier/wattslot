@@ -39,6 +39,7 @@ from wattslot import (
     home_model,
     quality,
     unattributed,
+    unmetered,
     upstream,
 )
 from wattslot.aggregation import HOUR, QUARTER
@@ -75,6 +76,7 @@ from wattslot.planning.open_meteo import position
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.store import PlanStore
 from wattslot.tariff import Tariff, TariffContext
+from wattslot.unmetered import Estimate
 from wattslot.views.day import LATER_KINDS, DayView, Kind
 from wattslot.views.now import STALE_AFTER
 from wattslot.views.timeline import Bar
@@ -824,14 +826,21 @@ def rest_hours(
 
 
 def unmeasured(
-    flows: Sequence[Flow], devices: Iterable[Mapping[datetime, float]], house: House
+    flows: Sequence[Flow],
+    devices: Iterable[Mapping[datetime, float]],
+    house: House,
+    taken: Mapping[datetime, float] | None = None,
 ) -> Unmeasured | None:
     """Reste des heures mesurées : maison moins équipements. Rien sans équipement mesuré (ce
     serait toute la maison), ni quand les équipements comptent autant que la maison.
 
     L'écart d'une heure peut être négatif (compteurs relevés à quelques minutes d'intervalle) :
-    il est gardé, pour que les heures voisines se compensent."""
+    il est gardé, pour que les heures voisines se compensent. ``taken`` : énergie de chaque heure
+    déjà attribuée, par estimation, à un équipement sans capteur."""
     rests = rest_hours(flows, devices)
+    for moment, kwh in (taken or {}).items():
+        if moment in rests:
+            rests[moment] -= kwh
     if not rests:
         return None
     energy = cost = solar = 0.0
@@ -881,16 +890,10 @@ def _month_rests(state: Any, house: House, first: date, now: datetime) -> dict[d
     return found
 
 
-def split_unattributed(
-    state: Any,
-    house: House,
-    first: date,
-    last: date,
-    rests: Mapping[datetime, float],
-    now: datetime,
-    by: Literal["hour", "month"] = "hour",
-) -> unattributed.Unattributed | None:
-    """Répartition de ``rests``, les heures de la période, d'après les jours qui l'entourent."""
+def rests_around(
+    state: Any, house: House, first: date, last: date, now: datetime
+) -> dict[datetime, float]:
+    """Énergie non attribuée de chaque heure mesurée de ces jours et de ceux qui les entourent."""
     today = now.astimezone(house.zone).date()
     since = first_month(state)
     reach = timedelta(days=unattributed.REACH)
@@ -899,15 +902,38 @@ def split_unattributed(
     while month <= min(last + reach, today):
         around |= _month_rests(state, house, month, now)
         month = month_end(month) + timedelta(days=1)
+    return around
+
+
+def habits_of(
+    state: Any,
+    house: House,
+    first: date,
+    last: date,
+    rests: Mapping[datetime, float],
+    now: datetime,
+) -> unattributed.Habits:
+    """Habitudes autour de ``rests``, les heures de la période."""
     start, end = day_bounds(first, last, house.zone)
-    around = {moment: kwh for moment, kwh in around.items() if not start <= moment < end}
-    days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
-    return unattributed.breakdown(
-        unattributed.Habits({**around, **rests}, house.zone), days, today, by
-    )
+    around = {
+        moment: kwh
+        for moment, kwh in rests_around(state, house, first, last, now).items()
+        if not start <= moment < end
+    }
+    return unattributed.Habits({**around, **rests}, house.zone)
 
 
-def _with_split(
+@dataclass(frozen=True)
+class Rest:
+    """Ce que les appareils suivis n'expliquent pas : estimé pour des équipements déclarés sans
+    capteur, puis non attribué. Leur somme ne change pas."""
+
+    unmeasured: Unmeasured | None
+    estimates: list[Estimate]
+    hours: dict[str, dict[int, float]]  # énergie estimée de chaque heure d'horloge
+
+
+def _rest(
     state: Any,
     house: House,
     first: date,
@@ -915,14 +941,35 @@ def _with_split(
     flows: Sequence[Flow],
     measured: Mapping[str, Mapping[datetime, float]],
     now: datetime,
-    by: Literal["hour", "month"] = "hour",
-) -> Unmeasured | None:
+    by: Literal["hour", "month"] | None = "hour",
+) -> Rest:
+    """``by`` absent : sans la répartition du non attribué, que l'Assistant ne lit pas."""
+    from wattslot import unmetered_history
+
     once = upstream.counted(measured, house.home.upstream).values()
-    found = unmeasured(flows, once, house)
-    if found is not None:
-        rests = rest_hours(flows, once)
-        found.split = split_unattributed(state, house, first, last, rests, now, by)
-    return found
+    rests = rest_hours(flows, once)
+    declared = bool(rests) and unmetered.any_declared(state.database)
+    if not rests or (by is None and not declared):
+        return Rest(unmeasured(flows, once, house), [], {})
+    habits = habits_of(state, house, first, last, rests, now)
+    given: unmetered.Hours = {}
+    lines: list[Estimate] = []
+    if declared:
+        given, reduced = unmetered_history.hours_of(state, house, habits, first, last, rests, now)
+        lines = unmetered_history.estimates(
+            state, house, given, reduced, shares_of(flows, house), measured, first, last, now
+        )
+    taken = unmetered.taken(given)
+    found = unmeasured(flows, once, house, taken)
+    if found is not None and by is not None:
+        days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+        today = now.astimezone(house.zone).date()
+        found.split = unattributed.breakdown(habits, days, today, by, taken)
+    by_key: dict[str, dict[datetime, float]] = defaultdict(dict)
+    for moment, parts in given.items():
+        for key, kwh in parts.items():
+            by_key[f"unmetered:{key}"][moment] = kwh
+    return Rest(found, lines, _by_clock_hour(by_key, house.zone))
 
 
 def device_hours(house: House, start: datetime, end: datetime) -> dict[str, dict[datetime, float]]:
@@ -1348,6 +1395,9 @@ class DayReport(BaseModel):
     # confondre avec celle du cycle entier auquel l'heure appartient.
     device_hours: dict[str, dict[int, float]] = {}
     unmeasured: Unmeasured | None = None
+    # Équipements déclarés sans capteur : estimés, à part des appareils suivis (``unmetered.py``).
+    estimates: list[Estimate] = []
+    estimate_hours: dict[str, dict[int, float]] = {}
     # Coût prévu de chaque ligne de la frise (vues d'aujourd'hui et à venir).
     planned_costs: dict[str, float] = {}
     rows: list[PastRow] = []  # jour passé sans vue gardée
@@ -1655,6 +1705,14 @@ def day_accuracy(
             if key in names
         },
         managed=frozenset(names[key] for key in managed if key in names),
+        estimated={
+            " / ".join(one.names): {
+                hour: kwh / times[hour]
+                for hour, kwh in report.estimate_hours.get(one.key, {}).items()
+                if times.get(hour)
+            }
+            for one in report.estimates
+        },
         planned=planned if isinstance(planned, Mapping) else None,
         grid_charge={hour: mean(hour, lambda one: one.grid_charge_kwh) or 0.0 for hour in measured},
         decisions=decisions or Decisions(),
@@ -1861,6 +1919,7 @@ def day_report(
     counts = _counts(state, house, day, day) if when != "future" else {}
     if view is not None and when != "future":
         counts = {**counts, **_drawn_cycles(view, house, until)}
+    rest = _rest(state, house, day, day, flows, measured, now)
     report = DayReport(
         day=day,
         when=when,
@@ -1884,7 +1943,9 @@ def day_report(
         weather=_weather_of(state, day, now, house.zone),
         devices=(device_energies(house, flows, measured, counts) if when != "future" else []),
         device_hours=_by_clock_hour(measured, house.zone),
-        unmeasured=_with_split(state, house, day, day, flows, measured, now),
+        unmeasured=rest.unmeasured,
+        estimates=rest.estimates,
+        estimate_hours=rest.hours,
         planned_costs=_planned_costs(view, flows, house)
         if view is not None and when != "past"
         else {},
@@ -2014,6 +2075,7 @@ class PeriodReport(BaseModel):
     buckets: list[Bucket]
     devices: list[DeviceEnergy]
     unmeasured: Unmeasured | None = None
+    estimates: list[Estimate] = []
 
 
 def month_end(first: date) -> date:
@@ -2058,6 +2120,8 @@ def period_report(
             previous = found.cost_eur
     measured = device_hours(house, start, end) if flows else {}
     known = [f.start for f in flows if f.consumption is not None]
+    by: Literal["hour", "month"] = "hour" if period == "month" else "month"
+    rest = _rest(state, house, begin, shown, flows, measured, now, by)
     return PeriodReport(
         period=period,
         start=first,
@@ -2074,16 +2138,8 @@ def period_report(
         devices=device_energies(house, flows, measured, _counts(state, house, begin, shown))
         if flows
         else [],
-        unmeasured=_with_split(
-            state,
-            house,
-            begin,
-            shown,
-            flows,
-            measured,
-            now,
-            "hour" if period == "month" else "month",
-        ),
+        unmeasured=rest.unmeasured,
+        estimates=rest.estimates,
     )
 
 
@@ -2145,7 +2201,8 @@ class SpanReport:
     devices: list[DeviceEnergy]
     cycles: dict[str, cycle_history.Tally]  # équipements à cycles, inconnus compris
     means: dict[str, MeanCycle]
-    unmeasured: Unmeasured | None  # ce qu'aucun équipement suivi n'explique
+    unmeasured: Unmeasured | None  # ce qu'aucun équipement n'explique
+    estimates: list[Estimate]  # équipements déclarés sans capteur : jamais des mesures
     tracked_kwh: float | None  # équipements suivis, chaque énergie comptée une fois
     unchanged: dict[str, date]  # compteurs peut-être figés : leur zéro n'est pas une mesure sûre
 
@@ -2180,7 +2237,7 @@ def span_report(state: Any, house: House, first: date, last: date, now: datetime
                     round(sum(c.minutes for c in exact) / len(exact)),
                     _round(sum(c.energy_kwh for c in exact) / len(exact)),
                 )
-        once = upstream.counted(measured, house.home.upstream).values()
+        rest = _rest(state, house, begin, max(last, begin), flows, measured, now, None)
         energies = device_energies(house, flows, measured, _counts(state, house, first, last))
         still = unchanged_devices(state, house, today, energies)
         covered = [
@@ -2196,7 +2253,8 @@ def span_report(state: Any, house: House, first: date, last: date, now: datetime
             measured_days=len(days),
             balance=balance(flows, house),
             devices=energies,
-            unmeasured=unmeasured(flows, once, house),
+            unmeasured=rest.unmeasured,
+            estimates=rest.estimates,
             tracked_kwh=_round(sum(covered)) if covered else None,
             unchanged={key: day for key, day in still.items() if day < last},
             cycles={k: g.tally(first, last, today, house.zone) for k, g in logs.items()},
@@ -2204,7 +2262,16 @@ def span_report(state: Any, house: House, first: date, last: date, now: datetime
         )
 
     setup = house.saved.model_dump_json()
-    key = ("span", first, last, today, done, setup, len(house.home.devices))
+    key = (
+        "span",
+        first,
+        last,
+        today,
+        done,
+        setup,
+        len(house.home.devices),
+        unmetered.version(state.database),
+    )
     found: SpanReport = _cached(state, key, build)
     return found
 
@@ -2266,7 +2333,15 @@ async def period_route(
     def build() -> PeriodReport:
         report: PeriodReport = _cached(
             state,
-            (period, start, today, until, house.saved.model_dump_json(), len(house.home.devices)),
+            (
+                period,
+                start,
+                today,
+                until,
+                house.saved.model_dump_json(),
+                len(house.home.devices),
+                unmetered.version(state.database),
+            ),
             lambda: period_report(state, house, period, start, now),
         )
         return report
