@@ -240,6 +240,13 @@ def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: Tes
     assert once["balance"] == apart["balance"]
     month = api.get(f"/api/history/period/month?start={day.replace(day=1)}")
     assert month.status_code == 200
+    # La répartition redonne la consommation non attribuée, sans changer ni total ni coût.
+    for report in (once, month.json()):
+        split = report["unmeasured"]["split"]
+        assert sum(part["energy_kwh"] for part in split["parts"]) == pytest.approx(
+            report["unmeasured"]["energy_kwh"], abs=0.01
+        )
+        assert next(p for p in split["parts"] if p["kind"] == "base")["mean_w"] == 958
     assert {d["key"]: d["parent"] for d in month.json()["devices"]}["dryer"] == "heater"
     listed = {d["key"]: d for d in api.get("/api/history/devices").json()}
     assert (listed["dryer"]["parent"], listed["heater"]["parent"]) == ("heater", None)
@@ -260,9 +267,9 @@ def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: Tes
     assert both in _facts(state, asked)
     assert both not in _facts(state, "Combien a consommé le sèche-linge hier ?")
     rest = f"{once['unmeasured']['energy_kwh']:.2f}\u00a0kWh".replace(".", ",")
-    assert tool["whole_home_not_measured"].startswith(f"{rest} pour toute la maison")
+    assert tool["whole_home_not_measured"].startswith(f"{rest} de consommation non attribuée")
     asked = _facts(state, "Quelle consommation n'est mesurée par aucun appareil hier ?")
-    assert f"dont {rest} qu'aucun appareil suivi ne mesure" in asked
+    assert f"dont {rest} de consommation non attribuée, qu'aucun appareil suivi ne mesure" in asked
     # Le total seul, demandé simplement, reste une phrase simple.
     assert "aucun appareil suivi" not in _facts(state, "Combien la maison a consommé hier ?")
     assert said in _facts(state, "Combien a consommé le sèche-linge hier ?")
