@@ -330,6 +330,7 @@
   "assistant.facts.partial": "unvollständige Messung, mindestens {value}",
   "assistant.facts.exceeded": "weniger als die dahinter angeschlossenen Geräte: Messungen prüfen",
   "assistant.facts.undetailed": "davon {value}, die kein dahinter angeschlossenes Gerät aufschlüsselt",
+  "assistant.facts.unmeasured": "davon {value}, die kein erfasstes Gerät misst",
   "assistant.facts.cost": "Gesamtkosten des dafür gekauften Stroms im ganzen Zeitraum: {value}",
   "assistant.facts.cost_partial": "Kosten nur für {energy} bekannt: {value}",
   "assistant.facts.cost_unknown": "Kosten unbekannt",

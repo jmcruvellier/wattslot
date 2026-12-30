@@ -330,6 +330,7 @@
   "assistant.facts.partial": "onvolledige meting, minstens {value}",
   "assistant.facts.exceeded": "minder dan de apparaten erachter: metingen te controleren",
   "assistant.facts.undetailed": "waarvan {value} door geen enkel apparaat erachter wordt uitgesplitst",
+  "assistant.facts.unmeasured": "waarvan {value} door geen enkel gevolgd apparaat wordt gemeten",
   "assistant.facts.cost": "totale kosten van de daarvoor gekochte stroom over de hele periode: {value}",
   "assistant.facts.cost_partial": "kosten alleen bekend voor {energy}: {value}",
   "assistant.facts.cost_unknown": "kosten onbekend",

@@ -514,6 +514,11 @@ async def facts(
         found = balance_facts(
             span.balance, lang, energies if simple else None, cost="cost" in wanted.topics
         )
+        # Sans lui, « quelle consommation n'est mesurée par aucun appareil ? » ne recevait que le
+        # total de la maison (30/12/2026).
+        if found and not simple and "energy" in wanted.topics and span.unmeasured is not None:
+            value = energy_text(span.unmeasured.energy_kwh, lang)
+            found = [*found, texts["assistant.facts.unmeasured"].format(value=value)]
         parts.insert(0, (texts["assistant.facts.house"], found or [texts["assistant.facts.none"]]))
     if not parts:
         return None

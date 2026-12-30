@@ -330,6 +330,7 @@
   "assistant.facts.partial": "misura incompleta, almeno {value}",
   "assistant.facts.exceeded": "meno degli apparecchi collegati a valle: misure da verificare",
   "assistant.facts.undetailed": "di cui {value} non dettagliati da nessun apparecchio collegato a valle",
+  "assistant.facts.unmeasured": "di cui {value} non misurati da nessun apparecchio seguito",
   "assistant.facts.cost": "costo totale dell'elettricità acquistata per esso in tutto il periodo: {value}",
   "assistant.facts.cost_partial": "costo noto solo per {energy}: {value}",
   "assistant.facts.cost_unknown": "costo sconosciuto",

@@ -330,6 +330,7 @@
   "assistant.facts.partial": "incomplete measurement, at least {value}",
   "assistant.facts.exceeded": "less than the devices plugged in behind it: measurements to be checked",
   "assistant.facts.undetailed": "of which {value} not broken down by the devices plugged in behind it",
+  "assistant.facts.unmeasured": "of which {value} not measured by any tracked device",
   "assistant.facts.cost": "total cost of the electricity bought for it over the whole period: {value}",
   "assistant.facts.cost_partial": "cost known for {energy} only: {value}",
   "assistant.facts.cost_unknown": "cost unknown",

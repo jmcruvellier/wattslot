@@ -253,6 +253,10 @@ def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: Tes
     assert tool["all_tracked_devices"] == total == tool["measured"]["devices"]["Ballon cellier"]
     rest = f"{once['unmeasured']['energy_kwh']:.2f}\u00a0kWh".replace(".", ",")
     assert tool["not_measured_by_any_device"] == rest
+    asked = _facts(state, "Quelle consommation n'est mesurée par aucun appareil hier ?")
+    assert f"dont {rest} qu'aucun appareil suivi ne mesure" in asked
+    # Le total seul, demandé simplement, reste une phrase simple.
+    assert "aucun appareil suivi" not in _facts(state, "Combien la maison a consommé hier ?")
     assert said in _facts(state, "Combien a consommé le sèche-linge hier ?")
     assert said not in _facts(state, "Combien a consommé le ballon cellier hier ?")
 
