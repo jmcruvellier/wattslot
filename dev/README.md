@@ -103,6 +103,17 @@ python -m tools.demo serve --data /tmp/wattslot-demo/tri --port 8100
 
 Elles ne servent pas aux captures de la documentation.
 
+### Maison sans panneaux, et autres heures du jour
+
+`generate --no-solar` simule la même famille sans panneaux ni batterie (`demo_home.GridOnlyHouse`) : tout vient du réseau, avec des heures creuses de 21 h à 5 h. Aucune demande n'est en attente : le lave-vaisselle peut être demandé devant la caméra. `generate --now HH:MM` fige une autre heure du 10 juin (à partir de 01:00) ; un dossier par heure. `serve` reprend l'heure du dossier.
+
+```bash
+python -m tools.demo generate --language fr --now 18:30 --data /tmp/wattslot-demo/soir
+python -m tools.demo generate --language fr --no-solar --now 19:30 --data /tmp/wattslot-demo/reseau
+```
+
+Ces états servent aux vidéos. Les garder avec la version de `highspy` de `app/backend/pyproject.toml` : plusieurs départs se valent un jour de grand soleil, et une autre version du moteur peut en choisir un autre. Le navigateur doit être figé à la même heure que le dossier, comme le fait `tools.screenshots`.
+
 ## Banc d'essai de l'assistant
 
 `dev/tools/assistant_bench.py` pose les 19 questions de la suite de test de l'assistant à des modèles locaux d'Ollama, plusieurs fois chacune, avec les outils du serveur MCP d'une installation de WattSlot (sans Open WebUI). Il ne dépend que de la bibliothèque standard de Python.

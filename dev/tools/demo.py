@@ -21,6 +21,11 @@ un compteur par phase, puissance souscrite de 9 kVA ; ``--separate-meter`` : la 
 compteur compte chaque phase à part. Elles servent à essayer le calcul par phase, pas aux
 captures.
 
+``--no-solar`` génère la maison sans panneaux ni batterie (``demo_home.GridOnlyHouse``) : tout
+vient du réseau, avec des heures creuses de 21 h à 5 h ; aucune demande en attente, pour en faire
+une devant la caméra. ``--now 18:30`` arrête la simulation, et l'heure figée, à une autre heure
+du jour J : un même jour se filme à plusieurs heures, avec un dossier par heure.
+
 Depuis ``dev/``, avec l'environnement du serveur (``pip install -e app/backend``) ::
 
     python -m tools.demo generate --language en --data <dossier>
@@ -35,7 +40,7 @@ import shutil
 import sys
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -191,13 +196,38 @@ THREE_PHASE_DEVICE_OF: dict[str, str] = {
 }
 
 
-def device_of(three_phase: bool) -> dict[str, str]:
+# Maison sans panneaux ni batterie : le soutirage du réseau et les appareils.
+GRID_ONLY_DEVICE_OF: dict[str, str] = {
+    entity_id: device
+    for entity_id, device in DEVICE_OF.items()
+    if device not in ("solar", "battery") and entity_id != GRID_EXPORT
+}
+
+
+def device_of(three_phase: bool, solar: bool = True) -> dict[str, str]:
+    if not solar:
+        return GRID_ONLY_DEVICE_OF
     return DEVICE_OF | THREE_PHASE_DEVICE_OF if three_phase else DEVICE_OF
+
+
+def _appliance_states(values: dict[str, float], language: str) -> list[dict[str, Any]]:
+    names, labels = NAMES[language], SENSOR_LABELS[language]
+    return [
+        _sensor(entity_id, values[entity_id], f"{names[appliance]} {labels[kind]}", kind)
+        for appliance in APPLIANCES
+        for entity_id, kind in (
+            (power_entity(appliance), "power"),
+            (energy_entity(appliance), "energy"),
+        )
+    ]
 
 
 def ha_states(values: dict[str, float], language: str) -> list[dict[str, Any]]:
     """États de HA des capteurs de la maison, avec leurs attributs."""
     names, labels = NAMES[language], SENSOR_LABELS[language]
+    if SOLAR_ENERGY not in values:
+        grid = _sensor(GRID_IMPORT, values[GRID_IMPORT], labels["import"], "energy")
+        return [grid, *_appliance_states(values, language)]
     found = [
         _sensor(SOLAR_POWER, values[SOLAR_POWER], f"{names['solar']} {labels['power']}", "power"),
         _sensor(
@@ -227,14 +257,7 @@ def ha_states(values: dict[str, float], language: str) -> list[dict[str, Any]]:
             BATTERY_CAPACITY, CAPACITY_KWH, f"{names['battery']} {labels['capacity']}", "storage"
         ),
     ]
-    for appliance in APPLIANCES:
-        for entity_id, kind in (
-            (power_entity(appliance), "power"),
-            (energy_entity(appliance), "energy"),
-        ):
-            found.append(
-                _sensor(entity_id, values[entity_id], f"{names[appliance]} {labels[kind]}", kind)
-            )
+    found += _appliance_states(values, language)
     if house_data.SOLAR_2_ENERGY not in values:
         return found
     # Maison en triphasé : seconde installation, seconde batterie, compteurs par phase.
@@ -281,10 +304,10 @@ def ha_states(values: dict[str, float], language: str) -> list[dict[str, Any]]:
 
 
 def registries(
-    language: str, three_phase: bool = False
+    language: str, three_phase: bool = False, solar: bool = True
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """(registre des entités, registre des appareils) de HA."""
-    known = device_of(three_phase)
+    known = device_of(three_phase, solar)
     devices = sorted(set(known.values()))
     return (
         [
@@ -317,9 +340,13 @@ ENERGY_PREFERENCES: dict[str, Any] = {
 }
 
 
-def energy_preferences(three_phase: bool) -> dict[str, Any]:
+def energy_preferences(three_phase: bool, solar: bool = True) -> dict[str, Any]:
     """Tableau Énergie de HA ; en triphasé, avec la seconde installation et la seconde batterie
     (les compteurs par phase n'y sont pas : ils s'ajoutent dans la fiche du réseau)."""
+    if not solar:
+        return ENERGY_PREFERENCES | {
+            "energy_sources": [{"type": "grid", "stat_energy_from": GRID_IMPORT}]
+        }
     if not three_phase:
         return ENERGY_PREFERENCES
     h = house_data
@@ -358,12 +385,13 @@ class FakeHomeAssistant:
         self.language = language
         self.values = dict(values)
         self.three_phase = house_data.SOLAR_2_ENERGY in values
-        self.forecast = solar_forecast()
+        self.solar = SOLAR_ENERGY in values
+        self.forecast = solar_forecast() if self.solar else {}
         self.notifications: list[dict[str, Any]] = []
 
     def answer(self, message: dict[str, Any]) -> Any:
         kind = message["type"]
-        entities, devices = registries(self.language, self.three_phase)
+        entities, devices = registries(self.language, self.three_phase, self.solar)
         if kind == "get_config":
             return {
                 "version": HA_VERSION,
@@ -382,7 +410,7 @@ class FakeHomeAssistant:
         if kind == "config/device_registry/list":
             return devices
         if kind == "energy/get_prefs":
-            return energy_preferences(self.three_phase)
+            return energy_preferences(self.three_phase, self.solar)
         if kind == "energy/solar_forecast":
             return self.forecast
         if kind == "get_services":
@@ -516,10 +544,15 @@ async def generate(
     quiet: bool = False,
     three_phase: bool = False,
     separate_meter: bool = False,
+    solar: bool = True,
+    now: datetime = NOW,
 ) -> dict[str, Any]:
     """Dossier de données de la démonstration ; renvoie un résumé (plans, relevés).
     ``three_phase`` : la maison raccordée en triphasé (essais du calcul par phase) ;
-    ``separate_meter`` : en triphasé, le compteur compte chaque phase à part."""
+    ``separate_meter`` : en triphasé, le compteur compte chaque phase à part ;
+    ``solar=False`` : la maison sans panneaux ni batterie ; ``now`` : l'heure figée du jour J."""
+    if not solar and (three_phase or separate_meter):
+        raise ValueError("la maison sans panneaux est raccordée en monophasé")
     three_phase = three_phase or separate_meter
     import_application()
     freeze_time()
@@ -550,7 +583,12 @@ async def generate(
     )
     window = WINDOW
     Clock.moment = first
-    house = house_data.ThreePhaseHouse(separate_meter=separate_meter) if three_phase else House()
+    house = House()
+    if three_phase:
+        house = house_data.ThreePhaseHouse(separate_meter=separate_meter)
+    elif not solar:
+        house = house_data.GridOnlyHouse()
+    past_starts = house_data.past_starts if solar else house_data.past_starts_off_peak
     ha = FakeHomeAssistant(language, house.step(first - timedelta(minutes=1)))
 
     database = open_database(data_dir)
@@ -575,33 +613,41 @@ async def generate(
             home_model.save(graph, home)
             saved = apply(load_template("off_peak"), home, configuration.Configuration(), None)
             batteries = sum(d.kind is DeviceKind.BATTERY for d in home.devices)
-            saved.battery = BatterySettings(  # puissances de toutes les batteries ensemble
-                charge_max_w=house_data.BATTERY_MAX_W * batteries,
-                discharge_max_w=house_data.BATTERY_MAX_W * batteries,
-                floor_percent=house_data.FLOOR_PERCENT,
-            )
+            if batteries:
+                saved.battery = BatterySettings(  # puissances de toutes les batteries ensemble
+                    charge_max_w=house_data.BATTERY_MAX_W * batteries,
+                    discharge_max_w=house_data.BATTERY_MAX_W * batteries,
+                    floor_percent=house_data.FLOOR_PERCENT,
+                )
             # Lave-vaisselle pas avant 15 h (contrainte horaire) : la prochaine action à 14 h 30.
             for device in home.devices:
                 found = saved.of(device.key)
-                if found is not None and device.name == NAMES[language][DISHWASHER]:
+                if solar and found is not None and device.name == NAMES[language][DISHWASHER]:
                     found.constraints = [
                         TimeConstraint(kind=ConstraintKind.NOT_BEFORE, start_hour=15)
                     ]
             # Panneaux décrits : un toit de 4,5 kWc plein sud (sans position dans HA, la
             # prévision reste celle du tableau Énergie) ; en triphasé, deux moitiés.
-            solar = [d for d in home.devices if d.kind is DeviceKind.SOLAR]
-            solar_keys = {d.key for d in solar}
+            roofs = [d for d in home.devices if d.kind is DeviceKind.SOLAR]
+            solar_keys = {d.key for d in roofs}
             saved.devices = [d for d in saved.devices if d.key not in solar_keys] + [
                 DeviceSettings(
                     key=device.key,
                     behavior=Behavior.PRODUCTION,
                     automation=Automation.INFORM,
                     panels=SolarPanels(
-                        arrays=[PanelArray(kwp=4.5 / len(solar))], inverter_kw=3.6 / len(solar)
+                        arrays=[PanelArray(kwp=4.5 / len(roofs))], inverter_kw=3.6 / len(roofs)
                     ),
                 )
-                for device in solar
+                for device in roofs
             ]
+            if not solar and saved.tariff is not None:
+                night, evening = saved.tariff.bands
+                bands = [
+                    night.model_copy(update={"end_hour": house_data.OFF_PEAK_MORNING_H}),
+                    evening.model_copy(update={"start_hour": house_data.OFF_PEAK_EVENING_H}),
+                ]
+                saved.tariff = saved.tariff.model_copy(update={"bands": bands})
             if three_phase and saved.tariff is not None:  # 3 kVA par phase
                 saved.tariff = saved.tariff.model_copy(
                     update={"contract_kva": house_data.CONTRACT_KVA}
@@ -627,12 +673,12 @@ async def generate(
             # Avant le premier calcul : un plan calculé « pendant la reprise » est enregistré
             # comme provisoire (bandeau, fiabilité dégradée), ce que la maison de
             # démonstration, censée tourner depuis 31 jours, n'est pas.
-            history_imported(database, followed, NOW)
+            history_imported(database, followed, now)
             names = {NAMES[language][a]: a for a in APPLIANCES}
             keys = {
                 a: d.key for d in model.devices for a in APPLIANCES if d.name == NAMES[language][a]
             }
-            pending_requests = list(REQUESTS)
+            pending_requests = list(REQUESTS) if solar else []
             last: dict[str, float] = {}
             buffer: list[Reading] = []
 
@@ -640,12 +686,12 @@ async def generate(
                 summary["readings"] += raw.write(buffer)
                 buffer.clear()
 
-            for moment in minutes(first, NOW + timedelta(minutes=1)):
+            for moment in minutes(first, now + timedelta(minutes=1)):
                 Clock.moment = moment
                 local = moment.astimezone(ZONE)
                 day = local.date()
                 if local.hour == 0 and local.minute == 0 and moment < window:
-                    for appliance, start in house_data.past_starts(day).items():
+                    for appliance, start in past_starts(day).items():
                         house.start(appliance, start)
                 values = house.step(moment)
                 ha.values = values
@@ -686,7 +732,8 @@ async def generate(
                     plan = PlanStore(database).load("today")
                     if plan is not None:
                         for appliance, start in planned_starts(plan.content, names).items():
-                            soon = moment <= start < moment + timedelta(minutes=60)
+                            # Un départ prévu à l'heure figée reste à faire.
+                            soon = moment <= start < min(moment + timedelta(minutes=60), now)
                             if soon and not house.started(appliance, start.date()):
                                 house.start(appliance, start)
                                 summary["starts"].append((appliance, start.isoformat()))
@@ -701,12 +748,12 @@ async def generate(
                         )
                         print(f"{local:%d/%m %H:%M} ({report.seconds_today:.1f} s) {planned}")
 
-            Clock.moment = NOW
+            Clock.moment = now
             flush()
-            await aggregator.step(NOW)
-            runner.refresh_actual(model, raw, database, NOW, settings, manual=False)
-            finish(database, followed, ha.values, NOW)
-            weather_recorded(database, NOW)
+            await aggregator.step(now)
+            runner.refresh_actual(model, raw, database, now, settings, manual=False)
+            finish(database, followed, ha.values, now)
+            weather_recorded(database, now)
             summary["values"] = ha.values
         finally:
             task.cancel()
@@ -715,7 +762,7 @@ async def generate(
     graph.flush()
     database.close()
     (data_dir / "demo.json").write_text(
-        json.dumps({"language": language, "now": NOW.isoformat(), "values": ha.values}, indent=1),
+        json.dumps({"language": language, "now": now.isoformat(), "values": ha.values}, indent=1),
         encoding="utf-8",
     )
     return summary
@@ -797,11 +844,11 @@ async def serve(data_dir: Path, port: int, ha_port: int) -> None:
     import uvicorn
 
     import_application()
-    Clock.moment = NOW
     from wattslot.main import create_app
     from wattslot.runtime import HomeAssistantTarget, RunMode, Settings
 
     saved = json.loads((data_dir / "demo.json").read_text(encoding="utf-8"))
+    Clock.moment = datetime.fromisoformat(saved["now"]).astimezone(ZONE)
     ha = FakeHomeAssistant(saved["language"], saved["values"])
     async with ha.running(ha_port) as bound:
         settings = Settings(
@@ -819,6 +866,17 @@ async def serve(data_dir: Path, port: int, ha_port: int) -> None:
         await server.serve()
 
 
+def moment_of_day(text: str) -> datetime:
+    """« 18:30 » : cette heure, le jour J. Après le premier calcul du jour (0 h 59)."""
+    try:
+        hour = time.fromisoformat(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"heure attendue (HH:MM) : {text}") from error
+    if hour < time(1):
+        raise argparse.ArgumentTypeError("heure à partir de 01:00")
+    return datetime.combine(DAY, hour.replace(second=0, microsecond=0, tzinfo=None), ZONE)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -831,11 +889,17 @@ def main() -> int:
         action="store_true",
         help="en triphasé, le compteur compte chaque phase à part",
     )
+    gen.add_argument("--no-solar", action="store_true", help="maison sans panneaux ni batterie")
+    gen.add_argument(
+        "--now", type=moment_of_day, default=NOW, help="heure figée du jour J (14:30 par défaut)"
+    )
     run = sub.add_parser("serve", help="application sur le dossier, heure figée")
     run.add_argument("--data", type=Path, required=True)
     run.add_argument("--port", type=int, default=8100)
     run.add_argument("--ha-port", type=int, default=0, help="port du faux HA (0 : libre)")
     args = parser.parse_args()
+    if args.command == "generate" and args.no_solar and (args.three_phase or args.separate_meter):
+        parser.error("--no-solar ne va pas avec --three-phase ni --separate-meter")
     logging.basicConfig(level=logging.WARNING)
     if args.command == "generate":
         summary = asyncio.run(
@@ -844,6 +908,8 @@ def main() -> int:
                 args.language,
                 three_phase=args.three_phase,
                 separate_meter=args.separate_meter,
+                solar=not args.no_solar,
+                now=args.now,
             )
         )
         print(f"{summary['runs']} calculs, {summary['readings']} relevés, {summary['starts']}")

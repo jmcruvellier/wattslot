@@ -1,6 +1,7 @@
 """Démonstration des captures (lot 7.2) : maison synthétique déterministe, physique cohérente,
 capteurs que la détection et le journal des cycles de l'application savent lire."""
 
+import argparse
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,8 +15,10 @@ from tools.demo import (
     Clock,
     FrozenDatetime,
     _Targets,
+    energy_preferences,
     ha_states,
     history_imported,
+    moment_of_day,
     planned_starts,
     registries,
     solar_forecast,
@@ -189,7 +192,7 @@ def test_the_three_phase_home_balances_phase_by_phase() -> None:
 
 
 def test_the_three_phase_home_is_read_by_the_detection() -> None:
-    from tools.demo import energy_preferences, home_from_proposal
+    from tools.demo import home_from_proposal
     from wattslot.home_model import Phase, Supply
 
     first, _ = three_phase_day()
@@ -240,6 +243,68 @@ def test_a_meter_that_counts_each_phase_apart_does_not_net_them() -> None:
     # La même journée coûte plus de soutirage qu'avec un compteur qui additionne.
     summed = summed_last[h.GRID_IMPORT] - summed_first[h.GRID_IMPORT]
     assert delta(h.GRID_IMPORT) > summed + 1
+
+
+# --- Maison sans panneaux ni batterie, autre heure ----------------------------------------------
+
+
+def test_the_home_without_panels_only_draws_from_the_grid() -> None:
+    house = h.GridOnlyHouse()
+    house.start(h.DISHWASHER, datetime.combine(h.DAY, time(21), h.ZONE))
+    midnight = datetime.combine(h.DAY, time(), h.ZONE)
+    values = [house.step(midnight + timedelta(minutes=m)) for m in range(1441)]
+    first, last = values[0], values[-1]
+
+    assert set(first) == {
+        h.GRID_IMPORT,
+        *(h.power_entity(a) for a in h.APPLIANCES),
+        *(h.energy_entity(a) for a in h.APPLIANCES),
+    }
+    bought = last[h.GRID_IMPORT] - first[h.GRID_IMPORT]
+    appliances = sum(last[h.energy_entity(a)] - first[h.energy_entity(a)] for a in h.APPLIANCES)
+    assert appliances == pytest.approx(h.program_kwh(h.DISHWASHER), abs=0.1)  # et la veille
+    assert 8 < bought - appliances < 16  # kWh de base par jour
+
+
+def test_the_home_without_panels_is_read_by_the_detection() -> None:
+    values = h.GridOnlyHouse().step(h.NOW)
+    entities, devices = registries("en", solar=False)
+    snapshot = HomeSnapshot(
+        config={"time_zone": "Europe/Paris"},
+        energy_preferences=energy_preferences(False, solar=False),
+        states={s["entity_id"]: s for s in ha_states(values, "en")},
+        entities={e["entity_id"]: e for e in entities},
+        devices={d["id"]: d for d in devices},
+    )
+
+    proposal = propose(snapshot)
+
+    kinds = {d.kind for d in proposal.devices}
+    assert DeviceKind.GRID in kinds
+    assert not kinds & {DeviceKind.SOLAR, DeviceKind.BATTERY}
+    assert len(proposal.devices) == 1 + len(h.APPLIANCES)
+    assert [i for d in proposal.devices for i in d.issues] == []
+
+
+def test_the_home_without_panels_runs_in_off_peak_hours() -> None:
+    days = [h.DAY - timedelta(days=n) for n in range(1, h.HISTORY_DAYS)]
+    starts = [h.past_starts_off_peak(day) for day in days]
+
+    assert all(
+        m.hour >= h.OFF_PEAK_EVENING_H or m.hour < h.OFF_PEAK_MORNING_H
+        for found in starts
+        for m in found.values()
+    )
+    # Assez de cycles sur 30 jours pour que le lave-vaisselle soit planifiable.
+    assert sum(h.DISHWASHER in found for found in starts) >= 3
+
+
+def test_the_frozen_moment_is_an_hour_of_the_day() -> None:
+    assert moment_of_day("14:30") == h.NOW
+    assert moment_of_day("18:30") == h.NOW + timedelta(hours=4)
+    for wrong in ("00:30", "25:00", "soir"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            moment_of_day(wrong)
 
 
 def test_the_history_is_imported_before_the_first_plan(tmp_path: Path) -> None:

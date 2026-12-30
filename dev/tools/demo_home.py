@@ -325,6 +325,55 @@ class House:
         return values
 
 
+# --- Maison sans panneaux ni batterie ---------------------------------------------------------
+#
+# La même famille et les mêmes appareils, alimentés par le réseau seul, avec huit heures creuses
+# de 21 h à 5 h : un cycle de lave-vaisselle lancé en début de plage finit avant minuit.
+
+OFF_PEAK_EVENING_H = 21
+OFF_PEAK_MORNING_H = 5
+
+
+def past_starts_off_peak(day: date) -> dict[str, datetime]:
+    """Démarrages un jour d'historique de la maison sans panneaux : en heures creuses, le soir."""
+    rng = _rng("off-peak", day)
+    found: dict[str, datetime] = {}
+
+    def at(minutes: int) -> datetime:
+        start = datetime.combine(day, time(OFF_PEAK_EVENING_H), ZONE)
+        return start + timedelta(minutes=minutes)
+
+    if (DAY - day).days % 2 == 0:
+        found[WATER_HEATER] = at(5 * rng.randint(1, 4))
+    if rng.random() < 0.4:
+        found[WASHING_MACHINE] = at(5 * rng.randint(0, 3))
+        if rng.random() < 0.5:
+            found[DRYER] = found[WASHING_MACHINE] + timedelta(
+                minutes=program_minutes(WASHING_MACHINE) + 10
+            )
+    if rng.random() < 0.75:
+        found[DISHWASHER] = at(5 * rng.randint(0, 6))
+    return found
+
+
+@dataclass
+class GridOnlyHouse(House):
+    """La maison sans panneaux ni batterie : tout vient du réseau, rien n'y est envoyé."""
+
+    def step(self, moment: datetime) -> dict[str, float]:
+        local = moment.astimezone(ZONE)
+        loads = {a: self.appliance_w(a, moment) for a in APPLIANCES}
+        load = base_w(local.date(), local.hour * 60 + local.minute) + sum(loads.values())
+        c = self.counters
+        values = {GRID_IMPORT: round(c.grid_import, 3)}
+        for appliance, watts in loads.items():
+            values[power_entity(appliance)] = round(watts, 1)
+            values[energy_entity(appliance)] = round(c.appliances[appliance], 3)
+            c.appliances[appliance] += watts / 60_000
+        c.grid_import += load / 60_000
+        return values
+
+
 # --- Maison en triphasé (essais du calcul par phase) -----------------------------------------
 #
 # La même maison, raccordée en triphasé : le toit en deux installations, sur les phases 2 et 3,
