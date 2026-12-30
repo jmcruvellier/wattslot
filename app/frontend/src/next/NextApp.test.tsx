@@ -622,19 +622,13 @@ describe("nouveau design", () => {
     expect(await show({ costs: { ...costs, battery_eur: 0 } })).toMatch(/de plus \(3 %\) prévus sur la journée\. Comment/);
   });
 
-  it("prévu : le texte du plan à côté des chiffres, sauf s'il ne tient qu'une phrase", async () => {
-    const show = async (recommendation: string) => {
-      serve([WASHER, SOLAR, BATTERY], { "api/views/today": { ...TODAY, recommendation, battery_curves: [] } });
-      const view = await open("#/planning");
-      await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
-      await waitFor(() => expect(document.querySelector(".nx-plan-text")).not.toBeNull());
-      const beside = document.querySelector(".nx-forecast-cols")!.hasAttribute("data-beside");
-      expect(document.querySelector(".nx-plan-text")).toHaveTextContent(recommendation.trim());
-      view.unmount();
-      return beside;
-    };
-    expect(await show("Objectif : le coût le plus bas.")).toBe(false);
-    expect(await show("Lave-linge à 13h, sur le surplus solaire. ".repeat(10))).toBe(true);
+  it("prévu : des chiffres seulement, le texte du plan est sous « Pourquoi ce plan ? »", async () => {
+    serve([WASHER, SOLAR, BATTERY], { "api/views/today": { ...TODAY, recommendation: "Lave-linge à 13h, sur le surplus solaire. ".repeat(10), battery_curves: [] } });
+    await open("#/planning");
+    await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
+    expect(await screen.findByRole("heading", { name: "La journée en chiffres" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("Lave-linge à 13h, sur le surplus solaire.");
+    expect(document.querySelector(".nx-forecast-cols")).not.toHaveAttribute("data-beside");
   });
 
   it("appareils : l'énergie des cycles et celle hors cycle expliquent la différence avec la frise", async () => {
