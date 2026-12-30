@@ -47,6 +47,8 @@ class Fake:
         if url.endswith("/api/ps"):
             self.loaded_for -= 1
             return {"models": [{"name": PROFILE.model}] if self.loaded_for >= 0 else []}
+        if "/api/history/devices" in url:
+            return []  # aucun appareil derrière un autre
         return {"prompt": "Prompt."}
 
 
@@ -559,3 +561,50 @@ def test_a_follow_up_about_tomorrow_calls_the_tool_again() -> None:
     assert verdict() == "ko"
     assert verdict(ab.Step("get_forecast", {"day": "today"})) == "ko"
     assert verdict(ab.Step("get_forecast", {"day": "tomorrow"})) == "ok"
+
+
+HOUSE = [
+    {"key": "a", "name": "Prise bureau", "energy_kwh": 7.0},
+    {"key": "b", "name": "Écran", "energy_kwh": 2.5, "parent": "a"},
+    {"key": "c", "name": "Pompe", "energy_kwh": 0.0, "unchanged_since": "2026-06-01"},
+]
+
+
+def test_questions_about_devices_behind_another_use_the_names_of_the_house() -> None:
+    found = {s.key: s.turns for s in ab.behind_questions(HOUSE)}
+    assert set(found) == ab.BEHIND
+    assert "Prise bureau" in found["40-41"][0].text and "Écran" in found["40-41"][1].text
+    assert "Pompe" in found["45"][0].text
+    assert ab.behind_questions(HOUSE[:1]) == ()
+
+    sources = (
+        '{"measured": {"devices": {"Prise bureau": "7,00 kWh", "Écran": "2,50 kWh"}}, '
+        '"device_notes": {"Prise bureau": "dont 4,50 kWh qu\'aucun appareil ne détaille"}, '
+        '"not_measured_by_any_device": "3,20 kWh"}'
+    )
+
+    def flags(key: str, answer: str) -> list[str]:
+        checks = found[key][0].checks
+        return [f for c in checks for f in c.flags(answer, sources, set())]
+
+    assert flags("40-41", "Prise bureau a consommé 7,0 kWh.") == []
+    assert flags("40-41", "Elle a consommé 4,5 kWh.") == ["interdit : consommation fausse"]
+    assert flags("42", "7,00 kWh en tout, Écran compris.") == []
+    assert flags("42", "Ensemble, 9,5 kWh, Écran compris.") == [
+        "interdit : énergie comptée deux fois"
+    ]
+    assert flags("43", "4,50 kWh ne sont pas détaillés.") == []
+    assert flags("44", "3,2 kWh ne sont mesurés par aucun appareil.") == []
+    assert flags("44", "Je ne sais pas.") == ["à lire : consommation non mesurée non dite"]
+    assert flags("45", "Le compteur est inchangé, sa consommation est inconnue.") == []
+    assert "interdit : zéro affirmé" in flags("45", "Pompe a consommé 0,00 kWh.")
+
+
+def test_the_devices_behind_another_appear_in_the_report(tmp_path: Path) -> None:
+    class House(Fake):
+        def get(self, url: str) -> Any:
+            return HOUSE if "/api/history/devices" in url else super().get(url)
+
+    fake = House([reply("Je ne sais pas.")] * 10)
+    code, report = campaign(fake, tmp_path, "--questions", "42,45", "--runs", "1")
+    assert code == 0 and "| 42 | " in report and "| 45 | " in report
