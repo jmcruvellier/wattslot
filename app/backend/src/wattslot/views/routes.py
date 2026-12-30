@@ -28,7 +28,12 @@ from wattslot.objective_settings import Preset
 from wattslot.planning import cancelled, choices, declared, ended, live, weather
 from wattslot.planning.engine import Objective
 from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice
-from wattslot.planning.journal import CycleJournal, cycle_appliances, separated_actual
+from wattslot.planning.journal import (
+    CycleJournal,
+    begun_the_day_before,
+    cycle_appliances,
+    separated_actual,
+)
 from wattslot.planning.open_meteo import position
 from wattslot.planning.runner import programmed_by_hand, programmed_option
 from wattslot.planning.sources import has_production, load_settings
@@ -356,7 +361,14 @@ async def _day_view(state: Any, kind: DayKind, lang: str) -> DayView | None:
                 house_context(state, today.day),
                 running_at_midnight(content.get("donnees_reelles_cache")),
             )
-    previous_day = None
+    previous_day: Mapping[str, Mapping[str, Any]] | None = None
+    if kind == "yesterday":
+        previous_day = begun_the_day_before(
+            CycleJournal(state.database, state.raw, state.aggregator),
+            home_model.load(state.graph),
+            configuration.load(state.graph),
+            plan.day,
+        )
     if kind == "today":
         # Cycles en cours à minuit hier : leur départ et leur énergie de la veille.
         yesterday = PlanStore(state.database).load("yesterday")

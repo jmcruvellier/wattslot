@@ -239,7 +239,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
   const idle = rests(row);
   const pause = read === null ? undefined : idle[read - row.segs.length - behind.length];
   const shown = read === null ? undefined : (row.segs[read] ?? behind[read - row.segs.length]);
-  const times = (item: Pick<Seg, "start" | "end" | "since">) => `${item.since != null ? `${clock(item.since * 60, language)} (${t("next.eve")})` : clock(item.start * 60, language)} – ${item.end > 24.01 && day < today ? t("next.asked.next_day", { time: clock(item.end * 60, language) }) : `${endClock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`}`;
+  const times = (item: Pick<Seg, "start" | "end" | "since">) => `${item.since != null ? `${clock(item.since * 60, language)} (${t(day < today ? "next.day_before" : "next.eve")})` : clock(item.start * 60, language)} – ${item.end > 24.01 && day < today ? t("next.asked.next_day", { time: clock(item.end * 60, language) }) : `${endClock(item.end * 60, language)}${item.end > 24.01 ? ` (${t("next.tomorrow_lower")})` : ""}`}`;
   const said = shown ?? pause;
   const middle = said ? (Math.max(0, said.start) + Math.min(24, said.end)) / 2 : 0;
   const name = (
@@ -299,7 +299,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
           const label = segLabel(item, t);
           const from = Math.max(0, item.start);
           const to = Math.min(24, ends[index]);
-          const title = [row.name, item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), item.mode, !(item.full && item.text) && label, times(item), eveTotal(item, t)].filter(Boolean).join(", ");
+          const title = [row.name, item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), item.mode, !(item.full && item.text) && label, times(item), eveTotal(item, t, day < today)].filter(Boolean).join(", ");
           return (
             <Plain
               key={`${item.start}-${item.state}-${item.sign}`}
@@ -336,9 +336,9 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
             {shown && <span>
               {shown.full ? `${t("next.charge.row")}, ${t(shown.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed")}` : t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)}
               {shown.mode ? ` · ${shown.mode}` : ""}{" "}
-              {!shown.text && !(shown.full && shown.sign === 0) && <b>{eveTotal(shown, t) ? t("next.measured_today", { kwh: kwh(shown.kwh) }) : segLabel(shown, t)}</b>}
+              {!shown.text && !(shown.full && shown.sign === 0) && <b>{eveTotal(shown, t) ? t(day < today ? "next.measured_that_day" : "next.measured_today", { kwh: kwh(shown.kwh) }) : segLabel(shown, t)}</b>}
             </span>}
-            {shown && eveTotal(shown, t) && <span>{eveTotal(shown, t)}</span>}
+            {shown && eveTotal(shown, t) && <span>{eveTotal(shown, t, day < today)}</span>}
           </div>
         )}
       </div>

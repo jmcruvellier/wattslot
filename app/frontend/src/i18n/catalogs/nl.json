@@ -294,8 +294,8 @@
         "unplanned": "buiten de planning, {time}",
         "carried": "vervolg van gisteren, klaar om {time}",
         "carried_running": "vervolg van gisteren, bezig",
-        "carried_since": "gisteren gestart om {since}, klaar om {time}",
-        "carried_since_running": "gisteren gestart om {since}, bezig"
+        "carried_since": "de dag ervoor gestart om {since}, klaar om {time}",
+        "carried_since_running": "de dag ervoor gestart om {since}, bezig"
       }
     },
     "summary": {
@@ -332,7 +332,7 @@
       "tip_planned": "Gepland {start} → {end}: {what}, {kwh} kWh",
       "tip_carried": "Vervolg van de vorige dag {start} → {end}: {what}, {kwh} kWh",
       "tip_actual": "Werkelijk {start} → {end}: {what}, {kwh} kWh",
-      "tip_actual_since": "Werkelijk {start} (gisteren) → {end}: {what}, {kwh} kWh",
+      "tip_actual_since": "Werkelijk {start} (de dag ervoor) → {end}: {what}, {kwh} kWh",
       "legend_sun": "Zonneproductie",
       "legend_off_peak": "Daluren",
       "legend_link": "Na een ander apparaat (stippellijn: nog niet gestart)",
@@ -342,7 +342,7 @@
         "gap": "Verschil",
         "planned": "Gepland",
         "actual": "Werkelijk",
-        "since": "{time} (gisteren)",
+        "since": "{time} (de dag ervoor)",
         "carried": "vervolg van de vorige dag",
         "off_peak": "daluren",
         "peak": "piekuren",
@@ -2866,6 +2866,8 @@
     "measured_today": "{kwh} kWh vandaag",
     "measured_since_eve": "{kwh} kWh sinds gisteren {time}",
     "measured_since_yesterday": "{kwh} kWh sinds gisteren",
+    "measured_that_day": "{kwh} kWh die dag",
+    "measured_since_day_before": "{kwh} kWh sinds de dag ervoor",
     "plan_of_day": "Het plan van vandaag is nog niet berekend: dit is de dag van {date}.",
     "to_check": "te controleren",
     "upstream": {
@@ -2955,6 +2957,7 @@
     "from_battery": "Uit de batterij",
     "battery_at": "Batterij om {time}",
     "eve": "gisteren",
+    "day_before": "de dag ervoor",
     "cycles_energy_one": "{count} cyclus: {energy}",
     "cycles_energy_other": "{count} cycli: {energy}",
     "outside_cycles": "buiten cyclus: {energy}",

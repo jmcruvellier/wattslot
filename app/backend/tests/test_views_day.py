@@ -19,6 +19,8 @@ from wattslot.corrections import CorrectionStore, Kind, Method
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
 from wattslot.main import create_app
+from wattslot.planning.appliances import Cycle
+from wattslot.planning.journal import _encode
 from wattslot.planning.store import PlanStore
 from wattslot.quality import Anomaly
 from wattslot.storage.database import open_database
@@ -277,6 +279,52 @@ def test_route_yesterday_finishes_a_cycle_with_its_suite_of_today(tmp_path: Path
 
     status = next(s for s in found["timeline"]["statuses"] if s["device"] == "Chauffe-eau")
     assert (status["actual_kwh"], status["running"]) == (4.35, False)
+
+
+def test_route_yesterday_tells_the_start_of_a_cycle_begun_the_day_before(tmp_path: Path) -> None:
+    """30/12/2026 : chauffe-eau parti l'avant-veille à 22 h sans être au plan. La vue Hier disait
+    « 0h01 à 2h04, 1,6 kWh », hors planning, comme un départ du jour."""
+    sensor = HomeSensor(entity_id="sensor.heater_energy", role=Role.ENERGY_CONSUMED)
+    heater = HomeDevice(
+        key="heater", kind=DeviceKind.WATER_HEATER, name="Chauffe-eau", sensors=[sensor]
+    )
+    state = state_of(STATES[0])
+    state["planning"] = []
+    measured = {
+        "debut_iso": "2026-10-12T00:01:00+00:00",
+        "fin_iso": "2026-10-12T02:04:00+00:00",
+        "energie_kwh": 1.591,
+    }
+    state["donnees_reelles_cache"] = {
+        **actual_of(state),
+        "equipements_reels_horaire": {"Chauffe-eau": [measured]},
+    }
+
+    def cycle(day: int, energy_kwh: float) -> Cycle:
+        start = datetime(2026, 10, day, 22, tzinfo=ZoneInfo("UTC"))
+        return Cycle(start, start + timedelta(minutes=244), energy_kwh)
+
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        home_model.save(api.app.state.graph, HomeModel(devices=[heater]))  # type: ignore[attr-defined]
+        database = open_database(tmp_path / "data")
+        PlanStore(database).save("yesterday", date(2026, 10, 12), state, 1.0, False)
+        before = api.get("/api/views/yesterday").json()["timeline"]
+        with database:
+            for found in (cycle(10, 9.9), cycle(11, 2.921)):
+                database.execute(
+                    "INSERT INTO appliance_nights VALUES (?, ?, 'raw', ?)",
+                    ("heater", found.start.date().isoformat(), _encode([found])),
+                )
+        after = api.get("/api/views/yesterday").json()["timeline"]
+
+    # L'historique ne connaît pas encore cette nuit : la mesure du jour, telle quelle.
+    (bar,) = before["rows"][0]["actual"]
+    assert (bar["since_hour"], len(before["unplanned"])) == (None, 1)
+    (bar,) = after["rows"][0]["actual"]
+    assert (bar["start_hour"], bar["since_hour"]) == (0.0, 22.0)
+    assert (bar["energy_kwh"], bar["whole_kwh"]) == (1.591, 2.921)
+    assert after["unplanned"] == []
+    assert after["carried_over"][0]["since_min"] == 1320
 
 
 def test_route_applies_the_corrections_of_my_home_data(tmp_path: Path) -> None:

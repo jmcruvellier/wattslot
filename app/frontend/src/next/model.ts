@@ -354,10 +354,11 @@ export function elapsed(row: DayRow, now: number): number {
   return Math.max(0, Math.min(1, (at - start) / (row.end - start)));
 }
 
-/** « 10h à 13h » ; une fin après minuit dit « demain », ou « le lendemain » d'un jour passé. */
+/** « 10h à 13h » ; une fin après minuit dit « demain », ou « le lendemain » d'un jour passé, dont le
+ * départ la veille ne se dit pas « hier ». */
 export function span(start: number, end: number, language: Language, t: T, past = false, since?: number | null): string {
   if (past && end > 24 + EPS) return t("next.span", { start: clock(start * 60, language), end: t("next.asked.next_day", { time: clock(end * 60, language) }) });
-  const params = { start: since == null ? clock(start * 60, language) : `${clock(since * 60, language)} (${t("next.eve")})`, end: endClock(end * 60, language) };
+  const params = { start: since == null ? clock(start * 60, language) : `${clock(since * 60, language)} (${t(past ? "next.day_before" : "next.eve")})`, end: endClock(end * 60, language) };
   return t(end > 24 + EPS ? "next.span_next_day" : "next.span", params);
 }
 
@@ -605,8 +606,8 @@ export function segLabel(item: Seg, t: T): string {
 
 /** Cycle parti la veille : son bloc dit l'énergie du jour, comme les autres ; la bulle y ajoute celle
  * du cycle entier. */
-export const eveTotal = (item: Seg, t: T): string | null =>
-  item.since == null || item.whole == null ? null : t("next.measured_since_yesterday", { kwh: kwh(item.whole) });
+export const eveTotal = (item: Seg, t: T, past = false): string | null =>
+  item.since == null || item.whole == null ? null : t(past ? "next.measured_since_day_before" : "next.measured_since_yesterday", { kwh: kwh(item.whole) });
 
 /** Valeurs d'une heure du jour, pour la lecture au doigt. */
 export function hourReading(report: DayReport | undefined, x: number, lines: Line[], language: Parameters<typeof clock>[1], t: T): Reading | null {
