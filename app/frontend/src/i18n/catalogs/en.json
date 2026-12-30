@@ -3446,6 +3446,7 @@
       "key_estimated": "estimated",
       "key_shared": "shared, split unknown",
       "key_measured": "measured",
+      "key_missing": "no measurement",
       "slot_season": "{slot}, {from} to {to}",
       "suggestion": "Recurring consumption",
       "found": "A consumption often comes back: {slot}.",
@@ -3479,7 +3480,7 @@
       "shared_with": "Shared with another device",
       "others": "Other devices without a sensor",
       "day_by_day": "Day by day",
-      "no_bar": "A day with no bar: the pattern is not visible, nothing is assigned. Dotted: home not measured.",
+      "no_bar": "A day with no bar: the pattern is not visible, nothing is assigned.",
       "link_ask": "Have you installed a sensor?",
       "link_help": "From its first reading, WattSlot uses its values. Earlier days stay estimated.",
       "link": "Link a sensor",
@@ -3596,6 +3597,7 @@
         "season_incomplete": "Enter the first and the last month.",
         "parent_unknown": "Choose the tracked device that measures it.",
         "since_future": "Choose a past date or today.",
+        "already_linked": "This device already has a sensor.",
         "sensor_used": "This sensor is already used for another device.",
         "power_wrong": "Enter a power between 1 and 50,000 W."
       }

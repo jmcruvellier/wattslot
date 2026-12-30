@@ -6,7 +6,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { ApiError, deleteRequest, postJson, putJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
-import { hourOfDay, zoned } from "../i18n/homeTime";
+import { homeDay, hourOfDay, zoned } from "../i18n/homeTime";
 import { power, wholeHour } from "../plan/format";
 import Select from "../ui/Select";
 import Unsaved from "../ui/UnsavedForm";
@@ -20,7 +20,7 @@ import { about, DayBars, useSlotText } from "./UnmeteredViews";
 import { energyText, shownGap } from "./units";
 import { changed, ICONS, useUnmetered, withSlot, type DayValue, type Declared, type Habit, type Slot } from "./unmetered";
 
-const KNOWN = ["name_missing", "name_used", "slot_missing", "slot_empty", "season_incomplete", "parent_unknown", "since_future", "sensor_used"];
+const KNOWN = ["name_missing", "name_used", "slot_missing", "slot_empty", "season_incomplete", "parent_unknown", "since_future", "sensor_used", "already_linked"];
 const SHOWN_DAYS = 28;
 
 function errorOf(error: unknown): string {
@@ -212,11 +212,12 @@ function Editor({ device, pattern }: { device?: Declared; pattern?: { start: num
   const [touched, setTouched] = useState(false);
   const sources = useApi<Sources>("api/unmetered/sources", 0).data;
   const typed = Number(watts.replace(",", "."));
-  const wrong = watts.trim() !== "" && !(typed >= 1 && typed <= 50_000);
+  // Une fois « Oui » choisi, heures et puissance ne comptent plus : elles ne bloquent rien.
+  const wrong = !measured && watts.trim() !== "" && !(typed >= 1 && typed <= 50_000);
   const habit: Habit = measured ? { slots: [], power_w: null, parent: parent || null } : { slots, power_w: watts.trim() && !wrong ? Math.round(typed) : null, parent: null };
   const since = start === "today" ? null : start === "recent" ? shiftDay(today, -SHOWN_DAYS) : day;
   const missing = measured && !parent;
-  const ready = !missing && !wrong && (start !== "custom" || Boolean(day)) && slots.every((slot) => slot.start !== slot.end);
+  const ready = !missing && !wrong && (start !== "custom" || Boolean(day)) && (measured || slots.every((slot) => slot.start !== slot.end));
   const body = { icon, habit, since };
   const preview = usePosted<Preview>(ready ? "api/unmetered/preview" : null, { ...body, id: device?.id ?? null });
   const parents = sources?.devices ?? [];
@@ -446,7 +447,7 @@ interface LinkPreview {
   days: DayValue[];
   estimated_kwh: number;
   replaced_kwh: number;
-  measured_kwh: number;
+  measured_kwh: number | null;
 }
 
 function LinkForm({ device }: { device: Declared }) {
@@ -462,7 +463,11 @@ function LinkForm({ device }: { device: Declared }) {
   const preview = usePosted<LinkPreview>(picked ? `api/unmetered/${device.id}/link/preview` : null, body);
   const target = sources.data?.devices.find(([key]) => `d:${key}` === picked)?.[1];
   const from = preview.data?.measured_from ? new Date(preview.data.measured_from) : null;
-  const when = from && t("next.unmetered.link_form.moment", { date: from.toLocaleDateString(language, zoned({ day: "numeric", month: "long" })), time: wholeHour(hourOfDay(from), language) });
+  const said = (moment: Date) => t("next.unmetered.link_form.moment", { date: moment.toLocaleDateString(language, zoned({ day: "numeric", month: "long" })), time: wholeHour(hourOfDay(moment), language) });
+  const when = from && said(from);
+  // Mesuré depuis plus longtemps que les jours montrés : l'énergie ne porte que sur eux.
+  const shown = preview.data?.days[0]?.day;
+  const older = from !== null && shown !== undefined && homeDay(from) < shown;
   const save = async () => {
     setSaving(true);
     try {
@@ -509,7 +514,7 @@ function LinkForm({ device }: { device: Declared }) {
           <Facts
             items={[
               (when === null || preview.data.estimated_kwh > 0) && { label: when ? t("next.unmetered.link_form.before", { when }) : t("next.unmetered.link_form.until_first"), value: preview.data.estimated_kwh > 0 ? about(preview.data.estimated_kwh) : "—", help: t("next.unmetered.link_form.stays") },
-              when !== null && { label: t("next.unmetered.link_form.after", { when }), value: energyText(preview.data.measured_kwh), help: t("next.unmetered.link_form.measured") },
+              when !== null && { label: older ? t("next.unmetered.last_days", { count: SHOWN_DAYS }) : t("next.unmetered.link_form.after", { when }), value: preview.data.measured_kwh === null ? "—" : energyText(preview.data.measured_kwh), help: t(preview.data.measured_kwh === null ? "next.gap_missing" : "next.unmetered.link_form.measured") },
               when !== null && preview.data.replaced_kwh > 0 && { label: t("next.unmetered.link_form.replaced"), value: about(preview.data.replaced_kwh), help: t("next.unmetered.link_form.replaced_help") },
             ]}
           />

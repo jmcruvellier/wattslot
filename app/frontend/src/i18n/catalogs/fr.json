@@ -3446,6 +3446,7 @@
       "key_estimated": "estimé",
       "key_shared": "partagé, répartition inconnue",
       "key_measured": "mesuré",
+      "key_missing": "sans mesure",
       "slot_season": "{slot}, de {from} à {to}",
       "suggestion": "Consommation qui revient",
       "found": "De {slot}, une consommation revient souvent.",
@@ -3479,7 +3480,7 @@
       "shared_with": "Partagé avec un autre équipement",
       "others": "Autres équipements sans capteur",
       "day_by_day": "Jour par jour",
-      "no_bar": "Un jour sans barre : l'habitude n'y est pas visible, rien n'est attribué. En pointillé : maison sans mesure.",
+      "no_bar": "Un jour sans barre : l'habitude n'y est pas visible, rien n'est attribué.",
       "link_ask": "Vous avez posé un capteur ?",
       "link_help": "Dès sa première mesure, WattSlot utilise ses valeurs. Les jours d'avant restent estimés.",
       "link": "Relier un capteur",
@@ -3596,6 +3597,7 @@
         "season_incomplete": "Indiquez le premier et le dernier mois.",
         "parent_unknown": "Choisissez l'appareil suivi qui le mesure.",
         "since_future": "Choisissez une date passée ou aujourd'hui.",
+        "already_linked": "Cet équipement a déjà un capteur.",
         "sensor_used": "Ce capteur sert déjà à un autre équipement.",
         "power_wrong": "Indiquez une puissance entre 1 et 50 000 W."
       }

@@ -13,7 +13,7 @@ import { PanelContext, type Panel } from "./panel";
 import { ShellContext, type Shell } from "./shell";
 import { withEstimates, withSlot, type Declared, type Overview } from "./unmetered";
 import UnmeteredPanel from "./UnmeteredForms";
-import { Suggestion, UnmeteredFile } from "./UnmeteredViews";
+import { DayBars, Suggestion, UnmeteredFile } from "./UnmeteredViews";
 
 const device = (key: string, energy: number | null, more: Partial<DeviceEnergy> = {}): DeviceEnergy => ({ key, name: key, kind: "OtherLoad", energy_kwh: energy, cost_eur: null, solar_percent: null, cycles: null, ...more });
 const estimate = (more: Partial<Estimate> = {}): Estimate => ({
@@ -46,12 +46,12 @@ const declared = (more: Partial<Declared> = {}): Declared => ({
   energy_kwh: 43.1,
   shared_kwh: 0,
   cost_eur: 6.1,
-  days: [{ day: "2026-12-29", kwh: 3.1, shared_kwh: 0, measured: false }],
+  days: [{ day: "2026-12-29", kwh: 3.1, shared_kwh: 0, measured_kwh: null }],
   ...more,
 });
 const PATTERN = { start: 4, end: 6, days: 18, measured_days: 28, energy_kwh: 2.4, mean_w: 1198 };
 const overview = (more: Partial<Overview> = {}): Overview => ({ devices: [], suggestion: null, similar: null, dismissed: [], ...more });
-const PREVIEW = { days: [{ day: "2026-12-29", kwh: 3.1, shared_kwh: 0, measured: false }], seen_days: 18, measured_days: 28, energy_kwh: 43.1, mean_w: 1198, change: null };
+const PREVIEW = { days: [{ day: "2026-12-29", kwh: 3.1, shared_kwh: 0, measured_kwh: null }], seen_days: 18, measured_days: 28, energy_kwh: 43.1, mean_w: 1198, change: null };
 const CHANGE = { since: "2026-12-02", before_kwh: 46.04, after_kwh: 25.13, shared_before_kwh: 0, shared_after_kwh: 0, others_before_kwh: 0, others_after_kwh: 0, unattributed_before_kwh: 136.46, unattributed_after_kwh: 157.37 };
 
 const text = () => document.body.textContent?.replace(/[\u00a0\u202f]/g, " ") ?? "";
@@ -204,6 +204,16 @@ describe("les formulaires", () => {
     await waitFor(() => expect(sent.find((item) => item.url === "api/unmetered")).toMatchObject({ body: { habit: { slots: [], parent: "garage" } } }));
   });
 
+  it("déjà mesuré en amont : une puissance ou des heures masquées ne bloquent pas l'enregistrement", async () => {
+    const sent = show(<UnmeteredPanel kind="unmetered" act="new" />, answers);
+    await userEvent.type(screen.getByRole("textbox", { name: "Nom" }), "Borne vélo");
+    await userEvent.type(screen.getByRole("textbox", { name: /Puissance/ }), "0");
+    await userEvent.click(screen.getByRole("button", { name: "Oui" }));
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Lequel ?" }), "garage");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(sent.some((item) => item.url === "api/unmetered")).toBe(true));
+  });
+
   it("supprimer garde les estimations par défaut ; les retirer est un choix", async () => {
     const past = { ...answers, "api/unmetered/a/past": { estimated_kwh: 113.8, shared_kwh: 0 } };
     const sent = show(<UnmeteredPanel kind="unmetered" act="delete" id="a" />, past);
@@ -217,7 +227,7 @@ describe("les formulaires", () => {
   it("relier un capteur : ce qui reste estimé et ce qui devient mesuré, avant d'enregistrer", async () => {
     show(<UnmeteredPanel kind="unmetered" act="link" id="a" />, {
       ...answers,
-      "api/unmetered/a/link/preview": { measured_from: "2026-12-22T23:00:00Z", days: PREVIEW.days, estimated_kwh: 19.4, replaced_kwh: 0, measured_kwh: 26.6 },
+      "api/unmetered/a/link/preview": { measured_from: "2026-12-22T23:00:00Z", days: [{ day: "2026-12-03", kwh: 0, shared_kwh: 0, measured_kwh: null }, ...PREVIEW.days], estimated_kwh: 19.4, replaced_kwh: 0, measured_kwh: 26.6 },
     });
     expect(screen.queryByText(/reste estimé/)).toBeNull();
     await userEvent.selectOptions(await screen.findByRole("combobox"), "d:garage");
@@ -225,11 +235,34 @@ describe("les formulaires", () => {
     expect(text()).toContain("≈ 19,4 kWh");
     expect(text()).toContain("26,6 kWh");
     expect(text()).toContain("WattSlot ne revient pas à l'estimation");
+    // Mesuré depuis plus longtemps que les jours montrés : l'énergie est dite sur ces jours seuls.
+    expect(text()).not.toContain("28 derniers jours");
+  });
+
+  it("relier un capteur ancien : son énergie porte sur les jours montrés", async () => {
+    show(<UnmeteredPanel kind="unmetered" act="link" id="a" />, {
+      ...answers,
+      "api/unmetered/a/link/preview": { measured_from: "2026-10-01T22:00:00Z", days: PREVIEW.days, estimated_kwh: 0, replaced_kwh: 43.1, measured_kwh: 40 },
+    });
+    await userEvent.selectOptions(await screen.findByRole("combobox"), "d:garage");
+    expect(await screen.findByText("28 derniers jours")).toBeInTheDocument();
   });
 });
 
+it("le jour d'un capteur : estimé et mesuré séparés, un jour muet dit sans mesure", () => {
+  const days = [
+    { day: "2026-12-20", kwh: 1, shared_kwh: 0, measured_kwh: 3 },
+    { day: "2026-12-21", kwh: null, shared_kwh: 0, measured_kwh: null },
+  ];
+  show(<DayBars days={days} label="Jours" />, {});
+  const bars = screen.getByLabelText("Jours").querySelectorAll("span[title]");
+  expect([...bars[0].querySelectorAll("i")].map((bar) => bar.getAttribute("data-kind"))).toEqual(["measured", "estimated"]);
+  expect(bars[1]).toHaveAttribute("data-missing", "true");
+  expect(text()).toContain("sans mesure");
+});
+
 it("la fiche ne dit pas zéro quand l'habitude n'est pas visible", async () => {
-  show(<UnmeteredFile id="a" />, { "api/unmetered": overview({ devices: [declared({ days: [{ day: "2026-12-29", kwh: 0, shared_kwh: 0, measured: false }] })] }) });
+  show(<UnmeteredFile id="a" />, { "api/unmetered": overview({ devices: [declared({ days: [{ day: "2026-12-29", kwh: 0, shared_kwh: 0, measured_kwh: null }] })] }) });
   expect(await screen.findByText("habitude non visible hier")).toBeInTheDocument();
   expect(text()).not.toContain("0,0 kWh");
 });

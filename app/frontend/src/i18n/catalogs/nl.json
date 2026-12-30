@@ -3446,6 +3446,7 @@
       "key_estimated": "geschat",
       "key_shared": "gedeeld, verdeling onbekend",
       "key_measured": "gemeten",
+      "key_missing": "geen meting",
       "slot_season": "{slot}, {from} tot {to}",
       "suggestion": "Terugkerend verbruik",
       "found": "Een verbruik komt vaak terug: {slot}.",
@@ -3479,7 +3480,7 @@
       "shared_with": "Gedeeld met een ander apparaat",
       "others": "Andere apparaten zonder sensor",
       "day_by_day": "Dag per dag",
-      "no_bar": "Een dag zonder balk: gewoonte niet zichtbaar, niets toegewezen. Gestippeld: huis niet gemeten.",
+      "no_bar": "Een dag zonder balk: gewoonte niet zichtbaar, niets toegewezen.",
       "link_ask": "Hebt u een sensor geplaatst?",
       "link_help": "Vanaf de eerste meting gebruikt WattSlot de waarden. Eerdere dagen blijven geschat.",
       "link": "Sensor koppelen",
@@ -3596,6 +3597,7 @@
         "season_incomplete": "Geef de eerste en de laatste maand op.",
         "parent_unknown": "Kies het gevolgde apparaat dat het meet.",
         "since_future": "Kies een datum in het verleden of vandaag.",
+        "already_linked": "Dit apparaat heeft al een sensor.",
         "sensor_used": "Deze sensor dient al voor een ander apparaat.",
         "power_wrong": "Geef een vermogen tussen 1 en 50.000 W op."
       }

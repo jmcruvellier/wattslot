@@ -33,9 +33,9 @@ export interface Pattern {
 
 export interface DayValue {
   day: string;
-  kwh: number | null; // ``null`` : jour sans mesure de la maison
+  kwh: number | null; // estimé ; ``null`` : jour sans mesure
   shared_kwh: number;
-  measured: boolean;
+  measured_kwh: number | null; // donné par son capteur
 }
 
 export interface Declared {

@@ -250,11 +250,17 @@ def _habits(
     return unattributed.Habits(around, house.zone), rests
 
 
+def _common(parts: Mapping[str, float], key: str) -> float:
+    """Énergie d'une heure partagée avec d'autres, sans savoir comment. La part propre d'un autre
+    équipement, quand les puissances départagent, n'en est pas."""
+    return sum(kwh for joint, kwh in parts.items() if joint != key and key in joint.split(TOGETHER))
+
+
 class DayValue(BaseModel):
     day: date
-    kwh: float | None = None  # ``None`` : jour sans mesure de la maison
+    kwh: float | None = None  # estimé ; ``None`` : jour sans mesure
     shared_kwh: float = 0.0  # partagé avec un autre équipement, sans savoir comment
-    measured: bool = False  # donné par son capteur
+    measured_kwh: float | None = None  # donné par son capteur ; ``None`` : rien de mesuré
 
 
 class Change(BaseModel):
@@ -508,7 +514,7 @@ def _overview(state: Any, house: House, now: datetime) -> Overview:
             value = daily[moment.astimezone(house.zone).date()]
             kwh = parts.get(device.id, 0.0)
             value.kwh = round((value.kwh or 0.0) + kwh, 6)
-            value.shared_kwh = round(value.shared_kwh + sum(parts.values()) - kwh, 6)
+            value.shared_kwh = round(value.shared_kwh + _common(parts, device.id), 6)
         shown.append(
             Declared(
                 id=device.id,
@@ -641,7 +647,7 @@ class LinkPreview(BaseModel):
     days: list[DayValue]
     estimated_kwh: float  # reste estimé, avant sa première mesure
     replaced_kwh: float  # estimé jusqu'ici, remplacé par des mesures
-    measured_kwh: float
+    measured_kwh: float | None = None  # ``None`` : aucune heure mesurée sur ces jours
 
 
 def _sources(state: Any, house: House) -> Sources:
@@ -662,6 +668,13 @@ def _sources(state: Any, house: House) -> Sources:
             if Role.ENERGY_CONSUMED in choice.roles and choice.entity_id not in used
         ],
     )
+
+
+def _linkable(house: House, device: Unmetered) -> Unmetered:
+    """Un seul capteur à la fois : le remplacer se fait dans les réglages de l'appareil suivi."""
+    if device.link and device.link.device in {one.key for one in house.home.devices}:
+        raise HTTPException(status_code=409, detail="already_linked")
+    return device
 
 
 def _chosen(state: Any, house: House, form: LinkForm) -> HomeDevice | EntityChoice:
@@ -685,10 +698,11 @@ async def sources_route(request: Request) -> Sources:
 @router.post("/api/unmetered/{key}/link/preview")
 async def link_preview_route(request: Request, key: str, form: LinkForm) -> LinkPreview:
     state, house, now = await _house(request)
-    device = _find(unmetered.load(state.database), key)
+    device = _linkable(house, _find(unmetered.load(state.database), key))
     source = _chosen(state, house, form)
     today = _today(house, now)
-    first = today - timedelta(days=SHOWN_DAYS)
+    # Aujourd'hui compris : un capteur posé ce matin a déjà des mesures à montrer.
+    first = today - timedelta(days=SHOWN_DAYS - 1)
     start, _ = house_history.day_bounds(first, first, house.zone)
     if isinstance(source, HomeDevice):
         meter = await anyio.to_thread.run_sync(house.consumption_of, source, start, now)
@@ -713,7 +727,7 @@ async def link_preview_route(request: Request, key: str, form: LinkForm) -> Link
         hours = unmetered.settled(_raw(state, habits, known, today, now), devices, rests)
         shown: dict[date, DayValue] = {
             day: DayValue(day=day, kwh=0.0 if day in known else None)
-            for day in (first + timedelta(days=n) for n in range(SHOWN_DAYS + 1))
+            for day in (first + timedelta(days=n) for n in range(SHOWN_DAYS))
         }
         estimated = replaced = 0.0
         for moment, parts in hours.items():
@@ -724,17 +738,25 @@ async def link_preview_route(request: Request, key: str, form: LinkForm) -> Link
             estimated += kwh
             value = shown[moment.astimezone(house.zone).date()]
             value.kwh = (value.kwh or 0.0) + kwh
+            value.shared_kwh += _common(parts, device.id)
         for moment, kwh in meter.items():
-            if moment in rests or kwh > 0:
-                day = shown.get(moment.astimezone(house.zone).date())
-                if day is not None:
-                    day.kwh, day.measured = (day.kwh or 0.0) + kwh, True
+            day = shown.get(moment.astimezone(house.zone).date())
+            if day is not None:
+                day.measured_kwh = (day.measured_kwh or 0.0) + kwh
+        # Capteur déjà en service mais muet ce jour-là : sans mesure, et non zéro.
+        for value in shown.values():
+            if (
+                begin is not None
+                and value.day > begin.astimezone(house.zone).date()
+                and value.measured_kwh is None
+            ):
+                value.kwh = None
         return LinkPreview(
             measured_from=begin,
             days=list(shown.values()),
             estimated_kwh=round(estimated, 3),
             replaced_kwh=round(replaced, 3),
-            measured_kwh=round(sum(meter.values()), 3),
+            measured_kwh=round(sum(meter.values()), 3) if meter else None,
         )
 
     return await anyio.to_thread.run_sync(build)
@@ -745,7 +767,7 @@ async def link_route(request: Request, key: str, form: LinkForm) -> Unmetered:
     """L'équipement devient un appareil suivi, sous le même nom. Son estimation s'arrête à sa
     première mesure valide et ne reprend jamais."""
     state, house, now = await _house(request)
-    device = _find(unmetered.load(state.database), key)
+    device = _linkable(house, _find(unmetered.load(state.database), key))
     source = _chosen(state, house, form)
     if isinstance(source, EntityChoice):
         home = home_model.load(state.graph)
@@ -767,7 +789,9 @@ async def link_route(request: Request, key: str, form: LinkForm) -> Unmetered:
         if state.ingestor:
             await state.ingestor.reload(saved)
         source = added
-    link = unmetered.Link(device=source.key)
+    # Appareil relié avant, puis retiré de WattSlot : ses heures ne redeviennent pas estimées.
+    before = device.link.measured_from if device.link else None
+    link = unmetered.Link(device=source.key, measured_from=before)
     device = device.model_copy(update={"link": link})
     unmetered.save(state.database, device)
     house = await house_history.house_of(state)

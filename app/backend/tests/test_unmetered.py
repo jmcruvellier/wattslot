@@ -542,6 +542,72 @@ def test_a_history_taken_back_later_moves_the_first_measure(world: World) -> Non
         assert total(report) == pytest.approx(consumed(report), abs=0.01)
 
 
+def test_a_linked_device_keeps_its_first_measure(world: World) -> None:
+    """Relu le 30/12/2026 : un second capteur ne rend pas la parole à l'estimation."""
+    begin = datetime(2026, 12, 20, 5, tzinfo=PARIS)
+    key = link(world, begin)
+    world.api.post(f"/api/unmetered/{key}/link", json={"device": "wine"})
+    second = device("second", DeviceKind.OTHER_LOAD, Role.ENERGY_CONSUMED)
+    world.meters.values["sensor.second"] = {
+        m: kwh for m, kwh in world.meters.values["sensor.wine"].items() if m > begin + timedelta(4)
+    }
+    world.devices.append(second)
+    for path in ("link", "link/preview"):
+        again = world.api.post(f"/api/unmetered/{key}/{path}", json={"device": "second"})
+        assert (again.status_code, again.json()["detail"]) == (409, "already_linked")
+    # Le premier appareil retiré de WattSlot : un autre peut prendre sa place, sans rien estimer.
+    world.devices.remove(WINE)
+    answer = world.api.post(f"/api/unmetered/{key}/link", json={"device": "second"})
+    assert datetime.fromisoformat(answer.json()["link"]["measured_from"]) == begin
+
+
+def test_a_silent_sensor_is_not_shown_as_zero(world: World) -> None:
+    gap = day_with(heating, date(2026, 12, 28))
+    key = link(world, datetime(2026, 12, 20, 5, tzinfo=PARIS), gap)
+    shown = world.api.post(f"/api/unmetered/{key}/link/preview", json={"device": "wine"}).json()
+    days = {date.fromisoformat(day["day"]): day for day in shown["days"]}
+    assert (len(days), max(days)) == (28, TODAY)
+    assert (days[gap]["kwh"], days[gap]["measured_kwh"]) == (None, None)
+    # Le jour du passage : l'estimé et le mesuré restent distincts.
+    assert days[date(2026, 12, 20)]["kwh"] == pytest.approx(heating(date(2026, 12, 20))[4], abs=0.1)
+    assert days[date(2026, 12, 20)]["measured_kwh"] == pytest.approx(1.4)
+    assert sum(day["kwh"] or 0 for day in shown["days"]) == pytest.approx(
+        shown["estimated_kwh"], abs=0.01
+    )
+    # Muet depuis plus de 28 jours : rien de mesuré, et non zéro.
+    old = datetime(2026, 11, 20, tzinfo=PARIS)
+    world.meters.values["sensor.wine"] = {old.astimezone(UTC): 1.0}
+    shown = world.api.post(f"/api/unmetered/{key}/link/preview", json={"device": "wine"}).json()
+    assert shown["measured_kwh"] is None
+
+
+@pytest.mark.parametrize("powers", [(None, None), (1000, 3000)])
+def test_daily_bars_add_up_to_the_totals(world: World, powers: tuple[int | None, ...]) -> None:
+    for name, power in zip(("Climatisation", "Radiateur"), powers, strict=True):
+        slots = [{"start": 4, "end": 6}]
+        world.declare(name, habit={"slots": slots, "power_w": power}, since="2026-11-10")
+    devices = world.api.get("/api/unmetered").json()["devices"]
+    for one_device in devices:
+        for key, field in (("kwh", "energy_kwh"), ("shared_kwh", "shared_kwh")):
+            bars = sum(day[key] or 0.0 for day in one_device["days"])
+            assert bars == pytest.approx(one_device[field], abs=0.01)
+    assert any(d["energy_kwh"] > 0 for d in devices) == (powers[0] is not None)
+
+
+def test_totals_hold_on_the_day_of_25_hours(world: World) -> None:
+    def night(day: date) -> dict[int, float]:
+        return {2: 1.2, 3: 1.2} if day.toordinal() % 3 != 1 else {}
+
+    world.meters.values.update(Meters(night).values)
+    change = date(2026, 10, 25)
+    before = world.day(change)
+    world.declare(habit={"slots": [{"start": 2, "end": 4}]}, since="2026-10-01")
+    after = world.day(change)
+    assert night(change) and consumed(after) == consumed(before)
+    assert total(after) == pytest.approx(consumed(after), abs=0.01)
+    assert after.estimates[0].energy_kwh == pytest.approx(3 * 1.2, abs=0.2)  # 2h compte deux fois
+
+
 # --- Suggestion -------------------------------------------------------------------------------
 
 

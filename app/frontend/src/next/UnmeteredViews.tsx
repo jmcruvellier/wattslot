@@ -31,21 +31,26 @@ export function useSlotText() {
 /** Un jour par barre : estimé hachuré, mesuré plein ; un jour sans mesure de la maison est pointé. */
 export function DayBars({ days, label }: { days: DayValue[]; label: string }) {
   const { language, t } = useI18n();
-  const most = Math.max(0.05, ...days.map((day) => (day.kwh ?? 0) + day.shared_kwh));
+  const most = Math.max(0.05, ...days.map((day) => (day.kwh ?? 0) + day.shared_kwh + (day.measured_kwh ?? 0)));
   const [first, last] = [days[0], days[days.length - 1]];
-  const measured = days.some((day) => day.measured);
+  const measured = days.some((day) => day.measured_kwh !== null);
+  const missing = days.some((day) => day.kwh === null && day.measured_kwh === null);
   const shared = days.some((day) => day.shared_kwh > 0);
-  const estimated = days.some((day) => !day.measured && (day.kwh ?? 0) > 0);
-  const said = (day: DayValue) =>
-    `${shortDay(day.day, language)} : ${day.kwh === null ? t("next.gap_missing") : day.measured ? energyText(day.kwh) : about(day.kwh + day.shared_kwh)}`;
+  const estimated = days.some((day) => (day.kwh ?? 0) > 0);
+  const said = (day: DayValue) => {
+    const guessed = (day.kwh ?? 0) + day.shared_kwh;
+    const parts = [day.measured_kwh !== null && `${energyText(day.measured_kwh)} ${t("next.unmetered.key_measured")}`, (guessed > 0 || (day.measured_kwh === null && day.kwh !== null)) && about(guessed)];
+    return `${shortDay(day.day, language)} : ${parts.filter(Boolean).join(" · ") || t("next.gap_missing")}`;
+  };
   if (!first) return null;
   return (
     <figure className="nx-day-bars" aria-label={label}>
       <div>
         {days.map((day) => (
-          <span key={day.day} title={said(day)} data-missing={day.kwh === null}>
+          <span key={day.day} title={said(day)} data-missing={day.kwh === null && day.measured_kwh === null}>
+            {(day.measured_kwh ?? 0) > 0 && <i data-kind="measured" style={{ height: `${(100 * day.measured_kwh!) / most}%` }} />}
             {day.shared_kwh > 0 && <i data-kind="shared" style={{ height: `${(100 * day.shared_kwh) / most}%` }} />}
-            {(day.kwh ?? 0) > 0 && <i data-kind={day.measured ? "measured" : "estimated"} style={{ height: `${(100 * day.kwh!) / most}%` }} />}
+            {(day.kwh ?? 0) > 0 && <i data-kind="estimated" style={{ height: `${(100 * day.kwh!) / most}%` }} />}
           </span>
         ))}
       </div>
@@ -53,7 +58,7 @@ export function DayBars({ days, label }: { days: DayValue[]; label: string }) {
         <span>{shortDay(first.day, language)}</span>
         <span>{shortDay(last.day, language)}</span>
       </small>
-      {(measured || shared) && (
+      {(measured || shared || missing) && (
         <figcaption>
           {estimated && (
             <span>
@@ -68,6 +73,11 @@ export function DayBars({ days, label }: { days: DayValue[]; label: string }) {
           {measured && (
             <span>
               <i data-kind="measured" /> {t("next.unmetered.key_measured")}
+            </span>
+          )}
+          {missing && (
+            <span>
+              <i data-kind="missing" /> {t("next.unmetered.key_missing")}
             </span>
           )}
         </figcaption>

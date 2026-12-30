@@ -3446,6 +3446,7 @@
       "key_estimated": "estimado",
       "key_shared": "compartido, reparto desconocido",
       "key_measured": "medido",
+      "key_missing": "sin medición",
       "slot_season": "{slot}, de {from} a {to}",
       "suggestion": "Consumo que se repite",
       "found": "Un consumo se repite a menudo: {slot}.",
@@ -3479,7 +3480,7 @@
       "shared_with": "Compartido con otro aparato",
       "others": "Otros aparatos sin sensor",
       "day_by_day": "Día a día",
-      "no_bar": "Un día sin barra: el hábito no se ve, no se asigna nada. Con puntos: casa sin medida.",
+      "no_bar": "Un día sin barra: el hábito no se ve, no se asigna nada.",
       "link_ask": "¿Ha instalado un sensor?",
       "link_help": "Desde su primera medida, WattSlot usa sus valores. Los días anteriores siguen estimados.",
       "link": "Vincular un sensor",
@@ -3596,6 +3597,7 @@
         "season_incomplete": "Indique el primer y el último mes.",
         "parent_unknown": "Elija el aparato con seguimiento que lo mide.",
         "since_future": "Elija una fecha pasada o la de hoy.",
+        "already_linked": "Este equipo ya tiene un sensor.",
         "sensor_used": "Este sensor ya lo usa otro aparato.",
         "power_wrong": "Indique una potencia entre 1 y 50.000 W."
       }

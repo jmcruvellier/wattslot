@@ -8315,7 +8315,14 @@ html:has(.nx-ask[data-large]) {
 }
 
 .nx-day-bars i[data-kind="shared"] {
-  border-style: dashed;
+  background: repeating-linear-gradient(45deg, var(--nx-rest-recurring) 0 1px, transparent 1px 5px);
+}
+
+.nx-day-bars figcaption i[data-kind="missing"] {
+  height: 3px;
+  min-height: 0;
+  border: 0;
+  border-bottom: 3px dotted var(--text-dim);
   background: none;
 }
 

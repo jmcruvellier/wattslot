@@ -3446,6 +3446,7 @@
       "key_estimated": "geschätzt",
       "key_shared": "gemeinsam, Aufteilung unbekannt",
       "key_measured": "gemessen",
+      "key_missing": "ohne Messung",
       "slot_season": "{slot}, {from} bis {to}",
       "suggestion": "Wiederkehrender Verbrauch",
       "found": "Ein Verbrauch kehrt oft wieder: {slot}.",
@@ -3479,7 +3480,7 @@
       "shared_with": "Mit einem anderen Gerät gemeinsam",
       "others": "Andere Geräte ohne Sensor",
       "day_by_day": "Tag für Tag",
-      "no_bar": "Ein Tag ohne Balken: Muster nicht erkennbar, nichts zugeordnet. Gepunktet: Haus ohne Messung.",
+      "no_bar": "Ein Tag ohne Balken: Muster nicht erkennbar, nichts zugeordnet.",
       "link_ask": "Haben Sie einen Sensor installiert?",
       "link_help": "Ab dem ersten Messwert nutzt WattSlot seine Werte. Frühere Tage bleiben geschätzt.",
       "link": "Sensor verknüpfen",
@@ -3596,6 +3597,7 @@
         "season_incomplete": "Geben Sie den ersten und den letzten Monat an.",
         "parent_unknown": "Wählen Sie das erfasste Gerät, das es misst.",
         "since_future": "Wählen Sie ein vergangenes Datum oder heute.",
+        "already_linked": "Dieses Gerät hat bereits einen Sensor.",
         "sensor_used": "Dieser Sensor dient bereits einem anderen Gerät.",
         "power_wrong": "Geben Sie eine Leistung zwischen 1 und 50.000 W an."
       }
