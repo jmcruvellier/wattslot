@@ -286,3 +286,65 @@ def test_many_screens_cost_one_reading_a_minute() -> None:
         assert [h.hour for h in hours] == [14]
         assert batteries == []
     assert source.reads == 1
+
+
+def _tariff_house(steps: Iterable[int], evening_kwh: float = 0.0) -> tuple[House, datetime]:
+    """Compteur d'achat à deux index, par pas de 0,1 kWh : heures creuses au repos depuis 6 h,
+    qui reprennent à 22 h ; ``steps`` : leurs pas, en minutes après 22 h."""
+    ten = datetime(2026, 12, 29, 22, tzinfo=PARIS)
+    grid = HomeDevice(
+        key="grid",
+        kind=DeviceKind.GRID,
+        name="grid",
+        sensors=[
+            HomeSensor(entity_id="sensor.low", role=Role.ENERGY_IMPORTED),
+            HomeSensor(entity_id="sensor.high", role=Role.ENERGY_IMPORTED),
+            HomeSensor(entity_id="sensor.sold", role=Role.ENERGY_EXPORTED),
+        ],
+    )
+    house = House(HomeModel(devices=[grid]))
+    rest = ten - timedelta(hours=16)
+    low = [(rest - timedelta(minutes=20 * i), 50.0 - i / 10) for i in range(8, -1, -1)]
+    low += [(ten + timedelta(minutes=m), 50.1 + i / 10) for i, m in enumerate(steps)]
+    # La batterie nourrit la maison le soir : l'index de jour n'avance que de loin en loin.
+    high = [(ten - timedelta(hours=h), 80.0 - h * evening_kwh) for h in (12, 9, 6, 3)]
+    for entity, points in (("sensor.low", low), ("sensor.high", high), ("sensor.sold", high[:1])):
+        found = [(t.astimezone(UTC), v) for t, v in points]
+        house.raw[sensor_iri("grid", entity)] = found
+        for moment, value in found:
+            house.recent.note(entity, value, moment)
+    return house, ten
+
+
+@pytest.mark.parametrize("minute", range(7, 60))
+@pytest.mark.parametrize("evening_kwh", [0.0, 0.1 / 3])
+def test_a_house_waiting_for_the_next_step_does_not_fall_to_zero(
+    minute: int, evening_kwh: float
+) -> None:
+    """29/12/2026, 22 h 43 : le trait mesuré de la maison finissait à 0, entre deux pas de
+    l'index qui venait de reprendre."""
+    steps = [6, 26, 46]
+    house, ten = _tariff_house([m for m in steps if m <= minute], evening_kwh)
+    now = ten + timedelta(minutes=minute)
+    house.recent.note("sensor.other", 1.0, now)
+    for hour in house.at(now, ten):
+        for own in (hour.consumption, hour.bought):
+            if own is not None and minute >= 26:
+                assert own.last_kw > 0.1, (minute, own)
+
+
+def test_an_hour_which_starts_between_two_steps_says_nothing_yet() -> None:
+    house, ten = _tariff_house([6, 26, 46])
+    now = ten + timedelta(minutes=62)
+    house.recent.note("sensor.other", 1.0, now)
+    found = house.at(now, ten)
+    assert [h.hour for h in found if h.consumption is not None] == [22]
+
+
+def test_a_house_silent_for_an_hour_is_a_measure_again() -> None:
+    house, ten = _tariff_house([6, 26])
+    now = ten + timedelta(minutes=90)
+    house.recent.note("sensor.other", 1.0, now)
+    last = house.at(now, ten)[-1]
+    assert last.consumption is not None
+    assert (last.hour, last.consumption.last_kw) == (23, 0.0)
