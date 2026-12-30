@@ -13,7 +13,8 @@
   - **Coming up** keeps the next actions only. A postponed appliance is put back from the **Requests** of the day, and a confirmed start is undone from its line or by tapping its cycle.
   - No more messages under the house on **Now**: a problem is counted on **Settings** and listed in **Settings › Status**, and the warnings of the plan are in **Day**.
   - The timeline shows the full charge of the battery on the battery's own line, and draws again the links between two appliances that follow each other.
-  - On a computer, much less scrolling: the house stands beside the cost of the day, the forecast has the words of the plan beside its figures on a wide screen, and **Settings** are tighter on small screens.
+  - On a computer, much less scrolling: the house stands beside the cost of the day, and **Settings** are tighter on small screens.
+  - **Why this plan?** and the **Forecast** tab no longer repeat each other: the first gives the reasons, device by device in the order of the day, the second gives the figures. **Change the time** is only offered for a device that has not started.
   - On a phone, the menu follows the same order as on a computer: **Schedule**, **Report**, **Devices**, **Run a device**, **Settings**.
 
 - **New: the requests of the day**
@@ -97,7 +98,8 @@
   - **À venir** ne garde que les prochaines actions. Un appareil reporté se remet depuis les **Demandes** du jour, et un départ confirmé s'annule depuis sa ligne ou en touchant son cycle.
   - Plus de message sous la maison dans **Maintenant** : un problème est compté sur **Réglages** et détaillé dans **Réglages › État**, et les avertissements du plan sont dans **Journée**.
   - La frise montre la charge complète de la batterie sur la ligne de celle-ci, et dessine de nouveau les liens entre deux appareils qui se suivent.
-  - Sur ordinateur, beaucoup moins de défilement : la maison se place à côté du coût du jour, la prévision met le texte du plan à côté de ses chiffres sur un écran large, et les **Réglages** sont plus resserrés sur les petits écrans.
+  - Sur ordinateur, beaucoup moins de défilement : la maison se place à côté du coût du jour, et les **Réglages** sont plus resserrés sur les petits écrans.
+  - **Pourquoi ce plan ?** et l'onglet **Prévu** ne se répètent plus : le premier donne les raisons, appareil par appareil dans l'ordre de la journée, le second donne les chiffres. **Changer l'heure** n'est proposé que pour un appareil qui n'est pas parti.
   - Sur téléphone, le menu suit le même ordre que sur ordinateur : **Planning**, **Bilan**, **Appareils**, **Faire tourner**, **Réglages**.
 
 - **Nouveau : les demandes du jour**

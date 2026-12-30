@@ -2545,8 +2545,6 @@
     "cost_estimated": "Geschatte kosten",
     "share_of_best": "{percent}% van de beste van de laatste {days} dagen",
     "at_time": "om {time}",
-    "departure": "Batterij op {percent}% aan het begin van de dag.",
-    "departure_expected": "Verwacht: {percent}%.",
     "all_planned": "Alles is gepland, er is nog niets gemeten.",
     "all_measured": "Volledig gemeten dag.",
     "less_than_yesterday": "{amount} minder dan gisteren.",
@@ -3140,10 +3138,8 @@
       "once_confirmed": "Het plan en de volgende dagen tellen ze pas mee na bevestiging."
     },
     "why_plan": "Waarom dit plan?",
-    "why_goal": "Waar de berekening op mikt",
-    "why_result": "Wat ze verwacht",
+    "why_goal": "Doel: {goal}.",
     "why_devices": "Waarom deze tijden",
-    "why_data": "Waarop ze steunt",
     "why_watch": "Aandachtspunten",
     "why_none": "Geen apparaat te plannen die dag: niets uit te leggen.",
     "why_computed": "Berekend om {time}",
@@ -3319,7 +3315,6 @@
     "why_ask_question": "Waarom dit plan?",
     "forecast_trust": "Betrouwbaarheid",
     "forecast_numbers": "De dag in cijfers",
-    "forecast_plan": "Wat het plan zegt",
     "week_today_note": "Vandaag: gemeten tot {time}, daarna gepland, zoals in de balans.",
     "instant": {
       "old": "meting van {time}",

@@ -169,3 +169,22 @@ def test_the_view_carries_explanations_indicators_and_the_recommendation() -> No
     assert view.recommendation and view.weather.production_kwh > 0
     assert "10:42" in view.explanations[0].text  # rédigée en anglais
     assert view.departure is not None and view.departure.source == "plan"
+
+
+def test_the_reason_alone_leaves_out_the_goal_of_the_plan() -> None:
+    def explained(*reasons: dict[str, Any]) -> banners.DeviceExplanation:
+        state: dict[str, Any] = state_of(STATES[0])
+        goal = {"code": "objective", "params": {"objective": "cost"}}
+        state["planning"] = [
+            {**item, "explication": {"raisons": [goal, *reasons]}}
+            for item in state["planning"]
+            if "heure_debut" in item and item["equipement"] != "Batterie"
+        ]
+        return build_day(state, "today", V1_CONTEXT, lang="en").explanations[0]
+
+    launched = explained({"code": "launched", "params": {"time": "10:42"}})
+    assert launched.text.endswith(launched.why) and launched.text != launched.why
+    assert "10:42" in launched.why
+    # Aucune autre raison (ni soleil, ni heures creuses) : rien à dire, rien d'inventé.
+    alone = explained()
+    assert alone.text and alone.why == ""

@@ -2545,8 +2545,6 @@
     "cost_estimated": "Costo stimato",
     "share_of_best": "{percent}% del migliore degli ultimi {days} giorni",
     "at_time": "alle {time}",
-    "departure": "Batteria al {percent}% all'inizio della giornata.",
-    "departure_expected": "Previsto: {percent}%.",
     "all_planned": "Tutto è previsto, nulla è ancora misurato.",
     "all_measured": "Giornata interamente misurata.",
     "less_than_yesterday": "{amount} in meno di ieri.",
@@ -3140,10 +3138,8 @@
       "once_confirmed": "Il piano e i giorni successivi la contano solo dopo la conferma."
     },
     "why_plan": "Perché questo piano?",
-    "why_goal": "A cosa mira il calcolo",
-    "why_result": "Cosa si aspetta",
+    "why_goal": "Obiettivo: {goal}.",
     "why_devices": "Perché questi orari",
-    "why_data": "Su cosa si basa",
     "why_watch": "Punti di attenzione",
     "why_none": "Nessun apparecchio da collocare quel giorno: niente da spiegare.",
     "why_computed": "Calcolato alle {time}",
@@ -3319,7 +3315,6 @@
     "why_ask_question": "Perché questo piano?",
     "forecast_trust": "Affidabilità",
     "forecast_numbers": "La giornata in cifre",
-    "forecast_plan": "Che cosa dice il piano",
     "week_today_note": "Oggi: misurato fino alle {time}, poi previsto, come nel bilancio.",
     "instant": {
       "old": "lettura delle {time}",
