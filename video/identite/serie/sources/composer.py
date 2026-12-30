@@ -47,8 +47,20 @@ NAME = f"""
 """
 
 
-def signature(lang: str) -> str:
+# Version de 30 secondes : le prérequis remplace la licence détaillée.
+SHORT = {
+    "fr": ("Gratuit et libre", "Nécessite Home Assistant et son tableau Énergie configuré"),
+    "en": ("Free and open source", "Requires Home Assistant with the Energy dashboard set up"),
+}
+
+
+def signature(lang: str, short: bool = False, start: bool = False) -> str:
+    """`start` : sans les deux lignes du bas, pour les faire apparaître au montage."""
     motto, licence, use = TEXTS[lang]
+    if short:
+        licence, use = SHORT[lang]
+    if start:
+        licence = use = ""
     return f"""{BASE}{NAME}
 .nom {{ position: absolute; left: 0; right: 0; top: 206px; justify-content: center }}
 p {{ position: absolute; left: 0; right: 0; text-align: center; font-family: Figtree }}
@@ -108,6 +120,10 @@ window.at = (t) => {{
 IMAGES = (
     ("signature-fr", signature("fr"), 1920, 1080, 2),
     ("signature-en", signature("en"), 1920, 1080, 2),
+    ("signature-debut-fr", signature("fr", start=True), 1920, 1080, 2),
+    ("signature-debut-en", signature("en", start=True), 1920, 1080, 2),
+    ("signature-30s-fr", signature("fr", short=True), 1920, 1080, 2),
+    ("signature-30s-en", signature("en", short=True), 1920, 1080, 2),
     ("ecran-de-fin-fr", end_screen("fr"), 1920, 1080, 2),
     ("ecran-de-fin-en", end_screen("en"), 1920, 1080, 2),
     ("filigrane", WATERMARK, 600, 600, 1),

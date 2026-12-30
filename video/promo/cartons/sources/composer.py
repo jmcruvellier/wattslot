@@ -1,8 +1,8 @@
-"""Compose les cartons de la vidéo promotionnelle (C1 à C4 du scénario), en français et en anglais.
+"""Compose les cartons de la promo (C1 à C4 du scénario) et les textes posés sur les prises.
 
 Chaque carton est donné par états successifs, tous les éléments à la même place : au montage, un
 fondu d'un état au suivant fait apparaître la ligne. Les marges ont une fenêtre transparente où
-glisser la prise de l'application.
+glisser la prise de l'application, et les textes (``t03`` à ``t12``) se posent par-dessus.
 
 Mêmes besoins que la série (``video/identite/serie/sources/composer.py``). Depuis la racine du
 dépôt : ``python video/promo/cartons/sources/composer.py``.
@@ -26,6 +26,7 @@ RULE = "#dccba6"  # pistes sur fond ivoire
 # Fenêtres de l'application, en px sur 1920 x 1080 : gauche, haut, largeur, hauteur, arrondi.
 PHONE = (734, 51, 452, 978, 40)  # prise de 390 x 844
 DESKTOP = (200, 30, 1520, 950, 18)  # prise de 1440 x 900
+CROPPED = (200, 30, 1520, 840, 18)  # gros plan, avec une ligne de texte dessous
 
 TEXTS = {
     "fr": {
@@ -144,16 +145,61 @@ def phone(lang: str) -> str:
 <div class="demo" style="left: 96px; bottom: 84px">{"<br>".join(TEXTS[lang]["demo"])}</div>"""
 
 
-def desktop(lang: str) -> str:
+def desktop(lang: str, box: tuple[int, int, int, int, int] = DESKTOP) -> str:
     """Sans le nom : l'application le montre déjà en haut à gauche."""
-    return f"""{MARGIN}</style>{window(DESKTOP)}
+    return f"""{MARGIN}</style>{window(box)}
 <div class="demo" style="left: 200px; top: 1004px">{" ".join(TEXTS[lang]["demo"])}</div>"""
+
+
+# Textes posés sur les prises : plan, support, français, anglais.
+OVERLAYS = (
+    (
+        "t03-prerequis",
+        "ordinateur",
+        "Nécessite Home Assistant et son tableau Énergie configuré",
+        "Requires Home Assistant with the Energy dashboard set up",
+    ),
+    ("t06-confirmer", "telephone", "Confirmer<br>le départ", "Confirm<br>the start"),
+    ("t07-repartition", "ordinateur", "Répartition calculée", "Estimated breakdown"),
+    (
+        "t08-prevision",
+        "ordinateur",
+        "La première prévision est conservée",
+        "The original forecast is saved",
+    ),
+    (
+        "t09-sans-panneaux",
+        "telephone",
+        "Sans panneaux<br>ni batterie",
+        "No solar panels.<br>No battery.",
+    ),
+    ("t10-demande", "telephone", "Une demande<br>de créneau", "Request<br>a time slot"),
+    (
+        "t12-vous-choisissez",
+        "ordinateur",
+        "Vous choisissez. Vous lancez.",
+        "You choose. You start it.",
+    ),
+)
+
+
+def overlay(device: str, text: str) -> str:
+    """À droite du téléphone, ou sous la fenêtre de l'ordinateur : jamais sur l'interface."""
+    place = (
+        "left: 1270px; top: 390px; font-size: 72px"
+        if device == "telephone"
+        else "left: 200px; top: 892px; font-size: 56px"
+    )
+    return f"""{MARGIN} p {{ position: absolute; white-space: nowrap; {place};
+  font-family: Figtree; font-weight: 700; line-height: 1.16; letter-spacing: -0.02em }}
+</style><p>{text}</p>"""
 
 
 def cards(lang: str) -> dict[str, str]:
     return {
         f"c1-marge-telephone-{lang}": phone(lang),
         f"c1-marge-ordinateur-{lang}": desktop(lang),
+        f"c1-marge-ordinateur-texte-{lang}": desktop(lang, CROPPED),
         f"c2-geste-1-{lang}": gesture(lang, 1),
         f"c2-geste-2-{lang}": gesture(lang, 2),
         f"c2-confirmation-{lang}": confirmation(lang),
@@ -162,6 +208,10 @@ def cards(lang: str) -> dict[str, str]:
         f"c4-chez-vous-0-{lang}": at_home(lang, 0),
         f"c4-chez-vous-1-{lang}": at_home(lang, 1),
         f"c4-chez-vous-2-{lang}": at_home(lang, 2),
+        **{
+            f"{title}-{lang}": overlay(device, french if lang == "fr" else english)
+            for title, device, french, english in OVERLAYS
+        },
     }
 
 
@@ -173,7 +223,9 @@ def main() -> None:
             page.set_content(html)
             page.evaluate("document.fonts.ready")
             page.wait_for_timeout(200)
-            page.screenshot(path=str(OUT / f"{title}.png"), omit_background=title.startswith("c1-"))
+            page.screenshot(
+                path=str(OUT / f"{title}.png"), omit_background=title.startswith(("c1-", "t"))
+            )
         browser.close()
 
 

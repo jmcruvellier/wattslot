@@ -5,6 +5,8 @@ Validée par Jean-Marc le 30/12/2026, composée d'après les essais validés (`.
 | Fichier | Format | Usage |
 |---|---|---|
 | `signature-fr.png`, `signature-en.png` | 3840 × 2160 | Dernier plan (plan 14 du scénario), textes du scénario |
+| `signature-30s-fr.png`, `signature-30s-en.png` | 3840 × 2160 | Dernier plan de la version de 30 s, avec le prérequis |
+| `signature-debut-fr.png`, `signature-debut-en.png` | 3840 × 2160 | Premier état des deux signatures, sans les lignes du bas ; version de 30 s : fondu de 0,3 s à 00:24, puis fixe |
 | `ouverture.mp4` | 3840 × 2160, 60 images/s, 2,6 s, muette | Vidéo complète ; sans texte à traduire |
 | `ouverture-courte.mp4` | la même, coupée à 1,8 s | Tutoriels courts |
 | `ecran-de-fin-fr.png`, `ecran-de-fin-en.png` | 3840 × 2160 | Après la signature ; 5 à 8 s conseillées |
