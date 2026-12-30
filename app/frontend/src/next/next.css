@@ -1284,6 +1284,11 @@ html[data-design="next"] .nx select.nx-period-select {
   grid-template-columns: auto minmax(0, 1fr) minmax(6.4em, auto) 5.2em;
 }
 
+/* « Afficher n de plus » : une seule cellule, pas les colonnes d'un équipement. */
+.nx-list.nx-energy-list[data-priced] > .nx-energy-more > .nx-b {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .nx-energy-list b {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6199,7 +6204,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   }
 
   .nx-energy-list .nx-energy-kwh small {
-    max-width: 13em;
+    max-width: 10em;
   }
 
   .nx-energy-list li[data-inside="true"] .nx-energy-kwh small {

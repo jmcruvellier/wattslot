@@ -2850,7 +2850,8 @@
       "included": "incluso in {device}",
       "file": "consumo incluso in {device}",
       "partial": "nessuna misura: dagli apparecchi collegati a valle",
-      "incomplete": "misura incompleta: almeno {energy}",
+      "incomplete": "mancano almeno {energy} nelle sue ore senza misura",
+      "unknown": "sconosciuto: contatore invariato",
       "exceeded": "meno dei suoi apparecchi: misure da verificare",
       "more": "Mostra altri {count}",
       "less": "Mostra meno",
@@ -2859,7 +2860,8 @@
       "undetailed": "Consumo non dettagliato",
       "undetailed_help": "Apparecchi collegati a valle ma non seguiti, consumo proprio e perdite"
     },
-    "list_total": "Totale dei {count} apparecchi misurati",
+    "list_total_one": "Apparecchio misurato",
+    "list_total_other": "Totale dei {count} apparecchi misurati",
     "find_device": "Cerca un apparecchio",
     "none_found": "Nessun apparecchio corrisponde a \"{text}\".",
     "sort": {

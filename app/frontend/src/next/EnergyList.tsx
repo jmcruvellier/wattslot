@@ -84,7 +84,8 @@ export function EnergyList({
     const { cost, share } = costOf(item);
     const still = item.energy_kwh === 0 ? unchanged?.(item.key) : null;
     // Sans sa mesure : ce que ses équipements ont consommé est un minimum, pas une mesure.
-    const least = (item.partial_kwh ?? 0) >= 0.05 ? (item.energy_kwh ?? 0) + (item.partial_kwh ?? 0) : null;
+    const lacks = item.partial_kwh ?? 0; // un manque infime ne se dit pas, comme pour les coûts
+    const least = lacks >= 0.05 && lacks >= 0.005 * (item.energy_kwh ?? 0) ? lacks : null;
     const alert = marked?.(item.key);
     // Le compteur du jour compte aussi la veille de l'appareil ; la frise, ses seuls cycles.
     // Cycles connus en partie : le reste de l'énergie en contient peut-être d'autres.

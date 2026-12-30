@@ -50,3 +50,7 @@ export function countedOnce<T extends DeviceEnergy>(devices: T[], every: Linked[
     return { ...item, energy_kwh, cost_eur, covered_kwh, priced_kwh, priced_cost_eur };
   });
 }
+
+/** L'énergie d'un équipement pour le ranger : sans sa mesure, le minimum connu par les équipements
+ * branchés derrière lui, ``null`` s'il n'y en a pas. */
+export const leastOf = (item: DeviceEnergy) => item.energy_kwh ?? item.partial_kwh ?? null;

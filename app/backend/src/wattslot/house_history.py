@@ -2052,6 +2052,9 @@ class SpanReport:
     devices: list[DeviceEnergy]
     cycles: dict[str, cycle_history.Tally]  # équipements à cycles, inconnus compris
     means: dict[str, MeanCycle]
+    unmeasured: Unmeasured | None  # ce qu'aucun équipement suivi n'explique
+    tracked_kwh: float | None  # équipements suivis, chaque énergie comptée une fois
+    unchanged: dict[str, date]  # compteurs peut-être figés : leur zéro n'est pas une mesure sûre
 
 
 def span_report(state: Any, house: House, first: date, last: date, now: datetime) -> SpanReport:
@@ -2084,6 +2087,14 @@ def span_report(state: Any, house: House, first: date, last: date, now: datetime
                     round(sum(c.minutes for c in exact) / len(exact)),
                     _round(sum(c.energy_kwh for c in exact) / len(exact)),
                 )
+        once = upstream.counted(measured, house.home.upstream).values()
+        energies = device_energies(house, flows, measured, _counts(state, house, first, last))
+        still = unchanged_devices(state, house, today, energies)
+        covered = [
+            d.covered_kwh
+            for one in energies
+            if (d := one.outside if one.parent else one) is not None and d.covered_kwh is not None
+        ]
         return SpanReport(
             first=first,
             last=last,
@@ -2091,7 +2102,10 @@ def span_report(state: Any, house: House, first: date, last: date, now: datetime
             until=until,
             measured_days=len(days),
             balance=balance(flows, house),
-            devices=device_energies(house, flows, measured, _counts(state, house, first, last)),
+            devices=energies,
+            unmeasured=unmeasured(flows, once, house),
+            tracked_kwh=_round(sum(covered)) if covered else None,
+            unchanged={key: day for key, day in still.items() if day < last},
             cycles={k: g.tally(first, last, today, house.zone) for k, g in logs.items()},
             means=means,
         )
@@ -2796,6 +2810,22 @@ def unchanged_since(
     return None
 
 
+def unchanged_devices(
+    state: Any, house: House, today: date, energies: Iterable[DeviceEnergy]
+) -> dict[str, date]:
+    """Compteurs peut-être figés parmi des équipements qui n'ont rien compté. Un équipement à
+    cycles ou à durée peut ne pas servir pendant des semaines : jamais signalé."""
+    cyclic = set(configuration.keys_with(house.home, house.saved, configuration.SCHEDULED))
+    still = {d.key for d in energies if d.energy_kwh == 0} - cyclic
+    since = first_month(state) if still else None
+    found = {
+        device.key: unchanged_since(house, device, today, since)
+        for device in house.home.devices
+        if device.key in still
+    }
+    return {key: day for key, day in found.items() if day is not None}
+
+
 def device_summaries(state: Any, house: House, days: int, now: datetime) -> list[DeviceSummary]:
     today = now.astimezone(house.zone).date()
     first = today - timedelta(days=days - 1)
@@ -2807,13 +2837,24 @@ def device_summaries(state: Any, house: House, days: int, now: datetime) -> list
             house, flows, device_hours(house, start, end), _counts(state, house, first, today)
         )
     }
-    # Un équipement à cycles ou à durée peut ne pas servir pendant des semaines.
-    cyclic = set(configuration.keys_with(house.home, house.saved, configuration.SCHEDULED))
+    # Un compteur figé depuis moins de ``days`` jours a encore compté sur la période.
+    since = day_bounds(today - timedelta(days=UNCHANGED_DAYS), today, house.zone)[0]
+    recent = device_hours(house, since, end)
+    still = unchanged_devices(
+        state,
+        house,
+        today,
+        [
+            DeviceEnergy(key=d.key, name=d.name, kind=d.kind, energy_kwh=0)
+            for d in house.home.devices
+            if (hours := recent.get(d.key)) and max(hours.values()) <= ZERO_KWH
+        ],
+    )
     found = []
     for device in house.home.devices:
         log = _log_of(state, house, device.key)
-        since = now - timedelta(days=USUAL_DAYS)
-        cycles = [c for c in log.measured if c.start >= since] if log is not None else []
+        usual = now - timedelta(days=USUAL_DAYS)
+        cycles = [c for c in log.measured if c.start >= usual] if log is not None else []
         energy = energies.get(device.key) or DeviceEnergy(
             key=device.key, name=device.name, kind=device.kind
         )
@@ -2823,9 +2864,7 @@ def device_summaries(state: Any, house: House, days: int, now: datetime) -> list
             DeviceSummary(
                 **energy.model_dump(),
                 behavior=behavior.value if behavior is not None else None,
-                unchanged_since=unchanged_since(house, device, today, first_month(state))
-                if energy.energy_kwh is not None and device.key not in cyclic
-                else None,
+                unchanged_since=still.get(device.key),
                 last_start=max((c.start for c in kept), default=None),
                 alert=alert_of(cycles, notes_of(state.database, device.key), house.zone, now)
                 if cycles

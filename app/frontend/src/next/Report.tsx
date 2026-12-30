@@ -19,7 +19,7 @@ import { GapKeys } from "./coverage";
 import { Gaps } from "./Gaps";
 import HistoryWait from "./HistoryWait";
 import { EnergyList } from "./EnergyList";
-import { countedOnce } from "./upstream";
+import { countedOnce, leastOf } from "./upstream";
 import { DayRequests, RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
@@ -604,7 +604,7 @@ function DevicesShare({ devices, unmeasured, total }: { devices: DeviceEnergy[];
 export function DevicesPane({ devices, unmeasured, total, note }: { devices: DeviceEnergy[]; unmeasured: Unmeasured | null; total: number | null; note?: string }) {
   const { t } = useI18n();
   const { go } = usePanel();
-  const shown = devices.filter((item) => (item.energy_kwh ?? 0) >= 0.005 || (item.partial_kwh ?? 0) >= 0.05).sort((a, b) => (b.energy_kwh ?? 0) - (a.energy_kwh ?? 0));
+  const shown = devices.filter((item) => (item.energy_kwh ?? 0) >= 0.005 || (item.partial_kwh ?? 0) >= 0.05).sort((a, b) => (leastOf(b) ?? 0) - (leastOf(a) ?? 0));
   if (shown.length === 0 && !unmeasured) return <Message title={t("next.no_device_energy")} />;
   return (
     <div className="nx-devices-pane">

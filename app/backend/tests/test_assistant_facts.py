@@ -225,7 +225,7 @@ def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: Tes
     day = datetime.now(PARIS).date() - timedelta(days=1)
     url = f"/api/history/day/{day}"
     apart = api.get(url).json()
-    assert "included_devices" not in asyncio.run(get_energy(state, day.isoformat()))
+    assert "device_notes" not in asyncio.run(get_energy(state, day.isoformat()))
 
     link = {"stat_consumption": "sensor.dryer", "included_in_stat": "sensor.heater"}
     state.home_assistant = SimpleNamespace(energy_preferences={"device_consumption": [link]})
@@ -246,9 +246,42 @@ def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: Tes
 
     said = "déjà comptée dans l'énergie de Ballon cellier"
     tool = asyncio.run(get_energy(state, day.isoformat()))
-    assert tool["included_devices"] == {"Sèche-linge": said}
+    assert tool["device_notes"]["Sèche-linge"] == said
+    half = f"{dryer['energy_kwh']:.2f}\u00a0kWh".replace(".", ",")
+    assert tool["device_notes"]["Ballon cellier"].startswith(f"dont {half} qu'aucun appareil")
+    total = f"{2 * dryer['energy_kwh']:.2f}\u00a0kWh".replace(".", ",")
+    assert tool["all_tracked_devices"] == total == tool["measured"]["devices"]["Ballon cellier"]
+    rest = f"{once['unmeasured']['energy_kwh']:.2f}\u00a0kWh".replace(".", ",")
+    assert tool["not_measured_by_any_device"] == rest
     assert said in _facts(state, "Combien a consommé le sèche-linge hier ?")
     assert said not in _facts(state, "Combien a consommé le ballon cellier hier ?")
+
+
+def test_a_stuck_counter_is_not_said_to_have_used_nothing(
+    state: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    day = datetime.now(PARIS).date() - timedelta(days=1)
+    stopped = day - timedelta(days=60)
+
+    class Stuck(Linked):
+        def read(self, entity_id: str, period: str, start: datetime, end: datetime) -> list[Any]:
+            found = super().read(entity_id, period, start, end)
+            if entity_id != "sensor.dryer":
+                return found
+            return [
+                a
+                if a.start.astimezone(PARIS).date() <= stopped
+                else a.model_copy(update={"energy_kwh": 0.0})
+                for a in found
+            ]
+
+    state.aggregator = Stuck()
+    monkeypatch.setattr(configuration, "keys_with", lambda *_: [])  # suivi seulement
+    tool = asyncio.run(get_energy(state, day.isoformat()))
+    assert "Sèche-linge" not in tool["measured"]["devices"]
+    assert tool["device_notes"]["Sèche-linge"].startswith("compteur inchangé depuis le ")
+    text = _facts(state, "Combien a consommé le sèche-linge hier ?")
+    assert "énergie inconnue" in text and "compteur inchangé" in text and "0,00" not in text
 
 
 def test_which_appliance_used_the_most(state: Any) -> None:

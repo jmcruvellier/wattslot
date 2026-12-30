@@ -2850,7 +2850,8 @@
       "included": "inbegrepen in {device}",
       "file": "verbruik inbegrepen in {device}",
       "partial": "geen meting: volgens de apparaten erachter",
-      "incomplete": "onvolledige meting: minstens {energy}",
+      "incomplete": "minstens {energy} ontbreekt in zijn uren zonder meting",
+      "unknown": "onbekend: meter ongewijzigd",
       "exceeded": "minder dan zijn apparaten: metingen controleren",
       "more": "Nog {count} tonen",
       "less": "Minder tonen",
@@ -2859,7 +2860,8 @@
       "undetailed": "Niet uitgesplitst verbruik",
       "undetailed_help": "Erachter aangesloten maar niet gevolgde apparaten, eigen verbruik en verliezen"
     },
-    "list_total": "Totaal van de {count} gemeten apparaten",
+    "list_total_one": "Gemeten apparaat",
+    "list_total_other": "Totaal van de {count} gemeten apparaten",
     "find_device": "Zoek een apparaat",
     "none_found": "Geen apparaat komt overeen met \"{text}\".",
     "sort": {

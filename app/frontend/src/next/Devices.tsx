@@ -22,7 +22,7 @@ import type { DeviceTab } from "./routes";
 import { useShell } from "./shell";
 import { Btn, Message, Plain, Split, Tabs } from "./ui";
 import { energyText, shortDay } from "./units";
-import { countedOnce } from "./upstream";
+import { countedOnce, leastOf } from "./upstream";
 
 type Side = "placed" | "followed";
 type Span = "today" | "month";
@@ -272,7 +272,7 @@ function SourceEntry({ which, chosen }: { which: Source; chosen: string | null }
 
 function sorted(devices: DeviceEnergy[], by: Sort, language: string): DeviceEnergy[] {
   const name = (a: DeviceEnergy, b: DeviceEnergy) => a.name.localeCompare(b.name, language, { numeric: true });
-  const value = (item: DeviceEnergy) => (by === "cost" ? costOf(item).cost : item.energy_kwh) ?? -Infinity;
+  const value = (item: DeviceEnergy) => (by === "cost" ? costOf(item).cost : leastOf(item)) ?? -Infinity;
   // Ce qui n'est pas mesuré passe après zéro.
   return [...devices].sort((a, b) => (by === "name" || value(a) === value(b) ? name(a, b) : value(b) - value(a)));
 }
@@ -288,7 +288,7 @@ function Total({ devices, every }: { devices: DeviceEnergy[]; every: DeviceEnerg
   const share = all > 0 ? costs.reduce((sum, item) => sum + item.energy * item.share, 0) / all : 1;
   return (
     <p className="nx-total">
-      <span>{t("next.list_total", { count })}</span>
+      <span>{t(count === 1 ? "next.list_total_one" : "next.list_total_other", { count })}</span>
       <strong>{energyText(all)}</strong>
       {costs.length > 0 && (
         <strong>

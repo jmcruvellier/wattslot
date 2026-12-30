@@ -164,13 +164,15 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
     const battery = live?.batteries?.find((item) => item.key === history.key);
     const reading = live?.instant?.devices?.[history.key]?.reading ?? (which ? live?.instant?.readings?.[which] : undefined);
     const draws = ownPower(live, history.key);
+    // Compteur peut-être figé : son zéro n'est pas une consommation nulle.
+    const still = !which && total("energy_kwh") === 0 && summary?.unchanged_since;
     return [
       now && { label: t("next.right_now"), value: now.value ?? "—", help: now.value === null || which === "battery" ? now.state : live?.instant ? readingNote(reading, language, t) : since && until ? t("next.mean_of", { start: time(since, language), end: time(until, language) }) : undefined },
       !which && draws !== null && { label: t("next.right_now"), value: power(draws) },
       battery !== undefined && { label: t("next.stored"), value: energy(battery.stored_kwh, 1) },
       ...(back
         ? sides.map((side, index) => ({ label: t(side.label), value: energy(total(index === 0 ? "energy_kwh" : "returned_kwh"), 1) }))
-        : [{ label: t(which === "sun" ? "next.produced_so_far" : which ? "next.bought" : "next.consumed_so_far"), value: energy(total("energy_kwh")), help: last !== undefined ? t("next.until", { time: wholeHour(last + 1, language) }) : undefined }]),
+        : [{ label: t(which === "sun" ? "next.produced_so_far" : which ? "next.bought" : "next.consumed_so_far"), value: still ? "—" : energy(total("energy_kwh")), help: still ? t("next.upstream.unknown") : last !== undefined ? t("next.until", { time: wholeHour(last + 1, language) }) : undefined }]),
       own?.exceeded ? { label: t("next.upstream.undetailed"), value: "—", help: t("next.upstream.exceeded") } : null,
       own?.undetailed_kwh != null && own.undetailed_kwh >= 0.005 ? { label: t("next.upstream.undetailed"), value: energy(own.undetailed_kwh), help: t("next.upstream.undetailed_help") } : null,
     ];

@@ -41,7 +41,14 @@ from wattslot.assistant.context import ScreenContext, balance_facts, flow_facts
 from wattslot.assistant.open_webui import HistoryLine
 from wattslot.assistant.outlook import WORDS as DAY_WORDS
 from wattslot.assistant.outlook import Outlook, day_asked, outlook
-from wattslot.assistant.tools import _plain, clock, cycles_text, period_of, tariff_of_day
+from wattslot.assistant.tools import (
+    _plain,
+    clock,
+    cycles_text,
+    device_notes,
+    period_of,
+    tariff_of_day,
+)
 from wattslot.assistant.words import WORDS, Words
 from wattslot.detection import DeviceKind
 from wattslot.home_model import HomeDevice
@@ -352,15 +359,13 @@ def _device(
             found.append(texts[f"assistant.facts.{why}"])
     if not topics & {"energy", "cost"}:
         return found
-    if energy.energy_kwh is None:
+    if energy.energy_kwh is None or energy.key in span.unchanged:
         found.append(texts["assistant.facts.energy_unknown"])
-        return found
+        return found + device_notes(span, energy, lang)
     if "energy" in topics:
         value = energy_text(energy.energy_kwh, lang)
         found.append(texts["assistant.facts.energy"].format(value=value))
-        above = next((d.name for d in span.devices if d.key == energy.parent), None)
-        if above is not None:
-            found.append(texts["assistant.facts.included"].format(device=above))
+        found += device_notes(span, energy, lang)
     if "cost" not in topics:
         return found
     if energy.cost_eur is not None:

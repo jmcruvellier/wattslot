@@ -2525,7 +2525,7 @@
     "cycle_hollow": "Rekonstruierter Durchlauf",
     "day_hourly": "Durchläufe aus den Stundenwerten des Zählers rekonstruiert: Zeiten auf die Stunde genau.",
     "day_cycles_unknown": "Durchläufe an diesem Tag mangels Messwerten unbekannt: {devices}.",
-    "solar_share": "{percent} % Sonne",
+    "solar_share": "{percent} % Sonne",
     "forecast_none": "Die erste Prognose dieses Tages wurde nicht aufbewahrt. WattSlot bewahrt die jedes Tages 90 Tage auf.",
     "forecast_not_kept": "Die Prognose dieses Tages ist nicht mehr gespeichert, nur die von gestern und heute.",
     "quantity": "Größe",
@@ -2850,7 +2850,8 @@
       "included": "in {device} enthalten",
       "file": "Verbrauch in {device} enthalten",
       "partial": "keine Messung: nach den dahinter angeschlossenen Geräten",
-      "incomplete": "unvollständige Messung: mindestens {energy}",
+      "incomplete": "mindestens {energy} fehlen in seinen Stunden ohne Messung",
+      "unknown": "unbekannt: Zähler unverändert",
       "exceeded": "weniger als seine Geräte: Messungen prüfen",
       "more": "{count} weitere anzeigen",
       "less": "Weniger anzeigen",
@@ -2859,7 +2860,8 @@
       "undetailed": "Nicht aufgeschlüsselter Verbrauch",
       "undetailed_help": "Dahinter angeschlossene, nicht erfasste Geräte, eigener Verbrauch und Verluste"
     },
-    "list_total": "Summe der {count} gemessenen Geräte",
+    "list_total_one": "Gemessenes Gerät",
+    "list_total_other": "Summe der {count} gemessenen Geräte",
     "find_device": "Gerät suchen",
     "none_found": "Kein Gerät passt zu „{text}“.",
     "sort": {

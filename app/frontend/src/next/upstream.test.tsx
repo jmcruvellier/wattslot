@@ -7,7 +7,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import type { DeviceEnergy } from "./data";
 import { EnergyList } from "./EnergyList";
 import { EMPTY_HOUSE, HouseContext, type House } from "./home";
-import { branches, countedOnce, type Branch } from "./upstream";
+import { branches, countedOnce, leastOf, type Branch } from "./upstream";
 
 beforeEach(() => {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR"]);
@@ -61,6 +61,12 @@ describe("les totaux", () => {
   });
 });
 
+describe("le rang", () => {
+  it("sans mesure, vient du minimum connu", () => {
+    expect([device("a", null, { partial_kwh: 2 }), device("b", 1, { partial_kwh: 9 }), device("c", null)].map(leastOf)).toEqual([2, 1, null]);
+  });
+});
+
 describe("la liste", () => {
   it("garde le nom de chacun, en retrait, sans « dont »", () => {
     const row = show([UPS, SERVER, TV]);
@@ -75,11 +81,12 @@ describe("la liste", () => {
   });
 
   it("ne fait pas passer un total partiel pour une mesure, et signale une incohérence", () => {
-    const row = show([device("onduleur", null, { partial_kwh: 2 }), SERVER, device("prise", 1, { exceeded: true }), device("coupé", 3, { partial_kwh: 0.5 })]);
+    const row = show([device("onduleur", null, { partial_kwh: 2 }), SERVER, device("prise", 1, { exceeded: true }), device("coupé", 3, { partial_kwh: 0.5 }), device("année", 748.6, { partial_kwh: 0.09 })]);
     expect(row("onduleur")).toHaveTextContent("≥ 2,0 kWh");
     expect(row("onduleur")).toHaveTextContent("mesure absente");
     expect(row("prise")).toHaveTextContent("mesures à vérifier");
-    expect(row("coupé")).toHaveTextContent("mesure incomplète : au moins 3,5 kWh");
+    expect(row("coupé")).toHaveTextContent("il manque au moins 0,5 kWh pendant ses heures sans mesure");
+    expect(row("année")).not.toHaveTextContent("il manque"); // moins d'un demi pour cent : tu
   });
 
   it("dit un compteur inchangé, jamais quand il a compté", () => {

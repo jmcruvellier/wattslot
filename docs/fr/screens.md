@@ -97,10 +97,11 @@ Les appareils que WattSlot sait placer sous **Pilotables**, les autres sous **Su
 - La fiche de l'onduleur donne la **consommation non détaillée** : ce qu'aucun des appareils branchés derrière n'explique. Ce peut être des appareils non suivis, sa propre consommation et ses pertes.
 - Montré sans son appareil en amont (autre onglet, recherche), un appareil dit dans lequel il est *inclus*.
 - `≥` devant une énergie : l'appareil en amont n'était pas mesuré, et le chiffre n'additionne que ceux branchés derrière. C'est un minimum.
+- *Il manque au moins … pendant ses heures sans mesure* : l'appareil en amont n'a pas été mesuré tout le temps ; son énergie est la sienne, et le manque connu vient de ceux branchés derrière.
 - *Mesures à vérifier* : les appareils branchés derrière comptent plus que celui en amont. Rien n'est corrigé.
 - Home Assistant ne garde que le lien actuel : les jours, mois et années passés le suivent aussi, même si l'appareil était alors branché ailleurs.
 
-**Inchangé depuis le…** Un compteur qui avançait presque chaque jour, puis plus du tout pendant 14 jours, est peut-être figé : vérifiez son capteur dans Home Assistant. L'appareil peut aussi être simplement débranché. Ses mesures sont gardées telles quelles.
+**Inchangé depuis le…** Un compteur qui avançait presque chaque jour, puis plus du tout pendant 14 jours, est peut-être figé : vérifiez son capteur dans Home Assistant. L'appareil peut aussi être simplement débranché. Ses mesures sont gardées telles quelles. Sa consommation est alors dite inconnue, pas nulle.
 
 Touchez un appareil pour ouvrir sa fiche :
 

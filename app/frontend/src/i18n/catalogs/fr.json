@@ -2525,7 +2525,7 @@
     "cycle_hollow": "Cycle reconstitué",
     "day_hourly": "Cycles reconstitués d'après les heures du compteur : horaires à l'heure près.",
     "day_cycles_unknown": "Cycles inconnus ce jour-là, faute de mesures : {devices}.",
-    "solar_share": "{percent} % solaire",
+    "solar_share": "{percent} % solaire",
     "forecast_none": "La première prévision de ce jour n'a pas été gardée. WattSlot garde celle de chaque jour pendant 90 jours.",
     "forecast_not_kept": "La prévision de ce jour n'est plus gardée. Elle l'est pour hier et pour aujourd'hui.",
     "quantity": "Grandeur",
@@ -2850,7 +2850,8 @@
       "included": "inclus dans {device}",
       "file": "consommation incluse dans {device}",
       "partial": "mesure absente : d'après les appareils branchés derrière",
-      "incomplete": "mesure incomplète : au moins {energy}",
+      "incomplete": "il manque au moins {energy} pendant ses heures sans mesure",
+      "unknown": "inconnu : compteur inchangé",
       "exceeded": "moins que ses appareils : mesures à vérifier",
       "more": "Afficher {count} de plus",
       "less": "Réduire",
@@ -2859,7 +2860,8 @@
       "undetailed": "Consommation non détaillée",
       "undetailed_help": "Appareils branchés derrière mais non suivis, sa propre consommation et ses pertes"
     },
-    "list_total": "Total des {count} appareils mesurés",
+    "list_total_one": "Appareil mesuré",
+    "list_total_other": "Total des {count} appareils mesurés",
     "find_device": "Chercher un appareil",
     "none_found": "Aucun appareil ne correspond à « {text} ».",
     "sort": {
