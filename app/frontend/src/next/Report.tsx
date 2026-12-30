@@ -9,7 +9,7 @@ import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
-import { endClock, percent, percentText, sharePart, shareText, time, wholeHour } from "../plan/format";
+import { endClock, percentText, sharePart, shareText, time, wholeHour } from "../plan/format";
 import { LevelPill, QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
@@ -33,7 +33,6 @@ import { useSeries } from "./series";
 import { SeriesKey } from "./SeriesKey";
 import { useShell } from "./shell";
 import { DayCurves } from "./Timeline";
-import Markdown from "./assistant/Markdown";
 import { co2Fact, co2Text } from "./co2";
 import { BatteryPhases, CompareChart } from "./Compare";
 import { CoverageNote, DayNav, lastMeasure, PeriodPicker } from "./PeriodPicker";
@@ -696,9 +695,6 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
 
 const COMPARED: LineKey[] = ["production", "consumption", "grid_import", "grid_export", "charge", "discharge", "soc_max", "soc"];
 
-/** Assez à lire pour une colonne à côté des chiffres : une phrase seule y laisserait un grand vide. */
-const BESIDE_LEAST = 280; // caractères
-
 /** Un jour dont le plan n'est plus gardé : sa première prévision, telle qu'elle avait été faite,
  * face aux mesures. */
 function KeptForecast({ report }: { report: DayReport }) {
@@ -730,7 +726,7 @@ function ComparedTable({ report, lines, capacity }: { report: DayReport; lines: 
   const amount = (line: CardLine, value: number | null) =>
     (line.key === "soc" || line.key === "soc_max") && value !== null && capacity ? percentText((value / capacity) * 100) : energyText(value);
   return (
-    <table className="nx-table">
+    <table className="nx-table nx-compared">
       <thead>
         <tr>
           <th scope="col">{t("next.quantity")}</th>
@@ -777,7 +773,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
     if (key !== "soc" && key !== "soc_max") return value;
     return value !== null && capacity ? (value / 100) * capacity : null;
   };
-  const beside = (view.recommendation?.length ?? 0) >= BESIDE_LEAST || (view.battery_curves?.length ?? 0) > 1;
+  const beside = (view.battery_curves?.length ?? 0) > 1;
   const compared = COMPARED.map((key) => {
     const line = (view.cards?.day ?? view.cards?.at_reading)?.find((item) => item.key === key);
     return line && { ...line, measured_kwh: same(key) ?? line.measured_kwh };
@@ -836,20 +832,8 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
           </section>
           {report.when !== "future" && <CompareChart report={report} />}
         </div>
-        {/* À côté des chiffres sur un volet large, à la suite sinon. */}
+        {/* Plusieurs batteries : à côté des chiffres sur un volet large, à la suite sinon. */}
         <div>
-          {(view.recommendation || (view.departure && report.battery)) && (
-            <section className="nx-plan-text">
-              <h3>{t("next.forecast_plan")}</h3>
-              {view.recommendation && <Markdown text={view.recommendation} />}
-              {view.departure && report.battery && (
-                <p>
-                  {t("next.departure", { percent: percent(view.departure.soc_percent) })}
-                  {view.departure.expected_percent !== null && ` ${t("next.departure_expected", { percent: percent(view.departure.expected_percent) })}`}
-                </p>
-              )}
-            </section>
-          )}
           <PhasesCard view={view} />
           <BatteryPhases view={view} report={report} />
         </div>

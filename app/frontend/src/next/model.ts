@@ -319,6 +319,25 @@ export function labelSides(segs: Seg[], width: number, t: T, char = 6.8, now: nu
   });
 }
 
+/** Horaire de ce qu'explique le plan, avec les mots de la frise. Un cycle parmi plusieurs du même
+ * appareil a le sien ; une filtration en plusieurs plages les donne toutes, là où la frise n'écrit
+ * que son premier départ et sa dernière fin. */
+export function explainedWhen(row: DayRow, name: string, view: DayView, now: number | null, language: Language, t: T, past = false): string {
+  if (row.type === "cycle") {
+    const own = row.segs.filter((item) => item.cycle === name);
+    if (own.length === 0 || own.length === row.segs.length) return row.when;
+    return describe({ ...row, segs: own }, language, t, now, view.confirmed_starts ?? [], view.timeline.statuses, past).when;
+  }
+  if (row.type !== "runtime") return row.when;
+  const spans: { start: number; end: number }[] = [];
+  for (const item of row.segs) {
+    const last = spans[spans.length - 1];
+    if (last && follows(last.end, item.start)) last.end = Math.max(last.end, item.end);
+    else spans.push({ start: item.start, end: item.end });
+  }
+  return spans.length > 1 ? new Intl.ListFormat(language).format(spans.map((item) => span(item.start, item.end, language, t, past))) : row.when;
+}
+
 /** État d'un cycle du jour (« Sèche-linge #2 » compris), sinon celui de son appareil. */
 export function cycleState(rows: DayRow[], cycle: string): RowState | null {
   const row = rows.find((item) => item.device === cycle.replace(/ #\d+$/, ""));

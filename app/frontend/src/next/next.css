@@ -1507,6 +1507,17 @@ html[data-design="next"] .nx select.nx-period-select {
   font-size: var(--sm);
 }
 
+/* Une valeur et son unité ne se séparent pas : le nom de la grandeur passe à la ligne à leur place. */
+.nx-compared td {
+  white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .nx-compared :is(th, td):not(:first-child) {
+    padding-left: var(--s1);
+  }
+}
+
 /* ---- Maintenant ---- */
 .nx-now {
   display: flex;
@@ -3494,7 +3505,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 /* Prévu : tout à la suite ou, selon la largeur du volet lui-même (écran, assistant ancré), les
- * chiffres et la courbe à gauche, le texte du plan à droite. En em : le seuil suit le texte. */
+ * chiffres et la courbe à gauche, les phases et les batteries à droite. En em : le seuil suit le texte. */
 .nx-forecast {
   container: forecast / inline-size;
 }
@@ -3514,8 +3525,7 @@ html[data-design="next"] .nx select.nx-period-select {
   display: none;
 }
 
-.nx-forecast section:not(.nx-compare),
-.nx-plan-text {
+.nx-forecast section:not(.nx-compare) {
   display: grid;
   gap: var(--s2);
 }
@@ -3560,19 +3570,6 @@ html[data-design="next"] .nx select.nx-period-select {
       grid-template-columns: max-content minmax(0, 1fr);
     }
   }
-}
-
-.nx .nx-plan-text ul {
-  display: grid;
-  gap: var(--s1);
-  padding-left: var(--s4);
-  list-style: disc;
-}
-
-.nx-plan-text p,
-.nx-plan-text ul {
-  max-width: 68ch;
-  line-height: 1.5;
 }
 
 .nx-strip {
@@ -6730,6 +6727,19 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   gap: var(--s3);
   padding-block: var(--s3);
   border-bottom: 1px solid var(--border);
+}
+
+/* Le nom, et l'horaire à droite ; un horaire long passe dessous. */
+.nx-why-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--s3);
+}
+
+.nx-why-name > small {
+  color: var(--text-dim);
 }
 
 /* ---- Assistant ---- */

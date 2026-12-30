@@ -98,6 +98,8 @@ class DeviceExplanation(BaseModel):
     device: str
     explanation: Explanation
     text: str = ""  # rédigée dans la langue demandée
+    # La même sans l'objectif, dit une fois pour tout le plan ; vide sans autre raison.
+    why: str = ""
 
 
 def weather_quality(production_kwh: float, best_kwh: float | None) -> Weather | None:
@@ -300,7 +302,10 @@ def explanations(
             name = item.ident if isinstance(item, Slot) else device
             found.append(
                 DeviceExplanation(
-                    device=name, explanation=explanation, text=render(explanation, lang)
+                    device=name,
+                    explanation=explanation,
+                    text=render(explanation, lang),
+                    why=render(explanation, lang, without=("objective",)),
                 )
             )
     indicators = plan.indicators

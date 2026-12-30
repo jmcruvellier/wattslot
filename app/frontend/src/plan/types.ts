@@ -293,6 +293,7 @@ export interface PlanAlternative {
 export interface DeviceExplanation {
   device: string;
   text: string;
+  why?: string; // la même sans l'objectif, déjà dit pour tout le plan ; vide sans autre raison
   // Explication structurée : autres départs proposés, départ choisi par l'utilisateur.
   // ``raisons`` : codes des raisons du créneau (« solar_share », « cheap_hours »…) et leurs
   // paramètres, pour la raison en quelques mots (shortReason).

@@ -68,7 +68,7 @@ Nothing to do when updating: your settings, your history and your plan are kept.
 ## Features
 
 - **Reads your home from Home Assistant**: the Energy dashboard gives the solar production, the grid, the battery and the tracked appliances; past data comes from the statistics. Nothing to type in to get started.
-- **Daily plan and seven-day horizon**: when to start each appliance, when to charge or discharge the battery, from the solar forecast and your prices (single price, off-peak hours, colour days, dynamic prices read from an entity).
+- **Daily plan and seven-day horizon**: when to start each appliance and how the battery is expected to charge and discharge, from the solar forecast and your prices (single price, off-peak hours, colour days, dynamic prices read from an entity).
 - **Your home, your rules**: appliance behaviours, time windows, recurrences, battery settings, and what to optimise (cost, self-consumption, grid draw, CO₂). Ready-made templates, backup and sharing.
 - **Made for every day**: **Schedule** (now, the day, the week), **Report** (day, month, year) and **Devices**, on a phone, a tablet or a computer. Five themes with automatic light and dark, six languages.
 - **Reports you can check**: what each day, month or year cost, where the energy came from, and what each appliance used, cycle by cycle, compared with what is usual. What was not measured is said, never guessed.

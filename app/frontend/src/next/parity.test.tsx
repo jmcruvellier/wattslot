@@ -123,7 +123,7 @@ describe("parité avec la 1.0.4", () => {
     serve({ "api/views/today": { ...TODAY, explanations: [{ device: "Lave-linge", text: "Au soleil de midi" }] } });
     await open("#/planning");
     await userEvent.click(await screen.findByRole("button", { name: /Pourquoi ce plan/ }));
-    expect(await screen.findByRole("heading", { name: "Ce que vise le calcul" })).toBeInTheDocument();
+    expect(await screen.findByText(/^Objectif : /)).toBeInTheDocument();
     expect(screen.getByText("Au soleil de midi")).toBeInTheDocument();
   });
 

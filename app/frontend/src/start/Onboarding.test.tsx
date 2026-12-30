@@ -81,7 +81,7 @@ describe("Onboarding", () => {
     // Connexion faite : trois étapes, la maison d'abord.
     expect(screen.getByText("Étape 1 sur 3")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Voici ce que nous avons trouvé chez vous" })).toBeInTheDocument();
-    expect(await screen.findByText("5,1 kWh, chargée au meilleur moment")).toBeInTheDocument();
+    expect(await screen.findByText("5,1 kWh, charge et décharge prévues")).toBeInTheDocument();
     expect(screen.getByText("Suivi seulement")).toBeInTheDocument();
     await user.click(screen.getByRole("checkbox", { name: /Frigo/ }));
     await user.click(screen.getByRole("button", { name: "C'est bon, continuer" }));

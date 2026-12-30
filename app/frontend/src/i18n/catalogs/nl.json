@@ -690,7 +690,7 @@
     },
     "notification": {
       "title": "Meldingen",
-      "help": "Door Home Assistant na elke automatische berekening naar het gekozen apparaat verstuurd (companion-app). Standaard staat niets aan, om de vorige versie niet te dubbelen zolang die nog meldingen stuurt.",
+      "help": "Door Home Assistant na elke automatische berekening naar het gekozen apparaat verstuurd (companion-app). Er wordt niets verstuurd zolang er geen apparaat is gekozen. Standaard staan alleen de waarschuwingen over systeembronnen aan.",
       "service": "Gemeenschappelijk apparaat",
       "other": "Andere meldingsdienst of script",
       "use": "Gebruiken",
@@ -1380,7 +1380,7 @@
     "full_charge_grid_hint": "Alleen als uw batterij uit het net kan laden. WattSlot stelt de lading voor op de goedkoopste nachturen, voor het actieve bereik begint; u kiest.",
     "control": {
       "script": "Opties toepassen met het script",
-      "hint": "Experimenteel. Met een Home Assistant-script laat „Plannen” op de kaart Vandaag WattSlot het script starten aan het begin van de optie (variabele action: grid_charge of hold, met start, end, energy_kwh en target_percent), en aan het einde (action: end). Het script stelt de batterij in.",
+      "hint": "Experimenteel. Met een Home Assistant-script wordt de volledige lading die u bevestigt door dat script toegepast: WattSlot start het aan het begin van de optie (variabele action: grid_charge of hold, met start, end, energy_kwh en target_percent), en aan het einde (action: end). Het script stelt de batterij in.",
       "test": "Script testen (alleen einde)",
       "testing": "Testen…",
       "tested": "Script gestart met action: end.",
@@ -1389,7 +1389,7 @@
       "when": "Wanneer",
       "confirm": "na mijn akkoord",
       "auto": "automatisch",
-      "when_hint": "Na uw akkoord: „Plannen” op de kaart Vandaag. Automatisch: WattSlot plant zelf de goedkoopste optie van morgen, zonder te vragen; u kunt die altijd annuleren."
+      "when_hint": "Na mijn akkoord: u bevestigt de voorgestelde volledige lading. Automatisch: WattSlot plant zelf de goedkoopste optie van vandaag of morgen, zonder te vragen; u kunt die altijd annuleren."
     },
     "full_charge_grid_power": "Vermogen van de lading uit het net",
     "full_charge_grid_power_hint": "Leeg gelaten: het maximale laadvermogen. Met een lager vermogen duurt het laden langer, nog steeds in de goedkoopste uren voor het actieve bereik opent. Het script van de batterij ontvangt het (power_w)."
@@ -2176,13 +2176,13 @@
       "kinds": {
         "SolarInstallation": "Opwekking gevolgd",
         "GridConnection": "Afname en overschot gevolgd",
-        "Battery": "Op het beste moment geladen",
-        "battery_capacity": "{kwh} kWh, op het beste moment geladen",
-        "WaterHeater": "Op het beste moment verwarmd",
-        "WashingMachine": "Op het beste moment gestart",
-        "Dryer": "Op het beste moment gestart",
-        "Dishwasher": "Op het beste moment gestart",
-        "PoolPump": "Filtering op het beste moment",
+        "Battery": "Laden en ontladen voorspeld",
+        "battery_capacity": "{kwh} kWh, laden en ontladen voorspeld",
+        "WaterHeater": "Aanbevolen verwarmingstijd",
+        "WashingMachine": "Aanbevolen starttijd",
+        "Dryer": "Aanbevolen starttijd",
+        "Dishwasher": "Aanbevolen starttijd",
+        "PoolPump": "Aanbevolen filteruren",
         "OtherLoad": "Alleen gevolgd"
       },
       "no_appliance": "In het energiedashboard is geen apparaat gevonden om in te plannen. Voeg je wasmachine, je boiler… toe: zonder hen heeft WattSlot niets aan te raden."
@@ -2545,8 +2545,6 @@
     "cost_estimated": "Geschatte kosten",
     "share_of_best": "{percent}% van de beste van de laatste {days} dagen",
     "at_time": "om {time}",
-    "departure": "Batterij op {percent}% aan het begin van de dag.",
-    "departure_expected": "Verwacht: {percent}%.",
     "all_planned": "Alles is gepland, er is nog niets gemeten.",
     "all_measured": "Volledig gemeten dag.",
     "less_than_yesterday": "{amount} minder dan gisteren.",
@@ -2644,6 +2642,7 @@
     "cycle_running_since": "Cyclus van {date} loopt sinds {time}.",
     "cycle_provisional": "Voorlopig: {values}",
     "cycle_last": "Laatst geanalyseerde cyclus: {date}",
+    "labelled": "{label}: {value}",
     "cycle_stopped": "gestopt om {time}",
     "cycle_now": "Lopende cyclus",
     "cycle_now_until": "Lopende cyclus, geschat einde {time}",
@@ -3140,10 +3139,8 @@
       "once_confirmed": "Het plan en de volgende dagen tellen ze pas mee na bevestiging."
     },
     "why_plan": "Waarom dit plan?",
-    "why_goal": "Waar de berekening op mikt",
-    "why_result": "Wat ze verwacht",
+    "why_goal": "Doel: {goal}.",
     "why_devices": "Waarom deze tijden",
-    "why_data": "Waarop ze steunt",
     "why_watch": "Aandachtspunten",
     "why_none": "Geen apparaat te plannen die dag: niets uit te leggen.",
     "why_computed": "Berekend om {time}",
@@ -3319,7 +3316,6 @@
     "why_ask_question": "Waarom dit plan?",
     "forecast_trust": "Betrouwbaarheid",
     "forecast_numbers": "De dag in cijfers",
-    "forecast_plan": "Wat het plan zegt",
     "week_today_note": "Vandaag: gemeten tot {time}, daarna gepland, zoals in de balans.",
     "instant": {
       "old": "meting van {time}",

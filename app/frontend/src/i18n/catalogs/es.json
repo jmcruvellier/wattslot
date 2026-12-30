@@ -690,7 +690,7 @@
     },
     "notification": {
       "title": "Notificaciones",
-      "help": "Enviadas por Home Assistant al dispositivo elegido (aplicación complementaria) tras cada cálculo automático. Nada está activado por defecto, para no duplicar la versión anterior mientras siga notificando.",
+      "help": "Enviadas por Home Assistant al dispositivo elegido (aplicación complementaria) tras cada cálculo automático. No se envía nada mientras no se elija un dispositivo. Solo las alertas de recursos están activadas por defecto.",
       "service": "Dispositivo común",
       "other": "Otro servicio de notificación o script",
       "use": "Usar",
@@ -1380,7 +1380,7 @@
     "full_charge_grid_hint": "Solo si su batería puede cargarse desde la red. WattSlot propone la carga en las horas más baratas de la noche, antes de que empiece el rango activo; usted elige.",
     "control": {
       "script": "Aplicar las opciones con el script",
-      "hint": "Experimental. Con un script de Home Assistant, «Programar» en la tarjeta Hoy hace que WattSlot lance el script al inicio de la opción (variable action: grid_charge o hold, con start, end, energy_kwh y target_percent) y luego al final (action: end). El script ajusta la batería.",
+      "hint": "Experimental. Con un script de Home Assistant, la carga completa que usted confirma la aplica ese script: WattSlot lo lanza al inicio de la opción (variable action: grid_charge o hold, con start, end, energy_kwh y target_percent) y luego al final (action: end). El script ajusta la batería.",
       "test": "Probar el script (solo el final)",
       "testing": "Probando…",
       "tested": "Script lanzado con action: end.",
@@ -1389,7 +1389,7 @@
       "when": "Cuándo",
       "confirm": "tras mi aprobación",
       "auto": "automáticamente",
-      "when_hint": "Tras su aprobación: «Programar» en la tarjeta Hoy. Automáticamente: WattSlot programa él mismo la opción más barata de mañana, sin preguntar; siempre puede cancelarla."
+      "when_hint": "Tras mi aprobación: usted confirma la carga completa propuesta. Automáticamente: WattSlot programa él mismo la opción más barata de hoy o de mañana, sin preguntar; siempre puede cancelarla."
     },
     "full_charge_grid_power": "Potencia de la carga desde la red",
     "full_charge_grid_power_hint": "Vacía: la potencia de carga máxima. Con una potencia menor, la carga dura más, siempre en las horas más baratas antes de que se abra la franja activa. El script de la batería la recibe (power_w)."
@@ -2176,13 +2176,13 @@
       "kinds": {
         "SolarInstallation": "Producción seguida",
         "GridConnection": "Compras y excedentes seguidos",
-        "Battery": "Cargada en el mejor momento",
-        "battery_capacity": "{kwh} kWh, cargada en el mejor momento",
-        "WaterHeater": "Calentado en el mejor momento",
-        "WashingMachine": "Puesto en el mejor momento",
-        "Dryer": "Puesto en el mejor momento",
-        "Dishwasher": "Puesto en el mejor momento",
-        "PoolPump": "Filtración en el mejor momento",
+        "Battery": "Carga y descarga previstas",
+        "battery_capacity": "{kwh} kWh, carga y descarga previstas",
+        "WaterHeater": "Hora de calentamiento recomendada",
+        "WashingMachine": "Hora de inicio recomendada",
+        "Dryer": "Hora de inicio recomendada",
+        "Dishwasher": "Hora de inicio recomendada",
+        "PoolPump": "Horas de filtración recomendadas",
         "OtherLoad": "Solo seguido"
       },
       "no_appliance": "No se ha encontrado ningún aparato que colocar en el panel de energía. Añada su lavadora, su termo…: sin ellos, WattSlot no tendrá nada que recomendarle."
@@ -2545,8 +2545,6 @@
     "cost_estimated": "Coste estimado",
     "share_of_best": "{percent} % del mejor de los últimos {days} días",
     "at_time": "a las {time}",
-    "departure": "Batería al {percent} % al empezar el día.",
-    "departure_expected": "Previsto: {percent} %.",
     "all_planned": "Todo está previsto, nada se ha medido aún.",
     "all_measured": "Día totalmente medido.",
     "less_than_yesterday": "{amount} menos que ayer.",
@@ -2644,6 +2642,7 @@
     "cycle_running_since": "Ciclo del {date} en curso desde las {time}.",
     "cycle_provisional": "Provisional: {values}",
     "cycle_last": "Último ciclo analizado: {date}",
+    "labelled": "{label}: {value}",
     "cycle_stopped": "parado a las {time}",
     "cycle_now": "Ciclo en curso",
     "cycle_now_until": "Ciclo en curso, fin estimado a las {time}",
@@ -3140,10 +3139,8 @@
       "once_confirmed": "El plan y los días siguientes solo la cuentan una vez confirmada."
     },
     "why_plan": "¿Por qué este plan?",
-    "why_goal": "Lo que busca el cálculo",
-    "why_result": "Lo que espera",
+    "why_goal": "Objetivo: {goal}.",
     "why_devices": "Por qué estos horarios",
-    "why_data": "En qué se basa",
     "why_watch": "Puntos de atención",
     "why_none": "Ningún aparato que colocar ese día: nada que explicar.",
     "why_computed": "Calculado a las {time}",
@@ -3319,7 +3316,6 @@
     "why_ask_question": "¿Por qué este plan?",
     "forecast_trust": "Fiabilidad",
     "forecast_numbers": "El día en cifras",
-    "forecast_plan": "Lo que dice el plan",
     "week_today_note": "Hoy: medido hasta las {time}, luego previsto, como en el balance.",
     "instant": {
       "old": "lectura de las {time}",

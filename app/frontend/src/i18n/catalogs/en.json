@@ -690,7 +690,7 @@
     },
     "notification": {
       "title": "Notifications",
-      "help": "Sent by Home Assistant to the chosen device (companion app) after each automatic run. Nothing is enabled by default, so as not to double the previous version while it still notifies.",
+      "help": "Sent by Home Assistant to the chosen device (companion app) after each automatic run. Nothing is sent until a device is chosen. Only the resource alerts are on by default.",
       "service": "Common device",
       "other": "Other notification service or script",
       "use": "Use",
@@ -1380,7 +1380,7 @@
     "full_charge_grid_hint": "Only if your battery can charge from the grid. WattSlot suggests the charge at the cheapest night hours, before the active range opens; you choose.",
     "control": {
       "script": "Apply the options with the script",
-      "hint": "Experimental. With a Home Assistant script, “Schedule” on the Today card has WattSlot run the script when the option starts (variable action: grid_charge or hold, with start, end, energy_kwh and target_percent), then when it ends (action: end). The script sets the battery.",
+      "hint": "Experimental. With a Home Assistant script, the full charge you confirm is applied by that script: WattSlot runs it when the option starts (variable action: grid_charge or hold, with start, end, energy_kwh and target_percent), then when it ends (action: end). The script sets the battery.",
       "test": "Try the script (end only)",
       "testing": "Trying…",
       "tested": "Script run with action: end.",
@@ -1389,7 +1389,7 @@
       "when": "When",
       "confirm": "after my approval",
       "auto": "automatically",
-      "when_hint": "After your approval: “Schedule” on the Today card. Automatically: WattSlot schedules tomorrow's cheapest option itself, without asking; you can always cancel it."
+      "when_hint": "After my approval: you confirm the suggested full charge. Automatically: WattSlot schedules the cheapest option for today or tomorrow itself, without asking; you can always cancel it."
     },
     "full_charge_grid_power": "Power of the charge from the grid",
     "full_charge_grid_power_hint": "Left empty: the maximum charge power. With a lower power, the charge lasts longer, still in the cheapest hours before the active range opens. The battery script receives it (power_w)."
@@ -2176,13 +2176,13 @@
       "kinds": {
         "SolarInstallation": "Production monitored",
         "GridConnection": "Purchases and surplus monitored",
-        "Battery": "Charged at the best time",
-        "battery_capacity": "{kwh} kWh, charged at the best time",
-        "WaterHeater": "Heated at the best time",
-        "WashingMachine": "Started at the best time",
-        "Dryer": "Started at the best time",
-        "Dishwasher": "Started at the best time",
-        "PoolPump": "Filtration at the best time",
+        "Battery": "Charging and discharging forecast",
+        "battery_capacity": "{kwh} kWh, charging and discharging forecast",
+        "WaterHeater": "Suggested heating time",
+        "WashingMachine": "Suggested start time",
+        "Dryer": "Suggested start time",
+        "Dishwasher": "Suggested start time",
+        "PoolPump": "Suggested filtration hours",
         "OtherLoad": "Monitored only"
       },
       "no_appliance": "No appliance to place was found in the Energy dashboard. Add your washing machine, your water heater…: without them, WattSlot has nothing to recommend."
@@ -2545,8 +2545,6 @@
     "cost_estimated": "Estimated cost",
     "share_of_best": "{percent}% of the best of the last {days} days",
     "at_time": "at {time}",
-    "departure": "Battery at {percent}% at the start of the day.",
-    "departure_expected": "Expected: {percent}%.",
     "all_planned": "Everything is planned, nothing is measured yet.",
     "all_measured": "Fully measured day.",
     "less_than_yesterday": "{amount} less than yesterday.",
@@ -2644,6 +2642,7 @@
     "cycle_running_since": "Cycle of {date} running since {time}.",
     "cycle_provisional": "Provisional: {values}",
     "cycle_last": "Last analysed cycle: {date}",
+    "labelled": "{label}: {value}",
     "cycle_stopped": "stopped at {time}",
     "cycle_now": "Cycle in progress",
     "cycle_now_until": "Cycle in progress, estimated end {time}",
@@ -3140,10 +3139,8 @@
       "once_confirmed": "The plan and the following days count it only once confirmed."
     },
     "why_plan": "Why this plan?",
-    "why_goal": "What the calculation aims for",
-    "why_result": "What it expects",
+    "why_goal": "Objective: {goal}.",
     "why_devices": "Why these times",
-    "why_data": "What it relies on",
     "why_watch": "Points to watch",
     "why_none": "No appliance to place this day: nothing to explain.",
     "why_computed": "Calculated at {time}",
@@ -3319,7 +3316,6 @@
     "why_ask_question": "Why this plan?",
     "forecast_trust": "How reliable it is",
     "forecast_numbers": "The day in figures",
-    "forecast_plan": "What the plan says",
     "week_today_note": "Today: measured until {time}, then planned, as in the report.",
     "instant": {
       "old": "reading from {time}",
