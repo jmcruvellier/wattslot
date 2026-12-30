@@ -581,7 +581,8 @@ def test_questions_about_devices_behind_another_use_the_names_of_the_house() -> 
         '{"measured": {"devices": {"Prise bureau": "7,00 kWh ; Écran déjà compris dedans", '
         '"Écran": "2,50 kWh ; déjà comptée"}}, '
         '"not_detailed_by_its_devices": {"Prise bureau": "4,50 kWh de la consommation"}, '
-        '"whole_home_not_measured": "3,20 kWh pour toute la maison, en dehors de tous les appareils suivis"}'
+        '"whole_home_not_measured": "3,20 kWh pour toute la maison, '
+        'en dehors de tous les appareils suivis"}'
     )
 
     def flags(key: str, answer: str) -> list[str]:
