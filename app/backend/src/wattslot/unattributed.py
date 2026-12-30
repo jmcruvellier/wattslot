@@ -20,7 +20,7 @@ Une heure sans mesure est absente, jamais nulle. Trop peu de jours mesurés auto
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from statistics import median
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -154,6 +154,21 @@ class Habits:
             found.append(Hour(moment, min(kwh, base), kind, above))
         return found
 
+    def excesses(self, day: date, clocks: Iterable[int]) -> dict[int, dict[date, float]]:
+        """Dépassements nets des autres jours comparés, à ces heures d'horloge."""
+        compared = self._compared(day)
+        clear = self._clear(compared)
+        found: dict[int, dict[date, float]] = {clock: {} for clock in clocks}
+        for other in compared:
+            if other == day:
+                continue
+            base = self.base(other)
+            for moment, kwh in self.days[other]:
+                if moment.hour in found and kwh - base > clear:
+                    seen = found[moment.hour]
+                    seen[other] = seen.get(other, 0.0) + kwh - base
+        return found
+
     def _clear(self, compared: Sequence[date]) -> float:
         gaps = []
         for day in compared:
@@ -224,15 +239,37 @@ def _bar(start: int, hours: Sequence[Hour], count: int = 1) -> Bar:
     return Bar(start=start, parts={kind: round(kwh / count, 3) for kind, kwh in sums.items()})
 
 
+def _without(hour: Hour, taken: float) -> Hour:
+    """Ce qui reste d'une heure dont une part est attribuée à un équipement sans capteur : le
+    surplus de son habitude est un pic."""
+    if taken <= 0:
+        return hour
+    above = max(0.0, hour.above - taken)
+    base = hour.energy - taken - above
+    if hour.kind == "unsplit":
+        return Hour(hour.moment, 0.0, "unsplit", hour.above - taken)
+    return Hour(hour.moment, base, "peak" if above > CLEAR_KWH else "other", above)
+
+
 def breakdown(
-    habits: Habits, days: Iterable[date], today: date, by: Literal["hour", "month"]
+    habits: Habits,
+    days: Iterable[date],
+    today: date,
+    by: Literal["hour", "month"],
+    taken: Mapping[datetime, float] | None = None,
 ) -> Unattributed | None:
     """Répartition des jours mesurés parmi ``days`` : la somme de celle de chacun. ``None`` sans
-    aucune heure mesurée."""
+    aucune heure mesurée. ``taken`` : énergie de chaque heure (UTC) déjà attribuée à un équipement
+    sans capteur ; les habitudes se lisent sur toute la consommation, elle est retirée ensuite."""
     measured = [day for day in days if habits.days.get(day)]
     if not measured:
         return None
-    hours = [hour for day in measured for hour in habits.split(day)]
+    given = taken or {}
+    hours = [
+        _without(hour, given.get(hour.moment.astimezone(UTC), 0.0) if given else 0.0)
+        for day in measured
+        for hour in habits.split(day)
+    ]
     if all(hour.kind == "unsplit" for hour in hours):
         return Unattributed(days=len(measured))
     split = [hour for hour in hours if hour.kind != "unsplit"]

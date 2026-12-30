@@ -46,6 +46,7 @@ from wattslot.assistant.tools import (
     clock,
     cycles_text,
     device_notes,
+    estimate_texts,
     period_of,
     tariff_of_day,
     together,
@@ -523,6 +524,10 @@ async def facts(
         if found and not simple and "energy" in wanted.topics and span.unmeasured is not None:
             value = energy_text(span.unmeasured.energy_kwh, lang)
             found = [*found, texts["assistant.facts.unmeasured"].format(value=value)]
+        if found and not simple:
+            of = texts["assistant.facts.estimated_of"]
+            guessed = estimate_texts(span, lang).items()
+            found = [*found, *(of.format(device=name, text=text) for name, text in guessed)]
         parts.insert(0, (texts["assistant.facts.house"], found or [texts["assistant.facts.none"]]))
     if not parts:
         return None

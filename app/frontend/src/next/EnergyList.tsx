@@ -6,13 +6,13 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { sharePart } from "../plan/format";
-import type { DeviceEnergy } from "./data";
+import { sharePart, wholeHour } from "../plan/format";
 import { kindOf, settingsOf, useHouse } from "./home";
 import { DeviceGlyph } from "./icons";
 import { costOf } from "./model";
 import { Plain } from "./ui";
 import { energyText, shortDay } from "./units";
+import type { Row } from "./unmetered";
 import { branches, type Branch } from "./upstream";
 
 /** Au-delà, les plus petits équipements d'un même groupe attendent d'être demandés. */
@@ -35,13 +35,13 @@ export function EnergyList({
   unchanged,
   every = devices,
 }: {
-  devices: DeviceEnergy[]; // déjà triés
+  devices: Row[]; // déjà triés
   note?: string; // ce que couvrent les mesures
   chosen?: string | null;
   onOpen: (key: string) => void;
   marked?: (key: string) => string | null; // à regarder : ce qui ne va pas
   unchanged?: (key: string) => string | null; // jour depuis lequel son compteur n'avance plus
-  every?: DeviceEnergy[]; // tous les équipements, quand la liste n'en montre qu'une partie
+  every?: Row[]; // tous les équipements, quand la liste n'en montre qu'une partie
 }) {
   const { language, t } = useI18n();
   const { money } = useCurrency();
@@ -52,10 +52,10 @@ export function EnergyList({
   const priced = costs.some((item) => item.cost !== null);
   const partial = costs.some((item) => item.cost !== null && item.share < 1);
   const nameOf = (key: string) => house.devices.find((item) => item.key === key)?.name ?? every.find((item) => item.key === key)?.name ?? key;
-  const holds = (branch: Branch<DeviceEnergy>): boolean => branch.item.key === chosen || branch.children.some(holds);
+  const holds = (branch: Branch<Row>): boolean => branch.item.key === chosen || branch.children.some(holds);
   // Une ligne, puis celles des équipements branchés derrière elle. ``rails`` : les niveaux dont le
   // trait continue plus bas ; ``end`` : la dernière ligne de son groupe, qui en porte le filet.
-  const rows = (list: Branch<DeviceEnergy>[], rails: boolean[] = [], end = true): ReactNode[] =>
+  const rows = (list: Branch<Row>[], rails: boolean[] = [], end = true): ReactNode[] =>
     list.flatMap((branch, index) => {
       const { item, children } = branch;
       const depth = rails.length;
@@ -79,7 +79,26 @@ export function EnergyList({
         ),
       ];
     });
-  const row = ({ item, apart }: Branch<DeviceEnergy>, rails: boolean[], end: boolean) => {
+  // Équipement sans capteur : ce que son énergie estimée recouvre, à dire sous elle.
+  const estimatedText = ({ estimate, measured_kwh: measured }: Row) => {
+    if (!estimate) return [];
+    const lacking = estimate.missing_hours ? t("next.unmetered.missing_hours", { count: estimate.missing_hours }) : null;
+    if (estimate.energy_kwh <= 0) return [lacking];
+    const about = `≈\u00a0${energyText(estimate.energy_kwh)}`;
+    return [
+      estimate.linked
+        ? measured == null
+          ? t("next.unmetered.estimated")
+          : t("next.unmetered.mixed", { measured: energyText(measured), estimated: about })
+        : estimate.days === 1
+          ? t("next.unmetered.estimated_at", { hours: estimate.slots.map(([from, to]) => t("next.unattributed.slot", { from: wholeHour(from, language), to: wholeHour(to, language) })).join(", ") })
+          : t("next.unmetered.estimated_days", { count: estimate.days }),
+      estimate.devices.length > 1 && t("next.unmetered.unknown_split"),
+      estimate.reduced && t("next.unmetered.reduced"),
+      lacking,
+    ];
+  };
+  const row = ({ item, apart }: Branch<Row>, rails: boolean[], end: boolean) => {
     const depth = rails.length;
     const { cost, share } = costOf(item);
     const still = item.energy_kwh === 0 ? unchanged?.(item.key) : null;
@@ -93,16 +112,21 @@ export function EnergyList({
     // Deux décimales quand la ligne détaille son total : les arrondis s'y additionnent.
     const digits = item.cycles && outside >= 0.05 ? 2 : 1;
     const count = item.cycles_at_least ? `≥\u00a0${item.cycles}` : (item.cycles ?? 0);
+    // Une part estimée suffit : le total n'est plus une mesure.
+    const guess = (item.estimate?.energy_kwh ?? 0) > 0 ? "≈\u00a0" : "";
+    const almost = (said: string) => (said.startsWith("<") || said.startsWith(">") ? said : guess + said); // « < 0,01 € » dit déjà l'à-peu-près
+    const inside = item.estimate?.parent && item.energy_kwh === null ? nameOf(item.estimate.parent) : null;
     const more = [
+      ...estimatedText(item),
       least !== null && (item.energy_kwh === null ? t("next.upstream.partial") : t("next.upstream.incomplete", { energy: energyText(least) })),
-      apart !== null && t("next.upstream.included", { device: nameOf(apart) }),
+      apart !== null && inside === null && t("next.upstream.included", { device: nameOf(apart) }),
       item.cycles && outside >= 0.05 && t(item.cycles === 1 ? "next.cycles_energy_one" : "next.cycles_energy_other", { count, energy: energyText(item.cycles_kwh ?? null, 2) }),
       outside >= 0.05 && t("next.outside_cycles", { energy: energyText(outside, 2) }),
       item.cycles && outside < 0.05 ? t(item.cycles === 1 ? "next.cycles_one" : "next.cycles_other", { count }) : null,
       item.cycles === 0 && t("next.cycles_none"),
       item.cycles_since && t("next.cycles_since", { date: shortDay(item.cycles_since, language) }),
       item.cycles === null && item.energy_kwh !== null && settingsOf(house, item.key)?.behavior === "CycleBehavior" && t("next.cycles_unknown"),
-      item.solar_percent !== null && house.solar && !still ? t("next.solar_share", { percent: sharePart(item.solar_percent) }) : null,
+      item.solar_percent !== null && house.solar && !still ? almost(t("next.solar_share", { percent: sharePart(item.solar_percent) })) : null,
     ].filter(Boolean);
     return (
       <li key={item.key} data-inside={depth > 0} data-end={end} style={depth > 0 ? ({ "--depth": depth } as CSSProperties) : undefined}>
@@ -111,7 +135,10 @@ export function EnergyList({
           <DeviceGlyph kind={kindOf(house, item.key) ?? item.kind} size={depth > 0 ? 20 : 24} />
           <span>
             <b title={item.name}>{item.name}</b>
-            <i style={{ "--share": (item.energy_kwh ?? 0) / most } as CSSProperties} />
+            <i
+              data-estimated={guess ? (item.measured_kwh ? "partly" : "all") : undefined}
+              style={{ "--share": (item.energy_kwh ?? 0) / most, "--measured": (item.measured_kwh ?? 0) / (item.energy_kwh || 1) } as CSSProperties}
+            />
             {item.exceeded && <small className="nx-to-check">{t("next.upstream.exceeded")}</small>}
             {alert && <small className="nx-to-check">{alert}</small>}
           </span>
@@ -119,17 +146,17 @@ export function EnergyList({
             {still ? (
               <small>{t("next.upstream.unchanged_since", { date: shortDay(still, language) })}</small>
             ) : item.energy_kwh !== null ? (
-              <strong>{energyText(item.energy_kwh, digits)}</strong>
+              <strong>{guess + energyText(item.energy_kwh, digits)}</strong>
             ) : least !== null ? (
               <strong>{`≥\u00a0${energyText(least)}`}</strong>
             ) : (
-              <small>{t("next.no_measure_lower")}</small>
+              <small>{inside === null ? t("next.no_measure_lower") : t("next.unmetered.inside", { device: inside })}</small>
             )}
             {more.length > 0 && <small>{more.join(" · ")}</small>}
           </span>
           {priced && (
             <span className="nx-energy-cost">
-              {cost === null || still ? <small>{item.energy_kwh === null || still ? "—" : t("next.cost_unknown")}</small> : <strong>{money(cost)}</strong>}
+              {cost === null || still ? <small>{item.energy_kwh === null || still ? "—" : t("next.cost_unknown")}</small> : <strong>{almost(money(cost))}</strong>}
               {cost !== null && !still && share < 1 && <small>{t("next.cost_share", { percent: sharePart(share * 100) })}</small>}
             </span>
           )}

@@ -138,7 +138,7 @@ describe("nouveau design", () => {
     // Rien de prévu se dit en toutes lettres, sans tiret.
     const card = document.querySelector(".nx-card")!;
     expect(card.querySelector("strong")?.textContent).not.toBe("—");
-    await user.click(screen.getByRole("tab", { name: "Suivis uniquement (4)" }));
+    await user.click(screen.getByRole("tab", { name: "Suivis (4)" }));
     expect(document.querySelector(".nx-card")).toBeNull();
     await waitFor(() => expect(names()).toEqual(["Four", "Pompe", "Télévision", "Lampe"]));
     const line = (name: string) => screen.getByText(name).closest("li")!;
@@ -155,7 +155,7 @@ describe("nouveau design", () => {
     expect(screen.queryByRole("option", { name: "Par coût" })).toBeNull();
     await user.click(screen.getByText("Lampe"));
     expect(await screen.findByRole("heading", { name: "Lampe" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Suivis uniquement (4)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Suivis (4)" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("Plusieurs installations solaires : le total d'un côté, chacune avec ses propres valeurs", async () => {
@@ -1338,7 +1338,7 @@ describe("nouveau design", () => {
     expect(await screen.findByRole("tab", { name: "Pilotables (1)" })).toHaveAttribute("aria-selected", "true");
     const page = document.querySelector<HTMLElement>(".nx-set-page")!;
     expect(page).not.toHaveTextContent("Télévision");
-    await user.click(screen.getByRole("tab", { name: "Suivis uniquement (1)" }));
+    await user.click(screen.getByRole("tab", { name: "Suivis (1)" }));
     expect(page).toHaveTextContent("Télévision");
     expect(page).not.toHaveTextContent("Lave-linge");
     await user.click(screen.getByRole("tab", { name: "Production et stockage (2)" }));
@@ -1354,7 +1354,7 @@ describe("nouveau design", () => {
     const user = userEvent.setup();
     const title = () => document.querySelector(".nx-right h2")?.textContent;
     await waitFor(() => expect(title()).toBe("Lave-linge"));
-    await user.click(await screen.findByRole("tab", { name: "Suivis uniquement (1)" }));
+    await user.click(await screen.findByRole("tab", { name: "Suivis (1)" }));
     await waitFor(() => expect(title()).toBe("Télévision"));
     await user.click(screen.getByRole("tab", { name: "Pilotables (1)" }));
     await waitFor(() => expect(title()).toBe("Lave-linge"));
@@ -1482,6 +1482,36 @@ describe("nouveau design", () => {
       expect(screen.queryByText("Prévision solaire incomplète")).toBeNull();
       await userEvent.setup().click(document.querySelector('a[data-section="settings"]')!);
       expect(await screen.findByText("Aucune prévision solaire : pas de plan possible.")).toBeInTheDocument();
+    });
+  });
+
+  describe("une consommation à identifier", () => {
+    const suggestion = { start: 19, end: 21, days: 12, measured_days: 28, energy_kwh: 0.8, mean_w: 510 };
+    const waiting = { "api/unmetered": { devices: [], suggestion, similar: null, dismissed: [] } };
+    const link = () => document.querySelector<HTMLElement>('nav a[data-section="devices"]')!;
+
+    it("signalée depuis le Planning ; son repère mène à la question, et reste sans réponse", async () => {
+      serve([WASHER], waiting);
+      await open();
+      await waitFor(() => expect(link().querySelector("b")).toHaveAttribute("title", "Une consommation qui revient attend d'être identifiée"));
+      const user = userEvent.setup();
+      await user.click(link());
+      expect(await screen.findByRole("tab", { name: "Sans capteur (0)" })).toHaveAttribute("aria-selected", "true");
+      expect(await screen.findByRole("button", { name: "Ignorer" })).toBeInTheDocument();
+      await user.click(screen.getByRole("tab", { name: /Pilotables/ }));
+      expect(screen.getByRole("tab", { name: /Sans capteur \(0\).*attend d'être identifiée/ })).toBeInTheDocument();
+      // Partir sans répondre ne l'efface pas.
+      await user.click(document.querySelector<HTMLElement>('nav a[data-section="planning"]')!);
+      expect(link().querySelector("b")).not.toBeNull();
+    });
+
+    it("un appareil à vérifier passe avant", async () => {
+      serve([WASHER], { ...waiting, "api/history/devices": [energy("washer", "Lave-linge", 1, { alert: { kind: "longer" } as never })] });
+      await open();
+      await waitFor(() => expect(link().querySelector("b")).not.toBeNull());
+      expect(link().querySelector("b")).not.toHaveAttribute("data-level");
+      await userEvent.setup().click(link());
+      expect(await screen.findByRole("tab", { name: /Pilotables/ })).toHaveAttribute("aria-selected", "true");
     });
   });
 

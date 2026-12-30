@@ -1103,6 +1103,10 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   vertical-align: 1px;
 }
 
+.nx-tab-mark[data-quiet="true"] {
+  background: var(--nx-primary);
+}
+
 .nx-tab-body {
   display: flex;
   flex: 1 0 auto;
@@ -1307,6 +1311,17 @@ html[data-design="next"] .nx select.nx-period-select {
   margin-top: var(--s1);
   border-radius: 3px;
   background: var(--nx-stack-battery);
+}
+
+/* Estimé : hachuré. En partie mesuré : plein d'abord, puis hachuré. */
+.nx-energy-list li i[data-estimated] {
+  --hatch: repeating-linear-gradient(135deg, var(--nx-stack-battery) 0 3px, transparent 3px 6px);
+
+  background: var(--hatch);
+}
+
+.nx-energy-list li i[data-estimated="partly"] {
+  background: linear-gradient(90deg, var(--nx-stack-battery) calc(100% * var(--measured)), transparent 0), var(--hatch);
 }
 
 /* Équipement branché derrière un autre : sous lui, en retrait, relié par un trait. Sa barre garde
@@ -6096,6 +6111,20 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     hyphens: auto;
   }
 
+  .nx .nx-devices > .nx-tabs button {
+    position: relative;
+  }
+
+  /* À côté du nom, il passait à la ligne. */
+  .nx .nx-devices > .nx-tabs .nx-tab-mark {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
+    margin: 0;
+  }
+
   .nx-top nav a > b {
     position: absolute;
     top: 5px;
@@ -8159,6 +8188,296 @@ html:has(.nx-ask[data-large]) {
   .nx-forecast section + *,
   .nx-forecast-cols > div + div {
     margin-top: var(--s2);
+  }
+}
+
+/* ---- Équipements sans capteur ---- */
+.nx-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  margin-top: var(--s2);
+  padding-top: var(--s2);
+  border-top: 1px solid var(--nx-line-strong);
+}
+
+.nx-unmetered > .nx-suggestion {
+  margin-top: 0;
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--nx-line-strong);
+}
+
+.nx-suggestion > p {
+  flex: 1 1 18em;
+  margin: 0;
+}
+
+.nx-suggestion .nx-ask-actions,
+.nx-unmetered-form > .nx-ask-actions,
+.nx-unmetered-file > .nx-ask-actions {
+  flex-wrap: wrap;
+}
+
+.nx-unmetered-form,
+.nx-unmetered-file,
+.nx-unmetered,
+.nx-preview {
+  display: grid;
+  align-content: start;
+  gap: var(--s3);
+}
+
+.nx-unmetered > .nx-devices-bar {
+  justify-content: flex-end;
+}
+
+.nx :is(.nx-unmetered-form, .nx-unmetered-file, .nx-preview) :is(p, h2, h3) {
+  margin: 0;
+}
+
+.nx-field {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.nx-field > input,
+.nx-field > select,
+.nx-field > .search-select {
+  width: 100%;
+}
+
+.nx-field small,
+.nx-option small,
+.nx-dismissed small,
+.nx-parent-tree small {
+  color: var(--text-dim);
+  font-weight: 400;
+  font-size: var(--xs);
+}
+
+.nx-field > .nx-ask-modes {
+  width: min(100%, 34em);
+}
+
+.nx-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.nx .nx-unmetered-form .nx-icons > .nx-ask-device {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  min-height: 48px;
+  padding: 0;
+}
+
+.nx-slot {
+  display: grid;
+  gap: 6px;
+}
+
+.nx-slot > div,
+.nx-since,
+.nx-slot-season,
+.nx-watts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.nx-watts input {
+  width: 8em;
+}
+
+.nx-preview {
+  gap: var(--s2);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+}
+
+.nx-preview[data-waiting="true"] {
+  opacity: 0.6;
+}
+
+.nx-day-bars {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.nx-day-bars > div {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 3px;
+  height: 64px;
+  border-bottom: 1px solid var(--nx-line-strong);
+}
+
+.nx-day-bars > div > span {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.nx-day-bars > div > span[data-missing="true"] {
+  border-bottom: 3px dotted var(--text-dim);
+}
+
+.nx-day-bars i {
+  display: block;
+  box-sizing: border-box;
+  min-height: 2px;
+  border: 1px solid var(--nx-rest-recurring);
+  background: repeating-linear-gradient(135deg, var(--nx-rest-recurring) 0 3px, transparent 3px 6px);
+}
+
+.nx-day-bars i[data-kind="shared"] {
+  background: repeating-linear-gradient(45deg, var(--nx-rest-recurring) 0 1px, transparent 1px 5px);
+}
+
+.nx-day-bars figcaption i[data-kind="missing"] {
+  height: 3px;
+  min-height: 0;
+  border: 0;
+  border-bottom: 3px dotted var(--text-dim);
+  background: none;
+}
+
+.nx-day-bars i[data-kind="measured"] {
+  border-color: var(--nx-stack-battery);
+  background: var(--nx-stack-battery);
+}
+
+.nx-day-bars > small {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-dim);
+  font-size: var(--xs);
+}
+
+.nx-day-bars figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--s4);
+  font-size: var(--sm);
+}
+
+.nx-day-bars figcaption span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nx-day-bars figcaption i {
+  width: 12px;
+  height: 12px;
+}
+
+.nx .nx-change td {
+  padding-left: var(--s4);
+  white-space: nowrap;
+}
+
+.nx-options {
+  display: grid;
+  gap: var(--s2);
+}
+
+.nx-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--nx-line-strong);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.nx-option[data-on="true"] {
+  border-color: var(--nx-accent);
+}
+
+.nx-option > span {
+  display: grid;
+  gap: 2px;
+}
+
+.nx .nx-parent-tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nx-parent-tree > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 40px;
+  border-top: 1px solid var(--border);
+}
+
+.nx-parent-tree > li + li {
+  margin-left: 34px;
+}
+
+.nx-unmetered-link,
+.nx-dismissed li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.nx-unmetered-link {
+  padding-top: var(--s3);
+  border-top: 1px solid var(--nx-line-strong);
+}
+
+.nx-unmetered-link > button,
+.nx-dismissed li > button,
+.nx-ignored > button {
+  flex: none;
+}
+
+.nx .nx-suggestion > .nx-ignored {
+  display: flex;
+  flex: 1 1 100%;
+  color: var(--text);
+  font-weight: 400;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.nx-ignored > span {
+  color: var(--text-dim);
+}
+
+.nx-dismissed {
+  padding-top: var(--s3);
+  border-top: 1px solid var(--nx-line-strong);
+}
+
+.nx-dismissed li {
+  padding-block: var(--s2);
+}
+
+.nx-dismissed li > span {
+  display: grid;
+}
+
+@media (max-width: 599px) {
+  .nx-unmetered-link {
+    display: grid;
+    justify-items: start;
   }
 }
 

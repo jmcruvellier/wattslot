@@ -1,0 +1,21 @@
+{
+  "liste": {
+    "layout": [
+      "liste"
+    ],
+    "prompt_append": "Pour savoir si un équipement est mesuré par un capteur ou seulement estimé : appelle get_energy."
+  },
+  "maison": {
+    "layout": [
+      "maison"
+    ],
+    "prompt_append": "Pour savoir si un équipement est mesuré par un capteur ou seulement estimé : appelle get_energy."
+  },
+  "liste et maison": {
+    "layout": [
+      "liste",
+      "maison"
+    ],
+    "prompt_append": "Pour savoir si un équipement est mesuré par un capteur ou seulement estimé : appelle get_energy."
+  }
+}

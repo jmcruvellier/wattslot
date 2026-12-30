@@ -31,6 +31,7 @@ import { useSeries } from "./series";
 import { SeriesKey } from "./SeriesKey";
 import { useShell } from "./shell";
 import Unsaved from "../ui/UnsavedForm";
+import { PastEstimates } from "./UnmeteredViews";
 import { Btn, Facts, FileFrame, Message, PeriodNav, Plain, Tabs } from "./ui";
 
 const SOURCE_KINDS: Record<string, Source | undefined> = { SolarInstallation: "sun", Battery: "battery", GridConnection: "grid" };
@@ -110,6 +111,7 @@ export function DeviceFile({ device: key, tab, at, row, state }: { device: strin
       value={shown}
       onChange={(next) => go({ view: "devices", device: key, tab: next })}
     >
+      <PastEstimates device={key} />
       {summary?.unchanged_since && <p className="nx-note nx-unchanged">{t("next.upstream.unchanged_file", { date: shortDay(summary.unchanged_since, language) })}</p>}
       {content()}
     </FileFrame>

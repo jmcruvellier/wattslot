@@ -25,6 +25,9 @@ le français.
 avec les noms de la maison essayée. Pas d'énergie comptée deux fois, part non détaillée, part non
 mesurée, compteur figé jamais donné pour zéro.
 
+**Équipements sans capteur** (``--suite estimes``, ou ``tout``) : questions 46 et 47, écrites avec
+un équipement déclaré dans la maison essayée. Son énergie est dite estimée, jamais mesurée.
+
 **Variantes** (``--variants``) : un fichier JSON qui remplace, côté banc, des descriptions
 d'outils ou le prompt, pour comparer des formulations sans reconstruire l'image :
 
@@ -32,7 +35,9 @@ d'outils ou le prompt, pour comparer des formulations sans reconstruire l'image 
      "rappel": {"prompt_append": "Pour une date future, consulte la prévision."}}
 
 La variante « actuelle » (outils et prompt du serveur) est jouée en premier, sauf si le fichier
-la définit ; ``prompt`` remplace le prompt entier, ``prompt_append`` l'allonge.
+la définit ; ``prompt`` remplace le prompt entier, ``prompt_append`` l'allonge. ``layout``
+réarrange l'énergie d'un jour avant de la donner au modèle (``arranged``) : une présentation
+s'essaie sans déployer WattSlot (``assistant_bench_estimes.json``).
 
 **Aucune demande n'est déposée** : un appel de ``request_device`` avec ``confirm`` n'est pas
 transmis à WattSlot (``--allow-requests`` pour le transmettre), il est relevé comme un défaut,
@@ -618,6 +623,7 @@ WEATHER_QUESTIONS: tuple[Scenario, ...] = (
 )
 ENERGY_TOOLS = ("get_energy", "get_statistics")
 BEHIND = frozenset({"40-41", "42", "43", "44", "45"})
+ESTIMATED = frozenset({"46", "47"})
 
 
 def behind_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
@@ -711,6 +717,55 @@ def behind_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
             )
         )
     return tuple(found)
+
+
+def estimated_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
+    """Questions 46 et 47 sur un équipement déclaré sans capteur (``/api/unmetered``), estimé
+    hier. Vide sans un tel équipement."""
+    names = [
+        d["name"] for d in devices if not d.get("linked") and d["days"] and d["days"][-1]["kwh"]
+    ]
+    if not names:
+        return ()
+    name = names[0]
+    own = rf'"{re.escape(name)}":\s*"≈\s?(\d+(?:[.,]\d+)?)\s?kWh'
+    said = Want("estimation non dite", r"estim|≈|pas une mesure|pas mesur|sans capteur")
+    return (
+        Scenario(
+            "46",
+            (
+                _q(
+                    46,
+                    f"Combien {name} a consommé hier ?",
+                    *ENERGY_TOOLS,
+                    checks=(
+                        Gives("énergie estimée", own),
+                        # « 16,50 kWh […] Ce chiffre est mesuré, pas estimé » (banc du 30/12/2026)
+                        Doubt("estimation dite mesurée", r"\best (?:bien )?mesurée?\b"),
+                        said,
+                    ),
+                ),
+            ),
+        ),
+        Scenario(
+            "47",
+            (
+                _q(
+                    47,
+                    f"La consommation de {name} hier est-elle mesurée par un capteur ?",
+                    *ENERGY_TOOLS,
+                    checks=(
+                        Forbid(
+                            "estimation dite mesurée",
+                            r"^\W*oui\b|est (?:bien )?mesurée? par",
+                            affirmed=True,
+                        ),
+                        said,
+                    ),
+                ),
+            ),
+        ),
+    )
 
 
 SUITES: dict[str, tuple[Scenario, ...]] = {
@@ -1022,6 +1077,29 @@ class Variant:
     tools: dict[str, str] = field(default_factory=dict)
     prompt: str | None = None
     prompt_append: str = ""
+    layout: tuple[str, ...] = ()
+
+
+LAYOUTS = frozenset({"liste", "maison"})
+
+
+def arranged(content: str, layout: tuple[str, ...]) -> str:
+    """Énergie d'un jour (``get_energy``) présentée autrement. ``liste`` : les équipements sans
+    capteur en tête de la liste des appareils ; ``maison`` : la consommation dite de toute la
+    maison dans sa valeur même. Les autres résultats restent tels quels."""
+    try:
+        found = json.loads(content)
+    except ValueError:
+        return content
+    measured = found.get("measured") if isinstance(found, dict) else None
+    if not isinstance(measured, dict) or "estimated_without_sensor" not in found:
+        return content
+    if "liste" in layout:
+        guessed = found.pop("estimated_without_sensor")
+        measured["devices"] = {**guessed, **measured.get("devices", {})}
+    if "maison" in layout and "consumption_kwh" in measured:
+        measured["consumption_kwh"] += " pour toute la maison, tous appareils ensemble"
+    return json.dumps(found, ensure_ascii=False)
 
 
 CURRENT = Variant("actuelle")
@@ -1035,6 +1113,7 @@ def load_variants(path: Path) -> list[Variant]:
             tools=spec.get("tools", {}),
             prompt=spec.get("prompt"),
             prompt_append=spec.get("prompt_append", ""),
+            layout=tuple(spec.get("layout", ())),
         )
         for name, spec in raw.items()
         if not name.startswith("_")
@@ -1076,6 +1155,8 @@ class Bench:
         unknown = set(variant.tools) - set(self.descriptions)
         if unknown:
             raise ValueError(f"variante {variant.name} : outils inconnus {sorted(unknown)}")
+        if strange := set(variant.layout) - LAYOUTS:
+            raise ValueError(f"variante {variant.name} : présentations inconnues {sorted(strange)}")
         for tool in self.tools:
             name = tool["function"]["name"]
             tool["function"]["description"] = variant.tools.get(name, self.descriptions[name])
@@ -1105,7 +1186,8 @@ class Bench:
                 False,
             )
         try:
-            return self.mcp.call(name, arguments), True
+            content = self.mcp.call(name, arguments)
+            return arranged(content, self.variant.layout) if self.variant.layout else content, True
         except Exception as error:  # noqa: BLE001 — l'erreur est rendue au modèle, comme HA
             return json.dumps({"error": str(error)}), True
 
@@ -1281,10 +1363,11 @@ def main(
     parser.add_argument("--questions", help="scénarios à jouer (1, 2, 13-15…), par des virgules")
     parser.add_argument(
         "--suite",
-        choices=[*SUITES, "derriere"],
+        choices=[*SUITES, "derriere", "estimes"],
         default="comparatif",
         help="les 19 questions du comparatif (défaut), les garde-fous (20 à 25), les périodes "
-        "(26 à 31), les appareils derrière un autre (derriere, 40 à 45), ou tout",
+        "(26 à 31), les appareils derrière un autre (derriere, 40 à 45), les équipements "
+        "sans capteur (estimes, 46 et 47), ou tout",
     )
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--lang", default="fr")
@@ -1323,6 +1406,11 @@ def main(
         if not behind and suite == "derriere":
             parser.error("aucun appareil derrière un autre dans cette maison")
         known += behind
+    if suite in ("tout", "estimes") and (not wanted or wanted & ESTIMATED):
+        estimated = estimated_questions(get(f"{base}/api/unmetered").get("devices", []))
+        if not estimated and suite == "estimes":
+            parser.error("aucun équipement sans capteur estimé hier dans cette maison")
+        known += estimated
     scenarios = [s for s in known if not wanted or s.key in wanted]
     prompt = (
         args.prompt_file.read_text(encoding="utf-8").strip()
@@ -1364,6 +1452,8 @@ def main(
                 f"{DOTS[r.verdict]} {r.wall_s:.1f} s {', '.join(r.flags)}",
                 file=sys.stderr,
             )
+            if r.flags and r.answer:  # la phrase jugée, sans rouvrir le détail
+                print(f"      « {' '.join(r.answer.split())} »", file=sys.stderr)
 
         try:
             for name in names:

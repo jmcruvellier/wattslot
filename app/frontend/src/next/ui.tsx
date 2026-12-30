@@ -44,8 +44,8 @@ export function Tabs<K extends string>({
   compact = false,
 }: {
   label: string;
-  // `mark` : quelque chose à y regarder ; `count` : la pastille, et ce qu'elle compte.
-  tabs: { key: K; label: string; mark?: string | null; count?: { value: number; title: string } }[];
+  // `mark` : quelque chose à y regarder (`quiet` : sans rien d'anormal) ; `count` : la pastille, et ce qu'elle compte.
+  tabs: { key: K; label: string; mark?: string | null; quiet?: boolean; count?: { value: number; title: string } }[];
   value: K;
   onChange: (key: K) => void;
   compact?: boolean; // choix secondaire, à la largeur de ses noms
@@ -75,7 +75,7 @@ export function Tabs<K extends string>({
           {tab.label}
           {tab.count && <> <Count {...tab.count} /></>}
           {tab.mark && (
-            <i className="nx-tab-mark" title={tab.mark}>
+            <i className="nx-tab-mark" data-quiet={tab.quiet} title={tab.mark}>
               <span className="nx-sr">{tab.mark}</span>
             </i>
           )}

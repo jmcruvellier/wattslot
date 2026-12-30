@@ -33,6 +33,7 @@ import { SettingsScreenNext } from "./Settings";
 import { ShellContext, type Shell } from "./shell";
 import Sync from "./Sync";
 import { Plain } from "./ui";
+import { useSuggested } from "./unmetered";
 
 const AssistantPanel = lazy(() => import("./assistant/AssistantPanel"));
 
@@ -159,6 +160,7 @@ export default function NextApp() {
 
   const problems = toLookAt(status);
   const unusual = devices.data?.filter((device) => device.alert).length ?? 0;
+  const suggested = useSuggested();
   const links: { section: Section; icon: GlyphName; route: NextRoute }[] = [
     { section: "planning", icon: "calendar", route: { view: "now" } },
     { section: "report", icon: "report", route: { view: "report", period: "day", start: null } },
@@ -194,6 +196,9 @@ export default function NextApp() {
                       <span>{t(`next.nav.${link.section}`)}</span>
                       {link.section === "devices" && unusual > 0 && (
                         <b title={t("next.alert.count", { count: unusual })}>{unusual}</b>
+                      )}
+                      {link.section === "devices" && unusual === 0 && suggested && (
+                        <b data-level="info" title={t("next.unmetered.waiting")}>1</b>
                       )}
                       {link.section === "settings" && problems.length > 0 && (
                         <b data-level={status?.level} title={problemsText(problems, t)}>{problems.length}</b>

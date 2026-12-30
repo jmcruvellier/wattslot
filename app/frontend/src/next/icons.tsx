@@ -41,6 +41,19 @@ const OWN = {
     </>
   ),
   pool: <path d="M2 14q3-4 6 0t6 0t8 0M2 19q3-4 6 0t6 0t8 0M8 12V5a2 2 0 0 1 4 0v7m0-4h5" />,
+  air: (
+    <>
+      <rect x="3" y="4" width="18" height="8" rx="2" />
+      <path d="M6.5 9h11M7 15.5c0 1.6-1 1.6-1 3.2M12 15.500c0 1.600-1 1.600-1 3.200M17 15.500c0 1.600-1 1.600-1 3.200" />
+    </>
+  ),
+  flame: <path d="M12 3c3 3.500 5 6 5 9.500a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500.5 1.500 1.500 2 2 2 .5-2 .5-4.500 1-7z" />,
+  oven: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="M4 9h16M8 6.500h.01M11 6.500h.01M8 13h8v4H8z" />
+    </>
+  ),
   car: <path d="M3 15v-3l3-6h12l3 6v3m-18 0v3h3v-3m12 0v3h3v-3M3 12h18m-15 2h2m8 0h2M6 15h12" />,
   battery: (
     <>
@@ -145,6 +158,9 @@ const BY_KIND: Record<string, Glyph> = {
   Dishwasher: "dishwasher",
   PoolPump: "pool",
   Vehicle: "car", // énergie à fournir avant une heure : une voiture (kindOf, home.ts)
+  AirConditioner: "air", // équipements déclarés sans capteur
+  Heater: "flame",
+  Oven: "oven",
   Battery: "battery",
   SolarInstallation: "solar",
   GridConnection: "grid",
