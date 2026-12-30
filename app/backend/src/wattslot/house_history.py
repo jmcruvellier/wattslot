@@ -868,10 +868,11 @@ def _month_rests(state: Any, house: House, first: date, now: datetime) -> dict[d
     def build() -> dict[datetime, float]:
         start, end = day_bounds(first, month_end(first), house.zone)
         flows = house.metered(start, end)
+        # D'abord la consommation : sans elle, un démarrage récent n'a aucune heure mesurée.
+        attribute(flows, house.capacity_kwh, house.solar, bool(house.batteries))
         if end > now:
             end = max(start, measured_end(state, flows, now) or start)
             flows = [flow for flow in flows if flow.start < end]
-        attribute(flows, house.capacity_kwh, house.solar, bool(house.batteries))
         once = upstream.counted(device_hours(house, start, end), house.home.upstream)
         return rest_hours(flows, once.values())
 

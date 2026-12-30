@@ -276,6 +276,24 @@ def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: Tes
     assert said not in _facts(state, "Combien a consommé le ballon cellier hier ?")
 
 
+def test_the_split_does_not_wait_for_the_first_aggregation(state: Any) -> None:
+    """Redémarrage : l'agrégation n'a encore rien annoncé, le mois en cours a pourtant ses heures.
+    Il était vu vide, et la répartition des derniers jours disparaissait (30/12/2026)."""
+
+    class Starting(Linked):
+        def status(self) -> Any:
+            return SimpleNamespace(complete_until={})
+
+    now = datetime.now(UTC)
+    first = now.astimezone(PARIS).date().replace(day=1)
+    found = []
+    for aggregator in (Linked(), Starting()):
+        state.aggregator = aggregator
+        house = asyncio.run(house_history.house_of(state))
+        found.append(house_history._month_rests(state, house, first, now))
+    assert found[0] == found[1]
+
+
 def test_a_stuck_counter_is_not_said_to_have_used_nothing(
     state: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
