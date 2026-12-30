@@ -27,8 +27,8 @@ const pct = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 /** Temps et heures, à l'échelle du graphique dessous. Une heure sans relevé ni prévision reçue
- * garde un tiret ; 24 h ne fait que finir l'axe. L'heure en cours, si elle est un repère, ressort
- * en gras : son relevé n'arrive qu'au calcul suivant, elle ne pâlit donc pas en l'attendant. */
+ * garde un tiret ; 24 h ne fait que finir l'axe. Le repère de la tranche en cours (12 h jusqu'à
+ * 15 h) ressort en gras, sans pâlir : son relevé n'arrive qu'au calcul suivant. */
 function Weather({ weather, now, dashes, step, end }: { weather: DayWeather | null | undefined; now: number | null; dashes: boolean; step: number; end: boolean }) {
   const { language, t } = useI18n();
   const full = (weather?.hours.length ?? 0) > 0;
@@ -39,7 +39,7 @@ function Weather({ weather, now, dashes, step, end }: { weather: DayWeather | nu
         const icon = item?.condition ? skyIcon(item.condition, item.night) : null;
         // Une heure passée sans relevé garde la dernière prévision reçue : elle se dit.
         const old = item !== null && item.past && item.source === "forecast";
-        const current = now !== null && hour === Math.floor(now) && item?.temperature != null;
+        const current = now !== null && hour === Math.floor(now / step) * step && item?.temperature != null;
         const title = item ? [capitalized(skyLabel(t, item.condition, item.night)), old && t("next.weather_forecast")].filter(Boolean).join(", ") : t("next.no_weather");
         return (
           <span key={hour} style={{ left: pct(hour) }} data-edge={hour === 24 && end ? "end" : undefined} data-empty={hour === 24 && !item} data-old={(old && !current) || undefined} aria-current={current ? "time" : undefined} title={title}>

@@ -1,4 +1,4 @@
-// Temps au-dessus des courbes : l'heure en cours est mise en évidence, jamais pâlie.
+// Temps au-dessus des courbes : le repère de la tranche en cours est mis en évidence, jamais pâli.
 
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,8 +8,9 @@ import type { DayWeather } from "./data";
 import { dayReport } from "./testData";
 import Timeline, { DayCurves } from "./Timeline";
 
-// 700 px : un repère toutes les 3 heures, comme sur ordinateur.
-vi.mock("./plotMath", async (load) => ({ ...(await load<typeof import("./plotMath")>()), useSize: () => [{ width: 700, height: 300, zoom: 1 }, () => {}] }));
+// 700 px : un repère toutes les 3 heures, comme sur ordinateur ; 390 px : toutes les 6, sur téléphone.
+const screen = vi.hoisted(() => ({ width: 700 }));
+vi.mock("./plotMath", async (load) => ({ ...(await load<typeof import("./plotMath")>()), useSize: () => [{ width: screen.width, height: 300, zoom: 1 }, () => {}] }));
 
 type Hour = DayWeather["hours"][number];
 
@@ -42,25 +43,32 @@ function marks(now: number | null, sky = weather(now ?? 24)) {
   };
 }
 
-describe("temps de l'heure en cours", () => {
+describe("temps de la tranche en cours", () => {
   beforeEach(() => {
+    screen.width = 700;
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR"]);
   });
 
-  it("met en évidence l'heure en cours sans relevé, et dit toujours que c'est une prévision", () => {
+  it("met en évidence le repère sans relevé, et dit toujours que c'est une prévision", () => {
     const { current, pale, title } = marks(15.33);
     expect(current).toEqual(["15h"]);
     expect(pale).toEqual([]);
     expect(title("15h")).toBe("Ensoleillé, prévision, sans relevé");
   });
 
-  it("met aussi en évidence une heure en cours déjà relevée", () => {
-    expect(marks(12.5).current).toEqual(["12h"]);
+  it("garde le même repère toute la tranche, puis passe au suivant", () => {
+    expect([12, 13.5, 14.98, 15].map((now) => marks(now).current)).toEqual([["12h"], ["12h"], ["12h"], ["15h"]]);
+    expect(marks(23.9).current).toEqual(["21h"]);
   });
 
-  it("ne met rien en évidence entre deux repères, et pâlit l'heure passée restée sans relevé", () => {
-    const { current, pale } = marks(16);
-    expect(current).toEqual([]);
+  it("suit les tranches de 6 heures sur téléphone", () => {
+    screen.width = 390;
+    expect([13.5, 17.9, 18].map((now) => marks(now).current)).toEqual([["12h"], ["12h"], ["18h"]]);
+  });
+
+  it("pâlit un repère plus ancien resté sans relevé", () => {
+    const { current, pale } = marks(18.2);
+    expect(current).toEqual(["18h"]);
     expect(pale).toEqual(["15h"]);
   });
 
