@@ -227,7 +227,7 @@ describe("les formulaires", () => {
   it("relier un capteur : ce qui reste estimé et ce qui devient mesuré, avant d'enregistrer", async () => {
     show(<UnmeteredPanel kind="unmetered" act="link" id="a" />, {
       ...answers,
-      "api/unmetered/a/link/preview": { measured_from: "2026-12-22T23:00:00Z", days: [{ day: "2026-12-03", kwh: 0, shared_kwh: 0, measured_kwh: null }, ...PREVIEW.days], estimated_kwh: 19.4, replaced_kwh: 0, measured_kwh: 26.6 },
+      "api/unmetered/a/link/preview": { measured_from: "2026-12-22T23:00:00Z", stopped_from: "2026-12-22T23:00:00Z", days: [{ day: "2026-12-03", kwh: 0, shared_kwh: 0, measured_kwh: null }, ...PREVIEW.days], estimated_kwh: 19.4, replaced_kwh: 0, measured_kwh: 26.6 },
     });
     expect(screen.queryByText(/reste estimé/)).toBeNull();
     await userEvent.selectOptions(await screen.findByRole("combobox"), "d:garage");
@@ -242,7 +242,7 @@ describe("les formulaires", () => {
   it("relier un capteur ancien : son énergie porte sur les jours montrés", async () => {
     show(<UnmeteredPanel kind="unmetered" act="link" id="a" />, {
       ...answers,
-      "api/unmetered/a/link/preview": { measured_from: "2026-10-01T22:00:00Z", days: PREVIEW.days, estimated_kwh: 0, replaced_kwh: 43.1, measured_kwh: 40 },
+      "api/unmetered/a/link/preview": { measured_from: "2026-10-01T22:00:00Z", stopped_from: "2026-10-01T22:00:00Z", days: PREVIEW.days, estimated_kwh: 0, replaced_kwh: 43.1, measured_kwh: 40 },
     });
     await userEvent.selectOptions(await screen.findByRole("combobox"), "d:garage");
     expect(await screen.findByText("28 derniers jours")).toBeInTheDocument();

@@ -444,6 +444,7 @@ function ChangeTable({ change, name }: { change: Change; name: string }) {
 
 interface LinkPreview {
   measured_from: string | null;
+  stopped_from: string | null; // fin de l'estimation : ce capteur, ou un autre relié avant
   days: DayValue[];
   estimated_kwh: number;
   replaced_kwh: number;
@@ -462,7 +463,8 @@ function LinkForm({ device }: { device: Declared }) {
   const body = tracked ? { device: picked.slice(2) } : { entity_id: picked.slice(2) };
   const preview = usePosted<LinkPreview>(picked ? `api/unmetered/${device.id}/link/preview` : null, body);
   const target = sources.data?.devices.find(([key]) => `d:${key}` === picked)?.[1];
-  const from = preview.data?.measured_from ? new Date(preview.data.measured_from) : null;
+  const from = preview.data?.stopped_from ? new Date(preview.data.stopped_from) : null;
+  const first = preview.data?.measured_from ? new Date(preview.data.measured_from) : null;
   const said = (moment: Date) => t("next.unmetered.link_form.moment", { date: moment.toLocaleDateString(language, zoned({ day: "numeric", month: "long" })), time: wholeHour(hourOfDay(moment), language) });
   const when = from && said(from);
   // Mesuré depuis plus longtemps que les jours montrés : l'énergie ne porte que sur eux.
@@ -508,7 +510,7 @@ function LinkForm({ device }: { device: Declared }) {
       {picked && !preview.data && !preview.error && <p className="nx-note">{t("next.loading")}</p>}
       {picked && preview.data && !preview.error && (
         <section className="nx-preview" data-waiting={preview.waiting}>
-          <p>{when ? t("next.unmetered.link_form.first", { when }) : t("next.unmetered.link_form.no_first")}</p>
+          {(first || !from) && <p>{first ? t("next.unmetered.link_form.first", { when: said(first) }) : t("next.unmetered.link_form.no_first")}</p>}
           <h3>{t("next.unmetered.form.preview", { count: SHOWN_DAYS })}</h3>
           <DayBars days={preview.data.days} label={t("next.unmetered.form.preview", { count: SHOWN_DAYS })} />
           <Facts

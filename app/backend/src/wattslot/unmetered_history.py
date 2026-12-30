@@ -663,6 +663,8 @@ class Sources(BaseModel):
 
 class LinkPreview(BaseModel):
     measured_from: datetime | None = None  # ``None`` : aucune mesure connue encore
+    # Fin de l'estimation : cette mesure, ou celle d'un capteur relié avant et retiré depuis.
+    stopped_from: datetime | None = None
     days: list[DayValue]
     estimated_kwh: float  # reste estimé, avant sa première mesure
     replaced_kwh: float  # estimé jusqu'ici, remplacé par des mesures
@@ -738,9 +740,8 @@ async def link_preview_route(request: Request, key: str, form: LinkForm) -> Link
         every = {moment: kwh for moment, (kwh, _, _) in read.items() if kwh is not None}
         meter = {moment: kwh for moment, kwh in every.items() if moment >= start}
         begin = min(every, default=None)
-    if device.link and (before := device.link.measured_from):
-        # Relié avant à un appareil retiré depuis : l'estimation reste arrêtée à cette date.
-        begin = before if begin is None else min(before, begin)
+    before = device.link.measured_from if device.link else None
+    stop = min((moment for moment in (before, begin) if moment is not None), default=None)
 
     def build() -> LinkPreview:
         devices = unmetered.load(state.database)
@@ -754,7 +755,7 @@ async def link_preview_route(request: Request, key: str, form: LinkForm) -> Link
         estimated = replaced = 0.0
         for moment, parts in hours.items():
             kwh = parts.get(device.id, 0.0)
-            if begin is not None and moment >= begin:
+            if stop is not None and moment >= stop:
                 replaced += kwh
                 continue
             estimated += kwh
@@ -765,16 +766,19 @@ async def link_preview_route(request: Request, key: str, form: LinkForm) -> Link
             day = shown.get(moment.astimezone(house.zone).date())
             if day is not None:
                 day.measured_kwh = (day.measured_kwh or 0.0) + kwh
-        # Capteur déjà en service mais muet ce jour-là : sans mesure, et non zéro.
+        # Plus estimé, et capteur muet ce jour-là : sans mesure, et non zéro.
         for value in shown.values():
             if (
-                begin is not None
-                and value.day > begin.astimezone(house.zone).date()
+                stop is not None
+                and value.day >= stop.astimezone(house.zone).date()
                 and value.measured_kwh is None
+                and not value.kwh
+                and not value.shared_kwh
             ):
                 value.kwh = None
         return LinkPreview(
             measured_from=begin,
+            stopped_from=stop,
             days=list(shown.values()),
             estimated_kwh=round(estimated, 3),
             replaced_kwh=round(replaced, 3),
@@ -816,7 +820,10 @@ async def link_route(request: Request, key: str, form: LinkForm) -> Unmetered:
     def write() -> Unmetered:
         with _writing:
             # Relu : une modification a pu être enregistrée entre-temps.
-            device = _linkable(house, _find(unmetered.load(state.database), key))
+            devices = unmetered.load(state.database)
+            device = _linkable(house, _find(devices, key))
+            if any(one.link and one.link.device == target for one in devices if one.id != key):
+                raise HTTPException(status_code=409, detail="sensor_used")
             # Relié avant à un appareil retiré depuis : ses heures ne redeviennent pas estimées.
             before = device.link.measured_from if device.link else None
             link = unmetered.Link(device=target, measured_from=before)

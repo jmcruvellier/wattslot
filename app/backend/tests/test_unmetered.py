@@ -559,11 +559,25 @@ def test_a_linked_device_keeps_its_first_measure(world: World) -> None:
     # Le premier appareil retiré de WattSlot : un autre peut prendre sa place, sans rien estimer.
     world.devices.remove(WINE)
     shown = world.api.post(f"/api/unmetered/{key}/link/preview", json={"device": "second"}).json()
-    assert datetime.fromisoformat(shown["measured_from"]) == begin
+    assert datetime.fromisoformat(shown["measured_from"]) > begin + timedelta(4)
+    assert datetime.fromisoformat(shown["stopped_from"]) == begin
     between = next(day for day in shown["days"] if day["day"] == "2026-12-22")
     assert (between["kwh"], between["measured_kwh"]) == (None, None)
     answer = world.api.post(f"/api/unmetered/{key}/link", json={"device": "second"})
     assert datetime.fromisoformat(answer.json()["link"]["measured_from"]) == begin
+
+
+def test_two_devices_never_share_a_sensor(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Deux demandes au même instant : la première contrôlée avant l'écriture de l'autre."""
+    key = link(world, datetime(2026, 12, 20, 5, tzinfo=PARIS))
+    other = world.declare("Chauffage")
+    monkeypatch.setattr(unmetered_history, "_chosen", lambda *_: WINE)
+    answers = [
+        world.api.post(f"/api/unmetered/{one_key}/link", json={"device": "wine"})
+        for one_key in (key, other)
+    ]
+    assert [a.status_code for a in answers] == [200, 409]
+    assert answers[1].json()["detail"] == "sensor_used"
 
 
 def test_a_slow_change_does_not_erase_a_link(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
