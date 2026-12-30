@@ -242,3 +242,28 @@ def test_the_plan_keeps_the_option_it_counts() -> None:
     assert programmed_extra(GRID, DAY) == {PROGRAMMED_KEY: GRID.model_dump(mode="json")}
     assert programmed_extra(GRID, DAY + timedelta(days=1)) == {}
     assert programmed_extra(None, DAY) == {}
+
+
+def test_a_proposed_charge_is_beside_the_plan_not_in_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seule une charge réglée compte dans le plan : proposée, elle n'en change aucun chiffre."""
+    from tests.test_views_week import horizon_of
+
+    with _app(tmp_path, monkeypatch, SCRIPT) as api:
+        horizon, days = horizon_of(4)
+        store = PlanStore(api.app.state.database)  # type: ignore[attr-defined]
+        option = GRID.model_copy(update={"day": days[1]["date_cible"]})
+        advice = FullChargeAdvice(due=DAY, status="variant", late=True, options=[option])
+        found = []
+        for extra in ({}, {ADVICE_KEY: advice.model_dump(mode="json")}):
+            store.save("horizon", days[0]["date_cible"], {**horizon, **extra}, 1.0, False)
+            found.append(api.get("/api/views/week").json())
+    plain, proposed = found
+    about = {"full_charge", "computed_at"}
+    assert proposed["full_charge"] and not plain["full_charge"]
+    assert proposed["full_charge_programmed"] is None
+    assert plain["days"]
+    assert {k: v for k, v in proposed.items() if k not in about} == {
+        k: v for k, v in plain.items() if k not in about
+    }

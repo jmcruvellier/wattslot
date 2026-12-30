@@ -213,6 +213,9 @@ function useMeasuredTime(report: DayReport | undefined): string {
   return wholeHour(report?.measured_until ?? 0, language);
 }
 
+/** Pied du jour en cours. Juste après minuit, « Mesuré jusqu'à 0h » annonçait une mesure qui n'existe pas. */
+const measuredNote = (t: ReturnType<typeof useI18n>["t"], until: number, language: ReturnType<typeof useI18n>["language"]) => (until < 1 ? t("next.measured_none") : t("next.measured_until", { time: wholeHour(Math.floor(until), language) }));
+
 /** Au-dessus du coût d'aujourd'hui : ce qu'il compte, et la consommation des deux façons. */
 function DayCostHead({ report, measured }: { report: DayReport; measured: boolean }) {
   const { t } = useI18n();
@@ -509,7 +512,7 @@ function ConsumptionPane({ report }: { report: DayReport }) {
   const known = hours.some((item) => item.consumption_kwh !== null || item.import_kwh !== null);
   const suffix = only ? "_measured" : when === "past" ? "" : when === "today" ? "_estimated" : "_planned";
   const note = [
-    when === "past" ? balance.hours_missing === 0 && t("next.all_measured") : when === "future" ? t("next.all_planned") : only ? `${t("next.measured")} ${t("next.until", { time })}.` : t("next.measured_until", { time }),
+    when === "past" ? balance.hours_missing === 0 && t("next.all_measured") : when === "future" ? t("next.all_planned") : only ? `${t("next.measured")} ${t("next.until", { time })}.` : measuredNote(t, report.measured_until ?? 0, language),
     balance.hours_missing > 0 && t("next.hours_missing", { count: balance.hours_missing }),
   ];
   return (
@@ -847,7 +850,7 @@ function useDayFootnote(report: DayReport | undefined, now: number | null): stri
   }
   // Dit au-dessus du coût dès qu'une heure est mesurée (``DayCostHead``).
   const until = report.measured ? null : (report.measured_until ?? now);
-  if (until !== null) parts.push(t("next.measured_until", { time: wholeHour(Math.floor(until), language) }));
+  if (until !== null) parts.push(measuredNote(t, until, language));
   return parts.join(" ");
 }
 

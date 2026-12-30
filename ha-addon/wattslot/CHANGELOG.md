@@ -54,7 +54,7 @@
   - The Assistant gives the same solar production for the day as **Report**.
   - The charts of cost always show cents, or whole amounts, with the currency on its usual side.
   - A slot or a period that ends at midnight ends at *24:00*, no longer *0:00*, and large numbers of hours have a thousands separator.
-  - **Report** explains its self-sufficiency: it counts the sun only, directly or through the battery. When the battery also gave back energy bought from the grid, a line says how much is left out.
+  - **Report** explains its self-sufficiency: it counts the sun only, directly or through the battery. When the battery also gave back energy bought from the grid, a line says how much of it came from the grid.
     The expected self-sufficiency of tomorrow and the days after no longer takes that energy, still in the battery at midnight, for sun.
 
 - **Fixed: plan**
@@ -115,7 +115,7 @@
   - L'Assistant donne pour la journée la même production solaire que **Bilan**.
   - Les graphiques de coût montrent toujours les centimes, ou des montants ronds, avec la devise à sa place habituelle.
   - Un créneau ou une période qui finit à minuit finit à *24h*, et non plus *0h*, et les grands nombres d'heures ont leur séparateur de milliers.
-  - **Bilan** explique l'autonomie : elle ne compte que le soleil, en direct ou par la batterie. Quand la batterie a aussi rendu de l'énergie achetée au réseau, une ligne dit combien n'est pas compté.
+  - **Bilan** explique l'autonomie : elle ne compte que le soleil, en direct ou par la batterie. Quand la batterie a aussi rendu de l'énergie achetée au réseau, une ligne dit combien vient du réseau.
     L'autonomie prévue de demain et des jours suivants ne prend plus cette énergie, encore dans la batterie à minuit, pour du soleil.
 
 - **Corrigé : plan**

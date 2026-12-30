@@ -633,6 +633,67 @@ def test_the_grid_energy_kept_overnight_is_not_solar_the_next_day(
     assert followed.hours == plain.hours
 
 
+@pytest.mark.parametrize(
+    ("eve", "evening", "from_grid"),
+    [
+        # Veille : (heure, achat, production, charge, décharge) ; lendemain : 2 kWh rendus.
+        ([(2, 4.0, 0.0, 4.0, 0.0)], 2.0, 2.0),  # charge réseau : tout vient du réseau
+        ([(12, 0.0, 4.0, 4.0, 0.0)], 2.0, 0.0),  # charge solaire : rien
+        ([(2, 1.0, 0.0, 1.0, 0.0), (12, 0.0, 3.0, 3.0, 0.0)], 2.0, 0.5),  # mixte : un quart
+        # Mixte, à moitié vidée le soir : la part ne change pas, le lendemain garde le quart.
+        ([(2, 1.0, 0.0, 1.0, 0.0), (12, 0.0, 3.0, 3.0, 0.0), (20, 0.0, 0.0, 0.0, 2.0)], 2.0, 0.5),
+        # Vidée puis rechargée au soleil : l'énergie du réseau est partie.
+        ([(2, 2.0, 0.0, 2.0, 0.0), (8, 0.0, 0.0, 0.0, 2.0), (12, 0.0, 3.0, 3.0, 0.0)], 2.0, 0.0),
+    ],
+    ids=["grid", "solar", "mixed", "partly_emptied", "emptied_then_solar"],
+)
+def test_the_origin_of_the_stored_energy_passes_midnight(
+    monkeypatch: pytest.MonkeyPatch,
+    eve: list[tuple[int, float, float, float, float]],
+    evening: float,
+    from_grid: float,
+) -> None:
+    """Origine suivie du plan d'un jour à celui du suivant, puis du surlendemain."""
+    from types import SimpleNamespace as Fake
+
+    def plan(day: date, *hours: tuple[int, float, float, float, float]) -> Any:
+        known = {hour: values for hour, *values in hours}
+        points = []
+        for hour in range(24):
+            bought, produced, charged, given = known.get(hour, [0.0, 0.0, 0.0, 0.0])
+            points.append(
+                Fake(
+                    hour=hour,
+                    production_kwh=produced,
+                    grid_import_kwh=bought,
+                    grid_export_kwh=0.0,
+                    battery_charge_kwh=charged,
+                    battery_discharge_kwh=given,
+                )
+            )
+        return Fake(day=day, hours=points)
+
+    monkeypatch.setattr(house_history, "measured_end", lambda *_: None)
+    home = _measured(house(SOLAR, GRID, BATTERY))
+    today = DAY
+    first, second = (today + timedelta(days=n) for n in (1, 2))
+    now = datetime.combine(today, time(), PARIS)
+    half = evening / 2
+    whole = plan(first, (19, 0.0, 0.0, 0.0, evening))
+    split = plan(first, (19, 0.0, 0.0, 0.0, half))
+    rest = plan(second, (19, 0.0, 0.0, 0.0, half))
+
+    def held(day: date, view: Any, *before: Any) -> tuple[float, float]:
+        flows = house_history.day_flows(None, home, day, view, now, before).flows
+        assert len(flows) == 24
+        return sum(f.battery for f in flows), sum(f.battery_grid for f in flows)
+
+    assert held(first, whole, plan(today, *eve)) == pytest.approx((evening, from_grid))
+    # La même énergie rendue en deux jours : même origine, sans perte ni double compte.
+    parts = [held(first, split, plan(today, *eve)), held(second, rest, plan(today, *eve), split)]
+    assert sum(part[1] for part in parts) == pytest.approx(from_grid)
+
+
 def test_the_report_and_the_timeline_agree_on_the_cycles() -> None:
     from wattslot.views.timeline import Bar
 

@@ -340,7 +340,7 @@ describe("nouveau design", () => {
     serve([WASHER, SOLAR, BATTERY], day(1.96, 37.4));
     const { unmount } = await open("#/report/day/2026-06-09");
     const autonomy = () => document.querySelector(".nx-energy-autonomy")!;
-    await waitFor(() => expect(autonomy()).toHaveTextContent(/37 %.*Sans 2,0 kWh de batterie chargés au réseau \(12 %\)/));
+    await waitFor(() => expect(autonomy()).toHaveTextContent(/37 %.*2,0 kWh fournis par la batterie proviennent du réseau \(12 % de la consommation\)\./));
     unmount();
 
     // Rien, ou presque, venu du réseau : pas de ligne en plus.
@@ -355,6 +355,8 @@ describe("nouveau design", () => {
     serve([WASHER, SOLAR, BATTERY], { "api/history/day": report });
     await open("#/report/day");
     expect(await screen.findByText("Consommation : aucune heure complète mesurée pour l'instant, 12,8 kWh estimés à minuit.")).toBeInTheDocument();
+    expect(screen.getByText("Prévision uniquement, aucune heure complète mesurée pour l'instant.")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("Mesuré jusqu'à 0h");
   });
 
   it("Maintenant : météo, à venir, puis coût, qui ouvre le bilan, sans second coût plus bas", async () => {
