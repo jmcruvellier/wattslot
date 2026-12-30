@@ -6379,6 +6379,12 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* La pastille tient à droite de son titre ; une phrase, elle, reste dessous. */
+  .nx-trust > div:has(.quality-pill) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
   .nx-week-head,
   .nx .nx-week-row {
     grid-template-columns: 6.7em minmax(0, 1fr) auto;
