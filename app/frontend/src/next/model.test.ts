@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { power, setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, cycleState, dayLines, dayRows, drawnEnds, elapsed, eveTotal, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, rests, segLabel, partText, sum, trend } from "./model";
+import { costOf, coverageOf, cycleState, dayLines, dayRows, drawnEnds, elapsed, eveTotal, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, rests, segLabel, partText, sum, trend, keptLines } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -482,5 +482,29 @@ describe("« Fait »", () => {
     const row = cycle({ status: "on_time", actual_start_min: 600, ended_min: 700, still_w: 412, running: true }, seen(true));
     expect([row.state, row.still]).toEqual(["running", 412]);
     expect(row.when).toContain("412 W");
+  });
+});
+
+describe("keptLines", () => {
+  it("compare la première prévision gardée aux mesures d'un jour dont le plan n'existe plus", () => {
+    const hours = (values: Record<number, number>) => Array.from({ length: 24 }, (_, hour) => values[hour] ?? 0);
+    const report = {
+      solar: false,
+      battery: true,
+      balance: { production_kwh: null, consumption_kwh: 3, import_kwh: 4, export_kwh: 0, charge_kwh: 2, discharge_kwh: 1 },
+      hours: [{ hour: 23, soc_percent: 38 }],
+      soc_max_percent: 80,
+      first_forecast: { first_hour: 0, production: hours({}), consumption: hours({ 2: 1, 9: 1 }), soc_percent: hours({ 2: 50, 23: 12 }), grid_import: hours({ 2: 3 }), grid_export: hours({}), co2_g_kwh: null },
+    } as unknown as Parameters<typeof keptLines>[0];
+    const lines = keptLines(report);
+    expect(lines.map((line) => [line.key, line.estimated_kwh, line.measured_kwh])).toEqual([
+      ["consumption", 2, 3],
+      ["grid_import", 3, 4],
+      ["charge", 2, 2], // 3 achetés, 1 consommé
+      ["discharge", 1, 1],
+      ["soc_max", 50, 80],
+      ["soc", 12, 38],
+    ]);
+    expect(keptLines({ ...report, first_forecast: null } as typeof report)).toEqual([]);
   });
 });

@@ -391,6 +391,21 @@ MIGRATIONS: tuple[str, ...] = (
     FROM cancelled_tasks ORDER BY created_at
     """,
     "DROP TABLE cancelled_tasks",
+    # Première prévision de chaque jour et décisions prises ensuite, gardées 90 jours
+    # (``planning/forecast_archive.py``) : les plans ne gardent qu'hier et aujourd'hui.
+    """
+    CREATE TABLE first_forecasts (
+        day TEXT PRIMARY KEY,
+        content TEXT NOT NULL,
+        devices TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE day_decisions (
+        day TEXT PRIMARY KEY,
+        content TEXT NOT NULL
+    )
+    """,
 )
 
 

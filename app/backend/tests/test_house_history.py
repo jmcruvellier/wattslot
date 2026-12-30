@@ -17,6 +17,7 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
 from wattslot.house_history import Flow, House, Note, attribute, balance
 from wattslot.main import create_app
+from wattslot.planning import forecast_archive
 from wattslot.planning.appliances import Cycle
 from wattslot.planning.forecast_gaps import Decisions
 from wattslot.tariff import NO_CONTEXT, PriceBand, Tariff, TariffKind
@@ -629,8 +630,8 @@ def test_what_was_decided_after_the_first_forecast(tmp_path: Path) -> None:
             database.execute(
                 "INSERT INTO requests (device, created_at) VALUES (?, ?)", (washer.key, created)
             )
-        found = house_history.decisions_of(database, home, day, plan)
-        nothing = house_history.decisions_of(database, home, day, {"planning": plan["planning"]})
+        found = forecast_archive.decisions_of(database, home, day, plan)
+        nothing = forecast_archive.decisions_of(database, home, day, {"planning": plan["planning"]})
 
     assert found.chosen == {"ll"} and found.asked == {washer.name: 501}
     # Lancé sans créneau annoncé : son bloc est calé sur le réel, rien n'a été décidé.

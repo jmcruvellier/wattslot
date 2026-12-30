@@ -32,7 +32,7 @@ import anyio.to_thread
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from wattslot import configuration, cycle_history, day_weather, home_model, quality, user_requests
+from wattslot import configuration, cycle_history, day_weather, home_model, quality
 from wattslot.aggregation import HOUR, QUARTER
 from wattslot.assistant.tools import live_tariff_context
 from wattslot.configuration import Behavior, Configuration
@@ -52,10 +52,10 @@ from wattslot.open_hours import (
 )
 from wattslot.planning import (
     actual,
-    cancelled,
     declared,
     ended,
     forecast_accuracy,
+    forecast_archive,
     live,
     weather,
 )
@@ -63,13 +63,11 @@ from wattslot.planning.appliances import Cycle, significant
 from wattslot.planning.forecast_accuracy import FirstForecast, ForecastAccuracy, MeasuredHour
 from wattslot.planning.forecast_gaps import DEVICES_KEY, Decisions, Facts
 from wattslot.planning.journal import Appliance, CycleJournal, cycle_appliances
-from wattslot.planning.merge import GRID_CHARGE
 from wattslot.planning.open_meteo import position
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.store import PlanStore
 from wattslot.tariff import Tariff, TariffContext
 from wattslot.views.day import LATER_KINDS, DayView, Kind
-from wattslot.views.display import phase_hours, programmed_grid
 from wattslot.views.now import STALE_AFTER
 from wattslot.views.timeline import Bar
 
@@ -1451,50 +1449,6 @@ def day_costs(flows: Sequence[Flow], house: House) -> DayCosts | None:
     )
 
 
-def decisions_of(
-    database: sqlite3.Connection, home: HomeModel, day: date, plan: Mapping[str, Any]
-) -> Decisions:
-    """Ce qui a été décidé après la première prévision du jour, lu dans le plan gardé et dans les
-    demandes : un écart qui en vient n'est pas une erreur de prévision."""
-    initial = plan.get("prevision_initiale")
-    made = forecast_accuracy.made_at(initial) if isinstance(initial, Mapping) else None
-    if made is None:
-        return Decisions()
-    names = {device.key: device.name for device in home.devices}
-    chosen, replanned = set(), defaultdict(list)
-    for item in plan.get("planning", []):
-        name = item.get("equipement")
-        reasons = (item.get("explication") or {}).get("raisons") or []
-        if any(reason.get("code") == "chosen" for reason in reasons):
-            chosen.add(name)
-        announced = item.get("annonce") or item
-        start, end = announced.get("debut_min"), announced.get("fin_min")
-        # Un cycle lancé sans créneau annoncé est calé sur son départ réel : rien de décidé.
-        started = any(reason.get("code") == "launched" for reason in reasons)
-        if start is not None and end is not None and ("annonce" in item or not started):
-            replanned[name].append((start / 60, end / 60))
-    asked: dict[str, int] = {}
-    for request in user_requests.on_day(database, day, made.tzinfo):
-        local = request.created_at.astimezone(made.tzinfo)
-        if local > made and local.date() == day and request.device in names:
-            asked.setdefault(names[request.device], local.hour * 60 + local.minute)
-    charge: dict[int, Literal["programmed", "set"]] = {}
-    for hour, kwh in phase_hours(plan.get(GRID_CHARGE) or {}).items():
-        if kwh > 0:
-            charge[hour] = "set"
-    for hour in programmed_grid(plan):
-        charge[hour] = "programmed"
-    return Decisions(
-        chosen=frozenset(chosen),
-        asked=asked,
-        cancelled=frozenset(
-            row.device.rpartition(" #")[0] or row.device for row in cancelled.on_day(database, day)
-        ),
-        replanned=dict(replanned),
-        charge=charge,
-    )
-
-
 def day_accuracy(
     initial: Mapping[str, Any] | None,
     report: DayReport,
@@ -1862,12 +1816,11 @@ async def day_route(request: Request, day: date, lang: str = "fr") -> DayReport:
     view = await day_view_of(state, kind, lang, counted=False) if kind is not None else None
     if view is not None and view.day != day:  # plan pas encore refait depuis minuit
         view = None
-    plan = _kept_plan(state, kind, day) or {}
-    initial = plan.get("prevision_initiale")
-    decisions = decisions_of(state.database, house.home, day, plan) if initial else None
+    plan = _kept_plan(state, kind, day)
+    kept = forecast_archive.load(state.database, house.home, day, plan, now.astimezone(house.zone))
     before = await views_before(state, house, day, now)
     return await anyio.to_thread.run_sync(
-        day_report, state, house, day, view, now, initial, before, decisions
+        day_report, state, house, day, view, now, kept.initial, before, kept.decisions
     )
 
 

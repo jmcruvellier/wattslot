@@ -25,6 +25,7 @@
   - **Observed accuracy** explains before it counts: what happened in a few sentences, then the consumption and the grid purchase compared with the forecast. Below, up to three ranges of hours for each quantity that was badly forecast, with what the battery and the appliances did. A well forecast day simply says so.
   - A charge of the battery from the grid, a cycle moved or requested during the day, an appliance that did not run and a consumption that no tracked device explains are told apart. Nothing is presented as a cause without a measurement or a decision behind it.
   - The first forecast of the day now keeps the planned hours of each appliance. Days that started before the update do not have them, and the window says so.
+  - The first forecast of each day is kept 90 days, with what was decided afterwards, so a past day can still be compared with it. It starts with the day before the update: older days are not rebuilt.
   - The percentage and the level (good, fair, poor) now use the same base, so a day can change level. The quantities are listed from the largest gap to the smallest.
   - An energy gap is the difference between the two values you read. For the battery levels, the table says "Higher" or "Lower" instead of points.
 
@@ -93,6 +94,7 @@
   - **Précision constatée** explique avant de chiffrer : ce qui s'est passé en quelques phrases, puis la consommation et l'achat au réseau face à la prévision. Dessous, trois plages d'heures au plus pour chaque grandeur mal prévue, avec ce qu'ont fait la batterie et les appareils. Une journée bien prévue le dit simplement.
   - Une charge de la batterie depuis le réseau, un cycle déplacé ou demandé dans la journée, un appareil qui n'a pas tourné et une consommation qu'aucun appareil suivi n'explique sont distingués. Rien n'est présenté comme une cause sans mesure ni décision derrière.
   - La première prévision du jour garde désormais les heures prévues de chaque appareil. Les jours commencés avant la mise à jour ne les ont pas, et la fenêtre le dit.
+  - La première prévision de chaque jour est gardée 90 jours, avec ce qui a été décidé ensuite : un jour passé peut encore lui être comparé. L'historique commence à la veille de la mise à jour, les jours d'avant ne sont pas reconstitués.
   - Le pourcentage et le niveau (bonne, moyenne, faible) se calculent maintenant sur la même base : un jour peut donc changer de niveau. Les grandeurs sont classées de l'écart le plus important au plus faible.
   - Un écart d'énergie est la différence entre les deux valeurs que vous lisez. Pour les niveaux de la batterie, le tableau dit « Plus élevé » ou « Plus faible » au lieu de points.
 

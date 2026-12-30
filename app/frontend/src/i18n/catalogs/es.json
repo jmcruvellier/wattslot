@@ -2526,6 +2526,7 @@
     "day_hourly": "Ciclos reconstruidos con las horas del contador: horario con precisión de una hora.",
     "day_cycles_unknown": "Ciclos desconocidos ese día por falta de medidas: {devices}.",
     "solar_share": "{percent} % solar",
+    "forecast_none": "La primera previsión de este día no se guardó. WattSlot guarda la de cada día durante 90 días.",
     "forecast_not_kept": "La previsión de este día ya no se conserva. Sí la de ayer y la de hoy.",
     "quantity": "Magnitud",
     "first_forecast": "Primera previsión",

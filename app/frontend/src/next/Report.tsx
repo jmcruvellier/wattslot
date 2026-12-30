@@ -22,7 +22,7 @@ import { EnergyList } from "./EnergyList";
 import { DayRequests, RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
-import { COLORS, coverageOf, dayTotals, floors, floorShares, namePlaces, NAME_LINES, gapsOf, partText, STACK, sum, trend, type Coverage } from "./model";
+import { COLORS, coverageOf, dayTotals, floors, floorShares, namePlaces, NAME_LINES, gapsOf, partText, STACK, sum, trend, type Coverage, keptLines } from "./model";
 import { useHourPick, usePanel, useRequestsTab, type RequestsFocus } from "./panel";
 import { WeatherStrip } from "./Planning";
 import Plot from "./Plot";
@@ -670,14 +670,74 @@ const COMPARED: LineKey[] = ["production", "consumption", "grid_import", "grid_e
 /** Assez à lire pour une colonne à côté des chiffres : une phrase seule y laisserait un grand vide. */
 const BESIDE_LEAST = 280; // caractères
 
+/** Un jour dont le plan n'est plus gardé : sa première prévision, telle qu'elle avait été faite,
+ * face aux mesures. */
+function KeptForecast({ report }: { report: DayReport }) {
+  const { t } = useI18n();
+  const lines = keptLines(report);
+  return (
+    <div className="nx-forecast">
+      {report.accuracy && (
+        <section>
+          <h3>{t("next.forecast_trust")}</h3>
+          <dl className="nx-trust">
+            <Precision accuracy={report.accuracy} today={false} />
+          </dl>
+        </section>
+      )}
+      <section>
+        <h3>{t("next.forecast_numbers")}</h3>
+        <ComparedTable report={report} lines={lines} capacity={100} />
+      </section>
+      <CompareChart report={report} />
+    </div>
+  );
+}
+
+/** Première prévision et mesures, grandeur par grandeur. ``capacity`` : celle de la batterie, dont
+ * les niveaux sont écrits en % ; 100 quand ils le sont déjà. */
+function ComparedTable({ report, lines, capacity }: { report: DayReport; lines: CardLine[]; capacity: number | null }) {
+  const { t } = useI18n();
+  const amount = (line: CardLine, value: number | null) =>
+    (line.key === "soc" || line.key === "soc_max") && value !== null && capacity ? percentText((value / capacity) * 100) : energyText(value);
+  return (
+    <table className="nx-table">
+      <thead>
+        <tr>
+          <th scope="col">{t("next.quantity")}</th>
+          <th scope="col">{t("next.first_forecast")}</th>
+          <th scope="col">{t(report.when === "today" ? "next.now_expected" : "next.measured")}</th>
+          <th scope="col">{t("next.gap_column")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map((line) => (
+          <tr key={line.key}>
+            <th scope="row">{t(`next.line.${line.key}`)}</th>
+            <td>{amount(line, line.estimated_kwh)}</td>
+            <td>
+              <b>{amount(line, line.measured_kwh)}</b>
+            </td>
+            <td>
+              <Trend line={line} capacity={capacity} />
+            </td>
+          </tr>
+        ))}
+        <Co2Row report={report} />
+      </tbody>
+    </table>
+  );
+}
+
 /** La prévision du jour : face au mesuré pour hier et aujourd'hui, seule pour un jour à venir. */
 function ForecastPane({ report, view }: { report: DayReport; view: DayView | undefined }) {
   const { language, t } = useI18n();
   const { money } = useCurrency();
-  if (!view) return <Message title={t(report.when === "future" ? "next.no_plan_day" : "next.forecast_not_kept")} />;
+  if (!view) {
+    if (report.when === "future") return <Message title={t("next.no_plan_day")} />;
+    return report.first_forecast ? <KeptForecast report={report} /> : <Message title={t("next.forecast_none")} />;
+  }
   const capacity = view.battery_capacity_kwh;
-  const amount = (line: CardLine, value: number | null) =>
-    (line.key === "soc" || line.key === "soc_max") && value !== null && capacity ? percentText((value / capacity) * 100) : energyText(value);
   const { balance } = report;
   // Journée entière : les totaux et les niveaux du Bilan, relus dans les mesures. Ceux gardés avec
   // le plan s'arrêtent à son dernier relevé.
@@ -719,31 +779,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
           <section>
           <h3>{t("next.forecast_numbers")}</h3>
           {report.when !== "future" && compared.length > 0 ? (
-            <table className="nx-table">
-              <thead>
-                <tr>
-                  <th scope="col">{t("next.quantity")}</th>
-                  <th scope="col">{t("next.first_forecast")}</th>
-                  <th scope="col">{t(report.when === "today" ? "next.now_expected" : "next.measured")}</th>
-                  <th scope="col">{t("next.gap_column")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {compared.map((line) => (
-                  <tr key={line.key}>
-                    <th scope="row">{t(`next.line.${line.key}`)}</th>
-                    <td>{amount(line, line.estimated_kwh)}</td>
-                    <td>
-                      <b>{amount(line, line.measured_kwh)}</b>
-                    </td>
-                    <td>
-                      <Trend line={line} capacity={capacity} />
-                    </td>
-                  </tr>
-                ))}
-                <Co2Row report={report} />
-              </tbody>
-            </table>
+            <ComparedTable report={report} lines={compared} capacity={capacity} />
           ) : (
             <Facts
               items={[

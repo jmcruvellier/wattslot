@@ -5,7 +5,7 @@
 import { clock, duration, endClock, kwh, percent, percentText, power, shareText } from "../plan/format";
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
-import type { BatteryCurve, Bar, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
+import type { BatteryCurve, Bar, CardLine, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
 import { shownGap } from "./units";
 import { shiftDay, type Balance, type CycleRecord, type LatestCycle, type PowerPoint, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
 import { pastBars } from "./doneCycles";
@@ -659,6 +659,30 @@ export function dayTotals(report: DayReport): Record<LineKey, number | null> {
     soc: report.hours.at(-1)?.soc_percent ?? null,
     soc_max: report.soc_max_percent ?? null,
   };
+}
+
+/** Première prévision gardée d'un jour passé, face à ses mesures ; niveaux de batterie en %. Sa
+ * charge et sa décharge se déduisent, heure par heure, du reste de la prévision. */
+export function keptLines(report: DayReport): CardLine[] {
+  const first = report.first_forecast;
+  if (!first) return [];
+  const { grid_import: bought, grid_export: sold } = first;
+  const stored = bought && sold ? bought.map((kwh, h) => kwh - sold[h] - first.consumption[h] + first.production[h]) : null;
+  const total = (values: number[] | null | undefined) => (values ? values.reduce((all, value) => all + value, 0) : null);
+  const forecast: Partial<Record<LineKey, number | null>> = {
+    ...(report.solar && { production: total(first.production) }),
+    consumption: total(first.consumption),
+    grid_import: total(bought),
+    ...(report.solar && { grid_export: total(sold) }),
+    ...(report.battery && {
+      charge: total(stored?.map((kwh) => Math.max(0, kwh))),
+      discharge: total(stored?.map((kwh) => Math.max(0, -kwh))),
+      soc_max: Math.max(...first.soc_percent),
+      soc: first.soc_percent[23],
+    }),
+  };
+  const measured = dayTotals(report);
+  return (Object.keys(forecast) as LineKey[]).map((key) => ({ key, estimated_kwh: forecast[key] ?? null, measured_kwh: measured[key] }) as CardLine);
 }
 
 /** Écart à la première prévision : le sens de la flèche dit la valeur, le ton si c'est favorable.
