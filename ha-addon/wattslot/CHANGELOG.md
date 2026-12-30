@@ -19,7 +19,7 @@
 
 - **New: the requests of the day**
   - A **Requests** tab in **Day** and in **Report** gathers what is still to start, postponed, finished and cancelled, with the actions of each request in place. Its badge counts the ones still open.
-  - A finished request gives the real times, duration, energy, solar share and cost of its cycle, and opens it. When nothing is left to start, a summary adds up the day.
+  - A finished request gives the real times, duration, energy, self-sufficiency and cost of its cycle, and opens it. Self-sufficiency is split into direct solar and battery. It was called "solar" although it already counted the battery, in the devices of **Report** too. When nothing is left to start, a summary adds up the day.
   - **Run a device** asks for an appliance in one tap, and tapping a cycle on the timeline shows what you can do with it.
 
 - **New: why the forecast was off**
@@ -112,7 +112,7 @@
 
 - **Nouveau : les demandes du jour**
   - Un onglet **Demandes**, dans **Journée** et dans **Bilan**, réunit ce qui reste à lancer, ce qui est reporté, terminé ou annulé, avec les actions de chaque demande sur place. Sa pastille compte celles qui restent ouvertes.
-  - Une demande terminée donne les heures réelles, la durée, l'énergie, la part solaire et le coût de son cycle, et l'ouvre. Quand plus rien n'est à lancer, un résumé fait le total du jour.
+  - Une demande terminée donne les heures réelles, la durée, l'énergie, l'autonomie et le coût de son cycle, et l'ouvre. L'autonomie se partage entre soleil direct et batterie. Elle s'appelait « solaire » alors qu'elle comptait déjà la batterie, y compris dans les appareils du **Bilan**. Quand plus rien n'est à lancer, un résumé fait le total du jour.
   - **Faire tourner** demande un appareil d'un toucher, et toucher un cycle sur la frise montre ce que vous pouvez en faire.
 
 - **Nouveau : pourquoi la prévision s'est écartée**

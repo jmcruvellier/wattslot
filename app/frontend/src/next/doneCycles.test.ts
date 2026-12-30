@@ -62,11 +62,11 @@ describe("le cycle d'une demande terminée", () => {
 
 describe("le total des cycles", () => {
   it("pondère la part solaire par l'énergie", () => {
-    const total = totalOf([cycle("09:00", 60, { energy_kwh: 1, solar_percent: 100, cost_eur: 0 }), cycle("12:00", 60, { energy_kwh: 3, solar_percent: 20, cost_eur: 0.3 })]);
-    expect(total).toEqual({ energy: 4, solar: 40, cost: 0.3 });
+    const total = totalOf([cycle("09:00", 60, { energy_kwh: 1, solar_percent: 100, battery_percent: 0, cost_eur: 0 }), cycle("12:00", 60, { energy_kwh: 3, solar_percent: 20, battery_percent: 12, cost_eur: 0.3 })]);
+    expect(total).toEqual({ energy: 4, solar: 40, battery: 9, cost: 0.3 });
   });
 
   it("ne totalise pas une valeur qui manque à l'un d'eux", () => {
-    expect(totalOf([cycle("09:00", 60), cycle("12:00", 60, { cost_eur: null, solar_percent: null })])).toEqual({ energy: 1, solar: null, cost: null });
+    expect(totalOf([cycle("09:00", 60), cycle("12:00", 60, { cost_eur: null, solar_percent: null })])).toEqual({ energy: 1, solar: null, battery: null, cost: null });
   });
 });

@@ -119,7 +119,7 @@ export interface DeviceEnergy {
   kind: string;
   energy_kwh: number | null;
   cost_eur: number | null;
-  solar_percent: number | null;
+  solar_percent: number | null; // du soleil, direct ou par la batterie
   cycles: number | null;
   cycles_at_least?: boolean; // minimum : en partie reconstruits sur les heures
   cycles_since?: string | null; // période connue en partie seulement : premier jour connu
@@ -328,6 +328,7 @@ export interface DayCycle {
   usual_w?: number | null;
   cost_eur?: number | null; // calculés d'après le partage de la maison heure par heure
   solar_percent?: number | null; // aucun tant qu'une de ses heures n'est pas connue
+  battery_percent?: number | null; // dont par la batterie ; aucun dans une maison sans batterie
 }
 
 export type EstimateIcon = "AirConditioner" | "Heater" | "Oven" | "Vehicle" | "OtherLoad";

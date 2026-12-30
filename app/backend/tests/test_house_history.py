@@ -140,6 +140,30 @@ def test_the_production_is_shared_without_remainder() -> None:
     assert (found.solar_kwh, found.solar_charge_kwh, found.solar_export_kwh) == (0.5, 1.5, 1.0)
 
 
+def test_a_device_tells_what_its_solar_share_owes_to_the_battery() -> None:
+    flows = [
+        Flow(at(2), imported=1.5, exported=0.0, charged=1.0, discharged=0.0),
+        Flow(at(12), production=5.0, imported=0.0, exported=1.0, charged=3.0, discharged=0.0),
+        # 2 kWh rendus, dont un quart pris au réseau la nuit ; 0,5 kWh acheté.
+        Flow(at(20), imported=0.5, exported=0.0, charged=0.0, discharged=2.0),
+    ]
+    attribute(flows, 10.0, solar=True, battery=True)
+    used = {at(12).astimezone(UTC): 1.0, at(20).astimezone(UTC): 1.0}
+
+    home = house(SOLAR, GRID, BATTERY, WASHER)
+    shares = house_history.shares_of(flows, home)
+    # 12 h : tout en direct ; 20 h : 1,5 kWh de soleil gardé sur 2,5 consommés.
+    assert house_history.device_cost(used, shares)[1] == pytest.approx(80.0)
+    assert house_history.battery_percent(used, shares) == pytest.approx(30.0)
+    # Une heure inconnue : aucune part, comme la part solaire.
+    assert house_history.battery_percent({**used, at(21).astimezone(UTC): 1.0}, shares) is None
+    assert house_history.battery_percent({}, shares) is None
+
+    # Sans batterie, la part solaire suffit.
+    alone = house_history.shares_of(flows, house(SOLAR, GRID, WASHER))
+    assert house_history.battery_percent(used, alone) is None
+
+
 def test_a_house_without_solar_nor_battery_has_no_solar_figure() -> None:
     flows = [Flow(at(12), imported=1.0)]
     attribute(flows, 0.0, solar=False, battery=False)
