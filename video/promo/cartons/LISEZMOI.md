@@ -1,6 +1,6 @@
 # Cartons de la vidéo promotionnelle
 
-Composés le 30/12/2026 d'après le [scénario](../../../WATTSLOT_VIDEO_PROMO_SCRIPT.md) et la [série graphique](../../identite/serie/LISEZMOI.md). Tous en 3840 × 2160, en français (`-fr`) et en anglais (`-en`).
+Validés par Jean-Marc le 30/12/2026, composés d'après le [scénario](../../../WATTSLOT_VIDEO_PROMO_SCRIPT.md) et la [série graphique](../../identite/serie/LISEZMOI.md). Tous en 3840 × 2160, en français (`-fr`) et en anglais (`-en`).
 
 | Fichiers | Plan | Usage |
 |---|---|---|
@@ -27,7 +27,7 @@ Le coin bas droit reste libre pour le filigrane de YouTube. Autour du téléphon
 
 ## Textes
 
-- Ceux du scénario validé. **Seul ajout** : « Une autre maison de démonstration » / “Another demo home” au plan 09, pour identifier le changement de foyer que demande le scénario.
+- Ceux du scénario validé. **Seul ajout, validé** : « Une autre maison de démonstration » / “Another demo home” au plan 09, pour identifier le changement de foyer que demande le scénario.
 - Plan 06 en anglais : « 14:45 », comme l'interface filmée ; la voix dit “two forty-five”. « 2:45 PM » est réservé aux miniatures.
 
 `controle-a.png` et `controle-b.png` montrent l'ensemble ; les prises qu'on y voit sont des captures d'essai de la démonstration, pas les images du film.

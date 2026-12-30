@@ -114,8 +114,8 @@ On arrive en pleine lessive, avec une question concrète et une réponse en moin
 - **Image** : Téléphone. Deuxième maison à 19h30, toujours le 10 juin. Même cadrage que le début, cette fois avec le toit sans panneaux. Laisser visibles les équipements absents tels que l’application les rend. La maison et le réseau restent lisibles. Un carton identifie clairement le changement de foyer.
 - **Voix FR** : « Et sans panneaux ni batterie ? Avec un contrat à heures creuses, WattSlot peut aussi vous conseiller un horaire. »
 - **Voix EN** : “No solar panels or battery? If your electricity plan has off-peak rates, WattSlot can suggest a time, too.”
-- **Écran FR** : Incrustation « Sans panneaux ni batterie ». Puis « Heures creuses et pleines ». Interface native « Maison », « Réseau ».
-- **Écran EN** : Overlay “No solar panels. No battery.” Then “Off-peak and peak hours”. Interface “Home”, “Grid”.
+- **Écran FR** : Carton « Une autre maison de démonstration », « Sans panneaux ni batterie ». Puis « Heures creuses et pleines ». Interface native « Maison », « Réseau ».
+- **Écran EN** : Title card “Another demo home”, “No solar panels. No battery.” Then “Off-peak and peak hours”. Interface “Home”, “Grid”.
 - **Son, transition** : Ambiance discrète de fin de repas. Raccord sur la barre basse du téléphone.
 - **Preuves** : F-15, F-51, M-01, S-10.
 
@@ -212,7 +212,7 @@ Prises FR et EN séparées, mêmes données. Ordinateur 1440 × 900, téléphone
 - **C4** : Plan 13, engagement sur le calcul local et les connexions possibles.
 - **C5** : Plan 14, logo officiel intact, signature, licence et informations pratiques.
 
-C1 à C4 composés le 30/12/2026 dans `video/promo/cartons` ; C5 est la signature de `video/identite/serie`. **Reste à faire** : la signature de la version de 30 s, qui porte « Nécessite Home Assistant et son tableau Énergie configuré ».
+C1 à C4 composés et validés par Jean-Marc le 30/12/2026, dans `video/promo/cartons` ; C5 est la signature de `video/identite/serie`. **Reste à faire** : la signature de la version de 30 s, qui porte « Nécessite Home Assistant et son tableau Énergie configuré ».
 
 Ordre conseillé : B2 à B4, puis A5 et A8, car le montage en dépend.
 
