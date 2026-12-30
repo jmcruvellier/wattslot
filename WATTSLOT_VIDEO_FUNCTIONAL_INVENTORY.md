@@ -9,7 +9,7 @@ Dossier de référence de la phase 1, rédigé par Claude Code pour Codex (scén
 | **Dernière version publiée** | 1.1.0, étiquette `v1.1.0`, 28/12/2026 |
 | **Branches non fusionnées examinées** | `evolution/consommation-non-attribuee` (`5b2b0c8`), `interface/pourquoi-ce-plan` (`9027f0d`, locale) |
 | **Méthode** | Lecture du code (interface et serveur), des catalogues français et anglais, des guides et du journal des versions |
-| **Relecture** | Codex, par le pont, le 30/12/2026 : dix constats et neuf questions, traités dans cette version. **Cette version révisée n'a pas encore été relue par Codex** |
+| **Relecture** | Codex, par le pont, le 30/12/2026 : deux tours. Au second, dossier jugé **suffisant pour les trois formats, sans manque bloquant** ; ses dernières corrections de rédaction sont appliquées |
 | **Ce qui n'a pas été fait** | L'application n'a pas été lancée. Le rendu réel (débordements, fluidité, lisibilité à l'image) reste à vérifier avant tout tournage |
 
 ## Sommaire
@@ -37,7 +37,7 @@ WattSlot lit la maison dans Home Assistant, calcule chaque heure le meilleur cr�
 
 ## 1.2 Ce que WattSlot ne fait pas (vérifié dans le code)
 
-- **Il ne démarre ni n'arrête aucun appareil.** Les seuls appels vers Home Assistant sont des notifications, le lancement d'un script choisi par l'utilisateur, des lectures et, en option, l'écriture de ses propres capteurs.
+- **Il ne démarre ni n'arrête aucun appareil.** Une seule voie peut agir indirectement : un script choisi par l'utilisateur.
 - **Il ne pilote pas la batterie.** Il simule son comportement et place les appareils autour d'elle. Une seule exception, expérimentale : lancer un script Home Assistant fourni par l'utilisateur, pour une charge complète.
 - **Il ne charge pas la batterie en heures creuses pour économiser.** Une charge depuis le réseau n'est proposée que pour atteindre la charge complète.
 - **Il ne connaît pas** le programme choisi sur la machine (éco, rapide), le niveau de charge d'une voiture, ni la température du ballon d'eau.
@@ -51,14 +51,14 @@ WattSlot lit la maison dans Home Assistant, calcule chaque heure le meilleur cr�
 | « L'IA planifie votre maison » | Le plan est un calcul d'optimisation. Le modèle de langage ne sert qu'à l'assistant, facultatif | « WattSlot calcule » |
 | « WattSlot lance, pilote, automatise » | Aucun pilotage | « WattSlot recommande », « vous dit quand lancer » |
 | « Il décide quand charger la batterie » | La batterie est simulée, pas commandée | « Il tient compte de votre batterie » |
-| « Le créneau optimal », « garanti » | Le plan dépend de prévisions, et le calcul est limité à 30 s | « Le meilleur créneau trouvé, d'après les prévisions » |
+| « Le créneau optimal », « garanti » | Le plan dépend de prévisions, chaque résolution est limitée à 30 s et un calcul complet peut en demander plusieurs | « Le meilleur créneau trouvé, d'après les prévisions » |
 | « Un plan en temps réel » | Seul l'affichage des puissances est quasi instantané | « Un plan recalculé chaque heure » |
 | « Réduisez votre facture de X % » | Aucun chiffre vérifié. `PRODUCT.md` interdit d'en inventer | Montrer l'écart calculé **de la maison de démonstration**, et le dire |
 | « Il prédit les pannes » | Il signale un cycle inhabituel, sans diagnostic | « Il remarque quand un cycle sort de l'habitude » |
 | « Il apprend tout seul » | Médianes et moyennes, une régression pour le chauffe-eau thermodynamique | « Il mesure vos habitudes » |
 | « Tout reste chez vous » | Trop absolu : Open-Meteo, GitHub et l'assistant choisi reçoivent des données ([M-26](#m-26)) | « Le calcul et l'historique restent chez vous, sans compte ni télémétrie » |
-| « L'assistant ne peut rien commander » | Vrai pour WattSlot. Un agent de Home Assistant garde **ses propres droits** | « WattSlot, lui, ne fait que lire » |
-| « Fonctionne sans Internet » | Faux si Open-Meteo ou un assistant en ligne est utilisé | « Vos données restent chez vous », en citant les rares connexions ([M-26](#m-26)) |
+| « L'assistant ne peut rien commander » | Vrai pour WattSlot. Un agent de Home Assistant garde **ses propres droits** | « Le volet Assistant lit les données de WattSlot. L'agent de Home Assistant garde ses propres droits. » |
+| « Fonctionne sans Internet » | Faux si Open-Meteo ou un assistant en ligne est utilisé | « Le calcul et l'historique restent chez vous, sans compte WattSlot ni télémétrie », en citant les connexions ([M-26](#m-26)) |
 
 **Piège de vocabulaire.** L'onglet des appareils planifiés s'appelle « Pilotables » / « Controllable ». Ce mot laisse croire que WattSlot les commande. La voix off doit dire « les appareils que WattSlot sait placer ».
 
@@ -463,6 +463,7 @@ C'est le parcours quotidien central. Libellés exacts ; accolades : partie varia
 - **Deux demandes du même appareil** : un cycle chacune, à la suite, nommées « #2 ».
 - **Appareil précédent en retard** : le second est replacé après lui. Confirmer trop tôt fait poser la question.
 - **Retirer la demande en marche** n'arrête pas l'appareil ; l'écran le rappelle.
+- **« C'est terminé »** clôt la demande sans modifier les mesures. Si l'appareil consomme encore, un message le signale et il reste affiché en marche.
 - **Échéance passée** : la demande est reprise aujourd'hui.
 - **Conservation** : les demandes closes restent visibles 7 jours. Quand tout est fait, un résumé additionne la journée : « Plus rien à lancer » / « Nothing left to start ».
 
@@ -490,8 +491,8 @@ C'est le parcours quotidien central. Libellés exacts ; accolades : partie varia
 <a id="f-40"></a>
 ### F-40 · Coût d'un jour, d'un mois, d'une année
 
-- **Description** : ce qui a été payé, « au lieu de » / « instead of » ce que la même consommation aurait coûté sans soleil ni batterie, et l'écart en euros et en pourcentage.
-- **Intérêt** : **mesurer ce que rapporte l'installation.**
+- **Description** : le coût **calculé** de la période (pour aujourd'hui, estimé jusqu'à minuit par défaut), « au lieu de » / « instead of » celui de la même consommation, aux mêmes heures, sans soleil ni batterie, et l'écart en euros et en pourcentage.
+- **Intérêt** : **estimer l'effet du solaire et de la batterie sur le coût de l'électricité.**
 - **Emplacement** : Bilan › Jour, Mois, Année / Day, Month, Year.
 - **Interactions** : flèches, calendrier, liste de périodes ; « Comment c'est calculé » / « How it is calculated ».
 - **Données** : achats, ventes, prix de chaque heure, abonnement → coût, référence, économie ou surcoût.
@@ -511,7 +512,7 @@ C'est le parcours quotidien central. Libellés exacts ; accolades : partie varia
 - **Interactions** : aucune.
 - **Données** : mesures de chaque heure → kWh et part de chaque source ; en dessous, où est allée la production solaire.
 - **Conditions** : des mesures sur la période.
-- **Exemple** : juin, quatre cinquièmes de soleil et de batterie ; décembre, l'inverse. Belle transition entre deux saisons.
+- **Exemple** : comparer la répartition des sources entre deux saisons, une fois l'historique fictif étendu et les résultats vérifiés.
 - **Limites** : un étage de moins de 4 % est agrandi pour rester visible ; les chiffres restent exacts. La répartition est calculée, seule la production est mesurée.
 - **État** : stable.
 - **Vidéos** : P2 C3 T2 · *Preuve* : `next/Report.tsx`, `next/model.ts`
@@ -877,11 +878,11 @@ C'est le parcours quotidien central. Libellés exacts ; accolades : partie varia
 | Capteur | Contenu |
 |---|---|
 | `sensor.wattslot_home_consumption_forecast_remaining_today` | Consommation prévue jusqu'à minuit, en kWh |
-| `sensor.wattslot_home_consumption_forecast_today` et `…_tomorrow` | Consommation prévue du jour, de demain |
+| `sensor.wattslot_home_consumption_forecast_today` et `…_tomorrow` | Aujourd'hui : consommation mesurée, puis prévue. Demain : prévue |
 | `sensor.wattslot_next_action` | Prochain cycle, avec début, fin et raison |
 | `sensor.wattslot_plan_today` | Nombre de cycles à lancer, liste, achat et coût |
 
-Mis à jour après chaque calcul planifié, tous les quarts d'heure et après « C'est lancé ». `unavailable` sans plan du jour. Demande un compte administrateur de Home Assistant. La durée de l'historique se règle ici en autonome, et dans les options de l'application sous Home Assistant.
+Mis à jour après chaque calcul planifié, tous les quarts d'heure et à la reconnexion. Les deux capteurs du plan le sont aussi après « C'est lancé » et « Annuler le départ ». `unavailable` sans plan du jour. En mode Docker, l'écriture demande un compte administrateur de Home Assistant. La durée de l'historique se règle ici en autonome, et dans les options de l'application sous Home Assistant.
 
 <a id="f-58"></a>
 ### F-58 · État, données et ressources / Status, Data
@@ -923,19 +924,19 @@ Mis à jour après chaque calcul planifié, tous les quarts d'heure et après «
 - **Données** : plan, mesures → huit sortes de messages, dans le tableau ci-dessous.
 - **Conditions** : application compagnon de Home Assistant, autre service de notification, ou script (une enceinte, par exemple).
 - **Exemple** : « Lancez le lave-linge à 14 h », 15 min avant.
-- **Limites** : pendant les heures de silence, un message est **sauté, pas différé**. La recommandation part au premier calcul automatique **après** l'heure choisie, pas à l'heure pile. Un même message n'est envoyé qu'une fois. Un message n'a pas de bouton pour confirmer.
+- **Limites** : pendant les heures de silence, un message est **sauté, pas différé**. La recommandation part au premier calcul automatique **après** l'heure choisie, pas à l'heure pile. Un rappel déjà envoyé pour un départ n'est pas envoyé en double à la même heure. Un message n'a pas de bouton pour confirmer.
 - **État** : stable.
 - **Vidéos** : P2 C3 T3 · *Preuve* : `settings/NotificationSettings.tsx`, `srv:notifications.py`, `srv:notification_events.py`
 
 | Message | English | Quand |
 |---|---|---|
-| Recommandation du jour | Today's recommendation | À chaque calcul, **quand le plan change** (par défaut), ou une fois par jour ; en option, plan de demain la veille à 21 h |
+| Recommandation du jour | Today's recommendation | À chaque calcul, **quand le plan change** (par défaut), ou une fois par jour ; en option, plan de demain à partir de 21 h la veille |
 | « Lancez X à 14h00 » | “Start X at 14:00” | De 0 à 120 min avant le départ (15 par défaut), avec rappels possibles |
-| Écart au plan | Off plan | Appareil 30 min en retard, ou soleil à ±25 % du prévu |
+| Écart au plan | Off plan | Appareil 30 min en retard, ou soleil à plus de 25 % du prévu |
 | Batterie pleine avant midi | Battery full before noon | Quand la prévision le montre |
-| Prévision de demain en baisse | Tomorrow's forecast drops | Baisse de 30 % ou plus depuis la plus haute prévision déjà vue pour ce jour |
-| Planning de la semaine | This week's plan | Dimanche à 18 h, réglable |
-| Charge complète de la batterie | Battery full charge | La veille à 18 h, s'il faut décider |
+| Prévision de demain en baisse | Tomorrow's forecast drops | Baisse de 30 % ou plus (le guide dit « plus de 30 % ») depuis la plus haute prévision déjà vue pour ce jour |
+| Planning de la semaine | This week's plan | Dimanche à partir de 18 h, réglable |
+| Charge complète de la batterie | Battery full charge | La veille à partir de 18 h, s'il faut décider |
 | Alertes des ressources | Resource alerts | Disque, sauvegarde, mémoire, ou calcul de plus de 10 min ; **seule active par défaut**, si un appareil est choisi |
 
 ## 2.9 Assistant
@@ -1059,7 +1060,7 @@ Chaque parcours peut devenir un chapitre ou un tutoriel. *Accroche* : le problè
 | P-13 | Chercher ce qui consomme sans être suivi | F-45, F-35 | quelques jours de mesures |
 | P-14 | Surveiller un appareil | F-31 à F-33 | 5 cycles au moins |
 | P-15 | Recevoir le plan sur son téléphone | F-65, F-14 | application compagnon |
-| P-16 | Poser une question à l'assistant | F-60 à F-62 | un moteur, sauf pour F-61 |
+| P-16 | Poser une question à l'assistant | F-60 à F-62 | un moteur configuré, même pour F-61 ; pour la voix, Assist et MCP |
 | P-17 | Entretenir sa batterie | F-18, F-54 | une batterie |
 | P-18 | Résoudre un problème | F-02, F-58 | aucun |
 | P-19 | Personnaliser, sauvegarder, mettre à jour | F-59, F-72, F-06 | aucun |
@@ -1068,11 +1069,11 @@ Chaque parcours peut devenir un chapitre ou un tutoriel. *Accroche* : le problè
 
 1. **Vérifier le tableau Énergie** dans Home Assistant : au moins le compteur, puis le solaire, la batterie et les appareils mesurés. *C'est l'étape que les débutants oublient : à montrer en premier.*
 2. **Ajouter le dépôt**, installer, cocher « Afficher dans la barre latérale », démarrer. En autonome : lancer le conteneur, ouvrir le port 8100, « Se connecter avec Home Assistant ».
-3. **« Voici ce que nous avons trouvé chez vous »** : vérifier les appareils, en ajouter un s'il manque.
+3. **« Voici ce que nous avons trouvé chez vous »** : vérifier les appareils proposés. Ajouter ceux qui manquent **ensuite**, dans Réglages › Ajouter un appareil.
 4. **« Quel est votre contrat d'électricité ? »** : choisir un modèle. Les prix se remplacent **ensuite**, dans Réglages › Contrat, avec l'aperçu coloré.
 5. **« Tout est prêt »** : « Calculer mon premier plan ».
 6. **Laisser l'historique se reprendre.** Un appareil sans 3 cycles mesurés n'est pas encore plaçable : « À venir » peut rester vide. *Ne pas le cacher.*
-7. **Demander un premier appareil** avec « Faire tourner » : c'est la première recommandation visible.
+7. **Si besoin, demander un premier appareil éligible** avec « Faire tourner », puis vérifier son placement.
 
 *Accroche* : « Il est midi, il fait beau, et la machine tournera ce soir. » *Fin* : le premier plan, puis le premier appareil demandé dans « À venir ».
 
@@ -1081,7 +1082,7 @@ Chaque parcours peut devenir un chapitre ou un tutoriel. *Accroche* : le problè
 1. **8 h.** Ouvrir Maintenant : météo, coût prévu, « À venir » annonce le lave-linge.
 2. **Regarder le fil de la journée** : le lave-linge et le sèche-linge sont sous la bosse du soleil.
 3. **Demander en plus le lave-vaisselle** : « Faire tourner », « Au plus tard » demain, avant 19 h.
-4. **L'heure ne convient pas** : « Autre horaire », comparer les trois propositions et leur coût, choisir.
+4. **L'heure ne convient pas** : « Autre horaire », comparer les horaires proposés et leur coût, puis choisir.
 5. **Le téléphone prévient.** On lance la machine soi-même, puis « C'est lancé ».
 6. **« En cours »** donne l'heure de fin ; le sèche-linge attend son tour.
 7. **Le soir**, l'onglet Demandes dit ce qui a tourné, avec quel soleil et à quel coût.
@@ -1101,7 +1102,7 @@ Chaque parcours peut devenir un chapitre ou un tutoriel. *Accroche* : le problè
 ## 3.4 Mesurer (P-12 à P-14)
 
 1. Bilan › Jour : le coût, « au lieu de », et la maison à étages.
-2. Changer de mois, puis d'année : la part du soleil varie avec la saison.
+2. Changer de mois, puis d'année : la part du soleil varie avec la saison. *Uniquement après extension de l'historique fictif et vérification des résultats.*
 3. Onglet Appareils : le classement, puis la ligne « Non mesuré ».
 4. Onglet Prévu : ce qui était prévu, ce qui s'est passé, puis « Pourquoi la prévision a différé ».
 5. Ouvrir la fiche du lave-vaisselle : le dernier cycle sur la bande habituelle. Noter un entretien dans le Carnet.
@@ -1124,7 +1125,7 @@ Chaque parcours peut devenir un chapitre ou un tutoriel. *Accroche* : le problè
 2. Une pastille rouge sur Réglages : ouvrir État, lire le problème, suivre le geste proposé.
 3. Changer de thème et de langue, exporter la configuration, lire les nouveautés.
 
-*Accroche* : « Un capteur s'est tu. Le plan est-il encore juste ? » *Fin* : « Vos données sont saines ».
+*Accroche* : « Un capteur s'est tu. Le plan est-il encore juste ? » *Fin* : dans Réglages › État, toucher « Vérifier à nouveau » / « Check again » ; le problème a disparu. S'il n'en reste aucun : « Rien à signaler : tout fonctionne. » / « Nothing to report: everything works. »
 
 ---
 
@@ -1740,7 +1741,7 @@ Ordre d'importance des images, **pas un scénario** :
 2. Le fil de la journée, avec lave-linge et sèche-linge reliés.
 3. « Faire tourner » en trois gestes, sur téléphone.
 4. « Autre horaire » et ses coûts.
-5. La maison à étages, d'une saison à l'autre.
+5. La maison à étages, d'une saison à l'autre. *Uniquement après extension de l'historique fictif et vérification des résultats.*
 6. La notification sur le téléphone.
 7. Une question chiffrée à l'assistant.
 8. Une maison sans panneaux, **traitée comme un vrai argument**, pas comme une note.
