@@ -32,7 +32,15 @@ import anyio.to_thread
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from wattslot import configuration, cycle_history, day_weather, home_model, quality, upstream
+from wattslot import (
+    configuration,
+    cycle_history,
+    day_weather,
+    home_model,
+    quality,
+    unattributed,
+    upstream,
+)
 from wattslot.aggregation import HOUR, QUARTER
 from wattslot.assistant.tools import live_tariff_context
 from wattslot.configuration import Behavior, Configuration
@@ -795,6 +803,24 @@ class Unmeasured(BaseModel):
     energy_kwh: float
     cost_eur: float | None = None  # ``None`` : le prix d'une de ces heures n'est pas connu
     solar_percent: float | None = None
+    split: unattributed.Unattributed | None = None  # répartition estimée (bilans seulement)
+
+
+def rest_hours(
+    flows: Iterable[Flow], devices: Iterable[Mapping[datetime, float]]
+) -> dict[datetime, float]:
+    """Maison moins équipements suivis, chaque heure mesurée ; rien sans équipement mesuré."""
+    tracked: dict[datetime, float] = defaultdict(float)
+    for hours in devices:
+        for moment, kwh in hours.items():
+            tracked[moment] += kwh
+    if not tracked:
+        return {}
+    return {
+        (moment := flow.start.astimezone(UTC)): flow.consumption - tracked.get(moment, 0.0)
+        for flow in flows
+        if flow.measured and flow.consumption is not None
+    }
 
 
 def unmeasured(
@@ -805,18 +831,15 @@ def unmeasured(
 
     L'écart d'une heure peut être négatif (compteurs relevés à quelques minutes d'intervalle) :
     il est gardé, pour que les heures voisines se compensent."""
-    tracked: dict[datetime, float] = defaultdict(float)
-    for hours in devices:
-        for moment, kwh in hours.items():
-            tracked[moment] += kwh
-    if not tracked:
+    rests = rest_hours(flows, devices)
+    if not rests:
         return None
     energy = cost = solar = 0.0
     priced = True
     for flow in flows:
         if not flow.measured or flow.consumption is None:
             continue
-        rest = flow.consumption - tracked.get(flow.start.astimezone(UTC), 0.0)
+        rest = rests[flow.start.astimezone(UTC)]
         energy += rest
         if not flow.consumption:
             continue
@@ -835,6 +858,70 @@ def unmeasured(
             round(min(100.0, max(0.0, 100 * solar / energy)), 1) if house.solar else None
         ),
     )
+
+
+def _month_rests(state: Any, house: House, first: date, now: datetime) -> dict[datetime, float]:
+    """Énergie non attribuée de chaque heure mesurée d'un mois, gardée quelques minutes : les
+    habitudes d'un jour se lisent sur près de deux mois."""
+    done = state.aggregator.status().complete_until.get(HOUR)
+
+    def build() -> dict[datetime, float]:
+        start, end = day_bounds(first, month_end(first), house.zone)
+        flows = house.metered(start, end)
+        if end > now:
+            end = max(start, measured_end(state, flows, now) or start)
+            flows = [flow for flow in flows if flow.start < end]
+        attribute(flows, house.capacity_kwh, house.solar, bool(house.batteries))
+        once = upstream.counted(device_hours(house, start, end), house.home.upstream)
+        return rest_hours(flows, once.values())
+
+    key = ("rests", first, done, house.saved.model_dump_json(), len(house.home.devices))
+    found: dict[datetime, float] = _cached(state, key, build)
+    return found
+
+
+def split_unattributed(
+    state: Any,
+    house: House,
+    first: date,
+    last: date,
+    rests: Mapping[datetime, float],
+    now: datetime,
+    by: Literal["hour", "month"] = "hour",
+) -> unattributed.Unattributed | None:
+    """Répartition de ``rests``, les heures de la période, d'après les jours qui l'entourent."""
+    today = now.astimezone(house.zone).date()
+    since = first_month(state)
+    reach = timedelta(days=unattributed.REACH)
+    month = max(first - reach, since or first).replace(day=1)
+    around: dict[datetime, float] = {}
+    while month <= min(last + reach, today):
+        around |= _month_rests(state, house, month, now)
+        month = month_end(month) + timedelta(days=1)
+    start, end = day_bounds(first, last, house.zone)
+    around = {moment: kwh for moment, kwh in around.items() if not start <= moment < end}
+    days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+    return unattributed.breakdown(
+        unattributed.Habits({**around, **rests}, house.zone), days, today, by
+    )
+
+
+def _with_split(
+    state: Any,
+    house: House,
+    first: date,
+    last: date,
+    flows: Sequence[Flow],
+    measured: Mapping[str, Mapping[datetime, float]],
+    now: datetime,
+    by: Literal["hour", "month"] = "hour",
+) -> Unmeasured | None:
+    once = upstream.counted(measured, house.home.upstream).values()
+    found = unmeasured(flows, once, house)
+    if found is not None:
+        rests = rest_hours(flows, once)
+        found.split = split_unattributed(state, house, first, last, rests, now, by)
+    return found
 
 
 def device_hours(house: House, start: datetime, end: datetime) -> dict[str, dict[datetime, float]]:
@@ -1796,9 +1883,7 @@ def day_report(
         weather=_weather_of(state, day, now, house.zone),
         devices=(device_energies(house, flows, measured, counts) if when != "future" else []),
         device_hours=_by_clock_hour(measured, house.zone),
-        unmeasured=unmeasured(
-            flows, upstream.counted(measured, house.home.upstream).values(), house
-        ),
+        unmeasured=_with_split(state, house, day, day, flows, measured, now),
         planned_costs=_planned_costs(view, flows, house)
         if view is not None and when != "past"
         else {},
@@ -1988,8 +2073,15 @@ def period_report(
         devices=device_energies(house, flows, measured, _counts(state, house, begin, shown))
         if flows
         else [],
-        unmeasured=unmeasured(
-            flows, upstream.counted(measured, house.home.upstream).values(), house
+        unmeasured=_with_split(
+            state,
+            house,
+            begin,
+            shown,
+            flows,
+            measured,
+            now,
+            "hour" if period == "month" else "month",
         ),
     )
 
