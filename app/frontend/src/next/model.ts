@@ -15,7 +15,7 @@ import type { Line, LinePoint, Reading } from "./plotMath";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
-export type SegState = "done" | "running" | "waiting" | "planned" | "confirmed" | "ended" | "missed" | "proposed" | "programmed"; // ended : « Fait », sans cycle mesuré ; confirmed : « C'est lancé », pas encore détecté ; les deux derniers : charge complète
+export type SegState = "done" | "running" | "waiting" | "planned" | "confirmed" | "ended" | "missed" | "proposed" | "programmed" | "estimated" | "usual"; // ended : « Fait », sans cycle mesuré ; confirmed : « C'est lancé », pas encore détecté ; les deux suivants : charge complète ; les deux derniers : équipement sans capteur
 
 export interface Seg {
   start: number;
@@ -33,6 +33,7 @@ export interface Seg {
   text?: string; // à la place de l'énergie
   full?: boolean; // charge complète, sur la ligne de la batterie
   mode?: string | null; // vitesse d'une marche continue (filtration), telle que l'utilisateur l'a nommée
+  shared?: boolean; // plusieurs équipements sans capteur, partage inconnu
   speed?: number | null; // son rang, 0 pour la moins puissante : sa couleur
 }
 
@@ -51,7 +52,7 @@ export interface DayRow {
   device: string;
   key: string | null; // équipement de la maison ; aucun pour l'ensemble des batteries
   kind: string | null;
-  type: TimelineRow["kind"];
+  type: TimelineRow["kind"] | "unmetered";
   sub: boolean; // une batterie parmi plusieurs
   known?: Known[]; // batterie : heures où son état est connu, d'où ses repos
   behind?: Seg[]; // charge complète, derrière des blocs prévus aux mêmes heures
@@ -64,6 +65,7 @@ export interface DayRow {
   eve?: { start: number; kwh: number | null }; // cycle parti la veille : son départ, toute son énergie
   end: number | null;
   follows: string | null;
+  cost?: number | null; // équipement sans capteur : son coût estimé
   still?: number | null; // dit « Fait » mais consomme encore : sa puissance (W)
 }
 
@@ -306,7 +308,8 @@ export function labelSides(segs: Seg[], width: number, t: T, char = 6.8, now: nu
     const previous = Math.max(busy, index > 0 ? x(segs[index - 1].end) : 0);
     busy = Math.max(busy, to);
     const size = segLabel(item, t).length * char;
-    if (to - from >= size + 6) return "in";
+    // Sur des hachures, l'énergie ne se lit pas : toujours à côté.
+    if (to - from >= size + 6 && item.state !== "estimated" && item.state !== "usual") return "in";
     const limit = index + 1 < segs.length ? x(segs[index + 1].start) : width;
     const left = from - size - 12 >= previous;
     const crossed = now !== null && x(now) > to && x(now) < to + size + 12;
@@ -512,7 +515,9 @@ export function dayRows(
       return row.kind === "battery" ? { ...next, when: alone ? peakText(report, language, t) : "", known: alone ? knownHours(report, null) : [] } : next;
     });
   }
-  const limit = past ? 24 : now;
+  // Une journée finie dont le plan n'est pas encore refait n'a plus rien à venir : ses blocs prévus
+  // recouvraient les mesurés, et leurs énergies s'écrivaient l'une sur l'autre.
+  const limit = past || (report?.when === "today" && now === null) ? 24 : now;
   const statuses = past ? view.timeline.statuses.map((item) => ({ ...item, running: false, waiting: false })) : view.timeline.statuses;
   const starts = view.confirmed_starts ?? [];
   const confirmed = new Set(starts.map((item) => item.device));
@@ -625,7 +630,9 @@ export function segLabel(item: Seg, t: T): string {
   if (item.state === "running" && item.total !== null) {
     return t("next.kwh_of", { done: kwh(item.kwh, digits), total: kwh(item.total, 1) });
   }
-  return `${sign}${kwh(item.kwh, digits)} kWh`;
+  const energy = `${sign}${kwh(item.kwh, digits)} kWh`;
+  if (item.state !== "estimated" && item.state !== "usual") return energy;
+  return item.shared ? t("next.unmetered.in_all", { energy: `≈\u00a0${energy}` }) : `≈\u00a0${energy}`;
 }
 
 /** Cycle parti la veille : son bloc dit l'énergie du jour, comme les autres ; la bulle y ajoute celle

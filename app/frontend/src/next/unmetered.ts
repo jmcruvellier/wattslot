@@ -2,8 +2,9 @@
 // Leur énergie est toujours une estimation (unmetered.py).
 
 import { reread } from "../plan/planView";
-import { useApi, type DeviceEnergy, type Estimate, type EstimateIcon } from "./data";
-import { costOf } from "./model";
+import type { Language } from "../i18n/translate";
+import { useApi, type DayReport, type DeviceEnergy, type Estimate, type EstimateIcon } from "./data";
+import { costOf, span, type DayRow } from "./model";
 
 export const PREFIX = "unmetered:";
 export const ICONS: EstimateIcon[] = ["AirConditioner", "Heater", "Oven", "Vehicle", "OtherLoad"];
@@ -72,6 +73,59 @@ export const useSuggested = () => Boolean(useUnmetered().data?.suggestion);
 /** Après un changement : bilans, listes et suggestion se relisent. */
 export const changed = () => reread();
 
+/** Noms d'une ligne : ceux de plusieurs équipements dont le partage n'est pas connu. */
+export const namesOf = (names: string[]) => names.join(" + ");
+
+/** Fiche qu'ouvre cette ligne : celle du premier équipement. */
+export const fileOf = (key: string) => key.split("+")[0];
+
+/** Lignes de la frise avec les équipements sans capteur, à leur place parmi les appareils : à leur
+ * heure, avant la batterie, sans séparer un appareil de celui qu'il suit. */
+export function withUnmetered(rows: DayRow[], report: DayReport | undefined, language: Language, t: (key: string, params?: Record<string, string | number>) => string): DayRow[] {
+  const all = [...rows];
+  for (const one of report?.unmetered_rows ?? []) {
+    const shared = one.devices.length > 1;
+    const segs = one.bars.map((bar) => ({
+      start: bar.start_hour,
+      end: bar.end_hour,
+      kwh: bar.energy_kwh,
+      total: null,
+      state: bar.planned ? ("usual" as const) : ("estimated" as const),
+      sign: 0 as const,
+      cycle: null,
+      carried: false,
+      shared,
+    }));
+    const planned = segs.some((item) => item.state === "usual");
+    const spans = segs.reduce<{ start: number; end: number }[]>((found, item) => {
+      const last = found[found.length - 1];
+      if (last && last.end === item.start) last.end = item.end;
+      else found.push({ start: item.start, end: item.end });
+      return found;
+    }, []);
+    const hours = spans.map((item) => span(item.start, item.end, language, t)).join(", ");
+    const row: DayRow = {
+      id: one.key,
+      name: namesOf(one.names),
+      device: one.key,
+      key: fileOf(one.key),
+      kind: one.icon,
+      type: "unmetered",
+      sub: false,
+      segs,
+      state: planned ? "planned" : "done",
+      when: t(planned ? "next.unmetered.usual_at" : "next.unmetered.estimated_at", { hours }),
+      start: segs[0].start,
+      end: segs[segs.length - 1].end,
+      follows: null,
+      cost: one.cost_eur,
+    };
+    const at = all.findIndex((other) => other.type === "battery" || (!other.follows && (other.start ?? 24) > segs[0].start));
+    all.splice(at < 0 ? all.length : at, 0, row);
+  }
+  return all;
+}
+
 /** Une ligne de la liste : une mesure, une estimation, ou les deux à la suite. */
 export interface Row extends DeviceEnergy {
   estimate?: Estimate;
@@ -109,7 +163,7 @@ export function withEstimates(devices: DeviceEnergy[], estimates: Estimate[] = [
     }
     rows.push({
       key: one.key,
-      name: one.names.join(" / "),
+      name: namesOf(one.names),
       kind: one.icon,
       energy_kwh: one.parent ? null : one.energy_kwh,
       cost_eur: one.cost_eur,

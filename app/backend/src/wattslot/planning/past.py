@@ -440,33 +440,58 @@ def _recent_gap(bases: DaySeries, occurrences: int) -> dict[int, float]:
     return dict(gap)
 
 
-def _typical_detail(flows: _Flows, target: date, occurrences: int) -> BaselineDetail:
-    """``_typical`` avec les jours moyennés par heure et l'écart des journées complètes."""
-    bases = {day: hours for day, hours in _measured_bases(flows).items() if day != target}
+def _kept_days(bases: DaySeries, target: date, occurrences: int) -> tuple[list[date], bool]:
+    """Jours à moyenner, et s'ils sont les mêmes jours de la semaine que ``target``."""
     same_weekday = sorted((d for d in bases if d.weekday() == target.weekday()), reverse=True)
-    same = len(same_weekday) >= occurrences
-    kept = same_weekday[:occurrences] if same else sorted(bases)
+    if len(same_weekday) >= occurrences:
+        return same_weekday[:occurrences], True
+    return sorted(bases), False
 
+
+def _values(bases: DaySeries, days: Iterable[date]) -> dict[int, list[float]]:
     values: dict[int, list[float]] = defaultdict(list)
-    for day in kept:
+    for day in days:
         for hour, kwh in bases[day].items():
             values[hour].append(kwh)
+    return values
+
+
+def _habitual(bases: DaySeries, target: date, occurrences: int) -> dict[int, float]:
+    """Moyenne des mêmes jours de la semaine et écart récent, par heure."""
+    kept, same = _kept_days(bases, target, occurrences)
     usual = (
         _weekday_mean(bases, target, kept)
         if same
         else {
             hour: sum(found) / len(found)
-            for hour, found in values.items()
+            for hour, found in _values(bases, kept).items()
             if len(found) >= MIN_DAYS_PER_HOUR
         }
     )
     # Historique trop court : la moyenne de tous les jours suit déjà ce qui change, et le rejeu
     # était moins bon avec l'écart en plus.
     gap = _recent_gap(bases, occurrences) if same else {}
-    typical = {
+    return {
         hour: max(0.0, mean + GAP_SHARE * gap.get(hour, 0.0))
         for hour, mean in sorted(usual.items())
     }
+
+
+def baseline_part(
+    parts: DaySeries, target: date, occurrences: int = SAME_WEEKDAY_OCCURRENCES
+) -> dict[int, float]:
+    """Ce qu'une partie de la consommation de base pèse dans celle prévue pour ``target``, par
+    heure : le même calcul que ``baseline``, sur les mêmes jours. ``parts`` : son énergie de chaque
+    heure mesurée, nulle comprise."""
+    return _habitual({d: hours for d, hours in parts.items() if d != target}, target, occurrences)
+
+
+def _typical_detail(flows: _Flows, target: date, occurrences: int) -> BaselineDetail:
+    """``_typical`` avec les jours moyennés par heure et l'écart des journées complètes."""
+    bases = {day: hours for day, hours in _measured_bases(flows).items() if day != target}
+    kept, same = _kept_days(bases, target, occurrences)
+    values = _values(bases, kept)
+    typical = _habitual(bases, target, occurrences)
     # Journées complètes (24 heures), pour la régularité.
     totals = [sum(bases[day].values()) for day in kept if len(bases[day]) == 24]
     quality = BaselineQuality(

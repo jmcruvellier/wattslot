@@ -76,7 +76,7 @@ from wattslot.planning.open_meteo import position
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.store import PlanStore
 from wattslot.tariff import Tariff, TariffContext
-from wattslot.unmetered import Estimate
+from wattslot.unmetered import Estimate, UnmeteredRow
 from wattslot.views.day import LATER_KINDS, DayView, Kind
 from wattslot.views.now import STALE_AFTER
 from wattslot.views.timeline import Bar
@@ -1420,6 +1420,8 @@ class DayReport(BaseModel):
     # Équipements déclarés sans capteur : estimés, à part des appareils suivis (``unmetered.py``).
     estimates: list[Estimate] = []
     estimate_hours: dict[str, dict[int, float]] = {}
+    # Les mêmes dans la frise : estimés aux heures mesurées, habituels aux heures prévues.
+    unmetered_rows: list[UnmeteredRow] = []
     # Coût prévu de chaque ligne de la frise (vues d'aujourd'hui et à venir).
     planned_costs: dict[str, float] = {}
     rows: list[PastRow] = []  # jour passé sans vue gardée
@@ -1760,7 +1762,7 @@ def day_accuracy(
         },
         managed=frozenset(names[key] for key in managed if key in names),
         estimated={
-            " / ".join(one.names): {
+            " + ".join(one.names): {
                 hour: kwh / times[hour]
                 for hour, kwh in report.estimate_hours.get(one.key, {}).items()
                 if times.get(hour)
@@ -1904,6 +1906,8 @@ def day_report(
 ) -> DayReport:
     """``initial`` : première prévision de ce jour (``prevision_initiale``), si elle est gardée ;
     ``decisions`` : ce qui a été décidé ensuite."""
+    from wattslot import unmetered_history
+
     start, end = day_bounds(day, day, house.zone)
     found = day_flows(state, house, day, view, now, before)
     when, raw, flows, limit = found.when, found.raw, found.flows, found.limit
@@ -2000,6 +2004,11 @@ def day_report(
         unmeasured=rest.unmeasured,
         estimates=rest.estimates,
         estimate_hours=rest.hours,
+        unmetered_rows=unmetered_history.timeline_rows(
+            state, house, day, flows, rest.hours, view is not None, now
+        )
+        if unmetered.any_declared(state.database)
+        else [],
         planned_costs=_planned_costs(view, flows, house)
         if view is not None and when != "past"
         else {},

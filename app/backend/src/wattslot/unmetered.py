@@ -238,6 +238,50 @@ class Estimate(BaseModel):
     missing_hours: int = 0  # son capteur n'a rien donné, depuis sa première mesure
 
 
+class UnmeteredBar(BaseModel):
+    """Heures d'horloge qui se suivent. ``planned`` : heures pas encore mesurées, avec la part de
+    l'équipement dans la consommation prévue ; sinon son estimation."""
+
+    start_hour: int
+    end_hour: int
+    energy_kwh: float
+    planned: bool
+
+
+class UnmeteredRow(BaseModel):
+    """Ligne de la frise d'un équipement sans capteur, ou de plusieurs aux mêmes heures."""
+
+    key: str  # comme ``Estimate``
+    devices: list[str]
+    names: list[str]
+    icon: Icon
+    bars: list[UnmeteredBar]
+    planned_hours: dict[int, float] = {}  # énergie de chaque heure prévue
+    cost_eur: float | None = None
+
+
+def as_usual(device: Unmetered, day: date) -> Unmetered | None:
+    """L'équipement tel qu'il est déclaré pour ``day``, comme s'il l'avait toujours été : la
+    consommation prévue contient aussi ce qu'il a pris avant sa déclaration. ``None`` : rien à
+    attendre de lui ce jour-là, ou un capteur le mesure maintenant."""
+    habit = device.habit(day)
+    if habit is None or habit.parent is not None or (device.link and device.link.measured_from):
+        return None
+    slots = [
+        slot.model_copy(update={"first_month": None, "last_month": None})
+        for slot in habit.slots
+        if any(slot.covers(day, hour) for hour in range(24))
+    ]
+    if not slots:
+        return None
+    always = Version(
+        since=date.min,
+        recorded_at=device.created_at,
+        habit=habit.model_copy(update={"slots": slots}),
+    )
+    return device.model_copy(update={"versions": [always], "ended": None, "withdrawn": False})
+
+
 # --- Suggestion --------------------------------------------------------------------------------
 
 LEAST_TIMES = 7  # jours où elle revient, parmi les ``unattributed.DAYS`` derniers

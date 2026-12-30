@@ -2582,6 +2582,13 @@ html[data-design="next"] .nx select.nx-period-select {
   color: var(--text);
 }
 
+/* Une phrase passe à la ligne : elle n'élargit pas la bulle au-delà de l'écran. */
+.nx-seg-reading > .nx-reading-note {
+  display: block;
+  max-width: 17rem;
+  white-space: normal;
+}
+
 /* Vitesses d'une marche continue (filtration), de la moins à la plus puissante. */
 :is(.nx-seg, .nx-card-day i)[data-speed="0"] {
   --tone: var(--nx-speed-0);
@@ -2604,6 +2611,29 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-seg:is([data-state="confirmed"], [data-state="ended"]) {
   border: 1.5px solid var(--tone);
   background: color-mix(in srgb, var(--tone) 12%, transparent);
+}
+
+/* Équipement sans capteur : hachuré, plein quand il est estimé, pointillé et clair aux heures
+ * prévues. */
+.nx-seg[data-state="estimated"] {
+  border: 1px solid var(--nx-rest-recurring);
+  background: repeating-linear-gradient(135deg, var(--nx-rest-recurring) 0 3px, transparent 3px 6px) var(--bg);
+}
+
+.nx-seg[data-state="usual"] {
+  border: 1px dashed var(--nx-rest-recurring);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-rest-recurring) 45%, transparent) 0 1px, transparent 1px 6px) var(--bg);
+}
+
+.nx-seg:is([data-state="estimated"], [data-state="usual"]):hover {
+  box-shadow: 0 0 0 1.5px var(--nx-rest-recurring);
+}
+
+.nx .nx-legend-state[data-hatched] > i {
+  height: 10px;
+  border: 1px solid var(--nx-rest-recurring);
+  border-radius: 2px;
+  background: repeating-linear-gradient(135deg, var(--nx-rest-recurring) 0 2px, transparent 2px 4px);
 }
 
 .nx-seg[data-state="missed"] {

@@ -5,6 +5,7 @@ import { TODAY } from "../plan/testViews";
 import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
 import { costOf, coverageOf, cycleState, dayLines, dayRows, drawnEnds, elapsed, eveTotal, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, rests, segLabel, partText, sum, trend, keptLines } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
+import { withUnmetered } from "./unmetered";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
 
@@ -537,5 +538,55 @@ describe("keptLines", () => {
       ["soc", 12, 38],
     ]);
     expect(keptLines({ ...report, first_forecast: null } as typeof report)).toEqual([]);
+  });
+});
+
+describe("journée finie dont le plan n'est pas encore refait", () => {
+  it("ne garde aucun bloc prévu sur ceux déjà mesurés", () => {
+    const today = dayReport({ when: "today" });
+    const [live] = dayRows(today, view([BATTERY]), house(), 14.5, "fr", t);
+    expect(live.segs.some((item) => item.state === "planned")).toBe(true);
+    const [over] = dayRows(today, view([BATTERY]), house(), null, "fr", t);
+    expect(over.segs.every((item) => item.state === "done")).toBe(true);
+    // À venir, sans heure courante non plus : le plan reste entier.
+    const [next] = dayRows(dayReport({ when: "future" }), view([{ ...BATTERY, actual: [] }]), house(), null, "fr", t);
+    expect(next.segs.map((item) => [item.start, item.state])).toEqual([[13, "planned"], [19, "planned"]]);
+  });
+});
+
+describe("équipements sans capteur dans la frise", () => {
+  const spot = (start_hour: number, end_hour: number, energy_kwh: number, planned: boolean) => ({ start_hour, end_hour, energy_kwh, planned });
+  const heater = (bars: ReturnType<typeof spot>[], more = {}) => ({ key: "unmetered:a", devices: ["a"], names: ["Climatisation"], icon: "AirConditioner" as const, bars, planned_hours: {}, cost_eur: 0.4, ...more });
+  const lines = (rows: TimelineRow[], ...found: ReturnType<typeof heater>[]) => {
+    const report = dayReport({ when: "today", unmetered_rows: found });
+    return withUnmetered(dayRows(report, view(rows), house(), 2, "fr", t), report, "fr", t);
+  };
+
+  it("à leur heure parmi les appareils, avant la batterie, sans séparer deux appareils liés", () => {
+    const washer = row({ device: "Lave-linge", planned: [bar(12, 13, 1)] });
+    const dryer = row({ device: "Sèche-linge", planned: [bar(15, 16, 2)], follows: "Lave-linge" });
+    const names = (start: number) => lines([washer, dryer, BATTERY], heater([spot(start, start + 1, 1, true)])).map((item) => item.name);
+    expect(names(4)[0]).toBe("Climatisation");
+    expect(names(14).slice(0, 3)).toEqual(["Lave-linge", "Sèche-linge", "Climatisation"]);
+    expect(names(20)[2]).toBe("Climatisation");
+  });
+
+  it("prévu puis estimé, toujours à peu près", () => {
+    const [soon] = lines([], heater([spot(4, 6, 2.9, true)]));
+    expect(soon.segs.map((item) => item.state)).toEqual(["usual"]);
+    expect(soon.when).toContain("next.unmetered.usual_at");
+    expect(segLabel(soon.segs[0], t)).toBe("≈\u00a02,9 kWh");
+    expect(labelSides(soon.segs, 2400, t)).toEqual(["right"]); // jamais sur les hachures
+    const [half] = lines([], heater([spot(4, 5, 1.4, false), spot(5, 6, 1.5, true)]));
+    expect(half.segs.map((item) => item.state)).toEqual(["estimated", "usual"]);
+    expect(half.when.match(/next\.span/g)).toHaveLength(1); // une seule plage, de 4h à 6h
+    const [done] = lines([], heater([spot(4, 6, 3.1, false)]));
+    expect(done.when).toContain("next.unmetered.estimated_at");
+  });
+
+  it("plusieurs aux mêmes heures : une ligne, une énergie en tout", () => {
+    const [both] = lines([], heater([spot(18, 20, 1.8, true)], { key: "unmetered:a+b", devices: ["a", "b"], names: ["Climatisation", "Four"] }));
+    expect([both.name, both.key]).toEqual(["Climatisation + Four", "unmetered:a"]);
+    expect(segLabel(both.segs[0], t)).toContain("next.unmetered.in_all");
   });
 });

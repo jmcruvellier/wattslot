@@ -15,6 +15,7 @@ import { DeviceGlyph } from "./icons";
 import { usePanel } from "./panel";
 import { hourState, levelAt, openMean, openOf, ownEnd, sameSpan } from "./openHours";
 import { Facts, Message, PeriodNav, Plain } from "./ui";
+import { fileOf, namesOf } from "./unmetered";
 import { energyText } from "./units";
 
 export default function HourPanel({ day, hour }: { day: string; hour: number }) {
@@ -84,24 +85,29 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
   );
 }
 
-/** Équipements sans capteur : la part estimée de cette heure. */
+/** Équipements sans capteur : la part estimée de cette heure, ou celle que sa prévision contient. */
 function Estimates({ report, hour }: { report: DayReport; hour: number }) {
   const { t } = useI18n();
   const { go } = usePanel();
-  const found = (report.estimates ?? []).flatMap((item) => {
+  const measured = (report.estimates ?? []).flatMap((item) => {
     const kwh = report.estimate_hours?.[item.key]?.[hour] ?? 0;
-    return kwh >= 0.005 ? [{ item, kwh }] : [];
+    return kwh >= 0.005 ? [{ item, kwh, linked: item.linked, usual: false }] : [];
   });
+  const planned = (report.unmetered_rows ?? []).flatMap((item) => {
+    const kwh = item.planned_hours[hour] ?? 0;
+    return kwh >= 0.005 ? [{ item, kwh, linked: null, usual: true }] : [];
+  });
+  const found = [...measured, ...planned];
   if (found.length === 0) return null;
   return (
     <ul className="nx-list">
-      {found.map(({ item, kwh }) => (
+      {found.map(({ item, kwh, linked, usual }) => (
         <li key={item.key}>
-          <Plain onClick={() => go({ view: "devices", device: item.linked ?? item.key.split("+")[0], tab: null })}>
+          <Plain onClick={() => go({ view: "devices", device: linked ?? fileOf(item.key), tab: null })}>
             <DeviceGlyph kind={item.icon} size={28} />
             <span>
-              <b>{item.names.join(" / ")}</b>
-              <small>{t(item.devices.length > 1 ? "next.unmetered.unknown_split" : "next.unmetered.estimated")}</small>
+              <b>{namesOf(item.names)}</b>
+              <small>{t(item.devices.length > 1 ? "next.unmetered.unknown_split" : usual ? "next.unmetered.usual" : "next.unmetered.estimated")}</small>
             </span>
             <strong>{`≈\u00a0${energyText(kwh, 2)}`}</strong>
           </Plain>

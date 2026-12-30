@@ -680,6 +680,7 @@ function WeekDetail({ day }: { day: string }) {
   const spent = new Map(report.data?.devices.map((item) => [item.key, item.cost_eur]));
   const cost = (row: DayRow) => {
     if (row.type === "battery") return null;
+    if (row.type === "unmetered") return row.cost == null ? null : `≈\u00a0${money(row.cost)}`;
     const known = report.data?.when === "past" ? (row.key ? spent.get(row.key) : undefined) : (costs[row.device] ?? (row.key ? spent.get(row.key) : undefined));
     if (known == null) return null;
     // Un cycle qui passe minuit : ses heures d'après sont comptées au lendemain.

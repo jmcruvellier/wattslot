@@ -1,6 +1,7 @@
 """Équipements sans capteur dans les bilans : estimation des jours, déclarations, capteur relié.
 
-Les règles sont dans ``unmetered.py``. Rien d'ici ne sert au calcul du planning."""
+Les règles sont dans ``unmetered.py``. Rien d'ici ne sert au calcul du planning : la frise montre
+seulement la part de ces équipements que la consommation prévue contient déjà."""
 
 import asyncio
 import logging
@@ -26,8 +27,19 @@ from wattslot import (
 from wattslot.aggregation import HOUR
 from wattslot.detection import DeviceKind, EntityChoice, Role, sensor_choices
 from wattslot.home_model import HomeDevice, HomeSensor
-from wattslot.house_history import House, Share
-from wattslot.unmetered import TOGETHER, Estimate, Habit, Hours, Icon, Pattern, Unmetered
+from wattslot.house_history import Flow, House, Share
+from wattslot.planning import past
+from wattslot.unmetered import (
+    TOGETHER,
+    Estimate,
+    Habit,
+    Hours,
+    Icon,
+    Pattern,
+    Unmetered,
+    UnmeteredBar,
+    UnmeteredRow,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -187,6 +199,144 @@ def estimates(
             )
         )
     return sorted(found, key=lambda one: -one.energy_kwh)
+
+
+# --- Frise --------------------------------------------------------------------------------------
+
+
+SHOWN_KWH = 0.05  # une heure plus petite ne se voit pas sur la courbe
+
+
+def planned_hours(
+    state: Any, house: House, day: date, now: datetime
+) -> dict[str, dict[int, float]]:
+    """Part de chaque équipement sans capteur dans la consommation prévue de ``day``, par heure
+    d'horloge. La prévision fait la moyenne de jours mesurés (``past.baseline``) : le même calcul,
+    sur ce qui lui est attribué ces jours-là, donne exactement ce qu'elle contient de lui."""
+    today = _today(house, now)
+
+    def build() -> dict[str, dict[int, float]]:
+        declared = [
+            found
+            for device in unmetered.load(state.database)
+            if (found := unmetered.as_usual(device, day)) is not None
+        ]
+        if not declared:
+            return {}
+        weeks = past.SAME_WEEKDAY_OCCURRENCES + past.SAFETY_WEEKS
+        first, last = today - timedelta(weeks=weeks), today - timedelta(days=1)
+        habits, _ = _habits(state, house, first, last, now)
+        known = {
+            each: {moment.hour: 0.0 for moment, _ in hours}
+            for each, hours in habits.days.items()
+            if first <= each <= last
+        }
+        parts: dict[str, past.DaySeries] = {}
+        for each in known:
+            for moment, own in unmetered.estimate(habits, each, declared).items():
+                for key, kwh in own.items():
+                    series = parts.setdefault(key, {d: dict(hours) for d, hours in known.items()})
+                    series[each][moment.astimezone(house.zone).hour] += kwh
+        return {key: past.baseline_part(series, day) for key, series in parts.items()}
+
+    found: dict[str, dict[int, float]] = house_history._cached(
+        state,
+        (
+            "unmetered_planned",
+            day,
+            today,
+            house.saved.model_dump_json(),
+            len(house.home.devices),
+            unmetered.version(state.database),
+        ),
+        build,
+    )
+    return found
+
+
+def _joined(parts: Mapping[str, Mapping[int, float]]) -> dict[str, dict[int, float]]:
+    """Une seule ligne par heure pour des équipements dont le partage n'y est pas toujours connu."""
+    found: dict[str, dict[int, float]] = defaultdict(dict)
+    for hour in sorted({hour for hours in parts.values() for hour in hours}):
+        own = {key: kwh for key, hours in parts.items() if (kwh := hours.get(hour, 0.0)) > 0}
+        if any(TOGETHER in key for key in own):
+            ids = sorted({one for key in own for one in key.split(TOGETHER)})
+            own = {TOGETHER.join(ids): sum(own.values())}
+        for key, kwh in own.items():
+            if kwh >= SHOWN_KWH:
+                found[key][hour] = kwh
+    return found
+
+
+def _bars(hours: Mapping[int, float], planned: bool) -> list[UnmeteredBar]:
+    bars: list[UnmeteredBar] = []
+    for hour in sorted(hours):
+        if bars and bars[-1].end_hour == hour:
+            bars[-1].end_hour = hour + 1
+            bars[-1].energy_kwh += hours[hour]
+        else:
+            bars.append(
+                UnmeteredBar(
+                    start_hour=hour, end_hour=hour + 1, energy_kwh=hours[hour], planned=planned
+                )
+            )
+    return [bar.model_copy(update={"energy_kwh": round(bar.energy_kwh, 3)}) for bar in bars]
+
+
+def timeline_rows(
+    state: Any,
+    house: House,
+    day: date,
+    flows: Sequence[Flow],
+    estimated: Mapping[str, Mapping[int, float]],
+    plan: bool,
+    now: datetime,
+) -> list[UnmeteredRow]:
+    """Lignes de la frise. Une heure mesurée montre l'estimation du jour, ou rien si l'habitude n'y
+    est pas visible ; une heure prévue, ce que la courbe contient de l'équipement."""
+    declared = {device.id: device for device in unmetered.load(state.database)}
+    open_hours = {
+        flow.start.astimezone(house.zone).hour: flow.consumption
+        for flow in flows
+        if plan and not flow.measured and flow.consumption is not None
+    }
+    expected: dict[str, dict[int, float]] = {}
+    if open_hours:
+        expected = _joined(
+            {
+                key: {h: min(kwh, open_hours[h]) for h, kwh in hours.items() if h in open_hours}
+                for key, hours in planned_hours(state, house, day, now).items()
+            }
+        )
+    seen = {key.removeprefix("unmetered:"): dict(hours) for key, hours in estimated.items()}
+    moments = {flow.start.astimezone(house.zone).hour: flow.start for flow in flows}
+    shares = house_history.shares_of(flows, house)
+    rows = []
+    for key in dict.fromkeys([*seen, *expected]):
+        those = [declared[one] for one in key.split(TOGETHER)]
+        past_hours, next_hours = seen.get(key, {}), expected.get(key, {})
+        bars = sorted(
+            [*_bars(past_hours, False), *_bars(next_hours, True)], key=lambda bar: bar.start_hour
+        )
+        if not bars:
+            continue
+        own = {
+            moments[hour].astimezone(UTC): kwh
+            for hour, kwh in {**past_hours, **next_hours}.items()
+            if hour in moments
+        }
+        rows.append(
+            UnmeteredRow(
+                key=f"unmetered:{key}",
+                devices=[device.id for device in those],
+                names=[device.name for device in those],
+                icon=those[0].icon,
+                bars=bars,
+                planned_hours={hour: round(kwh, 3) for hour, kwh in next_hours.items()},
+                cost_eur=house_history.device_cost(own, shares)[0],
+            )
+        )
+    return sorted(rows, key=lambda row: row.bars[0].start_hour)
 
 
 # --- Capteur relié ----------------------------------------------------------------------------
