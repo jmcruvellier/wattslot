@@ -2526,6 +2526,7 @@
     "day_hourly": "Beurten gereconstrueerd uit de uren van de meter: tijden op het uur nauwkeurig.",
     "day_cycles_unknown": "Beurten die dag onbekend, bij gebrek aan metingen: {devices}.",
     "solar_share": "{percent}% zon",
+    "forecast_none": "De eerste prognose van deze dag is niet bewaard. WattSlot bewaart die van elke dag 90 dagen.",
     "forecast_not_kept": "De voorspelling van deze dag wordt niet meer bewaard, wel die van gisteren en vandaag.",
     "quantity": "Grootheid",
     "first_forecast": "Eerste voorspelling",

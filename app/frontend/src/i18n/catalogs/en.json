@@ -2526,6 +2526,7 @@
     "day_hourly": "Cycles rebuilt from the hours of the meter: times to the hour.",
     "day_cycles_unknown": "Cycles unknown that day, for lack of measurements: {devices}.",
     "solar_share": "{percent}% solar",
+    "forecast_none": "The first forecast of this day was not kept. WattSlot keeps each day's for 90 days.",
     "forecast_not_kept": "The forecast for this day is no longer kept. It is for yesterday and today.",
     "quantity": "Quantity",
     "first_forecast": "First forecast",

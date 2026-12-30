@@ -48,6 +48,7 @@ from wattslot.planning import (
     declared,
     ended,
     forecast_accuracy,
+    forecast_archive,
     forecast_quality,
     full_charge,
     heater_gap,
@@ -753,6 +754,9 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     )
     if previous is not None and previous.day != today:
         archive(ctx, previous.day, previous.content, previous.seconds, previous.manual, now)
+        forecast_archive.keep(
+            ctx.database, ctx.model, previous.day, previous.content, now.astimezone(zone)
+        )
         previous = None
     old = previous.content if previous else None
 
@@ -949,6 +953,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         merged.pop(WEATHER_KEY, None)
     seconds_today = time.perf_counter() - began
     store.turn_today(today, merged, seconds_today, manual)
+    forecast_archive.keep(ctx.database, ctx.model, today, merged, now.astimezone(zone))
     # Journal des calculs : ce que ce calcul annonce, à côté du précédent. Un échec ici ne
     # doit pas faire perdre le plan, déjà enregistré.
     try:

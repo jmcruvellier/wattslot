@@ -209,6 +209,12 @@ def test_a_full_run_then_an_hourly_run_then_the_next_day(tmp_path: Path) -> None
     assert item["debut_min"] == washer_start
     # La première prévision ne change plus de la journée.
     assert again.content["prevision_initiale"] == today.content["prevision_initiale"]
+    # Elle est notée pour 90 jours, telle quelle, avec ses décisions.
+    noted = store.database.execute("SELECT day, content FROM first_forecasts").fetchall()
+    assert [(day, loads(content)) for day, content in noted] == [
+        (today.day.isoformat(), today.content["prevision_initiale"])
+    ]
+    assert store.database.execute("SELECT COUNT(*) FROM day_decisions").fetchone()[0] == 1
     # Lancé : son bloc garde le créneau annoncé au calcul d'avant (le « prévu » de la frise).
     assert item["annonce"]["debut_min"] == washer_start
     # Journal des calculs : annoncé au premier, reconnu lancé au second.

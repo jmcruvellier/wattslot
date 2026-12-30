@@ -2526,6 +2526,7 @@
     "day_hourly": "Durchläufe aus den Stundenwerten des Zählers rekonstruiert: Zeiten auf die Stunde genau.",
     "day_cycles_unknown": "Durchläufe an diesem Tag mangels Messwerten unbekannt: {devices}.",
     "solar_share": "{percent} % Sonne",
+    "forecast_none": "Die erste Prognose dieses Tages wurde nicht aufbewahrt. WattSlot bewahrt die jedes Tages 90 Tage auf.",
     "forecast_not_kept": "Die Prognose dieses Tages ist nicht mehr gespeichert, nur die von gestern und heute.",
     "quantity": "Größe",
     "first_forecast": "Erste Prognose",
