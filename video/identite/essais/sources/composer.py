@@ -76,8 +76,7 @@ IMAGES = (
     ("avatar", AVATAR, 800, 800, 1),
     ("couverture", COVER, 2560, 1440, 1),
     ("miniature-fr", thumbnail("Maintenant", "ou plus tard ?", "14h45"), 1280, 720, 3),
-    ("miniature-en", thumbnail("Now", "or later?", "14:45"), 1280, 720, 3),
-    ("miniature-en-12h", thumbnail("Now", "or later?", "2:45 PM"), 1280, 720, 3),
+    ("miniature-en", thumbnail("Now", "or later?", "2:45 PM"), 1280, 720, 3),
 )
 
 

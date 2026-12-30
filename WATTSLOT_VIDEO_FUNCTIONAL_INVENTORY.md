@@ -1875,7 +1875,8 @@ Constats seulement ; rien n'a été modifié. En cas de doute, **le code fait fo
 | Données fictives | Deux priorités : une journée à plusieurs heures, une maison sans panneaux ni batterie. Le reste se décide après les scénarios |
 | Chaîne YouTube | Une seule, vidéos FR et EN séparées, listes par langue |
 | Identité | Noir et doré du logo, ivoire en version claire, Manrope pour le nom, Figtree pour les textes |
-| Fichiers dérivés du logo | Trois essais d'abord : avatar rond, couverture, paire de miniatures FR/EN. Originaux intacts |
+| Fichiers dérivés du logo | **Trois essais validés** le 30/12/2026 (`video/identite/essais`) : avatar rond, couverture, paire de miniatures FR/EN. Originaux intacts |
+| Heure en anglais | « 2:45 PM » sur les miniatures ; « 14:45 » dans la vidéo, comme l'interface |
 | Anglais | **Américain**, voix et sous-titres. Libellés de l'interface cités tels quels |
 | Textes trompeurs de l'application (D-01, D-10, D-15, D-18) | À corriger avant le tournage, dans un lot séparé, après accord au moment voulu |
 
