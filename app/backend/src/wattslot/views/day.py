@@ -375,7 +375,7 @@ def build_day(
     """Vue d'un plan gardé en base (format de la v1). Les données réelles du plan ne servent
     pas à la vue Demain ; ``today_estimate_kwh`` : production estimée d'aujourd'hui, comparée
     à celle de demain ; ``next_day`` (vue Hier) : suite mesurée aujourd'hui des cycles en cours
-    à minuit, qui les finit (``timeline.completed``) ; ``previous_day`` (vue Aujourd'hui) : leur
+    à minuit, qui les finit (``timeline.completed``) ; ``previous_day`` : leur
     départ la veille (``timeline.running_at_midnight``)."""
     # Demain et les jours suivants : prévision seulement, affichés de la même façon.
     later = kind in LATER_KINDS

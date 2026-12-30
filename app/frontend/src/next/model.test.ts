@@ -239,6 +239,14 @@ describe("cycle passé minuit, relu le lendemain", () => {
     }
   });
 
+  it("sa suite du lendemain, relue plus tard, part de « la veille », pas d'« hier »", () => {
+    const suite = row({ device: HEATER, actual: [bar(0, 2.0695, 1.591, { since_hour: 22, whole_kwh: 2.921 })] });
+    const found = read({ when: "past" } as never, view([suite]));
+    expect([found.state, found.when]).toEqual(["done", "next.span 22h (next.day_before) 2h04"]);
+    expect(eveTotal(found.segs[0], t, true)).toMatch(/^next.measured_since_day_before 2[.,]92$/);
+    expect(read({}, view([suite]), 7).when).toBe("next.span 22h (next.eve) 2h04");
+  });
+
   it("n'est plus « en cours » même si sa fin n'est pas retrouvée ; aujourd'hui, il le reste", () => {
     expect(read({ when: "past", cycles: [cycle("other")] } as never, view([heater])).state).toBe("done");
     expect(read({}, view([row({ device: HEATER, actual: [bar(22, 23, 1, { running: true })] })]), 23).state).toBe("running");

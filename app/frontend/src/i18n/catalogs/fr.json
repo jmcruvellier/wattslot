@@ -294,8 +294,8 @@
         "unplanned": "hors planning, {time}",
         "carried": "suite d'hier, fini à {time}",
         "carried_running": "suite d'hier, en cours",
-        "carried_since": "lancé hier à {since}, fini à {time}",
-        "carried_since_running": "lancé hier à {since}, en cours"
+        "carried_since": "lancé la veille à {since}, fini à {time}",
+        "carried_since_running": "lancé la veille à {since}, en cours"
       }
     },
     "summary": {
@@ -332,7 +332,7 @@
       "tip_planned": "Prévu {start} → {end} : {what}, {kwh} kWh",
       "tip_carried": "Suite de la veille {start} → {end} : {what}, {kwh} kWh",
       "tip_actual": "Réel {start} → {end} : {what}, {kwh} kWh",
-      "tip_actual_since": "Réel {start} (hier) → {end} : {what}, {kwh} kWh",
+      "tip_actual_since": "Réel {start} (la veille) → {end} : {what}, {kwh} kWh",
       "legend_sun": "Production solaire",
       "legend_off_peak": "Heures creuses",
       "legend_link": "À la suite d'un autre équipement (pointillé : pas encore lancé)",
@@ -342,7 +342,7 @@
         "gap": "Écart",
         "planned": "Prévu",
         "actual": "Réel",
-        "since": "{time} (hier)",
+        "since": "{time} (la veille)",
         "carried": "suite de la veille",
         "off_peak": "heures creuses",
         "peak": "heures pleines",
@@ -2866,6 +2866,8 @@
     "measured_today": "{kwh} kWh aujourd'hui",
     "measured_since_eve": "{kwh} kWh depuis hier {time}",
     "measured_since_yesterday": "{kwh} kWh depuis hier",
+    "measured_that_day": "{kwh} kWh ce jour-là",
+    "measured_since_day_before": "{kwh} kWh depuis la veille",
     "plan_of_day": "Le plan d'aujourd'hui n'est pas encore calculé : voici la journée du {date}.",
     "to_check": "à vérifier",
     "upstream": {
@@ -2955,6 +2957,7 @@
     "from_battery": "Fourni par la batterie",
     "battery_at": "Batterie à {time}",
     "eve": "hier",
+    "day_before": "la veille",
     "cycles_energy_one": "{count} cycle : {energy}",
     "cycles_energy_other": "{count} cycles : {energy}",
     "outside_cycles": "hors cycle : {energy}",

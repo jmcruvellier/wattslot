@@ -761,6 +761,29 @@ def separated_actual(
     return {**content, "donnees_reelles_cache": {**actual, DRAWN: drawn}}
 
 
+def begun_the_day_before(
+    journal: CycleJournal,
+    model: HomeModel,
+    configuration: Configuration | None,
+    day: date,
+) -> dict[str, dict[str, Any]]:
+    """Cycles entiers partis la veille de ``day``, un jour passé, et finis ce jour-là, par
+    équipement, au format des mesures d'un plan : la vue Hier disait « 0h01 à 2h04, 1,6 kWh »
+    pour un chauffe-eau parti la veille à 22 h (30/12/2026). Le plan de l'avant-veille n'est plus
+    gardé : ils sont relus dans l'historique."""
+    zone, found = journal.zone, {}
+    for appliance in cycle_appliances(model, configuration):
+        for cycle in journal.nights(appliance):
+            start, end = cycle.start.astimezone(zone), cycle.end.astimezone(zone)
+            if start.date() == day - timedelta(days=1) and end.date() == day:
+                found[appliance.name] = {
+                    "debut_iso": start.isoformat(),
+                    "fin_iso": end.isoformat(),
+                    "entier_kwh": round(cycle.energy_kwh, 3),
+                }
+    return found
+
+
 def _confirmed(cycle: Cycle, ended: datetime | None) -> bool:
     """La fin confirmée est celle de ce cycle : il s'est arrêté avant elle, ou presque. Reparti
     ensuite, il retrouve l'attente ordinaire à sa pause suivante."""

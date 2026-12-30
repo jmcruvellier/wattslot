@@ -527,6 +527,12 @@ def running_at_midnight(actual: Mapping[str, Any] | None) -> dict[str, Mapping[s
     return found
 
 
+def _whole(head: Mapping[str, Any], energy: float) -> float:
+    """Énergie du cycle entier : celle de l'historique, sinon ses deux parts réunies."""
+    whole = head.get("entier_kwh")
+    return round(whole if whole is not None else (head.get("energie_kwh") or 0) + energy, 3)
+
+
 def _joined(
     row: TimelineRow,
     suite: Sequence[Mapping[str, Any]],
@@ -552,7 +558,7 @@ def _joined(
         since_hour=since,
         running=any(bar.running for bar in parts),
         waiting=any(bar.waiting for bar in parts),
-        whole_kwh=round((head.get("energie_kwh") or 0) + energy, 3),
+        whole_kwh=_whole(head, energy),
     )
     row.actual = [merged, *(bar for bar in row.actual if bar.start_hour not in starts)]
 
@@ -731,7 +737,8 @@ def build_timeline(
 ) -> Timeline:
     """Frise d'un plan ; ``reference_hour`` : heure du dernier relevé (24 pour Hier) ;
     ``next_day`` : suite mesurée le lendemain des cycles en cours à minuit (``completed``) ;
-    ``previous_day`` (vue Aujourd'hui) : leur départ la veille (``running_at_midnight``)."""
+    ``previous_day`` : leur départ la veille (``running_at_midnight``, et pour la vue Hier
+    ``journal.begun_the_day_before``)."""
     actual = completed(actual, next_day or {})
     planning = state.get("planning", [])
     measured = dict((actual or {}).get("equipements_reels_horaire") or {})
@@ -953,5 +960,5 @@ def _carried_over(
         running=bool(last.get("en_cours")),
         waiting=bool(last.get("fin_a_confirmer")),
         since_min=since,
-        whole_kwh=round((head.get("energie_kwh") or 0) + energy, 3) if head is not None else None,
+        whole_kwh=_whole(head, energy) if head is not None else None,
     )
