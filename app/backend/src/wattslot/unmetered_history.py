@@ -240,18 +240,28 @@ class Expected:
     usual: dict[str, UsualDay]
 
 
-def _usual_day(device: Unmetered, day: date, series: past.DaySeries | None) -> UsualDay | None:
-    """D'après les jours où il s'est vu ; sinon sa puissance déclarée, à toutes ses heures."""
-    seen = [hours for hours in (series or {}).values() if sum(hours.values()) > 0]
+def _usual_day(
+    device: Unmetered, day: date, series: past.DaySeries | None, part: Mapping[int, float]
+) -> UsualDay | None:
+    """D'après les jours où il s'est vu, les plus récents comptant davantage, comme dans la
+    prévision ; sinon sa puissance déclarée, à toutes ses heures. Un jour où il tourne ne vaut
+    jamais moins que ``part``, ce que la prévision compte déjà de lui : le déplacer sans changer sa
+    durée ne doit pas faire baisser la consommation prévue."""
+    seen = {each: hours for each, hours in (series or {}).items() if sum(hours.values()) > 0}
     if seen:
-        sums: dict[int, float] = defaultdict(float)
-        for hours in seen:
+        newest = max(seen)
+        weights = {each: 0.5 ** ((newest - each).days / past.GAP_HALF_LIFE_DAYS) for each in seen}
+        total = sum(weights.values())
+        typical: dict[int, float] = defaultdict(float)
+        length = 0.0
+        for each, hours in seen.items():
             for hour, kwh in hours.items():
-                sums[hour] += kwh
-        count = sum(1 for hours in seen for kwh in hours.values() if kwh > 0)
+                if kwh > 0:
+                    typical[hour] += weights[each] / total * kwh
+                    length += weights[each] / total
+        scale = max(1.0, sum(part.values()) / sum(typical.values()))
         return UsualDay(
-            {hour: kwh / len(seen) for hour, kwh in sorted(sums.items()) if kwh > 0},
-            max(1, round(count / len(seen))),
+            {hour: scale * kwh for hour, kwh in sorted(typical.items())}, max(1, round(length))
         )
     habit = device.habit(day)
     if habit is None or habit.power_w is None:
@@ -288,14 +298,16 @@ def expected_of(state: Any, house: House, day: date, now: datetime) -> Expected:
                 for key, kwh in own.items():
                     series = parts.setdefault(key, {d: dict(hours) for d, hours in known.items()})
                     series[each][moment.astimezone(house.zone).hour] += kwh
+        counted = {key: past.baseline_part(series, day) for key, series in parts.items()}
         usual = {
             device.id: typical
             for device in declared
-            if (typical := _usual_day(device, day, parts.get(device.id))) is not None
+            if (
+                typical := _usual_day(device, day, parts.get(device.id), counted.get(device.id, {}))
+            )
+            is not None
         }
-        return Expected(
-            {key: past.baseline_part(series, day) for key, series in parts.items()}, usual
-        )
+        return Expected(counted, usual)
 
     found: Expected = house_history._cached(
         state,

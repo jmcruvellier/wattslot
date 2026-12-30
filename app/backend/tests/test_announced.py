@@ -319,3 +319,32 @@ def test_only_the_hours_of_its_own_are_removed(world: World) -> None:
     alone, both = rows(world)
     assert (alone.devices, alone.runs, alone.bars) == ([first], False, [])
     assert (sorted(both.devices), both.bars[0].start_hour) == (sorted([first, second]), 5)
+
+
+def test_a_day_when_it_runs_follows_the_recent_days(world: World) -> None:
+    """Le chauffage a doublé depuis dix jours : déplacé, il garde l'énergie que la prévision lui
+    compte, et non la moyenne de tous les jours vus."""
+
+    def stronger(day: date) -> dict[int, float]:
+        if day < TODAY - timedelta(days=35):
+            return {}
+        each = 1.6 if day >= TODAY - timedelta(days=10) else 0.6
+        return {4: each, 5: each}
+
+    world.meters = Meters(stronger)
+    key = world.declare()
+    found = shown(world)
+    assert found["length"] == 2
+    assert 2.6 < found["counted_kwh"] <= found["day_kwh"] + 0.001 < 3.3
+    tell(world, key, runs=True, start=10, end=12)
+    assert sum(change(world).values()) >= -0.001
+
+
+def test_a_day_when_it_runs_is_never_less_than_the_forecast_counts() -> None:
+    device = one()
+    seen = {TODAY - timedelta(days=age): {4: 1.0, 5: 1.0} for age in range(1, 8)}
+    usual = unmetered_history._usual_day(device, TOMORROW, seen, {4: 1.2, 5: 1.8})
+    assert usual is not None and usual.length == 2
+    assert usual.kwh == pytest.approx(3.0)
+    less = unmetered_history._usual_day(device, TOMORROW, seen, {4: 0.5})
+    assert less is not None and less.kwh == pytest.approx(2.0)
