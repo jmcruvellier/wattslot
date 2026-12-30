@@ -1,6 +1,6 @@
 // Consommation non attribuée : parts écrites, graphique lu au clavier, et trop peu de jours.
 
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,8 @@ import { UnattributedSplit } from "./UnattributedSplit";
 import { roundedParts } from "./units";
 
 beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR"]);
 });
 
@@ -61,9 +63,26 @@ describe("répartition de la consommation non attribuée", () => {
     expect(within(chart).getByRole("status")).toHaveTextContent(/^23h – 24hAucune mesure disponible$/);
   });
 
+  it("lue au doigt, la bulle se ferme d'un toucher ailleurs, même après un glissement", () => {
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private seen: () => void) {}
+      observe() { this.seen(); }
+      disconnect() {}
+    });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
+    show(DAY, 7.048, "day");
+    const chart = screen.getByRole("group", { name: "Consommation non attribuée, Heure par heure" });
+    fireEvent.pointerDown(chart, { pointerType: "touch", clientX: 100, clientY: 50 });
+    fireEvent.pointerUp(chart, { pointerType: "touch", clientX: 160, clientY: 50 });
+    expect(within(chart).getByRole("status")).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByText("Pics ponctuels"), { pointerType: "touch" });
+    expect(within(chart).queryByRole("status")).toBeNull();
+  });
+
   it("un mois : plages avec leurs jours, et profil moyen distinct du jour", () => {
     const month = { ...DAY, days: 29, refining: false, parts: [part("base", 104, { mean_w: 150 }), part("recurring", 53.2, { slots: [slot(4, 6, 18), slot(19, 21, 13)], more_slots: true }), part("peak", 8.6, { days: 13 })] };
-    expect(show(month, 165.8, "month").slice(1)).toEqual(["Consommation récurrente4h à 6h, 18 jours sur 29\n19h à 21h, 13 jours sur 29\nautres heures53,2 kWh32 %", "Pics ponctuels13 jours sur 298,6 kWh5 %"]);
+    expect(show(month, 165.8, "month").slice(1)).toEqual(["Consommation récurrente4h à 6h, 18 jours sur 29\n19h à 21h, 13 jours sur 29\net à d'autres heures53,2 kWh32 %", "Pics ponctuels13 jours sur 298,6 kWh5 %"]);
     expect(screen.getByText("Profil horaire moyen")).toBeInTheDocument();
     expect(screen.queryByText(/s'affiner/)).toBeNull();
   });

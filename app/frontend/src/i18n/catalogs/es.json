@@ -2809,7 +2809,7 @@
       "power": "unos {watts} W de media",
       "slot": "{from} a {to}",
       "days": "{count} días de {total}",
-      "more_slots": "otras horas",
+      "more_slots": "y a otras horas",
       "other_help": "pequeñas variaciones sobre el fondo",
       "unsplit_help": "muy pocos días medidos alrededor",
       "chart_day": "Hora a hora",

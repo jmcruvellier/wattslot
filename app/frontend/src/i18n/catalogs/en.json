@@ -2809,7 +2809,7 @@
       "power": "about {watts} W on average",
       "slot": "{from} to {to}",
       "days": "{count} days out of {total}",
-      "more_slots": "other hours",
+      "more_slots": "and at other hours",
       "other_help": "small variations above the background",
       "unsplit_help": "too few measured days around",
       "chart_day": "Hour by hour",

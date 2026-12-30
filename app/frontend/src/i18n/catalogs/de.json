@@ -2809,7 +2809,7 @@
       "power": "im Mittel etwa {watts} W",
       "slot": "{from} bis {to}",
       "days": "{count} von {total} Tagen",
-      "more_slots": "weitere Stunden",
+      "more_slots": "und zu weiteren Stunden",
       "other_help": "kleine Abweichungen über dem Grundverbrauch",
       "unsplit_help": "zu wenige gemessene Tage in der Nähe",
       "chart_day": "Stunde für Stunde",

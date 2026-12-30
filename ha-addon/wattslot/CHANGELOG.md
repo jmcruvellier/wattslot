@@ -76,6 +76,7 @@
   - A slot or a period that ends at midnight ends at *24:00*, no longer *0:00*, and large numbers of hours have a thousands separator.
   - **Report** explains its self-sufficiency: it counts the sun only, directly or through the battery. When the battery also gave back energy bought from the grid, a line says how much of it came from the grid.
     The expected self-sufficiency of tomorrow and the days after no longer takes that energy, still in the battery at midnight, for sun.
+  - On a phone, the bubble of a chart read by sliding a finger closes as soon as you touch elsewhere or scroll the page. It stayed open.
 
 - **Fixed: plan**
   - The charge of the battery from the grid is no longer counted in the expected consumption of the house. The estimated savings go down a little as a result.
@@ -157,6 +158,7 @@
   - Un créneau ou une période qui finit à minuit finit à *24h*, et non plus *0h*, et les grands nombres d'heures ont leur séparateur de milliers.
   - **Bilan** explique l'autonomie : elle ne compte que le soleil, en direct ou par la batterie. Quand la batterie a aussi rendu de l'énergie achetée au réseau, une ligne dit combien vient du réseau.
     L'autonomie prévue de demain et des jours suivants ne prend plus cette énergie, encore dans la batterie à minuit, pour du soleil.
+  - Au téléphone, la bulle d'un graphique lu en glissant le doigt se ferme dès que vous touchez ailleurs ou faites défiler la page. Elle restait ouverte.
 
 - **Corrigé : plan**
   - La charge de la batterie depuis le réseau n'est plus comptée dans la consommation prévue de la maison. L'économie estimée baisse un peu en conséquence.

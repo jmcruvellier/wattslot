@@ -2809,7 +2809,7 @@
       "power": "gemiddeld ongeveer {watts} W",
       "slot": "{from} tot {to}",
       "days": "{count} van {total} dagen",
-      "more_slots": "andere uren",
+      "more_slots": "en op andere uren",
       "other_help": "kleine afwijkingen boven het basisverbruik",
       "unsplit_help": "te weinig gemeten dagen eromheen",
       "chart_day": "Uur per uur",

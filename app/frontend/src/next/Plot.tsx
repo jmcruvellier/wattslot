@@ -2,7 +2,7 @@
 // mesuré, pointillé prévu), colonnes empilées au-dessus et au-dessous de zéro, plage habituelle.
 // Toujours un axe vertical avec son unité, et la valeur se lit au doigt, à la souris et au clavier.
 
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 import { kwh, percentSign } from "../plan/format";
 import { countAxis, curve, envelope, nameMarks, niceStep, placeTip, useSize, type Line, type Reading } from "./plotMath";
@@ -199,8 +199,23 @@ export default function Plot({
     setAt(null);
     setPointer(null);
   };
+  // Lue au doigt, la bulle se ferme d'un toucher ailleurs ou d'un défilement : après un glissement,
+  // le graphique n'a pas le focus et rien ne la fermait.
+  const frame = useRef<HTMLDivElement | null>(null);
+  const touched = at !== null && pointer?.touch === true;
+  useEffect(() => {
+    if (!touched) return;
+    const away = (event: globalThis.PointerEvent) => {
+      if (frame.current?.contains(event.target as Node)) return;
+      setAt(null);
+      setPointer(null);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [touched]);
   const press = (event: PointerEvent<HTMLDivElement>) => {
     pressed.current = { x: event.clientX, y: event.clientY };
+    frame.current = event.currentTarget;
     point(event);
   };
   // Glisser le doigt lit les valeurs ; un toucher bref, comme un clic, ouvre le détail.

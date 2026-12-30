@@ -2809,7 +2809,7 @@
       "power": "environ {watts} W en moyenne",
       "slot": "{from} à {to}",
       "days": "{count} jours sur {total}",
-      "more_slots": "autres heures",
+      "more_slots": "et à d'autres heures",
       "other_help": "petits écarts au-dessus du fond",
       "unsplit_help": "trop peu de jours mesurés autour",
       "chart_day": "Heure par heure",
