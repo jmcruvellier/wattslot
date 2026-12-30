@@ -122,7 +122,7 @@ describe("les lignes du bilan", () => {
 
   it("part commune à deux équipements : jamais attribuée à l'un d'eux", () => {
     show(<EnergyList devices={withEstimates([], [estimate({ key: "unmetered:a+b", devices: ["a", "b"], names: ["Climatisation", "Chauffage d'appoint"] })])} onOpen={() => undefined} />);
-    expect(text()).toContain("Climatisation / Chauffage d'appoint");
+    expect(text()).toContain("Climatisation + Chauffage d'appoint");
     expect(text()).toContain("répartition inconnue");
   });
 

@@ -45,7 +45,8 @@
   - A device that nothing measures (air conditioning, oven…) can be declared in **Devices**, **No sensor** tab, with its usual hours. **Report** then gives it a share of the unattributed consumption, always marked as an estimate; the total of the home does not change.
   - When a consumption often comes back at the same hours, **Report** shows it and asks whether you know the device. It never guesses which one. A badge on **Devices** shows it from any screen until you answer.
   - Past reports only change if you ask for it, after a preview. A sensor added later takes over from its first reading.
-  - The planning does not use these estimates.
+  - The timeline shows them too, hatched: at the hours to come, the share that the expected curve already holds; afterwards, the estimate of the day, or nothing if the consumption was not there.
+  - The planning does not choose their hours.
   - The Assistant gives these estimates too, and says that they are not measured.
 
 - **Clearer words**
@@ -140,7 +141,8 @@
   - Un équipement que rien ne mesure (climatisation, four…) se déclare dans **Appareils**, onglet **Sans capteur**, avec ses heures habituelles. **Bilan** lui attribue alors une part de la consommation non attribuée, toujours marquée comme une estimation ; le total de la maison ne change pas.
   - Quand une consommation revient souvent aux mêmes heures, **Bilan** la montre et demande si vous connaissez l'équipement. Il ne devine jamais lequel. Une pastille sur **Appareils** la signale depuis tous les écrans, jusqu'à votre réponse.
   - Les bilans passés ne changent que si vous le demandez, après un aperçu. Un capteur ajouté plus tard prend la suite dès sa première mesure.
-  - Le planning n'utilise pas ces estimations.
+  - La frise les montre aussi, hachurés : aux heures à venir, la part que la courbe prévue contient déjà ; ensuite, l'estimation du jour, ou rien si la consommation n'y était pas.
+  - Le planning ne choisit pas leurs heures.
   - L'Assistant donne aussi ces estimations, et dit qu'elles ne sont pas mesurées.
 
 - **Des mots plus justes**

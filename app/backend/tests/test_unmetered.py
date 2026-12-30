@@ -26,6 +26,7 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeModel
 from wattslot.house_history import House
 from wattslot.main import create_app
+from wattslot.planning import past
 from wattslot.tariff import NO_CONTEXT
 from wattslot.unmetered import Habit, Hours, Pattern, Slot, Unmetered, Version
 
@@ -880,3 +881,108 @@ def test_a_gap_cites_the_declared_device_as_a_guess(world: World) -> None:
     (reason,) = consumption_reasons(facts)(range(4, 6), 2.5)
     assert (reason.code, reason.kwh) == ("unattributed", 3.1)
     assert (reason.estimated_kwh, reason.estimated_for) == (2.5, ["Climatisation"])
+
+
+# --- Frise ------------------------------------------------------------------------------------
+
+
+def plan_flows(day: date, measured: int, kwh: float = 3.0) -> list[house_history.Flow]:
+    """Heures d'un jour, mesurées jusqu'à ``measured`` puis prévues, tout du réseau."""
+    return [
+        house_history.Flow(
+            moment.astimezone(PARIS),
+            measured=moment.astimezone(PARIS).hour < measured,
+            consumption=kwh,
+            grid=kwh,
+            imported=kwh,
+        )
+        for moment in hours_of(day, day)
+    ]
+
+
+def timeline(
+    world: World, day: date, measured: int, estimated: dict[str, dict[int, float]] | None = None
+) -> list[unmetered.UnmeteredRow]:
+    return unmetered_history.timeline_rows(
+        world.state, world.house, day, plan_flows(day, measured), estimated or {}, True, world.now
+    )
+
+
+def test_the_timeline_shows_what_the_forecast_holds_of_a_device(world: World) -> None:
+    """Le même calcul que la prévision : avec et sans le chauffage, l'écart est sa part."""
+    world.declare()  # à partir d'aujourd'hui : la courbe contient quand même les jours d'avant
+    tomorrow = TODAY + timedelta(days=1)
+
+    def forecast(*loads: Load) -> dict[int, float]:
+        series: past.DaySeries = {}
+        for moment, kwh in Meters(*loads).values["sensor.grid"].items():
+            local = moment.astimezone(PARIS)
+            if TODAY - timedelta(weeks=9) <= local.date() < TODAY:
+                series.setdefault(local.date(), {})[local.hour] = kwh
+        return past.baseline_part(series, tomorrow)
+
+    whole, without = forecast(heating), forecast()
+    (row,) = timeline(world, tomorrow, 0)
+    (bar,) = row.bars
+    assert (bar.start_hour, bar.end_hour, bar.planned) == (4, 6, True)
+    assert set(row.planned_hours) == {4, 5}
+    for hour, kwh in row.planned_hours.items():
+        assert kwh == pytest.approx(whole[hour] - without[hour], abs=0.03)
+    assert bar.energy_kwh == pytest.approx(sum(row.planned_hours.values()), abs=0.002)
+    assert row.cost_eur is not None and row.cost_eur > 0
+
+
+def test_a_planned_row_gives_way_to_the_measured_hours(world: World) -> None:
+    key = world.declare()
+    (before,) = timeline(world, TODAY, 4)
+    assert [bar.planned for bar in before.bars] == [True]
+    # La première heure est mesurée et le chauffage s'y voit : l'autre reste prévue.
+    (during,) = timeline(world, TODAY, 5, {f"unmetered:{key}": {4: 1.1}})
+    assert [(b.start_hour, b.end_hour, b.planned) for b in during.bars] == [
+        (4, 5, False),
+        (5, 6, True),
+    ]
+    (after,) = timeline(world, TODAY, 6, {f"unmetered:{key}": {4: 1.1, 5: 1.4}})
+    assert [(b.start_hour, b.end_hour, b.energy_kwh, b.planned) for b in after.bars] == [
+        (4, 6, 2.5, False)
+    ]
+    # Mesuré, et rien ne s'est vu : la ligne disparaît.
+    assert timeline(world, TODAY, 6) == []
+
+
+def test_devices_at_the_same_hours_share_a_planned_row(world: World) -> None:
+    first = world.declare(habit={"slots": [{"start": 4, "end": 6}]})
+    second = world.declare("Sèche-serviettes", habit={"slots": [{"start": 5, "end": 6}]})
+    rows = timeline(world, TODAY + timedelta(days=1), 0)
+    assert [(row.devices, row.bars[0].start_hour) for row in rows] == [
+        ([first], 4),
+        (sorted([first, second]), 5),
+    ]
+
+
+@pytest.mark.parametrize("months, shown", [((11, 3), True), ((6, 8), False)])
+def test_a_planned_row_follows_the_season(
+    world: World, months: tuple[int, int], shown: bool
+) -> None:
+    slot = {"start": 4, "end": 6, "first_month": months[0], "last_month": months[1]}
+    world.declare(habit={"slots": [slot]})
+    assert bool(timeline(world, TODAY + timedelta(days=1), 0)) is shown
+
+
+def test_nothing_is_planned_for_what_the_curve_does_not_hold(world: World) -> None:
+    world.declare(habit={"slots": [{"start": 14, "end": 16}]})  # rien ne revient à ces heures
+    assert timeline(world, TODAY + timedelta(days=1), 0) == []
+
+
+def test_a_past_day_draws_its_estimates_only(world: World) -> None:
+    world.declare(since="2026-12-02")
+    seen, unseen = (
+        day_with(heating),
+        next(day for n in range(14) if not heating(day := date(2026, 12, 12) - timedelta(days=n))),
+    )
+    report = world.day(seen)
+    (row,) = report.unmetered_rows
+    assert not any(bar.planned for bar in row.bars)
+    assert sum(b.energy_kwh for b in row.bars) == pytest.approx(report.estimates[0].energy_kwh)
+    assert row.cost_eur == pytest.approx(report.estimates[0].cost_eur, abs=0.001)
+    assert world.day(unseen).unmetered_rows == []

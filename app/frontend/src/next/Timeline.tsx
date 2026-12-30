@@ -22,6 +22,7 @@ import { useSeries, type Series } from "./series";
 import { SeriesKey } from "./SeriesKey";
 import { useShell } from "./shell";
 import { Plain } from "./ui";
+import { withUnmetered } from "./unmetered";
 
 const pct = (hour: number) => `${(Math.max(0, Math.min(24, hour)) / 24) * 100}%`;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -104,7 +105,7 @@ export function DayCurves({ report, now, label }: { report: DayReport; now: numb
  * reste au survol. */
 const SHORT: Record<string, string> = { sun: "next.sun", home: "next.house", battery: "next.battery" };
 
-export function Legend({ lines, series, note, short = false }: { lines: Line[]; series: Series; note?: string | false; short?: boolean }) {
+export function Legend({ lines, series, note, short = false, hatched = false }: { lines: Line[]; series: Series; note?: string | false; short?: boolean; hatched?: boolean }) {
   const { t } = useI18n();
   const planned = lines.some((line) => line.points.some((point) => !point.measured && point.y !== null));
   const measured = lines.some((line) => line.points.some((point) => point.measured && point.y !== null));
@@ -133,6 +134,12 @@ export function Legend({ lines, series, note, short = false }: { lines: Line[]; 
               <em>{t("next.planned")}</em>
             </span>
           )}
+          {hatched && (
+            <span className="nx-legend-state" data-hatched>
+              <i />
+              <em>{t("next.unmetered.no_sensor")}</em>
+            </span>
+          )}
         </span>
       )}
     </div>
@@ -142,7 +149,7 @@ export function Legend({ lines, series, note, short = false }: { lines: Line[]; 
 export default function Timeline({
   report,
   view,
-  rows,
+  rows: tracked,
   now,
   cost,
 }: {
@@ -154,6 +161,7 @@ export default function Timeline({
 }) {
   const { language, t } = useI18n();
   const house = useHouse();
+  const rows = withUnmetered(tracked, report, language, t);
   const [size, measure] = useSize();
   const lines = dayLines(report, { solar: report?.solar ?? house.solar, battery: report?.battery ?? house.battery }, t);
   const level = lines.some((line) => line.right);
@@ -169,7 +177,7 @@ export default function Timeline({
   const leaving = (row: DayRow) => (view?.timeline.links ?? []).filter((link) => link.source === row.device).map((link) => link.from_hour);
   return (
     <div ref={measure} className="nx-timeline" style={style}>
-      <Legend lines={lines} series={series} note={without && t("next.charge.curves_without")} short />
+      <Legend lines={lines} series={series} note={without && t("next.charge.curves_without")} short hatched={rows.some((row) => row.type === "unmetered")} />
       <div className="nx-timeline-head">
         <Weather weather={report?.weather} now={now} dashes={view !== undefined && view.kind !== "yesterday"} step={step} end={!level} />
       </div>
@@ -299,7 +307,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
           const label = segLabel(item, t);
           const from = Math.max(0, item.start);
           const to = Math.min(24, ends[index]);
-          const title = [row.name, item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), item.mode, !(item.full && item.text) && label, times(item), eveTotal(item, t, day < today)].filter(Boolean).join(", ");
+          const title = [row.name, item.state === "estimated" && t("next.unmetered.estimated_no_sensor"), item.state === "usual" && t("next.unmetered.usual_hours"), item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), item.mode, !(item.full && item.text) && label, times(item), eveTotal(item, t, day < today)].filter(Boolean).join(", ");
           return (
             <Plain
               key={`${item.start}-${item.state}-${item.sign}`}
@@ -330,15 +338,18 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
           );
         })}
         {said && (
-          <div className="nx-reading nx-seg-reading" role="status" style={middle > 12 ? { right: `${100 - (middle / 24) * 100}%` } : { left: pct(middle) }}>
+          <div className="nx-reading nx-seg-reading" role="status" style={{ ...(middle > 12 ? { right: `${100 - (middle / 24) * 100}%` } : { left: pct(middle) }), maxWidth: `calc(${(Math.max(middle, 24 - middle) / 24) * 100}% + var(--before))` }}>
+            {shown?.shared && <strong className="nx-reading-note">{row.name}</strong>}
             <strong>{times(said)}</strong>
             {!shown && <span>{t("next.line.idle")}</span>}
             {shown && <span>
-              {shown.full ? `${t("next.charge.row")}, ${t(shown.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed")}` : t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)}
+              {shown.state === "estimated" || shown.state === "usual" ? t(`next.unmetered.${shown.state === "usual" ? "in_curve" : "estimated_no_sensor"}`) : shown.full ? `${t("next.charge.row")}, ${t(shown.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed")}` : t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)}
               {shown.mode ? ` · ${shown.mode}` : ""}{" "}
-              {!shown.text && !(shown.full && shown.sign === 0) && <b>{eveTotal(shown, t) ? t(day < today ? "next.measured_that_day" : "next.measured_today", { kwh: kwh(shown.kwh) }) : segLabel(shown, t)}</b>}
+              {!shown.text && !(shown.full && shown.sign === 0) && <b>{eveTotal(shown, t) ? t(day < today ? "next.measured_that_day" : "next.measured_today", { kwh: kwh(shown.kwh) }) : segLabel({ ...shown, shared: false }, t)}</b>}
             </span>}
             {shown && eveTotal(shown, t) && <span>{eveTotal(shown, t, day < today)}</span>}
+            {shown?.state === "usual" && <span className="nx-reading-note">{t("next.unmetered.usual_hours")}</span>}
+            {shown?.shared && <span className="nx-reading-note">{t("next.unmetered.shared_line")}</span>}
           </div>
         )}
       </div>

@@ -355,6 +355,18 @@ export interface Estimate {
   missing_hours?: number; // heures sans mesure de son capteur
 }
 
+/** Ligne de la frise d'un équipement sans capteur : estimé aux heures mesurées ; aux heures prévues,
+ * la part de lui que la courbe contient. */
+export interface UnmeteredRow {
+  key: string;
+  devices: string[];
+  names: string[];
+  icon: EstimateIcon;
+  bars: { start_hour: number; end_hour: number; energy_kwh: number; planned: boolean }[];
+  planned_hours: Record<string, number>;
+  cost_eur: number | null;
+}
+
 export interface DayReport {
   day: string;
   when: "past" | "today" | "future";
@@ -383,6 +395,7 @@ export interface DayReport {
   unmeasured: Unmeasured | null;
   estimates?: Estimate[]; // équipements déclarés sans capteur, à part des appareils suivis
   estimate_hours?: Record<string, Record<string, number>>; // leur part de chaque heure
+  unmetered_rows?: UnmeteredRow[]; // les mêmes dans la frise
   planned_costs: Record<string, number>;
   rows: PastRow[];
   cycles?: DayCycle[]; // cycles finis partis ce jour-là

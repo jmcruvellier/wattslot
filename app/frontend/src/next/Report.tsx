@@ -42,7 +42,7 @@ import { Btn, Facts, Message, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
 import { UnattributedSplit } from "./UnattributedSplit";
 import { Suggestion } from "./UnmeteredViews";
-import { PREFIX, withEstimates } from "./unmetered";
+import { namesOf, PREFIX, withEstimates } from "./unmetered";
 
 /** La consommation par source, en maison à étages : chaque étage donne son énergie et sa part. */
 export function StackedHouse({ balance }: { balance: Balance }) {
@@ -610,7 +610,7 @@ function DevicesShare({ devices, estimates, unmeasured, total, period, last, end
         ]}
       />
       {unmeasured?.split && <UnattributedSplit split={unmeasured.split} energy={unmeasured.energy_kwh} period={period} />}
-      {unseen.length > 0 && <p className="nx-note">{t(period === "day" ? "next.unmetered.unseen_day" : "next.unmetered.unseen", { devices: new Intl.ListFormat(language).format(unseen.map((item) => item.names.join(" / "))) })}</p>}
+      {unseen.length > 0 && <p className="nx-note">{t(period === "day" ? "next.unmetered.unseen_day" : "next.unmetered.unseen", { devices: new Intl.ListFormat(language).format(unseen.map((item) => namesOf(item.names))) })}</p>}
       {/* Sur les 28 derniers jours : elle n'aurait pas de sens sous un bilan plus ancien. */}
       {last >= shiftDay(today, -28) && <Suggestion />}
       {known && outside > 0.5 && <p className="nx-note">{t("next.share_outside", { energy: energyText(outside) })}</p>}
