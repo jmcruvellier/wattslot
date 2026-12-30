@@ -230,7 +230,7 @@ export function UnmeteredFile({ id }: { id: string }) {
       )}
       <div className="nx-unmetered-link">
         <p>
-          <b>{t("next.unmetered.link_ask")}</b> {t("next.unmetered.link_help")}
+          <b>{t("next.unmetered.link_ask")}</b> {!parent && t("next.unmetered.link_help")}
         </p>
         <Btn onClick={() => act("link")}>{t("next.unmetered.link")}</Btn>
       </div>

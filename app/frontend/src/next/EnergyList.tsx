@@ -114,6 +114,7 @@ export function EnergyList({
     const count = item.cycles_at_least ? `≥\u00a0${item.cycles}` : (item.cycles ?? 0);
     // Une part estimée suffit : le total n'est plus une mesure.
     const guess = (item.estimate?.energy_kwh ?? 0) > 0 ? "≈\u00a0" : "";
+    const almost = (said: string) => (said.startsWith("<") || said.startsWith(">") ? said : guess + said); // « < 0,01 € » dit déjà l'à-peu-près
     const inside = item.estimate?.parent && item.energy_kwh === null ? nameOf(item.estimate.parent) : null;
     const more = [
       ...estimatedText(item),
@@ -125,7 +126,7 @@ export function EnergyList({
       item.cycles === 0 && t("next.cycles_none"),
       item.cycles_since && t("next.cycles_since", { date: shortDay(item.cycles_since, language) }),
       item.cycles === null && item.energy_kwh !== null && settingsOf(house, item.key)?.behavior === "CycleBehavior" && t("next.cycles_unknown"),
-      item.solar_percent !== null && house.solar && !still ? guess + t("next.solar_share", { percent: sharePart(item.solar_percent) }) : null,
+      item.solar_percent !== null && house.solar && !still ? almost(t("next.solar_share", { percent: sharePart(item.solar_percent) })) : null,
     ].filter(Boolean);
     return (
       <li key={item.key} data-inside={depth > 0} data-end={end} style={depth > 0 ? ({ "--depth": depth } as CSSProperties) : undefined}>
@@ -155,7 +156,7 @@ export function EnergyList({
           </span>
           {priced && (
             <span className="nx-energy-cost">
-              {cost === null || still ? <small>{item.energy_kwh === null || still ? "—" : t("next.cost_unknown")}</small> : <strong>{guess + money(cost)}</strong>}
+              {cost === null || still ? <small>{item.energy_kwh === null || still ? "—" : t("next.cost_unknown")}</small> : <strong>{almost(money(cost))}</strong>}
               {cost !== null && !still && share < 1 && <small>{t("next.cost_share", { percent: sharePart(share * 100) })}</small>}
             </span>
           )}

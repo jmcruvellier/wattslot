@@ -258,7 +258,7 @@ function Editor({ device, pattern }: { device?: Declared; pattern?: { start: num
       }}
     >
       <h2>{device ? t("next.unmetered.form.edit", { device: device.name }) : t("next.unmetered.form.title")}</h2>
-      <p className="nx-note">{t(device && pattern ? "next.unmetered.form.attach_help" : "next.unmetered.form.help")}</p>
+      {!measured && <p className="nx-note">{t(device && pattern ? "next.unmetered.form.attach_help" : "next.unmetered.form.help")}</p>}
       <label className="nx-field">
         <span>{t("next.unmetered.form.name")}</span>
         <input value={name} maxLength={60} autoComplete="off" onChange={(event) => touch(setName)(event.target.value)} />
@@ -508,7 +508,7 @@ function LinkForm({ device }: { device: Declared }) {
           <DayBars days={preview.data.days} label={t("next.unmetered.form.preview", { count: SHOWN_DAYS })} />
           <Facts
             items={[
-              { label: when ? t("next.unmetered.link_form.before", { when }) : t("next.unmetered.link_form.until_first"), value: preview.data.estimated_kwh > 0 ? about(preview.data.estimated_kwh) : "—", help: t("next.unmetered.link_form.stays") },
+              (when === null || preview.data.estimated_kwh > 0) && { label: when ? t("next.unmetered.link_form.before", { when }) : t("next.unmetered.link_form.until_first"), value: preview.data.estimated_kwh > 0 ? about(preview.data.estimated_kwh) : "—", help: t("next.unmetered.link_form.stays") },
               when !== null && { label: t("next.unmetered.link_form.after", { when }), value: energyText(preview.data.measured_kwh), help: t("next.unmetered.link_form.measured") },
               when !== null && preview.data.replaced_kwh > 0 && { label: t("next.unmetered.link_form.replaced"), value: about(preview.data.replaced_kwh), help: t("next.unmetered.link_form.replaced_help") },
             ]}
