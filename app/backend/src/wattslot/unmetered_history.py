@@ -139,7 +139,9 @@ def estimates(
     for device in declared.values():
         if device.withdrawn:
             continue
-        if any(device.habit(day) is not None for day in span):
+        # Présent dans une part commune : son habitude se voit, seul son partage est inconnu.
+        common = device.link is None and any(device.id in k.split(TOGETHER) for k in by_key)
+        if not common and any(device.habit(day) is not None for day in span):
             by_key.setdefault(device.id, {})
     found = []
     for key, own in by_key.items():

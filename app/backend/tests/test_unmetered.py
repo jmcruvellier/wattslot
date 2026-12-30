@@ -461,7 +461,8 @@ def test_withdrawing_leaves_the_history_of_the_others(world: World) -> None:
     )
     before = {line.key: line.energy_kwh for line in world.month(12).estimates}
     joint = "unmetered:" + "+".join(sorted((key, other)))
-    assert set(before) == {f"unmetered:{key}", joint, f"unmetered:{other}"}
+    # Le chauffage n'est que dans la part commune : rien ne le dit « non visible ».
+    assert set(before) == {f"unmetered:{key}", joint}
     world.api.delete(f"/api/unmetered/{key}", params={"withdraw": True})
     after = {line.key: line.energy_kwh for line in world.month(12).estimates}
     # Aujourd'hui seul change : le chauffage y est désormais seul possible.
