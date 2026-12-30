@@ -690,7 +690,7 @@
     },
     "notification": {
       "title": "Benachrichtigungen",
-      "help": "Von Home Assistant nach jeder automatischen Berechnung an das gewählte Gerät gesendet (Companion-App). Standardmäßig ist nichts aktiviert, um die bisherige Version nicht zu doppeln, solange sie noch benachrichtigt.",
+      "help": "Von Home Assistant nach jeder automatischen Berechnung an das gewählte Gerät gesendet (Companion-App). Solange kein Gerät gewählt ist, wird nichts gesendet. Standardmäßig sind nur die Ressourcenwarnungen aktiviert.",
       "service": "Gemeinsames Gerät",
       "other": "Anderer Benachrichtigungsdienst oder Skript",
       "use": "Verwenden",
@@ -1380,7 +1380,7 @@
     "full_charge_grid_hint": "Nur wenn Ihre Batterie aus dem Netz laden kann. WattSlot schlägt die Ladung zu den günstigsten Nachtstunden vor, bevor der aktive Bereich beginnt; Sie entscheiden.",
     "control": {
       "script": "Optionen per Skript anwenden",
-      "hint": "Experimentell. Mit einem Home-Assistant-Skript lässt „Planen“ auf der Karte Heute WattSlot das Skript zu Beginn der Option starten (Variable action: grid_charge oder hold, mit start, end, energy_kwh und target_percent), dann an ihrem Ende (action: end). Das Skript stellt die Batterie ein.",
+      "hint": "Experimentell. Mit einem Home-Assistant-Skript wird die von Ihnen bestätigte Vollladung von diesem Skript umgesetzt: WattSlot startet es zu Beginn der Option (Variable action: grid_charge oder hold, mit start, end, energy_kwh und target_percent), dann an ihrem Ende (action: end). Das Skript stellt die Batterie ein.",
       "test": "Skript testen (nur Ende)",
       "testing": "Test…",
       "tested": "Skript mit action: end gestartet.",
@@ -1389,7 +1389,7 @@
       "when": "Wann",
       "confirm": "nach meiner Zustimmung",
       "auto": "automatisch",
-      "when_hint": "Nach Ihrer Zustimmung: „Planen“ auf der Karte Heute. Automatisch: WattSlot plant die günstigste Option von morgen selbst, ohne zu fragen; Sie können sie jederzeit abbrechen."
+      "when_hint": "Nach meiner Zustimmung: Sie bestätigen die vorgeschlagene Vollladung. Automatisch: WattSlot plant die günstigste Option für heute oder morgen selbst, ohne zu fragen; Sie können sie jederzeit abbrechen."
     },
     "full_charge_grid_power": "Leistung der Ladung aus dem Netz",
     "full_charge_grid_power_hint": "Leer gelassen: die maximale Ladeleistung. Mit einer niedrigeren Leistung dauert die Ladung länger, weiterhin in den günstigsten Stunden vor Beginn des aktiven Zeitraums. Das Skript der Batterie erhält sie (power_w)."
@@ -2176,13 +2176,13 @@
       "kinds": {
         "SolarInstallation": "Erzeugung beobachtet",
         "GridConnection": "Bezug und Überschuss beobachtet",
-        "Battery": "Zum besten Zeitpunkt geladen",
-        "battery_capacity": "{kwh} kWh, zum besten Zeitpunkt geladen",
-        "WaterHeater": "Zum besten Zeitpunkt beheizt",
-        "WashingMachine": "Zum besten Zeitpunkt gestartet",
-        "Dryer": "Zum besten Zeitpunkt gestartet",
-        "Dishwasher": "Zum besten Zeitpunkt gestartet",
-        "PoolPump": "Filterung zum besten Zeitpunkt",
+        "Battery": "Laden und Entladen vorausberechnet",
+        "battery_capacity": "{kwh} kWh, Laden und Entladen vorausberechnet",
+        "WaterHeater": "Empfohlene Heizzeit",
+        "WashingMachine": "Empfohlene Startzeit",
+        "Dryer": "Empfohlene Startzeit",
+        "Dishwasher": "Empfohlene Startzeit",
+        "PoolPump": "Empfohlene Filterzeiten",
         "OtherLoad": "Nur beobachtet"
       },
       "no_appliance": "Im Energie-Dashboard wurde kein zu planendes Gerät gefunden. Fügen Sie Ihre Waschmaschine, Ihren Warmwasserbereiter… hinzu: ohne sie hat WattSlot nichts zu empfehlen."
@@ -2644,6 +2644,7 @@
     "cycle_running_since": "Zyklus vom {date} läuft seit {time}.",
     "cycle_provisional": "Vorläufig: {values}",
     "cycle_last": "Zuletzt ausgewerteter Zyklus: {date}",
+    "labelled": "{label}: {value}",
     "cycle_stopped": "gestoppt um {time}",
     "cycle_now": "Laufender Zyklus",
     "cycle_now_until": "Laufender Zyklus, geschätztes Ende {time}",

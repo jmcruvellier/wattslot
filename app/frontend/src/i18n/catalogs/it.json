@@ -690,7 +690,7 @@
     },
     "notification": {
       "title": "Notifiche",
-      "help": "Inviate da Home Assistant al dispositivo scelto (app companion) dopo ogni calcolo automatico. Niente è attivo per impostazione predefinita, per non duplicare la versione precedente finché invia notifiche.",
+      "help": "Inviate da Home Assistant al dispositivo scelto (app companion) dopo ogni calcolo automatico. Non viene inviato nulla finché non si sceglie un dispositivo. Solo gli avvisi sulle risorse sono attivi per impostazione predefinita.",
       "service": "Dispositivo comune",
       "other": "Altro servizio di notifica o script",
       "use": "Usa",
@@ -1380,7 +1380,7 @@
     "full_charge_grid_hint": "Solo se la batteria può caricarsi dalla rete. WattSlot propone la carica nelle ore notturne più economiche, prima dell'apertura della fascia attiva; la scelta è vostra.",
     "control": {
       "script": "Applicare le opzioni con lo script",
-      "hint": "Sperimentale. Con uno script di Home Assistant, «Programma» nella scheda Oggi fa avviare a WattSlot lo script all'inizio dell'opzione (variabile action: grid_charge o hold, con start, end, energy_kwh e target_percent), poi alla fine (action: end). È lo script a impostare la batteria.",
+      "hint": "Sperimentale. Con uno script di Home Assistant, la carica completa che lei conferma viene applicata da quello script: WattSlot lo avvia all'inizio dell'opzione (variabile action: grid_charge o hold, con start, end, energy_kwh e target_percent), poi alla fine (action: end). È lo script a impostare la batteria.",
       "test": "Prova lo script (solo la fine)",
       "testing": "Prova…",
       "tested": "Script avviato con action: end.",
@@ -1389,7 +1389,7 @@
       "when": "Quando",
       "confirm": "dopo il mio consenso",
       "auto": "automaticamente",
-      "when_hint": "Dopo il suo consenso: «Programma» nella scheda Oggi. Automaticamente: WattSlot programma da sé l'opzione più economica di domani, senza chiedere; può sempre annullarla."
+      "when_hint": "Dopo il mio consenso: lei conferma la carica completa proposta. Automaticamente: WattSlot programma da sé l'opzione più economica di oggi o di domani, senza chiedere; può sempre annullarla."
     },
     "full_charge_grid_power": "Potenza della carica dalla rete",
     "full_charge_grid_power_hint": "Lasciata vuota: la potenza di carica massima. Con una potenza più bassa, la carica dura di più, sempre nelle ore più economiche prima dell'apertura della fascia attiva. Lo script della batteria la riceve (power_w)."
@@ -2176,13 +2176,13 @@
       "kinds": {
         "SolarInstallation": "Produzione seguita",
         "GridConnection": "Prelievi e surplus seguiti",
-        "Battery": "Caricata nel momento migliore",
-        "battery_capacity": "{kwh} kWh, caricata nel momento migliore",
-        "WaterHeater": "Riscaldato nel momento migliore",
-        "WashingMachine": "Avviato nel momento migliore",
-        "Dryer": "Avviato nel momento migliore",
-        "Dishwasher": "Avviato nel momento migliore",
-        "PoolPump": "Filtrazione nel momento migliore",
+        "Battery": "Carica e scarica previste",
+        "battery_capacity": "{kwh} kWh, carica e scarica previste",
+        "WaterHeater": "Ora di riscaldamento consigliata",
+        "WashingMachine": "Ora di avvio consigliata",
+        "Dryer": "Ora di avvio consigliata",
+        "Dishwasher": "Ora di avvio consigliata",
+        "PoolPump": "Ore di filtrazione consigliate",
         "OtherLoad": "Solo seguito"
       },
       "no_appliance": "Nella dashboard energia non è stato trovato alcun apparecchio da collocare. Aggiungete la lavatrice, lo scaldabagno…: senza di loro, WattSlot non avrà nulla da consigliare."
@@ -2644,6 +2644,7 @@
     "cycle_running_since": "Ciclo del {date} in corso dalle {time}.",
     "cycle_provisional": "Provvisorio: {values}",
     "cycle_last": "Ultimo ciclo analizzato: {date}",
+    "labelled": "{label}: {value}",
     "cycle_stopped": "fermo alle {time}",
     "cycle_now": "Ciclo in corso",
     "cycle_now_until": "Ciclo in corso, fine stimata alle {time}",
