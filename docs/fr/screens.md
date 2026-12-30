@@ -84,6 +84,13 @@ Ce qu'ont coûté une **journée**, un **mois** ou une **année**, face à ce qu
 - Quand le coût dépasse ce qu'il aurait été sans soleil ni batterie, la phrase dit ce que vaut le chiffre : *pour l'instant*, *prévus sur la journée*, *sur la journée* ou *sur les heures mesurées* quand il en manque. La charge de la batterie depuis le réseau n'est donnée comme cause que si elle explique l'écart à elle seule, sans aucune heure manquante.
 - **Comment c'est calculé** donne les prix et les heures derrière les chiffres.
 - Ce qui n'est pas mesuré est écrit comme tel : les heures sans mesure sont absentes des totaux et comptées, jamais estimées sans le dire.
+- **Consommation non attribuée**, dans l'onglet des appareils, est ce que la maison a consommé sans qu'aucun appareil suivi ne l'explique. Un graphique montre à quelles heures elle tombe (les mois, pour une année), et WattSlot la répartit d'après les habitudes de la maison :
+  - *Consommation de fond* : le niveau des heures calmes, jour et nuit, avec sa puissance moyenne ;
+  - *Consommation récurrente* : ce qui revient aux mêmes heures, au moins un jour sur quatre ou presque chaque semaine le même jour ;
+  - *Pics ponctuels* : une hausse nette à une heure inhabituelle ;
+  - *Autres consommations* : les petits écarts au-dessus du fond, dont les habitudes trop faibles pour être reconnues.
+
+  C'est une estimation, faite sur les 28 jours mesurés les plus proches, avant et après : celle des deux dernières semaines peut encore bouger un peu, jamais le total. WattSlot ne devine pas quel appareil consomme. Il faut 14 jours mesurés ; en dessous, seul le total est donné.
 - Une journée garde ses mesures aussi longtemps que l'historique horaire (15 mois par défaut).
 
 ## Appareils
@@ -92,7 +99,7 @@ Les appareils que WattSlot sait placer sous **Pilotables**, les autres sous **Su
 
 ![Appareils](../images/fr/devices-desktop-light.png)
 
-**Des appareils derrière un autre.** Dans Home Assistant, un appareil du tableau Énergie peut avoir un *appareil en amont* : un onduleur et l'ordinateur branché dessus, par exemple. WattSlot lit ce lien tout seul, il n'y a rien à régler. Dans **Appareils** et **Bilan**, l'ordinateur est placé sous l'onduleur, relié par un trait, et son énergie ne compte qu'une fois dans les totaux et dans ce qui est *non mesuré*.
+**Des appareils derrière un autre.** Dans Home Assistant, un appareil du tableau Énergie peut avoir un *appareil en amont* : un onduleur et l'ordinateur branché dessus, par exemple. WattSlot lit ce lien tout seul, il n'y a rien à régler. Dans **Appareils** et **Bilan**, l'ordinateur est placé sous l'onduleur, relié par un trait, et son énergie ne compte qu'une fois dans les totaux et dans la *consommation non attribuée*.
 
 - La fiche de l'onduleur donne la **consommation non détaillée** : ce qu'aucun des appareils branchés derrière n'explique. Ce peut être des appareils non suivis, sa propre consommation et ses pertes.
 - Montré sans son appareil en amont (autre onglet, recherche), un appareil dit dans lequel il est *inclus*.
