@@ -47,5 +47,6 @@ export async function postJson<T>(url: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   if (!response.ok) throw await failure(response);
-  return (await response.json()) as T;
+  // 204 : enregistré, sans rien à lire.
+  return (response.status === 204 ? undefined : await response.json()) as T;
 }

@@ -23,7 +23,7 @@ import { useShell } from "./shell";
 import { Btn, Message, Plain, Split, Tabs } from "./ui";
 import { energyText, shortDay } from "./units";
 import { UnmeteredFile, UnmeteredList } from "./UnmeteredViews";
-import { PREFIX, useNewSuggestion, useUnmetered } from "./unmetered";
+import { PREFIX, useSuggested, useUnmetered } from "./unmetered";
 import { countedOnce, leastOf } from "./upstream";
 
 type Side = "placed" | "followed" | "unmetered";
@@ -59,8 +59,8 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
   const unmetered = useUnmetered().data;
   const declared = unmetered?.devices.filter((item) => !item.linked) ?? [];
   // Arrivé par le repère de la navigation : l'onglet de la suggestion s'ouvre, et reste ouvert une
-  // fois qu'elle a été vue. Un appareil à vérifier passe avant, comme dans la navigation.
-  const suggested = useNewSuggestion();
+  // fois la réponse donnée. Un appareil à vérifier passe avant, comme dans la navigation.
+  const suggested = useSuggested();
   const [first] = useState<Side>(suggested && !summaries?.some((item) => item.alert) ? "unmetered" : "placed");
   const home: Side | null = device?.startsWith(PREFIX) ? "unmetered" : found.followed.some((item) => item.key === device) ? "followed" : found.placed.some((item) => item.key === device) ? "placed" : null;
   const side = picked && (picked.device === device || home === null) ? picked.side : (home ?? first);

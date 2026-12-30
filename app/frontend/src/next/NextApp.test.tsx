@@ -1490,7 +1490,7 @@ describe("nouveau design", () => {
     const waiting = { "api/unmetered": { devices: [], suggestion, similar: null, dismissed: [] } };
     const link = () => document.querySelector<HTMLElement>('nav a[data-section="devices"]')!;
 
-    it("signalée depuis le Planning ; son repère mène à la question, puis s'efface", async () => {
+    it("signalée depuis le Planning ; son repère mène à la question, et reste sans réponse", async () => {
       serve([WASHER], waiting);
       await open();
       await waitFor(() => expect(link().querySelector("b")).toHaveAttribute("title", "Une consommation qui revient attend d'être identifiée"));
@@ -1498,9 +1498,11 @@ describe("nouveau design", () => {
       await user.click(link());
       expect(await screen.findByRole("tab", { name: "Sans capteur (0)" })).toHaveAttribute("aria-selected", "true");
       expect(await screen.findByRole("button", { name: "Ignorer" })).toBeInTheDocument();
-      expect(link().querySelector("b")).toBeNull();
       await user.click(screen.getByRole("tab", { name: /Pilotables/ }));
       expect(screen.getByRole("tab", { name: /Sans capteur \(0\).*attend d'être identifiée/ })).toBeInTheDocument();
+      // Partir sans répondre ne l'efface pas.
+      await user.click(document.querySelector<HTMLElement>('nav a[data-section="planning"]')!);
+      expect(link().querySelector("b")).not.toBeNull();
     });
 
     it("un appareil à vérifier passe avant", async () => {

@@ -693,6 +693,41 @@ def test_a_clear_habit_is_suggested_then_ignored_until_it_changes(world: World) 
     assert world.api.get("/api/unmetered").json()["dismissed"] == []
 
 
+def test_an_ignored_habit_that_stopped_is_said_so(world: World) -> None:
+    found = world.api.get("/api/unmetered").json()["suggestion"]
+    world.api.post("/api/unmetered/dismissed", json=found)
+    assert world.api.get("/api/unmetered").json()["faded"] == []
+    for moment, kwh in list(world.meters.values["sensor.grid"].items()):
+        if moment.astimezone(PARIS).hour in (4, 5):
+            world.meters.values["sensor.grid"][moment] = min(kwh, 0.2)
+    overview = world.api.get("/api/unmetered").json()
+    assert overview["dismissed"] == overview["faded"] == [found]
+    world.api.post("/api/unmetered/dismissed/restore", json=found)
+    overview = world.api.get("/api/unmetered").json()
+    assert overview["dismissed"] == [] and overview["suggestion"] is None
+
+
+def test_a_restored_suggestion_comes_before_a_bigger_one(world: World) -> None:
+    def day_and_night(day: date) -> dict[int, float]:
+        return {4: 1.2, 5: 1.2, 20: 0.9} if day.toordinal() % 3 != 1 else {}
+
+    world.meters.values.update(Meters(day_and_night).values)
+
+    def waiting() -> dict[str, Any]:
+        found: dict[str, Any] = world.api.get("/api/unmetered").json()["suggestion"]
+        return found
+
+    big = waiting()
+    world.api.post("/api/unmetered/dismissed", json=big)
+    small = waiting()
+    assert (big["start"], small["start"]) == (4, 20)
+    world.api.post("/api/unmetered/dismissed", json=small)
+    world.api.post("/api/unmetered/dismissed/restore", json=big)
+    assert waiting() == big
+    world.api.post("/api/unmetered/dismissed/restore", json=small)
+    assert waiting() == small
+
+
 def test_a_declared_habit_is_not_suggested_again(world: World) -> None:
     world.declare(since="2026-12-02")
     overview = world.api.get("/api/unmetered").json()

@@ -1,8 +1,6 @@
 // Équipements déclarés sans capteur : lecture, et leurs lignes parmi celles des appareils suivis.
 // Leur énergie est toujours une estimation (unmetered.py).
 
-import { useEffect, useSyncExternalStore } from "react";
-
 import { reread } from "../plan/planView";
 import { useApi, type DeviceEnergy, type Estimate, type EstimateIcon } from "./data";
 import { costOf } from "./model";
@@ -61,65 +59,15 @@ export interface Overview {
   suggestion: Pattern | null;
   similar: string | null; // équipement déclaré aux heures voisines
   dismissed: Pattern[];
+  faded?: Pattern[]; // ignorées qui ne reviennent plus assez
 }
 
 /** ``every`` nul : lu une fois à l'ouverture, puis après chaque changement. */
 export const useUnmetered = (wanted = true) => useApi<Overview>(wanted ? "api/unmetered" : null, 5 * 60_000);
 
-type Hours = Pick<Pattern, "start" | "end">;
-const SEEN_KEY = "wattslot.suggestions";
-const SEEN_EVENT = "wattslot:suggestion-seen";
-let seenHere = ""; // navigateur sans stockage : au moins le temps de la page
-const seenText = () => {
-  try {
-    return window.localStorage.getItem(SEEN_KEY) ?? "";
-  } catch {
-    return seenHere;
-  }
-};
-const seenHours = (text: string): Hours | null => {
-  try {
-    return JSON.parse(text) as Hours | null;
-  } catch {
-    return null;
-  }
-};
-function remember(pattern: Hours | null) {
-  const text = pattern ? JSON.stringify({ start: pattern.start, end: pattern.end }) : "";
-  if (text === seenText()) return;
-  seenHere = text;
-  try {
-    window.localStorage.setItem(SEEN_KEY, text);
-  } catch {
-    // gardé le temps de la page
-  }
-  window.dispatchEvent(new Event(SEEN_EVENT));
-}
-const clock = ({ start, end }: Hours) => Array.from({ length: (end - start + 24) % 24 || 24 }, (_, index) => (start + index) % 24);
-/** Ses heures bougent d'un jour à l'autre : la même tant qu'une heure est commune. */
-const same = (one: Hours | null, other: Hours) => one !== null && clock(one).some((hour) => clock(other).includes(hour));
-
-/** La suggestion a été montrée dans son onglet, sur ce navigateur : la navigation ne la signale plus.
- * Une seule est retenue, celle qui attend : la suivante sera signalée à son tour. */
-export const markSeen = (pattern: Hours) => remember(pattern);
-
-const onSeen = (told: () => void) => {
-  window.addEventListener(SEEN_EVENT, told);
-  return () => window.removeEventListener(SEEN_EVENT, told);
-};
-
-/** Une suggestion attend et n'a pas encore été montrée : visible depuis tous les écrans. */
-export function useNewSuggestion(): boolean {
-  const { data } = useUnmetered();
-  const found = data?.suggestion ?? null;
-  const seen = useSyncExternalStore(onSeen, seenText);
-  // Traitée ou disparue : une autre aux mêmes heures, plus tard, sera nouvelle.
-  const settled = data !== undefined && found === null;
-  useEffect(() => {
-    if (settled) remember(null);
-  }, [settled]);
-  return found !== null && !same(seenHours(seen), found);
-}
+/** Une suggestion attend une réponse : signalée depuis tous les écrans tant qu'elle n'est ni
+ * identifiée, ni rattachée, ni ignorée. L'avoir vue ne suffit pas. */
+export const useSuggested = () => Boolean(useUnmetered().data?.suggestion);
 
 /** Après un changement : bilans, listes et suggestion se relisent. */
 export const changed = () => reread();

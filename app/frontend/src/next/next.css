@@ -8442,8 +8442,23 @@ html:has(.nx-ask[data-large]) {
 }
 
 .nx-unmetered-link > button,
-.nx-dismissed li > button {
+.nx-dismissed li > button,
+.nx-ignored > button {
   flex: none;
+}
+
+.nx .nx-suggestion > .nx-ignored {
+  display: flex;
+  flex: 1 1 100%;
+  color: var(--text);
+  font-weight: 400;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.nx-ignored > span {
+  color: var(--text-dim);
 }
 
 .nx-dismissed {

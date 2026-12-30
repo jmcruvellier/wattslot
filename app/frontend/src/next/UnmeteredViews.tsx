@@ -1,7 +1,7 @@
 // Équipements sans capteur : leur liste et leur fiche dans Appareils, et la consommation qui
 // revient proposée dans Bilan. Une énergie estimée est toujours précédée de « ≈ » et hachurée.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
@@ -14,7 +14,7 @@ import { useShell } from "./shell";
 import { shiftDay } from "./data";
 import { Btn, Facts, Message, Plain } from "./ui";
 import { energyText, shortDay } from "./units";
-import { changed, markSeen, PREFIX, useUnmetered, type DayValue, type Declared, type Habit, type Pattern, type Slot } from "./unmetered";
+import { changed, PREFIX, useUnmetered, type DayValue, type Declared, type Habit, type Pattern, type Slot } from "./unmetered";
 
 export const about = (kwh: number) => `≈\u00a0${energyText(kwh)}`;
 
@@ -86,24 +86,53 @@ export function DayBars({ days, label }: { days: DayValue[]; label: string }) {
   );
 }
 
+const restorePattern = (pattern: Pattern) => postJson("api/unmetered/dismissed/restore", pattern).then(() => changed());
+
 /** Une consommation qui revient, une seule à la fois. Elle dit ce que WattSlot voit, jamais de quel
  * équipement il s'agit. */
-export function Suggestion() {
+export function Suggestion({ listed = false }: { listed?: boolean }) {
   const { t } = useI18n();
   const { open } = usePanel();
   const { hours } = useSlotText();
   const { data } = useUnmetered();
   const [failed, setFailed] = useState(false);
+  const [ignored, setIgnored] = useState<Pattern | null>(null);
   const found = data?.suggestion;
-  if (!data || !found) return null;
+  if (!data) return null;
+  const restore = (pattern: Pattern) => {
+    setFailed(false);
+    return restorePattern(pattern).catch(() => setFailed(true));
+  };
+  const alert = failed && <p role="alert">{t("next.unmetered.error.failed")}</p>;
+  // `listed` : les ignorées sont déjà sous les yeux, dans le même onglet.
+  const told = !listed && ignored && data.dismissed.some((item) => item.start === ignored.start && item.end === ignored.end) && (
+    <p className="nx-ignored" role="status">
+      <span>{t("next.unmetered.ignored", { slot: hours(ignored.start, ignored.end) })}</span>
+      <Btn onClick={() => void restore(ignored)}>{t("next.unmetered.restore")}</Btn>
+    </p>
+  );
+  if (!found) {
+    return told ? (
+      <section className="nx-suggestion">
+        {told}
+        {alert}
+      </section>
+    ) : null;
+  }
   const known = data.devices.filter((item) => !item.linked && !item.habit.parent);
-  const ignore = () =>
-    postJson("api/unmetered/dismissed", found).then(
-      () => changed(),
+  const ignore = () => {
+    setFailed(false);
+    return postJson("api/unmetered/dismissed", found).then(
+      () => {
+        setIgnored(found);
+        return changed();
+      },
       () => setFailed(true),
     );
+  };
   return (
     <section className="nx-suggestion" aria-label={t("next.unmetered.suggestion")}>
+      {told}
       <p>
         <b>{t("next.unmetered.found", { slot: hours(found.start, found.end) })}</b> {t("next.unmetered.found_more", { energy: energyText(found.energy_kwh), days: found.days, total: found.measured_days })}
       </p>
@@ -114,7 +143,7 @@ export function Suggestion() {
           {t(known.length > 0 ? "next.unmetered.new" : "next.unmetered.identify")}
         </Btn>
       </div>
-      {failed && <p role="alert">{t("next.unmetered.error.failed")}</p>}
+      {alert}
     </section>
   );
 }
@@ -128,17 +157,8 @@ export function UnmeteredList({ chosen, onOpen }: { chosen: string | null; onOpe
   const read = useUnmetered();
   const [failed, setFailed] = useState(false);
   const { data } = read;
-  const waiting = data?.suggestion;
-  useEffect(() => {
-    if (waiting) markSeen(waiting);
-  }, [waiting]);
   if (!data) return <Message title={t(read.loading ? "next.loading" : "next.unavailable")}>{!read.loading && <Btn onClick={read.reload}>{t("next.retry")}</Btn>}</Message>;
   const devices = data.devices.filter((item) => !item.linked);
-  const restore = (pattern: Pattern) =>
-    postJson("api/unmetered/dismissed/restore", pattern).then(
-      () => changed(),
-      () => setFailed(true),
-    );
   return (
     <div className="nx-unmetered">
       <div className="nx-devices-bar">
@@ -146,7 +166,7 @@ export function UnmeteredList({ chosen, onOpen }: { chosen: string | null; onOpe
           <Glyph name="plus" size={16} /> {t("next.unmetered.add")}
         </Btn>
       </div>
-      <Suggestion />
+      <Suggestion listed />
       {devices.length === 0 && <Message title={t("next.unmetered.none")}>{t("next.unmetered.none_help")}</Message>}
       {devices.length > 0 && (
         <div className="nx-cards" data-many={devices.length > 6}>
@@ -169,15 +189,19 @@ export function UnmeteredList({ chosen, onOpen }: { chosen: string | null; onOpe
         <section className="nx-dismissed">
           <h3>{t("next.unmetered.dismissed")}</h3>
           <ul className="nx-list">
-            {data.dismissed.map((item) => (
-              <li key={`${item.start}-${item.end}`}>
-                <span>
-                  {text.hours(item.start, item.end)}
-                  <small>{t("next.unmetered.dismissed_help", { energy: energyText(item.energy_kwh), days: item.days, total: item.measured_days })}</small>
-                </span>
-                <Btn onClick={() => void restore(item)}>{t("next.unmetered.restore")}</Btn>
-              </li>
-            ))}
+            {data.dismissed.map((item) => {
+              const faded = data.faded?.some((one) => one.start === item.start && one.end === item.end && one.energy_kwh === item.energy_kwh);
+              return (
+                <li key={`${item.start}-${item.end}-${item.energy_kwh}`}>
+                  <span>
+                    {text.hours(item.start, item.end)}
+                    <small>{t("next.unmetered.dismissed_help", { energy: energyText(item.energy_kwh), days: item.days, total: item.measured_days })}</small>
+                    {faded && <small>{t("next.unmetered.faded")}</small>}
+                  </span>
+                  <Btn onClick={() => void restorePattern(item).catch(() => setFailed(true))}>{t(faded ? "next.unmetered.unignore" : "next.unmetered.restore")}</Btn>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

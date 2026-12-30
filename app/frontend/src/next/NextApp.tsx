@@ -33,7 +33,7 @@ import { SettingsScreenNext } from "./Settings";
 import { ShellContext, type Shell } from "./shell";
 import Sync from "./Sync";
 import { Plain } from "./ui";
-import { useNewSuggestion } from "./unmetered";
+import { useSuggested } from "./unmetered";
 
 const AssistantPanel = lazy(() => import("./assistant/AssistantPanel"));
 
@@ -160,7 +160,7 @@ export default function NextApp() {
 
   const problems = toLookAt(status);
   const unusual = devices.data?.filter((device) => device.alert).length ?? 0;
-  const suggested = useNewSuggestion();
+  const suggested = useSuggested();
   const links: { section: Section; icon: GlyphName; route: NextRoute }[] = [
     { section: "planning", icon: "calendar", route: { view: "now" } },
     { section: "report", icon: "report", route: { view: "report", period: "day", start: null } },

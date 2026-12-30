@@ -385,7 +385,25 @@ def freeze(
             )
 
 
+RESTORED_KEY = "unmetered.restored"
 DISMISSED_KEY = "unmetered.dismissed"
+
+
+def restored(database: sqlite3.Connection) -> Pattern | None:
+    """Dernière suggestion rétablie : posée avant les autres, même plus grosses."""
+    row = database.execute(
+        "SELECT value FROM app_settings WHERE key = ?", (RESTORED_KEY,)
+    ).fetchone()
+    return Pattern.model_validate_json(row[0]) if row else None
+
+
+def save_restored(database: sqlite3.Connection, pattern: Pattern) -> None:
+    with database:
+        database.execute(
+            "INSERT INTO app_settings VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (RESTORED_KEY, pattern.model_dump_json()),
+        )
 
 
 def dismissed(database: sqlite3.Connection) -> list[Pattern]:

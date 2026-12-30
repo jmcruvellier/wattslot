@@ -1,7 +1,7 @@
 // Équipements sans capteur : estimations jamais prises pour des mesures, et rien au passé sans un
 // choix explicite.
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,7 +11,7 @@ import { EnergyList } from "./EnergyList";
 import { EMPTY_HOUSE, HouseContext, type House } from "./home";
 import { PanelContext, type Panel } from "./panel";
 import { ShellContext, type Shell } from "./shell";
-import { markSeen, useNewSuggestion, withEstimates, withSlot, type Declared, type Overview } from "./unmetered";
+import { useSuggested, withEstimates, withSlot, type Declared, type Overview } from "./unmetered";
 import UnmeteredPanel from "./UnmeteredForms";
 import { DayBars, Suggestion, UnmeteredFile, UnmeteredList } from "./UnmeteredViews";
 
@@ -65,7 +65,7 @@ function show(content: React.ReactNode, answers: Record<string, unknown> = {}) {
       const url = String(input);
       const method = init?.method ?? "GET";
       if (method !== "GET") sent.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null });
-      if (method === "DELETE" || url.includes("dismissed")) return new Response(null, { status: 200 });
+      if (method === "DELETE" || url.includes("dismissed")) return new Response(null, { status: 204 });
       const key = Object.keys(answers).filter((item) => url.startsWith(item)).sort((a, b) => b.length - a.length)[0];
       return key ? Response.json(answers[key]) : Response.json({});
     }),
@@ -269,40 +269,56 @@ it("la fiche ne dit pas zéro quand l'habitude n'est pas visible", async () => {
 
 describe("une suggestion attend", () => {
   function Mark() {
-    return <output>{useNewSuggestion() ? "nouvelle" : "rien"}</output>;
+    return <output>{useSuggested() ? "attend" : "rien"}</output>;
   }
-  const found = { "api/unmetered": overview({ suggestion: PATTERN }) };
+  const list = (
+    <>
+      <Mark />
+      <UnmeteredList chosen={null} onOpen={() => {}} />
+    </>
+  );
 
-  beforeEach(() => window.localStorage.removeItem("wattslot.suggestions"));
-
-  it("signalée partout tant que son onglet n'a pas été ouvert", async () => {
-    show(<Mark />, found);
-    expect(await screen.findByText("nouvelle")).toBeInTheDocument();
-    act(() => markSeen({ start: 5, end: 7 })); // ses heures ont un peu bougé : c'est la même
-    expect(screen.getByText("rien")).toBeInTheDocument();
+  it("vue sans réponse, elle reste signalée ; ignorée, elle ne l'est plus", async () => {
+    const answers = { "api/unmetered": overview({ suggestion: PATTERN }) };
+    show(list, answers);
+    const ignore = await screen.findByRole("button", { name: "Ignorer" });
+    expect(screen.getByText("attend")).toBeInTheDocument();
+    answers["api/unmetered"] = overview({ suggestion: null });
+    await userEvent.click(ignore);
+    expect(await screen.findByText("rien")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ignorer" })).toBeNull();
   });
 
-  it("une autre plage est signalée à son tour", async () => {
-    markSeen({ start: 19, end: 21 });
-    show(<Mark />, found);
-    expect(await screen.findByText("nouvelle")).toBeInTheDocument();
+  it("ignorée puis disparue : le dit, sans promettre de la proposer", async () => {
+    show(<UnmeteredList chosen={null} onOpen={() => {}} />, { "api/unmetered": overview({ dismissed: [PATTERN], faded: [PATTERN] }) });
+    expect(await screen.findByRole("button", { name: "Ne plus ignorer" })).toBeInTheDocument();
+    expect(screen.getByText(/ne revient plus assez souvent/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Proposer à nouveau" })).toBeNull();
   });
 
-  it("une fois traitée, une autre aux mêmes heures sera signalée", async () => {
-    markSeen(PATTERN);
-    show(<Mark />, { "api/unmetered": overview({ suggestion: null }) });
-    await waitFor(() => expect(window.localStorage.getItem("wattslot.suggestions")).toBe(""));
+  it("rétablissement refusé depuis Bilan : l'échec est dit", async () => {
+    const answers = { "api/unmetered": overview({ suggestion: PATTERN }) };
+    show(<Suggestion />, answers);
+    const ignore = await screen.findByRole("button", { name: "Ignorer" });
+    answers["api/unmetered"] = overview({ dismissed: [PATTERN] });
+    await userEvent.click(ignore);
+    const again = await screen.findByRole("button", { name: "Proposer à nouveau" });
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    await userEvent.click(again);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
-  it("l'onglet Sans capteur la montre, et la voir suffit", async () => {
-    show(
-      <>
-        <Mark />
-        <UnmeteredList chosen={null} onOpen={() => {}} />
-      </>,
-      found,
-    );
+  it("ignorée depuis Bilan : dit où la retrouver, et se rétablit sur place", async () => {
+    const answers = { "api/unmetered": overview({ suggestion: PATTERN }) };
+    const sent = show(<Suggestion />, answers);
+    const ignore = await screen.findByRole("button", { name: "Ignorer" });
+    answers["api/unmetered"] = overview({ dismissed: [PATTERN] });
+    await userEvent.click(ignore);
+    expect(await screen.findByText(/Vous la retrouverez dans Appareils/)).toBeInTheDocument();
+    answers["api/unmetered"] = overview({ suggestion: PATTERN });
+    await userEvent.click(screen.getByRole("button", { name: "Proposer à nouveau" }));
+    expect(sent[1]).toEqual({ method: "POST", url: "api/unmetered/dismissed/restore", body: PATTERN });
     expect(await screen.findByRole("button", { name: "Ignorer" })).toBeInTheDocument();
-    expect(screen.getByText("rien")).toBeInTheDocument();
+    expect(screen.queryByText(/Vous la retrouverez/)).toBeNull();
   });
 });

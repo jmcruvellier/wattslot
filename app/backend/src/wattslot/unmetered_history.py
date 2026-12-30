@@ -485,6 +485,7 @@ class Overview(BaseModel):
     suggestion: Pattern | None = None
     similar: str | None = None  # équipement déclaré aux heures voisines de la suggestion
     dismissed: list[Pattern] = []
+    faded: list[Pattern] = []  # ignorées qui ne reviennent plus assez : rien à proposer
 
 
 def _overview(state: Any, house: House, now: datetime) -> Overview:
@@ -496,11 +497,11 @@ def _overview(state: Any, house: House, now: datetime) -> Overview:
     days = [day for day in habits.days if first <= day <= last]
     hours = unmetered.settled(_raw(state, habits, days, today, now), declared, rests)
     ignored = unmetered.dismissed(state.database)
-    found = [
-        one
-        for one in unmetered.patterns(habits, days, unmetered.taken(hours))
-        if not any(one.like(other) for other in ignored)
-    ]
+    seen = unmetered.patterns(habits, days, unmetered.taken(hours))
+    found = [one for one in seen if not any(one.like(other) for other in ignored)]
+    # Celle que l'utilisateur vient de rétablir d'abord : une autre, plus grosse, la cacherait.
+    if (again := unmetered.restored(state.database)) is not None:
+        found.sort(key=lambda one: not one.like(again))
     names = {device.key for device in house.home.devices}
     start, end = house_history.day_bounds(first, last, house.zone)
     shares = house_history.shares_of(house.flows(start, end), house) if declared else {}
@@ -547,6 +548,7 @@ def _overview(state: Any, house: House, now: datetime) -> Overview:
         suggestion=suggestion,
         similar=_similar(suggestion, shown, today) if suggestion else None,
         dismissed=ignored,
+        faded=[one for one in ignored if not any(other.like(one) for other in seen)],
     )
 
 
@@ -850,3 +852,4 @@ def restore_route(request: Request, pattern: Pattern) -> None:
     database = request.app.state.database
     kept = [one for one in unmetered.dismissed(database) if one != pattern]
     unmetered.save_dismissed(database, kept)
+    unmetered.save_restored(database, pattern)
