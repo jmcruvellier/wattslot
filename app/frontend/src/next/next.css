@@ -7744,6 +7744,12 @@ html:has(.nx-ask[data-large]) {
   color: var(--text-dim);
 }
 
+/* Le repère de la tranche en cours : le gras, qui se voit aussi sans la couleur. */
+.nx-weather > [aria-current="time"] > :is(b, em) {
+  color: var(--text);
+  font-weight: 700;
+}
+
 /* À côté de l'Assistant ancré : le même partage, sans plafond pour les lignes, qui prennent ce que
  * les courbes laissent. */
 @media (min-width: 1430px) {

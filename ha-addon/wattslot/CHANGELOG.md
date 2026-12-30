@@ -63,6 +63,7 @@
   - The comparison with yesterday is the difference between the two amounts you read, or "Same cost as yesterday".
 
 - **Fixed: energy, percentages, times and charts**
+  - Above the curves of the day, the weather of the current part of the day stands out in bold, no longer greyed until its measurement arrives.
   - A tiny amount of energy reads *< 0.01 kWh* everywhere, no longer *0.00 kWh*. A tiny or nearly whole share reads *< 1%* or *> 99%*, so *100%* solar means that nothing was bought.
   - The notifications, the words of the plan and the Assistant write numbers, percentages, times and durations as the screens do.
   - The Assistant gives the same solar production for the day as **Report**.
@@ -138,6 +139,7 @@
   - La comparaison avec hier est la différence entre les deux montants que vous lisez, ou « Même coût qu'hier ».
 
 - **Corrigé : énergies, pourcentages, heures et graphiques**
+  - Au-dessus des courbes du jour, la météo de la tranche horaire en cours ressort en gras, au lieu d'être grisée en attendant son relevé.
   - Une toute petite énergie se lit *< 0,01 kWh* partout, et non plus *0,00 kWh*. Une part infime ou presque entière se lit *< 1 %* ou *> 99 %* : *100 %* de solaire veut donc dire que rien n'a été acheté.
   - Les notifications, les textes du plan et l'Assistant écrivent les nombres, les pourcentages, les heures et les durées comme les écrans.
   - L'Assistant donne pour la journée la même production solaire que **Bilan**.
