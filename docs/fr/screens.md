@@ -95,7 +95,7 @@ Ce qu'ont coûté une **journée**, un **mois** ou une **année**, face à ce qu
 
 ## Appareils
 
-Les appareils que WattSlot sait placer sous **Pilotables**, les autres sous **Suivis uniquement**, puis ce qui produit et stocke. Pour chacun, son énergie aujourd'hui ou sur 30 jours. Un appareil à durée de fonctionnement à placer, comme une filtration de piscine, n'a pas de cycle : sa fiche montre sa puissance au fil de la journée, une couleur par vitesse.
+Les appareils que WattSlot sait placer sous **Pilotables**, les autres sous **Suivis**, ceux que rien ne mesure sous **Sans capteur**, puis ce qui produit et stocke. Pour chacun, son énergie aujourd'hui ou sur 30 jours. Un appareil à durée de fonctionnement à placer, comme une filtration de piscine, n'a pas de cycle : sa fiche montre sa puissance au fil de la journée, une couleur par vitesse.
 
 ![Appareils](../images/fr/devices-desktop-light.png)
 
@@ -118,6 +118,17 @@ Touchez un appareil pour ouvrir sa fiche :
 - **Mois** donne l'énergie, le coût et le nombre de cycles de chaque mois et des derniers jours. `≥` veut dire *au moins* : une partie des mesures manque. Un mois sans cycle connu le dit, au lieu d'afficher zéro.
 - **Carnet** garde ce dont vous voulez vous souvenir : une réparation, un nettoyage, un cycle inhabituel.
 - **Réglages** contient ses règles (voir [Votre maison et ses règles](your-home.md)), ses capteurs, son nom et son type.
+
+**Des équipements sans capteur.** Une climatisation ou un four que rien ne mesure se déclare sous **Sans capteur** : un nom, une icône et ses heures habituelles. WattSlot lui attribue alors une part de la *consommation non attribuée*. Le total de la maison ne change jamais.
+
+- Quand une consommation revient souvent aux mêmes heures, l'onglet **Appareils** de **Bilan** la montre et demande si vous connaissez l'équipement. WattSlot ne devine pas lequel : vous l'identifiez, vous la rattachez à un équipement déjà déclaré, ou vous l'ignorez. Une consommation ignorée peut être proposée à nouveau depuis **Sans capteur**.
+- Une estimation est toujours marquée ≈ et hachurée. Elle porte sur les jours où l'habitude est visible : les autres jours, rien n'est attribué à l'équipement. Quand deux équipements ont les mêmes heures et que rien ne les départage, leur consommation reste sur une ligne commune, *répartition inconnue*.
+- Par défaut, l'estimation commence aujourd'hui. Elle peut aussi porter sur les 28 derniers jours, ou commencer à une date : WattSlot montre d'abord ce qui changerait. Un équipement qui ne sert qu'une partie de l'année peut avoir ses mois. L'estimation d'un jour peut s'affiner pendant 28 jours, puis elle ne bouge plus.
+- Changer ses heures vaut à partir d'aujourd'hui, sauf si vous choisissez **Aussi au passé**. Supprimer l'équipement garde ses estimations passées, sauf si vous choisissez de les retirer ; aucune mesure n'est jamais supprimée.
+- Si un appareil suivi le mesure déjà, une prise mesurée par exemple, indiquez lequel : il s'affiche dessous, sans énergie à son nom, et rien n'est compté deux fois.
+- Le jour où vous posez un capteur, **Relier un capteur** remplace l'estimation dès sa première mesure. L'équipement passe alors dans **Suivis** et garde son historique. Si le capteur s'interrompt, WattSlot le dit et ne revient pas à l'estimation.
+
+Ces estimations ne servent qu'aux bilans et à l'assistant : le planning ne les utilise pas.
 
 ## Réglages
 

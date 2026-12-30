@@ -95,7 +95,7 @@ What a **day**, a **month** or a **year** cost, against what it would have cost 
 
 ## Devices
 
-Appliances WattSlot can schedule under **Controllable**, the others under **Monitored only**, then what produces and stores. For each one, its energy today or over 30 days. An appliance with a running time to schedule, such as a pool pump, has no cycles: its sheet shows its power through the day, one colour per speed.
+Appliances WattSlot can schedule under **Controllable**, the others under **Monitored**, those that nothing measures under **No sensor**, then what produces and stores. For each one, its energy today or over 30 days. An appliance with a running time to schedule, such as a pool pump, has no cycles: its sheet shows its power through the day, one colour per speed.
 
 ![Devices](images/en/devices-desktop-light.png)
 
@@ -118,6 +118,17 @@ Tap an appliance to open its page:
 - **Month** gives the energy, the cost and the number of cycles of each month and of the last days. `≥` means *at least*: part of the measurements is missing. A month with no known cycle says so, instead of showing zero.
 - **Log** keeps what you want to remember: a repair, a cleaning, an unusual cycle.
 - **Settings** holds its rules (see [Your home and its rules](your-home.md)), its sensors, its name and its type.
+
+**Devices without a sensor.** An air conditioner or an oven that nothing measures can be declared under **No sensor**: give it a name, an icon and its usual hours. WattSlot then gives it a share of the *unattributed consumption*. The total of the home never changes.
+
+- When a consumption often comes back at the same hours, **Report**, **Devices** tab, shows it and asks whether you know the device. WattSlot does not guess which one: you identify it, add it to a device already declared, or ignore it. Ignored ones can be suggested again from **No sensor**.
+- An estimate is always marked with ≈ and hatched. It is based on the days when the habit is visible: on the other days, nothing is given to the device. When two devices share the same hours and nothing tells them apart, their consumption stays on a common line, *split unknown*.
+- By default the estimate starts today. It can also cover the last 28 days, or start from a date: WattSlot shows what would change first. A device used only part of the year can have its months. The estimate of a day may be refined for 28 days, then it no longer moves.
+- Changing the hours applies from today, unless you choose **Also in the past**. Deleting the device keeps its past estimates, unless you choose to remove them; no measurement is ever deleted.
+- If a tracked device already measures it, a metered plug for example, choose that device: it is shown under it, with no energy of its own, so nothing is counted twice.
+- Once you install a sensor, **Link a sensor** replaces the estimate from its first reading. The device then moves to **Monitored** and keeps its history. If the sensor stops, WattSlot says so and does not go back to the estimate.
+
+These estimates are for the reports and the assistant only: the planning does not use them.
 
 ## Settings
 

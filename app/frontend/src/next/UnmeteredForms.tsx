@@ -17,7 +17,7 @@ import { usePanel, type Panel } from "./panel";
 import { useShell } from "./shell";
 import { Btn, Facts, Message, Plain } from "./ui";
 import { about, DayBars, useSlotText } from "./UnmeteredViews";
-import { energyText } from "./units";
+import { energyText, shownGap } from "./units";
 import { changed, ICONS, useUnmetered, withSlot, type DayValue, type Declared, type Habit, type Slot } from "./unmetered";
 
 const KNOWN = ["name_missing", "name_used", "slot_missing", "slot_empty", "season_incomplete", "parent_unknown", "since_future", "sensor_used"];
@@ -272,28 +272,7 @@ function Editor({ device, pattern }: { device?: Declared; pattern?: { start: num
           ))}
         </div>
       </Field>
-      <Field label={t("next.unmetered.form.measured")} help={measured ? undefined : t("next.unmetered.form.measured_help")}>
-        <Choice
-          value={measured ? "yes" : "no"}
-          options={[
-            { key: "no", label: t("next.unmetered.form.no") },
-            { key: "yes", label: t("next.unmetered.form.yes") },
-          ]}
-          onChange={(value) => touch(setMeasured)(value === "yes")}
-        />
-      </Field>
-      {measured ? (
-        <Field label={t("next.unmetered.form.which")}>
-          <Select value={parent} aria-label={t("next.unmetered.form.which")} onChange={(event) => touch(setParent)(event.target.value)}>
-            <option value="">{t("next.unmetered.form.choose")}</option>
-            {parents.map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      ) : (
+      {!measured && (
         <>
           <Field label={t("next.unmetered.form.hours")} help={device ? t("next.unmetered.form.so_far", { hours: text.habit(device.habit) || "—" }) : undefined}>
             {slots.map((slot, index) => (
@@ -308,13 +287,35 @@ function Editor({ device, pattern }: { device?: Declared; pattern?: { start: num
           <Field
             label={t("next.unmetered.form.power")}
             optional
-            help={[preview.data?.mean_w ? t("next.unmetered.form.observed", { power: power(preview.data.mean_w) }) : null, t("next.unmetered.form.power_help")].filter(Boolean).join(" ")}
+            help={[preview.data?.mean_w ? t("next.unmetered.form.observed", { power: power(Math.round(preview.data.mean_w / 10) * 10 || preview.data.mean_w) }) : null, t("next.unmetered.form.power_help")].filter(Boolean).join(" ")}
           >
             <span className="nx-watts">
               <input inputMode="numeric" aria-label={t("next.unmetered.form.power")} aria-invalid={wrong} value={watts} onChange={(event) => touch(setWatts)(event.target.value)} /> W
             </span>
           </Field>
         </>
+      )}
+      <Field label={t("next.unmetered.form.measured")} help={measured ? undefined : t("next.unmetered.form.measured_help")}>
+        <Choice
+          value={measured ? "yes" : "no"}
+          options={[
+            { key: "no", label: t("next.unmetered.form.no") },
+            { key: "yes", label: t("next.unmetered.form.yes") },
+          ]}
+          onChange={(value) => touch(setMeasured)(value === "yes")}
+        />
+      </Field>
+      {measured && (
+        <Field label={t("next.unmetered.form.which")}>
+          <Select value={parent} aria-label={t("next.unmetered.form.which")} onChange={(event) => touch(setParent)(event.target.value)}>
+            <option value="">{t("next.unmetered.form.choose")}</option>
+            {parents.map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
       )}
       <Field label={t(device ? "next.unmetered.form.apply" : "next.unmetered.form.start")} help={start === "today" ? t(device ? "next.unmetered.form.today_edit" : "next.unmetered.form.today_new") : t("next.unmetered.form.past_help")}>
         <Choice
@@ -411,7 +412,9 @@ function ChangeTable({ change, name }: { change: Change; name: string }) {
   const rows: [string, string, string][] = [[name, estimated(change.before_kwh), estimated(change.after_kwh)]];
   if (change.shared_before_kwh > 0 || change.shared_after_kwh > 0) rows.push([t("next.unmetered.shared_with"), estimated(change.shared_before_kwh), estimated(change.shared_after_kwh)]);
   if (Math.abs(change.others_before_kwh - change.others_after_kwh) >= 0.05) rows.push([t("next.unmetered.others"), estimated(change.others_before_kwh), estimated(change.others_after_kwh)]);
-  rows.push([t("next.unattributed.name"), energyText(change.unattributed_before_kwh), energyText(change.unattributed_after_kwh)]);
+  // Les énergies écrites s'additionnent au même total avant et après : l'arrondi ne le change pas.
+  const gained = shownGap(change.before_kwh, change.after_kwh) + shownGap(change.shared_before_kwh, change.shared_after_kwh) + shownGap(change.others_before_kwh, change.others_after_kwh);
+  rows.push([t("next.unattributed.name"), energyText(change.unattributed_before_kwh), energyText(Math.max(0, shownGap(change.unattributed_before_kwh, -gained)))]);
   return (
     <>
       <h3>{t("next.unmetered.form.change", { date: new Date(`${change.since}T12:00:00`).toLocaleDateString(language, { day: "numeric", month: "long", year: "numeric" }) })}</h3>
