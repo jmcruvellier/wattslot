@@ -427,29 +427,53 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
   return { ...row, state, when, start, end: chosen.end };
 }
 
+const STEADY_POINTS = 2; // une batterie au repos perd un ou deux points dans la journée
+
+/** Niveau d'une batterie qui n'a presque pas bougé du jour ; ``null`` sinon, ou s'il en manque une
+ * heure. Son maximum n'a alors pas d'heure : restée entre 11 et 13 %, elle était dite « au plus haut
+ * 13 % à 11h15 » (17/11/2026). */
+function steadyLevel(hours: (number | null)[], others: (number | null | undefined)[]): number | null {
+  if (hours.length === 0 || hours.includes(null)) return null;
+  const known = [...hours, ...others].filter((level) => level != null);
+  const [low, high] = [Math.min(...known), Math.max(...known)];
+  return high - low <= STEADY_POINTS ? (low + high) / 2 : null;
+}
+
+/** Le même, pour toute la maison : départ et maximum relevé compris. */
+export const steadyDay = (report: DayReport | undefined): number | null =>
+  report ? steadyLevel(report.hours.map((item) => item.soc_percent), [report.soc_start_percent, report.soc_max_percent]) : null;
+
+const steadyText = (level: number, t: T) => t("next.steady_at", { percent: percent(level) });
+
 /** Quand la batterie est pleine, ou son niveau le plus haut du jour. */
-export function batteryText(levels: (number | null)[], language: Language, t: T): string {
+export function batteryText(levels: (number | null)[], language: Language, t: T, midnight: number | null = null): string {
+  const steady = steadyLevel(levels, [midnight]);
+  if (steady !== null) return steadyText(steady, t);
+  // Niveaux aux heures rondes, minuit d'abord : à égalité, le plus haut est celui du départ.
+  const all = [midnight, ...levels];
   let top = -1;
-  levels.forEach((level, hour) => {
-    if (level !== null && level > (levels[top] ?? -1)) top = hour;
+  all.forEach((level, hour) => {
+    if (level !== null && level > (all[top] ?? -1)) top = hour;
   });
   if (top < 0) return "";
-  const time = endClock((top + 1) * 60, language); // niveau à la fin de l'heure
-  const level = levels[top] ?? 0;
+  const time = endClock(top * 60, language);
+  const level = all[top] ?? 0;
   return level >= 99.5 ? t("next.full_at", { time }) : t("next.highest_at", { percent: percent(level), time });
 }
 
 /** Niveau le plus haut de la maison ce jour-là : le maximum relevé, pas celui d'une fin d'heure. */
 export function peakText(report: DayReport | undefined, language: Language, t: T): string {
-  if (report?.soc_max_percent == null) return batteryText(report?.hours.map((item) => item.soc_percent) ?? [], language, t);
+  if (report?.soc_max_percent == null) return batteryText(report?.hours.map((item) => item.soc_percent) ?? [], language, t, report?.soc_start_percent);
+  const steady = steadyDay(report);
+  if (steady !== null) return steadyText(steady, t);
   const time = endClock((report.soc_max_hour ?? 0) * 60, language);
   return report.soc_max_percent >= 99.5 ? t("next.full_at", { time }) : t("next.highest_at", { percent: percent(report.soc_max_percent), time });
 }
 
-/** Niveaux d'un groupe de batteries (une phase) ou d'une seule : mesurés, puis prévus. */
-function curveLevels(view: DayView, match: (curve: BatteryCurve) => boolean): (number | null)[] {
+/** Le même texte pour un groupe de batteries (une phase) ou une seule : niveaux mesurés, puis prévus. */
+function curveText(view: DayView, match: (curve: BatteryCurve) => boolean, language: Language, t: T): string {
   const found = (view.battery_curves ?? []).find(match);
-  return found ? found.actual.map((level, hour) => level ?? found.planned?.[hour] ?? null) : [];
+  return found ? batteryText(found.actual.map((level, hour) => level ?? found.planned?.[hour] ?? null), language, t, found.midnight_percent) : "";
 }
 
 export function dayRows(
@@ -513,7 +537,7 @@ export function dayRows(
     const next = { ...describe({ ...found, segs }, language, t, past ? null : now, starts, statuses, past), follows: row.follows ?? null };
     if (!battery) return [next];
     next.when =
-      row.phase == null ? peakText(report, language, t) : batteryText(curveLevels(view, (curve) => curve.phase === row.phase && curve.key === null), language, t);
+      row.phase == null ? peakText(report, language, t) : curveText(view, (curve) => curve.phase === row.phase && curve.key === null, language, t);
     const group = row.phase == null ? undefined : view.battery_curves?.find((curve) => curve.phase === row.phase && curve.key === null);
     next.known = row.phase != null && !group ? [] : knownHours(report, past ? null : now, group);
     const own = (key: string) => view.battery_curves?.find((curve) => curve.key === key);
@@ -529,7 +553,7 @@ export function dayRows(
       ),
       sub: true,
       known: own(track.key) ? knownHours(report, past ? null : now, own(track.key)) : [],
-      when: batteryText(curveLevels(view, (curve) => curve.key === track.key), language, t),
+      when: curveText(view, (curve) => curve.key === track.key, language, t),
     }));
     return tracks.length > 1 ? [next, ...tracks] : [next];
   });

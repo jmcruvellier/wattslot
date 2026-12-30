@@ -2335,6 +2335,7 @@
     "full_at": "carica alle {time}",
     "before_midnight": "{cost} prima di mezzanotte",
     "highest_at": "massimo {percent}% alle {time}",
+    "steady_at": "stabile, circa {percent}%",
     "solar_line": {
       "total": "Produzione solare: {total}",
       "of_which": ", di cui {parts}",

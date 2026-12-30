@@ -2335,6 +2335,7 @@
     "full_at": "vol om {time}",
     "before_midnight": "{cost} vóór middernacht",
     "highest_at": "hoogstens {percent}% om {time}",
+    "steady_at": "stabiel rond {percent}%",
     "solar_line": {
       "total": "Zonneproductie: {total}",
       "of_which": ", waarvan {parts}",

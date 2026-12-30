@@ -70,6 +70,7 @@
   - The curve of a running cycle no longer drops at each quarter of an hour, and ends on the power of the moment. The page of a pool filtration shows its power through the day, one colour for each speed; the few negative watts of a sensor at rest count as zero.
   - The house no longer falls to 0 W between two readings of a meter. The measured curve of the day no longer ends at 0 either, when a meter counts in large steps or starts again at off-peak time.
   - The direction of the battery is checked before it is shown. After the update, **≈** or a dash can appear for a few minutes at its next charge or discharge.
+  - A battery whose level barely moves all day is said to be *steady around 11%*, no longer at its peak at a time that means nothing.
 
 - **Fixed: costs**
   - Every amount follows one rule, on the screens, in the Assistant and in the notifications: *€0.00* only when nothing was paid, *< €0.01* under one cent, and a cost that is not known is never shown as zero.
@@ -163,6 +164,7 @@
   - La courbe d'un cycle en marche ne tombe plus à chaque quart d'heure, et finit sur la puissance du moment. La fiche d'une filtration de piscine montre sa puissance au fil de la journée, une couleur par vitesse ; les quelques watts négatifs d'un capteur au repos comptent pour zéro.
   - La maison ne descend plus à 0 W entre deux relevés d'un compteur. La courbe mesurée de la journée ne finit plus à 0 non plus, quand un compteur avance par gros paquets ou reprend aux heures creuses.
   - Le sens de la batterie est vérifié avant d'être montré. Après la mise à jour, **≈** ou un tiret peut s'afficher quelques minutes, à sa prochaine charge ou décharge.
+  - Une batterie dont le niveau ne bouge presque pas de la journée est dite *stable autour de 11 %*, et non plus au plus haut à une heure qui ne veut rien dire.
 
 - **Corrigé : coûts**
   - Tous les montants suivent une seule règle, sur les écrans, dans l'Assistant et dans les notifications : *0,00 €* seulement quand rien n'a été payé, *< 0,01 €* sous un centime, et un coût inconnu n'est jamais montré comme nul.
