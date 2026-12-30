@@ -816,9 +816,27 @@ def measured_values(span: "SpanReport") -> dict[str, Any]:
     return found
 
 
-def device_notes(span: "SpanReport", energy: "DeviceEnergy", lang: str) -> list[str]:
+def together(span: "SpanReport", energy: "DeviceEnergy", lang: str) -> str | None:
+    """Ce qu'un équipement et celui d'en amont ont consommé ensemble, tout fait : même averti,
+    qwen3 additionnait les deux (5 fois sur 5 au banc du 30/12/2026)."""
+    above = next((d for d in span.devices if d.key == energy.parent), None)
+    if above is None or above.energy_kwh is None or above.exceeded:
+        return None
+    apart = energy.outside.energy_kwh if energy.outside is not None else None
+    return str(
+        catalog(lang)["assistant.facts.together"].format(
+            first=above.name,
+            second=energy.name,
+            value=energy_text(above.energy_kwh + (apart or 0.0), lang),
+        )
+    )
+
+
+def device_notes(
+    span: "SpanReport", energy: "DeviceEnergy", lang: str, undetailed: bool = True
+) -> list[str]:
     """Ce que l'énergie d'un équipement ne dit pas seule : déjà comptée dans celle d'un autre,
-    en partie non détaillée, partielle ou douteuse."""
+    en partie non détaillée (``undetailed``), partielle ou douteuse."""
     texts = catalog(lang)
     if energy.key in span.unchanged:
         day = long_date(span.unchanged[energy.key], lang)
@@ -834,8 +852,8 @@ def device_notes(span: "SpanReport", energy: "DeviceEnergy", lang: str) -> list[
         found.append(texts["assistant.facts.partial"].format(value=known))
     if energy.exceeded:
         found.append(texts["assistant.facts.exceeded"])
-    if energy.undetailed_kwh is not None and energy.undetailed_kwh >= PARTIAL_KWH:
-        value = energy_text(energy.undetailed_kwh, lang)
+    if undetailed and (energy.undetailed_kwh or 0.0) >= PARTIAL_KWH:
+        value = energy_text(energy.undetailed_kwh or 0.0, lang)
         found.append(texts["assistant.facts.undetailed"].format(value=value))
     return found
 
@@ -845,23 +863,34 @@ def add_device_notes(result: dict[str, Any], span: "SpanReport", lang: str) -> N
     qu'il faut savoir de chacun, et les totaux tout faits. Rien dans les autres maisons.
 
     Dans la valeur même de l'équipement : rangées à part, qwen3 ne les lisait pas. Il additionnait
-    « 2,56 kWh » et « 0,47 kWh » déjà compris dedans, et donnait la part non mesurée de la maison
-    pour la part non détaillée d'un équipement (banc du 30/12/2026)."""
-    notes = {d.key: device_notes(span, d, lang) for d in span.devices}
-    if not any(notes.values()) or not isinstance(result.get("measured"), dict):
-        return
+    « 2,56 kWh » et « 0,47 kWh » déjà compris dedans. La part non détaillée a son propre champ, à
+    côté de la part non mesurée de la maison, donnée sinon à sa place (banc du 30/12/2026)."""
     texts = catalog(lang)
+    notes = {d.key: device_notes(span, d, lang, undetailed=False) for d in span.devices}
+    apart = {
+        d.name: texts["assistant.facts.undetailed_of"].format(
+            value=energy_text(d.undetailed_kwh, lang), device=d.name
+        )
+        for d in span.devices
+        if d.undetailed_kwh is not None and d.undetailed_kwh >= PARTIAL_KWH
+    }
+    if not (apart or any(notes.values())) or not isinstance(result.get("measured"), dict):
+        return
     devices: dict[str, Any] = result["measured"].setdefault("devices", {})
     for energy in span.devices:
         behind = [
             d.name for d in span.devices if d.parent == energy.key and (d.energy_kwh or 0.0) > 0
         ]
         said = notes[energy.key]
+        if (energy.energy_kwh or 0.0) > 0 and (both := together(span, energy, lang)):
+            said = [*said, both]
         if behind:
             said = [texts["assistant.facts.includes"].format(devices=", ".join(behind)), *said]
         if said:
             value = devices.get(energy.name) or texts["assistant.facts.energy_unknown"]
             devices[energy.name] = f"{value} ; {' ; '.join(said)}"
+    if apart:
+        result["not_detailed_by_its_devices"] = apart
     if span.tracked_kwh is not None:
         result["all_tracked_devices"] = energy_text(span.tracked_kwh, lang)
     if span.unmeasured is not None:

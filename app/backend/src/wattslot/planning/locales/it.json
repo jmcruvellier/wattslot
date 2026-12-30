@@ -326,6 +326,8 @@
   "assistant.facts.mean_rebuilt": "durata media sconosciuta: i cicli di questo periodo sono ricostruiti dalle ore, la loro durata non è stata misurata",
   "assistant.facts.energy": "energia misurata {value}",
   "assistant.facts.included": "già contata nell'energia di {device}",
+  "assistant.facts.together": "{first} e {second} insieme: {value}",
+  "assistant.facts.undetailed_of": "{value} del consumo di {device}, non dettagliati dai suoi apparecchi",
   "assistant.facts.includes": "comprende già {devices}",
   "assistant.facts.whole_home": "{value} per tutta la casa, non misurati da nessun apparecchio seguito",
   "assistant.facts.unchanged": "contatore invariato dal {date}, sensore da verificare: non significa consumo zero",

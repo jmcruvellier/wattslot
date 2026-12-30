@@ -32,6 +32,7 @@
 - **New: devices behind another one**
   - A device plugged in behind another one, as set in the Energy dashboard of Home Assistant (*upstream device*), counts once: it was counted twice in the total of the tracked devices, and what is not measured was too low by as much. Past days, months and years are recomputed with the current links, so these figures can change.
   - **Devices** and **Report** show it under its upstream device, whose page gives the consumption not broken down. The Assistant knows the link too.
+  - The advised prompt of the Assistant has one more line, so that a question about what a device used on a day is always looked up. Copy it again into your conversation agent (**Settings › Assistant**).
   - A meter that has stopped moving for 14 days after counting almost every day is said to be *unchanged since* that day, with an invitation to check its sensor. Its consumption is then unknown, on its page and for the Assistant, instead of zero.
 
 - **Clearer words**
@@ -106,6 +107,7 @@
 - **Nouveau : des appareils derrière un autre**
   - Un appareil branché derrière un autre, comme réglé dans le tableau Énergie de Home Assistant (*appareil en amont*), compte une seule fois : il l'était deux fois dans le total des appareils suivis, et ce qui est non mesuré était trop faible d'autant. Les jours, mois et années passés sont recalculés avec les liens actuels : ces chiffres peuvent donc changer.
   - **Appareils** et **Bilan** le montrent sous son appareil en amont, dont la fiche donne la consommation non détaillée. L'Assistant connaît aussi ce lien.
+  - Le prompt conseillé de l'Assistant compte une ligne de plus, pour qu'une question sur ce qu'un appareil a consommé un jour soit toujours cherchée. Recopiez-le dans votre agent de conversation (**Réglages › Assistant**).
   - Un compteur qui n'avance plus depuis 14 jours, après avoir compté presque chaque jour, est dit *inchangé depuis* ce jour-là, avec une invitation à vérifier son capteur. Sa consommation est alors dite inconnue, sur sa fiche et par l'Assistant, au lieu de zéro.
 
 - **Des mots plus justes**

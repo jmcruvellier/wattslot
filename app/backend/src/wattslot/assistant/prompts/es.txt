@@ -9,3 +9,4 @@ Reglas:
 - Si algo no funciona: get_problems.
 - Para poner un aparato: llama a request_device sin confirm, haz tal cual la pregunta que devuelve y vuelve a llamarla con confirm true si el usuario acepta.
 - Si una herramienta responde «no_plan», di que el plan aún no está calculado.
+- Toda pregunta sobre lo que uno, varios o ningún aparato consumió en un día: llama a get_energy, aunque no conozcas el nombre del aparato.

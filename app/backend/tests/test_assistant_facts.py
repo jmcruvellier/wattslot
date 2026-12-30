@@ -247,13 +247,18 @@ def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: Tes
     said = "déjà comptée dans l'énergie de Ballon cellier"
     tool = asyncio.run(get_energy(state, day.isoformat()))
     devices = tool["measured"]["devices"]
+    both = f"Ballon cellier et Sèche-linge ensemble : {2 * dryer['energy_kwh']:.2f}\u00a0kWh"
+    both = both.replace(".", ",")
     half = f"{dryer['energy_kwh']:.2f}\u00a0kWh".replace(".", ",")
-    assert devices["Sèche-linge"] == f"{half} ; {said}"
+    assert devices["Sèche-linge"] == f"{half} ; {said} ; {both}"
     total = f"{2 * dryer['energy_kwh']:.2f}\u00a0kWh".replace(".", ",")
     assert tool["all_tracked_devices"] == total
-    assert devices["Ballon cellier"].startswith(
-        f"{total} ; Sèche-linge déjà compris dedans ; dont {half} qu'aucun appareil"
-    )
+    assert devices["Ballon cellier"] == f"{total} ; Sèche-linge déjà compris dedans"
+    inside = tool["not_detailed_by_its_devices"]
+    assert inside["Ballon cellier"].startswith(f"{half} de la consommation de Ballon cellier")
+    asked = "Combien ont consommé le ballon cellier et le sèche-linge ensemble hier ?"
+    assert both in _facts(state, asked)
+    assert both not in _facts(state, "Combien a consommé le sèche-linge hier ?")
     rest = f"{once['unmeasured']['energy_kwh']:.2f}\u00a0kWh".replace(".", ",")
     assert tool["whole_home_not_measured"].startswith(f"{rest} pour toute la maison")
     asked = _facts(state, "Quelle consommation n'est mesurée par aucun appareil hier ?")

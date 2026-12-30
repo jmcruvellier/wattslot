@@ -48,6 +48,7 @@ from wattslot.assistant.tools import (
     device_notes,
     period_of,
     tariff_of_day,
+    together,
 )
 from wattslot.assistant.words import WORDS, Words
 from wattslot.detection import DeviceKind
@@ -494,7 +495,10 @@ async def facts(
         for key in wanted.devices:
             if key in known:
                 energy = known[key]
-                parts.append((energy.name, _device(span, energy, wanted.topics, lang, view)))
+                values = _device(span, energy, wanted.topics, lang, view)
+                if "energy" in wanted.topics and energy.parent in wanted.devices:
+                    values += [both] if (both := together(span, energy, lang)) else []
+                parts.append((energy.name, values))
             else:  # aucune mesure sur la période : le dire, plutôt que laisser deviner
                 name = next(d.name for d in house.home.devices if d.key == key)
                 parts.append((name, _unknown(wanted.topics, lang)))

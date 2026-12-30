@@ -9,3 +9,4 @@ Regole:
 - Se qualcosa non funziona: get_problems.
 - Per far funzionare un apparecchio: chiama request_device senza confirm, poni così com'è la domanda restituita e richiamalo con confirm true se l'utente accetta.
 - Se uno strumento risponde «no_plan», di' che il piano non è ancora calcolato.
+- Ogni domanda su quanto uno, più o nessun apparecchio ha consumato in un giorno: chiama get_energy, anche se non conosci il nome dell'apparecchio.

@@ -326,6 +326,8 @@
   "assistant.facts.mean_rebuilt": "average duration unknown: the cycles of this period are reconstructed from hours, their duration was not measured",
   "assistant.facts.energy": "measured energy {value}",
   "assistant.facts.included": "already counted in the energy of {device}",
+  "assistant.facts.together": "{first} and {second} together: {value}",
+  "assistant.facts.undetailed_of": "{value} of the consumption of {device}, not broken down by its devices",
   "assistant.facts.includes": "already includes {devices}",
   "assistant.facts.whole_home": "{value} for the whole home, not measured by any tracked device",
   "assistant.facts.unchanged": "meter unchanged since {date}, sensor to be checked: this is not zero consumption",

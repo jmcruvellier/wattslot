@@ -326,6 +326,8 @@
   "assistant.facts.mean_rebuilt": "gemiddelde duur onbekend: de cycli van deze periode zijn uit uurwaarden gereconstrueerd, hun duur is niet gemeten",
   "assistant.facts.energy": "gemeten energie {value}",
   "assistant.facts.included": "al meegeteld in de energie van {device}",
+  "assistant.facts.together": "{first} en {second} samen: {value}",
+  "assistant.facts.undetailed_of": "{value} van het verbruik van {device}, niet uitgesplitst door zijn apparaten",
   "assistant.facts.includes": "{devices} al inbegrepen",
   "assistant.facts.whole_home": "{value} voor het hele huis, door geen enkel gevolgd apparaat gemeten",
   "assistant.facts.unchanged": "meter ongewijzigd sinds {date}, sensor te controleren: dit is geen nulverbruik",

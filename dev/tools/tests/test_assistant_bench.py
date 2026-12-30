@@ -578,9 +578,9 @@ def test_questions_about_devices_behind_another_use_the_names_of_the_house() -> 
     assert ab.behind_questions(HOUSE[:1]) == ()
 
     sources = (
-        '{"measured": {"devices": {"Prise bureau": "7,00 kWh ; Écran déjà compris dedans ; '
-        "dont 4,50 kWh qu'aucun appareil ne détaille\", "
+        '{"measured": {"devices": {"Prise bureau": "7,00 kWh ; Écran déjà compris dedans", '
         '"Écran": "2,50 kWh ; déjà comptée"}}, '
+        '"not_detailed_by_its_devices": {"Prise bureau": "4,50 kWh de la consommation"}, '
         '"whole_home_not_measured": "3,20 kWh pour toute la maison"}'
     )
 

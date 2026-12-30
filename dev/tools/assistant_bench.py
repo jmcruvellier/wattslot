@@ -230,7 +230,7 @@ def _close(value: float, cited: set[float]) -> bool:
 
 def _energy_of(name: str, sources: str) -> float | None:
     """Dernière énergie donnée à ce nom par un outil (``"nom": "2,56 kWh ; …"``)."""
-    found = re.findall(rf'"{re.escape(name)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh', sources)
+    found = re.findall(rf'"{re.escape(name)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh(?! de)', sources)
     return float(found[-1].replace(",", ".")) if found else None
 
 
@@ -631,8 +631,9 @@ def behind_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
         most = max(used, key=lambda d: float(d["energy_kwh"]))
         child, parent = most["name"], names[most["parent"]]
         once = NotAddedTwice(parent, child)
-        own = rf'"{re.escape(parent)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh'
-        rest = rf'"{re.escape(parent)}":\s*"[^"]*?dont (\d+(?:[.,]\d+)?)\s?kWh'
+        own = rf'"{re.escape(parent)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh(?! de)'
+        # Son champ à part : « not_detailed_by_its_devices": {"nom": "1,90 kWh de… ».
+        rest = rf'_its_devices":\s*\{{[^}}]*?"{re.escape(parent)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh'
         apart = Misplaced("part non détaillée", rest, r"détaill")
         included = Want(
             "appareil inclus non dit", r"inclu|compris|déjà compt|derrière|fait partie|\bdont\b"
