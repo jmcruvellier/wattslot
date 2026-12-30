@@ -1,7 +1,8 @@
 """Équipements sans capteur dans les bilans : estimation des jours, déclarations, capteur relié.
 
-Les règles sont dans ``unmetered.py``. Rien d'ici ne sert au calcul du planning : la frise montre
-seulement la part de ces équipements que la consommation prévue contient déjà."""
+Les règles sont dans ``unmetered.py``. Le planning ne place jamais ces équipements : la frise montre
+la part que la consommation prévue contient déjà. Ce que l'utilisateur annonce pour un jour (« ne
+tournera pas », « tournera ») change cette consommation prévue (``planning/announced.py``)."""
 
 import asyncio
 import logging
@@ -9,6 +10,7 @@ import threading
 import uuid
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -28,7 +30,7 @@ from wattslot.aggregation import HOUR
 from wattslot.detection import DeviceKind, EntityChoice, Role, sensor_choices
 from wattslot.home_model import HomeDevice, HomeSensor
 from wattslot.house_history import Flow, House, Share
-from wattslot.planning import past
+from wattslot.planning import announced, past
 from wattslot.unmetered import (
     TOGETHER,
     Estimate,
@@ -70,19 +72,32 @@ def _raw(
     if not declared:
         return {}
     kept = unmetered.frozen(state.database, min(days), max(days))
+    told = _told(state, min(days), max(days))
     fresh: dict[date, Hours] = {}
     found: Hours = {}
     for day in days:
         if day in kept and (since is None or day < since):
             found.update(kept[day])
             continue
-        hours = unmetered.estimate(habits, day, declared)
+        hours = unmetered.estimate(habits, day, declared, told.get(day))
         found.update(hours)
         if _settles(habits, day, today, declared):
             fresh[day] = hours
     if devices is None and fresh:
         unmetered.freeze(state.database, fresh, now)
     return found
+
+
+def _told(state: Any, first: date, last: date) -> dict[date, dict[str, dict[int, float]]]:
+    """Énergie attendue aux heures annoncées de ces jours, par équipement."""
+    return {
+        day: {
+            one.device: {hour: made.hours.get(hour, 0.0) for hour in made.told}
+            for one in those
+            if (made := one.current) is not None and made.runs
+        }
+        for day, those in announced.load(state.database, first, last).items()
+    }
 
 
 def _settles(
@@ -207,22 +222,58 @@ def estimates(
 SHOWN_KWH = 0.05  # une heure plus petite ne se voit pas sur la courbe
 
 
-def planned_hours(
-    state: Any, house: House, day: date, now: datetime
-) -> dict[str, dict[int, float]]:
+@dataclass(frozen=True)
+class UsualDay:
+    """Une journée où l'équipement tourne : son énergie, et combien d'heures il y met."""
+
+    hours: dict[int, float]
+    length: int
+
+    @property
+    def kwh(self) -> float:
+        return sum(self.hours.values())
+
+
+@dataclass(frozen=True)
+class Expected:
+    parts: dict[str, dict[int, float]]  # part de chaque équipement dans la consommation prévue
+    usual: dict[str, UsualDay]
+
+
+def _usual_day(device: Unmetered, day: date, series: past.DaySeries | None) -> UsualDay | None:
+    """D'après les jours où il s'est vu ; sinon sa puissance déclarée, à toutes ses heures."""
+    seen = [hours for hours in (series or {}).values() if sum(hours.values()) > 0]
+    if seen:
+        sums: dict[int, float] = defaultdict(float)
+        for hours in seen:
+            for hour, kwh in hours.items():
+                sums[hour] += kwh
+        count = sum(1 for hours in seen for kwh in hours.values() if kwh > 0)
+        return UsualDay(
+            {hour: kwh / len(seen) for hour, kwh in sorted(sums.items()) if kwh > 0},
+            max(1, round(count / len(seen))),
+        )
+    habit = device.habit(day)
+    if habit is None or habit.power_w is None:
+        return None
+    own = [hour for hour in range(24) if any(slot.covers(day, hour) for slot in habit.slots)]
+    return UsualDay(dict.fromkeys(own, habit.power_w / 1000), len(own))
+
+
+def expected_of(state: Any, house: House, day: date, now: datetime) -> Expected:
     """Part de chaque équipement sans capteur dans la consommation prévue de ``day``, par heure
     d'horloge. La prévision fait la moyenne de jours mesurés (``past.baseline``) : le même calcul,
     sur ce qui lui est attribué ces jours-là, donne exactement ce qu'elle contient de lui."""
     today = _today(house, now)
 
-    def build() -> dict[str, dict[int, float]]:
+    def build() -> Expected:
         declared = [
             found
             for device in unmetered.load(state.database)
             if (found := unmetered.as_usual(device, day)) is not None
         ]
         if not declared:
-            return {}
+            return Expected({}, {})
         weeks = past.SAME_WEEKDAY_OCCURRENCES + past.SAFETY_WEEKS
         first, last = today - timedelta(weeks=weeks), today - timedelta(days=1)
         habits, _ = _habits(state, house, first, last, now)
@@ -237,9 +288,16 @@ def planned_hours(
                 for key, kwh in own.items():
                     series = parts.setdefault(key, {d: dict(hours) for d, hours in known.items()})
                     series[each][moment.astimezone(house.zone).hour] += kwh
-        return {key: past.baseline_part(series, day) for key, series in parts.items()}
+        usual = {
+            device.id: typical
+            for device in declared
+            if (typical := _usual_day(device, day, parts.get(device.id))) is not None
+        }
+        return Expected(
+            {key: past.baseline_part(series, day) for key, series in parts.items()}, usual
+        )
 
-    found: dict[str, dict[int, float]] = house_history._cached(
+    found: Expected = house_history._cached(
         state,
         (
             "unmetered_planned",
@@ -252,6 +310,37 @@ def planned_hours(
         build,
     )
     return found
+
+
+async def change_of(state: Any, day: date) -> Mapping[int, float]:
+    """Ce que les annonces de ``day`` changent à sa consommation prévue (``announced.ChangeOf``)."""
+    if not any(one.current for one in announced.on_day(state.database, day)):
+        return {}
+    house = await house_history.house_of(state)
+    return await anyio.to_thread.run_sync(_change, state, house, day, datetime.now(UTC))
+
+
+def _change(state: Any, house: House, day: date, now: datetime) -> dict[int, float]:
+    parts = expected_of(state, house, day, now).parts
+    known = _countable(state, day)
+    change: dict[int, float] = defaultdict(float)
+    for one in announced.on_day(state.database, day):
+        if one.current is None or one.device not in known:
+            continue
+        for hour, kwh in one.current.hours.items():
+            change[hour] += kwh
+        for hour, kwh in parts.get(one.device, {}).items():
+            change[hour] -= kwh
+    return dict(change)
+
+
+def _countable(state: Any, day: date) -> dict[str, Unmetered]:
+    """Équipements que rien ne mesure ce jour-là, tels que la prévision les compte."""
+    return {
+        device.id: found
+        for device in unmetered.load(state.database)
+        if (found := unmetered.as_usual(device, day)) is not None
+    }
 
 
 def _joined(parts: Mapping[str, Mapping[int, float]]) -> dict[str, dict[int, float]]:
@@ -301,24 +390,45 @@ def timeline_rows(
         if plan and not flow.measured and flow.consumption is not None
     }
     expected: dict[str, dict[int, float]] = {}
+    runs: dict[str, bool] = {}
+    skipped: dict[str, dict[int, float]] = {}
     if open_hours:
-        expected = _joined(
-            {
-                key: {h: min(kwh, open_hours[h]) for h, kwh in hours.items() if h in open_hours}
-                for key, hours in planned_hours(state, house, day, now).items()
-            }
-        )
+        whole = {
+            key: {h: kwh for h, kwh in hours.items() if h in open_hours}
+            for key, hours in expected_of(state, house, day, now).parts.items()
+        }
+        parts = {
+            key: {h: min(kwh, open_hours[h]) for h, kwh in hours.items()}
+            for key, hours in whole.items()
+        }
+        known = _countable(state, day)
+        for one in announced.on_day(state.database, day):
+            if (made := one.current) is None or made.runs is None or one.device not in known:
+                continue
+            # Entier : la courbe, déjà recalculée, ne contient plus ce qui en a été retiré.
+            parts.pop(one.device, None)
+            usual = _joined({one.device: whole.get(one.device, {})}).get(one.device, {})
+            told = {h: kwh for h, kwh in made.hours.items() if h in open_hours}
+            if not usual and not told:
+                continue  # ses heures sont passées : les mesures disent la suite
+            runs[one.device] = made.runs
+            if made.runs:
+                parts[one.device] = told
+            else:
+                skipped[one.device] = usual
+        expected = _joined(parts)
     seen = {key.removeprefix("unmetered:"): dict(hours) for key, hours in estimated.items()}
     moments = {flow.start.astimezone(house.zone).hour: flow.start for flow in flows}
     shares = house_history.shares_of(flows, house)
     rows = []
-    for key in dict.fromkeys([*seen, *expected]):
+    for key in dict.fromkeys([*seen, *expected, *skipped]):
         those = [declared[one] for one in key.split(TOGETHER)]
         past_hours, next_hours = seen.get(key, {}), expected.get(key, {})
         bars = sorted(
             [*_bars(past_hours, False), *_bars(next_hours, True)], key=lambda bar: bar.start_hour
         )
-        if not bars:
+        without = _bars(skipped.get(key, {}), True)
+        if not bars and not without:
             continue
         own = {
             moments[hour].astimezone(UTC): kwh
@@ -333,10 +443,165 @@ def timeline_rows(
                 icon=those[0].icon,
                 bars=bars,
                 planned_hours={hour: round(kwh, 3) for hour, kwh in next_hours.items()},
-                cost_eur=house_history.device_cost(own, shares)[0],
+                runs=runs.get(key),
+                skipped=without,
+                cost_eur=house_history.device_cost(own, shares)[0] if own else None,
             )
         )
-    return sorted(rows, key=lambda row: row.bars[0].start_hour)
+    return sorted(rows, key=lambda row: min(bar.start_hour for bar in [*row.bars, *row.skipped]))
+
+
+# --- Annoncé pour un jour -----------------------------------------------------------------------
+
+LAST_DAY = 6  # comme les départs choisis : le dernier jour du plan
+PARTLY = 0.75  # la prévision compte moins que cette part d'une journée où il tourne
+
+
+class DayDevice(BaseModel):
+    """Un équipement sans capteur un jour donné, avec ce qui peut encore y être annoncé."""
+
+    id: str
+    name: str
+    icon: Icon
+    usual: list[tuple[int, int]]  # ses heures d'habitude ce jour-là
+    counted_kwh: float  # sa part dans la prévision, sans annonce
+    day_kwh: float | None = None  # une journée où il tourne ; ``None`` : puissance inconnue
+    length: int = 1  # combien d'heures elle dure
+    runs: bool | None = None  # annoncé
+    told: list[tuple[int, int]] = []  # heures annoncées
+    told_kwh: float = 0.0  # énergie annoncée, ou retirée
+    can_skip: bool = False
+    can_run: bool = False
+    can_move: bool = False
+    can_cancel: bool = False
+    # Heures communes au partage inconnu avec ces équipements : cette énergie-là ne se retire pas.
+    shared_with: list[str] = []
+
+
+class DayDevices(BaseModel):
+    day: date
+    first_hour: int  # aujourd'hui, l'heure en cours : une heure passée ne s'annonce plus
+    devices: list[DayDevice]
+
+
+class Announce(BaseModel):
+    """``start`` et ``end`` absents : ses heures habituelles."""
+
+    runs: bool
+    start: int | None = Field(default=None, ge=0, le=23)
+    end: int | None = Field(default=None, ge=1, le=24)
+
+
+def _spans(hours: Collection[int]) -> list[tuple[int, int]]:
+    return [(bar.start_hour, bar.end_hour) for bar in _bars(dict.fromkeys(hours, 0.0), True)]
+
+
+def _open(house: House, day: date, now: datetime) -> int:
+    """Première heure encore à venir de ``day``, celle en cours comprise."""
+    today = _today(house, now)
+    if not today <= day <= today + timedelta(days=LAST_DAY):
+        raise HTTPException(status_code=422, detail="day_out_of_horizon")
+    return now.astimezone(house.zone).hour if day == today else 0
+
+
+def day_devices(state: Any, house: House, day: date, now: datetime) -> DayDevices:
+    first = _open(house, day, now)
+    expected = expected_of(state, house, day, now)
+    known = _countable(state, day)
+    names = {key: device.name for key, device in known.items()}
+    made = {one.device: one for one in announced.on_day(state.database, day)}
+    together = [key.split(TOGETHER) for key in _joined(expected.parts) if TOGETHER in key]
+    found = []
+    for key, device in known.items():
+        habit = device.habit(day)
+        assert habit is not None  # ``as_usual``
+        part = expected.parts.get(key, {})
+        usual = expected.usual.get(key)
+        visible = _joined({key: part}).get(key, {})
+        others = sorted({names[one] for ids in together if key in ids for one in ids if one != key})
+        current = made[key].current if key in made else None
+        runs = current.runs if current else None
+        told: Collection[int] = current.told if current and runs else []
+        energy = sum(current.hours.get(hour, 0.0) for hour in told) if current else 0.0
+        changed = {*part, *(current.hours if current else {})}
+        found.append(
+            DayDevice(
+                id=key,
+                name=device.name,
+                icon=device.icon,
+                usual=_spans([h for h in range(24) if any(s.covers(day, h) for s in habit.slots)]),
+                counted_kwh=round(sum(visible.values()), 3),
+                day_kwh=round(usual.kwh, 3) if usual else None,
+                length=usual.length if usual else 1,
+                runs=runs,
+                told=_spans(told),
+                told_kwh=round(energy if runs else sum(visible.values()), 3),
+                can_skip=current is None and any(hour >= first for hour in visible),
+                can_run=not others
+                and current is None
+                and usual is not None
+                and any(hour >= first for hour in usual.hours)
+                and sum(part.values()) < PARTLY * usual.kwh,
+                can_move=not others and usual is not None and runs is not False,
+                can_cancel=current is not None and any(hour >= first for hour in changed),
+                shared_with=others,
+            )
+        )
+    return DayDevices(day=day, first_hour=first, devices=found)
+
+
+def _entry(
+    device: DayDevice, form: Announce, first: int, usual: UsualDay | None, now: datetime
+) -> announced.Entry:
+    def refuse(code: str) -> HTTPException:
+        return HTTPException(status_code=409, detail=code)
+
+    if not form.runs:
+        if not device.can_skip:
+            raise refuse("nothing_to_skip")
+        return announced.Entry(at=now, runs=False)
+    if usual is None:
+        raise refuse("power_unknown")
+    if form.start is None or form.end is None:
+        if not device.can_run:
+            raise refuse("already_counted")
+        hours = {hour: kwh for hour, kwh in usual.hours.items() if hour >= first}
+    else:
+        if not device.can_move:
+            raise refuse("cannot_move")
+        if not first <= form.start < form.end:
+            raise HTTPException(status_code=422, detail="hours_invalid")
+        hours = dict.fromkeys(range(form.start, form.end), usual.kwh / usual.length)
+    return announced.Entry(at=now, runs=True, hours=hours, told=sorted(hours))
+
+
+def announce(
+    state: Any, house: House, day: date, key: str, form: Announce | None, now: datetime
+) -> DayDevices:
+    """Note ce que l'utilisateur annonce ; ``form`` absent : annule son annonce. Le calcul suivant
+    en tient compte (la page le relance aussitôt)."""
+    first = _open(house, day, now)
+    with _writing:
+        shown = day_devices(state, house, day, now)
+        device = next((one for one in shown.devices if one.id == key), None)
+        if device is None:
+            raise HTTPException(status_code=404, detail="unmetered_unknown")
+        expected = expected_of(state, house, day, now)
+        part = expected.parts.get(key, {})
+        before = next((o for o in announced.on_day(state.database, day) if o.device == key), None)
+        if form is None:
+            if not device.can_cancel:
+                raise HTTPException(status_code=409, detail="nothing_to_cancel")
+            entry = announced.Entry(at=now, runs=None, hours=part)
+        else:
+            entry = _entry(device, form, first, expected.usual.get(key), now)
+        one = before or announced.Announced(device=key, name=device.name, usual=part, entries=[])
+        # Les heures passées restent ce que la prévision en disait : rien n'y est annoncé.
+        gone = {hour: kwh for hour, kwh in one.counted(now).items() if hour < first}
+        entry.hours = {**gone, **{h: kwh for h, kwh in entry.hours.items() if h >= first}}
+        one = one.model_copy(update={"name": device.name, "entries": [*one.entries, entry]})
+        announced.save(state.database, day, one)
+    return day_devices(state, house, day, now)
 
 
 # --- Capteur relié ----------------------------------------------------------------------------
@@ -603,8 +868,9 @@ def _store(state: Any, house: House, device: Unmetered, since: date, now: dateti
         others = [one for one in unmetered.load(state.database) if one.id != device.id]
         devices = [*others, device]
         # Un jour dont les heures ont été purgées depuis n'est pas refait : rien ne le permet.
+        told = _told(state, first, old)
         fresh = {
-            day: unmetered.estimate(habits, day, devices)
+            day: unmetered.estimate(habits, day, devices, told.get(day))
             for day in habits.days
             if first <= day < old and (day in kept or _settles(habits, day, today, devices))
         }
@@ -724,6 +990,25 @@ async def _house(request: Request) -> tuple[Any, House, datetime]:
 async def overview_route(request: Request) -> Overview:
     state, house, now = await _house(request)
     return await anyio.to_thread.run_sync(_overview, state, house, now)
+
+
+@router.get("/api/unmetered/days/{day}")
+async def day_route(request: Request, day: date) -> DayDevices:
+    """Ce qui peut être annoncé pour ce jour, d'aujourd'hui à J+6 ; 422 en dehors."""
+    state, house, now = await _house(request)
+    return await anyio.to_thread.run_sync(day_devices, state, house, day, now)
+
+
+@router.put("/api/unmetered/days/{day}/{key}")
+async def announce_route(request: Request, day: date, key: str, form: Announce) -> DayDevices:
+    state, house, now = await _house(request)
+    return await anyio.to_thread.run_sync(announce, state, house, day, key, form, now)
+
+
+@router.delete("/api/unmetered/days/{day}/{key}")
+async def withdraw_route(request: Request, day: date, key: str) -> DayDevices:
+    state, house, now = await _house(request)
+    return await anyio.to_thread.run_sync(announce, state, house, day, key, None, now)
 
 
 @router.post("/api/unmetered/preview")

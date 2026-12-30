@@ -1,8 +1,9 @@
 """Équipements sans capteur : ce que l'utilisateur déclare, et la part de la consommation non
 attribuée que WattSlot leur attribue.
 
-Toujours une **estimation**, pour les bilans seulement. Ces déclarations restent hors du modèle de
-la maison : le calcul du planning, les prévisions et l'export ne les connaissent pas.
+Toujours une **estimation**, pour les bilans et la frise. Ces déclarations restent hors du modèle de
+la maison : le calcul du planning et l'export ne les connaissent pas. Seule une annonce de
+l'utilisateur pour un jour (``planning/announced.py``) change la consommation prévue.
 
 - Une journée ne donne quelque chose à un équipement que si son habitude y est visible : une
   consommation récurrente (``unattributed.py``) à ses heures, d'une taille comparable à celle des
@@ -27,6 +28,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from wattslot.planning import announced
 from wattslot.unattributed import Habits
 
 Icon = Literal["AirConditioner", "Heater", "Oven", "Vehicle", "OtherLoad"]
@@ -138,22 +140,60 @@ def _strong(values: Sequence[float]) -> float:
     return ordered[min(len(ordered) - 1, int(0.9 * len(ordered)))]
 
 
-def estimate(habits: Habits, day: date, devices: Iterable[Unmetered]) -> Hours:
+def _where_told(
+    habits: Habits, day: date, devices: Iterable[Unmetered], told: Mapping[str, Mapping[int, float]]
+) -> dict[datetime, list[tuple[Unmetered, float]]]:
+    """Heures annoncées pour ce jour où une consommation d'une taille comparable se voit bien,
+    habituelle ou non → équipements annoncés là, avec leur énergie attendue."""
+    split = {hour.moment.astimezone(UTC): hour for hour in habits.split(day)}
+    there: dict[datetime, list[tuple[Unmetered, float]]] = defaultdict(list)
+    for device in devices:
+        hours = told.get(device.id, {})
+        habit = device.habit(day)
+        if habit is None or habit.parent is not None:
+            continue
+        own = {
+            moment: hours[hour.moment.hour]
+            for moment, hour in split.items()
+            if hour.moment.hour in hours and hour.kind != "unsplit" and not device.measured(moment)
+        }
+        above = sum(split[moment].above for moment in own)
+        if above <= 0 or above < LEAST_SHARE * sum(own.values()):
+            continue
+        for moment, kwh in own.items():
+            if split[moment].above > 0:
+                there[moment].append((device, kwh))
+    return there
+
+
+def estimate(
+    habits: Habits,
+    day: date,
+    devices: Iterable[Unmetered],
+    told: Mapping[str, Mapping[int, float]] | None = None,
+) -> Hours:
     """Ce que chaque équipement a probablement consommé ce jour-là, heure par heure. Rien les
-    jours où l'habitude n'est pas visible."""
+    jours où l'habitude n'est pas visible. ``told`` : énergie attendue aux heures annoncées pour ce
+    jour ; il est cherché là, et à ses heures habituelles seulement si rien ne s'y voit."""
+    devices = list(devices)
+    called = _where_told(habits, day, devices, told) if told else {}
+    seen = {device.id for those in called.values() for device, _ in those}
     active = [
         (device, habit)
         for device in devices
-        if (habit := device.habit(day)) is not None and habit.slots and habit.parent is None
+        if (habit := device.habit(day)) is not None
+        and habit.slots
+        and habit.parent is None
+        and device.id not in seen
     ]
-    if not active:
+    if not active and not called:
         return {}
     usual = {
         hour.moment.astimezone(UTC): hour
         for hour in habits.split(day)
         if hour.kind == "recurring" and hour.above > 0
     }
-    if not usual:
+    if not usual and not called:
         return {}
     clocks = {hour.moment.hour for hour in usual.values()}
     levels = habits.excesses(day, clocks)  # heure d'horloge → autre jour → dépassement net
@@ -176,10 +216,16 @@ def estimate(habits: Habits, day: date, devices: Iterable[Unmetered]) -> Hours:
             for moment in own:
                 if all(key != device.id for key, _ in there[moment]):
                     there[moment].append((device.id, habit.power_w))
+    above = {hour.moment.astimezone(UTC): hour.above for hour in habits.split(day)}
     found: Hours = {}
-    for moment, some in there.items():
-        most = MOST_SHARE * _strong(list(levels[usual[moment].moment.hour].values()))
-        found[moment] = _split(min(usual[moment].above, most), some)
+    for moment in sorted({*there, *called}):
+        some = [*there.get(moment, [])]
+        most = _strong(list(levels[usual[moment].moment.hour].values())) if some else 0.0
+        for device, kwh in called.get(moment, []):
+            habit = device.habit(day)
+            some.append((device.id, habit.power_w if habit else None))
+            most += kwh
+        found[moment] = _split(min(above[moment], MOST_SHARE * most), some)
     return found
 
 
@@ -257,6 +303,8 @@ class UnmeteredRow(BaseModel):
     icon: Icon
     bars: list[UnmeteredBar]
     planned_hours: dict[int, float] = {}  # énergie de chaque heure prévue
+    runs: bool | None = None  # annoncé pour ce jour : tournera, ou non
+    skipped: list[UnmeteredBar] = []  # annoncé à l'arrêt : ce qui n'est plus prévu
     cost_eur: float | None = None
 
 
@@ -372,9 +420,9 @@ def any_declared(database: sqlite3.Connection) -> bool:
 
 
 def version(database: sqlite3.Connection) -> str:
-    """Change avec toute déclaration : clé des bilans gardés quelques minutes."""
+    """Change avec toute déclaration et toute annonce : clé des bilans gardés quelques minutes."""
     row = database.execute("SELECT GROUP_CONCAT(content) FROM unmetered_devices").fetchone()
-    return str(row[0] or "")
+    return str(row[0] or "") + announced.version(database)
 
 
 def save(database: sqlite3.Connection, device: Unmetered) -> None:

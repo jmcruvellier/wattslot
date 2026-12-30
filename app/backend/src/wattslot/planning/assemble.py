@@ -34,7 +34,7 @@ from wattslot.configuration import Behavior, Configuration, DeviceSettings
 from wattslot.detection import DeviceKind, Role, classify_appliance
 from wattslot.home_assistant import HomeAssistantClient
 from wattslot.home_model import LINES, HomeDevice, HomeModel, Phase, Supply, line_shares
-from wattslot.planning import declared, ended, past
+from wattslot.planning import announced, declared, ended, past
 from wattslot.planning.appliances import DEFAULT_RULES, RULES
 from wattslot.planning.co2_sources import co2_context
 from wattslot.planning.inputs import (
@@ -190,13 +190,15 @@ async def build_input(
     forecasts: Forecasts | None = None,
     configuration: Configuration | None = None,
     database: sqlite3.Connection | None = None,
+    change: Mapping[int, float] | None = None,
 ) -> PlanningInput:
     """Entrée du calcul pour ``day`` (aujourd'hui : à partir de l'heure en cours).
 
     Avec la configuration de la maison (lot 3.1) : les tâches d'un équipement non pris en
     compte par le calcul, ou réglé en consommation non pilotable, sont écartées ; la filtration
     n'est planifiée que pour une piscine du modèle, réglée en durée à placer et prise en compte.
-    Sans configuration, comme en phase 2 : toutes les tâches, et la filtration."""
+    Sans configuration, comme en phase 2 : toutes les tâches, et la filtration.
+    ``change`` : ce que les annonces du jour changent à la consommation (``announced.py``)."""
     zone = raw.zone
     today = now.astimezone(zone).date()
     forecasts = forecasts or Forecasts(client, zone, settings, production=has_production(model))
@@ -207,7 +209,7 @@ async def build_input(
         else None
     )
     detail = past.baseline_detail(model, reader, day, today, zone, planned=planned)
-    baseline = detail.kwh
+    baseline = announced.apply(detail.kwh, change or {})
     production = {h: forecast.get(h, 0.0) for h in range(24)}
     net = {h: production[h] - baseline.get(h, 0.0) for h in range(24)}
 
@@ -273,7 +275,11 @@ async def build_input(
     )
     data = PlanningInput(
         day=day,
-        base_by_phase=past.baseline_by_phase(model, reader, day, today, zone, planned=planned),
+        base_by_phase=announced.by_phase(
+            past.baseline_by_phase(model, reader, day, today, zone, planned=planned),
+            detail.kwh,
+            baseline,
+        ),
         tariff=tariff,
         tariff_context=context or TariffContext(),
         first_hour=now.astimezone(zone).hour if day == today else 0,

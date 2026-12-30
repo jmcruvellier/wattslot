@@ -42,6 +42,7 @@ from wattslot.home_assistant import HomeAssistantClient
 from wattslot.home_model import HomeModel
 from wattslot.objective_settings import Preset
 from wattslot.planning import (
+    announced,
     cancelled,
     capture,
     choices,
@@ -162,6 +163,18 @@ class Context:
     configuration: Configuration | None = None
     # Dossier des données : capture des problèmes sans plan (lot 7.3) ; ``None`` : sans capture.
     data_dir: Path | None = None
+    # Ce que l'utilisateur a annoncé pour un jour (``announced.py``) ; ``None`` : rien.
+    change_of: announced.ChangeOf | None = None
+
+    async def change(self, day: date) -> Mapping[int, float]:
+        """Une annonce illisible ne doit pas empêcher le calcul : la consommation habituelle."""
+        if self.change_of is None:
+            return {}
+        try:
+            return await self.change_of(day)
+        except Exception:
+            logger.exception("Annonces du %s illisibles : consommation habituelle", day)
+            return {}
 
     def capture_no_plan(self, error: NoPlanError) -> None:
         if self.data_dir is not None:
@@ -383,7 +396,7 @@ def with_past(
 async def day_forecast(forecasts: Forecasts, ctx: Context, day: date, today: date) -> DayForecast:
     production, warnings = await forecasts.hourly(day)
     detail = past.baseline_detail(ctx.model, ctx.reader, day, today, ctx.raw.zone)
-    baseline = detail.kwh
+    baseline = announced.apply(detail.kwh, await ctx.change(day))
     return DayForecast(
         net_kwh={h: production.get(h, 0.0) - baseline.get(h, 0.0) for h in range(24)},
         production_kwh={h: production.get(h, 0.0) for h in range(24)},
@@ -773,6 +786,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         forecasts,
         ctx.configuration,
         ctx.database,
+        await ctx.change(today),
     )
     # Couleur du jour et prix publiés, notés pour les bilans : illisibles une fois le jour passé.
     record_prices(ctx.database, today, data.tariff, data.tariff_context)
@@ -1036,6 +1050,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             forecasts,
             ctx.configuration,
             ctx.database,
+            await ctx.change(tomorrow),
         )
         capacity = data_t.battery.capacity_kwh
         data_t = replace(
