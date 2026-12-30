@@ -3042,7 +3042,9 @@
         "level": "At {time}, it was at {measured} instead of {forecast}.",
         "running_one": "{devices} was running.",
         "running_many": "{devices} were running.",
-        "estimated": "Part of it, {kwh}, could correspond to {devices}, which has no sensor. This energy is estimated from the usual pattern: it is not a measurement."
+        "estimated": "Part of it, {kwh}, could correspond to {devices}, which has no sensor. This energy is estimated from the usual pattern: it is not a measurement.",
+        "announced": "You then said that {device} would run at these hours: ≈ {kwh} more than in this forecast.",
+        "announced_off": "You then said that {device} would not run at these hours: ≈ {kwh} less than in this forecast."
       },
       "decision": {
         "chosen": "You had chosen this time.",
@@ -3620,6 +3622,34 @@
         "already_linked": "This device already has a sensor.",
         "sensor_used": "This sensor is already used for another device.",
         "power_wrong": "Enter a power between 1 and 50,000 W."
+      },
+      "day": {
+        "help": "Say what will run that day: WattSlot adapts the forecast and the plan, and does not control these devices.",
+        "off": "Will not run",
+        "on": "Will run {hours}",
+        "usual": "Usually {hours}",
+        "none": "Not expected that day",
+        "counted": "≈ {energy} counted in the forecast",
+        "removed": "≈ {energy} removed from the forecast",
+        "added": "≈ {energy} added",
+        "rarely": "Usually {hours}, rarely used lately",
+        "also": "usually {hours}",
+        "passed": "these hours have passed",
+        "shared": "It runs at the same hours as {devices} and how they split is unknown: its share cannot be changed alone.",
+        "no_power": "Unknown power: enter it in its usual pattern to be able to say that it will run.",
+        "run": "Will run",
+        "cancel": "Undo my choice",
+        "only": "For this day only. ≈ {energy} for {length}, at its usual power.",
+        "from": "From",
+        "to": "to",
+        "later": "Your choice is kept, but the plan could not be computed again. It will be at the next calculation.",
+        "row_off": "will not run",
+        "row_on": "will run, {hours}",
+        "told": "announced",
+        "told_note": "announced by you, for this day only",
+        "off_note": "removed from the forecast for this day",
+        "hours": "from {from} to {to}",
+        "partly": "At the hours it shares with {devices}, how they split is unknown: that energy stays in the forecast."
       }
     }
   },

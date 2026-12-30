@@ -15,7 +15,7 @@ import type { Line, LinePoint, Reading } from "./plotMath";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
-export type SegState = "done" | "running" | "waiting" | "planned" | "confirmed" | "ended" | "missed" | "proposed" | "programmed" | "estimated" | "usual"; // ended : « Fait », sans cycle mesuré ; confirmed : « C'est lancé », pas encore détecté ; les deux suivants : charge complète ; les deux derniers : équipement sans capteur
+export type SegState = "done" | "running" | "waiting" | "planned" | "confirmed" | "ended" | "missed" | "proposed" | "programmed" | "estimated" | "usual" | "told" | "skipped"; // ended : « Fait », sans cycle mesuré ; confirmed : « C'est lancé », pas encore détecté ; les deux suivants : charge complète ; les quatre derniers : équipement sans capteur, estimé, prévu d'habitude, annoncé, annoncé à l'arrêt
 
 export interface Seg {
   start: number;
@@ -309,7 +309,7 @@ export function labelSides(segs: Seg[], width: number, t: T, char = 6.8, now: nu
     busy = Math.max(busy, to);
     const size = segLabel(item, t).length * char;
     // Sur des hachures, l'énergie ne se lit pas : toujours à côté.
-    if (to - from >= size + 6 && item.state !== "estimated" && item.state !== "usual") return "in";
+    if (to - from >= size + 6 && !isEstimate(item)) return "in";
     const limit = index + 1 < segs.length ? x(segs[index + 1].start) : width;
     const left = from - size - 12 >= previous;
     const crossed = now !== null && x(now) > to && x(now) < to + size + 12;
@@ -622,6 +622,9 @@ export function sum(...values: (number | null)[]): number | null {
   return known.length === 0 ? null : known.reduce((all, value) => all + value, 0);
 }
 
+/** Équipement sans capteur : son énergie n'est jamais une mesure. */
+export const isEstimate = ({ state }: Pick<Seg, "state">) => state === "estimated" || state === "usual" || state === "told" || state === "skipped";
+
 export function segLabel(item: Seg, t: T): string {
   if (item.text) return item.text;
   // Sous 1 kWh, un cycle au centième, comme sur sa fiche : 0,48 y devenait « 0,5 ».
@@ -631,7 +634,7 @@ export function segLabel(item: Seg, t: T): string {
     return t("next.kwh_of", { done: kwh(item.kwh, digits), total: kwh(item.total, 1) });
   }
   const energy = `${sign}${kwh(item.kwh, digits)} kWh`;
-  if (item.state !== "estimated" && item.state !== "usual") return energy;
+  if (!isEstimate(item)) return energy;
   return item.shared ? t("next.unmetered.in_all", { energy: `≈\u00a0${energy}` }) : `≈\u00a0${energy}`;
 }
 

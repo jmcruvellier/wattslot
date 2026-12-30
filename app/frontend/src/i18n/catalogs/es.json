@@ -3042,7 +3042,9 @@
         "level": "A las {time} estaba al {measured} en lugar del {forecast}.",
         "running_one": "{devices} estaba en marcha.",
         "running_many": "{devices} estaban en marcha.",
-        "estimated": "Una parte, {kwh}, podría corresponder a {devices}, sin sensor. Esta energía se estima según el perfil habitual: no es una medida."
+        "estimated": "Una parte, {kwh}, podría corresponder a {devices}, sin sensor. Esta energía se estima según el perfil habitual: no es una medida.",
+        "announced": "Después anunció que {device} funcionaría a esas horas: ≈ {kwh} más que en esta previsión.",
+        "announced_off": "Después anunció que {device} no funcionaría a esas horas: ≈ {kwh} menos que en esta previsión."
       },
       "decision": {
         "chosen": "Usted había elegido esta hora.",
@@ -3620,6 +3622,34 @@
         "already_linked": "Este equipo ya tiene un sensor.",
         "sensor_used": "Este sensor ya lo usa otro aparato.",
         "power_wrong": "Indique una potencia entre 1 y 50.000 W."
+      },
+      "day": {
+        "help": "Indique qué funcionará ese día: WattSlot adapta la previsión y el plan, sin controlar estos aparatos.",
+        "off": "No funcionará",
+        "on": "Funcionará {hours}",
+        "usual": "Habitual: {hours}",
+        "none": "No previsto ese día",
+        "counted": "≈ {energy} incluidos en la previsión",
+        "removed": "≈ {energy} retirados de la previsión",
+        "added": "≈ {energy} añadidos",
+        "rarely": "Habitual: {hours}, poco usado últimamente",
+        "also": "habitual: {hours}",
+        "passed": "esas horas ya han pasado",
+        "shared": "Funciona a las mismas horas que {devices} y el reparto se desconoce: su parte no se puede cambiar sola.",
+        "no_power": "Potencia desconocida: indíquela en sus hábitos para poder anunciar que funcionará.",
+        "run": "Funcionará",
+        "cancel": "Anular mi elección",
+        "only": "Solo para ese día. ≈ {energy} para {length}, a su potencia habitual.",
+        "from": "De",
+        "to": "a",
+        "later": "Su elección se ha guardado, pero no se ha podido recalcular el plan. Se hará en el próximo cálculo.",
+        "row_off": "no funcionará",
+        "row_on": "funcionará, {hours}",
+        "told": "anunciado",
+        "told_note": "anunciado por usted, solo para ese día",
+        "off_note": "retirado de la previsión para ese día",
+        "hours": "de {from} a {to}",
+        "partly": "En las horas comunes con {devices}, el reparto se desconoce: esa energía permanece en la previsión."
       }
     }
   },
