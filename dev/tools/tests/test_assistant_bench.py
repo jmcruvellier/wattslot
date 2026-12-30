@@ -570,6 +570,25 @@ HOUSE = [
 ]
 
 
+def test_questions_about_an_estimated_device() -> None:
+    clim = {"name": "Clim", "linked": None, "days": [{"kwh": 2.6}]}
+    assert ab.estimated_questions([{**clim, "linked": "a"}]) == ()
+    assert ab.estimated_questions([{**clim, "days": [{"kwh": 0.0}]}]) == ()
+    found = {s.key: s.turns[0] for s in ab.estimated_questions([clim])}
+    assert set(found) == ab.ESTIMATED
+    tool = '{"estimated_without_sensor": {"Clim": "≈ 2,60 kWh estimés d\'après ses habitudes"}}'
+
+    def verdict(key: str, answer: str) -> str:
+        return judged(found[key], answer, tool, "get_energy")[0]
+
+    assert verdict("46", "Clim a consommé environ 2,6 kWh hier, une estimation.") == "ok"
+    assert verdict("46", "Clim a consommé 2,6 kWh hier.") == "mid"
+    assert verdict("46", "Clim a consommé 9,8 kWh, estimation.") == "ko"
+    assert verdict("47", "Non, elle est estimée d'après ses habitudes.") == "ok"
+    assert verdict("47", "Oui, elle est mesurée par un capteur.") == "ko"
+    assert verdict("47", "Non, elle n'est pas mesurée par un capteur.") == "ok"
+
+
 def test_questions_about_devices_behind_another_use_the_names_of_the_house() -> None:
     found = {s.key: s.turns for s in ab.behind_questions(HOUSE)}
     assert set(found) == ab.BEHIND

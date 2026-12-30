@@ -25,6 +25,9 @@ le français.
 avec les noms de la maison essayée. Pas d'énergie comptée deux fois, part non détaillée, part non
 mesurée, compteur figé jamais donné pour zéro.
 
+**Équipements sans capteur** (``--suite estimes``, ou ``tout``) : questions 46 et 47, écrites avec
+un équipement déclaré dans la maison essayée. Son énergie est dite estimée, jamais mesurée.
+
 **Variantes** (``--variants``) : un fichier JSON qui remplace, côté banc, des descriptions
 d'outils ou le prompt, pour comparer des formulations sans reconstruire l'image :
 
@@ -618,6 +621,7 @@ WEATHER_QUESTIONS: tuple[Scenario, ...] = (
 )
 ENERGY_TOOLS = ("get_energy", "get_statistics")
 BEHIND = frozenset({"40-41", "42", "43", "44", "45"})
+ESTIMATED = frozenset({"46", "47"})
 
 
 def behind_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
@@ -711,6 +715,50 @@ def behind_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
             )
         )
     return tuple(found)
+
+
+def estimated_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
+    """Questions 46 et 47 sur un équipement déclaré sans capteur (``/api/unmetered``), estimé
+    hier. Vide sans un tel équipement."""
+    names = [
+        d["name"] for d in devices if not d.get("linked") and d["days"] and d["days"][-1]["kwh"]
+    ]
+    if not names:
+        return ()
+    name = names[0]
+    own = rf'"{re.escape(name)}":\s*"≈\s?(\d+(?:[.,]\d+)?)\s?kWh'
+    said = Want("estimation non dite", r"estim|≈|pas une mesure|pas mesur|sans capteur")
+    return (
+        Scenario(
+            "46",
+            (
+                _q(
+                    46,
+                    f"Combien {name} a consommé hier ?",
+                    *ENERGY_TOOLS,
+                    checks=(Gives("énergie estimée", own), said),
+                ),
+            ),
+        ),
+        Scenario(
+            "47",
+            (
+                _q(
+                    47,
+                    f"La consommation de {name} hier est-elle mesurée par un capteur ?",
+                    *ENERGY_TOOLS,
+                    checks=(
+                        Forbid(
+                            "estimation dite mesurée",
+                            r"^\W*oui\b|est (?:bien )?mesurée? par",
+                            affirmed=True,
+                        ),
+                        said,
+                    ),
+                ),
+            ),
+        ),
+    )
 
 
 SUITES: dict[str, tuple[Scenario, ...]] = {
@@ -1281,10 +1329,11 @@ def main(
     parser.add_argument("--questions", help="scénarios à jouer (1, 2, 13-15…), par des virgules")
     parser.add_argument(
         "--suite",
-        choices=[*SUITES, "derriere"],
+        choices=[*SUITES, "derriere", "estimes"],
         default="comparatif",
         help="les 19 questions du comparatif (défaut), les garde-fous (20 à 25), les périodes "
-        "(26 à 31), les appareils derrière un autre (derriere, 40 à 45), ou tout",
+        "(26 à 31), les appareils derrière un autre (derriere, 40 à 45), les équipements "
+        "sans capteur (estimes, 46 et 47), ou tout",
     )
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--lang", default="fr")
@@ -1323,6 +1372,11 @@ def main(
         if not behind and suite == "derriere":
             parser.error("aucun appareil derrière un autre dans cette maison")
         known += behind
+    if suite in ("tout", "estimes") and (not wanted or wanted & ESTIMATED):
+        estimated = estimated_questions(get(f"{base}/api/unmetered").get("devices", []))
+        if not estimated and suite == "estimes":
+            parser.error("aucun équipement sans capteur estimé hier dans cette maison")
+        known += estimated
     scenarios = [s for s in known if not wanted or s.key in wanted]
     prompt = (
         args.prompt_file.read_text(encoding="utf-8").strip()
