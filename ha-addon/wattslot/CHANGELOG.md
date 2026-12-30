@@ -41,6 +41,13 @@
   - A chart shows the hours it falls in, or the months for a year. Below it, WattSlot tells apart the background, what comes back at the same hours, the occasional peaks and the rest.
   - This is an estimate from the 28 closest measured days. It never names an appliance, and the totals and costs do not change.
 
+- **New: devices without a sensor**
+  - A device that nothing measures (air conditioning, oven…) can be declared in **Devices**, **No sensor** tab, with its usual hours. **Report** then gives it a share of the unattributed consumption, always marked as an estimate; the total of the home does not change.
+  - When a consumption often comes back at the same hours, **Report** shows it and asks whether you know the device. It never guesses which one. A badge on **Devices** shows it from any screen until you answer.
+  - Past reports only change if you ask for it, after a preview. A sensor added later takes over from its first reading.
+  - The planning does not use these estimates.
+  - Known limit: the Assistant may give the consumption of the whole home for a device without a sensor, or say that it is measured. Rely on **Report** and **Devices**.
+
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
   - When a day costs more than it would without the sun and the battery, WattSlot no longer says "thanks to" them. It says whether the figure is measured so far, expected or final, and names the charge of the battery from the grid only when that charge explains it.
@@ -126,6 +133,13 @@
   - « Non mesuré » devient **Consommation non attribuée** dans **Bilan** : elle est mesurée pour la maison, mais aucun appareil suivi ne l'explique.
   - Un graphique montre à quelles heures elle tombe, ou les mois pour une année. Dessous, WattSlot distingue le fond, ce qui revient aux mêmes heures, les pics ponctuels et le reste.
   - C'est une estimation d'après les 28 jours mesurés les plus proches. Elle ne nomme jamais un appareil, et les totaux comme les coûts ne changent pas.
+
+- **Nouveau : les équipements sans capteur**
+  - Un équipement que rien ne mesure (climatisation, four…) se déclare dans **Appareils**, onglet **Sans capteur**, avec ses heures habituelles. **Bilan** lui attribue alors une part de la consommation non attribuée, toujours marquée comme une estimation ; le total de la maison ne change pas.
+  - Quand une consommation revient souvent aux mêmes heures, **Bilan** la montre et demande si vous connaissez l'équipement. Il ne devine jamais lequel. Une pastille sur **Appareils** la signale depuis tous les écrans, jusqu'à votre réponse.
+  - Les bilans passés ne changent que si vous le demandez, après un aperçu. Un capteur ajouté plus tard prend la suite dès sa première mesure.
+  - Le planning n'utilise pas ces estimations.
+  - Limite connue : l'Assistant peut donner la consommation de toute la maison pour un équipement sans capteur, ou la dire mesurée. Fiez-vous à **Bilan** et à **Appareils**.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.

@@ -1,0 +1,422 @@
+"""Équipements sans capteur : ce que l'utilisateur déclare, et la part de la consommation non
+attribuée que WattSlot leur attribue.
+
+Toujours une **estimation**, pour les bilans seulement. Ces déclarations restent hors du modèle de
+la maison : le calcul du planning, les prévisions et l'export ne les connaissent pas.
+
+- Une journée ne donne quelque chose à un équipement que si son habitude y est visible : une
+  consommation récurrente (``unattributed.py``) à ses heures, d'une taille comparable à celle des
+  autres jours. Une petite consommation d'autre chose dans sa plage ne lui est pas attribuée, et ce
+  qui dépasse nettement l'ordinaire reste un pic.
+- L'énergie d'une heure n'est donnée qu'une fois. Deux équipements aux mêmes heures la portent
+  ensemble, sauf si leurs puissances désignent nettement l'un, l'autre ou les deux.
+- Chaque changement est une **version** datée : une journée suit la dernière version enregistrée
+  parmi celles qui la couvrent. Un changement « dès aujourd'hui » ne touche donc aucun jour passé.
+- Une estimation s'affine pendant ``unattributed.DAYS`` jours, puis est **figée** en base : ni les
+  habitudes qui changent, ni un capteur ajouté ne la recalculent.
+"""
+
+import json
+import sqlite3
+from collections import defaultdict
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from datetime import UTC, date, datetime
+from itertools import combinations
+from statistics import median
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from wattslot.unattributed import Habits
+
+Icon = Literal["AirConditioner", "Heater", "Oven", "Vehicle", "OtherLoad"]
+
+LEAST_SHARE = 0.25  # en dessous de cette part de son énergie habituelle, ce n'est pas lui
+MOST_SHARE = 1.5  # au-dessus de tant de fois ses plus fortes heures, le surplus est un pic
+CLOSE_POWER = 0.1  # deux équipements : la puissance désigne une combinaison à moins de cet écart…
+FAR_POWER = 0.2  # … si toutes les autres sont au moins aussi loin
+TOGETHER = "+"  # clé d'une énergie portée par plusieurs équipements
+
+Hours = dict[datetime, dict[str, float]]  # heure (UTC) → équipement, ou plusieurs → kWh
+
+
+class Slot(BaseModel):
+    """Heures d'horloge, ``end`` non compris ; ``end`` avant ``start`` : la plage passe minuit.
+    ``first_month`` et ``last_month`` : seulement cette partie de l'année."""
+
+    start: int = Field(ge=0, le=23)
+    end: int = Field(ge=1, le=24)
+    first_month: int | None = Field(default=None, ge=1, le=12)
+    last_month: int | None = Field(default=None, ge=1, le=12)
+
+    def covers(self, day: date, hour: int) -> bool:
+        if self.first_month is not None and self.last_month is not None:
+            low, high = self.first_month, self.last_month
+            inside = low <= day.month <= high if low <= high else not high < day.month < low
+            if not inside:
+                return False
+        if self.start < self.end:
+            return self.start <= hour < self.end
+        return hour >= self.start or hour < self.end
+
+
+class Habit(BaseModel):
+    """Ce qui décide d'une estimation ; ``parent`` : appareil suivi qui mesure déjà celui-ci."""
+
+    slots: list[Slot] = Field(default=[], max_length=6)
+    power_w: int | None = Field(default=None, ge=1, le=50000)
+    parent: str | None = None
+
+
+class Version(BaseModel):
+    since: date
+    recorded_at: datetime
+    habit: Habit
+
+
+class Link(BaseModel):
+    """Appareil suivi qui a pris la suite, et sa première mesure valide."""
+
+    device: str
+    measured_from: datetime | None = None  # ``None`` : rien de mesuré encore
+
+
+class Unmetered(BaseModel):
+    id: str
+    name: str = Field(min_length=1, max_length=60)
+    icon: Icon = "OtherLoad"
+    created_at: datetime
+    versions: list[Version] = []
+    ended: date | None = None  # supprimé : plus rien à partir de ce jour
+    withdrawn: bool = False  # ses estimations passées aussi sont rendues au non attribué
+    link: Link | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _trimmed(cls, value: str) -> str:
+        if not (value := value.strip()):
+            raise ValueError("nom vide")
+        return value
+
+    def habit(self, day: date) -> Habit | None:
+        """Celle de la dernière version enregistrée parmi celles qui couvrent ce jour."""
+        if self.ended is not None and day >= self.ended:
+            return None
+        return next((v.habit for v in reversed(self.versions) if v.since <= day), None)
+
+    def measured(self, moment: datetime) -> bool:
+        """Mesuré par son capteur depuis cette heure ou avant : plus jamais estimé, même quand
+        le capteur s'interrompt ensuite."""
+        start = self.link.measured_from if self.link else None
+        return start is not None and moment >= start
+
+
+def _split(kwh: float, there: Sequence[tuple[str, int | None]]) -> dict[str, float]:
+    """Énergie d'une heure entre les équipements possibles. Sans certitude : une part commune."""
+    ids = [key for key, _ in there]
+    if len(ids) == 1:
+        return {ids[0]: kwh}
+    shared = {TOGETHER.join(sorted(ids)): kwh}
+    powers = {key: watts for key, watts in there if watts is not None}
+    if len(powers) < len(ids):
+        return shared
+    ranked = sorted(
+        (abs(1000 * kwh - total) / total, some)
+        for size in range(1, len(ids) + 1)
+        for some in combinations(sorted(ids), size)
+        if (total := sum(powers[key] for key in some))
+    )
+    if ranked[0][0] > CLOSE_POWER or ranked[1][0] < FAR_POWER:
+        return shared
+    some = ranked[0][1]
+    total = sum(powers[key] for key in some)
+    return {key: kwh * powers[key] / total for key in some}
+
+
+def _strong(values: Sequence[float]) -> float:
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, int(0.9 * len(ordered)))]
+
+
+def estimate(habits: Habits, day: date, devices: Iterable[Unmetered]) -> Hours:
+    """Ce que chaque équipement a probablement consommé ce jour-là, heure par heure. Rien les
+    jours où l'habitude n'est pas visible."""
+    active = [
+        (device, habit)
+        for device in devices
+        if (habit := device.habit(day)) is not None and habit.slots and habit.parent is None
+    ]
+    if not active:
+        return {}
+    usual = {
+        hour.moment.astimezone(UTC): hour
+        for hour in habits.split(day)
+        if hour.kind == "recurring" and hour.above > 0
+    }
+    if not usual:
+        return {}
+    clocks = {hour.moment.hour for hour in usual.values()}
+    levels = habits.excesses(day, clocks)  # heure d'horloge → autre jour → dépassement net
+    there: dict[datetime, list[tuple[str, int | None]]] = defaultdict(list)
+    for device, habit in active:
+        for slot in habit.slots:
+            own = [
+                moment
+                for moment, hour in usual.items()
+                if slot.covers(day, hour.moment.hour) and not device.measured(moment)
+            ]
+            if not own:
+                continue
+            totals: dict[date, float] = defaultdict(float)
+            for clock in {usual[moment].moment.hour for moment in own}:
+                for other, kwh in levels[clock].items():
+                    totals[other] += kwh
+            if sum(usual[m].above for m in own) < LEAST_SHARE * median(totals.values()):
+                continue  # quelque chose de bien plus petit que lui
+            for moment in own:
+                if all(key != device.id for key, _ in there[moment]):
+                    there[moment].append((device.id, habit.power_w))
+    found: Hours = {}
+    for moment, some in there.items():
+        most = MOST_SHARE * _strong(list(levels[usual[moment].moment.hour].values()))
+        found[moment] = _split(min(usual[moment].above, most), some)
+    return found
+
+
+def settled(kept: Hours, devices: Iterable[Unmetered], rests: Mapping[datetime, float]) -> Hours:
+    """Estimation gardée, telle qu'elle s'affiche aujourd'hui : sans ce qu'un capteur a mesuré
+    depuis, sans les estimations retirées, et jamais plus que ce qui n'est attribué à rien (des
+    mesures corrigées, un appareil suivi ajouté avec son historique)."""
+    known = {device.id: device for device in devices}
+    found: Hours = {}
+    for moment, parts in kept.items():
+        room = max(0.0, rests.get(moment, 0.0))
+        own: dict[str, float] = defaultdict(float)
+        for key, kwh in parts.items():
+            ids = [
+                one
+                for one in key.split(TOGETHER)
+                if one in known and not known[one].measured(moment)
+            ]
+            # Une part commune reste celle de l'autre équipement : elle n'est pas retirée.
+            if not ids or all(known[one].withdrawn for one in ids):
+                continue
+            own[TOGETHER.join(ids)] += kwh
+        total = sum(own.values())
+        if total <= 0 or room <= 0:
+            continue
+        ratio = min(1.0, room / total)
+        found[moment] = {key: kwh * ratio for key, kwh in own.items()}
+    return found
+
+
+def taken(hours: Hours) -> dict[datetime, float]:
+    """Énergie attribuée de chaque heure, tous équipements confondus."""
+    return {moment: sum(parts.values()) for moment, parts in hours.items()}
+
+
+class Estimate(BaseModel):
+    """Énergie estimée d'un équipement sans capteur sur une période, ou de plusieurs dont le
+    partage n'est pas connu. Jamais une mesure."""
+
+    key: str  # ``unmetered:`` et les identifiants
+    devices: list[str]  # identifiants
+    names: list[str]
+    icon: Icon
+    linked: str | None = None  # appareil suivi qui a pris la suite
+    parent: str | None = None  # appareil suivi qui le mesure déjà : aucune énergie à son nom
+    energy_kwh: float = 0.0
+    cost_eur: float | None = None
+    solar_percent: float | None = None
+    covered_kwh: float | None = None  # comme ``DeviceEnergy`` : part dont le prix est connu
+    priced_kwh: float | None = None
+    priced_cost_eur: float | None = None
+    days: int = 0  # jours où il a quelque chose
+    slots: list[tuple[int, int]] = []  # heures d'horloge où il l'a
+    reduced: bool = False  # des mesures ont changé depuis : l'estimation gardée n'y tient plus
+    refining: bool = False  # des jours pas encore figés
+    missing_hours: int = 0  # son capteur n'a rien donné, depuis sa première mesure
+
+
+# --- Suggestion --------------------------------------------------------------------------------
+
+LEAST_TIMES = 7  # jours où elle revient, parmi les ``unattributed.DAYS`` derniers
+LEAST_KWH = 0.5  # énergie moyenne de chaque fois
+SAME_HOURS = 0.5  # deux habitudes se ressemblent : la moitié de leurs heures en commun…
+SAME_KWH = 1.6  # … une énergie de chaque fois dans ce rapport au plus…
+SAME_DAYS = 7  # … et un nombre de jours à celui-ci près
+
+
+class Pattern(BaseModel):
+    """Consommation qui revient, sans nom : quand, combien de jours, combien à chaque fois."""
+
+    start: int
+    end: int
+    days: int
+    measured_days: int
+    energy_kwh: float  # en moyenne, les jours où elle est là
+    mean_w: int
+
+    def like(self, other: "Pattern") -> bool:
+        own, its = set(range(self.start, self.end)), set(range(other.start, other.end))
+        ratio = self.energy_kwh / other.energy_kwh if other.energy_kwh else SAME_KWH + 1
+        return (
+            len(own & its) >= SAME_HOURS * len(own | its)
+            and 1 / SAME_KWH <= ratio <= SAME_KWH
+            and abs(self.days - other.days) <= SAME_DAYS
+        )
+
+
+def patterns(
+    habits: Habits, days: Iterable[date], given: Mapping[datetime, float]
+) -> list[Pattern]:
+    """Habitudes assez nettes pour demander ce que c'est, la plus grosse d'abord. ``given`` :
+    énergie déjà attribuée. Un jour sans mesure n'est pas une absence."""
+    measured = [day for day in days if habits.days.get(day)]
+    clocks: dict[int, dict[date, float]] = defaultdict(lambda: defaultdict(float))
+    for day in measured:
+        for hour in habits.split(day):
+            left = hour.above - given.get(hour.moment.astimezone(UTC), 0.0)
+            if hour.kind == "recurring" and left > 0.05:
+                clocks[hour.moment.hour][day] += left
+    groups: list[list[int]] = []
+    for clock in sorted(clocks):
+        if groups and groups[-1][-1] == clock - 1:
+            groups[-1].append(clock)
+        else:
+            groups.append([clock])
+    found = []
+    for group in groups:
+        # Une heure rare au bord d'une plage ne l'allonge pas.
+        most = max(len(clocks[clock]) for clock in group)
+        while len(clocks[group[0]]) < most / 4:
+            group.pop(0)
+        while len(clocks[group[-1]]) < most / 4:
+            group.pop()
+        sums: dict[date, float] = defaultdict(float)
+        for clock in group:
+            for day, kwh in clocks[clock].items():
+                sums[day] += kwh
+        total = sum(sums.values())
+        if len(sums) < LEAST_TIMES or total < LEAST_KWH * len(sums):
+            continue
+        hours = sum(len(clocks[clock]) for clock in group)
+        found.append(
+            Pattern(
+                start=group[0],
+                end=group[-1] + 1,
+                days=len(sums),
+                measured_days=len(measured),
+                energy_kwh=round(total / len(sums), 3),
+                mean_w=round(1000 * total / hours),
+            )
+        )
+    return sorted(found, key=lambda one: -one.energy_kwh * one.days)
+
+
+# --- En base ----------------------------------------------------------------------------------
+
+
+def load(database: sqlite3.Connection) -> list[Unmetered]:
+    """Tous, supprimés compris : leurs anciennes estimations gardent leur nom."""
+    rows = database.execute("SELECT content FROM unmetered_devices ORDER BY rowid").fetchall()
+    return [Unmetered.model_validate_json(row[0]) for row in rows]
+
+
+def any_declared(database: sqlite3.Connection) -> bool:
+    return database.execute("SELECT 1 FROM unmetered_devices LIMIT 1").fetchone() is not None
+
+
+def version(database: sqlite3.Connection) -> str:
+    """Change avec toute déclaration : clé des bilans gardés quelques minutes."""
+    row = database.execute("SELECT GROUP_CONCAT(content) FROM unmetered_devices").fetchone()
+    return str(row[0] or "")
+
+
+def save(database: sqlite3.Connection, device: Unmetered) -> None:
+    with database:
+        database.execute(
+            "INSERT INTO unmetered_devices (id, content) VALUES (?, ?) "
+            "ON CONFLICT(id) DO UPDATE SET content = excluded.content",
+            (device.id, device.model_dump_json()),
+        )
+
+
+def frozen(database: sqlite3.Connection, first: date, last: date) -> dict[date, Hours]:
+    """Journées figées, telles qu'elles ont été écrites."""
+    rows = database.execute(
+        "SELECT day, content FROM unmetered_days WHERE day BETWEEN ? AND ?",
+        (first.isoformat(), last.isoformat()),
+    ).fetchall()
+    return {
+        date.fromisoformat(day): {
+            datetime.fromisoformat(moment): parts for moment, parts in json.loads(content).items()
+        }
+        for day, content in rows
+    }
+
+
+def freeze(
+    database: sqlite3.Connection,
+    days: Mapping[date, Hours],
+    now: datetime,
+    revised: Collection[date] = (),
+) -> None:
+    """Fige ces journées. Une journée déjà figée ne change que si elle est dans ``revised`` : un
+    changement voulu par l'utilisateur, noté comme tel (``revised_at``)."""
+    with database:
+        for day, hours in days.items():
+            content = json.dumps(
+                {
+                    moment.isoformat(): {key: round(kwh, 6) for key, kwh in parts.items()}
+                    for moment, parts in sorted(hours.items())
+                }
+            )
+            stamp = now.isoformat()
+            database.execute(
+                "INSERT INTO unmetered_days (day, content, frozen_at) VALUES (?, ?, ?) "
+                "ON CONFLICT(day) DO "
+                + (
+                    "UPDATE SET content = excluded.content, revised_at = excluded.frozen_at"
+                    if day in revised
+                    else "NOTHING"
+                ),
+                (day.isoformat(), content, stamp),
+            )
+
+
+RESTORED_KEY = "unmetered.restored"
+DISMISSED_KEY = "unmetered.dismissed"
+
+
+def restored(database: sqlite3.Connection) -> Pattern | None:
+    """Dernière suggestion rétablie : posée avant les autres, même plus grosses."""
+    row = database.execute(
+        "SELECT value FROM app_settings WHERE key = ?", (RESTORED_KEY,)
+    ).fetchone()
+    return Pattern.model_validate_json(row[0]) if row else None
+
+
+def save_restored(database: sqlite3.Connection, pattern: Pattern) -> None:
+    with database:
+        database.execute(
+            "INSERT INTO app_settings VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (RESTORED_KEY, pattern.model_dump_json()),
+        )
+
+
+def dismissed(database: sqlite3.Connection) -> list[Pattern]:
+    row = database.execute(
+        "SELECT value FROM app_settings WHERE key = ?", (DISMISSED_KEY,)
+    ).fetchone()
+    return [Pattern.model_validate(item) for item in json.loads(row[0])] if row else []
+
+
+def save_dismissed(database: sqlite3.Connection, found: Sequence[Pattern]) -> None:
+    with database:
+        database.execute(
+            "INSERT INTO app_settings VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (DISMISSED_KEY, json.dumps([one.model_dump() for one in found])),
+        )

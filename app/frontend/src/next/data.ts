@@ -276,6 +276,8 @@ export interface GapReason {
   kwh?: number | null;
   planned_kwh?: number | null;
   total_kwh?: number | null;
+  estimated_kwh?: number | null; // part qui pourrait correspondre à ``estimated_for``
+  estimated_for?: string[]; // équipements déclarés sans capteur
   consumption_kwh?: number | null;
   production_kwh?: number | null;
   level_percent?: number | null;
@@ -328,6 +330,30 @@ export interface DayCycle {
   solar_percent?: number | null; // aucun tant qu'une de ses heures n'est pas connue
 }
 
+export type EstimateIcon = "AirConditioner" | "Heater" | "Oven" | "Vehicle" | "OtherLoad";
+
+/** Énergie estimée d'un équipement sans capteur, ou de plusieurs dont le partage n'est pas connu
+ * (``unmetered.py``). Jamais une mesure. */
+export interface Estimate {
+  key: string; // « unmetered: » et les identifiants
+  devices: string[];
+  names: string[];
+  icon: EstimateIcon;
+  linked: string | null; // appareil suivi qui a pris la suite
+  parent: string | null; // appareil suivi qui le mesure déjà
+  energy_kwh: number;
+  cost_eur: number | null;
+  solar_percent: number | null;
+  covered_kwh?: number | null;
+  priced_kwh?: number | null;
+  priced_cost_eur?: number | null;
+  days: number;
+  slots: [number, number][];
+  reduced?: boolean; // des mesures ont changé depuis
+  refining?: boolean;
+  missing_hours?: number; // heures sans mesure de son capteur
+}
+
 export interface DayReport {
   day: string;
   when: "past" | "today" | "future";
@@ -354,6 +380,8 @@ export interface DayReport {
   devices: DeviceEnergy[]; // jusqu'à la dernière heure close
   devices_now?: Record<string, number>; // aujourd'hui, appareils à cycles : jusqu'au dernier relevé
   unmeasured: Unmeasured | null;
+  estimates?: Estimate[]; // équipements déclarés sans capteur, à part des appareils suivis
+  estimate_hours?: Record<string, Record<string, number>>; // leur part de chaque heure
   planned_costs: Record<string, number>;
   rows: PastRow[];
   cycles?: DayCycle[]; // cycles finis partis ce jour-là
@@ -375,6 +403,7 @@ export interface PeriodReport {
   buckets: { start: string; balance: Balance }[];
   devices: DeviceEnergy[];
   unmeasured: Unmeasured | null;
+  estimates?: Estimate[];
 }
 
 export interface CycleRecord {

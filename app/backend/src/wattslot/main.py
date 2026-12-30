@@ -54,6 +54,7 @@ from wattslot import (
     published_sensors,
     report,
     templates,
+    unmetered_history,
     upstream,
     user_requests,
 )
@@ -673,6 +674,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         history_warm_up = (
             asyncio.create_task(house_history.warm_up(app.state)) if aggregator else None
         )
+        # Équipements sans capteur : estimations figées une fois assez anciennes.
+        estimates_loop = (
+            asyncio.create_task(unmetered_history.freeze_loop(app.state)) if aggregator else None
+        )
         # Rappels « Me le rappeler » (lot 6b.3), envoyés à l'heure par une boucle d'une minute.
         reminder_loop = (
             ReminderLoop(acting, database, lambda: raw.zone) if acting is not None else None
@@ -696,6 +701,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             cleanup_stop.set()
             if history_warm_up:
                 await _cancelled(history_warm_up)
+            if estimates_loop:
+                await _cancelled(estimates_loop)
             with contextlib.suppress(Exception):
                 await cleanup
             # Chaque étape à part : une erreur dans l'une (connexion à HA à demi ouverte…) ne
@@ -2112,6 +2119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(views_routes.router)
     app.include_router(views_layout.router)
     app.include_router(house_history.router)
+    app.include_router(unmetered_history.router)
 
     # Interface compilée (image Docker) : servie à la racine, après les routes de l'API.
     if settings.static_dir and settings.static_dir.is_dir():

@@ -84,6 +84,9 @@ class GapReason(BaseModel):
     kwh: float | None = None
     planned_kwh: float | None = None
     total_kwh: float | None = None
+    # Part de ``kwh`` qui pourrait correspondre à ces équipements déclarés sans capteur.
+    estimated_kwh: float | None = None
+    estimated_for: list[str] = []
     consumption_kwh: float | None = None
     production_kwh: float | None = None
     level_percent: float | None = None
@@ -126,6 +129,8 @@ class Facts:
     managed: frozenset[str] = frozenset()  # appareils que le calcul place
     # Appareil → celui dont la mesure le compte déjà (``upstream.py``).
     upstream: Mapping[str, str] = field(default_factory=dict)
+    # Équipement déclaré sans capteur → son énergie estimée : jamais une mesure, ni une cause sûre.
+    estimated: Mapping[str, Mapping[int, float]] = field(default_factory=dict)
     planned: Mapping[str, Sequence[float]] | None = None
     grid_charge: Mapping[int, float] = field(default_factory=dict)
     planned_grid_charge: Mapping[int, float] = field(default_factory=dict)
@@ -305,7 +310,20 @@ def consumption_reasons(facts: Facts) -> Callable[[range, float], list[GapReason
             else rest >= UNATTRIBUTED_SHARE * total
         )
         if gap > 0 and facts.devices and missing and _counts(rest, gap):
-            kept.append(GapReason(code="unattributed", kwh=_kwh(rest), total_kwh=_kwh(total)))
+            guessed = {
+                name: own
+                for name, series in facts.estimated.items()
+                if (own := _over(series, hours)) >= REASON_KWH
+            }
+            kept.append(
+                GapReason(
+                    code="unattributed",
+                    kwh=_kwh(rest),
+                    total_kwh=_kwh(total),
+                    estimated_kwh=_kwh(min(rest, sum(guessed.values()))) if guessed else None,
+                    estimated_for=sorted(guessed, key=lambda name: -guessed[name]),
+                )
+            )
         return kept
 
     return reasons

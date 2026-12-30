@@ -38,7 +38,10 @@ function useSaid(): (range: GapRange) => string[] {
       case "less":
         return [t(`next.gaps.reason.${reason.code}`, { device, kwh, planned })];
       case "unattributed":
-        return [t("next.gaps.reason.unattributed", { kwh, total: energyText(reason.total_kwh) })];
+        return [
+          t("next.gaps.reason.unattributed", { kwh, total: energyText(reason.total_kwh) }),
+          ...(reason.estimated_kwh && reason.estimated_for?.length ? [t("next.gaps.reason.estimated", { kwh: `≈\u00a0${energyText(reason.estimated_kwh)}`, devices: new Intl.ListFormat(language).format(reason.estimated_for) })] : []),
+        ];
       case "grid_charge":
         return [t((reason.planned_kwh ?? 0) < NOTHING ? "next.gaps.reason.grid_charge_new" : "next.gaps.reason.grid_charge")];
       case "grid_charge_less":

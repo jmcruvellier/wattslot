@@ -77,9 +77,37 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
             {t("next.nav.devices")}{"\u00a0"}<Help text={t(item.measured ? "next.hour_whole" : "next.hour_whole_planned")} about={t("next.nav.devices")} />
           </h3>
           <Devices lines={hourDetails(timeline, hour, data.when === "today" ? minute / 60 : null, t)} timeline={timeline} past={data.when === "past"} own={(key) => (item.measured ? data.device_hours?.[key]?.[hour] : undefined)} />
+          <Estimates report={data} hour={hour} />
         </>
       )}
     </div>
+  );
+}
+
+/** Équipements sans capteur : la part estimée de cette heure. */
+function Estimates({ report, hour }: { report: DayReport; hour: number }) {
+  const { t } = useI18n();
+  const { go } = usePanel();
+  const found = (report.estimates ?? []).flatMap((item) => {
+    const kwh = report.estimate_hours?.[item.key]?.[hour] ?? 0;
+    return kwh >= 0.005 ? [{ item, kwh }] : [];
+  });
+  if (found.length === 0) return null;
+  return (
+    <ul className="nx-list">
+      {found.map(({ item, kwh }) => (
+        <li key={item.key}>
+          <Plain onClick={() => go({ view: "devices", device: item.linked ?? item.key.split("+")[0], tab: null })}>
+            <DeviceGlyph kind={item.icon} size={28} />
+            <span>
+              <b>{item.names.join(" / ")}</b>
+              <small>{t(item.devices.length > 1 ? "next.unmetered.unknown_split" : "next.unmetered.estimated")}</small>
+            </span>
+            <strong>{`≈\u00a0${energyText(kwh, 2)}`}</strong>
+          </Plain>
+        </li>
+      ))}
+    </ul>
   );
 }
 

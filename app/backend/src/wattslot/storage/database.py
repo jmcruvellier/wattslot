@@ -406,6 +406,22 @@ MIGRATIONS: tuple[str, ...] = (
         content TEXT NOT NULL
     )
     """,
+    # Équipements déclarés sans capteur, et leurs estimations de chaque jour une fois figées
+    # (``unmetered.py``). ``revised_at`` : refaite après un changement voulu par l'utilisateur.
+    """
+    CREATE TABLE unmetered_devices (
+        id TEXT PRIMARY KEY,
+        content TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE unmetered_days (
+        day TEXT PRIMARY KEY,
+        content TEXT NOT NULL,
+        frozen_at TEXT NOT NULL,
+        revised_at TEXT
+    )
+    """,
 )
 
 
