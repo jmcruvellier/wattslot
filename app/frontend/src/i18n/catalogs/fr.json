@@ -2817,6 +2817,7 @@
       "chart_year": "Mois par mois",
       "mean": "moyenne",
       "total": "Total",
+      "no_measure": "Aucune mesure disponible",
       "estimated": "Répartition estimée d'après 28 jours d'habitudes.",
       "refining": "Elle peut encore s'affiner.",
       "short": "Répartition indisponible : il faut au moins 14 jours mesurés autour de cette période.",

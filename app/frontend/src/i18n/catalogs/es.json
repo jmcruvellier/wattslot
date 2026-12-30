@@ -2817,6 +2817,7 @@
       "chart_year": "Mes a mes",
       "mean": "media",
       "total": "Total",
+      "no_measure": "Ninguna medida disponible",
       "estimated": "Reparto estimado a partir de 28 días de hábitos.",
       "refining": "Aún puede afinarse.",
       "short": "Reparto no disponible: se necesitan al menos 14 días medidos en torno a este periodo.",

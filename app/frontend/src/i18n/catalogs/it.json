@@ -2817,6 +2817,7 @@
       "chart_year": "Mese per mese",
       "mean": "media",
       "total": "Totale",
+      "no_measure": "Nessuna misura disponibile",
       "estimated": "Ripartizione stimata da 28 giorni di abitudini.",
       "refining": "Può ancora affinarsi.",
       "short": "Ripartizione non disponibile: servono almeno 14 giorni misurati intorno a questo periodo.",

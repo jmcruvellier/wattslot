@@ -2817,6 +2817,7 @@
       "chart_year": "Monat für Monat",
       "mean": "Mittelwert",
       "total": "Gesamt",
+      "no_measure": "Keine Messung verfügbar",
       "estimated": "Aufteilung geschätzt aus den Gewohnheiten von 28 Tagen.",
       "refining": "Sie kann sich noch verfeinern.",
       "short": "Aufteilung nicht verfügbar: Dafür sind mindestens 14 gemessene Tage um diesen Zeitraum nötig.",

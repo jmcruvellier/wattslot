@@ -2817,6 +2817,7 @@
       "chart_year": "Month by month",
       "mean": "average",
       "total": "Total",
+      "no_measure": "No measurement available",
       "estimated": "Breakdown estimated from 28 days of habits.",
       "refining": "It may still be refined.",
       "short": "Breakdown not available: it takes at least 14 measured days around this period.",

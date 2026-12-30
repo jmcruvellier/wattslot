@@ -1440,6 +1440,10 @@ html[data-design="next"] .nx select.nx-period-select {
   align-content: start;
 }
 
+.nx-unattributed li small {
+  white-space: pre-line;
+}
+
 .nx-unattributed li > b {
   justify-items: end;
   font-weight: 650;

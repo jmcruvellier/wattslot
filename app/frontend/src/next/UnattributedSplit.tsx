@@ -29,7 +29,8 @@ export function UnattributedSplit({ split, energy, period }: { split: Unattribut
     if (part.kind === "peak" && period !== "day") return days(part.days);
     if (part.kind === "other" || part.kind === "unsplit") return t(`next.unattributed.${part.kind}_help`);
     const said = part.slots.map((item) => (period === "day" ? slot(item.start, item.end) : `${slot(item.start, item.end)}, ${days(item.days)}`));
-    return [...said, part.more_slots && t("next.unattributed.more_slots")].filter(Boolean).join(" · ");
+    // Une plage et ses jours par ligne ; un jour seul tient sur une.
+    return [...said, part.more_slots && t("next.unattributed.more_slots")].flatMap((text) => (text ? [text.replaceAll(" ", "\u00a0")] : [])).join(period === "day" ? " · " : "\n");
   };
   // Les énergies écrites s'additionnent au total écrit, et les parts à 100.
   const shown = split.parts.map((part) => part.energy_kwh);
@@ -59,7 +60,8 @@ export function UnattributedSplit({ split, energy, period }: { split: Unattribut
               }))
             : [0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }))
         }
-        stops={[...bars.keys()].map((x) => x + 0.5)}
+        // Toutes les cases, même sans mesure : janvier vide donnait sinon les chiffres de juin.
+        stops={Array.from({ length: size }, (_, x) => x + 0.5)}
         min={0.1}
         tight
         gaps={Array.from({ length: size }, (_, x) => x)
@@ -69,15 +71,17 @@ export function UnattributedSplit({ split, energy, period }: { split: Unattribut
         read={(at) => {
           const x = Math.floor(at);
           const parts = bars.get(x);
-          if (!parts) return null;
+          const title = period === "year" ? month(x + 1) : `${wholeHour(x, language)} – ${slotEnd(x, language)}`;
+          if (!parts) return { title, rows: [{ label: t("next.unattributed.no_measure"), value: "" }] };
           const kinds = KINDS.filter((kind) => (parts[kind] ?? 0) >= 0.005);
           const total = Object.values(parts).reduce((sum, value) => sum + value, 0);
-          const values = roundedParts(kinds.map((kind) => parts[kind] ?? 0), total, 2);
+          const digits = period === "year" ? 1 : 2;
+          const values = roundedParts(kinds.map((kind) => parts[kind] ?? 0), total, digits);
           return {
-            title: period === "year" ? month(x + 1) : `${wholeHour(x, language)} – ${slotEnd(x, language)}${period === "month" ? ` · ${t("next.unattributed.mean")}` : ""}`,
+            title: period === "month" ? `${title} · ${t("next.unattributed.mean")}` : title,
             rows: [
-              { label: t("next.unattributed.total"), value: energyText(total, period === "year" ? 1 : 2) },
-              ...kinds.map((kind, index) => ({ label: t(`next.unattributed.${kind}`), value: energyText(period === "year" ? parts[kind] : values[index], period === "year" ? 1 : 2), color: color(kind) })),
+              { label: t("next.unattributed.total"), value: energyText(total, digits) },
+              ...kinds.map((kind, index) => ({ label: t(`next.unattributed.${kind}`), value: energyText(values[index], digits), color: color(kind) })),
             ],
           };
         }}

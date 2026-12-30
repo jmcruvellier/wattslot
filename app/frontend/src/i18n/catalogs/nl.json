@@ -2817,6 +2817,7 @@
       "chart_year": "Maand per maand",
       "mean": "gemiddelde",
       "total": "Totaal",
+      "no_measure": "Geen meting beschikbaar",
       "estimated": "Verdeling geschat op basis van 28 dagen gewoonten.",
       "refining": "Ze kan nog verfijnen.",
       "short": "Verdeling niet beschikbaar: er zijn minstens 14 gemeten dagen rond deze periode nodig.",
