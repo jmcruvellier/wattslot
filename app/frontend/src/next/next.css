@@ -206,6 +206,11 @@ html[data-design="next"] {
   --nx-speed-0: #4f95ab;
   --nx-speed-1: #8f70c9;
   --nx-speed-2: #dc7350;
+  --nx-rest-base: #4f95ab;
+  --nx-rest-recurring: #8f70c9;
+  --nx-rest-peak: #dc7350;
+  --nx-rest-other: #8d949c;
+  --nx-rest-unsplit: color-mix(in srgb, var(--text-dim) 45%, transparent);
 }
 
 /* Cycles d'une même journée : la première couleur est celle du thème, les autres s'en distinguent
@@ -1388,6 +1393,72 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-devices-share dt {
   flex: none;
   max-width: 60%;
+}
+
+/* Consommation non attribuée : graphique bas, puis une ligne par catégorie. */
+.nx-unattributed {
+  display: grid;
+  gap: var(--s1);
+}
+
+.nx-unattributed small {
+  color: var(--text-dim);
+  font-weight: 400;
+  font-size: var(--xs);
+}
+
+.nx-unattributed .nx-plot {
+  height: calc(6.4 * var(--sz));
+  min-height: 0;
+}
+
+.nx-unattributed ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17em, 100%), 1fr));
+  gap: var(--s1) var(--s5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nx-unattributed li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--s2);
+  line-height: 1.3;
+}
+
+.nx-unattributed li > i {
+  width: 10px;
+  height: 10px;
+  margin-top: 0.35em;
+  border-radius: 2px;
+}
+
+.nx-unattributed li > :is(span, b) {
+  display: grid;
+  align-content: start;
+}
+
+.nx-unattributed li > b {
+  justify-items: end;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.nx-unattributed-facts > span + span::before {
+  content: " · ";
+}
+
+@media (max-width: 599px) {
+  /* La part de la maison, puis le coût et le soleil : jamais coupés au milieu. */
+  .nx-unattributed-facts > span {
+    display: block;
+  }
+
+  .nx-unattributed-facts > span + span::before {
+    content: none;
+  }
 }
 
 .nx-devices-pane {

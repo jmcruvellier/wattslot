@@ -40,6 +40,7 @@ import { CoverageNote, DayNav, lastMeasure, PeriodPicker } from "./PeriodPicker"
 import { dayName, periodName, periodStart, useFirstPeriod } from "./periods";
 import { Btn, Facts, Message, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
+import { UnattributedSplit } from "./UnattributedSplit";
 
 /** La consommation par source, en maison à étages : chaque étage donne son énergie et sa part. */
 export function StackedHouse({ balance }: { balance: Balance }) {
@@ -570,7 +571,7 @@ function ConsumptionPane({ report }: { report: DayReport }) {
 
 /** Ce que les appareils suivis expliquent de la maison, sur les heures où elle est mesurée : un
  * appareil l'est souvent depuis plus longtemps, son total ne se compare donc pas au sien. */
-function DevicesShare({ devices, unmeasured, total }: { devices: DeviceEnergy[]; unmeasured: Unmeasured | null; total: number | null }) {
+function DevicesShare({ devices, unmeasured, total, period }: { devices: DeviceEnergy[]; unmeasured: Unmeasured | null; total: number | null; period: Period }) {
   const { t } = useI18n();
   const { money } = useCurrency();
   const house = useHouse();
@@ -581,7 +582,6 @@ function DevicesShare({ devices, unmeasured, total }: { devices: DeviceEnergy[];
   if (total === null) return <p className="nx-note nx-devices-share">{t("next.covered_none")}</p>;
   if (!known && !unmeasured) return null;
   const details = unmeasured && [
-    t("next.share_rest_help"),
     unmeasured.cost_eur !== null && money(unmeasured.cost_eur),
     unmeasured.solar_percent !== null && house.solar && t("next.solar_share", { percent: sharePart(unmeasured.solar_percent) }),
   ];
@@ -590,9 +590,19 @@ function DevicesShare({ devices, unmeasured, total }: { devices: DeviceEnergy[];
       <Facts
         items={[
           known && { label: t("next.share_devices"), value: energyText(covered) },
-          details && { label: t("next.unmeasured"), value: energyText(unmeasured.energy_kwh), help: details.filter(Boolean).join(" · ") },
+          details && {
+            label: t("next.unattributed.name"),
+            value: energyText(unmeasured.energy_kwh),
+            help: (
+              <span className="nx-unattributed-facts">
+                <span>{t("next.unattributed.of_house", { percent: sharePart((100 * unmeasured.energy_kwh) / total) })}</span>
+                {details.some(Boolean) && <span>{details.filter(Boolean).join(" · ")}</span>}
+              </span>
+            ),
+          },
         ]}
       />
+      {unmeasured?.split && <UnattributedSplit split={unmeasured.split} energy={unmeasured.energy_kwh} period={period} />}
       {known && outside > 0.5 && <p className="nx-note">{t("next.share_outside", { energy: energyText(outside) })}</p>}
       {known && covered > total * 1.02 && covered - total > 0.1 && <p className="nx-note">{t("next.share_over")}</p>}
     </div>
@@ -601,14 +611,14 @@ function DevicesShare({ devices, unmeasured, total }: { devices: DeviceEnergy[];
 
 /** Équipements de la période, du plus gros au plus petit, à la même échelle ; ce qu'aucun
  * n'explique est dit au-dessus, hors du classement. */
-export function DevicesPane({ devices, unmeasured, total, note }: { devices: DeviceEnergy[]; unmeasured: Unmeasured | null; total: number | null; note?: string }) {
+export function DevicesPane({ devices, unmeasured, total, period, note }: { devices: DeviceEnergy[]; unmeasured: Unmeasured | null; total: number | null; period: Period; note?: string }) {
   const { t } = useI18n();
   const { go } = usePanel();
   const shown = devices.filter((item) => (item.energy_kwh ?? 0) >= 0.005 || (item.partial_kwh ?? 0) >= 0.05).sort((a, b) => (leastOf(b) ?? 0) - (leastOf(a) ?? 0));
   if (shown.length === 0 && !unmeasured) return <Message title={t("next.no_device_energy")} />;
   return (
     <div className="nx-devices-pane">
-      <DevicesShare devices={devices} unmeasured={unmeasured} total={total} />
+      <DevicesShare devices={devices} unmeasured={unmeasured} total={total} period={period} />
       <EnergyList devices={shown} every={devices} note={note} onOpen={(key) => go({ view: "devices", device: key, tab: null })} />
     </div>
   );
@@ -887,7 +897,7 @@ function DayTabContent({ tab, whole, report, view, footnote }: { tab: DayTab; wh
   if (tab === "cost") return <CostPane balance={report.balance} state={dayCostState(report)} costs={report.costs} solar={report.solar} battery={report.battery} footnote={footnote} day={report} head={<DayCostHead report={whole} measured={report.basis === "measured"} />} />;
   if (tab === "consumption") return <ConsumptionPane report={report} />;
   if (tab === "devices") {
-    return <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={(report.measured ?? report).balance.consumption_kwh} note={report.when === "today" ? t("next.devices_so_far") : report.when === "future" ? t("next.devices_planned") : undefined} />;
+    return <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={(report.measured ?? report).balance.consumption_kwh} period="day" note={report.when === "today" ? t("next.devices_so_far") : report.when === "future" ? t("next.devices_planned") : undefined} />;
   }
   // Une prévision porte sur le jour entier : elle ne se compare pas à une partie du jour.
   return <ForecastPane report={whole} view={view} />;
@@ -1232,7 +1242,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
                   </ul>
                 </div>
               )}
-              {tab === "devices" && <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={report.balance.consumption_kwh} note={t("next.devices_cost")} />}
+              {tab === "devices" && <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={report.balance.consumption_kwh} period={period} note={t("next.devices_cost")} />}
             </div>
           )}
           {!report && !read.loading && (
