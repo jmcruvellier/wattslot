@@ -30,7 +30,7 @@ const device = (more: Partial<DayDevice> = {}): DayDevice => ({
   shared_with: [],
   ...more,
 });
-const clim = (more: Partial<DayDevice> = {}) => device({ id: "clim", name: "Climatisation", icon: "AirConditioner", usual: [[4, 6]], counted_kwh: 3.1, day_kwh: 3.1, can_skip: true, can_run: false, ...more });
+const clim = (more: Partial<DayDevice> = {}) => device({ id: "clim", name: "Climatisation", icon: "AirConditioner", usual: [[4, 6]], counted_kwh: 3.1, day_kwh: 3.1, can_skip: true, ...more });
 
 const open = vi.fn<(panel: Panel | null) => void>();
 const text = () => document.body.textContent?.replace(/[\u00a0\u202f]/g, " ") ?? "";
@@ -74,7 +74,7 @@ it("prévu d'habitude : ne tournera pas, gardé puis recalculé", async () => {
   await screen.findByText("Climatisation");
   expect(text()).toContain("D'habitude de 4h à 6h");
   expect(text()).toContain("≈ 3,1 kWh comptés dans la prévision");
-  expect(button("Tournera, Climatisation")).toBeNull();
+  expect(button("Tournera, Climatisation")).toBeVisible(); // les mêmes choix pour tous
   await userEvent.click(button("Ne tournera pas, Climatisation")!);
   await waitFor(() => expect(sent).toHaveLength(2));
   expect(sent).toEqual([
@@ -120,7 +120,7 @@ it("aujourd'hui, une heure passée ne se propose plus", async () => {
 });
 
 it("annoncé : le dit, et s'annule", async () => {
-  const off = clim({ runs: false, told_kwh: 3.1, can_skip: false, can_move: false, can_cancel: true });
+  const off = clim({ runs: false, told_kwh: 3.1, can_skip: false, can_run: false, can_move: false, can_cancel: true });
   const on = device({ runs: true, told: [[12, 15]], told_kwh: 3.2, can_run: false, can_cancel: true });
   const sent = show([off, on]);
   await screen.findByText("Ne tournera pas");

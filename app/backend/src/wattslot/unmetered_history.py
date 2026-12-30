@@ -466,7 +466,6 @@ def timeline_rows(
 # --- Annoncé pour un jour -----------------------------------------------------------------------
 
 LAST_DAY = 6  # comme les départs choisis : le dernier jour du plan
-PARTLY = 0.75  # la prévision compte moins que cette part d'une journée où il tourne
 
 
 class DayDevice(BaseModel):
@@ -549,11 +548,12 @@ def day_devices(state: Any, house: House, day: date, now: datetime) -> DayDevice
                 told=_spans(told),
                 told_kwh=round(energy if runs else sum(visible.values()), 3),
                 can_skip=current is None and any(hour >= first for hour in visible),
+                # Même quand la prévision le compte déjà en entier : chaque équipement offre les
+                # mêmes choix, et celui-ci confirme ses heures habituelles.
                 can_run=not others
                 and current is None
                 and usual is not None
-                and any(hour >= first for hour in usual.hours)
-                and sum(part.values()) < PARTLY * usual.kwh,
+                and any(hour >= first for hour in usual.hours),
                 can_move=not others and usual is not None and runs is not False,
                 can_cancel=current is not None and any(hour >= first for hour in changed),
                 shared_with=others,
@@ -576,7 +576,7 @@ def _entry(
         raise refuse("power_unknown")
     if form.start is None or form.end is None:
         if not device.can_run:
-            raise refuse("already_counted")
+            raise refuse("cannot_run")
         hours = {hour: kwh for hour, kwh in usual.hours.items() if hour >= first}
     else:
         if not device.can_move:

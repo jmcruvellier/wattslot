@@ -348,3 +348,18 @@ def test_a_day_when_it_runs_is_never_less_than_the_forecast_counts() -> None:
     assert usual.kwh == pytest.approx(3.0)
     less = unmetered_history._usual_day(device, TOMORROW, seen, {4: 0.5})
     assert less is not None and less.kwh == pytest.approx(2.0)
+
+
+def test_a_device_counted_in_full_is_confirmed_too(world: World) -> None:
+    """Prévu tous les jours : « tournera » est proposé comme aux autres, sans rien compter deux
+    fois."""
+    world.meters = Meters(lambda day: {4: 1.5, 5: 1.5})
+    key = world.declare()
+    found = shown(world)
+    assert (found["can_skip"], found["can_run"], found["can_move"]) == (True, True, True)
+    tell(world, key, runs=True)
+    assert sum(abs(kwh) for kwh in change(world).values()) == pytest.approx(0.0, abs=0.1)
+    (row,) = rows(world)
+    assert (row.runs, row.bars[0].start_hour, row.bars[0].end_hour) == (True, 4, 6)
+    assert shown(world)["can_cancel"] and not shown(world)["can_run"]
+    tell(world, key, code=409, runs=True)
