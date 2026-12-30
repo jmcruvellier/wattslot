@@ -326,6 +326,8 @@
   "assistant.facts.mean_rebuilt": "durchschnittliche Dauer unbekannt: Die Zyklen dieses Zeitraums sind aus Stundenwerten rekonstruiert, ihre Dauer wurde nicht gemessen",
   "assistant.facts.energy": "gemessene Energie {value}",
   "assistant.facts.included": "bereits in der Energie von {device} enthalten",
+  "assistant.facts.includes": "{devices} darin bereits enthalten",
+  "assistant.facts.whole_home": "{value} für das ganze Haus, von keinem erfassten Gerät gemessen",
   "assistant.facts.unchanged": "Zähler unverändert seit {date}, Sensor prüfen: das heißt nicht null Verbrauch",
   "assistant.facts.partial": "unvollständige Messung, mindestens {value}",
   "assistant.facts.exceeded": "weniger als die dahinter angeschlossenen Geräte: Messungen prüfen",

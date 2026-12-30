@@ -225,7 +225,7 @@ def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: Tes
     day = datetime.now(PARIS).date() - timedelta(days=1)
     url = f"/api/history/day/{day}"
     apart = api.get(url).json()
-    assert "device_notes" not in asyncio.run(get_energy(state, day.isoformat()))
+    assert "whole_home_not_measured" not in asyncio.run(get_energy(state, day.isoformat()))
 
     link = {"stat_consumption": "sensor.dryer", "included_in_stat": "sensor.heater"}
     state.home_assistant = SimpleNamespace(energy_preferences={"device_consumption": [link]})
@@ -246,13 +246,16 @@ def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: Tes
 
     said = "déjà comptée dans l'énergie de Ballon cellier"
     tool = asyncio.run(get_energy(state, day.isoformat()))
-    assert tool["device_notes"]["Sèche-linge"] == said
+    devices = tool["measured"]["devices"]
     half = f"{dryer['energy_kwh']:.2f}\u00a0kWh".replace(".", ",")
-    assert tool["device_notes"]["Ballon cellier"].startswith(f"dont {half} qu'aucun appareil")
+    assert devices["Sèche-linge"] == f"{half} ; {said}"
     total = f"{2 * dryer['energy_kwh']:.2f}\u00a0kWh".replace(".", ",")
-    assert tool["all_tracked_devices"] == total == tool["measured"]["devices"]["Ballon cellier"]
+    assert tool["all_tracked_devices"] == total
+    assert devices["Ballon cellier"].startswith(
+        f"{total} ; Sèche-linge déjà compris dedans ; dont {half} qu'aucun appareil"
+    )
     rest = f"{once['unmeasured']['energy_kwh']:.2f}\u00a0kWh".replace(".", ",")
-    assert tool["not_measured_by_any_device"] == rest
+    assert tool["whole_home_not_measured"].startswith(f"{rest} pour toute la maison")
     asked = _facts(state, "Quelle consommation n'est mesurée par aucun appareil hier ?")
     assert f"dont {rest} qu'aucun appareil suivi ne mesure" in asked
     # Le total seul, demandé simplement, reste une phrase simple.
@@ -282,8 +285,9 @@ def test_a_stuck_counter_is_not_said_to_have_used_nothing(
     state.aggregator = Stuck()
     monkeypatch.setattr(configuration, "keys_with", lambda *_: [])  # suivi seulement
     tool = asyncio.run(get_energy(state, day.isoformat()))
-    assert "Sèche-linge" not in tool["measured"]["devices"]
-    assert tool["device_notes"]["Sèche-linge"].startswith("compteur inchangé depuis le ")
+    said = tool["measured"]["devices"]["Sèche-linge"]
+    assert said.startswith("énergie inconnue") and "compteur inchangé depuis le " in said
+    assert "0,00" not in said
     text = _facts(state, "Combien a consommé le sèche-linge hier ?")
     assert "énergie inconnue" in text and "compteur inchangé" in text and "0,00" not in text
 

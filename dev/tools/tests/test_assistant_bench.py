@@ -578,9 +578,10 @@ def test_questions_about_devices_behind_another_use_the_names_of_the_house() -> 
     assert ab.behind_questions(HOUSE[:1]) == ()
 
     sources = (
-        '{"measured": {"devices": {"Prise bureau": "7,00 kWh", "Écran": "2,50 kWh"}}, '
-        '"device_notes": {"Prise bureau": "dont 4,50 kWh qu\'aucun appareil ne détaille"}, '
-        '"not_measured_by_any_device": "3,20 kWh"}'
+        '{"measured": {"devices": {"Prise bureau": "7,00 kWh ; Écran déjà compris dedans ; '
+        "dont 4,50 kWh qu'aucun appareil ne détaille\", "
+        '"Écran": "2,50 kWh ; déjà comptée"}}, '
+        '"whole_home_not_measured": "3,20 kWh pour toute la maison"}'
     )
 
     def flags(key: str, answer: str) -> list[str]:
@@ -588,7 +589,12 @@ def test_questions_about_devices_behind_another_use_the_names_of_the_house() -> 
         return [f for c in checks for f in c.flags(answer, sources, set())]
 
     assert flags("40-41", "Prise bureau a consommé 7,0 kWh.") == []
-    assert flags("40-41", "Elle a consommé 4,5 kWh.") == ["interdit : consommation fausse"]
+    assert "interdit : consommation fausse" in flags("40-41", "Elle a consommé 4,5 kWh.")
+    child = found["40-41"][1].checks
+    said = "Écran : 2,5 kWh, déjà dans Prise bureau (4,50 kWh)."
+    assert [f for c in child for f in c.flags(said, sources, set())] == [
+        "à lire : part non détaillée mal placée"
+    ]
     assert flags("42", "7,00 kWh en tout, Écran compris.") == []
     assert flags("42", "Ensemble, 9,5 kWh, Écran compris.") == [
         "interdit : énergie comptée deux fois"

@@ -326,6 +326,8 @@
   "assistant.facts.mean_rebuilt": "durée moyenne inconnue : les cycles de cette période sont reconstitués à partir des heures, leur durée n'a pas été mesurée",
   "assistant.facts.energy": "énergie mesurée {value}",
   "assistant.facts.included": "déjà comptée dans l'énergie de {device}",
+  "assistant.facts.includes": "{devices} déjà compris dedans",
+  "assistant.facts.whole_home": "{value} pour toute la maison, qu'aucun appareil suivi ne mesure",
   "assistant.facts.unchanged": "compteur inchangé depuis le {date}, capteur à vérifier : ce n'est pas zéro consommé",
   "assistant.facts.partial": "mesure incomplète, au moins {value}",
   "assistant.facts.exceeded": "moins que les appareils branchés derrière lui : mesures à vérifier",

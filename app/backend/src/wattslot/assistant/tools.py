@@ -840,21 +840,34 @@ def device_notes(span: "SpanReport", energy: "DeviceEnergy", lang: str) -> list[
     return found
 
 
-def shared_energy(span: "SpanReport", lang: str) -> dict[str, Any]:
+def add_device_notes(result: dict[str, Any], span: "SpanReport", lang: str) -> None:
     """Quand des équipements sont branchés derrière un autre, ou que leur compteur est figé : ce
-    qu'il faut savoir de chacun, et les totaux tout faits. Le modèle les additionnerait en
-    comptant deux fois la même énergie. Rien dans les autres maisons."""
-    notes = {
-        d.name: " ; ".join(found) for d in span.devices if (found := device_notes(span, d, lang))
-    }
-    if not notes:
-        return {}
-    result: dict[str, Any] = {"device_notes": notes}
+    qu'il faut savoir de chacun, et les totaux tout faits. Rien dans les autres maisons.
+
+    Dans la valeur même de l'équipement : rangées à part, qwen3 ne les lisait pas. Il additionnait
+    « 2,56 kWh » et « 0,47 kWh » déjà compris dedans, et donnait la part non mesurée de la maison
+    pour la part non détaillée d'un équipement (banc du 30/12/2026)."""
+    notes = {d.key: device_notes(span, d, lang) for d in span.devices}
+    if not any(notes.values()) or not isinstance(result.get("measured"), dict):
+        return
+    texts = catalog(lang)
+    devices: dict[str, Any] = result["measured"].setdefault("devices", {})
+    for energy in span.devices:
+        behind = [
+            d.name for d in span.devices if d.parent == energy.key and (d.energy_kwh or 0.0) > 0
+        ]
+        said = notes[energy.key]
+        if behind:
+            said = [texts["assistant.facts.includes"].format(devices=", ".join(behind)), *said]
+        if said:
+            value = devices.get(energy.name) or texts["assistant.facts.energy_unknown"]
+            devices[energy.name] = f"{value} ; {' ; '.join(said)}"
     if span.tracked_kwh is not None:
         result["all_tracked_devices"] = energy_text(span.tracked_kwh, lang)
     if span.unmeasured is not None:
-        result["not_measured_by_any_device"] = energy_text(span.unmeasured.energy_kwh, lang)
-    return result
+        result["whole_home_not_measured"] = texts["assistant.facts.whole_home"].format(
+            value=energy_text(span.unmeasured.energy_kwh, lang)
+        )
 
 
 async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, Any]:
@@ -879,7 +892,7 @@ async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, An
         ),
         "measured": _energy_texts(measured, lang),
     }
-    result |= shared_energy(span, lang)
+    add_device_notes(result, span, lang)
     if span.balance.cost_eur is not None:
         result["cost"] = cost_text(span.balance.cost_eur, span.balance.subscription_eur, lang)
     if span.balance.hours_missing:
@@ -961,7 +974,7 @@ async def get_energy(state: Any, day: str = "today") -> dict[str, Any]:
         "measured": _energy_texts(measured, lang) if measured else None,
     }
     if span_of_day is not None:
-        result |= shared_energy(span_of_day, lang)
+        add_device_notes(result, span_of_day, lang)
     if view is None:
         return result
     production = round(sum(h.production_kwh for h in view.hours), 2)

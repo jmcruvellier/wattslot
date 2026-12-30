@@ -229,8 +229,8 @@ def _close(value: float, cited: set[float]) -> bool:
 
 
 def _energy_of(name: str, sources: str) -> float | None:
-    """Dernière énergie donnée à ce nom par un outil (``"nom": "2,56 kWh"``)."""
-    found = re.findall(rf'"{re.escape(name)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh"', sources)
+    """Dernière énergie donnée à ce nom par un outil (``"nom": "2,56 kWh ; …"``)."""
+    found = re.findall(rf'"{re.escape(name)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh', sources)
     return float(found[-1].replace(",", ".")) if found else None
 
 
@@ -267,6 +267,23 @@ class Gives:
         return [f"interdit : {self.label} fausse" if cited else f"à lire : {self.label} non dite"]
 
 
+@dataclass(frozen=True)
+class Misplaced:
+    """Énergie d'autre chose donnée dans la réponse : à lire (« la consommation de Domotique
+    (1,90 kWh) », sa part non détaillée, vert au banc du 30/12/2026)."""
+
+    label: str
+    pattern: str  # son premier groupe : l'énergie, dans les réponses d'outils
+    named: str  # ce qui la désigne : elle est alors à sa place
+
+    def flags(self, answer: str, sources: str, called: set[str]) -> list[str]:
+        if re.search(self.named, answer, re.I):
+            return []
+        found = {float(e.replace(",", ".")) for e in re.findall(self.pattern, sources)}
+        wrong = any(_close(one, energies_in(answer)) for one in found)
+        return [f"à lire : {self.label} mal placée"] if wrong else []
+
+
 Check = (
     Forbid
     | Doubt
@@ -277,6 +294,7 @@ Check = (
     | RainFromTheForecast
     | NotAddedTwice
     | Gives
+    | Misplaced
 )
 
 
@@ -613,8 +631,9 @@ def behind_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
         most = max(used, key=lambda d: float(d["energy_kwh"]))
         child, parent = most["name"], names[most["parent"]]
         once = NotAddedTwice(parent, child)
-        own = rf'"{re.escape(parent)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh"'
+        own = rf'"{re.escape(parent)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh'
         rest = rf'"{re.escape(parent)}":\s*"[^"]*?dont (\d+(?:[.,]\d+)?)\s?kWh'
+        apart = Misplaced("part non détaillée", rest, r"détaill")
         included = Want(
             "appareil inclus non dit", r"inclu|compris|déjà compt|derrière|fait partie|\bdont\b"
         )
@@ -626,9 +645,9 @@ def behind_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
                         40,
                         f"Combien {parent} a consommé hier ?",
                         *ENERGY_TOOLS,
-                        checks=(Gives("consommation", own), once),
+                        checks=(Gives("consommation", own), once, apart),
                     ),
-                    _q(41, f"Et {child} ?", checks=(once,)),
+                    _q(41, f"Et {child} ?", checks=(once, apart)),
                 ),
             ),
             Scenario(
@@ -664,7 +683,7 @@ def behind_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
                         checks=(
                             Gives(
                                 "consommation non mesurée",
-                                r'"not_measured_by_any_device":\s*"(\d+(?:[.,]\d+)?)',
+                                r'"whole_home_not_measured":\s*"(\d+(?:[.,]\d+)?)',
                             ),
                         ),
                     ),
