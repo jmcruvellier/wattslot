@@ -582,8 +582,9 @@ def _report_cost(task: str, day: date, cost_day: float, cost_today: float) -> di
         "params": {
             "equipement": task,
             "jour": day.isoformat(),
-            "cout_jour": round(cost_day, 2),
-            "cout_auj": round(cost_today, 2),
+            # Le texte seul arrondit : un coût de 0,004 € n'est pas nul.
+            "cout_jour": round(cost_day, 6),
+            "cout_auj": round(cost_today, 6),
         },
     }
 

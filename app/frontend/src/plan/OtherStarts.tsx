@@ -71,7 +71,7 @@ export default function OtherStarts({
       <p className="other-starts-buttons">
         {alternatives.map((other) => {
           const time = clock(other.start_min, language);
-          const cost = money(other.cost_eur_delta, { digits: 2, signed: true });
+          const cost = money(other.cost_eur_delta, { signed: true });
           const grid = formatNumber(language, other.import_kwh_delta, 1);
           return (
             <Button

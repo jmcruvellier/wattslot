@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { getJson, putJson } from "../api";
 import { useI18n } from "./I18nProvider";
-import { currencySymbol, DEFAULT_CURRENCY, formatMoney, type CurrencyState } from "./money";
+import { currencySymbol, DEFAULT_CURRENCY, formatMoney, formatPrice, unitOf, type CurrencyState } from "./money";
 
 interface CurrencyValue {
   state: CurrencyState | null; // null : pas encore lu (ou illisible), euro en attendant
@@ -45,10 +45,13 @@ export function useCurrency() {
       state: context?.state ?? null,
       save: context?.save ?? (async () => undefined),
       symbol: currencySymbol(language, code),
-      money: (value: number, options?: { digits?: number; maxDigits?: number; signed?: boolean }) =>
-        formatMoney(language, code, value, options),
+      money: (value: number, options?: { signed?: boolean }) => formatMoney(language, code, value, options),
+      /** Plus petite unité affichée : 0,01, ou 1 sans décimales. */
+      unit: unitOf(code),
+      /** Prix d'une heure, sans l'unité, quatre décimales. */
+      price: (value: number) => formatPrice(language, code, value, 4),
       /** Prix du kWh, deux ou trois décimales : « 0,25 €/kWh », « 0,138 €/kWh ». */
-      perKwh: (value: number) => `${formatMoney(language, code, value, { digits: 2, maxDigits: 3 })}/kWh`,
+      perKwh: (value: number) => `${formatPrice(language, code, value, 2, 3)}/kWh`,
     }),
     [code, context, language],
   );

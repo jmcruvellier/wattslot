@@ -32,7 +32,7 @@ const HIGHLIGHT: Partial<Record<ObjectivePreset, IndicatorKey>> = {
 // Espace insécable : une valeur ne se sépare pas de son unité.
 function value(key: IndicatorKey, indicators: Indicators, money: (value: number) => string): string {
   const raw = indicators[key];
-  if (key === "cost_eur") return money(raw ?? 0);
+  if (key === "cost_eur") return raw == null ? "—" : money(raw);
   if (key === "co2_kg") return `${kwh(raw)}\u00a0kg`;
   if (key.endsWith("_percent")) return `${percent(raw)}\u00a0%`;
   return `${kwh(raw)}\u00a0kWh`;

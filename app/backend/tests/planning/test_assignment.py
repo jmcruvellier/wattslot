@@ -300,8 +300,10 @@ def test_a_real_sun_tomorrow_still_wins_and_says_the_cost() -> None:
     (report,) = reports
     assert report["code"] == "tache_reportee_cout"
     # Aujourd'hui : 1,2 kWh à 0,20 ; demain : 80 % au soleil (revente perdue), le reste payé.
-    assert report["params"]["cout_auj"] == 0.24
-    assert report["params"]["cout_jour"] == round(1.2 * 0.8 * 0.06 + 1.2 * 0.2 * 0.25, 2)
+    assert report["params"]["cout_auj"] == pytest.approx(0.24, abs=0.005)
+    assert report["params"]["cout_jour"] == pytest.approx(
+        1.2 * 0.8 * 0.06 + 1.2 * 0.2 * 0.25, abs=0.005
+    )
     assert warning_text(report, "fr").replace(chr(160), " ") == (
         "Lave-vaisselle reporté au Mardi 13 Octobre 2026 : environ 0,12 € ce jour-là, "
         "contre 0,24 € aujourd'hui."

@@ -341,7 +341,7 @@ def whole_day(
                 planned.cost_eur
                 + sum(price[h] * kwh for h, kwh in imported.items())
                 - sum(export_price[h] * kwh for h, kwh in exported.items()),
-                3,
+                6,  # l'écran seul arrondit : 0,0004 € n'est pas zéro
             ),
             "import_kwh": round(planned.import_kwh + sum(imported.values()), 3),
             "export_kwh": round(exported_total, 3),

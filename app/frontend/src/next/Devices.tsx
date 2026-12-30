@@ -282,7 +282,7 @@ function Total({ devices }: { devices: DeviceEnergy[] }) {
       <strong>{energyText(all)}</strong>
       {costs.length > 0 && (
         <strong>
-          {money(costs.reduce((sum, item) => sum + (item.cost ?? 0), 0), { digits: 2 })}
+          {money(costs.reduce((sum, item) => sum + (item.cost ?? 0), 0))}
           {share < 0.995 && <small> {t("next.cost_share", { percent: percent(Math.floor(share * 100)) })}</small>}
         </strong>
       )}

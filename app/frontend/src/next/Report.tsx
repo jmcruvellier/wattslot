@@ -7,7 +7,6 @@ import { useState, type CSSProperties } from "react";
 
 import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
-import { shownAmount } from "../i18n/money";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
 import { clock, percent, wholeHour } from "../plan/format";
@@ -15,7 +14,7 @@ import { LevelMark, LevelPill, QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
 import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
-import { chargeBehind, complete, dayCostState, shownSaving, type CostState } from "./cost";
+import { chargeBehind, complete, dayCostState, gapText, shownSaving, type CostState } from "./cost";
 import { GapKeys } from "./coverage";
 import HistoryWait from "./HistoryWait";
 import { EnergyList } from "./EnergyList";
@@ -112,18 +111,18 @@ function SolarLine({ balance }: { balance: Balance }) {
 /** Coût, ce qu'il aurait été sans soleil ni batterie, et comment on le calcule. */
 function CostPane({ balance, state, costs, solar, battery, footnote, coverage, day, head }: { balance: Balance; state: CostState; costs?: DayReport["costs"]; solar: boolean; battery: boolean; footnote: string; coverage?: React.ReactNode; day?: DayReport; head?: React.ReactNode }) {
   const { t } = useI18n();
-  const { money } = useCurrency();
+  const { code, money } = useCurrency();
   const [how, setHow] = useState(false);
   const saved = balance.reference_cost_eur !== null && balance.cost_eur !== null ? balance.reference_cost_eur - balance.cost_eur : null;
   // Ce qui est écrit suit les coûts affichés ; la cause d'un surcoût se juge sur l'écart exact.
-  const shown = saved === null ? null : shownSaving(balance.cost_eur ?? 0, balance.reference_cost_eur ?? 0);
+  const shown = saved === null ? null : shownSaving(balance.cost_eur ?? 0, balance.reference_cost_eur ?? 0, code);
   const more = shown !== null && shown.amount < 0;
   const charge = !more || saved === null || state === "partial" ? null : chargeBehind(-saved, balance, costs);
-  const euro = (value: number | null) => (value === null ? "—" : money(value, { digits: 2 }));
+  const euro = (value: number | null) => (value === null ? "—" : money(value));
   const own = solar || battery;
-  const bought =
-    // Au centime, comme les lignes qu'il complète : leur somme donne le total affiché.
-    balance.cost_eur === null ? null : shownAmount(balance.cost_eur) - shownAmount(balance.subscription_eur ?? 0) + shownAmount(balance.export_income_eur ?? 0);
+  // Le vrai montant, comme dans le tableau des prix : la somme des lignes peut différer d'un centime
+  // du total, aucune n'est retouchée pour tomber juste.
+  const bought = balance.cost_eur === null ? null : balance.cost_eur - (balance.subscription_eur ?? 0) + (balance.export_income_eur ?? 0);
   return (
     <div className="nx-cost">
       {coverage}
@@ -136,7 +135,7 @@ function CostPane({ balance, state, costs, solar, battery, footnote, coverage, d
             {own && saved !== null && <small>{t("next.instead_of", { amount: euro(balance.reference_cost_eur) })}</small>}
           </p>
           <p className="nx-cost-line">
-            {own && shown !== null && (
+            {own && shown !== null && shown.amount !== 0 && (
               <>
                 <b>
                   {t(more ? "next.extra" : "next.saved", { amount: euro(Math.abs(shown.amount)) })}
@@ -163,7 +162,7 @@ function CostPane({ balance, state, costs, solar, battery, footnote, coverage, d
               (balance.subscription_eur ?? 0) > 0 && { label: t("next.calc.subscription"), value: euro(balance.subscription_eur) },
               (balance.export_income_eur ?? 0) > 0 && {
                 label: t("next.calc.sold"),
-                value: `− ${euro(balance.export_income_eur)}`,
+                value: euro(-(balance.export_income_eur ?? 0)),
                 help: energyText(balance.export_kwh),
               },
               { label: t("next.calc.total"), value: euro(balance.cost_eur) },
@@ -233,16 +232,16 @@ function DayCostHead({ report, measured }: { report: DayReport; measured: boolea
  * répartit pas entre les heures : il est dans les postes seulement. */
 function DayCosts({ report }: { report: DayReport }) {
   const { language, t } = useI18n();
-  const { money, symbol } = useCurrency();
+  const { money, price: priceText, symbol } = useCurrency();
   const pick = useHourPick(report);
   const series = useSeries();
   const { hours, balance, costs } = report;
   if (!costs || !hours.some((item) => item.cost_eur != null)) return <p className="nx-note">{t("next.day_cost_none")}</p>;
-  const euro = (value: number) => money(value, { digits: 2 });
+  const euro = (value: number) => money(value);
   const two = costs.bands.length === 2;
   const income = hours.some((item) => (item.income_eur ?? 0) > 0.0005);
   const label = (kind: string, price: number | null) =>
-    kind === "off_peak" || kind === "peak" ? t(`next.source.${kind}`) : kind === "level" && price !== null ? t("next.bought_at", { price: money(price, { digits: 4 }) }) : t("next.calc.bought");
+    kind === "off_peak" || kind === "peak" ? t(`next.source.${kind}`) : kind === "level" && price !== null ? t("next.bought_at", { price: priceText(price) }) : t("next.calc.bought");
   const color = (low: boolean) => (low ? STACK.low : STACK.high);
   const band = (low: boolean) => (low ? "low" : "high");
   return (
@@ -300,7 +299,7 @@ function DayCosts({ report }: { report: DayReport }) {
             rows: [
               { key: band(two && item.off_peak), label: t("next.tab.cost"), value: euro(item.cost_eur), color: color(two && item.off_peak) },
               { label: t("next.bought_grid"), value: energyText(item.import_kwh, 2) },
-              { label: t("next.price"), value: item.price_eur_kwh === null ? "—" : `${money(item.price_eur_kwh, { digits: 4 })}/kWh` },
+              { label: t("next.price"), value: item.price_eur_kwh === null ? "—" : `${priceText(item.price_eur_kwh)}/kWh` },
               ...(income ? [{ key: "sold", label: t("next.calc.sold"), value: euro(item.income_eur ?? 0), color: STACK.solar }] : []),
             ],
           };
@@ -327,7 +326,7 @@ function DayCosts({ report }: { report: DayReport }) {
             <tr>
               <th scope="row">{t("next.calc.sold")}</th>
               <td>{energyText(balance.export_kwh)}</td>
-              <td>− {euro(balance.export_income_eur ?? 0)}</td>
+              <td>{euro(-(balance.export_income_eur ?? 0))}</td>
             </tr>
           )}
           {(balance.subscription_eur ?? 0) > 0 && (
@@ -572,7 +571,7 @@ function DevicesShare({ devices, unmeasured, total }: { devices: DeviceEnergy[];
   if (!known && !unmeasured) return null;
   const details = unmeasured && [
     t("next.share_rest_help"),
-    unmeasured.cost_eur !== null && money(unmeasured.cost_eur, { digits: 2 }),
+    unmeasured.cost_eur !== null && money(unmeasured.cost_eur),
     unmeasured.solar_percent !== null && house.solar && t("next.solar_share", { percent: percent(unmeasured.solar_percent) }),
   ];
   return (
@@ -754,7 +753,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
           ) : (
             <Facts
               items={[
-                { label: t("next.cost_estimated"), value: balance.cost_eur === null ? "—" : money(balance.cost_eur, { digits: 2 }) },
+                { label: t("next.cost_estimated"), value: balance.cost_eur === null ? "—" : money(balance.cost_eur) },
                 { label: t("next.line.consumption"), value: energyText(balance.consumption_kwh) },
                 report.solar && {
                   label: t("next.line.production"),
@@ -829,7 +828,7 @@ function Co2Row({ report }: { report: DayReport }) {
 
 function useDayFootnote(report: DayReport | undefined, now: number | null): string {
   const { language, t } = useI18n();
-  const { money } = useCurrency();
+  const { code, money } = useCurrency();
   const { today } = useShell();
   const before = useApi<DayReport>(report?.when === "today" ? `api/history/day/${shiftDay(today, -1)}?lang=${language}` : null, 0);
   if (!report) return "";
@@ -839,8 +838,7 @@ function useDayFootnote(report: DayReport | undefined, now: number | null): stri
   const parts: string[] = [];
   const [cost, former] = [report.balance.cost_eur, before.data?.balance.cost_eur ?? null];
   if (cost !== null && former !== null && report.balance.hours_missing === 0 && before.data?.balance.hours_missing === 0) {
-    const gap = cost - former;
-    parts.push(t(gap <= 0 ? "next.less_than_yesterday" : "next.more_than_yesterday", { amount: money(Math.abs(gap), { digits: 2 }) }));
+    parts.push(gapText(cost, former, "yesterday", { code, money }, t));
   }
   // Dit au-dessus du coût dès qu'une heure est mesurée (``DayCostHead``).
   const until = report.measured ? null : (report.measured_until ?? now);
@@ -1037,7 +1035,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
 
 function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs: React.ReactNode; start: string | null }) {
   const { language, t } = useI18n();
-  const { money, symbol } = useCurrency();
+  const { code, money, symbol } = useCurrency();
   const { go } = usePanel();
   const { today } = useShell();
   const [tab, setTab] = useState<"energy" | "cost" | "devices">("energy");
@@ -1078,7 +1076,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
     const { cost_eur: cost, hours, hours_missing, hours_priced } = report.balance;
     const former = hours_missing === 0 && hours_priced === hours ? report.previous_cost_eur : null;
     if (former === null) return t("next.not_compared");
-    return t(cost <= former ? "next.less_than_before" : "next.more_than_before", { amount: money(Math.abs(cost - former), { digits: 2 }) });
+    return gapText(cost, former, "before", { code, money }, t);
   };
   const open_ = (value: string) => go(period === "month" ? { view: "report", period: "day", start: value } : { view: "report", period: "month", start: value });
   return (
@@ -1165,9 +1163,9 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
                       return {
                         title: cell.title,
                         rows: [
-                          { label: t("next.tab.cost"), value: cost === null ? t("next.cost_unknown") : money(cost, { digits: 2 }), color: COLORS.grid },
+                          { label: t("next.tab.cost"), value: cost === null ? t("next.cost_unknown") : money(cost), color: COLORS.grid },
                           ...(report.solar || report.battery
-                            ? [{ label: t("next.calc.reference"), value: reference === null ? "—" : money(reference, { digits: 2 }) }]
+                            ? [{ label: t("next.calc.reference"), value: reference === null ? "—" : money(reference) }]
                             : []),
                           ...hoursRow(cell, t),
                         ],
@@ -1192,7 +1190,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
                                   {state === "partial" && `${t("next.gap_partial")} · `}
                                   {energyText(balance.consumption_kwh)}
                                 </small>
-                                <strong>{balance.cost_eur === null ? t("next.cost_unknown") : money(balance.cost_eur, { digits: 2 })}</strong>
+                                <strong>{balance.cost_eur === null ? t("next.cost_unknown") : money(balance.cost_eur)}</strong>
                               </>
                             )}
                           </Plain>

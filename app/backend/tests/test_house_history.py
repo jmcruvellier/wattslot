@@ -743,6 +743,50 @@ def test_the_day_under_way_counts_its_measured_hours_as_the_month_does(
     assert past.balance == buckets[past.day]
 
 
+def test_the_indicators_of_the_day_are_those_of_the_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Le plan gardait sa prévision pour ses dernières heures, même passées : 2,16 € aux
+    indicateurs de la veille, 2,26 € au Bilan (29/12/2026)."""
+    from tests.test_views_day import state_of
+    from tests.v1_oracle import STATES
+    from wattslot.views.banners import Indicators
+
+    day = date(2026, 6, 5)
+    monkeypatch.setattr(
+        house_history, "measured_end", lambda *_: datetime(2026, 6, 5, 15, tzinfo=PARIS)
+    )
+    for name in ("devices_until", "_counts", "cycle_logs"):
+        monkeypatch.setattr(house_history, name, lambda *_: {})
+    monkeypatch.setattr(house_history, "measured_since", lambda *_: ([], []))
+    home = _two_months()
+    planned = Indicators(
+        cost_eur=9.0, import_kwh=9.0, export_kwh=9.0, end_soc_percent=38.0, battery_throughput_kwh=1
+    )
+    view = _timeline_view(next(iter(map(state_of, STATES))))
+    view = view.model_copy(update={"day": day, "indicators": planned})
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        state = cast(Any, api.app).state
+        for moment in (
+            datetime(2026, 6, 5, 15, 40, tzinfo=PARIS),
+            datetime(2026, 6, 6, 1, tzinfo=PARIS),
+        ):
+            total = house_history.day_report(state, home, day, view, moment).balance
+            found = house_history.counted_indicators(state, home, view, moment).indicators
+            assert found is not None
+            assert (found.cost_eur, found.import_kwh) == (total.cost_eur, total.import_kwh)
+            assert found.self_consumption_percent == total.self_consumption_percent
+            assert found.end_soc_percent == 38.0  # le reste vient du plan
+
+        # Rien de mesuré ni de prévu : le plan garde les siens.
+        empty = _measured(house(SOLAR, GRID))
+        bare = view.model_copy(update={"hours": []})
+        same = house_history.counted_indicators(
+            state, empty, bare, datetime(2026, 6, 6, 1, tzinfo=PARIS)
+        )
+    assert same.indicators == planned
+
+
 def test_a_lost_sensor_is_without_measure_and_an_idle_one_is_at_zero() -> None:
     """Prise retirée de Home Assistant : l'agrégation écrit 0 à chaque heure, l'écran disait
     « 0,00 kWh, 0,00 € » (28/12/2026)."""
