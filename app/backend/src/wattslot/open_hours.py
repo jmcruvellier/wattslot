@@ -108,6 +108,12 @@ class Counter:
         rises = [step for step in self.steps if step[2] > 0][-STEPS:]
         if not rises:
             return self.heard
+        # Après un long repos (index des heures creuses à 22 h), son rythme est celui d'après : le
+        # pas de la reprise, réparti sur 16 heures, le faisait croire presque arrêté, et l'attente
+        # du pas suivant se lisait comme une maison à 0 W (29/12/2026).
+        rests = [i for i, (earlier, moment, _) in enumerate(rises) if moment - earlier > HOUR]
+        if rests and rests[-1] < len(rises) - 1:
+            rises = rises[rests[-1] + 1 :]
         last = rises[-1][1]
         silence = self.heard - last
         length = max(SHORTEST, self.heard - start)
@@ -119,6 +125,9 @@ class Counter:
             return last
         grain = min(kwh for *_, kwh in rises)
         return self.heard if grain / (length / HOUR) <= COARSE_KW else last
+
+    def last_rise(self) -> datetime | None:
+        return next((moment for _, moment, kwh in reversed(self.steps) if kwh > 0), None)
 
 
 def counter_of(points: Sequence[Point], heard: datetime) -> Counter | None:
@@ -262,11 +271,16 @@ def open_hours(
     everything = [one for own in parts.values() if own for one in own]
 
     def mean(
-        own: Sequence[tuple[Counter, int]] | None, begin: datetime, hour: int, signed: bool
+        own: Sequence[tuple[Counter, int]] | None,
+        begin: datetime,
+        hour: int,
+        signed: bool,
+        stop: datetime | None = None,
     ) -> OpenMean | None:
         if not own:
             return None
         until = min(begin + HOUR, *(counter.until(begin) for counter, _ in own))
+        until = min(until, stop or until)
         since = min(begin, until - SHORTEST)
         if until <= begin or any(counter.known > since for counter, _ in own):
             return None
@@ -288,16 +302,33 @@ def open_hours(
             until=_clock(until, begin, hour),
         )
 
+    def waiting(own: Sequence[tuple[Counter, int]], begin: datetime) -> datetime | None:
+        """Dernier pas du compteur d'achat, si la maison semble ne plus rien consommer depuis : une
+        maison ne s'arrête pas, son énergie attend le pas suivant. Muet une heure, il est cru."""
+        rises = [
+            moment for counter, _ in parts.get("bought") or () if (moment := counter.last_rise())
+        ]
+        until = min(begin + HOUR, *(counter.until(begin) for counter, _ in own))
+        if not rises or not timedelta(0) < until - max(rises) < HOUR:
+            return None
+        quarter = SHORTEST / HOUR * QUIET_KW
+
+        def used(end: datetime) -> float:
+            return sum(c.between(end - SHORTEST, end) * sign for c, sign in own)
+
+        return max(rises) if used(until) <= quarter < used(max(rises)) else None
+
     found = []
     begin = start
     while begin < end:
         hour = begin.astimezone(zone).hour
         level = sensors.levels(batteries, begin, begin + HOUR)
+        stop = waiting(everything, begin) if whole else None
         one = OpenHour(
             hour=hour,
             production=mean(parts.get("production"), begin, hour, False),
-            consumption=mean(everything if whole else None, begin, hour, True),
-            bought=mean(parts.get("bought"), begin, hour, False),
+            consumption=mean(everything if whole else None, begin, hour, True, stop),
+            bought=mean(parts.get("bought"), begin, hour, False, stop),
             sold=mean(parts.get("sold"), begin, hour, False),
             soc=OpenLevel(percent=level[0], until=_clock(level[1], begin, hour)) if level else None,
         )
