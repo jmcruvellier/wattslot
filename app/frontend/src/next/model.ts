@@ -512,7 +512,9 @@ export function dayRows(
       return row.kind === "battery" ? { ...next, when: alone ? peakText(report, language, t) : "", known: alone ? knownHours(report, null) : [] } : next;
     });
   }
-  const limit = past ? 24 : now;
+  // Une journée finie dont le plan n'est pas encore refait n'a plus rien à venir : ses blocs prévus
+  // recouvraient les mesurés, et leurs énergies s'écrivaient l'une sur l'autre.
+  const limit = past || (report?.when === "today" && now === null) ? 24 : now;
   const statuses = past ? view.timeline.statuses.map((item) => ({ ...item, running: false, waiting: false })) : view.timeline.statuses;
   const starts = view.confirmed_starts ?? [];
   const confirmed = new Set(starts.map((item) => item.device));

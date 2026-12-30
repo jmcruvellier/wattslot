@@ -539,3 +539,16 @@ describe("keptLines", () => {
     expect(keptLines({ ...report, first_forecast: null } as typeof report)).toEqual([]);
   });
 });
+
+describe("journée finie dont le plan n'est pas encore refait", () => {
+  it("ne garde aucun bloc prévu sur ceux déjà mesurés", () => {
+    const today = dayReport({ when: "today" });
+    const [live] = dayRows(today, view([BATTERY]), house(), 14.5, "fr", t);
+    expect(live.segs.some((item) => item.state === "planned")).toBe(true);
+    const [over] = dayRows(today, view([BATTERY]), house(), null, "fr", t);
+    expect(over.segs.every((item) => item.state === "done")).toBe(true);
+    // À venir, sans heure courante non plus : le plan reste entier.
+    const [next] = dayRows(dayReport({ when: "future" }), view([{ ...BATTERY, actual: [] }]), house(), null, "fr", t);
+    expect(next.segs.map((item) => [item.start, item.state])).toEqual([[13, "planned"], [19, "planned"]]);
+  });
+});
