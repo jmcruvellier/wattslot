@@ -91,23 +91,23 @@ function Estimates({ report, hour }: { report: DayReport; hour: number }) {
   const { go } = usePanel();
   const measured = (report.estimates ?? []).flatMap((item) => {
     const kwh = report.estimate_hours?.[item.key]?.[hour] ?? 0;
-    return kwh >= 0.005 ? [{ item, kwh, linked: item.linked, usual: false }] : [];
+    return kwh >= 0.005 ? [{ item, kwh, linked: item.linked, how: "estimated" }] : [];
   });
   const planned = (report.unmetered_rows ?? []).flatMap((item) => {
     const kwh = item.planned_hours[hour] ?? 0;
-    return kwh >= 0.005 ? [{ item, kwh, linked: null, usual: true }] : [];
+    return kwh >= 0.005 ? [{ item, kwh, linked: null, how: item.runs ? "day.told" : "usual" }] : [];
   });
   const found = [...measured, ...planned];
   if (found.length === 0) return null;
   return (
     <ul className="nx-list">
-      {found.map(({ item, kwh, linked, usual }) => (
+      {found.map(({ item, kwh, linked, how }) => (
         <li key={item.key}>
           <Plain onClick={() => go({ view: "devices", device: linked ?? fileOf(item.key), tab: null })}>
             <DeviceGlyph kind={item.icon} size={28} />
             <span>
               <b>{namesOf(item.names)}</b>
-              <small>{t(item.devices.length > 1 ? "next.unmetered.unknown_split" : usual ? "next.unmetered.usual" : "next.unmetered.estimated")}</small>
+              <small>{t(`next.unmetered.${item.devices.length > 1 ? "unknown_split" : how}`)}</small>
             </span>
             <strong>{`≈\u00a0${energyText(kwh, 2)}`}</strong>
           </Plain>

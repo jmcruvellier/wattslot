@@ -13,7 +13,7 @@ import { weatherAt, type DayReport, type DayWeather } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import Links from "./Links";
-import { dayLines, drawnEnds, eveTotal, hourReading, joints, labelSides, offPeak, rests, segLabel, speedOf, type DayRow, type Seg } from "./model";
+import { dayLines, drawnEnds, eveTotal, hourReading, isEstimate, joints, labelSides, offPeak, rests, segLabel, speedOf, type DayRow, type Seg } from "./model";
 import { cyclePanel, useHourPick, usePanel } from "./panel";
 import Plot from "./Plot";
 import { useSize, type Line } from "./plotMath";
@@ -223,6 +223,9 @@ export default function Timeline({
   );
 }
 
+/** Équipement sans capteur aux heures à venir : qui a choisi ses heures. */
+const HOW: Partial<Record<Seg["state"], string>> = { usual: "usual_hours", told: "day.told_note", skipped: "day.off_note" };
+
 function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: string; width: number; char: number; now: number | null; cost: string | null; left: number[] }) {
   const { language, t } = useI18n();
   const { open, go } = usePanel();
@@ -236,6 +239,8 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
     else if (row.type === "cycle" && item.cycle && !item.carried && (["planned", "confirmed", "missed"].includes(item.state) || (item.request && listed(item.request, day, today)))) {
       open(cyclePanel({ cycle: item.cycle, day, request: item.request }));
     } else if (row.type === "cycle") file();
+    // Équipement sans capteur, aux heures à venir : ce qu'on peut annoncer pour ce jour.
+    else if (["usual", "told", "skipped"].includes(item.state) && !item.shared && row.key) open({ kind: "requests", day, focus: row.key });
     else setRead(row.segs.indexOf(item)); // batterie, marche continue : la valeur ; la fiche s'ouvre par le nom
   };
   const sides = labelSides(row.segs, width, t, char, now, left);
@@ -258,7 +263,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
     </Plain>
   );
   return (
-    <li className="nx-row" data-kind={row.kind ?? "OtherLoad"} data-sub={row.sub}>
+    <li className="nx-row" data-kind={row.kind ?? "OtherLoad"} data-sub={row.sub} data-off={row.segs.every((item) => item.state === "skipped") && row.segs.length > 0 ? true : undefined}>
       {row.full?.length ? (
         <div className="nx-row-head">
           {name}
@@ -307,7 +312,7 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
           const label = segLabel(item, t);
           const from = Math.max(0, item.start);
           const to = Math.min(24, ends[index]);
-          const title = [row.name, item.state === "estimated" && t("next.unmetered.estimated_no_sensor"), item.state === "usual" && t("next.unmetered.usual_hours"), item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), item.mode, !(item.full && item.text) && label, times(item), eveTotal(item, t, day < today)].filter(Boolean).join(", ");
+          const title = [row.name, item.state === "estimated" && t("next.unmetered.estimated_no_sensor"), HOW[item.state] && t(`next.unmetered.${HOW[item.state]}`), item.full && t("next.charge.row"), item.full && t(item.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed"), item.mode, !(item.full && item.text) && label, times(item), eveTotal(item, t, day < today)].filter(Boolean).join(", ");
           return (
             <Plain
               key={`${item.start}-${item.state}-${item.sign}`}
@@ -343,12 +348,12 @@ function Row({ row, day, width, char, now, cost, left }: { row: DayRow; day: str
             <strong>{times(said)}</strong>
             {!shown && <span>{t("next.line.idle")}</span>}
             {shown && <span>
-              {shown.state === "estimated" || shown.state === "usual" ? t(`next.unmetered.${shown.state === "usual" ? "in_curve" : "estimated_no_sensor"}`) : shown.full ? `${t("next.charge.row")}, ${t(shown.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed")}` : t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)}
+              {isEstimate(shown) ? t(`next.unmetered.${shown.state === "estimated" ? "estimated_no_sensor" : shown.state === "skipped" ? "day.row_off" : "in_curve"}`) : shown.full ? `${t("next.charge.row")}, ${t(shown.state === "proposed" ? "plan.full_charge.panel.proposed" : "plan.full_charge.panel.confirmed")}` : t(shown.sign > 0 ? "next.line.charge" : shown.sign < 0 ? "next.line.discharge" : `next.row.${shown.state}`)}
               {shown.mode ? ` · ${shown.mode}` : ""}{" "}
               {!shown.text && !(shown.full && shown.sign === 0) && <b>{eveTotal(shown, t) ? t(day < today ? "next.measured_that_day" : "next.measured_today", { kwh: kwh(shown.kwh) }) : segLabel({ ...shown, shared: false }, t)}</b>}
             </span>}
             {shown && eveTotal(shown, t) && <span>{eveTotal(shown, t, day < today)}</span>}
-            {shown?.state === "usual" && <span className="nx-reading-note">{t("next.unmetered.usual_hours")}</span>}
+            {shown && HOW[shown.state] && <span className="nx-reading-note">{t(`next.unmetered.${HOW[shown.state]}`)}</span>}
             {shown?.shared && <span className="nx-reading-note">{t("next.unmetered.shared_line")}</span>}
           </div>
         )}

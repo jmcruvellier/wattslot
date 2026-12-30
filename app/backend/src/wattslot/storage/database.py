@@ -422,6 +422,16 @@ MIGRATIONS: tuple[str, ...] = (
         revised_at TEXT
     )
     """,
+    # Annoncé par l'utilisateur pour un jour : un équipement sans capteur tournera à ces heures,
+    # ou ne tournera pas (``planning/announced.py``).
+    """
+    CREATE TABLE announced_days (
+        day TEXT NOT NULL,
+        device TEXT NOT NULL,
+        content TEXT NOT NULL,
+        PRIMARY KEY (day, device)
+    )
+    """,
 )
 
 

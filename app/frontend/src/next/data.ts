@@ -271,7 +271,7 @@ export interface GapRange {
 
 /** Un fait mesuré pendant une plage, jamais une cause supposée (``forecast_gaps.py``). */
 export interface GapReason {
-  code: "unplanned" | "moved" | "more" | "less" | "absent" | "elsewhere" | "running" | "unattributed" | "grid_charge" | "grid_charge_less" | "flows" | "level";
+  code: "unplanned" | "moved" | "more" | "less" | "absent" | "elsewhere" | "running" | "announced" | "announced_off" | "unattributed" | "grid_charge" | "grid_charge_less" | "flows" | "level";
   device?: string | null;
   kwh?: number | null;
   planned_kwh?: number | null;
@@ -364,6 +364,8 @@ export interface UnmeteredRow {
   icon: EstimateIcon;
   bars: { start_hour: number; end_hour: number; energy_kwh: number; planned: boolean }[];
   planned_hours: Record<string, number>;
+  runs?: boolean | null; // annoncé pour ce jour : tournera, ou non
+  skipped?: { start_hour: number; end_hour: number; energy_kwh: number; planned: boolean }[]; // ce qui n'est plus prévu
   cost_eur: number | null;
 }
 

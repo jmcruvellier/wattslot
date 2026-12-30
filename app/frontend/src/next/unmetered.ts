@@ -85,18 +85,20 @@ export function withUnmetered(rows: DayRow[], report: DayReport | undefined, lan
   const all = [...rows];
   for (const one of report?.unmetered_rows ?? []) {
     const shared = one.devices.length > 1;
-    const segs = one.bars.map((bar) => ({
+    const block = (bar: (typeof one.bars)[number], state: "estimated" | "usual" | "told" | "skipped") => ({
       start: bar.start_hour,
       end: bar.end_hour,
       kwh: bar.energy_kwh,
       total: null,
-      state: bar.planned ? ("usual" as const) : ("estimated" as const),
+      state,
       sign: 0 as const,
       cycle: null,
       carried: false,
       shared,
-    }));
-    const planned = segs.some((item) => item.state === "usual");
+    });
+    const segs = [...one.bars.map((bar) => block(bar, !bar.planned ? "estimated" : one.runs ? "told" : "usual")), ...(one.skipped ?? []).map((bar) => block(bar, "skipped"))].sort((a, b) => a.start - b.start);
+    const planned = segs.some((item) => item.state !== "estimated");
+    const said = one.runs === false && one.skipped?.length ? "day.row_off" : !planned ? "estimated_at" : one.runs ? "day.row_on" : "usual_at";
     const spans = segs.reduce<{ start: number; end: number }[]>((found, item) => {
       const last = found[found.length - 1];
       if (last && last.end === item.start) last.end = item.end;
@@ -113,8 +115,8 @@ export function withUnmetered(rows: DayRow[], report: DayReport | undefined, lan
       type: "unmetered",
       sub: false,
       segs,
-      state: planned ? "planned" : "done",
-      when: t(planned ? "next.unmetered.usual_at" : "next.unmetered.estimated_at", { hours }),
+      state: said === "day.row_off" ? "none" : planned ? "planned" : "done",
+      when: t(`next.unmetered.${said}`, { hours }),
       start: segs[0].start,
       end: segs[segs.length - 1].end,
       follows: null,

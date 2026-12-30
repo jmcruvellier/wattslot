@@ -584,6 +584,19 @@ describe("équipements sans capteur dans la frise", () => {
     expect(done.when).toContain("next.unmetered.estimated_at");
   });
 
+  it("annoncé pour ce jour : tournera, ou non", () => {
+    const [on] = lines([], heater([spot(12, 15, 3.2, true)], { runs: true }));
+    expect(on.segs.map((item) => item.state)).toEqual(["told"]);
+    expect(on.when).toContain("next.unmetered.day.row_on");
+    const [off] = lines([], heater([], { runs: false, skipped: [spot(4, 6, 3.1, true)], cost_eur: null }));
+    expect([off.segs[0].state, off.state]).toEqual(["skipped", "none"]);
+    expect(off.when).toContain("next.unmetered.day.row_off");
+    expect(segLabel(off.segs[0], t)).toBe("≈\u00a03,1 kWh");
+    // Une heure déjà estimée, l'autre annulée : la suite est ce qui est annoncé.
+    const [half] = lines([], heater([spot(4, 5, 1.4, false)], { runs: false, skipped: [spot(5, 6, 1.5, true)] }));
+    expect(half.segs.map((item) => item.state)).toEqual(["estimated", "skipped"]);
+  });
+
   it("plusieurs aux mêmes heures : une ligne, une énergie en tout", () => {
     const [both] = lines([], heater([spot(18, 20, 1.8, true)], { key: "unmetered:a+b", devices: ["a", "b"], names: ["Climatisation", "Four"] }));
     expect([both.name, both.key]).toEqual(["Climatisation + Four", "unmetered:a"]);

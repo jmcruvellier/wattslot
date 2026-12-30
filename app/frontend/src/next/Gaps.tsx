@@ -37,6 +37,9 @@ function useSaid(): (range: GapRange) => string[] {
       case "more":
       case "less":
         return [t(`next.gaps.reason.${reason.code}`, { device, kwh, planned })];
+      case "announced":
+      case "announced_off":
+        return [t(`next.gaps.reason.${reason.code}`, { device, kwh })];
       case "unattributed":
         return [
           t("next.gaps.reason.unattributed", { kwh, total: energyText(reason.total_kwh) }),
@@ -215,7 +218,7 @@ export function Gaps({ accuracy, today }: { accuracy: Accuracy; today: boolean }
           {purchase && <Indicator label={t("next.gaps.indicator.grid")} gap={shownGap(purchase.measured, purchase.forecast)} detail={energy(purchase)} />}
         </dl>
       )}
-      {reasons.some((reason) => reason.decision && DECIDED.includes(reason.decision)) && <p>{t("next.gaps.decided")}</p>}
+      {reasons.some((reason) => reason.code.startsWith("announced") || (reason.decision && DECIDED.includes(reason.decision))) && <p>{t("next.gaps.decided")}</p>}
       <div className="nx-gaps">
         {accuracy.items.map((item) => (
           <Quantity key={item.key} item={item} until={accuracy.until ?? 24} today={today} shown={item === house} note={unknown && item.key === "consumption" ? t("next.gaps.no_devices") : null} />

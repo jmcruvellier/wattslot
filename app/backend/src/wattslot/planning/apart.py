@@ -14,10 +14,11 @@ import asyncio
 import threading
 from contextlib import suppress
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, cast
 
 from wattslot.home_assistant import HomeAssistantClient
+from wattslot.planning.announced import ChangeOf, Hourly
 from wattslot.planning.runner import Context, RunReport, run
 
 
@@ -37,11 +38,25 @@ class LoopClient:
         return getattr(self._client, name)
 
 
+def _from(loop: asyncio.AbstractEventLoop, ask: ChangeOf | None) -> ChangeOf | None:
+    """Les annonces du jour se lisent comme les écrans : depuis la boucle de l'application."""
+    if ask is None:
+        return None
+
+    async def asked(day: date) -> Hourly:
+        async def answer() -> Hourly:
+            return await ask(day)
+
+        return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(answer(), loop))
+
+    return asked
+
+
 async def run_apart(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     """``run`` dans un fil. Annulé (arrêt de l'application), il s'arrête à sa prochaine attente,
     et on attend qu'il l'ait fait : la base et les magasins ne sont pas fermés sous lui."""
     client = cast(HomeAssistantClient, LoopClient(ctx.client, asyncio.get_running_loop()))
-    apart = replace(ctx, client=client)
+    apart = replace(ctx, client=client, change_of=_from(asyncio.get_running_loop(), ctx.change_of))
     started: list[tuple[asyncio.AbstractEventLoop, asyncio.Task[Any]]] = []
     stopped = threading.Event()
 

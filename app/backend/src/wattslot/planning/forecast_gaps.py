@@ -74,6 +74,8 @@ class GapReason(BaseModel):
         "absent",  # prévu à ces heures, n'a pas tourné du tout
         "elsewhere",  # prévu à ces heures, a tourné à d'autres
         "running",  # a tourné ; la première prévision ne garde pas ses heures
+        "announced",  # annoncé ensuite à ces heures : ``kwh`` de plus que cette prévision
+        "announced_off",  # annoncé ensuite à l'arrêt, ou à d'autres heures : ``kwh`` de moins
         "unattributed",  # consommé hors des appareils suivis (``total_kwh`` : la maison)
         "grid_charge",  # batterie chargée depuis le réseau, plus que prévu
         "grid_charge_less",
@@ -115,6 +117,8 @@ class Decisions:
     cancelled: frozenset[str] = frozenset()
     replanned: Mapping[str, Sequence[tuple[float, float]]] = field(default_factory=dict)
     charge: Mapping[int, Literal["programmed", "set"]] = field(default_factory=dict)
+    # Équipement que WattSlot ne place pas → ce que son annonce a changé à la consommation prévue.
+    announced: Mapping[str, Mapping[int, float]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -299,6 +303,13 @@ def consumption_reasons(facts: Facts) -> Callable[[range, float], list[GapReason
                     found.append((ran, GapReason(code="running", device=name, kwh=_kwh(ran))))
         found.sort(key=lambda item: item[0], reverse=True)
         kept = [reason for _, reason in found[:MOST_DEVICES]]
+        for name, change in facts.decisions.announced.items():
+            told = _over(change, hours)
+            if told * gap > 0 and _counts(told, gap):
+                code: Literal["announced", "announced_off"] = (
+                    "announced" if told > 0 else "announced_off"
+                )
+                kept.append(GapReason(code=code, device=name, kwh=_kwh(abs(told))))
         total = _over(facts.consumption, hours)
         once = counted(facts.devices, facts.upstream)
         rest = total - sum(_over(series, hours) for series in once.values())

@@ -3042,7 +3042,9 @@
         "level": "Om {time} stond ze op {measured} in plaats van {forecast}.",
         "running_one": "{devices} stond aan.",
         "running_many": "{devices} stonden aan.",
-        "estimated": "Een deel, {kwh}, zou kunnen horen bij {devices}, zonder sensor. Deze energie is geschat op basis van het gebruikelijke patroon: het is geen meting."
+        "estimated": "Een deel, {kwh}, zou kunnen horen bij {devices}, zonder sensor. Deze energie is geschat op basis van het gebruikelijke patroon: het is geen meting.",
+        "announced": "U gaf daarna aan dat {device} op deze uren zou draaien: ≈ {kwh} meer dan in deze voorspelling.",
+        "announced_off": "U gaf daarna aan dat {device} op deze uren niet zou draaien: ≈ {kwh} minder dan in deze voorspelling."
       },
       "decision": {
         "chosen": "U had deze tijd gekozen.",
@@ -3620,6 +3622,34 @@
         "already_linked": "Dit apparaat heeft al een sensor.",
         "sensor_used": "Deze sensor dient al voor een ander apparaat.",
         "power_wrong": "Geef een vermogen tussen 1 en 50.000 W op."
+      },
+      "day": {
+        "help": "Geef aan wat die dag draait: WattSlot past de voorspelling en het plan aan, zonder deze apparaten te bedienen.",
+        "off": "Draait niet",
+        "on": "Draait {hours}",
+        "usual": "Gewoonlijk {hours}",
+        "none": "Die dag niet verwacht",
+        "counted": "≈ {energy} meegeteld in de voorspelling",
+        "removed": "≈ {energy} uit de voorspelling gehaald",
+        "added": "≈ {energy} toegevoegd",
+        "rarely": "Gewoonlijk {hours}, de laatste tijd weinig gebruikt",
+        "also": "gewoonlijk {hours}",
+        "passed": "deze uren zijn voorbij",
+        "shared": "Het draait op dezelfde uren als {devices} en de verdeling is onbekend: zijn deel kan niet apart worden gewijzigd.",
+        "no_power": "Vermogen onbekend: vul het in bij de gewoonten om te kunnen aangeven dat het draait.",
+        "run": "Draait",
+        "cancel": "Mijn keuze ongedaan maken",
+        "only": "Alleen voor die dag. ≈ {energy} voor {length}, op het gebruikelijke vermogen.",
+        "from": "Van",
+        "to": "tot",
+        "later": "Uw keuze is bewaard, maar het plan kon niet opnieuw worden berekend. Dat gebeurt bij de volgende berekening.",
+        "row_off": "draait niet",
+        "row_on": "draait, {hours}",
+        "told": "aangekondigd",
+        "told_note": "door u aangekondigd, alleen voor die dag",
+        "off_note": "voor die dag uit de voorspelling gehaald",
+        "hours": "van {from} tot {to}",
+        "partly": "In de gedeelde uren met {devices} is de verdeling onbekend: die energie blijft in de voorspelling."
       }
     }
   },

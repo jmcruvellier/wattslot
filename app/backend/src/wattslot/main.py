@@ -17,6 +17,7 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
@@ -105,6 +106,7 @@ from wattslot.notification_events import Candidate
 from wattslot.ontology import GRAPH_CONFIGURATION, GRAPH_HOME
 from wattslot.ontology import migration as ontology_migration
 from wattslot.planning import (
+    announced,
     cancelled,
     choices,
     declared,
@@ -441,6 +443,7 @@ def _scheduler(
     week_of: notifications.WeekOf | None = None,
     alerts_of: notifications.AlertsOf | None = None,
     after_run: Callable[[], Awaitable[None]] | None = None,
+    change_of: announced.ChangeOf | None = None,
 ) -> PlanningScheduler:
     """Planificateur des calculs : réglages relus à chaque tour, HA connecté exigé (sauf pour
     relire les données réelles, lues sur le brut)."""
@@ -458,6 +461,7 @@ def _scheduler(
             settings=load_planning_settings(database),
             configuration=configuration.load(graph),
             data_dir=data_dir,
+            change_of=change_of,
         )
         used_before = memory.heap_used()  # sépare ce que gagne le calcul (``memory.py``)
         report = await run_apart(context, now)
@@ -662,6 +666,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 lambda lang: views_routes.week_view_of(app.state, lang),
                 lambda lang, sample: resource_alerts(app.state, lang, sample),
                 publisher.publish if publisher else None,
+                partial(unmetered_history.change_of, app.state),
             )
             scheduler.start()
         app.state.scheduler = scheduler
@@ -1467,6 +1472,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ),
                 configuration=settings_now,
                 database=state.database,
+                change=await unmetered_history.change_of(state, target),
             )
         except ForecastUnavailable as exc:
             raise HTTPException(
@@ -1493,6 +1499,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings=load_planning_settings(state.database),
             configuration=configuration.load(state.graph),
             data_dir=settings.data_dir,
+            change_of=partial(unmetered_history.change_of, state),
         )
         asked = datetime.now(UTC)
         async with state.planning_lock:
@@ -1564,6 +1571,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 settings=load_planning_settings(state.database),
                 configuration=configuration.load(state.graph),
                 data_dir=settings.data_dir,
+                change_of=partial(unmetered_history.change_of, state),
             )
             try:
                 report = await run_apart(context, now, manual=True)
