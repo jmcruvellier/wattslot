@@ -1,142 +1,223 @@
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, percent, percentText, wholeHour } from "../plan/format";
+import { clock, percentText, wholeHour } from "../plan/format";
 import { LevelMark } from "../plan/QualityBadge";
 import type { Accuracy, AccuracyItem, GapRange, GapReason } from "./data";
-import { useHouse } from "./home";
 import { energyText } from "./units";
 
-type T = ReturnType<typeof useI18n>["t"];
-
 const NOTHING = 0.05; // kWh : sous l'arrondi d'affichage
-const RANK = { poor: 0, fair: 1, good: 2 };
+const TOLD = 0.1; // kWh : en dessous, ni la maison ni le soleil n'expliquent un écart de la batterie
+const BOUGHT = 0.5; // kWh : achat au réseau assez différent pour être dit…
+const BOUGHT_SHARE = 0.1; // … et de cette part de l'achat prévu
+const PEAK_SHARE = 0.4; // part de l'écart du jour, pour dire qu'il s'est surtout creusé là
+const CLOSE = 5; // % de la batterie : fin de journée proche de la prévision
 
-const signed = (value: number, text: (size: number) => string) => {
-  const said = text(Math.abs(value));
+const signed = (value: number) => {
+  const said = energyText(Math.abs(value));
   return said.startsWith("<") || !/[1-9]/.test(said) ? said : `${value < 0 ? "−" : "+"}${said}`;
 };
-const energy = (value: number) => signed(value, (size) => energyText(size));
-const points = (value: number, t: T) => t(Math.round(Math.abs(value)) === 1 ? "next.point_one" : "next.point_other", { count: percent(Math.abs(value)) });
+
+const signedPercent = (value: number) => {
+  const said = percentText(Math.abs(value));
+  return /[1-9]/.test(said) ? `${value < 0 ? "−" : "+"}${said}` : said;
+};
 
 /** Un nombre et son unité restent sur la même ligne. */
 const joined = (text: string) => text.replace(/(\d) (?=kWh|%)/g, "$1\u00a0");
 
-/** L'écart d'une grandeur, tel que son niveau le juge : en % de la prévision, en kWh pour une petite
- * énergie, en points pour la batterie. */
-export function accuracyGap(item: AccuracyItem, t: T): string {
-  if (item.key === "battery") return points(item.gap, t);
-  return item.percent === null ? signed(item.gap, (size) => energyText(size, 2)) : signed(item.percent, percentText);
-}
-
-function useReason(): (reason: GapReason) => string {
+/** Ce que les mesures disent d'une plage, en phrases. */
+function useSaid(): (range: GapRange) => string[] {
   const { language, t } = useI18n();
-  const { solar } = useHouse();
-  return (reason) => {
-    const { code, device } = reason;
-    const planned = energyText(reason.planned_kwh);
+  const reasonText = (reason: GapReason, gap: number): string[] => {
+    const device = reason.device ?? "";
     const kwh = energyText(reason.kwh);
-    const said = (() => {
-      switch (code) {
-        case "moved":
-          return t("next.gaps.reason.moved", { device: device ?? "", kwh, start: wholeHour(reason.start_hour ?? 0, language), end: wholeHour(reason.end_hour ?? 24, language) });
-        case "more":
-        case "less":
-          return t("next.gaps.reason.changed", { device: device ?? "", kwh, planned });
-        case "absent":
-        case "elsewhere":
-          return t(`next.gaps.reason.${code}`, { device: device ?? "", planned });
-        case "unplanned":
-        case "running":
-          return t(`next.gaps.reason.${code}`, { device: device ?? "", kwh });
-        case "unattributed":
-          return t("next.gaps.reason.unattributed", { kwh, total: energyText(reason.total_kwh) });
-        case "grid_charge":
-        case "grid_charge_less":
-          return (reason.planned_kwh ?? 0) < NOTHING ? t("next.gaps.reason.grid_charge_new", { kwh }) : t("next.gaps.reason.grid_charge", { kwh, planned });
-        case "flows": {
-          const consumption = energy(reason.consumption_kwh ?? 0);
-          return solar && Math.abs(reason.production_kwh ?? 0) >= NOTHING ? t("next.gaps.reason.flows", { consumption, production: energy(reason.production_kwh ?? 0) }) : t("next.gaps.reason.flows_home", { consumption });
-        }
-        case "level":
-          return t("next.gaps.reason.level", { measured: percentText(reason.level_percent), forecast: percentText(reason.planned_percent), time: wholeHour(reason.start_hour ?? 0, language) });
+    const planned = energyText(reason.planned_kwh);
+    switch (reason.code) {
+      case "moved":
+        return [t("next.gaps.reason.moved", { device, start: wholeHour(reason.start_hour ?? 0, language), end: wholeHour(reason.end_hour ?? 24, language) })];
+      case "more":
+      case "less":
+        return [t(`next.gaps.reason.${reason.code}`, { device, kwh, planned })];
+      case "unattributed":
+        return [t("next.gaps.reason.unattributed", { kwh, total: energyText(reason.total_kwh) })];
+      case "grid_charge":
+        return [t((reason.planned_kwh ?? 0) < NOTHING ? "next.gaps.reason.grid_charge_new" : "next.gaps.reason.grid_charge")];
+      case "grid_charge_less":
+        return [t("next.gaps.reason.grid_charge_less")];
+      case "flows": {
+        // Seulement ce qui va dans le sens de l'écart : une maison qui consomme plus vide la batterie.
+        const home = reason.consumption_kwh ?? 0;
+        const sun = reason.production_kwh ?? 0;
+        return [
+          Math.abs(home) >= TOLD && home * gap < 0 && t(home > 0 ? "next.gaps.reason.home_more" : "next.gaps.reason.home_less"),
+          Math.abs(sun) >= TOLD && sun * gap > 0 && t(sun > 0 ? "next.gaps.reason.sun_more" : "next.gaps.reason.sun_less"),
+        ].filter((said) => said !== false);
       }
-    })();
-    if (!reason.decision) return joined(said);
-    return joined(`${said} ${t(`next.gaps.decision.${reason.decision}`, { time: clock(reason.at_min ?? 0, language) })}`);
+      case "level":
+        return [t("next.gaps.reason.level", { time: wholeHour(reason.start_hour ?? 0, language), measured: percentText(reason.level_percent), forecast: percentText(reason.planned_percent) })];
+      default:
+        return [t(`next.gaps.reason.${reason.code}`, { device })];
+    }
+  };
+  return (range) => {
+    // Sans leurs heures prévues, ces appareils sont dits en marche, pas à l'origine de l'écart.
+    const running = range.reasons.filter((reason) => reason.code === "running").map((reason) => `${reason.device ?? ""} (${energyText(reason.kwh)})`);
+    const said = range.reasons.filter((reason) => reason.code !== "running").map((reason) => {
+      const words = reasonText(reason, range.gap_kwh);
+      if (reason.decision) words.push(t(`next.gaps.decision.${reason.decision}`, { time: clock(reason.at_min ?? 0, language) }));
+      return words.join(" ");
+    });
+    if (running.length > 0) said.unshift(t(`next.gaps.reason.running_${running.length > 1 ? "many" : "one"}`, { devices: new Intl.ListFormat(language).format(running) }));
+    // Batterie : ce qu'elle a fait, sauf si une charge depuis le réseau le dit déjà.
+    if (range.sense && !range.reasons.some((reason) => reason.code.startsWith("grid_charge"))) return [[t(`next.gaps.sense.${range.sense}`), ...said].join(" ")];
+    return said.length > 0 ? said : [t(range.gap_kwh > 0 ? "next.gaps.more" : "next.gaps.less")];
   };
 }
 
-function Range({ item, battery }: { item: GapRange; battery: boolean }) {
+/** « En fin de journée » ou « À 14h ». */
+function useWhen(): (hour: number) => string {
   const { language, t } = useI18n();
-  const reason = useReason();
-  const plain = `next.gaps.${battery ? "battery_" : ""}${item.gap_kwh > 0 ? "more" : "less"}` as const;
+  return (hour) => (hour >= 24 ? t("next.gaps.at_end") : t("next.gaps.at", { time: wholeHour(hour, language) }));
+}
+
+/** Une énergie face à la prévision : « 16,5 kWh au lieu de 11,0 kWh prévus (+50 %). » */
+function useEnergy(): (value: { measured: number; forecast: number; percent?: number | null }) => string {
+  const { t } = useI18n();
+  return ({ measured, forecast, percent }) => {
+    const values = { measured: energyText(measured), forecast: energyText(forecast) };
+    return percent == null ? t("next.gaps.energy_small", values) : t("next.gaps.energy", { ...values, percent: signedPercent(percent) });
+  };
+}
+
+/** La batterie finit-elle près du niveau prévu ? Son écart s'est alors creusé dans la journée. */
+const ends = (item: AccuracyItem) => Math.abs(item.final_gap ?? 0) <= CLOSE;
+
+const missed = (item: AccuracyItem) => item.level !== null && item.level !== "good";
+
+/** Ce qui s'est passé, en trois phrases au plus : les faits, puis ce qui a été bien prévu. Des
+ * règles fixes, sur les seules mesures. Consommation et achat ont leurs indicateurs : pas de
+ * chiffre redit ici. */
+function useStory(): (accuracy: Accuracy, today: boolean) => string[] {
+  const { language, t } = useI18n();
+  const when = useWhen();
+  const told = (item: AccuracyItem, until: number): string => {
+    const ranges = item.ranges ?? [];
+    const strongest = (found: GapRange[]) => [...found].sort((a, b) => Math.abs(b.gap_kwh) - Math.abs(a.gap_kwh))[0];
+    const hours = (range: GapRange) => ({ start: wholeHour(range.start_hour, language), end: wholeHour(range.end_hour, language) });
+    if (item.key === "production") return t(`next.gaps.summary.sun_${item.gap > 0 ? "more" : "less"}`, { kwh: energyText(Math.abs(item.gap)) });
+    if (item.key === "consumption") {
+      const most = strongest(ranges.filter((range) => range.gap_kwh * item.gap > 0));
+      if (most && Math.abs(most.gap_kwh) >= PEAK_SHARE * Math.abs(item.gap)) return t("next.gaps.summary.peak", hours(most));
+      return t(`next.gaps.summary.house_${item.gap > 0 ? "more" : "less"}`);
+    }
+    const charge = strongest(ranges.filter((range) => range.reasons.some((reason) => reason.code === "grid_charge" && (reason.planned_kwh ?? 0) < NOTHING)));
+    if (charge) return t("next.gaps.summary.grid_charge", hours(charge));
+    if (ends(item)) return t("next.gaps.summary.battery_day");
+    return t(`next.gaps.summary.battery_${(item.final_gap ?? 0) > 0 ? "fuller" : "emptier"}`, { when: when(item.final_hour ?? until) });
+  };
+  return (accuracy, today) => {
+    const until = accuracy.until ?? 24;
+    const facts = accuracy.items.filter(missed).map((item) => told(item, until));
+    if (facts.length === 0) return [t(today ? "next.gaps.summary.as_planned_so_far" : "next.gaps.summary.as_planned", { until: wholeHour(until, language) })];
+    const well = accuracy.items.filter((item) => item.level === "good" && !item.offset).map((item) => t(`next.gaps.summary.well_${item.key}`));
+    return [...facts, ...well].slice(0, 3);
+  };
+}
+
+/** L'achat au réseau s'écarte-t-il assez de la prévision pour être montré ? */
+function notable({ purchase }: Accuracy): boolean {
+  return purchase != null && Math.abs(purchase.measured - purchase.forecast) >= Math.max(BOUGHT, BOUGHT_SHARE * purchase.forecast);
+}
+
+function Indicator({ label, gap, percent, detail }: { label: string; gap: number; percent?: number | null; detail: string }) {
   return (
-    <li>
-      <span className="nx-gap-line">
-        <span>{`${wholeHour(item.start_hour, language)} – ${wholeHour(item.end_hour, language)}`}</span>
-        <b>{energy(item.gap_kwh)}</b>
-      </span>
-      {item.reasons.length === 0 && <span className="nx-gap-said">{t(plain)}</span>}
-      {item.reasons.map((one) => (
-        <span key={`${one.code}-${one.device ?? ""}`} className="nx-gap-said">
-          {reason(one)}
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        <span>
+          <b>{joined(signed(gap))}</b>
+          {percent != null && ` (${joined(signedPercent(percent))})`}
         </span>
-      ))}
-    </li>
+        <small>{joined(detail)}</small>
+      </dd>
+    </div>
   );
 }
 
-function Quantity({ item, until }: { item: AccuracyItem; until: number }) {
+function Quantity({ item, until, today, shown, note }: { item: AccuracyItem; until: number; today: boolean; shown: boolean; note: string | null }) {
   const { language, t } = useI18n();
+  const said = useSaid();
+  const when = useWhen();
+  const energy = useEnergy();
   const battery = item.key === "battery";
   const ranges = item.ranges ?? [];
+  const level = () => {
+    const [measured, forecast] = [percentText(item.measured), percentText(item.forecast)];
+    const end = t(measured === forecast ? "next.gaps.level_same" : "next.gaps.level", { measured, forecast, when: when(item.final_hour ?? until) });
+    return missed(item) && ends(item) ? `${end} ${t("next.gaps.drifted")}` : end;
+  };
+  // Un écart de la maison ne doit pas se lire comme la consommation de l'appareil cité dessous.
+  const gapText = (gap: number) => (battery ? t("next.gaps.gap.battery", { kwh: energyText(Math.abs(gap)) }) : item.key === "consumption" ? t("next.gaps.gap.house", { gap: signed(gap) }) : signed(gap));
   return (
     <section>
       <h4>
-        <LevelMark level={item.level} />
         <span>{t(battery ? "next.battery" : `next.line.${item.key}`)}</span>
-        <b>{accuracyGap(item, t)}</b>
+        {item.level && (
+          <span className="nx-gap-level">
+            <LevelMark level={item.level} /> {t(`next.precision_level.${item.level}`)}
+          </span>
+        )}
       </h4>
-      {battery ? (
-        <p>
-          {item.final_gap != null && joined(t("next.gaps.level", { time: wholeHour(until, language), forecast: percentText(item.forecast), measured: percentText(item.measured), gap: signed(item.final_gap, (size) => points(size, t)) }))}{" "}
-          {t("next.gaps.mean", { gap: points(item.gap, t) })}
-        </p>
-      ) : (
-        <p>{joined(t("next.gaps.energy", { forecast: energyText(item.forecast), measured: energyText(item.measured), gap: energy(item.gap) }))}</p>
-      )}
+      {!shown && <p>{joined(battery ? level() : energy(item))}</p>}
       {item.offset && <p>{t("next.gaps.offset")}</p>}
-      {battery && ranges.length > 0 && <p>{t("next.gaps.flows")}</p>}
       {ranges.length > 0 && (
         <ul>
-          {ranges.map((one) => (
-            <Range key={one.start_hour} item={one} battery={battery} />
-          ))}
-          {item.others != null && Math.abs(item.others) >= NOTHING && (
-            <li>
-              <span className="nx-gap-line">
-                <span>{t("next.gaps.others")}</span>
-                <b>{energy(item.others)}</b>
-              </span>
+          {ranges.map((range) => (
+            <li key={range.start_hour}>
+              <div>
+                <b>{`${wholeHour(range.start_hour, language)} – ${wholeHour(range.end_hour, language)}`}</b>
+                <i>{joined(gapText(range.gap_kwh))}</i>
+              </div>
+              <span>{joined(said(range).join(" "))}</span>
             </li>
-          )}
+          ))}
         </ul>
       )}
+      {item.others != null && Math.abs(item.others) >= NOTHING && (
+        <p>{joined(t(`next.gaps.others_${item.others > 0 ? "more" : "less"}`, { when: t(today ? "next.gaps.rest_so_far" : "next.gaps.rest"), kwh: energyText(Math.abs(item.others)) }))}</p>
+      )}
+      {note && <p>{note}</p>}
     </section>
   );
 }
 
-/** Pourquoi la première prévision s'écarte des mesures : chaque grandeur, la plus mal prévue
- * d'abord, avec les heures où l'écart s'est creusé et ce que les mesures en disent. */
-export function Gaps({ accuracy }: { accuracy: Accuracy }) {
+/** Décisions de la maison, pas d'un calcul : la prévision ne pouvait pas les connaître. */
+const DECIDED: GapReason["decision"][] = ["chosen", "asked", "cancelled", "programmed", "set"];
+
+/** Pourquoi la première prévision s'écarte des mesures : ce qui s'est passé, ce que cela a changé,
+ * puis chaque grandeur, la plus mal prévue d'abord (ordre du serveur). */
+export function Gaps({ accuracy, today }: { accuracy: Accuracy; today: boolean }) {
   const { t } = useI18n();
-  const items = [...accuracy.items].sort((a, b) => Number(b.key === accuracy.worst) - Number(a.key === accuracy.worst) || RANK[a.level ?? "good"] - RANK[b.level ?? "good"]);
-  const named = items.some((item) => item.ranges?.some((range) => range.reasons.some((reason) => reason.code === "running")));
+  const story = useStory();
+  const energy = useEnergy();
+  const reasons = accuracy.items.flatMap((item) => (item.ranges ?? []).flatMap((range) => range.reasons));
+  const unknown = accuracy.by_device === false && reasons.some((reason) => reason.code === "running");
+  const house = accuracy.items.find((item) => item.key === "consumption" && missed(item));
+  const purchase = notable(accuracy) ? accuracy.purchase : null;
   return (
-    <div className="nx-gaps">
-      {items.map((item) => (
-        <Quantity key={item.key} item={item} until={accuracy.until ?? 24} />
-      ))}
-      {accuracy.by_device === false && named && <p className="nx-note">{t("next.gaps.no_devices")}</p>}
-    </div>
+    <>
+      <p className="nx-gap-story">{joined(story(accuracy, today).join(" "))}</p>
+      {(house || purchase) && (
+        <dl className="nx-gap-figures">
+          {house && <Indicator label={t("next.gaps.indicator.house")} gap={house.gap} percent={house.percent} detail={energy({ ...house, percent: null })} />}
+          {purchase && <Indicator label={t("next.gaps.indicator.grid")} gap={purchase.measured - purchase.forecast} detail={energy(purchase)} />}
+        </dl>
+      )}
+      {reasons.some((reason) => reason.decision && DECIDED.includes(reason.decision)) && <p>{t("next.gaps.decided")}</p>}
+      <div className="nx-gaps">
+        {accuracy.items.map((item) => (
+          <Quantity key={item.key} item={item} until={accuracy.until ?? 24} today={today} shown={item === house} note={unknown && item.key === "consumption" ? t("next.gaps.no_devices") : null} />
+        ))}
+      </div>
+    </>
   );
 }

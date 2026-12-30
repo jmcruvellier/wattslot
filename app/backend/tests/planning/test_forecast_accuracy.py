@@ -6,6 +6,8 @@ import pytest
 
 from wattslot.planning.forecast_accuracy import (
     HOURLY_KEY,
+    AccuracyItem,
+    ForecastAccuracy,
     MeasuredHour,
     assess,
     first_forecast,
@@ -38,6 +40,10 @@ def measured(
     return {h: MeasuredHour(production, consumption, soc, 0.0) for h in range(hours)}
 
 
+def item_of(found: ForecastAccuracy, key: str) -> AccuracyItem:
+    return next(item for item in found.items if item.key == key)
+
+
 def judge(first: Any, found: dict[int, MeasuredHour], today: bool = False, **more: Any) -> Any:
     options = {"solar": True, "battery": True, "capacity_kwh": CAPACITY, "start_percent": 50.0}
     return assess(first, found, today=today, **{**options, **more})
@@ -57,13 +63,13 @@ def test_a_good_solar_forecast_hides_no_other_error(change: dict[str, Any], wors
     found = judge(initial(), measured(**change), start_percent=change.get("soc", 50.0))
 
     assert (found.level, found.worst) == ("poor", worst)
-    assert found.items[0].level == "good"
+    assert item_of(found, "production").level == "good"
 
 
 def test_the_day_so_far_is_compared_with_the_same_hours_only() -> None:
     found = judge(initial(), measured(10), today=True)
 
-    production = found.items[0]
+    production = item_of(found, "production")
     assert (production.forecast, production.measured) == (5.0, 5.0)
     assert (found.level, found.hours, found.until) == ("good", 10, 10)
 
@@ -81,13 +87,13 @@ def test_nothing_is_concluded_without_enough_measures() -> None:
 def test_a_tiny_production_is_not_a_total_error() -> None:
     first = initial(production=0.0)
     found = judge(first, {h: MeasuredHour(0.01, 0.5, 50.0, 0.0) for h in range(24)})
-    production = found.items[0]
+    production = item_of(found, "production")
 
     # Rien de prévu : l'écart se dit en kWh, pas en pourcentage infini.
     assert (production.percent, production.gap, production.level) == (None, 0.24, "good")
     # Ni prévu ni mesuré : rien à juger, et surtout pas « exact ».
     night = judge(first, measured(production=0.0))
-    assert night.items[0].level is None
+    assert item_of(night, "production").level is None
 
 
 def test_a_forecast_made_during_the_day_is_judged_from_there() -> None:
@@ -105,7 +111,7 @@ def test_a_battery_that_resets_its_own_level_is_not_a_forecast_error() -> None:
 
     assert (found.level, found.recalibrated_points, found.recalibrated_hour) == ("good", 25, 11)
     # La valeur montrée reste celle qui a été mesurée.
-    assert found.items[2].measured == 75.0
+    assert item_of(found, "battery").measured == 75.0
     # Le même niveau atteint en chargeant est, lui, un vrai écart.
     charged = {**hours, 11: MeasuredHour(0.5, 0.5, 75.0, 1.25)}
     assert judge(initial(), charged).worst == "battery"
@@ -126,7 +132,10 @@ def test_a_missing_measure_is_not_a_zero() -> None:
     found = judge(initial(), holed)
 
     assert (found.level, found.missing) == ("good", [])
-    assert (found.items[0].forecast, found.items[0].measured) == (11.0, 11.0)
+    assert (item_of(found, "production").forecast, item_of(found, "production").measured) == (
+        11.0,
+        11.0,
+    )
     # Trop d'heures muettes : ni bonne ni mauvaise, et c'est dit.
     for h in range(6, 16):
         holed[h] = MeasuredHour(None, 0.5, None, None)
@@ -146,19 +155,19 @@ def test_only_the_missing_sun_counts() -> None:
     day = {h: MeasuredHour(1.0 if 8 <= h < 16 else None, 0.5, 50.0, 0.0) for h in range(24)}
 
     found = judge(first, day)
-    assert (found.level, found.missing, found.items[0].measured) == ("good", [], 8.0)
+    assert (found.level, found.missing, item_of(found, "production").measured) == ("good", [], 8.0)
 
 
 def test_small_energies_and_zero_forecasts() -> None:
-    small = judge(initial(production=0.05), measured(production=0.07)).items[0]
+    small = item_of(judge(initial(production=0.05), measured(production=0.07)), "production")
     # Jugée au regard de la maison : pas de « +40 % » à côté de « bonne ».
     assert (small.level, small.percent, small.gap) == ("fair", None, 0.48)
     # Du soleil que rien n'annonçait, une maison vide : pas de division par zéro.
-    assert judge(initial(production=0.0), measured()).items[0].level == "poor"
+    assert item_of(judge(initial(production=0.0), measured()), "production").level == "poor"
     empty = judge(initial(0.0, 0.0), measured(production=0.0, consumption=0.0), battery=False)
     assert (empty.status, empty.level) == ("incomplete", None)
     absent = judge(initial(consumption=0.5), measured(consumption=0.0))
-    assert (absent.worst, absent.items[1].percent) == ("consumption", -100.0)
+    assert (absent.worst, item_of(absent, "consumption").percent) == ("consumption", -100.0)
 
 
 def test_a_reset_before_the_forecast_was_known_to_it() -> None:

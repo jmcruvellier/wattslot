@@ -213,6 +213,7 @@ export interface Accuracy {
   recalibrated_points: number | null;
   recalibrated_hour: number | null;
   made_at?: string | null; // calcul de la première prévision
+  purchase?: { forecast: number; measured: number } | null; // achat au réseau, mêmes heures
   by_device?: boolean; // elle garde les heures prévues de chaque appareil
 }
 
@@ -223,6 +224,7 @@ export interface AccuracyItem {
   gap: number; // batterie : écart moyen du niveau, en points
   percent: number | null;
   level: Level | null;
+  final_hour?: number | null; // heure de ce niveau
   final_gap?: number | null; // batterie : écart signé du niveau de fin
   ranges?: GapRange[]; // quand l'écart s'est creusé ; batterie : ses échanges
   others?: number | null; // écart des autres heures
@@ -233,6 +235,8 @@ export interface GapRange {
   start_hour: number;
   end_hour: number;
   gap_kwh: number;
+  /** Batterie : ce qu'elle a fait, d'après sa charge et sa décharge mesurées. */
+  sense?: "charged" | "charge_more" | "charge_less" | "not_charged" | "discharged" | "discharge_more" | "discharge_less" | "not_discharged" | "charged_instead" | "discharged_instead" | "both_more" | "both_less" | "cycled_more" | "cycled_less" | null;
   reasons: GapReason[];
 }
 

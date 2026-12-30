@@ -16,7 +16,7 @@ import type { CardLine, DayView, LineKey } from "../plan/types";
 import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
 import { chargeBehind, complete, dayCostState, gapText, shownSaving, type CostState } from "./cost";
 import { GapKeys } from "./coverage";
-import { accuracyGap, Gaps } from "./Gaps";
+import { Gaps } from "./Gaps";
 import HistoryWait from "./HistoryWait";
 import { EnergyList } from "./EnergyList";
 import { DayRequests, RequestsLink, useDayRequests } from "./DayRequests";
@@ -632,14 +632,15 @@ function Trend({ line, capacity }: { line: CardLine; capacity: number | null }) 
 function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) {
   const { language, t } = useI18n();
   const ok = accuracy.status === "ok" && accuracy.level !== null;
-  const worst = accuracy.items.find((item) => item.key === accuracy.worst);
   const missing = accuracy.missing ?? [];
   const badge = t(`next.precision_level.${accuracy.level}`);
+  const partial = today || (accuracy.until ?? 24) < 24;
+  const compared = accuracy.made_at
+    ? t(partial ? "next.gaps.compared_so_far" : "next.gaps.compared", { hours: accuracy.hours, time: time(accuracy.made_at, language), until: wholeHour(accuracy.until ?? 24, language) })
+    : t(today ? "next.precision_so_far" : "next.precision_day", { hours: accuracy.hours, time: wholeHour(accuracy.until ?? 24, language) });
+  const title = t(accuracy.level !== "good" ? "next.gaps.title" : partial ? "next.gaps.title_good_so_far" : "next.gaps.title_good", { until: wholeHour(accuracy.until ?? 24, language) });
   const said = [
-    t(today ? "next.precision_so_far" : "next.precision_day", { hours: accuracy.hours, time: wholeHour(accuracy.until ?? 24, language) }),
-    accuracy.made_at && t("next.gaps.made", { time: time(accuracy.made_at, language) }),
-    worst && accuracy.level !== "good" && t(`next.precision_worst.${worst.key}`, { gap: accuracyGap(worst, t) }),
-    accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percent(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) }),
+    accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percentText(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) }),
     missing.length > 0 && t("next.precision_missing", { items: missing.map((key) => t(key === "battery" ? "next.battery" : `next.line.${key}`)).join(", ") }),
   ];
   return (
@@ -650,11 +651,11 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
       </dt>
       <dd>
         {ok ? (
-          <LevelPill level={accuracy.level!} badge={badge} title={t("next.precision")} name={`${t("next.precision")} : ${badge}`}>
+          <LevelPill level={accuracy.level!} badge={badge} title={title} name={`${t("next.precision")} : ${badge}`} aside={<small>{compared}</small>}>
+            <Gaps accuracy={accuracy} today={partial} />
             {said.filter(Boolean).map((line) => (
               <p key={String(line)}>{line}</p>
             ))}
-            <Gaps accuracy={accuracy} />
           </LevelPill>
         ) : (
           <small>{t(`next.precision_none.${accuracy.status === "ok" ? "incomplete" : accuracy.status}`)}</small>

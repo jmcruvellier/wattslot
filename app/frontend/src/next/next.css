@@ -3468,10 +3468,16 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 /* La fenêtre est hors de .nx : ses espacements ne viennent pas des variables du design. */
+.ui-sheet .nx-gap-story {
+  margin: 0.75rem 0;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
 .nx-gaps section {
   display: grid;
   gap: 0.25rem;
-  padding-block: 0.75rem;
+  padding-block: 0.6rem;
   border-top: 1px solid var(--border);
 }
 
@@ -3484,34 +3490,84 @@ html[data-design="next"] .nx select.nx-period-select {
   font-weight: 650;
 }
 
-.nx-gaps h4 b {
+.nx-gap-level {
   margin-inline-start: auto;
+  font-weight: 400;
 }
 
 .nx-gaps p {
   margin: 0;
   color: var(--text-dim);
+  text-wrap: pretty;
 }
 
 .nx-gaps ul {
   display: grid;
-  gap: 0.6rem;
-  margin: 0.25rem 0 0;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 0.4rem;
+  margin: 0.15rem 0 0;
   padding: 0;
   list-style: none;
 }
 
-.nx-gap-line {
-  display: flex;
-  gap: 0.75rem;
-  justify-content: space-between;
+.nx-gaps li {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+
+.nx-gaps li div {
+  display: grid;
+  align-content: start;
+}
+
+@media (max-width: 560px) {
+  .nx-gaps li {
+    display: block;
+  }
+
+  .nx-gaps li div {
+    display: flex;
+    justify-content: space-between;
+  }
+}
+
+.nx-gaps li b {
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.nx-gap-said {
-  display: block;
+.nx-gaps li i {
   color: var(--text-dim);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nx-gaps li > span {
   text-wrap: pretty;
+}
+
+.nx-gap-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 0 0 0.85rem;
+}
+
+.nx-gap-figures dd {
+  display: grid;
+  margin: 0;
+}
+
+.nx-gap-figures b {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-gap-figures small {
+  color: var(--text-dim);
 }
 
 .nx-trend[data-tone="good"] {

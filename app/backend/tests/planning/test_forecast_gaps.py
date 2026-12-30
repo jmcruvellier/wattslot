@@ -1,12 +1,13 @@
 """Écarts de la première prévision expliqués : plages, faits mesurés et décisions."""
 
 from collections.abc import Sequence
+from random import Random
 from typing import Any
 
 import pytest
 
 from wattslot.planning.forecast_accuracy import HOURLY_KEY, AccuracyItem, MeasuredHour, assess
-from wattslot.planning.forecast_gaps import DEVICES_KEY, Decisions, Facts, GapRange, ranges
+from wattslot.planning.forecast_gaps import DEVICES_KEY, Decisions, Facts, GapRange, ranges, sense
 
 FLAT = [0.4] * 24
 NOTHING = [0.0] * 24
@@ -44,6 +45,7 @@ def judge(
     production: Sequence[float | None] | None = None,
     today: bool = False,
     battery: dict[int, tuple[float, float]] | None = None,  # heure → (énergie, niveau)
+    capacity: float = 5.0,  # 0 : sans recherche des recalages du niveau
     **facts: Any,
 ) -> dict[str, AccuracyItem]:
     level = 12.0
@@ -58,7 +60,7 @@ def judge(
         today=today,
         solar=production is not None,
         battery=battery is not None,
-        capacity_kwh=5.0,
+        capacity_kwh=capacity,
         start_percent=12.0,
         facts=Facts(**{"planned": first.get(DEVICES_KEY), **facts}),
     )
@@ -172,7 +174,7 @@ def test_a_planned_device_that_ran_later_or_not_at_all() -> None:
     late = _moved(Decisions(chosen=frozenset({"Lave-linge"})), {13: 1.5, 14: 1.5})
     assert [(r.start_hour, r.reasons[0].code, r.reasons[0].decision) for r in late] == [
         (4, "unattributed", None),
-        (9, "elsewhere", None),
+        (9, "elsewhere", "chosen"),
         (13, "moved", "chosen"),
     ]
     assert (late[2].reasons[0].start_hour, late[2].reasons[0].end_hour) == (9, 11)
@@ -198,6 +200,7 @@ def test_a_charge_set_afterwards_is_not_a_forecast_error() -> None:
     assert said(item) == [(2, 5, ["grid_charge"])]
     assert item.ranges[0].gap_kwh == 3.0  # des kWh échangés, jamais des points de niveau
     assert item.ranges[0].reasons[0].decision == "set"
+    assert item.ranges[0].sense == "charged"
 
 
 def test_a_charge_already_planned_is_no_gap() -> None:
@@ -232,7 +235,12 @@ def test_the_level_follows_the_percentage_that_is_shown() -> None:
     found = assess(day, measured, today=False, solar=True, battery=False)
     percents = {item.key: (item.percent, item.level) for item in found.items}
 
-    assert percents == {"production": (11.8, "fair"), "consumption": (23.5, "poor")}
+    assert {key: level for key, (_, level) in percents.items()} == {
+        "production": "fair",
+        "consumption": "poor",
+    }
+    assert percents["production"][0] == pytest.approx(11.8, abs=0.05)
+    assert percents["consumption"][0] == pytest.approx(23.5, abs=0.05)
     assert (found.level, found.worst) == ("poor", "consumption")
     # À niveau égal : celui qui dépasse le plus son propre seuil.
     both = assess(
@@ -244,3 +252,119 @@ def test_the_level_follows_the_percentage_that_is_shown() -> None:
     )
     assert [item.level for item in both.items] == ["fair", "fair"]
     assert both.worst == "consumption"
+
+
+def test_the_ranges_and_the_other_hours_make_the_whole_gap() -> None:
+    """Avant arrondi : aux millièmes près, quels que soient les écarts et les heures sans mesure."""
+    draw = Random(1)
+    told = 0
+    for _ in range(300):
+        planned = [draw.uniform(0, 1.5) for _ in range(24)]
+        used: list[float | None] = [draw.uniform(0, 1.8) for _ in range(24)]
+        for hour in draw.sample(range(24), draw.randint(0, 3)):
+            used[hour] = None
+        sun = [draw.uniform(0, 1.2) for _ in range(24)]
+        for item in judge(initial(planned, [0.5] * 24), used, production=sun).values():
+            if item.ranges:
+                told += 1
+                assert item.others is not None
+                parts = sum(one.gap_kwh for one in item.ranges) + item.others
+                assert parts == pytest.approx(item.gap, abs=0.0025)
+                assert item.gap == pytest.approx(item.measured - item.forecast, abs=0.0015)
+    assert told > 200
+
+
+@pytest.mark.parametrize(
+    ("measured", "shown", "level"),
+    [
+        (10.44, 10, "good"),
+        (10.5, 11, "fair"),
+        (50.49, 50, "poor"),  # 29/12/2026 : 50 % dans le tableau, 51 % dans la fenêtre
+        (20.44, 20, "fair"),
+        (20.5, 21, "poor"),
+        (-10.44, -10, "good"),
+        (-20.5, -21, "poor"),
+    ],
+)
+def test_the_level_agrees_with_the_rounded_percentage(
+    measured: float, shown: int, level: str
+) -> None:
+    """« 10 % » à côté de « bonne jusqu'à 10 % » : jamais « moyenne »."""
+    item = judge(initial([1.0] * 24), [1 + measured / 100] * 24)["consumption"]
+    assert item.percent is not None
+    assert (int(abs(item.percent) + 0.5) * (1 if shown > 0 else -1), item.level) == (shown, level)
+
+
+@pytest.mark.parametrize(
+    ("points", "level"), [(5.4, "good"), (5.5, "fair"), (12.4, "fair"), (12.5, "poor")]
+)
+def test_the_mean_gap_of_the_battery_has_no_sign(points: float, level: str) -> None:
+    """La moitié du jour au-dessus, l'autre en dessous : rien ne se compense."""
+    levels = {h: (0.0, 50 + (points if h % 2 else -points)) for h in range(24)}
+    item = judge(initial(FLAT, soc=50.0), [*FLAT], battery=levels, capacity=0)["battery"]
+    assert (item.gap, item.level, item.final_gap) == (points, level, points)
+
+
+def test_the_last_level_is_told_at_its_own_hour() -> None:
+    hours = {h: MeasuredHour(None, 0.4, None if h > 21 else 60.0, None) for h in range(24)}
+    found = assess(initial(FLAT, soc=20.0), hours, today=False, solar=False, battery=True)
+    battery = next(item for item in found.items if item.key == "battery")
+    assert (found.until, battery.final_hour, battery.final_gap) == (24, 22, 40.0)
+
+
+@pytest.mark.parametrize(
+    ("planned", "charged", "discharged", "expected"),
+    [
+        (0.0, 1.0, 0.0, "charged"),
+        (0.5, 1.0, 0.0, "charge_more"),
+        (0.5, 0.2, 0.0, "charge_less"),
+        (0.5, 0.0, 0.0, "not_charged"),
+        (0.0, 0.0, 0.3, "discharged"),
+        (-0.3, 0.0, 0.8, "discharge_more"),
+        (-0.8, 0.0, 0.3, "discharge_less"),
+        (-0.8, 0.0, 0.0, "not_discharged"),
+        (-0.5, 0.6, 0.0, "charged_instead"),
+        (0.36, 0.0, 0.28, "discharged_instead"),  # 29/12/2026, 13h à 15h
+        (-0.5, 0.6, 0.2, "both_more"),
+        (0.5, 0.1, 0.3, "both_less"),
+        (0.2, 0.9, 0.3, "cycled_more"),  # l'écart net (+0,4) cacherait la décharge
+    ],
+)
+def test_what_the_battery_did_is_said_not_its_net_gap(
+    planned: float, charged: float, discharged: float, expected: str
+) -> None:
+    hours = (2, 3)
+    found = sense(
+        range(2, 4),
+        dict.fromkeys(hours, charged),
+        dict.fromkeys(hours, discharged),
+        dict.fromkeys(hours, planned),
+    )
+    assert found == expected
+
+
+def test_quantities_go_from_the_worst_to_the_best() -> None:
+    levels = {h: (0.0, 60.0) for h in range(24)}
+    found = judge(
+        initial(at({}, [0.5] * 24), [0.3] * 24),
+        [0.62] * 24,
+        production=[0.31] * 24,
+        battery=levels,
+        capacity=0,
+    )
+    assert list(found) == ["battery", "consumption", "production"]
+
+
+def test_the_purchase_is_compared_on_the_measured_hours() -> None:
+    hours = {
+        h: MeasuredHour(None, 0.4, None, None, bought=None if h == 5 else 0.6) for h in range(24)
+    }
+    first = initial(FLAT, grid=[0.25] * 24)
+
+    def purchase(measured: dict[int, MeasuredHour]) -> list[float] | None:
+        found = assess(first, measured, today=False, solar=False, battery=False).purchase
+        return [found.forecast, found.measured] if found else None
+
+    assert purchase(hours) == pytest.approx([5.75, 13.8])
+    # Trop peu d'heures d'achat connues : rien n'est dit.
+    assert purchase({h: MeasuredHour(None, 0.4, None, None) for h in range(24)}) is None

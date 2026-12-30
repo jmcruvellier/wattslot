@@ -1105,6 +1105,8 @@ class ReportHour(BaseModel):
     grid_kwh: float | None = None
     grid_charge_kwh: float | None = None  # batterie chargée au réseau, hors consommation
     stored_kwh: float | None = None  # batterie : charge moins décharge
+    charge_kwh: float | None = None  # les deux séparées, si leurs compteurs sont connus
+    discharge_kwh: float | None = None
     import_kwh: float | None = None
     export_kwh: float | None = None
     soc_percent: float | None = None
@@ -1518,6 +1520,9 @@ def day_accuracy(
             consumption=mean(h.hour, lambda one: one.consumption_kwh),
             soc=h.soc_percent,
             stored=mean(h.hour, lambda one: one.stored_kwh),
+            charged=mean(h.hour, lambda one: one.charge_kwh),
+            discharged=mean(h.hour, lambda one: one.discharge_kwh),
+            bought=mean(h.hour, lambda one: one.import_kwh),
         )
         for h in closed
     }
@@ -1698,6 +1703,8 @@ def day_report(
                 battery_kwh=_round(flow.battery) if known else None,
                 grid_kwh=_round(flow.grid) if known else None,
                 grid_charge_kwh=_round(flow.grid_charge) if known and house.batteries else None,
+                charge_kwh=_round(flow.charged) if flow.charged is not None else None,
+                discharge_kwh=_round(flow.discharged) if flow.discharged is not None else None,
                 import_kwh=_round(flow.imported) if flow.imported is not None else None,
                 export_kwh=_round(flow.exported) if flow.exported is not None else None,
                 soc_percent=soc,

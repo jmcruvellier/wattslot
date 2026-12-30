@@ -39,6 +39,25 @@ UNATTRIBUTED_SHARE = 0.5
 LEVEL_POINTS = 10.0  # niveau de départ assez différent pour changer la suite
 OFFSET_SHARE = 0.4  # écarts additionnés sans signe, face à l'énergie de la journée
 
+# Ce que la batterie a fait, face à la prévision : sa charge et sa décharge mesurées, chacune pour
+# elle-même. Leur écart net seul dirait « moins chargée » d'une batterie qui s'est déchargée.
+Sense = Literal[
+    "charged",  # rien n'était prévu
+    "charge_more",
+    "charge_less",
+    "not_charged",  # prévu, pas fait
+    "discharged",
+    "discharge_more",
+    "discharge_less",
+    "not_discharged",
+    "charged_instead",  # devait se décharger
+    "discharged_instead",  # devait se charger
+    "both_more",  # plus de charge et moins de décharge
+    "both_less",
+    "cycled_more",  # plus de l'une et de l'autre
+    "cycled_less",
+]
+
 Decision = Literal["chosen", "asked", "cancelled", "replanned", "programmed", "set"]
 
 
@@ -78,6 +97,7 @@ class GapRange(BaseModel):
     start_hour: int
     end_hour: int
     gap_kwh: float  # mesuré moins prévu
+    sense: Sense | None = None  # batterie seulement
     reasons: list[GapReason] = []
 
 
@@ -156,6 +176,36 @@ def explained(
     ], _kwh(rest)
 
 
+def sense(
+    hours: range,
+    charged: Mapping[int, float],
+    discharged: Mapping[int, float],
+    planned: Mapping[int, float],
+) -> Sense:
+    """Ce que la batterie a fait pendant ces heures. ``planned`` : charge moins décharge prévue,
+    qui ne fait que l'une des deux dans une heure."""
+    known = [h for h in hours if h in charged and h in discharged]
+    filled, given = sum(charged[h] for h in known), sum(discharged[h] for h in known)
+    due_in = sum(max(planned[h], 0.0) for h in known)
+    due_out = sum(max(-planned[h], 0.0) for h in known)
+    more_in, more_out = filled - due_in, given - due_out
+    gap = more_in - more_out
+    by_charge, by_discharge = _counts(more_in, gap), _counts(more_out, gap)
+    if by_charge and by_discharge:
+        if more_in * more_out > 0:
+            return "cycled_more" if more_in > 0 else "cycled_less"
+        if gap > 0:
+            return "charged_instead" if max(due_in, given) < REASON_KWH else "both_more"
+        return "discharged_instead" if max(due_out, filled) < REASON_KWH else "both_less"
+    if by_charge if by_charge != by_discharge else abs(more_in) >= abs(more_out):
+        if more_in > 0:
+            return "charged" if due_in < REASON_KWH else "charge_more"
+        return "not_charged" if filled < REASON_KWH else "charge_less"
+    if more_out > 0:
+        return "discharged" if due_out < REASON_KWH else "discharge_more"
+    return "not_discharged" if given < REASON_KWH else "discharge_less"
+
+
 def _counts(value: float, gap: float) -> bool:
     return abs(value) >= max(REASON_KWH, REASON_SHARE * abs(gap))
 
@@ -177,7 +227,11 @@ def _decision(name: str, hours: range, facts: Facts, ran: bool) -> dict[str, obj
     """Décision qui déplace la marche d'un appareil, ou qui l'annule."""
     made = facts.decisions
     if not ran:
-        return {"decision": "cancelled"} if name in made.cancelled else {}
+        if name in made.cancelled:
+            return {"decision": "cancelled"}
+        # Pas à ses heures prévues parce qu'une autre heure a été choisie.
+        moved = name in made.chosen and sum(facts.devices[name].values()) >= DEVICE_KWH
+        return {"decision": "chosen"} if moved else {}
     if name in made.chosen:
         return {"decision": "chosen"}
     if name in made.asked:
@@ -235,7 +289,7 @@ def consumption_reasons(facts: Facts) -> Callable[[range, float], list[GapReason
         # Sans les heures prévues des appareils, rien ne dit ce qu'ils expliquent : le reste n'est
         # cité que s'il fait la plus grande part de la consommation.
         missing = (
-            gap - sum(size for size, _ in found) >= UNATTRIBUTED_SHARE * gap
+            min(rest, gap - sum(size for size, _ in found)) >= UNATTRIBUTED_SHARE * gap
             if facts.planned is not None
             else rest >= UNATTRIBUTED_SHARE * total
         )

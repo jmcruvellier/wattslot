@@ -44,6 +44,7 @@ batterie ne se comparent que sur leurs heures mesurées ; s'il en manque trop, l
 pas jugée et c'est dit (``missing``).
 """
 
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -77,6 +78,16 @@ class MeasuredHour:
     consumption: float | None = None
     soc: float | None = None  # %, à la fin de l'heure
     stored: float | None = None  # charge moins décharge, en kWh
+    charged: float | None = None  # les deux séparées : une heure peut faire l'une et l'autre
+    discharged: float | None = None
+    bought: float | None = None  # achat au réseau, charge de la batterie comprise
+
+
+class Purchase(BaseModel):
+    """Achat au réseau, sur les mêmes heures : la conséquence des écarts, qui n'est pas jugée."""
+
+    forecast: float
+    measured: float
 
 
 class AccuracyItem(BaseModel):
@@ -91,6 +102,7 @@ class AccuracyItem(BaseModel):
     level: Level | None = None  # aucun : rien à juger
     # Batterie : écart signé du niveau à la dernière heure comparée, en points.
     final_gap: float | None = None
+    final_hour: int | None = None  # heure de ce niveau
     # Quand l'écart s'est creusé, en kWh (batterie : ses échanges). Vide pour une grandeur bien
     # prévue ; ``offset`` dit alors si des écarts contraires s'y compensent.
     ranges: list[GapRange] = []
@@ -111,6 +123,7 @@ class ForecastAccuracy(BaseModel):
     recalibrated_points: float | None = None  # niveau recalé par la batterie elle-même
     recalibrated_hour: int | None = None
     made_at: datetime | None = None  # calcul de la première prévision
+    purchase: Purchase | None = None
     by_device: bool = False  # elle garde les heures prévues de chaque appareil
 
 
@@ -174,32 +187,41 @@ def hourly(
     return found
 
 
+def _level(size: float, good: float, fair: float) -> Level:
+    """Niveau d'un écart tel qu'il est écrit, à l'unité : « 10 % » est bonne, même pour 10,3."""
+    shown = math.floor(round(size, 3) + 0.5)
+    return "good" if shown <= good else "fair" if shown <= fair else "poor"
+
+
 def _energy(key: Key, forecast: float, measured: float, consumption: float) -> AccuracyItem:
     gap = measured - forecast
     level: Level | None = None
     least = SCALE_OF_CONSUMPTION * consumption
     if max(forecast, measured) >= NOTHING_KWH:
         error = 100 * abs(gap) / max(forecast, least)
-        level = "good" if error <= GOOD_PERCENT else "fair" if error <= FAIR_PERCENT else "poor"
+        level = _level(error, GOOD_PERCENT, FAIR_PERCENT)
     return AccuracyItem(
         key=key,
         forecast=round(forecast, 3),
         measured=round(measured, 3),
         gap=round(gap, 3),
-        percent=round(100 * gap / forecast, 1) if forecast >= max(NOTHING_KWH, least) else None,
+        # Assez de décimales pour l'arrondi de l'écran : 50,49 devenait 50,5 ici, puis 51.
+        percent=round(100 * gap / forecast, 3) if forecast >= max(NOTHING_KWH, least) else None,
         level=level,
     )
 
 
-def _battery(forecast: float, measured: float, gaps: Sequence[float]) -> AccuracyItem:
+def _battery(forecast: float, measured: float, gaps: Sequence[float], last: int) -> AccuracyItem:
+    """``gap`` : moyenne des écarts du niveau, heure par heure et sans signe, en points."""
     gap = sum(abs(value) for value in gaps) / len(gaps)
     return AccuracyItem(
         key="battery",
         forecast=round(forecast, 1),
         measured=round(measured, 1),
         gap=round(gap, 1),
-        level="good" if gap <= GOOD_POINTS else "fair" if gap <= FAIR_POINTS else "poor",
+        level=_level(gap, GOOD_POINTS, FAIR_POINTS),
         final_gap=round(gaps[-1], 1),
+        final_hour=last + 1,
     )
 
 
@@ -336,13 +358,15 @@ def assess(
                 if detailed
                 else [levels[last] - final]
             )
-            items.append(_battery(final, measured[last].soc or 0.0, gaps))
+            items.append(_battery(final, measured[last].soc or 0.0, gaps, last))
     judged = [item for item in items if item.level is not None]
     if not judged:
         return ForecastAccuracy(
             status="too_early" if today else "incomplete", hours=len(hours), missing=missing
         )
-    worst = max(judged, key=lambda item: _severity(item, scale))
+    # De la plus mal prévue à la mieux prévue ; celles qu'on ne juge pas, à la fin.
+    items.sort(key=lambda item: (item.level is not None, _severity(item, scale)), reverse=True)
+    worst = items[0]
     if facts is not None and detailed:
         items = explain(items, series, hours, measured, facts)  # type: ignore[arg-type]
     biggest = max(jumps, key=lambda h: abs(jumps[h]), default=None)
@@ -357,8 +381,29 @@ def assess(
         recalibrated_points=round(jumps[biggest]) if biggest is not None else None,
         recalibrated_hour=biggest,
         made_at=made_at(initial),
+        purchase=_purchase(series, hours, measured) if detailed else None,  # type: ignore[arg-type]
         by_device=isinstance(initial.get(DEVICES_KEY), Mapping),
     )
+
+
+def _purchase(
+    series: Mapping[str, Any], hours: Sequence[int], measured: Mapping[int, MeasuredHour]
+) -> Purchase | None:
+    bought = {h: kwh for h in hours if (kwh := measured[h].bought) is not None}
+    if len(series.get("soutire") or ()) != 24 or len(bought) < MEASURED_SHARE * len(hours):
+        return None
+    return Purchase(
+        forecast=round(sum(float(series["soutire"][h]) for h in bought), 3),
+        measured=round(sum(bought.values()), 3),
+    )
+
+
+def _part(hour: MeasuredHour, charge: bool) -> float:
+    """Charge, ou décharge, mesurée ; sans les deux compteurs, d'après leur différence."""
+    known = hour.charged if charge else hour.discharged
+    if known is not None:
+        return known
+    return max(0.0, (hour.stored or 0.0) * (1 if charge else -1))
 
 
 def explain(
@@ -402,9 +447,22 @@ def explain(
                 if flows and (known := measured[h].stored) is not None
             }
             if item.level != "good":
-                more["ranges"], _ = forecast_gaps.explained(
+                found_ranges, _ = forecast_gaps.explained(
                     stored, forecast_gaps.battery_reasons(facts)
                 )
+                more["ranges"] = [
+                    one.model_copy(
+                        update={
+                            "sense": forecast_gaps.sense(
+                                range(one.start_hour, one.end_hour),
+                                {h: _part(measured[h], charge=True) for h in stored},
+                                {h: _part(measured[h], charge=False) for h in stored},
+                                flows[0] if flows else {},
+                            )
+                        }
+                    )
+                    for one in found_ranges
+                ]
         else:
             own = production if item.key == "production" else consumption
             if item.level == "good":
