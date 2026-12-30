@@ -222,7 +222,9 @@ class Linked(Meters):
 def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: TestClient) -> None:
     """La hiérarchie de HA, du tableau Énergie jusqu'aux bilans, à la liste et à l'assistant."""
     state.aggregator = Linked()
-    day = datetime.now(PARIS).date() - timedelta(days=1)
+    # Hier pour la maison, en UTC sans HA : le jour de Paris n'y est pas fini entre minuit et 1 h.
+    zone = asyncio.run(house_history.house_of(state)).zone
+    day = datetime.now(zone).date() - timedelta(days=1)
     url = f"/api/history/day/{day}"
     apart = api.get(url).json()
     assert "whole_home_not_measured" not in asyncio.run(get_energy(state, day.isoformat()))
