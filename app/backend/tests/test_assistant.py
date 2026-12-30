@@ -79,8 +79,9 @@ TOOLS = READ_TOOLS | {"request_device"}
 # 160 tokens, description comprise.
 TOOLS_BUDGET = 2100
 # 460 depuis la ligne « ce qu'un appareil, plusieurs ou aucun ont consommé » (banc du 30/12/2026) :
-# sans elle, qwen3 refusait de répondre au lieu d'appeler get_energy.
-PROMPT_BUDGET = 460
+# sans elle, qwen3 refusait de répondre au lieu d'appeler get_energy. 500 depuis « mesuré par un
+# capteur ou seulement estimé » (même jour) : 0 bonne réponse sur 5 sans elle, 5 sur 5 avec.
+PROMPT_BUDGET = 500
 # Lave-linge prévu à 11 h, sèche-linge à 12 h 10.
 LINGE = state_named("tomorrow_laundry")
 

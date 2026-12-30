@@ -335,6 +335,7 @@
   "assistant.facts.exceeded": "menos que los aparatos conectados detrás: medidas por comprobar",
   "assistant.facts.undetailed": "de los cuales {value} que ningún aparato conectado detrás detalla",
   "assistant.facts.unmeasured": "de los cuales {value} de consumo no atribuido, que ningún aparato seguido mide",
+  "assistant.facts.consumption_of_home": "{value} para toda la casa, todos los aparatos juntos",
   "assistant.facts.estimated": "≈ {value} estimados según sus hábitos, sin sensor: no es una medida",
   "assistant.facts.estimated_of": "{device}, sin sensor: {text}",
   "assistant.facts.whole_home_estimated": "{value} para toda la casa, aparte de los aparatos seguidos y de los equipos estimados sin sensor: es el consumo no atribuido",
