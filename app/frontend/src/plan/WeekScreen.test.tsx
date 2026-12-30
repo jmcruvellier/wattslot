@@ -255,6 +255,8 @@ describe("vue Semaine", () => {
         options: [
           { kind: "grid", day: "2026-10-18", from_hour: 4, to_hour: 6, cost_eur: -0.12, max_percent: 100, energy_kwh: 2 },
           { kind: "hold", day: "2026-10-19", from_hour: 6, to_hour: 13, cost_eur: 0.004, max_percent: 100 },
+          { kind: "hold", day: "2026-10-20", from_hour: 6, to_hour: 13, cost_eur: 0, max_percent: 100 },
+          { kind: "hold", day: "2026-10-21", from_hour: 6, to_hour: 13, cost_eur: null, max_percent: 100 },
         ],
       },
     });
@@ -262,7 +264,9 @@ describe("vue Semaine", () => {
     const notice = screen.getByRole("list", { name: "Charge complète" });
     expect(within(notice).getAllByRole("listitem").slice(1).map((item) => item.textContent?.replace(/\s/g, " "))).toEqual([
       "dimanche 18 : charge réseau de 4h à 6h, environ 0,12 € d'économie",
-      "lundi 19 : pas de décharge de 6h à 13h, sans surcoût",
+      "lundi 19 : pas de décharge de 6h à 13h, moins de 0,01 € de plus",
+      "mardi 20 : pas de décharge de 6h à 13h, sans surcoût",
+      "mercredi 21 : pas de décharge de 6h à 13h, coût inconnu",
     ]);
   });
 

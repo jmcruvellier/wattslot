@@ -147,7 +147,7 @@ def test_rendering_in_each_language() -> None:
         "Autre départ possible à 10h : +0,18\u00a0€ et +0,6 kWh soutirés par rapport à ce plan."
     )
     assert render(explanation, "en").endswith(
-        "+0.18\u00a0€ and +0.6 kWh imported compared with this plan."
+        "+€0.18 and +0.6 kWh imported compared with this plan."
     )
 
 
@@ -249,12 +249,12 @@ def test_rendering_in_the_currency_of_the_home() -> None:
     currency.use_saved("USD")
     try:
         assert render(explanation, "en") == (
-            "At the cheapest hours ($0.138/kWh). Other possible start at 10:00: -$0.18 and "
+            "At the cheapest hours ($0.138/kWh). Other possible start at 10:00: \u2212$0.18 and "
             "+0.6 kWh imported compared with this plan."
         )
-        assert "(0,138\u00a0$/kWh)" in render(explanation, "fr")
+        assert "(0,138\u00a0$US/kWh)" in render(explanation, "fr")
         currency.use_saved("CHF")
-        assert "-0,18\u00a0CHF" in render(explanation, "de")
+        assert "\u22120,18\u00a0CHF" in render(explanation, "de")
     finally:
         currency.use_saved(None)
     same = Alternative(start_min=600, cost_eur_delta=0.001, import_kwh_delta=0.0)

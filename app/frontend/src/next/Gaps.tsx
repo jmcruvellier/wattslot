@@ -22,7 +22,7 @@ const joined = (text: string) => text.replace(/(\d) (?=kWh|%)/g, "$1\u00a0");
 
 /** L'écart d'une grandeur, tel que son niveau le juge : en % de la prévision, en kWh pour une petite
  * énergie, en points pour la batterie. */
-export function gapText(item: AccuracyItem, t: T): string {
+export function accuracyGap(item: AccuracyItem, t: T): string {
   if (item.key === "battery") return points(item.gap, t);
   return item.percent === null ? signed(item.gap, (size) => energyText(size, 2)) : signed(item.percent, (size) => `${percent(size)} %`);
 }
@@ -95,7 +95,7 @@ function Quantity({ item, until }: { item: AccuracyItem; until: number }) {
       <h4>
         <LevelMark level={item.level} />
         <span>{t(battery ? "next.battery" : `next.line.${item.key}`)}</span>
-        <b>{gapText(item, t)}</b>
+        <b>{accuracyGap(item, t)}</b>
       </h4>
       {battery ? (
         <p>

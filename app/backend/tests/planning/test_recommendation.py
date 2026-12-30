@@ -287,3 +287,20 @@ def test_the_balance_says_when_it_only_covers_the_rest_of_the_day() -> None:
     assert "Bilan prévu" not in recommendation(state, "fr")
     midnight = {**state, "heure_execution": 0}
     assert "Bilan prévu :" in recommendation(midnight, "fr")
+
+
+def test_the_rest_of_the_day_leaves_out_the_subscription_of_the_whole_day() -> None:
+    """« À partir de 22h : 0,75 € » pour 0,12 € d'achat (29/12/2026)."""
+    from wattslot.planning.plan import Indicators
+    from wattslot.planning.recommendation import _balance
+
+    found = Indicators(
+        cost_eur=0.75,
+        subscription_eur=0.633,
+        import_kwh=0.8,
+        export_kwh=0,
+        end_soc_percent=38,
+        battery_throughput_kwh=0,
+    )
+    assert "0,12\u00a0€" in str(_balance(found, "fr", 22))
+    assert "0,75\u00a0€" in str(_balance(found, "fr"))

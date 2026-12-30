@@ -27,7 +27,7 @@ Activez **Réglages › Calcul › Capteurs dans Home Assistant › Publier le p
 | Capteur | État | Attributs |
 |---|---|---|
 | `sensor.wattslot_next_action` | Le prochain cycle à lancer, comme **Planning › Maintenant** (`Lave-linge`, puis `Lave-linge #2` pour un deuxième cycle de la journée) ; indisponible quand il ne reste rien à lancer aujourd'hui | `appliance`, `rank`, `start` et `end` (date et heure), `reason`, `late` (l'heure de départ prévue est passée), `waits_for` (l'appareil dont il attend la fin) |
-| `sensor.wattslot_plan_today` | Le nombre de cycles restant à lancer aujourd'hui | `cycles` : chaque cycle de la journée dans l'ordre, avec `cycle`, `appliance`, `rank`, `start`, `end` et `status` (`planned` prévu, `started` lancé, `done` fait, `missed` heure passée sans lancement) ; `grid_import_kwh` et `cost_eur` prévus pour la journée |
+| `sensor.wattslot_plan_today` | Le nombre de cycles restant à lancer aujourd'hui | `cycles` : chaque cycle de la journée dans l'ordre, avec `cycle`, `appliance`, `rank`, `start`, `end` et `status` (`planned` prévu, `started` lancé, `done` fait, `missed` heure passée sans lancement) ; `grid_import_kwh` et `cost_eur` de la journée : mesurés jusqu'ici, puis prévus, comme dans **Bilan** |
 
 Tous deux portent aussi `plan_date` et `computed_at`. Leurs noms ne changent pas quand vous renommez un appareil : son nom est dans les attributs. La raison est rédigée dans la langue des notifications.
 

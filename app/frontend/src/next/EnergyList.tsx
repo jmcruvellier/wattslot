@@ -68,7 +68,7 @@ export function EnergyList({
                 </span>
                 {priced && (
                   <span className="nx-energy-cost">
-                    {cost === null ? <small>{item.energy_kwh === null ? "—" : t("next.cost_unknown")}</small> : <strong>{money(cost, { digits: 2 })}</strong>}
+                    {cost === null ? <small>{item.energy_kwh === null ? "—" : t("next.cost_unknown")}</small> : <strong>{money(cost)}</strong>}
                     {cost !== null && share < 1 && <small>{t("next.cost_share", { percent: percent(Math.floor(share * 100)) })}</small>}
                   </span>
                 )}

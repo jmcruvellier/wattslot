@@ -60,7 +60,7 @@ export default function WhyPanel({ day }: { day: string }) {
           <h3>{t("next.why_result")}</h3>
           <Facts
             items={[
-              { label: t("plan.indicators.cost_eur"), value: money(indicators.cost_eur, { digits: 2 }) },
+              { label: t("plan.indicators.cost_eur"), value: money(indicators.cost_eur) },
               { label: t("next.line.grid_import"), value: energyText(indicators.import_kwh) },
               view.solar !== false && { label: t("next.line.grid_export"), value: energyText(indicators.export_kwh) },
               view.solar !== false && indicators.self_consumption_percent !== null && { label: t("next.self_consumption"), value: `${percent(indicators.self_consumption_percent)} %` },

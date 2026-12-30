@@ -128,11 +128,14 @@ def _balance(indicators: Indicators | None, lang: str, first_hour: int = 0) -> s
     déjà mesurées."""
     if indicators is None:
         return None
+    # L'abonnement est celui de la journée entière : hors du coût des heures qui restent
+    # (« à partir de 22h : 0,75 € » pour 0,12 € d'achat, 29/12/2026).
+    subscription = (indicators.subscription_eur or 0.0) if first_hour > 0 else 0.0
     text = _text(
         lang,
         "balance_rest" if first_hour > 0 else "balance",
         hour=first_hour,
-        cost=currency.amount(indicators.cost_eur, lang),
+        cost=currency.amount(indicators.cost_eur - subscription, lang),
         grid=number(indicators.import_kwh, lang, 1),
     )
     if indicators.self_consumption_percent is not None:

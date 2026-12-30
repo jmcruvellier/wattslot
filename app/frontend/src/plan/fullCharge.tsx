@@ -35,7 +35,7 @@ export function actions(advice: FullChargeAdvice | null | undefined): FullCharge
 // eslint-disable-next-line react-refresh/only-export-components
 export function useOptionTexts() {
   const { language, t } = useI18n();
-  const { money } = useCurrency();
+  const { money, unit } = useCurrency();
   return (option: FullChargeOption) => {
     const hours =
       option.from_hour !== null && option.to_hour !== null
@@ -43,13 +43,16 @@ export function useOptionTexts() {
         : { from: "", to: "" };
     const range = t(option.kind === "grid" ? "plan.full_charge.range_grid" : "plan.full_charge.range", hours);
     // Écart du plan du jour : la charge de nuit peut coûter moins que les heures pleines
-    // qu'elle évite (économie), ou autant (sans surcoût, à 1 centime près).
+    // qu'elle évite (économie), ou autant (sans surcoût, seulement s'il est nul).
+    // Inconnu : dit comme tel, pas « sans surcoût ».
     const delta = option.cost_eur ?? 0;
-    const amount = money(Math.abs(delta), { digits: 2 });
+    const amount = money(Math.max(unit, Math.abs(delta)));
     const cost =
-      Math.abs(delta) < 0.01
-        ? t("plan.full_charge.cost_none")
-        : t(delta > 0 ? "plan.full_charge.cost_more" : "plan.full_charge.cost_saving", { amount });
+      option.cost_eur === null
+        ? t("plan.full_charge.cost_unknown")
+        : Math.abs(delta) < 1e-9
+          ? t("plan.full_charge.cost_none")
+          : t(`plan.full_charge.${delta > 0 ? "cost_more" : "cost_saving"}${Math.abs(delta) < unit ? "_tiny" : ""}`, { amount });
     const day = option.day ? longDay(option.day, language) : "";
     let line = t("plan.full_charge.option", { day, range, cost });
     if (option.kind === "wait") {

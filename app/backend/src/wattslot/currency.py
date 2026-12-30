@@ -15,16 +15,15 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, Field
 
-from wattslot.languages import number
+from wattslot.languages import number, rounded
 
 SETTINGS_KEY = "currency"
 DEFAULT = "EUR"
+NOTHING = 1e-9  # reste d'une soustraction : un montant nul
 
 
 @dataclass(frozen=True)
 class Currency:
-    symbol: str
-    before_in_english: bool = False  # « $1.73 » en anglais, « 1,73 $ » ailleurs
     decimals: int = 2
     # Ordre de grandeur d'un euro dans la devise : les pénalités et départages du moteur, réglés
     # en euros, comparent des prix ramenés à cette échelle (``scale``). Approché à dessein : il
@@ -34,22 +33,58 @@ class Currency:
 
 # Devises proposées dans les réglages ; une autre (code ISO 4217) s'affiche par son code.
 CURRENCIES: dict[str, Currency] = {
-    "EUR": Currency("€"),
-    "CHF": Currency("CHF"),
-    "GBP": Currency("£", before_in_english=True),
-    "USD": Currency("$", before_in_english=True),
-    "CAD": Currency("CA$", before_in_english=True, per_euro=1.5),
-    "AUD": Currency("A$", before_in_english=True, per_euro=1.7),
-    "NZD": Currency("NZ$", before_in_english=True, per_euro=1.8),
-    "SEK": Currency("kr", per_euro=11),
-    "NOK": Currency("kr", per_euro=11),
-    "DKK": Currency("kr.", per_euro=7.5),
-    "PLN": Currency("zł", per_euro=4.3),
-    "CZK": Currency("Kč", per_euro=25),
-    "HUF": Currency("Ft", decimals=0, per_euro=400),
-    "RON": Currency("lei", per_euro=5),
-    "BGN": Currency("лв", per_euro=2),
-    "JPY": Currency("¥", before_in_english=True, decimals=0, per_euro=160),
+    "EUR": Currency(),
+    "CHF": Currency(),
+    "GBP": Currency(),
+    "USD": Currency(),
+    "CAD": Currency(per_euro=1.5),
+    "AUD": Currency(per_euro=1.7),
+    "NZD": Currency(per_euro=1.8),
+    "SEK": Currency(per_euro=11),
+    "NOK": Currency(per_euro=11),
+    "DKK": Currency(per_euro=7.5),
+    "PLN": Currency(per_euro=4.3),
+    "CZK": Currency(per_euro=25),
+    "HUF": Currency(decimals=0, per_euro=400),
+    "RON": Currency(per_euro=5),
+    "BGN": Currency(per_euro=2),
+    "JPY": Currency(decimals=0, per_euro=160),
+}
+
+
+# Symboles de l'interface (``Intl.NumberFormat``) dans chaque langue ; une devise absente s'écrit
+# par son code : « 12 SEK ». ``i18n/money.test.ts`` compare cette table à ce que l'écran affiche.
+SYMBOLS: dict[str, dict[str, str]] = {
+    "fr": {"EUR": "€", "GBP": "£GB", "USD": "$US", "CAD": "$CA", "AUD": "$AU", "NZD": "$NZ"},
+    "en": {
+        "EUR": "€",
+        "GBP": "£",
+        "USD": "$",
+        "CAD": "CA$",
+        "AUD": "A$",
+        "NZD": "NZ$",
+        "JPY": "¥",
+    },
+    "de": {
+        "EUR": "€",
+        "GBP": "£",
+        "USD": "$",
+        "CAD": "CA$",
+        "AUD": "AU$",
+        "NZD": "NZ$",
+        "JPY": "¥",
+    },
+    "nl": {
+        "EUR": "€",
+        "GBP": "£",
+        "USD": "US$",
+        "CAD": "C$",
+        "AUD": "AU$",
+        "NZD": "NZ$",
+        "JPY": "JP¥",
+    },
+    "es": {"EUR": "€", "USD": "US$"},
+    "it": {"EUR": "€", "GBP": "£", "CAD": "CA$", "AUD": "A$", "NZD": "NZ$"},
 }
 
 
@@ -111,16 +146,32 @@ def state() -> CurrencyState:
     )
 
 
+def unit(code: str | None = None) -> float:
+    """Plus petite unité affichée : le centime, ou 1 pour une devise sans décimales."""
+    found = CURRENCIES.get(code or active())
+    return 10.0 ** -(found.decimals if found else 2)
+
+
+def _grouped(text: str, lang: str) -> str:
+    """Milliers séparés comme à l'écran : « 1 234,50 » ; l'espagnol et l'italien à partir de
+    10 000."""
+    whole, mark, rest = text.partition("." if lang == "en" else ",")
+    if len(whole) < (5 if lang in ("es", "it") else 4):
+        return text
+    separator = {"en": ",", "fr": "\u202f"}.get(lang, ".")
+    return f"{int(whole):,}".replace(",", separator) + mark + rest
+
+
 def scale(code: str | None = None) -> float:
     """Ordre de grandeur d'un euro dans la devise ; 1 pour une devise inconnue."""
     found = CURRENCIES.get(code or active())
     return found.per_euro if found else 1.0
 
 
-def symbol(code: str | None = None) -> str:
+def symbol(code: str | None = None, lang: str = "fr") -> str:
+    """Symbole dans cette langue, sinon le code."""
     code = code or active()
-    found = CURRENCIES.get(code)
-    return found.symbol if found else code
+    return SYMBOLS.get(lang, {}).get(code, code)
 
 
 def amount(
@@ -130,15 +181,29 @@ def amount(
     decimals: int | None = None,
     signed: bool = False,
 ) -> str:
-    """Montant dans la langue : « 1,73 € », « $1.73 », « 1,73 CHF », « +0,20 € »."""
+    """Montant dans la langue : « 1,73 € », « $1.73 », « 1,73 CHF », « +0,20 € ».
+
+    La règle et l'arrondi de l'interface (``formatMoney``) : zéro seulement si le montant est nul,
+    « < 0,01 € » sous la plus petite unité. ``decimals`` : un prix, qui s'arrondit seulement."""
     code = code or active()
-    found = CURRENCIES.get(code, Currency(code))
+    found = CURRENCIES.get(code, Currency())
     digits = found.decimals if decimals is None else decimals
-    text = number(value, lang, digits, signed=signed)
-    if lang == "en" and found.before_in_english:
-        sign = text[0] if text[0] in "+-" else ""
-        return f"{sign}{found.symbol}{text[len(sign) :]}"
-    return f"{text}\u00a0{found.symbol}"
+    exact = 0.0 if abs(value) < NOTHING else value
+    unit = 10.0**-digits
+    mark = ""
+    if decimals is None and exact and abs(exact) < unit - NOTHING:
+        mark = "<\u00a0" if exact > 0 else ">\u00a0"
+        exact, signed = (unit if exact > 0 else -unit), False
+    shown = rounded(abs(exact), digits)
+    sign = "" if not shown else "\u2212" if exact < 0 else "+" if signed else ""
+    text = _grouped(number(float(shown), lang, digits), lang)
+    unit_text = symbol(code, lang)
+    if lang == "nl":  # « € 1,73 », signe après le symbole
+        return f"{mark}{unit_text}\u00a0{sign}{text}"
+    if lang == "en":  # « $1.73 », « CHF 1.73 »
+        gap = "\u00a0" if unit_text == code else ""
+        return f"{mark}{sign}{unit_text}{gap}{text}"
+    return f"{mark}{sign}{text}\u00a0{unit_text}"
 
 
 def per_kwh(value: float, lang: str, code: str | None = None, decimals: int = 3) -> str:
