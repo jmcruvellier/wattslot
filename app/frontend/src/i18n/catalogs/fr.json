@@ -3054,7 +3054,9 @@
         "level": "À {time}, elle était à {measured} au lieu de {forecast}.",
         "running_one": "{devices} était en marche.",
         "running_many": "{devices} étaient en marche.",
-        "estimated": "Une partie, {kwh}, pourrait correspondre à {devices}, sans capteur. Cette énergie est estimée d'après le profil habituel : ce n'est pas une mesure."
+        "estimated": "Une partie, {kwh}, pourrait correspondre à {devices}, sans capteur. Cette énergie est estimée d'après le profil habituel : ce n'est pas une mesure.",
+        "announced": "Vous avez annoncé ensuite que {device} tournerait à ces heures : ≈ {kwh} de plus que dans cette prévision.",
+        "announced_off": "Vous avez annoncé ensuite que {device} ne tournerait pas à ces heures : ≈ {kwh} de moins que dans cette prévision."
       },
       "decision": {
         "chosen": "Vous aviez choisi cette heure.",
@@ -3632,6 +3634,34 @@
         "already_linked": "Cet équipement a déjà un capteur.",
         "sensor_used": "Ce capteur sert déjà à un autre équipement.",
         "power_wrong": "Indiquez une puissance entre 1 et 50 000 W."
+      },
+      "day": {
+        "help": "Indiquez ce qui tournera ce jour-là : WattSlot adapte la prévision et le plan, sans commander ces équipements.",
+        "off": "Ne tournera pas",
+        "on": "Tournera {hours}",
+        "usual": "D'habitude {hours}",
+        "none": "Pas prévu ce jour-là",
+        "counted": "≈ {energy} comptés dans la prévision",
+        "removed": "≈ {energy} retirés de la prévision",
+        "added": "≈ {energy} ajoutés",
+        "rarely": "D'habitude {hours}, rarement utilisé récemment",
+        "also": "d'habitude {hours}",
+        "passed": "ces heures sont passées",
+        "shared": "Il tourne aux mêmes heures que {devices} et leur répartition est inconnue : sa part ne peut pas être changée seule.",
+        "no_power": "Puissance inconnue : indiquez-la dans ses habitudes pour pouvoir annoncer qu'il tournera.",
+        "run": "Tournera",
+        "cancel": "Annuler mon choix",
+        "only": "Pour ce jour seulement. ≈ {energy} pour {length}, à sa puissance habituelle.",
+        "from": "De",
+        "to": "à",
+        "later": "Votre choix est gardé, mais le plan n'a pas pu être recalculé. Il le sera au prochain calcul.",
+        "row_off": "ne tournera pas",
+        "row_on": "tournera, {hours}",
+        "told": "annoncé",
+        "told_note": "annoncé par vous, pour ce jour seulement",
+        "off_note": "retiré de la prévision pour ce jour",
+        "hours": "de {from} à {to}",
+        "partly": "Aux heures communes avec {devices}, leur répartition est inconnue : cette énergie reste dans la prévision."
       }
     }
   },

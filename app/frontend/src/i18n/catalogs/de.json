@@ -3054,7 +3054,9 @@
         "level": "Um {time} lag sie bei {measured} statt {forecast}.",
         "running_one": "{devices} war in Betrieb.",
         "running_many": "{devices} waren in Betrieb.",
-        "estimated": "Ein Teil davon, {kwh}, könnte auf {devices} ohne Sensor entfallen. Diese Energie ist nach dem üblichen Muster geschätzt, nicht gemessen."
+        "estimated": "Ein Teil davon, {kwh}, könnte auf {devices} ohne Sensor entfallen. Diese Energie ist nach dem üblichen Muster geschätzt, nicht gemessen.",
+        "announced": "Sie haben danach angekündigt, dass {device} zu diesen Stunden läuft: ≈ {kwh} mehr als in dieser Prognose.",
+        "announced_off": "Sie haben danach angekündigt, dass {device} zu diesen Stunden nicht läuft: ≈ {kwh} weniger als in dieser Prognose."
       },
       "decision": {
         "chosen": "Sie hatten diese Zeit gewählt.",
@@ -3632,6 +3634,34 @@
         "already_linked": "Dieses Gerät hat bereits einen Sensor.",
         "sensor_used": "Dieser Sensor dient bereits einem anderen Gerät.",
         "power_wrong": "Geben Sie eine Leistung zwischen 1 und 50.000 W an."
+      },
+      "day": {
+        "help": "Geben Sie an, was an diesem Tag läuft: WattSlot passt Prognose und Plan an, ohne diese Geräte zu steuern.",
+        "off": "Läuft nicht",
+        "on": "Läuft {hours}",
+        "usual": "Üblich: {hours}",
+        "none": "An diesem Tag nicht vorgesehen",
+        "counted": "≈ {energy} in der Prognose enthalten",
+        "removed": "≈ {energy} aus der Prognose entfernt",
+        "added": "≈ {energy} hinzugefügt",
+        "rarely": "Üblich: {hours}, zuletzt selten benutzt",
+        "also": "üblich: {hours}",
+        "passed": "diese Stunden sind vorbei",
+        "shared": "Es läuft zu denselben Stunden wie {devices}, die Aufteilung ist unbekannt: Sein Anteil lässt sich nicht allein ändern.",
+        "no_power": "Leistung unbekannt: Tragen Sie sie bei den Gewohnheiten ein, um das Gerät ankündigen zu können.",
+        "run": "Läuft",
+        "cancel": "Meine Wahl aufheben",
+        "only": "Nur für diesen Tag. ≈ {energy} für {length}, mit üblicher Leistung.",
+        "from": "Von",
+        "to": "bis",
+        "later": "Ihre Wahl ist gespeichert, der Plan konnte aber nicht neu berechnet werden. Das geschieht bei der nächsten Berechnung.",
+        "row_off": "läuft nicht",
+        "row_on": "läuft, {hours}",
+        "told": "angekündigt",
+        "told_note": "von Ihnen angekündigt, nur für diesen Tag",
+        "off_note": "für diesen Tag aus der Prognose entfernt",
+        "hours": "von {from} bis {to}",
+        "partly": "In den gemeinsamen Stunden mit {devices} ist die Aufteilung unbekannt: Diese Energie bleibt in der Prognose."
       }
     }
   },

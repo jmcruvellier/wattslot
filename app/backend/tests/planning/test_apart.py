@@ -4,7 +4,7 @@ import asyncio
 import threading
 import time
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -124,3 +124,32 @@ def test_cancelled_it_stops_before_the_caller_goes_on(tmp_path: Path) -> None:
 
     asyncio.run(scenario())
     assert PlanStore(ctx.database).load("tomorrow") is None
+
+
+def test_what_was_announced_is_read_on_the_loop_of_the_application(tmp_path: Path) -> None:
+    """Et change la consommation du jour, de demain et des suivants, sans rien changer d'autre."""
+    asked: dict[date, int] = {}
+
+    def lost(name: str, change: dict[int, float] | None) -> dict[int, float]:
+        async def change_of(day: date) -> dict[int, float]:
+            asked[day] = threading.get_ident()
+            if change is None:
+                raise RuntimeError("illisible")
+            return change
+
+        (tmp_path / name).mkdir()
+        ctx = replace(context(tmp_path / name, reader_with_history()), change_of=change_of)
+        assert asyncio.run(run_apart(ctx, NOW, manual=True)).errors == []
+        stored = PlanStore(ctx.database).load("tomorrow")
+        assert stored is not None
+        found = stored.content["consommation_baseline_horaire"]
+        return {int(hour): float(kwh) for hour, kwh in found.items()}
+
+    plain = lost("sans", {})
+    assert set(asked.values()) == {threading.get_ident()}
+    assert {TODAY, TODAY + timedelta(days=1), TODAY + timedelta(days=2)} <= set(asked)
+    more = lost("avec", {20: 1.5})
+    assert more[20] - plain[20] == pytest.approx(1.5, abs=0.01)
+    assert {h for h in plain if more[h] != plain[h]} == {20}
+    # Illisible, une annonce n'empêche pas le calcul : la consommation habituelle.
+    assert lost("panne", None) == plain

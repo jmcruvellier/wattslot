@@ -2732,7 +2732,26 @@ html[data-design="next"] .nx select.nx-period-select {
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-rest-recurring) 45%, transparent) 0 1px, transparent 1px 6px) var(--bg);
 }
 
-.nx-seg:is([data-state="estimated"], [data-state="usual"]):hover {
+/* Annoncé pour ce jour : le même pointillé, plus dense ; à l'arrêt, un contour vide et barré. */
+.nx-seg[data-state="told"] {
+  border: 1.5px dashed var(--nx-rest-recurring);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-rest-recurring) 60%, transparent) 0 1.5px, transparent 1.5px 6px) var(--bg);
+}
+
+.nx-seg[data-state="skipped"] {
+  border: 1.5px dashed var(--nx-rest-recurring);
+  background: none;
+}
+
+.nx-seg[data-state="skipped"] em {
+  text-decoration: line-through;
+}
+
+.nx-row[data-off] .nx-row-name b {
+  color: var(--text-dim);
+}
+
+.nx-seg:is([data-state="estimated"], [data-state="usual"], [data-state="told"], [data-state="skipped"]):hover {
   box-shadow: 0 0 0 1.5px var(--nx-rest-recurring);
 }
 
@@ -8919,6 +8938,20 @@ html:has(.nx-ask[data-large]) {
 .nx .nx-asks .nx-cycle-acts {
   flex-wrap: wrap;
   align-self: end;
+}
+
+/* Les boutons de deux encarts voisins restent alignés, même si l'un a une ligne de plus. */
+.nx-asks-told > li:not(:has(> [data-wide])) {
+  grid-template-rows: 1fr auto;
+  align-content: stretch;
+}
+
+.nx-asks-told > li > div:first-of-type {
+  align-content: start;
+}
+
+.nx .nx-requests .nx-asks-intro {
+  margin: 0 0 var(--s2);
 }
 
 .nx .nx-asks .nx-cycle-ask {

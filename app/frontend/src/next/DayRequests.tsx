@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { zoned } from "../i18n/homeTime";
 import { cycleLabels } from "../plan/cycleLabel";
-import { time as timeOf } from "../plan/format";
+import { longDate, time as timeOf } from "../plan/format";
 import { capitalized } from "../plan/sky";
 import type { DayView } from "../plan/types";
 import { CycleActs } from "./CycleActs";
@@ -15,6 +15,7 @@ import CyclePanel from "./CyclePanel";
 import { askedOn, factsOf, readStep, stepText, toneOf, type Asked, type Reading, type Step } from "./cycleStep";
 import { shiftDay, useDay, useNowMinute, type DayReport } from "./data";
 import { pastMidnight, ranOf, type Ran } from "./doneCycles";
+import { DayUnmetered, focusOf, useDayDevices } from "./DayUnmetered";
 import { DoneCard, DoneSummary } from "./DoneRequests";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
@@ -22,6 +23,7 @@ import { usePanel, type RequestsFocus, type RequestsPanelOf } from "./panel";
 import { KEPT_DAYS, offOf, useRequests, wish } from "./requests";
 import { useShell } from "./shell";
 import { Count, Message, Plain } from "./ui";
+import { PREFIX } from "./unmetered";
 
 const DONE_SHOWN = 4; // au-delà, les encarts des terminées se replient sous ce qui reste à faire
 const CANCELLED_SHOWN = 5;
@@ -57,6 +59,7 @@ export function useDayRequests(day: string, plan: DayView | undefined) {
   const house = useHouse();
   const minute = useNowMinute();
   const { requests, failed } = useRequests();
+  const unmetered = useDayDevices(day);
   const nameOf = (key: string) => house.devices.find((item) => item.key === key)?.name ?? key;
   // Demandes illisibles : ce que le plan en dit seul reste montré par « À venir ».
   const list = requests || failed ? askedOn(day, today, plan, requests ?? [], nameOf) : [];
@@ -77,6 +80,8 @@ export function useDayRequests(day: string, plan: DayView | undefined) {
     failed: requests === undefined && failed,
     kept: day >= shiftDay(today, -KEPT_DAYS), // avant, le serveur n'en garde rien
     open: rows.filter((row) => row.group !== "ended").length,
+    unmetered, // équipements sans capteur : ce qui peut être annoncé pour ce jour
+    has: (id: string) => rows.some((row) => row.id === id) || (unmetered?.devices.some((one) => focusOf(one.id) === id) ?? false),
   };
 }
 
@@ -86,7 +91,7 @@ export type DayRequestList = ReturnType<typeof useDayRequests>;
 export function RequestsLink({ day, list }: { day: string; list: DayRequestList }) {
   const { t } = useI18n();
   const { open } = usePanel();
-  if (list.rows.length === 0) return null;
+  if (list.rows.length === 0 && !list.unmetered) return null;
   return (
     <Plain className="nx-phone-link" onClick={() => open({ kind: "requests", day })}>
       <span>
@@ -133,7 +138,8 @@ export function DayRequests({ day, plan, report, list, focus = null }: { day: st
   const { t } = useI18n();
   const { today } = useShell();
   if (list.loading || list.failed) return <Message title={t(list.loading ? "next.loading" : "requests.error")} />;
-  if (list.rows.length === 0) return <Message title={t("requests.none_day")} />;
+  const told = list.unmetered && <DayUnmetered data={list.unmetered} focus={focus} />;
+  if (list.rows.length === 0) return told ? <div className="nx-requests">{told}</div> : <Message title={t("requests.none_day")} />;
   const cards = (rows: DayRequest[]) => (
     <ul className="nx-asks">
       {rows.map((row) => (
@@ -192,6 +198,7 @@ export function DayRequests({ day, plan, report, list, focus = null }: { day: st
           </ul>
         </Section>
       )}
+      {told}
     </div>
   );
 }
@@ -277,17 +284,18 @@ function Cancelled({ row, day, focused }: { row: DayRequest; day: string; focuse
 
 /** Le même contenu en panneau : là où aucun volet n'a cet onglet, et sur téléphone. */
 export function RequestsPanel({ panel }: { panel: RequestsPanelOf }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
   const { day, focus = null, cycle, times } = panel;
   const { report, view } = useDay(day);
   const plan = view.data?.day === day ? view.data : undefined;
   const list = useDayRequests(day, plan);
   // Passée à un autre jour entre-temps, la demande visée se lit seule.
-  if (focus && !list.loading && !view.loading && !list.rows.some((row) => row.id === focus)) return <CyclePanel cycle={cycle ?? focus} day={day} request={focus} times={times} />;
+  if (focus && !list.loading && !view.loading && !focus.startsWith(PREFIX) && !list.has(focus)) return <CyclePanel cycle={cycle ?? focus} day={day} request={focus} times={times} />;
   return (
     <div className="nx-summary">
       <header className="nx-pane-head">
         <h2>{t("next.tab.requests")}</h2>
+        <small>{capitalized(longDate(day, language))}</small>
       </header>
       <DayRequests day={day} plan={plan} report={report.data} list={list} focus={focus ? { id: focus, times: times ?? false, at: 0 } : null} />
     </div>

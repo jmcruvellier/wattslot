@@ -23,7 +23,7 @@ from typing import Any, Literal
 
 from wattslot import user_requests
 from wattslot.home_model import HomeModel
-from wattslot.planning import cancelled, forecast_accuracy
+from wattslot.planning import announced, cancelled, forecast_accuracy
 from wattslot.planning.forecast_gaps import DEVICES_KEY, Decisions
 from wattslot.planning.merge import GRID_CHARGE
 from wattslot.planning.store import PlanStore
@@ -57,8 +57,8 @@ def decisions_of(
         reasons = (item.get("explication") or {}).get("raisons") or []
         if any(reason.get("code") == "chosen" for reason in reasons):
             chosen.add(name)
-        announced = item.get("annonce") or item
-        start, end = announced.get("debut_min"), announced.get("fin_min")
+        told = item.get("annonce") or item
+        start, end = told.get("debut_min"), told.get("fin_min")
         # Un cycle lancé sans créneau annoncé est calé sur son départ réel : rien de décidé.
         started = any(reason.get("code") == "launched" for reason in reasons)
         if start is not None and end is not None and ("annonce" in item or not started):
@@ -82,6 +82,7 @@ def decisions_of(
         ),
         replanned=dict(replanned),
         charge=charge,
+        announced=announced.changes_since(database, day, made),
     )
 
 
@@ -225,6 +226,10 @@ def _dumps(found: Decisions) -> str:
             name: [list(span) for span in all_] for name, all_ in found.replanned.items()
         },
         "charge": {str(hour): how for hour, how in sorted(found.charge.items())},
+        "announced": {
+            name: {str(hour): kwh for hour, kwh in sorted(hours.items())}
+            for name, hours in found.announced.items()
+        },
     }
     return json.dumps({key: value for key, value in values.items() if value}, ensure_ascii=False)
 
@@ -245,4 +250,8 @@ def _decisions(database: sqlite3.Connection, day: date) -> Decisions | None:
             for name, spans in values.get("replanned", {}).items()
         },
         charge={int(hour): how for hour, how in values.get("charge", {}).items()},
+        announced={
+            name: {int(hour): float(kwh) for hour, kwh in hours.items()}
+            for name, hours in values.get("announced", {}).items()
+        },
     )
