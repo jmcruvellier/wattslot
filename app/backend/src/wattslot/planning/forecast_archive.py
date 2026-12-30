@@ -26,6 +26,7 @@ from wattslot.home_model import HomeModel
 from wattslot.planning import cancelled, forecast_accuracy
 from wattslot.planning.forecast_gaps import DEVICES_KEY, Decisions
 from wattslot.planning.merge import GRID_CHARGE
+from wattslot.planning.store import PlanStore
 from wattslot.views.display import phase_hours, programmed_grid
 
 logger = logging.getLogger(__name__)
@@ -136,6 +137,21 @@ def keep(
                 database.execute(f"DELETE FROM {table} WHERE day < ?", (oldest.isoformat(),))
     except Exception:
         logger.exception("Première prévision du %s : écriture impossible", day)
+
+
+def keep_yesterday(
+    database: sqlite3.Connection, home: HomeModel, today: date, now: datetime
+) -> None:
+    """Note aussi la veille, dont le plan est encore gardé, si elle ne l'est pas : le jour de la
+    mise à jour, sa vraie première prévision allait sinon être perdue à minuit."""
+    stored = PlanStore(database).load("yesterday")
+    if stored is None or stored.day != today - timedelta(days=1):
+        return
+    known = database.execute(
+        "SELECT 1 FROM first_forecasts WHERE day = ?", (stored.day.isoformat(),)
+    ).fetchone()
+    if known is None and isinstance(stored.content, Mapping):
+        keep(database, home, stored.day, stored.content, now)
 
 
 def restored(database: sqlite3.Connection, day: date, device: str) -> None:

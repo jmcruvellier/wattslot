@@ -16,6 +16,7 @@ from wattslot.home_model import HomeDevice, HomeModel
 from wattslot.home_model import save as save_home
 from wattslot.main import create_app
 from wattslot.planning import cancelled, forecast_archive
+from wattslot.planning.store import PlanStore
 from wattslot.runtime import RunMode, Settings
 from wattslot.storage.database import MIGRATIONS, migrate, open_database
 from wattslot.storage.graph import GRAPH_DIRNAME, GraphStore
@@ -90,6 +91,24 @@ def test_ninety_days_are_kept_and_nothing_is_rebuilt(database: sqlite3.Connectio
     forecast_archive.keep(database, HOME, DAY + timedelta(days=1), {"planning": []}, NOON)
     assert len(days(database)) == 3
     assert forecast_archive.load(database, HOME, date(2026, 11, 1), None, NOON).initial is None
+
+
+def test_yesterday_is_noted_from_the_plan_still_kept(database: sqlite3.Connection) -> None:
+    """Jour de la mise à jour : la vraie première prévision de la veille est encore là."""
+    today, store = DAY + timedelta(days=1), PlanStore(database)
+    noted = NOON + timedelta(days=1)
+    forecast_archive.keep_yesterday(database, HOME, today, noted)
+    assert days(database) == []
+
+    store.save("yesterday", DAY, plan(charge_reseau_horaire={"3": 0.8}), 1.0, False)
+    forecast_archive.keep_yesterday(database, HOME, today + timedelta(days=1), noted)
+    assert days(database) == []  # plan d'un autre jour que la veille
+    forecast_archive.keep_yesterday(database, HOME, today, noted)
+    store.save("yesterday", DAY, plan(consumption=9.0), 1.0, False)
+    forecast_archive.keep_yesterday(database, HOME, today, noted)
+    kept = forecast_archive.load(database, HOME, DAY, None, noted)
+    assert kept.initial == plan()["prevision_initiale"]
+    assert kept.decisions is not None and kept.decisions.charge == {3: "set"}
 
 
 def test_a_renamed_device_is_found_again(database: sqlite3.Connection) -> None:

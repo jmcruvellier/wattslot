@@ -954,6 +954,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     seconds_today = time.perf_counter() - began
     store.turn_today(today, merged, seconds_today, manual)
     forecast_archive.keep(ctx.database, ctx.model, today, merged, now.astimezone(zone))
+    forecast_archive.keep_yesterday(ctx.database, ctx.model, today, now.astimezone(zone))
     # Journal des calculs : ce que ce calcul annonce, à côté du précédent. Un échec ici ne
     # doit pas faire perdre le plan, déjà enregistré.
     try:
