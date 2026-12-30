@@ -38,7 +38,7 @@ describe("QualityBadge", () => {
     expect(within(dialog).getByText("Note : 64 sur 100")).toBeInTheDocument();
     expect(within(dialog).getByText("Météo : prévision à 5 jours, souvent loin de la réalité.")).toBeInTheDocument();
     expect(
-      within(dialog).getByText("Consommation habituelle : moyenne des 6 derniers mêmes jours de la semaine (6 attendus)."),
+      within(dialog).getByText("Consommation habituelle : moyenne des 6 derniers mêmes jours de la semaine (6 attendus), ajustée sur ce que montrent les derniers jours."),
     ).toBeInTheDocument();
     expect(
       within(dialog).getByText("2 heures sur 24 sans assez de relevés (moins de 3 jours) : leur consommation est comptée à zéro."),

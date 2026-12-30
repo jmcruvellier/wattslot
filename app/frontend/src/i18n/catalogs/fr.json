@@ -415,7 +415,7 @@
       },
       "factors": {
         "consumption_history": {
-          "same": "Consommation habituelle : moyenne des {days} derniers mêmes jours de la semaine ({target} attendus).",
+          "same": "Consommation habituelle : moyenne des {days} derniers mêmes jours de la semaine ({target} attendus), ajustée sur ce que montrent les derniers jours.",
           "all": "Consommation habituelle : moins de {target} mêmes jours de la semaine dans l'historique, moyenne de tous les jours disponibles ({days} jours).",
           "none": "Consommation habituelle : pas encore assez de relevés pour l'estimer.",
           "missing": "{hours} heures sur 24 sans assez de relevés (moins de 3 jours) : leur consommation est comptée à zéro."

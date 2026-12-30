@@ -415,7 +415,7 @@
       },
       "factors": {
         "consumption_history": {
-          "same": "Usual consumption: average of the last {days} same weekdays ({target} expected).",
+          "same": "Usual consumption: average of the last {days} same weekdays ({target} expected), adjusted to what the last days show.",
           "all": "Usual consumption: fewer than {target} same weekdays in the history, average of every available day ({days} days).",
           "none": "Usual consumption: not enough readings yet to estimate it.",
           "missing": "{hours} hours out of 24 without enough readings (fewer than 3 days): their consumption counts as zero."

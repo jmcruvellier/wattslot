@@ -16,7 +16,7 @@ Trois capteurs apparaissent dans Home Assistant, en kWh :
 | `sensor.wattslot_home_consumption_forecast_today` | Consommation de la journée entière : mesurée jusqu'au dernier relevé, prévue ensuite |
 | `sensor.wattslot_home_consumption_forecast_tomorrow` | Consommation prévue de demain |
 
-Ce sont les nombres de la courbe de consommation de **Planning** : la consommation habituelle de votre maison à chaque heure (le même jour de la semaine d'abord), plus les appareils que le plan a placés. La batterie n'en fait pas partie. La journée entière d'aujourd'hui est ce qui a été mesuré jusqu'au dernier relevé, puis la prévision des heures restantes.
+Ce sont les nombres de la courbe de consommation de **Planning** : la consommation habituelle de votre maison à chaque heure (le même jour de la semaine d'abord, ajusté sur ce que montrent les derniers jours), plus les appareils que le plan a placés. La batterie n'en fait pas partie. La journée entière d'aujourd'hui est ce qui a été mesuré jusqu'au dernier relevé, puis la prévision des heures restantes.
 
 Chaque capteur porte aussi deux attributs : `forecast_date` (le jour de la prévision) et `computed_at` (l'heure du dernier calcul du plan).
 

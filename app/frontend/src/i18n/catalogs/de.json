@@ -415,7 +415,7 @@
       },
       "factors": {
         "consumption_history": {
-          "same": "Üblicher Verbrauch: Mittel der letzten {days} gleichen Wochentage ({target} erwartet).",
+          "same": "Üblicher Verbrauch: Mittel der letzten {days} gleichen Wochentage ({target} erwartet), angepasst an die letzten Tage.",
           "all": "Üblicher Verbrauch: weniger als {target} gleiche Wochentage im Verlauf, Mittel aller verfügbaren Tage ({days} Tage).",
           "none": "Üblicher Verbrauch: noch nicht genug Messwerte für eine Schätzung.",
           "missing": "{hours} von 24 Stunden ohne genug Messwerte (weniger als 3 Tage): Ihr Verbrauch zählt als null."

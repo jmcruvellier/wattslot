@@ -9,8 +9,11 @@ horaires des compteurs d'énergie** du modèle de la maison au lieu des relevés
   décharge moins charge de la batterie ;
 - **ligne de base** = cette consommation moins celle des équipements planifiés, calculée jour
   par jour puis moyennée (jamais de moyenne avant la soustraction : chaque valeur est un bilan
-  réel d'un jour précis), sur les 6 derniers mêmes jours de semaine que le jour visé (tous les
-  jours de la fenêtre tant qu'il n'y en a pas 6), au moins 3 jours par heure ;
+  réel d'un jour précis), sur les 6 derniers mêmes jours de semaine que le jour visé, les plus
+  récents comptant davantage, au moins 3 jours par heure ; s'y ajoute une part de l'**écart
+  récent** : ce que les 3 dernières semaines ont consommé de plus ou de moins que leurs propres
+  mêmes jours, heure par heure, surtout les derniers jours (``_recent_gap``). Tant qu'il n'y a
+  pas 6 mêmes jours : moyenne simple de tous les jours de la fenêtre, sans écart récent ;
 - fenêtres bornées à minuit aujourd'hui : seules des journées complètes, résultat stable sur
   la journée.
 
@@ -47,6 +50,19 @@ from wattslot.upstream import counted
 SAME_WEEKDAY_OCCURRENCES = 6
 SAFETY_WEEKS = 3  # marge contre les trous de données : fenêtre de 9 semaines (63 jours)
 MIN_DAYS_PER_HOUR = 3
+# Poids d'un même jour de la semaine : divisé par deux toutes les 4 semaines.
+WEEKDAY_HALF_LIFE_WEEKS = 4.0
+# Écart récent (``_recent_gap``) : jours relus, demi-vie de leur poids, part ajoutée. Réglé le
+# 30/12/2026 en rejouant 111 journées d'une vraie maison et des maisons simulées : une simple
+# moyenne des derniers jours suivait mieux un chauffage qui commence, mais doublait l'erreur
+# d'une maison qui ne vit pas pareil en semaine et le week-end.
+GAP_DAYS = 21
+GAP_HALF_LIFE_DAYS = 5.0
+GAP_SHARE = 0.75
+# Écart d'une heure (kWh) au-delà duquel c'est un saut de compteur, pas une habitude : ignoré.
+# Sans cela, un index entier compté en une heure fausserait tous les jours, et plus seulement
+# les mêmes jours de la semaine (``spike``).
+GAP_LIMIT_KWH = 12.0
 BEST_PRODUCTION_DAYS = 30
 RECENT_DAYS = 14
 FULL_CHARGE_PERCENT = 99.5
@@ -357,58 +373,108 @@ class _Flows:
 
 def _typical(flows: _Flows, target: date, occurrences: int) -> dict[int, float]:
     """Consommation de base typique par heure : bilan des flux, équipements planifiés retirés,
-    moyenne des mêmes jours de la semaine."""
+    moyenne des mêmes jours de la semaine et écart récent."""
     return _typical_detail(flows, target, occurrences).kwh
+
+
+def _measured_bases(flows: _Flows) -> DaySeries:
+    """Consommation de base mesurée de chaque jour, par heure : bilan des flux, équipements
+    planifiés retirés. Seulement les heures où le réseau et la batterie ont un agrégat."""
+    available = set(flows.imported) | set(flows.exported)
+    if flows.received is not None:
+        available &= set(flows.received)
+    found: DaySeries = {}
+    for day in available:
+        grid_hours = set(flows.imported.get(day, {})) | set(flows.exported.get(day, {}))
+        battery_hours = set(flows.charged.get(day, {})) | set(flows.discharged.get(day, {}))
+        hours = grid_hours & battery_hours if flows.has_battery else grid_hours
+        if flows.received is not None:
+            hours &= set(flows.received.get(day, {}))
+        found[day] = {
+            hour: flows.produced.get(day, {}).get(hour, 0.0)
+            + flows.imported.get(day, {}).get(hour, 0.0)
+            - flows.exported.get(day, {}).get(hour, 0.0)
+            + flows.discharged.get(day, {}).get(hour, 0.0)
+            - flows.charged.get(day, {}).get(hour, 0.0)
+            - flows.appliances.get(day, {}).get(hour, 0.0)
+            for hour in hours
+        }
+    return found
+
+
+def _weekday_mean(bases: DaySeries, target: date, days: Iterable[date]) -> dict[int, float]:
+    """Moyenne par heure de ces mêmes jours de la semaine, les plus proches de ``target``
+    comptant davantage ; seulement les heures connues au moins ``MIN_DAYS_PER_HOUR`` jours."""
+    values: dict[int, list[tuple[float, float]]] = defaultdict(list)
+    for day in days:
+        weight = 0.5 ** ((target - day).days / 7 / WEEKDAY_HALF_LIFE_WEEKS)
+        for hour, kwh in bases[day].items():
+            values[hour].append((weight, kwh))
+    return {
+        hour: sum(w * kwh for w, kwh in found) / sum(w for w, _ in found)
+        for hour, found in values.items()
+        if len(found) >= MIN_DAYS_PER_HOUR
+    }
+
+
+def _recent_gap(bases: DaySeries, occurrences: int) -> dict[int, float]:
+    """Écart récent de chaque heure (kWh) : moyenne, sur les ``GAP_DAYS`` derniers jours, de la
+    consommation mesurée moins celle de leurs propres mêmes jours de la semaine d'avant. Le
+    rythme de la semaine reste donc dans la moyenne des mêmes jours, l'écart ne porte que ce qui
+    change : chauffage qui commence, absence. Un jour sans mesure, sans mêmes jours avant lui, ou
+    dont l'écart est impossible (``GAP_LIMIT_KWH``) compte pour nul."""
+    if not bases:
+        return {}
+    newest = max(bases)
+    total = sum(0.5 ** (age / GAP_HALF_LIFE_DAYS) for age in range(GAP_DAYS))
+    gap: dict[int, float] = defaultdict(float)
+    for age in range(GAP_DAYS):
+        day = newest - timedelta(days=age)
+        if day not in bases:
+            continue
+        before = [w for k in range(1, occurrences + 1) if (w := day - timedelta(weeks=k)) in bases]
+        usual = _weekday_mean(bases, day, before)
+        for hour, kwh in bases[day].items():
+            if hour in usual and abs(kwh - usual[hour]) <= GAP_LIMIT_KWH:
+                gap[hour] += 0.5 ** (age / GAP_HALF_LIFE_DAYS) / total * (kwh - usual[hour])
+    return dict(gap)
 
 
 def _typical_detail(flows: _Flows, target: date, occurrences: int) -> BaselineDetail:
     """``_typical`` avec les jours moyennés par heure et l'écart des journées complètes."""
-    produced, imported, exported = flows.produced, flows.imported, flows.exported
-    charged, discharged, appliances = flows.charged, flows.discharged, flows.appliances
-    has_battery = flows.has_battery
-    available = set(imported) | set(exported)
-    if flows.received is not None:
-        available &= set(flows.received)
-    same_weekday = sorted(
-        (d for d in available if d.weekday() == target.weekday() and d != target), reverse=True
-    )
-    kept = set(same_weekday[:occurrences]) if len(same_weekday) >= occurrences else None
+    bases = {day: hours for day, hours in _measured_bases(flows).items() if day != target}
+    same_weekday = sorted((d for d in bases if d.weekday() == target.weekday()), reverse=True)
+    same = len(same_weekday) >= occurrences
+    kept = same_weekday[:occurrences] if same else sorted(bases)
 
     values: dict[int, list[float]] = defaultdict(list)
-    totals: list[float] = []  # journées complètes (24 heures), pour la régularité
-    for day in sorted(available):
-        if day == target or (kept is not None and day not in kept):
-            continue
-        grid_hours = set(imported.get(day, {})) | set(exported.get(day, {}))
-        battery_hours = set(charged.get(day, {})) | set(discharged.get(day, {}))
-        hours = grid_hours & battery_hours if has_battery else grid_hours
-        if flows.received is not None:
-            hours &= set(flows.received.get(day, {}))
-        day_total = 0.0
-        for hour in hours:
-            house = (
-                produced.get(day, {}).get(hour, 0.0)
-                + imported.get(day, {}).get(hour, 0.0)
-                - exported.get(day, {}).get(hour, 0.0)
-                + discharged.get(day, {}).get(hour, 0.0)
-                - charged.get(day, {}).get(hour, 0.0)
-            )
-            base = house - appliances.get(day, {}).get(hour, 0.0)
-            values[hour].append(base)
-            day_total += base
-        if len(hours) == 24:
-            totals.append(day_total)
-    kwh = {
-        hour: max(0.0, sum(found) / len(found))
-        for hour, found in sorted(values.items())
-        if len(found) >= MIN_DAYS_PER_HOUR
+    for day in kept:
+        for hour, kwh in bases[day].items():
+            values[hour].append(kwh)
+    usual = (
+        _weekday_mean(bases, target, kept)
+        if same
+        else {
+            hour: sum(found) / len(found)
+            for hour, found in values.items()
+            if len(found) >= MIN_DAYS_PER_HOUR
+        }
+    )
+    # Historique trop court : la moyenne de tous les jours suit déjà ce qui change, et le rejeu
+    # était moins bon avec l'écart en plus.
+    gap = _recent_gap(bases, occurrences) if same else {}
+    typical = {
+        hour: max(0.0, mean + GAP_SHARE * gap.get(hour, 0.0))
+        for hour, mean in sorted(usual.items())
     }
+    # Journées complètes (24 heures), pour la régularité.
+    totals = [sum(bases[day].values()) for day in kept if len(bases[day]) == 24]
     quality = BaselineQuality(
         days_per_hour=tuple(len(values.get(hour, ())) for hour in range(24)),
-        same_weekday=kept is not None,
+        same_weekday=same,
         spread_percent=spread_percent(totals),
     )
-    return BaselineDetail(kwh, quality)
+    return BaselineDetail(typical, quality)
 
 
 def _weighted(
