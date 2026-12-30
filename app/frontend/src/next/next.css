@@ -8844,7 +8844,7 @@ html:has(.nx-ask[data-large]) {
   color: var(--text-dim);
 }
 
-.nx-done > * > :is(.nx-ran, .nx-done-note) {
+.nx-done > * > :is(.nx-ran, .nx-sources, .nx-done-note) {
   grid-column: 1 / -1;
 }
 
@@ -8881,6 +8881,21 @@ html:has(.nx-ask[data-large]) {
 .nx .nx-ran :is(small, dt) {
   color: var(--text-dim);
   font-size: var(--sm);
+}
+
+.nx-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--s3);
+  color: var(--text-dim);
+  font-size: var(--sm);
+}
+
+.nx-sources > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .nx-done-note {

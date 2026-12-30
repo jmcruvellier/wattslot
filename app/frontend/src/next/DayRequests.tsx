@@ -162,6 +162,7 @@ export function DayRequests({ day, plan, report, list, focus = null }: { day: st
   const aimed = (rows: DayRequest[]) => rows.some((row) => row.id === focus?.id);
   const crossed = [...ran.values()].some((item) => typeof item === "object" && pastMidnight(item));
   const shared = [...ran.values()].some((item) => typeof item === "object" && (item.cost_eur != null || item.solar_percent != null));
+  const stored = [...ran.values()].some((item) => typeof item === "object" && item.battery_percent != null);
   return (
     <div className="nx-requests">
       {over && <DoneSummary title={title} ran={[...ran.values()]} />}
@@ -179,7 +180,7 @@ export function DayRequests({ day, plan, report, list, focus = null }: { day: st
               <Done key={key(row)} row={row} ran={ran.get(row.id)} day={day} focused={row.id === focus?.id} />
             ))}
           </ul>
-          {(shared || crossed) && <p className="nx-asks-how">{[shared && t("next.asked.shared"), crossed && t("next.asked.crossed")].filter(Boolean).join(" ")}</p>}
+          {(shared || crossed) && <p className="nx-asks-how">{[shared && t(stored ? "next.asked.shared_autonomy" : "next.asked.shared"), crossed && t("next.asked.crossed")].filter(Boolean).join(" ")}</p>}
         </Section>
       )}
       {cancelled.length > 0 && (

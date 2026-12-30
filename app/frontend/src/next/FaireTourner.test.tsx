@@ -398,6 +398,18 @@ describe("demandes terminées", () => {
     expect(window.location.hash).toBe(`#/home/device/washer/cycles/${DAY}/570`);
   });
 
+  it("avec une batterie, la part solaire s'appelle autonomie et dit d'où elle vient", async () => {
+    server(twice(RAN), [done(1), done(2)], [washed("08:00", "09:30", { battery_percent: 30 }), washed("09:30", "11:00", { energy_kwh: 0.3, solar_percent: 50, battery_percent: 0 })]);
+    show();
+    await openTab();
+    expect(await text(".nx-asks-sum")).toBe("Tout est terminé2Cycles mesurés1,20 kWhÉnergie80 %Autonomie< 0,01 €Coût 57 % soleil direct 23 % batterie");
+    expect(card("Lave-linge #1")).toHaveTextContent(/90 % Autonomie.*60 % soleil direct 30 % batterie/);
+    // La batterie n'a rien donné : elle n'est pas citée.
+    expect(card("Lave-linge #2")).toHaveTextContent("50 % soleil direct");
+    expect(card("Lave-linge #2")).not.toHaveTextContent("batterie");
+    expect(screen.getByText(/ne compte pas dans l'autonomie/)).toBeInTheDocument();
+  });
+
   it("les heures sont celles de la frise, à la minute près", async () => {
     const view = once();
     const actual = [{ start_hour: 8.0119, end_hour: 9.5926, energy_kwh: 0.9, action: null, mode: null }];

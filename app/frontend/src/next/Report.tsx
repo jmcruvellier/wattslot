@@ -32,6 +32,7 @@ import type { Period } from "./routes";
 import { useSeries } from "./series";
 import { SeriesKey } from "./SeriesKey";
 import { useShell } from "./shell";
+import { solarText } from "./solarShare";
 import { DayCurves } from "./Timeline";
 import { co2Fact, co2Text } from "./co2";
 import { BatteryPhases, CompareChart } from "./Compare";
@@ -588,7 +589,7 @@ function DevicesShare({ devices, estimates, unmeasured, total, period, last, end
   if (!known && !unmeasured) return null;
   const details = unmeasured && [
     unmeasured.cost_eur !== null && money(unmeasured.cost_eur),
-    unmeasured.solar_percent !== null && house.solar && t("next.solar_share", { percent: sharePart(unmeasured.solar_percent) }),
+    unmeasured.solar_percent !== null && house.solar && solarText(unmeasured.solar_percent, house.battery, t),
   ];
   return (
     <div className="nx-devices-share">
