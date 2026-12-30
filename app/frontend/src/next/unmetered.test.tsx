@@ -1,7 +1,7 @@
 // Équipements sans capteur : estimations jamais prises pour des mesures, et rien au passé sans un
 // choix explicite.
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,9 +11,9 @@ import { EnergyList } from "./EnergyList";
 import { EMPTY_HOUSE, HouseContext, type House } from "./home";
 import { PanelContext, type Panel } from "./panel";
 import { ShellContext, type Shell } from "./shell";
-import { withEstimates, withSlot, type Declared, type Overview } from "./unmetered";
+import { markSeen, useNewSuggestion, withEstimates, withSlot, type Declared, type Overview } from "./unmetered";
 import UnmeteredPanel from "./UnmeteredForms";
-import { DayBars, Suggestion, UnmeteredFile } from "./UnmeteredViews";
+import { DayBars, Suggestion, UnmeteredFile, UnmeteredList } from "./UnmeteredViews";
 
 const device = (key: string, energy: number | null, more: Partial<DeviceEnergy> = {}): DeviceEnergy => ({ key, name: key, kind: "OtherLoad", energy_kwh: energy, cost_eur: null, solar_percent: null, cycles: null, ...more });
 const estimate = (more: Partial<Estimate> = {}): Estimate => ({
@@ -265,4 +265,44 @@ it("la fiche ne dit pas zéro quand l'habitude n'est pas visible", async () => {
   show(<UnmeteredFile id="a" />, { "api/unmetered": overview({ devices: [declared({ days: [{ day: "2026-12-29", kwh: 0, shared_kwh: 0, measured_kwh: null }] })] }) });
   expect(await screen.findByText("habitude non visible hier")).toBeInTheDocument();
   expect(text()).not.toContain("0,0 kWh");
+});
+
+describe("une suggestion attend", () => {
+  function Mark() {
+    return <output>{useNewSuggestion() ? "nouvelle" : "rien"}</output>;
+  }
+  const found = { "api/unmetered": overview({ suggestion: PATTERN }) };
+
+  beforeEach(() => window.localStorage.removeItem("wattslot.suggestions"));
+
+  it("signalée partout tant que son onglet n'a pas été ouvert", async () => {
+    show(<Mark />, found);
+    expect(await screen.findByText("nouvelle")).toBeInTheDocument();
+    act(() => markSeen({ start: 5, end: 7 })); // ses heures ont un peu bougé : c'est la même
+    expect(screen.getByText("rien")).toBeInTheDocument();
+  });
+
+  it("une autre plage est signalée à son tour", async () => {
+    markSeen({ start: 19, end: 21 });
+    show(<Mark />, found);
+    expect(await screen.findByText("nouvelle")).toBeInTheDocument();
+  });
+
+  it("une fois traitée, une autre aux mêmes heures sera signalée", async () => {
+    markSeen(PATTERN);
+    show(<Mark />, { "api/unmetered": overview({ suggestion: null }) });
+    await waitFor(() => expect(window.localStorage.getItem("wattslot.suggestions")).toBe(""));
+  });
+
+  it("l'onglet Sans capteur la montre, et la voir suffit", async () => {
+    show(
+      <>
+        <Mark />
+        <UnmeteredList chosen={null} onOpen={() => {}} />
+      </>,
+      found,
+    );
+    expect(await screen.findByRole("button", { name: "Ignorer" })).toBeInTheDocument();
+    expect(screen.getByText("rien")).toBeInTheDocument();
+  });
 });

@@ -1485,6 +1485,34 @@ describe("nouveau design", () => {
     });
   });
 
+  describe("une consommation à identifier", () => {
+    const suggestion = { start: 19, end: 21, days: 12, measured_days: 28, energy_kwh: 0.8, mean_w: 510 };
+    const waiting = { "api/unmetered": { devices: [], suggestion, similar: null, dismissed: [] } };
+    const link = () => document.querySelector<HTMLElement>('nav a[data-section="devices"]')!;
+
+    it("signalée depuis le Planning ; son repère mène à la question, puis s'efface", async () => {
+      serve([WASHER], waiting);
+      await open();
+      await waitFor(() => expect(link().querySelector("b")).toHaveAttribute("title", "Une consommation qui revient attend d'être identifiée"));
+      const user = userEvent.setup();
+      await user.click(link());
+      expect(await screen.findByRole("tab", { name: "Sans capteur (0)" })).toHaveAttribute("aria-selected", "true");
+      expect(await screen.findByRole("button", { name: "Ignorer" })).toBeInTheDocument();
+      expect(link().querySelector("b")).toBeNull();
+      await user.click(screen.getByRole("tab", { name: /Pilotables/ }));
+      expect(screen.getByRole("tab", { name: /Sans capteur \(0\).*attend d'être identifiée/ })).toBeInTheDocument();
+    });
+
+    it("un appareil à vérifier passe avant", async () => {
+      serve([WASHER], { ...waiting, "api/history/devices": [energy("washer", "Lave-linge", 1, { alert: { kind: "longer" } as never })] });
+      await open();
+      await waitFor(() => expect(link().querySelector("b")).not.toBeNull());
+      expect(link().querySelector("b")).not.toHaveAttribute("data-level");
+      await userEvent.setup().click(link());
+      expect(await screen.findByRole("tab", { name: /Pilotables/ })).toHaveAttribute("aria-selected", "true");
+    });
+  });
+
   it("serveur sans réponse : l'écran le dit, sans valeur", async () => {
     serve([WASHER, SOLAR, BATTERY], { "api/history/day": undefined });
     await open("#/planning/2026-06-02");

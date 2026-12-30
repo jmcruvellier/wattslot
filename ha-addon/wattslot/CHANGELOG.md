@@ -43,7 +43,7 @@
 
 - **New: devices without a sensor**
   - A device that nothing measures (air conditioning, oven…) can be declared in **Devices**, **No sensor** tab, with its usual hours. **Report** then gives it a share of the unattributed consumption, always marked as an estimate; the total of the home does not change.
-  - When a consumption often comes back at the same hours, **Report** shows it and asks whether you know the device. It never guesses which one.
+  - When a consumption often comes back at the same hours, **Report** shows it and asks whether you know the device. It never guesses which one. A badge on **Devices** tells you about a new one from any screen.
   - Past reports only change if you ask for it, after a preview. A sensor added later takes over from its first reading.
   - The planning does not use these estimates.
 
@@ -135,7 +135,7 @@
 
 - **Nouveau : les équipements sans capteur**
   - Un équipement que rien ne mesure (climatisation, four…) se déclare dans **Appareils**, onglet **Sans capteur**, avec ses heures habituelles. **Bilan** lui attribue alors une part de la consommation non attribuée, toujours marquée comme une estimation ; le total de la maison ne change pas.
-  - Quand une consommation revient souvent aux mêmes heures, **Bilan** la montre et demande si vous connaissez l'équipement. Il ne devine jamais lequel.
+  - Quand une consommation revient souvent aux mêmes heures, **Bilan** la montre et demande si vous connaissez l'équipement. Il ne devine jamais lequel. Une pastille sur **Appareils** signale une nouveauté depuis tous les écrans.
   - Les bilans passés ne changent que si vous le demandez, après un aperçu. Un capteur ajouté plus tard prend la suite dès sa première mesure.
   - Le planning n'utilise pas ces estimations.
 

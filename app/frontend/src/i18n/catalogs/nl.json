@@ -3452,6 +3452,7 @@
       "key_missing": "geen meting",
       "slot_season": "{slot}, {from} tot {to}",
       "suggestion": "Terugkerend verbruik",
+      "waiting": "Een terugkerend verbruik wacht op identificatie",
       "found": "Een verbruik komt vaak terug: {slot}.",
       "found_more": "Telkens ongeveer {energy}, {days} van de {total} dagen. Weet u welk apparaat het is?",
       "found_plain": "Een verbruik komt vaak terug: {slot}.",

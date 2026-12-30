@@ -1,7 +1,7 @@
 // Équipements sans capteur : leur liste et leur fiche dans Appareils, et la consommation qui
 // revient proposée dans Bilan. Une énergie estimée est toujours précédée de « ≈ » et hachurée.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
@@ -14,7 +14,7 @@ import { useShell } from "./shell";
 import { shiftDay } from "./data";
 import { Btn, Facts, Message, Plain } from "./ui";
 import { energyText, shortDay } from "./units";
-import { changed, PREFIX, useUnmetered, type DayValue, type Declared, type Habit, type Pattern, type Slot } from "./unmetered";
+import { changed, markSeen, PREFIX, useUnmetered, type DayValue, type Declared, type Habit, type Pattern, type Slot } from "./unmetered";
 
 export const about = (kwh: number) => `≈\u00a0${energyText(kwh)}`;
 
@@ -128,6 +128,10 @@ export function UnmeteredList({ chosen, onOpen }: { chosen: string | null; onOpe
   const read = useUnmetered();
   const [failed, setFailed] = useState(false);
   const { data } = read;
+  const waiting = data?.suggestion;
+  useEffect(() => {
+    if (waiting) markSeen(waiting);
+  }, [waiting]);
   if (!data) return <Message title={t(read.loading ? "next.loading" : "next.unavailable")}>{!read.loading && <Btn onClick={read.reload}>{t("next.retry")}</Btn>}</Message>;
   const devices = data.devices.filter((item) => !item.linked);
   const restore = (pattern: Pattern) =>
@@ -142,6 +146,7 @@ export function UnmeteredList({ chosen, onOpen }: { chosen: string | null; onOpe
           <Glyph name="plus" size={16} /> {t("next.unmetered.add")}
         </Btn>
       </div>
+      <Suggestion />
       {devices.length === 0 && <Message title={t("next.unmetered.none")}>{t("next.unmetered.none_help")}</Message>}
       {devices.length > 0 && (
         <div className="nx-cards" data-many={devices.length > 6}>

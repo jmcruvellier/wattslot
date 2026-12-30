@@ -3452,6 +3452,7 @@
       "key_missing": "senza misura",
       "slot_season": "{slot}, da {from} a {to}",
       "suggestion": "Consumo ricorrente",
+      "waiting": "Un consumo ricorrente attende di essere identificato",
       "found": "Un consumo si ripete spesso: {slot}.",
       "found_more": "Circa {energy} ogni volta, {days} giorni su {total}. Sa quale apparecchio è?",
       "found_plain": "Un consumo si ripete spesso: {slot}.",

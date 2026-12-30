@@ -3452,6 +3452,7 @@
       "key_missing": "sans mesure",
       "slot_season": "{slot}, de {from} à {to}",
       "suggestion": "Consommation qui revient",
+      "waiting": "Une consommation qui revient attend d'être identifiée",
       "found": "De {slot}, une consommation revient souvent.",
       "found_more": "Environ {energy} à chaque fois, {days} jours sur {total}. Connaissez-vous l'équipement responsable ?",
       "found_plain": "De {slot}, une consommation revient souvent.",

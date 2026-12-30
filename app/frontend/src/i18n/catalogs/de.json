@@ -3452,6 +3452,7 @@
       "key_missing": "ohne Messung",
       "slot_season": "{slot}, {from} bis {to}",
       "suggestion": "Wiederkehrender Verbrauch",
+      "waiting": "Ein wiederkehrender Verbrauch wartet auf Zuordnung",
       "found": "Ein Verbrauch kehrt oft wieder: {slot}.",
       "found_more": "Jeweils etwa {energy}, an {days} von {total} Tagen. Kennen Sie das zugehörige Gerät?",
       "found_plain": "Ein Verbrauch kehrt oft wieder: {slot}.",

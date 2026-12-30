@@ -1103,6 +1103,10 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   vertical-align: 1px;
 }
 
+.nx-tab-mark[data-quiet="true"] {
+  background: var(--nx-primary);
+}
+
 .nx-tab-body {
   display: flex;
   flex: 1 0 auto;
@@ -6107,6 +6111,20 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     hyphens: auto;
   }
 
+  .nx .nx-devices > .nx-tabs button {
+    position: relative;
+  }
+
+  /* À côté du nom, il passait à la ligne. */
+  .nx .nx-devices > .nx-tabs .nx-tab-mark {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
+    margin: 0;
+  }
+
   .nx-top nav a > b {
     position: absolute;
     top: 5px;
@@ -8182,6 +8200,12 @@ html:has(.nx-ask[data-large]) {
   margin-top: var(--s2);
   padding-top: var(--s2);
   border-top: 1px solid var(--nx-line-strong);
+}
+
+.nx-unmetered > .nx-suggestion {
+  margin-top: 0;
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--nx-line-strong);
 }
 
 .nx-suggestion > p {

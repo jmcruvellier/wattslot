@@ -3452,6 +3452,7 @@
       "key_missing": "no measurement",
       "slot_season": "{slot}, {from} to {to}",
       "suggestion": "Recurring consumption",
+      "waiting": "A recurring consumption is waiting to be identified",
       "found": "A consumption often comes back: {slot}.",
       "found_more": "About {energy} each time, {days} days out of {total}. Do you know which device it is?",
       "found_plain": "A consumption often comes back: {slot}.",

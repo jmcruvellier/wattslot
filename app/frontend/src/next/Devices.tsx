@@ -23,7 +23,7 @@ import { useShell } from "./shell";
 import { Btn, Message, Plain, Split, Tabs } from "./ui";
 import { energyText, shortDay } from "./units";
 import { UnmeteredFile, UnmeteredList } from "./UnmeteredViews";
-import { PREFIX, useUnmetered } from "./unmetered";
+import { PREFIX, useNewSuggestion, useUnmetered } from "./unmetered";
 import { countedOnce, leastOf } from "./upstream";
 
 type Side = "placed" | "followed" | "unmetered";
@@ -56,9 +56,14 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
   const placed = [...found.placed].sort((a, b) => rank(a.key) - rank(b.key) || (rowOf(a.key)?.start ?? 99) - (rowOf(b.key)?.start ?? 99) || a.name.localeCompare(b.name, language));
   // Une fiche ouverte par son adresse montre l'onglet où se trouve l'appareil ; un onglet choisi
   // reste, tant qu'on n'ouvre pas un appareil de l'autre.
-  const declared = useUnmetered().data?.devices.filter((item) => !item.linked) ?? [];
+  const unmetered = useUnmetered().data;
+  const declared = unmetered?.devices.filter((item) => !item.linked) ?? [];
+  // Arrivé par le repère de la navigation : l'onglet de la suggestion s'ouvre, et reste ouvert une
+  // fois qu'elle a été vue. Un appareil à vérifier passe avant, comme dans la navigation.
+  const suggested = useNewSuggestion();
+  const [first] = useState<Side>(suggested && !summaries?.some((item) => item.alert) ? "unmetered" : "placed");
   const home: Side | null = device?.startsWith(PREFIX) ? "unmetered" : found.followed.some((item) => item.key === device) ? "followed" : found.placed.some((item) => item.key === device) ? "placed" : null;
-  const side = picked && (picked.device === device || home === null) ? picked.side : (home ?? "placed");
+  const side = picked && (picked.device === device || home === null) ? picked.side : (home ?? first);
   const open = (key: string) => go({ view: "devices", device: key, tab: alertOf(key) ? "check" : null });
   // Ni la journée ni le plan ne sont lus : rien ne dit encore qu'aucun départ n'est prévu.
   const unknown = !report.data && !shell.view && report.loading;
@@ -94,9 +99,9 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
             value={side}
             onChange={(next) => setPicked({ side: next, device })}
             tabs={[
-              { key: "placed", label: t("next.placed_count", { count: placed.length }), mark: side === "followed" && placed.some((item) => alertOf(item.key)) ? t("next.to_check") : null },
-              { key: "followed", label: t("next.followed_count", { count: found.followed.length }), mark: side === "placed" && found.followed.some((item) => alertOf(item.key)) ? t("next.to_check") : null },
-              { key: "unmetered", label: t("next.unmetered.count", { count: declared.length }) },
+              { key: "placed", label: t("next.placed_count", { count: placed.length }), mark: side !== "placed" && placed.some((item) => alertOf(item.key)) ? t("next.to_check") : null },
+              { key: "followed", label: t("next.followed_count", { count: found.followed.length }), mark: side !== "followed" && found.followed.some((item) => alertOf(item.key)) ? t("next.to_check") : null },
+              { key: "unmetered", label: t("next.unmetered.count", { count: declared.length }), mark: side !== "unmetered" && unmetered?.suggestion ? t("next.unmetered.waiting") : null, quiet: true },
             ]}
           />
           {past && shell.view && <p className="nx-note">{t("next.plan_of_day", { date: longDate(shell.today, language) })}</p>}
