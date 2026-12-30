@@ -23,7 +23,7 @@ import { countedOnce, leastOf } from "./upstream";
 import { DayRequests, RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
-import { COLORS, coverageOf, dayTotals, floors, floorShares, namePlaces, NAME_LINES, gapsOf, partText, STACK, sum, trend, type Coverage, keptLines } from "./model";
+import { COLORS, coverageOf, dayTotals, floors, floorShares, namePlaces, NAME_LINES, gapsOf, partText, STACK, sum, trend, type Coverage, keptLines, steadyDay } from "./model";
 import { useHourPick, usePanel, useRequestsTab, type RequestsFocus } from "./panel";
 import { WeatherStrip } from "./Planning";
 import Plot from "./Plot";
@@ -822,7 +822,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
                 report.battery && {
                   label: t("next.line.soc_max"),
                   value: percentText(report.soc_max_percent ?? view.summary.soc_max_percent),
-                  help: t("next.at_time", { time: endClock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
+                  help: steadyDay(report) !== null ? undefined : t("next.at_time", { time: endClock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
                 },
                 report.battery && { label: t("next.line.soc"), value: percentText(totals.soc ?? view.summary.soc_end_percent) },
                 co2Fact(balance, report.carbon, t),

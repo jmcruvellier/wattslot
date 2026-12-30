@@ -213,6 +213,26 @@ describe("lignes d'un jour", () => {
     expect(found.map((item) => item.when)).toEqual(["next.full_at 17h", "next.highest_at 80 17h"]);
   });
 
+  it("une batterie qui n'a presque pas bougé n'a pas d'heure de maximum", () => {
+    const said = (levels: (number | null)[], start: number | null, max: number, hour: number) =>
+      dayRows(dayReport({ hours: levels.map((level, at) => reportHour(at, { soc_percent: level })), soc_start_percent: start, soc_max_percent: max, soc_max_hour: hour }), view([BATTERY]), house(), 14.5, "fr", t)[0].when;
+    const flat = (level: number) => Array.from({ length: 24 }, (): number | null => level);
+    // 17/12/2026 : de 12 à 10,2 % dans la journée, dite « au plus haut 12 % à 6h15 ».
+    expect(said([...flat(11.8).slice(8), ...flat(10.2).slice(16)], 11.8, 12, 6.25)).toBe("next.steady_at 11");
+    expect(said(flat(100), 100, 100, 0)).toBe("next.steady_at 100");
+    // Au-delà de deux points, au départ ou entre deux heures, ou s'il manque une heure : le maximum et son heure.
+    expect(said(flat(12), 15, 15, 0)).toBe("next.highest_at 15 0h");
+    expect(said(flat(12), 12, 40, 13.25)).toBe("next.highest_at 40 13h15");
+    expect(said([null, ...flat(12).slice(1)], 12, 12, 0)).toBe("next.highest_at 12 0h");
+  });
+
+  it("une batterie parmi d'autres, stable, le dit aussi", () => {
+    const curve = (phase: number, midnight: number) => ({ phase, key: null, name: null, planned: null, actual: Array.from({ length: 24 }, () => 40), midnight_percent: midnight });
+    const phases = [2, 3].map((phase) => ({ ...BATTERY, device: `Batterie ${phase}`, phase }));
+    const found = dayRows(dayReport(), { ...view(phases), battery_curves: [curve(2, 40), curve(3, 60)] } as never, house(), 14.5, "fr", t);
+    expect(found.map((item) => item.when)).toEqual(["next.steady_at 40", "next.highest_at 60 0h"]);
+  });
+
   it("un jour passé sans vue gardée montre ses mesures, la batterie en dernier", () => {
     const rows = [
       { key: "b", device: "Batterie", kind: "battery", type: null, actual: [bar(8, 12, 3, { action: "charge" })] },

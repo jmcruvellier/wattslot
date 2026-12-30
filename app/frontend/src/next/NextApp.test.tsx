@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -756,6 +756,19 @@ describe("nouveau design", () => {
     const line = async (name: string) => (await screen.findByRole("rowheader", { name })).closest("tr")!;
     expect(await line("Consommation")).toHaveTextContent("13,2 kWh");
     expect(await line("Production solaire")).toHaveTextContent("23,0 kWh");
+  });
+
+  it("Prévu, demain : pas d'heure de maximum pour une batterie qui ne bouge presque pas", async () => {
+    const day = WEEK.days.find((item) => item.detail_view === "tomorrow")!.day;
+    const hours = (last: number) => Array.from({ length: 24 }, (_, hour) => reportHour(hour, { measured: false, soc_percent: hour < 23 ? 12 : last }));
+    for (const [last, shown] of [[11, /^12.%$/], [30, /^30.%.*à 24h$/]] as const) {
+      const report = dayReport({ day, when: "future", view: "tomorrow", measured_until: null, hours: hours(last), soc_start_percent: 12, soc_max_percent: Math.max(12, last), soc_max_hour: last > 12 ? 24 : 0 });
+      serve([WASHER, BATTERY], { [`api/history/day/${day}`]: report, "api/views/tomorrow": { ...TODAY, kind: "tomorrow", day } });
+      await open(`#/planning/${day}`);
+      await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
+      expect((await screen.findByText("Batterie au plus haut")).nextElementSibling).toHaveTextContent(shown);
+      cleanup();
+    }
   });
 
   it("Prévu : trop tôt pour juger, aucun résultat n'est affiché", async () => {
