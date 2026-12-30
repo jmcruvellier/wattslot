@@ -22,9 +22,11 @@ import type { DeviceTab } from "./routes";
 import { useShell } from "./shell";
 import { Btn, Message, Plain, Split, Tabs } from "./ui";
 import { energyText, shortDay } from "./units";
+import { UnmeteredFile, UnmeteredList } from "./UnmeteredViews";
+import { PREFIX, useUnmetered } from "./unmetered";
 import { countedOnce, leastOf } from "./upstream";
 
-type Side = "placed" | "followed";
+type Side = "placed" | "followed" | "unmetered";
 type Span = "today" | "month";
 type Sort = "energy" | "cost" | "name";
 
@@ -54,7 +56,8 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
   const placed = [...found.placed].sort((a, b) => rank(a.key) - rank(b.key) || (rowOf(a.key)?.start ?? 99) - (rowOf(b.key)?.start ?? 99) || a.name.localeCompare(b.name, language));
   // Une fiche ouverte par son adresse montre l'onglet où se trouve l'appareil ; un onglet choisi
   // reste, tant qu'on n'ouvre pas un appareil de l'autre.
-  const home: Side | null = found.followed.some((item) => item.key === device) ? "followed" : found.placed.some((item) => item.key === device) ? "placed" : null;
+  const declared = useUnmetered().data?.devices.filter((item) => !item.linked) ?? [];
+  const home: Side | null = device?.startsWith(PREFIX) ? "unmetered" : found.followed.some((item) => item.key === device) ? "followed" : found.placed.some((item) => item.key === device) ? "placed" : null;
   const side = picked && (picked.device === device || home === null) ? picked.side : (home ?? "placed");
   const open = (key: string) => go({ view: "devices", device: key, tab: alertOf(key) ? "check" : null });
   // Ni la journée ni le plan ne sont lus : rien ne dit encore qu'aucun départ n'est prévu.
@@ -76,7 +79,7 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
   // La production, le stockage et le réseau se voient sous les deux. Le premier des suivis est
   // celui du jour : changer la période de la liste ne change pas la fiche.
   const kept = device !== null && (home === null || home === side) ? device : null;
-  const chosen = kept ?? (side === "placed" ? placed[0] : sorted(energies(found.followed, report.data?.devices), "energy", language)[0])?.key ?? found.installation[0]?.key ?? null;
+  const chosen = kept ?? (side === "unmetered" ? (declared[0] ? PREFIX + declared[0].id : undefined) : (side === "placed" ? placed[0] : sorted(energies(found.followed, report.data?.devices), "energy", language)[0])?.key) ?? found.installation[0]?.key ?? null;
   const group = groupOf(chosen);
   const energy = energies(house.devices).find((item) => item.key === chosen)?.energy_kwh ?? null;
   return (
@@ -93,10 +96,11 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
             tabs={[
               { key: "placed", label: t("next.placed_count", { count: placed.length }), mark: side === "followed" && placed.some((item) => alertOf(item.key)) ? t("next.to_check") : null },
               { key: "followed", label: t("next.followed_count", { count: found.followed.length }), mark: side === "placed" && found.followed.some((item) => alertOf(item.key)) ? t("next.to_check") : null },
+              { key: "unmetered", label: t("next.unmetered.count", { count: declared.length }) },
             ]}
           />
           {past && shell.view && <p className="nx-note">{t("next.plan_of_day", { date: longDate(shell.today, language) })}</p>}
-          <div className="nx-devices-bar">
+          {side !== "unmetered" && <div className="nx-devices-bar">
             <Tabs
               compact
               label={t("next.choose_period")}
@@ -110,9 +114,11 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
             <Btn onClick={() => go({ view: "settings", page: "add" })}>
               <Glyph name="plus" size={16} /> {t("next.add_device")}
             </Btn>
-          </div>
+          </div>}
           {!house.ready ? (
             <Message title={t("next.loading")} />
+          ) : side === "unmetered" ? (
+            <UnmeteredList chosen={chosen} onOpen={(key) => go({ view: "devices", device: key, tab: null })} />
           ) : side === "followed" ? (
             found.followed.length === 0 ? (
               <Message title={t("next.no_followed")} />
@@ -160,6 +166,8 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
       right={
         group ? (
           <EnergyFile key={group} which={group} tab={tab} onTab={(next) => go({ view: "devices", device: groupKey(group), tab: next })} />
+        ) : chosen?.startsWith(PREFIX) ? (
+          <UnmeteredFile id={chosen.slice(PREFIX.length)} />
         ) : chosen ? (
           <DeviceFile
             key={chosen}

@@ -13,7 +13,7 @@ import { endClock, percent, percentText, sharePart, shareText, time, wholeHour }
 import { LevelPill, QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
-import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type PeriodReport, type Unmeasured } from "./data";
+import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type Estimate, type PeriodReport, type Unmeasured } from "./data";
 import { chargeBehind, complete, dayCostState, gapText, shownSaving, type CostState } from "./cost";
 import { GapKeys } from "./coverage";
 import { Gaps } from "./Gaps";
@@ -41,6 +41,8 @@ import { dayName, periodName, periodStart, useFirstPeriod } from "./periods";
 import { Btn, Facts, Message, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
 import { UnattributedSplit } from "./UnattributedSplit";
+import { Suggestion } from "./UnmeteredViews";
+import { PREFIX, withEstimates } from "./unmetered";
 
 /** La consommation par source, en maison à étages : chaque étage donne son énergie et sa part. */
 export function StackedHouse({ balance }: { balance: Balance }) {
@@ -571,15 +573,19 @@ function ConsumptionPane({ report }: { report: DayReport }) {
 
 /** Ce que les appareils suivis expliquent de la maison, sur les heures où elle est mesurée : un
  * appareil l'est souvent depuis plus longtemps, son total ne se compare donc pas au sien. */
-function DevicesShare({ devices, unmeasured, total, period }: { devices: DeviceEnergy[]; unmeasured: Unmeasured | null; total: number | null; period: Period }) {
-  const { t } = useI18n();
+function DevicesShare({ devices, estimates, unmeasured, total, period, last, ended }: { devices: DeviceEnergy[]; estimates: Estimate[]; unmeasured: Unmeasured | null; total: number | null; period: Period; last: string; ended: boolean }) {
+  const { language, t } = useI18n();
   const { money } = useCurrency();
   const house = useHouse();
+  const { today } = useShell();
   const known = devices.some((item) => item.covered_kwh != null);
   const once = countedOnce(devices);
   const covered = once.reduce((all, item) => all + (item.covered_kwh ?? 0), 0);
   const outside = once.reduce((all, item) => all + (item.energy_kwh ?? 0), 0) - covered;
   if (total === null) return <p className="nx-note nx-devices-share">{t("next.covered_none")}</p>;
+  const estimated = estimates.reduce((all, item) => all + item.energy_kwh, 0);
+  // Déclaré, mais son habitude ne se voit pas dans ces mesures : le dire, sans écrire zéro.
+  const unseen = ended ? estimates.filter((item) => item.energy_kwh <= 0 && !item.parent && !item.linked) : [];
   if (!known && !unmeasured) return null;
   const details = unmeasured && [
     unmeasured.cost_eur !== null && money(unmeasured.cost_eur),
@@ -590,6 +596,7 @@ function DevicesShare({ devices, unmeasured, total, period }: { devices: DeviceE
       <Facts
         items={[
           known && { label: t("next.share_devices"), value: energyText(covered) },
+          estimated > 0 && { label: t("next.unmetered.name"), value: `≈\u00a0${energyText(estimated)}`, help: t("next.unmetered.of_house", { percent: sharePart((100 * estimated) / total) }) },
           details && {
             label: t("next.unattributed.name"),
             value: energyText(unmeasured.energy_kwh),
@@ -603,6 +610,9 @@ function DevicesShare({ devices, unmeasured, total, period }: { devices: DeviceE
         ]}
       />
       {unmeasured?.split && <UnattributedSplit split={unmeasured.split} energy={unmeasured.energy_kwh} period={period} />}
+      {unseen.length > 0 && <p className="nx-note">{t(period === "day" ? "next.unmetered.unseen_day" : "next.unmetered.unseen", { devices: new Intl.ListFormat(language).format(unseen.map((item) => item.names.join(" / "))) })}</p>}
+      {/* Sur les 28 derniers jours : elle n'aurait pas de sens sous un bilan plus ancien. */}
+      {last >= shiftDay(today, -28) && <Suggestion />}
       {known && outside > 0.5 && <p className="nx-note">{t("next.share_outside", { energy: energyText(outside) })}</p>}
       {known && covered > total * 1.02 && covered - total > 0.1 && <p className="nx-note">{t("next.share_over")}</p>}
     </div>
@@ -611,15 +621,22 @@ function DevicesShare({ devices, unmeasured, total, period }: { devices: DeviceE
 
 /** Équipements de la période, du plus gros au plus petit, à la même échelle ; ce qu'aucun
  * n'explique est dit au-dessus, hors du classement. */
-export function DevicesPane({ devices, unmeasured, total, period, note }: { devices: DeviceEnergy[]; unmeasured: Unmeasured | null; total: number | null; period: Period; note?: string }) {
+export function DevicesPane({ devices, estimates = [], unmeasured, total, period, last, ended = true, note }: { devices: DeviceEnergy[]; estimates?: Estimate[]; last: string; ended?: boolean; unmeasured: Unmeasured | null; total: number | null; period: Period; note?: string }) {
   const { t } = useI18n();
   const { go } = usePanel();
-  const shown = devices.filter((item) => (item.energy_kwh ?? 0) >= 0.005 || (item.partial_kwh ?? 0) >= 0.05).sort((a, b) => (leastOf(b) ?? 0) - (leastOf(a) ?? 0));
+  const every = withEstimates(devices, estimates);
+  const shown = every.filter((item) => (item.energy_kwh ?? 0) >= 0.005 || (item.partial_kwh ?? 0) >= 0.05 || item.estimate?.parent || item.estimate?.missing_hours).sort((a, b) => (leastOf(b) ?? 0) - (leastOf(a) ?? 0));
   if (shown.length === 0 && !unmeasured) return <Message title={t("next.no_device_energy")} />;
   return (
     <div className="nx-devices-pane">
-      <DevicesShare devices={devices} unmeasured={unmeasured} total={total} period={period} />
-      <EnergyList devices={shown} every={devices} note={note} onOpen={(key) => go({ view: "devices", device: key, tab: null })} />
+      <DevicesShare devices={devices} estimates={estimates} unmeasured={unmeasured} total={total} period={period} last={last} ended={ended} />
+      <EnergyList
+        devices={shown}
+        every={every}
+        note={note}
+        // Une ligne commune à plusieurs équipements ouvre le premier.
+        onOpen={(key) => go({ view: "devices", device: key.startsWith(PREFIX) ? key.split("+")[0] : key, tab: null })}
+      />
     </div>
   );
 }
@@ -897,7 +914,7 @@ function DayTabContent({ tab, whole, report, view, footnote }: { tab: DayTab; wh
   if (tab === "cost") return <CostPane balance={report.balance} state={dayCostState(report)} costs={report.costs} solar={report.solar} battery={report.battery} footnote={footnote} day={report} head={<DayCostHead report={whole} measured={report.basis === "measured"} />} />;
   if (tab === "consumption") return <ConsumptionPane report={report} />;
   if (tab === "devices") {
-    return <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={(report.measured ?? report).balance.consumption_kwh} period="day" note={report.when === "today" ? t("next.devices_so_far") : report.when === "future" ? t("next.devices_planned") : undefined} />;
+    return <DevicesPane devices={report.devices} estimates={report.estimates} last={report.day} ended={report.when === "past"} unmeasured={report.unmeasured} total={(report.measured ?? report).balance.consumption_kwh} period="day" note={report.when === "today" ? t("next.devices_so_far") : report.when === "future" ? t("next.devices_planned") : undefined} />;
   }
   // Une prévision porte sur le jour entier : elle ne se compare pas à une partie du jour.
   return <ForecastPane report={whole} view={view} />;
@@ -1242,7 +1259,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
                   </ul>
                 </div>
               )}
-              {tab === "devices" && <DevicesPane devices={report.devices} unmeasured={report.unmeasured} total={report.balance.consumption_kwh} period={period} note={t("next.devices_cost")} />}
+              {tab === "devices" && <DevicesPane devices={report.devices} estimates={report.estimates} last={report.end} unmeasured={report.unmeasured} total={report.balance.consumption_kwh} period={period} note={t("next.devices_cost")} />}
             </div>
           )}
           {!report && !read.loading && (

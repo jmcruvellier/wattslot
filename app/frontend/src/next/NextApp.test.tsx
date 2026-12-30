@@ -138,7 +138,7 @@ describe("nouveau design", () => {
     // Rien de prévu se dit en toutes lettres, sans tiret.
     const card = document.querySelector(".nx-card")!;
     expect(card.querySelector("strong")?.textContent).not.toBe("—");
-    await user.click(screen.getByRole("tab", { name: "Suivis uniquement (4)" }));
+    await user.click(screen.getByRole("tab", { name: "Suivis (4)" }));
     expect(document.querySelector(".nx-card")).toBeNull();
     await waitFor(() => expect(names()).toEqual(["Four", "Pompe", "Télévision", "Lampe"]));
     const line = (name: string) => screen.getByText(name).closest("li")!;
@@ -155,7 +155,7 @@ describe("nouveau design", () => {
     expect(screen.queryByRole("option", { name: "Par coût" })).toBeNull();
     await user.click(screen.getByText("Lampe"));
     expect(await screen.findByRole("heading", { name: "Lampe" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Suivis uniquement (4)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Suivis (4)" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("Plusieurs installations solaires : le total d'un côté, chacune avec ses propres valeurs", async () => {
@@ -1344,7 +1344,7 @@ describe("nouveau design", () => {
     expect(await screen.findByRole("tab", { name: "Pilotables (1)" })).toHaveAttribute("aria-selected", "true");
     const page = document.querySelector<HTMLElement>(".nx-set-page")!;
     expect(page).not.toHaveTextContent("Télévision");
-    await user.click(screen.getByRole("tab", { name: "Suivis uniquement (1)" }));
+    await user.click(screen.getByRole("tab", { name: "Suivis (1)" }));
     expect(page).toHaveTextContent("Télévision");
     expect(page).not.toHaveTextContent("Lave-linge");
     await user.click(screen.getByRole("tab", { name: "Production et stockage (2)" }));
@@ -1360,7 +1360,7 @@ describe("nouveau design", () => {
     const user = userEvent.setup();
     const title = () => document.querySelector(".nx-right h2")?.textContent;
     await waitFor(() => expect(title()).toBe("Lave-linge"));
-    await user.click(await screen.findByRole("tab", { name: "Suivis uniquement (1)" }));
+    await user.click(await screen.findByRole("tab", { name: "Suivis (1)" }));
     await waitFor(() => expect(title()).toBe("Télévision"));
     await user.click(screen.getByRole("tab", { name: "Pilotables (1)" }));
     await waitFor(() => expect(title()).toBe("Lave-linge"));

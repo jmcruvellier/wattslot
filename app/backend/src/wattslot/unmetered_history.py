@@ -459,6 +459,8 @@ class Declared(BaseModel):
     measured_days: int = 0
     energy_kwh: float = 0.0
     shared_kwh: float = 0.0
+    cost_eur: float | None = None  # de son énergie propre, comme les bilans
+    days: list[DayValue] = []
 
 
 class Overview(BaseModel):
@@ -483,6 +485,8 @@ def _overview(state: Any, house: House, now: datetime) -> Overview:
         if not any(one.like(other) for other in ignored)
     ]
     names = {device.key for device in house.home.devices}
+    start, end = house_history.day_bounds(first, last, house.zone)
+    shares = house_history.shares_of(house.flows(start, end), house) if declared else {}
     shown = []
     for device in declared:
         if device.ended is not None or not device.versions:
@@ -493,6 +497,16 @@ def _overview(state: Any, house: House, now: datetime) -> Overview:
             if any(device.id in key.split(TOGETHER) for key in parts)
         }
         alone, shared, _ = _sums(mine, device.id)
+        own = {m: parts[device.id] for m, parts in mine.items() if device.id in parts}
+        daily = {
+            day: DayValue(day=day, kwh=0.0 if day in days else None)
+            for day in (first + timedelta(days=n) for n in range(SHOWN_DAYS))
+        }
+        for moment, parts in mine.items():
+            value = daily[moment.astimezone(house.zone).date()]
+            kwh = parts.get(device.id, 0.0)
+            value.kwh = round((value.kwh or 0.0) + kwh, 6)
+            value.shared_kwh = round(value.shared_kwh + sum(parts.values()) - kwh, 6)
         shown.append(
             Declared(
                 id=device.id,
@@ -506,6 +520,8 @@ def _overview(state: Any, house: House, now: datetime) -> Overview:
                 measured_days=len(days),
                 energy_kwh=round(alone, 3),
                 shared_kwh=round(shared, 3),
+                cost_eur=house_history.device_cost(own, shares)[0] if own else None,
+                days=list(daily.values()),
             )
         )
     suggestion = found[0] if found else None

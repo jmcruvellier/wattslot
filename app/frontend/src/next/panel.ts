@@ -34,6 +34,9 @@ export type Panel =
   | { kind: "why"; day: string } // les raisons du plan d'un jour
   | { kind: "charge"; day: string } // charge complète proposée ou programmée ce jour-là
   | RequestsPanelOf // demandes d'un jour
+  // Équipement sans capteur : le déclarer, le modifier, relier un capteur, le supprimer. ``pattern`` :
+  // l'habitude proposée dont on part.
+  | { kind: "unmetered"; act: "new" | "edit" | "link" | "delete"; id?: string; pattern?: { start: number; end: number; mean_w: number } }
   | { kind: "summary"; day: string }; // téléphone : bilan de la journée
 
 export interface PanelState {

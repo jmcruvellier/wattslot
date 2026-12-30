@@ -37,6 +37,7 @@ import { Facts, FileFrame, Message, Plain } from "./ui";
 import { energyText } from "./units";
 
 const HourPanel = lazy(() => import("./HourPanel"));
+const UnmeteredPanel = lazy(() => import("./UnmeteredForms"));
 const WhyPanel = lazy(() => import("./WhyPanel"));
 
 export default function PanelView({ panel }: { panel: Panel }) {
@@ -66,6 +67,12 @@ export default function PanelView({ panel }: { panel: Panel }) {
       );
     case "charge":
       return <ChargePanel day={panel.day} />;
+    case "unmetered":
+      return (
+        <Suspense fallback={<Message title={t("next.loading")} />}>
+          <UnmeteredPanel key={`${panel.act} ${panel.id ?? ""}`} {...panel} />
+        </Suspense>
+      );
     case "summary":
       return <DaySummary day={panel.day} heading={t("next.day_summary")} />;
   }
