@@ -4,7 +4,7 @@
 import { useState } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, percent, percentText, wholeHour } from "../plan/format";
+import { clock, percentText, wholeHour } from "../plan/format";
 import type { BatteryCurve, DayView } from "../plan/types";
 import type { DayReport, FirstForecast, OpenLevel, ReportHour } from "./data";
 import { COLORS } from "./model";
@@ -15,7 +15,7 @@ import type { Line, LinePoint } from "./plotMath";
 import { useSeries } from "./series";
 import { SeriesKey } from "./SeriesKey";
 import { Tabs } from "./ui";
-import { energyText } from "./units";
+import { energyText, shownGap } from "./units";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const TICKS = [0, 6, 12, 18, 24];
@@ -79,8 +79,9 @@ export function CompareChart({ report }: { report: DayReport }) {
   const gap = (hour: number) => {
     const [before, after] = [forecastAt(first, which, hour), measured.get(hour) ?? null];
     if (before === null || after === null) return "—";
-    const value = after - before;
-    const size = level ? t(Math.round(Math.abs(value)) === 1 ? "next.point_one" : "next.point_other", { count: percent(Math.abs(value)) }) : energyText(Math.abs(value), 2);
+    const value = shownGap(after, before, level ? 0 : 2);
+    if (level) return value === 0 ? "–" : t(value > 0 ? "next.level_higher" : "next.level_lower");
+    const size = energyText(Math.abs(value), 2);
     return `${value > 0 ? "+" : value < 0 ? "−" : ""}${size}`;
   };
   return (

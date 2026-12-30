@@ -737,7 +737,7 @@ describe("nouveau design", () => {
     expect(dialog.querySelector(".nx-gap-story")).toHaveTextContent(
       /^La batterie a été chargée depuis le réseau de 2h à 6h\. Cette charge n'était pas prévue\. L'écart de consommation s'est surtout creusé de 4h à 6h\.$/,
     );
-    expect(dialog.querySelector(".nx-gap-figures")).toHaveTextContent(/^Consommation\+3,3 kWh \(\+25 %\)16,1 kWh au lieu de 12,9 kWh prévus\.Achat au réseau\+6,8 kWh12,4 kWh au lieu de 5,5 kWh prévus\.$/);
+    expect(dialog.querySelector(".nx-gap-figures")).toHaveTextContent(/^Consommation\+3,2 kWh \(\+25 %\)16,1 kWh au lieu de 12,9 kWh prévus\.Achat au réseau\+6,9 kWh12,4 kWh au lieu de 5,5 kWh prévus\.$/);
     expect(dialog).toHaveTextContent(/Comparaison jusqu'à 23h : prévision de 0h01, 23 h de mesures/);
     expect(dialog).toHaveTextContent(/décisions prises après cette prévision/);
     // La batterie se lit en % seulement : ni points, ni écart moyen.

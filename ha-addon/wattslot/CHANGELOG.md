@@ -27,6 +27,7 @@
   - The first forecast of the day now keeps the planned hours of each appliance. Days that started before the update do not have them, and the window says so.
   - The first forecast of each day is kept 90 days, with what was decided afterwards, so a past day can still be compared with it. It starts with the update: older days are not rebuilt.
   - The percentage and the level (good, fair, poor) now use the same base, so a day can change level. The quantities are listed from the largest gap to the smallest.
+  - An energy gap is the difference between the two values you read. For the battery levels, the table says "Higher" or "Lower" instead of points.
 
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
@@ -95,6 +96,7 @@
   - La première prévision du jour garde désormais les heures prévues de chaque appareil. Les jours commencés avant la mise à jour ne les ont pas, et la fenêtre le dit.
   - La première prévision de chaque jour est gardée 90 jours, avec ce qui a été décidé ensuite : un jour passé peut encore lui être comparé. L'historique commence à la mise à jour, les jours d'avant ne sont pas reconstitués.
   - Le pourcentage et le niveau (bonne, moyenne, faible) se calculent maintenant sur la même base : un jour peut donc changer de niveau. Les grandeurs sont classées de l'écart le plus important au plus faible.
+  - Un écart d'énergie est la différence entre les deux valeurs que vous lisez. Pour les niveaux de la batterie, le tableau dit « Plus élevé » ou « Plus faible » au lieu de points.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.
