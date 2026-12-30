@@ -154,7 +154,7 @@ def test_the_month_asked_after_another_keeps_the_appliance_and_says_what_is_miss
     assert f"cycles terminés : {shown.cycles}, mais {last.day - 16} jours connus" in text
     assert "cycle moyen" not in text  # son « sur 7 cycles mesurés » passait pour le total
     mean = _facts(state, "Quelle est la durée moyenne d'un cycle du chauffe-eau le mois dernier ?")
-    assert "cycle moyen : 2 h 10 et 1,00\u00a0kWh" in mean
+    assert "cycle moyen : 2h10 et 1,00\u00a0kWh" in mean
     # L'outil, pour un assistant vocal qui ne passe pas par le volet : le même compte.
     tool = asyncio.run(get_statistics(state, "last_month"))
     assert tool["cycles"]["Ballon cellier"].startswith(f"{shown.cycles}, mais ")

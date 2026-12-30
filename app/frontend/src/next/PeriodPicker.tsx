@@ -3,7 +3,7 @@
 import { minuteOfDay, zoned } from "../i18n/homeTime";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Language } from "../i18n/translate";
-import { clock } from "../plan/format";
+import { clock, wholeHour } from "../plan/format";
 import { shiftDay, type PeriodReport } from "./data";
 import { type Period, periodName, periodsOf, periodStart, shiftPeriod, useFirstDay } from "./periods";
 import { useShell } from "./shell";
@@ -33,7 +33,7 @@ export function lastMeasure(start: string, language: Language): { date: string; 
   const minute = minuteOfDay(end);
   // Minuit appartient au jour qui finit.
   const day = minute === 0 ? new Date(end.getTime() - 60_000) : end;
-  return { date: day.toLocaleDateString(language, zoned({ day: "numeric", month: "long" })), time: clock(minute === 0 ? 1440 : minute, language) };
+  return { date: day.toLocaleDateString(language, zoned({ day: "numeric", month: "long" })), time: minute === 0 ? wholeHour(24, language) : clock(minute, language) };
 }
 
 export function CoverageNote({ report }: { report: PeriodReport }) {

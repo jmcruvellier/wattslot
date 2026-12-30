@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { clockHours, weatherAt, type CycleRecord, type DayWeather, type Usual } from "./data";
 import { cycleShape, dayLines, hourReading } from "./model";
-import { countAxis, curve, envelope, nameMarks, placeTip, type LinePoint } from "./plotMath";
+import { countAxis, curve, envelope, nameMarks, placeTip, type LinePoint, niceStep } from "./plotMath";
 import { dayReport, reportHour } from "./testData";
 
 /** Ordonnées le long d'un contour « M… C… L… C… Z » : bord haut, puis bord bas remis à l'endroit. */
@@ -303,5 +303,15 @@ describe("noms des repères", () => {
       { left: 100, side: "before" },
       { left: 110, side: "after" },
     ]);
+  });
+});
+
+describe("pas d'un axe de montants", () => {
+  it("reste au centime, sans quart de dizaine de centimes", () => {
+    expect(niceStep(0.16, 7)).toBeCloseTo(0.025); // une énergie
+    expect(niceStep(0.16, 7, 0.01)).toBeCloseTo(0.05);
+    expect(niceStep(0.02, 5, 0.01)).toBeCloseTo(0.01);
+    expect(niceStep(1.2, 5, 0.01)).toBeCloseTo(0.25);
+    expect(niceStep(12, 5, 0.01)).toBeCloseTo(2.5);
   });
 });

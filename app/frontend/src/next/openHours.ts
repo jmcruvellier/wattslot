@@ -5,7 +5,7 @@
 // la prévision. La suite est la prévision, au milieu de ce qui reste s'il reste assez de place.
 // Le tracé et son lissage ne changent pas ; ``span`` dit où finit la mesure.
 
-import { clock, percent, wholeHour } from "../plan/format";
+import { clock, percent, percentText, wholeHour } from "../plan/format";
 import type { DayReport, OpenHour, OpenLevel, OpenMean, ReportHour } from "./data";
 import type { LinePoint, Reading } from "./plotMath";
 
@@ -104,7 +104,7 @@ export interface HourLine {
 export function readHour(day: string | null, item: { measured: boolean }, hour: number, open: OpenHour | undefined, lines: HourLine[], energy: (value: number | null) => string, language: Language, t: T): Reading {
   const until = endOf(open);
   const said = (end: string) => `${day === null ? "" : `${day}, `}${wholeHour(hour, language)} – ${end}`;
-  const text = (line: HourLine, value: number | null) => (line.level ? `${percent(value)} %` : energy(value)).replace(/^-/, "−");
+  const text = (line: HourLine, value: number | null) => (line.level ? percentText(value) : energy(value)).replace(/^-/, "−");
   const row = ({ key, label, color }: HourLine) => ({ key, label, color });
   if (!open || until === null) return { title: `${said(wholeHour(hour + 1, language))} · ${hourState(item, open, language, t)}`, rows: lines.map((line) => ({ ...row(line), value: text(line, line.planned) })) };
   return {

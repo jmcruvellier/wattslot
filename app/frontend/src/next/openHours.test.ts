@@ -111,7 +111,7 @@ describe("courbes mesurées dans l'heure entamée", () => {
     expect(reading.rows.map((row) => [row.value, row.planned])).toEqual([
       ["0.96 kWh", "≈ 0.80 kWh"],
       ["0.32 kWh", "≈ 0.48 kWh"],
-      ["54 %", "next.level_at(54,15h)"], // un niveau : celui de la fin de l'heure
+      ["54%", "next.level_at(54,15h)"], // un niveau : celui de la fin de l'heure
       ["−0.64 kWh", "≈ −0.32 kWh"],
     ]);
     expect(hourReading(report, 15.5, dayLines(report, HOUSE, t), "fr", t)!.title).toContain("next.planned");

@@ -218,7 +218,7 @@
       "failed": "L'opération a échoué : voir le diagnostic."
     },
     "freshness": {
-      "stale_today": "⚠️ Dernier calcul il y a {hours} h {minutes} : les calculs automatiques semblent interrompus.",
+      "stale_today": "⚠️ Dernier calcul il y a {duration} : les calculs automatiques semblent interrompus.",
       "stopped_yesterday": "⚠️ Les calculs d'hier se sont arrêtés à {time} : les calculs automatiques ont dû s'interrompre."
     },
     "notices": "Avertissements du plan",
@@ -2494,7 +2494,8 @@
       "unpriced": "{count} h sans prix connu, absentes du coût."
     },
     "hours_missing": "{count} h sans mesure, absentes de ces totaux.",
-    "autonomy_help": "Part de la consommation couverte par le soleil et la batterie",
+    "autonomy_help": "Part de la consommation couverte par votre soleil, en direct ou par la batterie. Ce que la batterie a pris au réseau n'y compte pas.",
+    "autonomy_grid": "{kwh} fournis par la batterie proviennent du réseau ({share} de la consommation).",
     "sent": "Envoyé au réseau",
     "hour_by_hour": "Heure par heure",
     "devices_so_far": "Mesuré depuis minuit.",
@@ -2551,6 +2552,7 @@
     "more_than_yesterday": "{amount} de plus qu'hier.",
     "same_as_yesterday": "Même coût qu'hier.",
     "measured_until": "Mesuré jusqu'à {time}, prévu ensuite.",
+    "measured_none": "Prévision uniquement, aucune heure complète mesurée pour l'instant.",
     "less_than_before": "{amount} de moins que la période d'avant.",
     "more_than_before": "{amount} de plus que la période d'avant.",
     "same_as_before": "Même coût que la période d'avant.",
@@ -3251,6 +3253,7 @@
       "cost_measured": "Coût mesuré jusqu'à {time}",
       "cost_estimated": "Coût estimé en fin de journée",
       "consumption": "Consommation : {measured} mesurés jusqu'à {time}, {estimated} estimés à minuit.",
+      "consumption_none": "Consommation : aucune heure complète mesurée pour l'instant, {estimated} estimés à minuit.",
       "only_subscription": "Heures mesurées seulement, sans prévision ; l'abonnement compte pour la journée entière."
     },
     "open": {

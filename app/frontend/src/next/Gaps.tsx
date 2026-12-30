@@ -1,5 +1,5 @@
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, percent, wholeHour } from "../plan/format";
+import { clock, percent, percentText, wholeHour } from "../plan/format";
 import { LevelMark } from "../plan/QualityBadge";
 import type { Accuracy, AccuracyItem, GapRange, GapReason } from "./data";
 import { useHouse } from "./home";
@@ -12,7 +12,7 @@ const RANK = { poor: 0, fair: 1, good: 2 };
 
 const signed = (value: number, text: (size: number) => string) => {
   const said = text(Math.abs(value));
-  return Number(said.replace(/[^\d]/g, "")) === 0 ? said : `${value < 0 ? "−" : "+"}${said}`;
+  return said.startsWith("<") || !/[1-9]/.test(said) ? said : `${value < 0 ? "−" : "+"}${said}`;
 };
 const energy = (value: number) => signed(value, (size) => energyText(size));
 const points = (value: number, t: T) => t(Math.round(Math.abs(value)) === 1 ? "next.point_one" : "next.point_other", { count: percent(Math.abs(value)) });
@@ -24,7 +24,7 @@ const joined = (text: string) => text.replace(/(\d) (?=kWh|%)/g, "$1\u00a0");
  * énergie, en points pour la batterie. */
 export function accuracyGap(item: AccuracyItem, t: T): string {
   if (item.key === "battery") return points(item.gap, t);
-  return item.percent === null ? signed(item.gap, (size) => energyText(size, 2)) : signed(item.percent, (size) => `${percent(size)} %`);
+  return item.percent === null ? signed(item.gap, (size) => energyText(size, 2)) : signed(item.percent, percentText);
 }
 
 function useReason(): (reason: GapReason) => string {
@@ -57,7 +57,7 @@ function useReason(): (reason: GapReason) => string {
           return solar && Math.abs(reason.production_kwh ?? 0) >= NOTHING ? t("next.gaps.reason.flows", { consumption, production: energy(reason.production_kwh ?? 0) }) : t("next.gaps.reason.flows_home", { consumption });
         }
         case "level":
-          return t("next.gaps.reason.level", { measured: `${percent(reason.level_percent)} %`, forecast: `${percent(reason.planned_percent)} %`, time: wholeHour(reason.start_hour ?? 0, language) });
+          return t("next.gaps.reason.level", { measured: percentText(reason.level_percent), forecast: percentText(reason.planned_percent), time: wholeHour(reason.start_hour ?? 0, language) });
       }
     })();
     if (!reason.decision) return joined(said);
@@ -89,7 +89,6 @@ function Quantity({ item, until }: { item: AccuracyItem; until: number }) {
   const { language, t } = useI18n();
   const battery = item.key === "battery";
   const ranges = item.ranges ?? [];
-  const share = (value: number) => `${percent(value)} %`;
   return (
     <section>
       <h4>
@@ -99,7 +98,7 @@ function Quantity({ item, until }: { item: AccuracyItem; until: number }) {
       </h4>
       {battery ? (
         <p>
-          {item.final_gap != null && joined(t("next.gaps.level", { time: wholeHour(until, language), forecast: share(item.forecast), measured: share(item.measured), gap: signed(item.final_gap, (size) => points(size, t)) }))}{" "}
+          {item.final_gap != null && joined(t("next.gaps.level", { time: wholeHour(until, language), forecast: percentText(item.forecast), measured: percentText(item.measured), gap: signed(item.final_gap, (size) => points(size, t)) }))}{" "}
           {t("next.gaps.mean", { gap: points(item.gap, t) })}
         </p>
       ) : (

@@ -5,7 +5,7 @@ import type { ReactNode, RefObject } from "react";
 
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, duration, kwh, percent, time as timeOf } from "../plan/format";
+import { clock, duration, kwh, shareText, time as timeOf } from "../plan/format";
 import type { DayRequest } from "./DayRequests";
 import type { DayCycle } from "./data";
 import { endText } from "./cycleStep";
@@ -23,7 +23,7 @@ function useValues() {
   const { money } = useCurrency();
   const facts = ({ energy, solar, paid }: { energy: number; solar: number | null | undefined; paid: number | null | undefined }) => [
     { label: t("next.energy"), value: energyText(energy, 2) },
-    ...(solar != null ? [{ label: t("next.asked.solar"), value: `${percent(solar)} %` }] : []),
+    ...(solar != null ? [{ label: t("next.asked.solar"), value: shareText(solar) }] : []),
     ...(paid != null ? [{ label: t("next.tab.cost"), value: money(paid) }] : []),
   ];
   const length = (cycle: DayCycle) => (cycle.hourly ? t("next.about", { value: duration(cycle.minutes, language) }) : duration(cycle.minutes, language));

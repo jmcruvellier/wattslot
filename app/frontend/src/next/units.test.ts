@@ -10,7 +10,7 @@ describe("énergie à lire", () => {
     expect(energyText(3.84)).toBe("3,8 kWh");
     expect(energyText(0.05)).toBe("0,1 kWh");
     expect(energyText(0.04)).toBe("0,04 kWh");
-    expect(energyText(-0.02)).toBe("-0,02 kWh");
+    expect(energyText(-0.02)).toBe("−0,02 kWh");
     expect(energyText(0.003)).toBe("< 0,01 kWh");
   });
 

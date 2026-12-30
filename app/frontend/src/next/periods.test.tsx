@@ -4,9 +4,11 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
+import { setHomeTimeZone } from "../i18n/homeTime";
 import { TODAY, WEEK } from "../plan/testViews";
 import { forgetReads } from "./data";
 import NextApp from "./NextApp";
+import { lastMeasure } from "./PeriodPicker";
 import { dayName, periodsOf, periodStart, shiftPeriod } from "./periods";
 import { balance } from "./testData";
 
@@ -81,6 +83,14 @@ describe("périodes", () => {
   it("l'année est dite pour un jour d'une autre année", () => {
     expect(dayName("2026-06-10", "2026-12-28", "fr")).toBe("Mercredi 10 juin");
     expect(dayName("2025-06-10", "2026-12-28", "fr")).toBe("Mardi 10 juin 2025");
+  });
+
+  it("une période mesurée jusqu'à minuit finit à 24h, pas à 0h du même jour", () => {
+    setHomeTimeZone("Europe/Paris");
+    expect(lastMeasure("2026-12-29T22:00:00Z", "fr")).toEqual({ date: "29 décembre", time: "24h" });
+    expect(lastMeasure("2026-12-29T22:00:00Z", "en").time).toBe("24:00");
+    expect(lastMeasure("2026-12-29T12:00:00Z", "fr")).toEqual({ date: "29 décembre", time: "14h" });
+    setHomeTimeZone(null);
   });
 
   it("la liste est entière sans attendre le bilan du mois", async () => {

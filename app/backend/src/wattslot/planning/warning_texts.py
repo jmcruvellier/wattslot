@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from wattslot import currency
-from wattslot.languages import DEFAULT, language_of, number
+from wattslot.languages import DEFAULT, clock, duration, language_of, number
 from wattslot.time_constraints import labels_in
 
 LOCALES = Path(__file__).parent / "locales" / "warnings"
@@ -39,23 +39,6 @@ def hour(h: int, lang: str) -> str:
     if lang == "fr":
         return f"{h}h"
     return f"{h % 24}:00"
-
-
-def hour_minutes(minutes: int, lang: str) -> str:
-    """Heure à la minute depuis minuit : « 10h » / « 11h20 » en français (minutes omises à
-    l'heure pile), « 10:00 » / « 11:20 » ailleurs."""
-    h, m = divmod(int(minutes), 60)
-    if lang != "fr":
-        return f"{h % 24}:{m:02d}"
-    return f"{h}h{m:02d}" if m else hour(h, lang)
-
-
-def duration(minutes: int, lang: str) -> str:
-    """Durée : « 2h » / « 1h20 » en français, « 2 h » / « 1 h 20 min » ailleurs."""
-    h, m = divmod(int(minutes), 60)
-    if lang == "fr":
-        return f"{h}h{m:02d}" if m else f"{h}h"
-    return f"{h} h {m} min" if m else f"{h} h"
 
 
 def long_date(day: Any, lang: str) -> str:
@@ -93,7 +76,7 @@ def _param(name: str, value: Any, lang: str) -> str:
     if name == "contraintes":
         return labels_in(str(value), lang)
     if name in ("debut_min", "fin_min"):
-        return hour_minutes(int(value), lang)
+        return clock(int(value), lang)
     if name in ("duree_min", "attente_min", "delai_min"):
         return duration(int(value), lang)
     if name == "jour" or name.startswith("jour_"):

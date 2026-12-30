@@ -11,18 +11,49 @@ export function setNumberLanguage(language: Language): void {
   numberLanguage = language;
 }
 
+/** Énergie sans son unité. Sous le centième, « < 0,01 » : « 0,00 » se lit comme rien. Une petite
+ * valeur garde deux décimales, et zéro ne porte pas de signe. */
 export function kwh(value: number | null | undefined, decimals = 2): string {
-  return value === null || value === undefined ? "—" : formatNumber(numberLanguage, value, decimals);
+  if (value === null || value === undefined) return "—";
+  const size = Math.abs(value);
+  if (decimals === 1 || decimals === 2) {
+    if (size >= NO_ENERGY && size < 0.005) return `< ${plain(0.01, 2)}`;
+    if (size >= NO_ENERGY && size < 0.05) return plain(value, 2);
+  }
+  return plain(value, decimals);
 }
 
-export function percent(value: number | null | undefined): string {
-  return value === null || value === undefined ? "—" : formatNumber(numberLanguage, value, 0);
+/** En dessous, une énergie est nulle : le bruit d'un compteur au repos. */
+const NO_ENERGY = 0.0001;
+
+/** Nombre de la langue : milliers séparés comme ceux des montants, signe « − », pas de « −0 ». */
+function plain(value: number, decimals: number): string {
+  const text = new Intl.NumberFormat(numberLanguage, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Math.abs(value));
+  return value < 0 && /[1-9]/.test(text) ? `−${text}` : text;
 }
+
+/** Pourcentage arrondi, sans son signe : un niveau, un écart. */
+export function percent(value: number | null | undefined): string {
+  return value === null || value === undefined ? "—" : plain(value, 0);
+}
+
+/** Part d'un tout, sans son signe : « < 1 » et « > 99 » quand l'arrondi dirait rien, ou tout. */
+export function sharePart(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  return value > 0 && value < 0.5 ? "< 1" : value >= 99.5 && value < 100 - 1e-6 ? "> 99" : plain(value, 0);
+}
+
+/** « % » et son espace : « 92 % », ou « 92% » en anglais, néerlandais et italien. */
+export const percentSign = (): string => (numberLanguage === "en" || numberLanguage === "nl" || numberLanguage === "it" ? "%" : " %");
+
+export const percentText = (value: number | null | undefined): string => (value == null ? "—" : `${percent(value)}${percentSign()}`);
+
+export const shareText = (value: number | null | undefined): string => (value == null ? "—" : `${sharePart(value)}${percentSign()}`);
 
 /** Graduation d'un axe de graphique : « 0,75 kWh », « -0,3 kWh », « 50 % ». Espace insécable
  * avant l'unité : Recharts ne coupe pas la graduation sur deux lignes. */
 export function axisTick(unit: string): (value: number) => string {
-  return (value) => `${formatNumber(numberLanguage, value)}\u00a0${unit}`;
+  return (value) => `${formatNumber(numberLanguage, value)}${unit === "%" ? percentSign().replace(" ", "\u00a0") : `\u00a0${unit}`}`;
 }
 
 /** Minutes depuis minuit : « 10h05 » / « 10:05 ». En français, l'heure pile s'écrit « 15h »,
@@ -37,6 +68,10 @@ export function clock(minutes: number, language: Language): string {
   if (language === "fr") return m ? `${h}h${mm}` : `${h}h`;
   return `${h}:${mm}`;
 }
+
+/** Fin d'une plage : « 22h – 24h ». À minuit pile, « 22h – 0h » se lisait à côté d'un axe fini par
+ * « 24h » ; un moment, lui, reste « 0h ». */
+export const endClock = (minutes: number, language: Language): string => (Math.round(minutes) === 1440 ? wholeHour(24, language) : clock(minutes, language));
 
 /** Minute du jour d'une borne de bloc de la frise (heure fractionnaire, quatre décimales), comme
  * une horloge et comme le bilan du serveur : 3 min 36 s après minuit donne « 0h03 ». Arrondie au

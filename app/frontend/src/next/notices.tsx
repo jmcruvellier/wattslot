@@ -2,7 +2,7 @@
 // repliés derrière le premier, et les options de charge complète de sa batterie.
 
 import { useI18n } from "../i18n/I18nProvider";
-import { kwh, percent, wholeHour } from "../plan/format";
+import { kwh, percent, percentText, wholeHour } from "../plan/format";
 import { sunWindow } from "../plan/agendaEntries";
 import { actions, FullChargeNotice, useOptionTexts } from "../plan/fullCharge";
 import type { DayView, FullChargeAdvice, FullChargeOption } from "../plan/types";
@@ -129,7 +129,7 @@ export function ChargeForecast({ view, report }: { view: DayView; report: DayRep
   const texts = useOptionTexts();
   const proposed = optionsOf(view.day, view.full_charge, view.full_charge_programmed).filter((item) => !item.programmed);
   if (proposed.length === 0) return null;
-  const level = (value: number | null | undefined) => (value == null ? "—" : `${percent(value)} %`);
+  const level = (value: number | null | undefined) => (value == null ? "—" : percentText(value));
   const { soc, soc_max } = dayTotals(report);
   return (
     <div className="nx-charge-forecast">

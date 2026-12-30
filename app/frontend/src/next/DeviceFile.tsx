@@ -9,7 +9,7 @@ import { deleteRequest, postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, hourOfDay, minuteOfDay, zoned } from "../i18n/homeTime";
-import { clock, duration, kwh, longDate, percent, power, time, wholeHour } from "../plan/format";
+import { clock, duration, kwh, longDate, percentText, power, sharePart, time, wholeHour } from "../plan/format";
 import { capitalized } from "../plan/sky";
 import { useFocus } from "./assistant/context";
 import { GapKeys } from "./coverage";
@@ -197,7 +197,7 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
                 read={(x) => {
                   const hour = Math.min(23, Math.floor(x));
                   const level = at(hour)?.soc_percent ?? latest(live).find((point) => Math.floor(point.x) === hour)?.y;
-                  return { title: title(hour), rows: [{ label: t("next.battery"), value: level == null ? "—" : `${percent(level)} %`, color: COLORS.battery }] };
+                  return { title: title(hour), rows: [{ label: t("next.battery"), value: level == null ? "—" : percentText(level), color: COLORS.battery }] };
                 }}
               />
             )}
@@ -964,7 +964,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
                   ...(returned ? [{ key: "returned", label: t(sides[1].label), value: energy(cell.sum.returned_kwh), color: sides[1].color }] : []),
                   ...done,
                   ...(cost !== null
-                    ? [{ label: t("next.tab.cost"), value: [money(cost), share < 1 && t("next.cost_share", { percent: percent(Math.floor(share * 100)) })].filter(Boolean).join(" ") }]
+                    ? [{ label: t("next.tab.cost"), value: [money(cost), share < 1 && t("next.cost_share", { percent: sharePart(share * 100) })].filter(Boolean).join(" ") }]
                     : []),
                   ...(cell.state === "partial" && cell.sum.hours !== undefined ? [{ label: t("next.hours_measured"), value: `${cell.sum.hours} h` }] : []),
                 ],
@@ -1009,7 +1009,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
                       )}
                       {priced && (
                         <td>
-                          {cost !== null && share < 1 && <small>{t("next.cost_share", { percent: percent(Math.floor(share * 100)) })} </small>}
+                          {cost !== null && share < 1 && <small>{t("next.cost_share", { percent: sharePart(share * 100) })} </small>}
                           {cost !== null ? money(cost) : state === "missing" ? "" : <small>{t("next.cost_unknown")}</small>}
                         </td>
                       )}

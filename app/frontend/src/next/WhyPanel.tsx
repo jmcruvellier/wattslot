@@ -4,7 +4,7 @@
 
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { longDate, percent, time } from "../plan/format";
+import { longDate, percentText, sharePart, shareText, time } from "../plan/format";
 import { QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import { useAssistantMaybe } from "./assistant/useAssistant";
@@ -63,8 +63,8 @@ export default function WhyPanel({ day }: { day: string }) {
               { label: t("plan.indicators.cost_eur"), value: money(indicators.cost_eur) },
               { label: t("next.line.grid_import"), value: energyText(indicators.import_kwh) },
               view.solar !== false && { label: t("next.line.grid_export"), value: energyText(indicators.export_kwh) },
-              view.solar !== false && indicators.self_consumption_percent !== null && { label: t("next.self_consumption"), value: `${percent(indicators.self_consumption_percent)} %` },
-              view.battery_capacity_kwh !== null && indicators.end_soc_percent !== null && { label: t("next.line.soc"), value: `${percent(indicators.end_soc_percent)} %` },
+              view.solar !== false && indicators.self_consumption_percent !== null && { label: t("next.self_consumption"), value: shareText(indicators.self_consumption_percent) },
+              view.battery_capacity_kwh !== null && indicators.end_soc_percent !== null && { label: t("next.line.soc"), value: percentText(indicators.end_soc_percent) },
               indicators.co2_kg !== null && { label: t("next.co2.label"), value: co2Text(indicators.co2_kg) },
             ]}
           />
@@ -100,9 +100,9 @@ export default function WhyPanel({ day }: { day: string }) {
             view.solar !== false && {
               label: t("next.line.production"),
               value: energyText(weather.production_kwh),
-              help: weather.best_kwh && weather.share_percent !== null ? t("next.share_of_best", { percent: percent(weather.share_percent), days: weather.best_days ?? 0 }) : undefined,
+              help: weather.best_kwh && weather.share_percent !== null ? t("next.share_of_best", { percent: sharePart(weather.share_percent), days: weather.best_days ?? 0 }) : undefined,
             },
-            departure !== null && { label: t("next.soc_midnight"), value: `${percent(departure.soc_percent)} %` },
+            departure !== null && { label: t("next.soc_midnight"), value: percentText(departure.soc_percent) },
             quality ? { label: t("next.confidence"), value: <QualityBadge quality={quality} confidence /> } : null,
           ]}
         />

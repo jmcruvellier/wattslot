@@ -152,16 +152,6 @@ def unit(code: str | None = None) -> float:
     return 10.0 ** -(found.decimals if found else 2)
 
 
-def _grouped(text: str, lang: str) -> str:
-    """Milliers séparés comme à l'écran : « 1 234,50 » ; l'espagnol et l'italien à partir de
-    10 000."""
-    whole, mark, rest = text.partition("." if lang == "en" else ",")
-    if len(whole) < (5 if lang in ("es", "it") else 4):
-        return text
-    separator = {"en": ",", "fr": "\u202f"}.get(lang, ".")
-    return f"{int(whole):,}".replace(",", separator) + mark + rest
-
-
 def scale(code: str | None = None) -> float:
     """Ordre de grandeur d'un euro dans la devise ; 1 pour une devise inconnue."""
     found = CURRENCIES.get(code or active())
@@ -196,7 +186,7 @@ def amount(
         exact, signed = (unit if exact > 0 else -unit), False
     shown = rounded(abs(exact), digits)
     sign = "" if not shown else "\u2212" if exact < 0 else "+" if signed else ""
-    text = _grouped(number(float(shown), lang, digits), lang)
+    text = number(float(shown), lang, digits)
     unit_text = symbol(code, lang)
     if lang == "nl":  # « € 1,73 », signe après le symbole
         return f"{mark}{unit_text}\u00a0{sign}{text}"

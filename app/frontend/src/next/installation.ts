@@ -3,7 +3,7 @@
 
 import type { HomeDevice } from "../home/types";
 import type { Language } from "../i18n/translate";
-import { percent, power, time } from "../plan/format";
+import { percentText, power, time } from "../plan/format";
 import type { Now } from "../plan/types";
 import type { House } from "./home";
 import { readingNote, watts, type LiveNow, type Reading } from "./instant";
@@ -57,10 +57,10 @@ export function wholeNow(which: Source, now: LiveNow | null, language: Language,
   if (which === "grid") return now?.grid_w == null ? none : { value: watts(now.grid_w, reading), state: said(t(gridState(now.grid_w)), reading, language, t) };
   const level = houseSoc(now);
   const flow = now?.battery_w ?? null;
-  if (level !== null) return { value: `${percent(level)} %`, state: flowState(flow, level, now, reading, language, t) };
+  if (level !== null) return { value: percentText(level), state: flowState(flow, level, now, reading, language, t) };
   // Sans capacité connue, pas de moyenne : le niveau de chacune.
   const each = (now?.batteries ?? []).map((item) => item.soc_percent);
-  if (each.some((item) => item != null)) return { value: each.map((item) => (item == null ? "—" : `${percent(item)} %`)).join(" · "), state: flowState(flow, null, now, reading, language, t) };
+  if (each.some((item) => item != null)) return { value: each.map((item) => (item == null ? "—" : percentText(item))).join(" · "), state: flowState(flow, null, now, reading, language, t) };
   if (flow !== null) return { value: watts(flow, reading), state: flowState(flow, null, now, reading, language, t) };
   return none;
 }
@@ -80,7 +80,7 @@ export function ownNow(device: HomeDevice, house: House, now: LiveNow | null, su
   } else if (which === "battery") {
     const own = now?.batteries?.find((item) => item.key === device.key);
     const reading = now?.instant?.batteries?.find((item) => item.key === device.key)?.reading;
-    if (own?.soc_percent != null) return { value: `${percent(own.soc_percent)} %`, state: flowState(own.power_w ?? null, own.soc_percent, now, reading, language, t) };
+    if (own?.soc_percent != null) return { value: percentText(own.soc_percent), state: flowState(own.power_w ?? null, own.soc_percent, now, reading, language, t) };
   }
   return { value: null, state: unread(now, language, t) };
 }

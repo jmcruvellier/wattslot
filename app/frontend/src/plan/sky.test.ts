@@ -45,7 +45,7 @@ describe("temps de l'entité météo de HA (issue 454)", () => {
   });
 
   it("ce qui manque ne s'affiche pas, et les unités sont celles de l'entité", () => {
-    expect(skyDayText(t, DAY)).toBe("Neige · -2 à 3 °C");
+    expect(skyDayText(t, DAY)).toBe("Neige · −2 à 3 °C");
     expect(precipitation(DAY)).toBe("");
     expect(precipitation({ ...DAY, precipitation: 0.4, precipitation_unit: "in" })).toBe("0,4 in");
     expect(temperatureRange(t, { ...DAY, temperature_min: null, temperature_unit: "°F" })).toBe("3 °F");

@@ -35,7 +35,7 @@ import { Fragment, useCallback, useEffect, useState, type MouseEvent } from "rea
 
 import { useI18n } from "../i18n/I18nProvider";
 import { minuteOfDay } from "../i18n/homeTime";
-import { barMinute, duration as gapText, hour, kwh, power, slotEnd, wholeHour } from "./format";
+import { barMinute, duration as gapText, endClock, hour, kwh, power, slotEnd, wholeHour } from "./format";
 import { freeSpan } from "./timelineSpan";
 import { rowLabel } from "./batteryLabel";
 import { cycleNames } from "./cycleNames";
@@ -205,7 +205,7 @@ export default function TimelineCard({
             : "plan.timeline.tip_planned";
     const said = t(tip, {
       start: hour(barMinute(since ?? bar.start_hour) / 60, lang),
-      end: hour(barMinute(bar.end_hour) / 60, lang),
+      end: endClock(barMinute(bar.end_hour), lang),
       what,
       kwh: kwh(bar.energy_kwh),
     });
@@ -272,7 +272,7 @@ export default function TimelineCard({
           ? t("plan.timeline.detail.since", { time: hour(barMinute(bar.since_hour) / 60, lang) })
           : hour(barMinute(bar.start_hour) / 60, lang)}
       </span>{" "}
-      → <span>{hour(barMinute(bar.end_hour) / 60, lang)}</span>
+      → <span>{endClock(barMinute(bar.end_hour), lang)}</span>
     </span>
   );
 
@@ -651,7 +651,7 @@ export default function TimelineCard({
           <p>
             {t("plan.timeline.choice_slot", {
               start: hour(barMinute(picked.bar.start_hour) / 60, lang),
-              end: hour(barMinute(picked.bar.end_hour) / 60, lang),
+              end: endClock(barMinute(picked.bar.end_hour), lang),
               kwh: kwh(picked.bar.energy_kwh),
             })}
           </p>

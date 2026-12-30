@@ -6,7 +6,7 @@ import { lazy, Suspense, useState } from "react";
 import type { HomeDevice } from "../home/types";
 import { useI18n } from "../i18n/I18nProvider";
 import { BatteryList } from "../plan/BatteryList";
-import { kwh, longDate, percent, time, wholeHour } from "../plan/format";
+import { kwh, longDate, percent, percentText, time, wholeHour } from "../plan/format";
 import { PlanFullChargePanel } from "../plan/fullCharge";
 import PhasesCard from "../plan/PhasesCard";
 import { capitalized } from "../plan/sky";
@@ -213,7 +213,7 @@ export function EnergyToday({ which }: { which: Which }) {
     const whole = text(pick(balance) ?? null);
     return closed ? { label, value: text(pick(closed) ?? null), help: whole === "—" ? undefined : t("next.day_estimate", { value: whole }) } : { label, value: whole };
   };
-  const share = (value: number | null) => (value === null ? "—" : `${percent(value)} %`);
+  const share = percentText;
   // L'écart porte sur les deux chiffres écrits ici : la première prévision et le bilan du jour.
   const gap = (key: CardLine["key"]) => {
     const [first, value] = [card(key)?.estimated_kwh ?? null, totals[key]];
@@ -244,15 +244,15 @@ export function EnergyToday({ which }: { which: Which }) {
         both(t("next.autonomy"), (from) => from.autonomy_percent, share),
       ],
       battery: [
-        { label: t("next.right_now"), value: level === null ? "—" : `${percent(level)} %`, help: now?.battery_w ? t(now.battery_w > 0 ? "next.state.charging" : "next.state.discharging", { power: wattsOf(now.battery_w, reading) }) : span },
-        { label: t("next.soc_end"), value: `${percent(totals.soc)} %` },
+        { label: t("next.right_now"), value: level === null ? "—" : percentText(level), help: now?.battery_w ? t(now.battery_w > 0 ? "next.state.charging" : "next.state.discharging", { power: wattsOf(now.battery_w, reading) }) : span },
+        { label: t("next.soc_end"), value: percentText(totals.soc) },
         both(t("next.line.charge"), (from) => from.charge_kwh),
         both(t("next.line.discharge"), (from) => from.discharge_kwh),
         ...(view?.departure
           ? [
               {
                 label: t("next.soc_midnight"),
-                value: `${percent(view.departure.soc_percent)} %`,
+                value: percentText(view.departure.soc_percent),
                 help: view.departure.expected_percent !== null ? t("next.expected_percent", { percent: percent(view.departure.expected_percent) }) : undefined,
               },
             ]

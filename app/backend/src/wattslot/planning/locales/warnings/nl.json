@@ -22,7 +22,7 @@
     "horizon_sans_solution": "Geen plan vanaf {jour}: geen enkele planning voldoet aan alle voorwaarden van die dag (batterij, tijdvensters van apparaten of deadlines). De volgende dagen, die ervan afhangen, worden niet berekend.",
     "horizon_sans_prevision": "Geen plan vanaf {jour}: de productieprognose van die dag kon niet worden gelezen. De volgende dagen worden niet berekend.",
     "horizon_calcul_echoue": "Geen plan vanaf {jour}: het berekenen van die dag is mislukt ({raison}). De volgende dagen worden niet berekend.",
-    "tache_reportee": "{equipement} uitgesteld naar {jour}: {pct_jour} % gedekt door zonne-energie, tegenover {pct_auj} % vandaag.",
+    "tache_reportee": "{equipement} uitgesteld naar {jour}: {pct_jour}% gedekt door zonne-energie, tegenover {pct_auj}% vandaag.",
     "tache_reportee_sans_creneau": "{equipement} uitgesteld naar {jour}: vandaag niet meer genoeg tijd voor een volledige cyclus.",
     "tache_reportee_cout": "{equipement} uitgesteld naar {jour}: ongeveer {cout_jour} die dag, tegenover {cout_auj} vandaag.",
     "tache_reportee_cout_minime": "{equipement} uitgesteld naar {jour}: {cout_jour} die dag, tegenover {cout_auj} vandaag.",

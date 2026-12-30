@@ -90,6 +90,7 @@ class DaySummary(BaseModel):
     grid_import_kwh: float
     grid_export_kwh: float
     production_kwh: float
+    consumption_kwh: float | None = None  # maison, comme au Bilan ; absente sans lui
 
 
 # Clés du résumé de la v1 (``prevision_initiale`` gardée dans le plan du jour).

@@ -106,6 +106,7 @@ def _view(day: date) -> Any:
         indicators=SimpleNamespace(cost_eur=1.436),
         weather=SimpleNamespace(quality="sunny", sky=None),
         summary=SimpleNamespace(
+            consumption_kwh=None,
             production_kwh=6.037,
             grid_import_kwh=5.265,
             soc_max_percent=70.0,

@@ -4,7 +4,7 @@
 
 import { useI18n } from "../i18n/I18nProvider";
 import Icon from "../ui/Icon";
-import { kwh, percent } from "./format";
+import { kwh, percentText } from "./format";
 import type { BatteryNow, DayView } from "./types";
 
 // Puissance lisible : watts sous le kilowatt, kilowatts au-delà.
@@ -43,7 +43,7 @@ export function BatteryList({ batteries }: { batteries: BatteryNow[] }) {
               {battery.name}
               {phase(battery) && <small className="dim">{phase(battery)}</small>}
             </th>
-            <td>{battery.soc_percent == null ? "—" : `${percent(battery.soc_percent)} %`}</td>
+            <td>{battery.soc_percent == null ? "—" : `${percentText(battery.soc_percent)}`}</td>
             <td>{battery.stored_kwh == null ? "—" : `${kwh(battery.stored_kwh, 1)} kWh`}</td>
             <td>{doing(battery)}</td>
           </tr>

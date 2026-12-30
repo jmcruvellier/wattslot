@@ -22,7 +22,7 @@
     "horizon_sans_solution": "Nessun piano a partire da {jour}: nessuna programmazione rispetta tutti i vincoli di quel giorno (batteria, orari degli apparecchi o scadenze). I giorni successivi, che ne dipendono, non vengono calcolati.",
     "horizon_sans_prevision": "Nessun piano a partire da {jour}: non è stato possibile leggere la previsione di produzione di quel giorno. I giorni successivi non vengono calcolati.",
     "horizon_calcul_echoue": "Nessun piano a partire da {jour}: il calcolo di quel giorno non è riuscito ({raison}). I giorni successivi non vengono calcolati.",
-    "tache_reportee": "{equipement} rinviato a {jour}: {pct_jour} % coperto dal solare, contro il {pct_auj} % di oggi.",
+    "tache_reportee": "{equipement} rinviato a {jour}: {pct_jour}% coperto dal solare, contro il {pct_auj}% di oggi.",
     "tache_reportee_sans_creneau": "{equipement} rinviato a {jour}: oggi non resta abbastanza tempo per un ciclo completo.",
     "tache_reportee_cout": "{equipement} rinviato a {jour}: circa {cout_jour} quel giorno, contro {cout_auj} oggi.",
     "tache_reportee_cout_minime": "{equipement} rinviato a {jour}: {cout_jour} quel giorno, contro {cout_auj} oggi.",

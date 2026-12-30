@@ -63,9 +63,9 @@ describe("vue d'un jour", () => {
     // L'estimé de cette ligne est la prévision du premier calcul du jour, pas celle du relevé :
     // le libellé le dit (« Estimé 5,00 kWh » sous « Estimé 7,10 kWh », constaté le 13/11/2026).
     expect(soc).toHaveTextContent("Journée (première prévision)");
-    expect(within(soc).getAllByText("▲ +25%")[0]).toHaveClass("trend-good");
+    expect(within(soc).getAllByText("▲ +25 %")[0]).toHaveClass("trend-good");
     const grid = screen.getByRole("article", { name: "Réseau" });
-    expect(within(grid).getByText("▲ +25%")).toHaveClass("trend-bad"); // plus d'achat : défavorable
+    expect(within(grid).getByText("▲ +25 %")).toHaveClass("trend-bad"); // plus d'achat : défavorable
     expect(within(grid).getByText("▲")).toBeInTheDocument(); // estimé nul : flèche seule
     expect(grid).not.toHaveTextContent("∞");
   });
@@ -238,7 +238,7 @@ describe("vue d'un jour", () => {
     ]);
     const card = screen.getByRole("article", { name: "Consommation" });
     // Au relevé : 4,00 estimés, 4,40 mesurés, plus que prévu (défavorable) ; puis la journée.
-    expect(card).toHaveTextContent("4,00 kWh4,40 kWh▲ +10%");
+    expect(card).toHaveTextContent("4,00 kWh4,40 kWh▲ +10 %");
     expect(card.querySelector(".trend-bad")).not.toBeNull();
     expect(card).toHaveTextContent("9,00 kWh9,60 kWh");
     // Trois cartes hors batterie : un tiers chacune, pas la moitié.

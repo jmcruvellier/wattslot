@@ -15,8 +15,8 @@ from typing import Any, Literal
 
 from wattslot import configuration
 from wattslot.assistant.context import ScreenContext
-from wattslot.assistant.tools import WEATHER, _battery_day, _sky, clock, cost_text, energy_text
-from wattslot.languages import Language
+from wattslot.assistant.tools import WEATHER, _battery_day, _sky, clock, cost_text
+from wattslot.languages import Language, energy_text
 from wattslot.planning.explain import catalog
 from wattslot.planning.warning_texts import long_date
 
@@ -149,10 +149,12 @@ async def outlook(
     if view.solar:
         value = energy_text(view.summary.production_kwh, lang)
         facts.append(("production", texts["assistant.context.fact.production"].format(value=value)))
-    used = sum(
-        h.consumption_kwh if h.consumption_actual_kwh is None else h.consumption_actual_kwh
-        for h in view.hours
-    )
+    used = view.summary.consumption_kwh
+    if used is None:
+        used = sum(
+            h.consumption_kwh if h.consumption_actual_kwh is None else h.consumption_actual_kwh
+            for h in view.hours
+        )
     value = energy_text(used, lang)
     facts.append(("consumption", texts["assistant.context.fact.consumption"].format(value=value)))
     bought = energy_text(view.summary.grid_import_kwh, lang)

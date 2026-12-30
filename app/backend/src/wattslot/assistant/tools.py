@@ -21,7 +21,7 @@ from wattslot.cycle_history import Tally
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import ConnectionState
 from wattslot.home_model import LINES, Phase, Supply
-from wattslot.languages import LANGUAGES, number
+from wattslot.languages import LANGUAGES, energy_text, number, percent
 from wattslot.planning import declared
 from wattslot.planning.explain import catalog
 from wattslot.planning.journal import cycle_appliances
@@ -145,11 +145,6 @@ def _max_hour(hour: int) -> str:
     return "00:00" if hour <= 0 else f"{hour - 1:02d}:00-{hour:02d}:00"
 
 
-def _percent(value: float, lang: str) -> str:
-    """Pourcentage arrondi au format de la langue (« 12 % »)."""
-    return f"{number(value, lang, 0)}\u00a0%"
-
-
 def _summary(view: DayView, lang: str) -> dict[str, Any]:
     s = view.summary
     found: dict[str, Any] = {
@@ -175,9 +170,9 @@ def _battery_day(view: DayView, lang: str) -> str:
     s = view.summary
     key = "assistant.battery_day" if s.soc_max_hour > 0 else "assistant.battery_day_from_start"
     return catalog(lang)[key].format(
-        max=_percent(s.soc_max_percent, lang),
+        max=percent(s.soc_max_percent, lang),
         at=_max_hour(s.soc_max_hour),
-        end=_percent(s.soc_end_percent, lang),
+        end=percent(s.soc_end_percent, lang),
     )
 
 
@@ -189,7 +184,7 @@ def _battery_later(view: DayView, lang: str, hour: int) -> str:
     if s.soc_max_hour > hour:
         return _battery_day(view, lang)
     return catalog(lang)["assistant.battery_end_of_day"].format(
-        percent=_percent(s.soc_end_percent, lang)
+        percent=percent(s.soc_end_percent, lang)
     )
 
 
@@ -548,7 +543,7 @@ async def get_week(state: Any) -> dict[str, Any]:
                 **(
                     {
                         "battery": catalog(lang)["assistant.battery_end_of_day"].format(
-                            percent=_percent(d.soc_end_percent, lang)
+                            percent=percent(d.soc_end_percent, lang)
                         )
                     }
                     if d.soc_end_percent is not None
@@ -663,8 +658,7 @@ async def get_current_status(state: Any) -> dict[str, Any]:
         if len(batteries) > 1:
             lang = language(state)
             found["batteries"] = [
-                {"name": device.name, "charge": _percent(level, lang)}
-                for device, level in batteries
+                {"name": device.name, "charge": percent(level, lang)} for device, level in batteries
             ]
     elif levels:
         found["battery_percent"] = round(sum(levels.values()) / len(levels))
@@ -752,11 +746,6 @@ def period_of(state: Any, text: str) -> tuple[date, date] | None:
         return None
     following = (first + timedelta(days=31)).replace(day=1)
     return first, following - timedelta(days=1)
-
-
-def energy_text(kwh: float, lang: str) -> str:
-    """« 0,89 kWh », au format de la langue."""
-    return f"{number(kwh, lang, 2)}\u00a0kWh"
 
 
 def cost_text(cost: float, subscription: float | None, lang: str) -> str:
@@ -958,9 +947,7 @@ def _energy_texts(values: dict[str, Any], lang: str) -> dict[str, Any]:
     """Énergies au format de la langue, unité comprise (« 0,89 kWh ») : avec les nombres bruts,
     les modèles du banc recopiaient « 0.89 kWh » en français (banc du 06/11)."""
     return {
-        key: _energy_texts(value, lang)
-        if isinstance(value, dict)
-        else f"{number(value, lang, 2)}\u00a0kWh"
+        key: _energy_texts(value, lang) if isinstance(value, dict) else energy_text(value, lang)
         for key, value in values.items()
     }
 
@@ -1174,13 +1161,9 @@ def get_home(state: Any) -> dict[str, Any]:
             groups["batteries"].append(
                 {
                     "name": d.name,
-                    **(
-                        {"capacity": f"{number(d.capacity_kwh, lang, 2)}\u00a0kWh"}
-                        if d.capacity_kwh
-                        else {}
-                    ),
+                    **({"capacity": energy_text(d.capacity_kwh, lang)} if d.capacity_kwh else {}),
                     # Ses propres réglages, sinon ceux de la maison.
-                    "never_below": _percent(
+                    "never_below": percent(
                         ((setting.battery if setting else None) or house_battery).floor_percent,
                         lang,
                     ),

@@ -41,7 +41,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from wattslot import notification_events as events
 from wattslot.home_assistant import HomeAssistantClient
-from wattslot.languages import Language
+from wattslot.languages import Language, clock
 from wattslot.notify_target import notify
 from wattslot.planning import declared, ended
 from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice, FullChargeOption
@@ -556,7 +556,7 @@ def _sample_advice(local: datetime) -> FullChargeAdvice:
 
 def sample(kind: Kind, local: datetime, lang: str) -> str:
     key, params = SAMPLES[kind]
-    moment = events.clock(local.hour * 60 + local.minute, lang)
+    moment = clock(local.hour * 60 + local.minute, lang)
     return events.text(lang, key, **{name: value or moment for name, value in params.items()})
 
 

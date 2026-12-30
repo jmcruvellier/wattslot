@@ -1557,8 +1557,48 @@ class DayFlows:
     limit: datetime  # fin de la partie mesurée
 
 
-def day_flows(state: Any, house: House, day: date, view: DayView | None, now: datetime) -> DayFlows:
-    """Heures de la journée, mesurées puis prévues : la base du Bilan et des indicateurs."""
+def _until_day(
+    state: Any, house: House, before: Sequence[DayView], start: datetime, now: datetime
+) -> list[Flow]:
+    """Ce que la batterie traverse avant un jour à venir : les relevés, puis le plan de chaque
+    jour d'ici là. Sans eux, l'énergie prise au réseau et encore gardée passait pour du soleil."""
+    today = datetime.combine(now.astimezone(house.zone).date(), time(), house.zone)
+    raw = house.metered(house.origin(today), today + timedelta(days=1))
+    attribute(raw, house.capacity_kwh, house.solar, bool(house.batteries))
+    limit = max(today, measured_end(state, raw, now) or today)
+    views = {view.day: view for view in before}
+    flows = [flow for flow in raw if flow.start < limit]
+    for moment in _hours_between(limit, start, house.zone):
+        view = views.get(moment.date())
+        planned = planned_flow(view, moment.hour, moment) if view is not None else None
+        flows.append(planned or Flow(moment, measured=False))
+    return flows
+
+
+async def views_before(state: Any, house: House, day: date, now: datetime) -> list[DayView]:
+    """Plans d'aujourd'hui à la veille de ``day`` : de quoi suivre la batterie jusque-là."""
+    from wattslot.views.routes import day_view_of
+
+    today = now.astimezone(house.zone).date()
+    found = []
+    for offset in range((day - today).days if house.batteries else 0):
+        kind = view_kind(today + timedelta(days=offset), today)
+        view = await day_view_of(state, kind, counted=False) if kind is not None else None
+        if view is not None and view.day == today + timedelta(days=offset):
+            found.append(view)
+    return found
+
+
+def day_flows(
+    state: Any,
+    house: House,
+    day: date,
+    view: DayView | None,
+    now: datetime,
+    before: Sequence[DayView] = (),
+) -> DayFlows:
+    """Heures de la journée, mesurées puis prévues : la base du Bilan et des indicateurs.
+    ``before`` : plans des jours d'ici là, pour l'origine de l'énergie d'un jour à venir."""
     today = now.astimezone(house.zone).date()
     when: Known = "past" if day < today else "today" if day == today else "future"
     start, end = day_bounds(day, day, house.zone)
@@ -1569,6 +1609,8 @@ def day_flows(state: Any, house: House, day: date, view: DayView | None, now: da
     if when == "today":
         limit = max(start, measured_end(state, raw, now) or start)
     flows = [flow for flow in raw if flow.start < limit]
+    if when == "future" and before:
+        flows = _until_day(state, house, before, start, now)
     if view is not None and when != "past":
         for moment in _hours_between(max(start, limit), end, house.zone):
             planned = planned_flow(view, moment.hour, moment)
@@ -1597,7 +1639,20 @@ def counted_indicators(state: Any, house: House, view: DayView, now: datetime) -
         "export_kwh": total.export_kwh or 0.0,
         "self_consumption_percent": total.self_consumption_percent,
     }
-    return view.model_copy(update={"indicators": view.indicators.model_copy(update=values)})
+    # Les énergies du résumé aussi : l'Assistant annonçait 22,51 kWh de soleil et 22,28 kWh
+    # consommés, à côté des 22,98 et 22,50 kWh du Bilan.
+    summary = {
+        "grid_import_kwh": total.import_kwh,
+        "grid_export_kwh": total.export_kwh or 0.0,
+        "consumption_kwh": total.consumption_kwh,
+        **({} if total.production_kwh is None else {"production_kwh": total.production_kwh}),
+    }
+    return view.model_copy(
+        update={
+            "indicators": view.indicators.model_copy(update=values),
+            "summary": view.summary.model_copy(update=summary),
+        }
+    )
 
 
 def day_report(
@@ -1607,12 +1662,13 @@ def day_report(
     view: DayView | None,
     now: datetime,
     initial: Mapping[str, Any] | None = None,
+    before: Sequence[DayView] = (),
     decisions: Decisions | None = None,
 ) -> DayReport:
     """``initial`` : première prévision de ce jour (``prevision_initiale``), si elle est gardée ;
     ``decisions`` : ce qui a été décidé ensuite."""
     start, end = day_bounds(day, day, house.zone)
-    found = day_flows(state, house, day, view, now)
+    found = day_flows(state, house, day, view, now, before)
     when, raw, flows, limit = found.when, found.raw, found.flows, found.limit
     levels = house.levels(start - timedelta(hours=1), end) if when != "future" else {}
     points = {p.hour: p for p in view.hours} if view is not None else {}
@@ -1802,8 +1858,9 @@ async def day_route(request: Request, day: date, lang: str = "fr") -> DayReport:
     plan = _kept_plan(state, kind, day) or {}
     initial = plan.get("prevision_initiale")
     decisions = decisions_of(state.database, house.home, day, plan) if initial else None
+    before = await views_before(state, house, day, now)
     return await anyio.to_thread.run_sync(
-        day_report, state, house, day, view, now, initial, decisions
+        day_report, state, house, day, view, now, initial, before, decisions
     )
 
 
