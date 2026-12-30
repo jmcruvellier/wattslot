@@ -93,6 +93,9 @@ export interface SolarPanels {
   arrays: PanelArray[];
   inverter_kw: number | null; // plafond de l'onduleur ; null : aucun
   efficiency: number; // rendement global hors température (0,9 par défaut)
+  // Pour le toit de « Maintenant » ; la prévision n'en dépend pas.
+  count?: number | null; // panneaux de l'installation
+  location?: string | null; // emplacement : les panneaux d'un même endroit sont dessinés ensemble
 }
 
 export interface DeviceSettings {
@@ -104,8 +107,6 @@ export interface DeviceSettings {
   runtime?: RuntimeSettings | null; // durée de fonctionnement à placer ; null : défaut
   battery?: BatterySettings | null; // batterie : ses propres réglages ; null : ceux de la maison
   panels?: SolarPanels | null; // installation solaire : panneaux pour la prévision Open-Meteo (lot 4.4)
-  panel_count?: number | null; // installation solaire : panneaux dessinés sur le toit de « Maintenant »
-  max_power_w?: number | null; // et sa puissance maximale, pour leurs jauges
   energy?: EnergyNeed | null; // besoin d'énergie ; null : traité comme un cycle à démarrer
   constraints?: TimeConstraint[]; // contraintes horaires (lot 3.5)
   after?: string | null; // cycle : après la fin du cycle de cet équipement (clé), lot 3.5

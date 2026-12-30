@@ -1456,16 +1456,12 @@
     "hint": "De energie wordt vóór het opgegeven uur geleverd, zonder het maximale vermogen (dat van het stopcontact of de lader) te overschrijden."
   },
   "roof": {
-    "unset": "max. vermogen in te vullen",
     "title": "Panelen op het dak",
-    "intro": "Om uw dak in Nu te tekenen en elk paneel te vullen volgens zijn opbrengst. De prognose hangt er niet van af.",
-    "installation": "Installatie",
-    "count": "Panelen",
-    "power": "Totaal max. vermogen",
-    "power_help": "Vermogen van de hele installatie. Verschillen de omvormer en de panelen, vul dan het kleinste van de twee in. Zonder dit worden de panelen zonder meter getekend.",
-    "incomplete": "Vul het aantal panelen van elke installatie in: tot dan houdt het dak zijn gewone tekening.",
-    "limit": "Het dak toont hoogstens {count} panelen, verdeeld over uw installaties.",
-    "open": "Zonnepanelen: details openen"
+    "location": "Locatie",
+    "count": "Aantal panelen",
+    "describe": "Uw panelen op het dak zien: vul in hoeveel u er hebt",
+    "open": "Zonnepanelen: details openen",
+    "limit": "Het dak in Nu heeft geen plaats voor nog {count}: de meters blijven juist."
   },
   "panels": {
     "title": "Panelen van {device}",
@@ -2808,7 +2804,7 @@
         "subscription": "Abonnement en vermogen",
         "resale": "Verkoop van het overschot"
       },
-      "panels_help": "Deze panelen dienen om een voorspelling met Open-Meteo te berekenen, alleen als het Energie-dashboard van Home Assistant er geen geeft. Beschrijf één veld per oriëntatie (een dakvlak, een pergola…): het piekvermogen staat op de factuur of het contract van de installateur.",
+      "panels_help": "Deze panelen dienen om een voorspelling met Open-Meteo te berekenen, alleen als het Energie-dashboard van Home Assistant er geen geeft. Beschrijf één veld per oriëntatie (een dakvlak, een pergola…): het piekvermogen staat op de factuur of het contract van de installateur. Het aantal panelen en hun locatie dienen om uw dak in Nu te tekenen. Geef installaties die bij elkaar horen dezelfde locatie.",
       "graph_help": "De graaf gebruiken"
     },
     "unattributed": {

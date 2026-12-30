@@ -2,11 +2,13 @@
 // calculée par l'application, utilisée seulement sans prévision au tableau Énergie de HA. Un ou
 // plusieurs champs (puissance crête, inclinaison, orientation), l'onduleur et le rendement.
 
+import { useId } from "react";
+
 import Advanced, { Hint } from "../common/Advanced";
 import NumberInput from "../common/NumberInput";
 import { useI18n } from "../i18n/I18nProvider";
 import { useCards } from "../ui/cards";
-import type { PanelArray, SolarPanels } from "./configuration";
+import type { Configuration, PanelArray, SolarPanels } from "./configuration";
 
 // Orientations proposées, en degrés de boussole (180 : plein sud).
 const ORIENTATIONS = [
@@ -41,12 +43,19 @@ function NumberField({ label, unit, value, min, max, step, onChange }: {
   );
 }
 
-export default function PanelsEditor({ panels, name, onChange }: {
+/** Emplacements déjà donnés, sans doublon. */
+export const locationsOf = (configuration: Configuration): string[] => [
+  ...new Set(configuration.devices.map((item) => item.panels?.location?.trim()).filter((item): item is string => !!item)),
+];
+
+export default function PanelsEditor({ panels, name, locations, onChange }: {
   panels: SolarPanels | null;
   name: string; // nom de l'installation, pour les noms accessibles
+  locations: string[];
   onChange: (panels: SolarPanels | null) => void;
 }) {
   const { t } = useI18n();
+  const list = useId();
   const cards = useCards(); // une carte par installation ; l'aide, commune, est au-dessus
   const legend = <legend>{cards ? name : t("panels.title", { device: name })}</legend>;
 
@@ -72,6 +81,31 @@ export default function PanelsEditor({ panels, name, onChange }: {
     <fieldset aria-label={t("panels.title", { device: name })}>
       {legend}
       {!cards && <p>{t("panels.help")}</p>}
+      <ul>
+        <li>
+          <label>
+            {t("roof.location")}{" "}
+            <input
+              type="text"
+              className="panels-location"
+              list={list}
+              maxLength={60}
+              autoComplete="off"
+              value={panels.location ?? ""}
+              onChange={(event) => onChange({ ...panels, location: event.target.value || null })}
+            />
+          </label>
+          <label>
+            {t("roof.count")}{" "}
+            <NumberInput nullable integer min={1} max={1000} value={panels.count ?? null} onChange={(count) => onChange({ ...panels, count })} />
+          </label>
+          <datalist id={list}>
+            {locations.filter((item) => item !== panels.location).map((item) => (
+              <option key={item} value={item} />
+            ))}
+          </datalist>
+        </li>
+      </ul>
       <ul>
         {panels.arrays.map((array, index) => {
           const known = ORIENTATIONS.some(([, degrees]) => degrees === array.azimuth);

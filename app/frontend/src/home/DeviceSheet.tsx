@@ -15,6 +15,7 @@ import Sheet from "../ui/Sheet";
 import Unsaved from "../ui/UnsavedForm";
 import { automationFor, BEHAVIORS, type Configuration, type ConfigurationIssue, type DeviceSettings as Settings } from "./configuration";
 import DeviceSettings from "./DeviceSettings";
+import { locationsOf } from "./PanelsEditor";
 import { kindChoice, toModel, type DraftDevice, type DraftSensor } from "./draft";
 import { ConfigurationIssues } from "./SettingsSheet";
 import { DEVICE_KINDS, PHASES, type DeviceKind, type DeviceType, type EntityChoice, type Issue, type Phase, type Role } from "./types";
@@ -167,6 +168,7 @@ export default function DeviceSheet({
           others={configuration.devices
             .filter((other) => other.key !== device.key && other.behavior === "CycleBehavior")
             .map((other) => ({ key: other.key, name: names.get(other.key) ?? other.key }))}
+          locations={locationsOf(configuration)}
           onChange={(update) => {
             setSave({ status: "idle" });
             setSettings({ ...settings, ...update, default: false });

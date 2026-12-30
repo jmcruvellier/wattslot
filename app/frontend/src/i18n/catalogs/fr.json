@@ -1456,16 +1456,12 @@
     "hint": "L'énergie est fournie avant l'heure indiquée, sans dépasser la puissance maximale (celle de la prise ou de la borne)."
   },
   "roof": {
-    "unset": "puissance max. à renseigner",
     "title": "Panneaux sur le toit",
-    "intro": "Pour dessiner votre toit dans Maintenant et remplir chaque panneau selon sa production. La prévision n'en dépend pas.",
-    "installation": "Installation",
-    "count": "Panneaux",
-    "power": "Puissance max. totale",
-    "power_help": "Puissance de toute l'installation. Si l'onduleur et les panneaux diffèrent, indiquez la plus petite des deux. Sans elle, les panneaux sont dessinés sans jauge.",
-    "incomplete": "Indiquez le nombre de panneaux de chaque installation : le toit garde son dessin habituel d'ici là.",
-    "limit": "Le toit dessine {count} panneaux au plus, répartis entre vos installations.",
-    "open": "Panneaux solaires : ouvrir le détail"
+    "location": "Emplacement",
+    "count": "Nombre de panneaux",
+    "describe": "Voir vos panneaux sur le toit : indiquez leur nombre",
+    "open": "Panneaux solaires : ouvrir le détail",
+    "limit": "Le toit de Maintenant n'a pas la place d'en dessiner {count} de plus : les jauges restent justes."
   },
   "panels": {
     "title": "Panneaux de {device}",
@@ -2808,7 +2804,7 @@
         "subscription": "Abonnement et puissance",
         "resale": "Revente du surplus"
       },
-      "panels_help": "Ces panneaux servent à calculer une prévision avec Open-Meteo, seulement si le tableau Énergie de Home Assistant n’en donne pas. Décrivez un champ par orientation (un pan de toit, une pergola…) : sa puissance crête figure sur la facture ou le contrat de l’installateur.",
+      "panels_help": "Ces panneaux servent à calculer une prévision avec Open-Meteo, seulement si le tableau Énergie de Home Assistant n’en donne pas. Décrivez un champ par orientation (un pan de toit, une pergola…) : sa puissance crête figure sur la facture ou le contrat de l’installateur. Le nombre de panneaux et leur emplacement servent à dessiner votre toit dans Maintenant. Donnez le même emplacement aux installations à regrouper.",
       "graph_help": "Utiliser le graphe"
     },
     "unattributed": {

@@ -1,7 +1,8 @@
 // Le toit de « Maintenant » (note 3) : les panneaux déclarés, à leur place sur l'image de la
-// maison, chacun rempli selon ce que produit son installation. Rien n'est deviné : sans nombre de
-// panneaux, le toit reste celui de l'image ; sans puissance maximale ou sans mesure, pas de jauge.
+// maison, groupés par emplacement, chacun rempli selon ce que produit son installation. Rien n'est
+// deviné : sans nombre de panneaux, le toit reste celui de l'image ; sans mesure, pas de jauge.
 
+import type { Configuration } from "../home/configuration";
 import type { HomeDevice } from "../home/types";
 import { settingsOf, type House } from "./home";
 import { partsOf, sunWatts } from "./installation";
@@ -9,7 +10,6 @@ import type { LiveNow } from "./instant";
 
 export const WIDTH = 1104;
 export const HEIGHT = 736;
-export const PLACES = 10; // panneaux que porte l'image
 
 export type Point = [number, number];
 type Quad = [Point, Point, Point, Point]; // haut gauche, haut droite, bas droite, bas gauche
@@ -30,53 +30,111 @@ const BOTTOM: Quad[] = [
   [[733.3, 209], [857.3, 204.3], [829, 271.7], [701.3, 275]],
 ];
 
+const COLUMNS = TOP.length;
+const GAP = 24; // écart entre deux emplacements, en pixels de l'image
+const SLOPE = -0.047; // les rangées montent vers la droite
+
+interface Counted {
+  key: string;
+  name: string;
+  count: number;
+  location: string;
+}
+
 export interface RoofPanel {
   device: HomeDevice;
   corners: Quad;
 }
 
-/** Places occupées par ``count`` panneaux : jusqu'à trois sur une rangée, puis deux rangées,
- * au milieu du toit. */
-export function places(count: number): { top: Quad[]; bottom: Quad[] } {
-  const wide = count <= 3 ? count : Math.ceil(count / 2);
-  const from = Math.floor((TOP.length - wide) / 2);
-  return { top: TOP.slice(from, from + wide), bottom: BOTTOM.slice(from, from + count - wide) };
+/** Les panneaux d'un même emplacement, et le décalage qui les sépare des autres. */
+export interface RoofGroup {
+  location: string;
+  shift: Point;
+  outlines: Point[][]; // partie de l'image à montrer, décalage compris
+  panels: RoofPanel[];
 }
 
-/** Panneaux dessinés pour chaque installation : leur nombre, ramené aux places de l'image. */
-export function drawn(counts: number[]): number[] {
-  const total = counts.reduce((sum, count) => sum + count, 0);
-  if (total <= PLACES) return counts;
-  // Un panneau au moins pour chacune, tant qu'il y a de la place ; le reste à la plus mal servie.
-  const found = counts.map((_, index) => (index < PLACES ? 1 : 0));
-  for (let left = PLACES - Math.min(PLACES, counts.length); left > 0; left -= 1) {
+/** Partage ``room`` places entre des besoins : une au moins pour chacun tant qu'il y en a, le reste
+ * au plus mal servi. */
+export function shared(needs: number[], room: number): number[] {
+  if (needs.reduce((sum, need) => sum + need, 0) <= room) return needs;
+  const found = needs.map((_, index) => (index < room ? 1 : 0));
+  for (let left = room - Math.min(room, needs.length); left > 0; left -= 1) {
     let next = -1;
-    counts.forEach((count, index) => {
-      if (found[index] === 0 || found[index] >= count) return;
-      if (next < 0 || count / found[index] > counts[next] / found[next]) next = index;
+    needs.forEach((need, index) => {
+      if (found[index] === 0 || found[index] >= need) return;
+      if (next < 0 || need / found[index] > needs[next] / found[next]) next = index;
     });
     found[next] += 1;
   }
   return found;
 }
 
-/** Le toit à dessiner, ou ``null`` : une installation n'a pas dit combien elle a de panneaux. */
-export function roofOf(house: House): RoofPanel[] | null {
-  const suns = partsOf(house, "sun").map((device) => ({ device, count: settingsOf(house, device.key)?.panel_count ?? 0 }));
-  if (suns.length === 0 || suns.some((item) => item.count < 1)) return null;
-  // Les plus petites d'abord : les panneaux d'une même installation restent groupés à la fin.
-  suns.sort((a, b) => a.count - b.count || a.device.name.localeCompare(b.device.name, undefined, { numeric: true }));
-  const counts = drawn(suns.map((item) => item.count));
-  const owners = suns.flatMap((item, index) => Array.from({ length: counts[index] }, () => item.device));
-  const { top, bottom } = places(owners.length);
-  return [...top, ...bottom].map((corners, index) => ({ device: owners[index], corners }));
+const sum = (values: number[]) => values.reduce((all, value) => all + value, 0);
+
+/** Installations rangées par emplacement, le plus grand d'abord, avec les colonnes de chacun et les
+ * panneaux dessinés de chaque installation. */
+export function arrange(suns: Counted[]): { location: string; columns: number; suns: Counted[]; counts: number[] }[] {
+  const byPlace = new Map<string, Counted[]>();
+  for (const sun of suns) {
+    const place = sun.location.trim().toLocaleLowerCase();
+    byPlace.set(place, [...(byPlace.get(place) ?? []), sun]);
+  }
+  const total = (items: Counted[]) => sum(items.map((item) => item.count));
+  const groups = [...byPlace.values()].sort((a, b) => total(b) - total(a) || a[0].location.localeCompare(b[0].location));
+  // Un seul emplacement de trois panneaux au plus tient sur une rangée ; sinon, deux rangées.
+  const needs = groups.map((items) => (groups.length === 1 && total(items) <= 3 ? total(items) : Math.ceil(total(items) / 2)));
+  const columns = shared(needs, COLUMNS);
+  return groups.map((items, index) => {
+    // Les plus petites d'abord : les panneaux d'une même installation restent côte à côte.
+    const sorted = [...items].sort((a, b) => a.count - b.count || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    return { location: items[0].location.trim(), columns: columns[index], suns: sorted, counts: shared(sorted.map((item) => item.count), columns[index] * 2) };
+  });
 }
 
-/** Part de sa puissance maximale que produit une installation, de 0 à 1 ; ``null`` : inconnue. */
+const moved = <T extends Point[]>(points: T, [x, y]: Point): T => points.map(([a, b]) => [a + x, b + y]) as T;
+
+/** Le toit à dessiner, ou ``null`` : une installation n'a pas dit combien elle a de panneaux. */
+export function roofOf(house: House): RoofGroup[] | null {
+  const devices = partsOf(house, "sun");
+  const suns = devices.map(({ key, name }) => {
+    const panels = settingsOf(house, key)?.panels;
+    return { key, name, count: panels?.count ?? 0, location: panels?.location ?? "" };
+  });
+  if (suns.length === 0 || suns.some((sun) => sun.count < 1)) return null;
+  const groups = arrange(suns).filter((group) => group.columns > 0);
+  let column = Math.floor((COLUMNS - sum(groups.map((group) => group.columns))) / 2);
+  return groups.map((group, index) => {
+    const x = (index - (groups.length - 1) / 2) * GAP;
+    const shift: Point = [x, x * SLOPE];
+    const owners = group.suns.flatMap((sun, at) => Array.from({ length: group.counts[at] }, () => devices.find((device) => device.key === sun.key)!));
+    const wide = Math.min(group.columns, owners.length);
+    const top = TOP.slice(column, column + wide);
+    const bottom = BOTTOM.slice(column, column + owners.length - wide);
+    column += group.columns;
+    return {
+      location: group.location,
+      shift,
+      outlines: outlines(top, bottom).map((points) => moved(points, shift)),
+      panels: [...top, ...bottom].map((corners, at) => ({ device: owners[at], corners: moved(corners, shift) })),
+    };
+  });
+}
+
+/** Panneaux déclarés que le toit n'a pas la place de montrer. */
+export function missing(configuration: Configuration): number {
+  const suns = configuration.devices.flatMap(({ key, panels }) => (panels?.count ? [{ key, name: key, count: panels.count, location: panels.location ?? "" }] : []));
+  return sum(suns.map((sun) => sun.count)) - sum(arrange(suns).flatMap((group) => (group.columns > 0 ? group.counts : [])));
+}
+
+/** Part de sa puissance maximale que produit une installation, de 0 à 1 ; ``null`` : inconnue.
+ * Cette puissance est celle de ses panneaux, ou de leur onduleur s'il est plus petit. */
 export function shareOf(device: HomeDevice, house: House, now: LiveNow | null, summaries: { data?: { key: string; power_w?: number | null }[] | null }): number | null {
-  const most = settingsOf(house, device.key)?.max_power_w;
+  const panels = settingsOf(house, device.key)?.panels;
   const watts = sunWatts(device, house, now, summaries);
-  return most && watts !== null ? Math.min(1, Math.max(0, watts / most)) : null;
+  if (!panels || watts === null) return null;
+  const most = 1000 * Math.min(sum(panels.arrays.map((array) => array.kwp)), panels.inverter_kw ?? Infinity);
+  return most > 0 ? Math.min(1, Math.max(0, watts / most)) : null;
 }
 
 const between = (a: Point, b: Point, share: number): Point => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
@@ -95,8 +153,7 @@ export function gauge(corners: Quad, share: number): { empty: Quad | null; line:
 }
 
 /** Partie de l'image à montrer : chaque rangée d'un tenant, et la fente entre les deux. */
-export function outlines(count: number): Point[][] {
-  const { top, bottom } = places(count);
+function outlines(top: Quad[], bottom: Quad[]): Point[][] {
   const row = (quads: Quad[], below: number): Point[] => {
     const [first, last] = [quads[0], quads[quads.length - 1]];
     return [

@@ -239,11 +239,10 @@
     rdfs:label "rendement global (hors température)"@fr, "overall efficiency (excluding temperature)"@en .
 <#inverterKw> a owl:DatatypeProperty ; rdfs:domain <#SolarPanels> ; rdfs:range xsd:double ;
     rdfs:label "puissance de l'onduleur (kW)"@fr, "inverter power (kW)"@en .
-<#panelCount> a owl:DatatypeProperty ; rdfs:domain <#DeviceSettings> ; rdfs:range xsd:integer ;
+<#panelCount> a owl:DatatypeProperty ; rdfs:domain <#SolarPanels> ; rdfs:range xsd:integer ;
     rdfs:label "nombre de panneaux"@fr, "number of panels"@en .
-<#maxPowerW> a owl:DatatypeProperty ; rdfs:domain <#DeviceSettings> ; rdfs:range xsd:double ;
-    rdfs:label "puissance maximale de l'installation (W)"@fr,
-        "maximum power of the installation (W)"@en .
+<#panelsLocation> a owl:DatatypeProperty ; rdfs:domain <#SolarPanels> ; rdfs:range xsd:string ;
+    rdfs:label "emplacement des panneaux"@fr, "location of the panels"@en .
 <#PanelArray> a owl:Class ;
     rdfs:label "Champ de panneaux"@fr, "Panel array"@en .
 <#hasPanelArray> a owl:ObjectProperty ; rdfs:domain <#SolarPanels> ; rdfs:range <#PanelArray> ;

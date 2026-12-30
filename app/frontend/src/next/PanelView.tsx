@@ -16,12 +16,12 @@ import CyclePanel from "./CyclePanel";
 import { RequestsPanel } from "./DayRequests";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
 import HistoryWait from "./HistoryWait";
-import { settingsOf, useHouse } from "./home";
+import { useHouse } from "./home";
 import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
 import { readingNote, useNow, watts as wattsOf, type LiveNow } from "./instant";
 import { WithNow } from "./WithNow";
 import { ownNow, partsOf, wholeNow } from "./installation";
-import { shareOf } from "./roof";
+import { roofOf, shareOf } from "./roof";
 import { BatteryPhases } from "./Compare";
 import { COLORS, dayLines, dayRows, dayTotals, hourReading, houseSoc, offPeak, STACK } from "./model";
 import { usePanel, type Panel, type Which } from "./panel";
@@ -38,7 +38,6 @@ import { Facts, FileFrame, Message, Plain } from "./ui";
 import { energyText } from "./units";
 
 const HourPanel = lazy(() => import("./HourPanel"));
-const RoofPage = lazy(() => import("./editors").then((module) => ({ default: module.RoofPage })));
 const UnmeteredPanel = lazy(() => import("./UnmeteredForms"));
 const WhyPanel = lazy(() => import("./WhyPanel"));
 
@@ -138,8 +137,6 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
     { key: "today", label: t("plan.tabs.today") },
     ...(many ? [{ key: "parts" as const, label: t(which === "battery" ? "next.each_battery" : "next.each_part", { count: parts.length }) }] : []),
     { key: "months", label: t("next.period.month") },
-    // Une seule installation : ces réglages sont dans sa fiche.
-    ...(many && which === "sun" ? [{ key: "settings" as const, label: t("next.nav.settings") }] : []),
   ];
   const tab = tabs.find((item) => item.key === (given === undefined ? own : given))?.key ?? "today";
   const state = (live: LiveNow | null) => {
@@ -157,15 +154,20 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
       onChange={onTab ?? setOwn}
     >
       {tab === "parts" && which !== "home" ? (
-        <ul className="nx-list nx-parts">
-          {parts.map((device) => (
-            <Part key={device.key} device={device} />
-          ))}
-        </ul>
-      ) : tab === "settings" ? (
-        <Suspense fallback={<Message title={t("next.loading")} />}>
-          <RoofPage />
-        </Suspense>
+        <>
+          <ul className="nx-list nx-parts">
+            {parts.map((device) => (
+              <Part key={device.key} device={device} />
+            ))}
+          </ul>
+          {which === "sun" && !roofOf(house) && (
+            <p className="nx-part-link">
+              <Plain className="nx-link" onClick={() => go({ view: "settings", page: "solar" })}>
+                {t("roof.describe")} <Glyph name="chevron-right" size={16} />
+              </Plain>
+            </p>
+          )}
+        </>
       ) : tab === "months" ? (
         <EnergyMonth which={which} />
       ) : (
@@ -192,7 +194,6 @@ function Part({ device }: { device: HomeDevice }) {
   const { data } = useApi<DeviceHistory>(`api/history/devices/${encodeURIComponent(device.key)}`, 5 * 60_000);
   const { value, state } = ownNow(device, house, now, devices, language, t);
   const share = device.kind === "SolarInstallation" ? shareOf(device, house, now, devices) : null;
-  const unset = device.kind === "SolarInstallation" && !settingsOf(house, device.key)?.max_power_w;
   const known = (data?.today ?? []).map((item) => item.energy_kwh).filter((item): item is number => item !== null);
   const today = known.length > 0 ? t("next.measured_today", { kwh: kwh(known.reduce((sum, item) => sum + item, 0)) }) : null;
   return (
@@ -206,7 +207,7 @@ function Part({ device }: { device: HomeDevice }) {
         {value !== null && (
           <strong className="nx-part-now">
             {value}
-            {share !== null ? <small>{shareText(share * 100)}</small> : unset && <small>{t("roof.unset")}</small>}
+            {share !== null && <small>{shareText(share * 100)}</small>}
           </strong>
         )}
         <Glyph name="chevron-right" size={18} />

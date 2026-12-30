@@ -234,25 +234,24 @@ def test_configuration_api(tmp_path: Path) -> None:
             "recurrence": None,
             "battery": None,
             "water_heater": None,
-            "panel_count": None,
-            "max_power_w": None,
         }
         assert api.get("/api/configuration").json() == saved
 
 
-def test_the_roof_of_a_solar_installation_is_kept_apart_from_its_forecast(tmp_path: Path) -> None:
-    """Nombre de panneaux et puissance maximale : pour dessiner le toit, pas pour prévoir."""
+def test_the_number_and_location_of_the_panels_are_kept_with_them(tmp_path: Path) -> None:
+    """Nombre et emplacement des panneaux : gardés avec leur description, pour le dessin du toit."""
     with TestClient(create_app(_settings(tmp_path))) as api:
         api.put("/api/home", json=HOME.model_dump(mode="json"))
         solar = {"key": "solar", "behavior": "ProductionBehavior", "automation": "InformAutomation"}
-        roof = {**solar, "panel_count": 2, "max_power_w": 1000}
-        assert api.put("/api/configuration", json={"devices": [roof]}).status_code == 200
+        panels = {"arrays": [{"kwp": 1}], "inverter_kw": 1, "count": 2, "location": " Garage "}
+        body = {"devices": [{**solar, "panels": panels}]}
+        assert api.put("/api/configuration", json=body).status_code == 200
         read = api.get("/api/configuration").json()["devices"]
-        kept = next(d for d in read if d["key"] == "solar")
-        assert (kept["panel_count"], kept["max_power_w"], kept["panels"]) == (2, 1000, None)
-        for wrong in ({"panel_count": 0}, {"panel_count": 1.5}, {"max_power_w": 0}):
-            refused = api.put("/api/configuration", json={"devices": [{**solar, **wrong}]})
-            assert refused.status_code == 422
+        kept = next(d for d in read if d["key"] == "solar")["panels"]
+        assert (kept["count"], kept["location"]) == (2, "Garage")
+        for wrong in ({"count": 0}, {"count": 1.5}, {"location": "x" * 61}):
+            refused = {"devices": [{**solar, "panels": {**panels, **wrong}}]}
+            assert api.put("/api/configuration", json=refused).status_code == 422
 
 
 @pytest.mark.parametrize("name", profiles.names())

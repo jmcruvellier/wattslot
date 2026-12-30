@@ -10,11 +10,11 @@ import { useI18n } from "../i18n/I18nProvider";
 import { shareText } from "../plan/format";
 import plain from "./assets/house-plain.webp";
 import solar from "./assets/house-solar.webp";
-import { settingsOf, useHouse } from "./home";
+import { useHouse } from "./home";
 import { groupKey, ownNow } from "./installation";
 import { useNow } from "./instant";
 import { usePanel } from "./panel";
-import { gauge, HEIGHT, outlines, path, shareOf, WIDTH, type RoofPanel } from "./roof";
+import { gauge, HEIGHT, path, shareOf, WIDTH, type RoofGroup } from "./roof";
 import { useShell } from "./shell";
 
 const press = (run: () => void) => ({
@@ -28,28 +28,33 @@ const press = (run: () => void) => ({
   },
 });
 
-export function RoofedHouse({ panels }: { panels: RoofPanel[] }) {
+export function RoofedHouse({ groups }: { groups: RoofGroup[] }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { devices } = useShell();
   const { now } = useNow();
   const { go } = usePanel();
   const clip = useId();
+  const panels = groups.flatMap((group) => group.panels);
   const owners = [...new Set(panels.map((panel) => panel.device))];
   const open = (device: HomeDevice) => go({ view: "devices", device: device.key, tab: null });
   const said = (device: HomeDevice, share: number | null) => {
     const { value, state } = ownNow(device, house, now, devices, language, t);
-    return `${device.name} : ${[value ?? state, share !== null ? shareText(share * 100) : !settingsOf(house, device.key)?.max_power_w && t("roof.unset")].filter(Boolean).join(", ")}`;
+    return `${device.name} : ${[value ?? state, share !== null && shareText(share * 100)].filter(Boolean).join(", ")}`;
   };
   return (
     <svg className="nx-roofed" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width={WIDTH} height={HEIGHT} role="group" aria-label={t("roof.title")}>
-      <clipPath id={clip}>
-        {outlines(panels.length).map((points) => (
-          <polygon key={path(points)} points={path(points)} />
-        ))}
-      </clipPath>
       <image href={plain} width={WIDTH} height={HEIGHT} />
-      <image href={solar} width={WIDTH} height={HEIGHT} clipPath={`url(#${clip})`} />
+      {groups.map(({ location, shift: [x, y], outlines }, index) => (
+        <g key={location}>
+          <clipPath id={`${clip}${index}`}>
+            {outlines.map((points) => (
+              <polygon key={path(points)} points={path(points)} />
+            ))}
+          </clipPath>
+          <image href={solar} x={x} y={y} width={WIDTH} height={HEIGHT} clipPath={`url("#${clip}${index}")`} />
+        </g>
+      ))}
       {owners.map((device) => {
         const share = shareOf(device, house, now, devices);
         const name = said(device, share);
@@ -76,7 +81,7 @@ export function RoofedHouse({ panels }: { panels: RoofPanel[] }) {
         aria-label={t("roof.open")}
         {...press(() => (owners.length > 1 ? go({ view: "devices", device: groupKey("sun"), tab: "parts" }) : open(owners[0])))}
       >
-        {outlines(panels.length).map((points) => (
+        {groups.flatMap((group) => group.outlines).map((points) => (
           <polygon key={path(points)} className="nx-roof-hit" points={path(points)} />
         ))}
       </g>

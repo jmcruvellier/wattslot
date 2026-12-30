@@ -63,12 +63,12 @@ Needed only if Home Assistant's Energy dashboard has no solar forecast: describe
 
 ### Panels on the roof
 
-To see your own panels on the house of **Now**, open **Devices › Sun › Settings** and give, for each installation, its **number of panels** and its **maximum power** (with a single installation, these fields are in the settings of its page).
+To see your own panels on the house of **Now**, open **Settings › Your home › Solar panels** and give two more things for each installation:
 
-- The maximum power is that of the whole installation, in watts. If the inverter and the panels differ, enter the smaller of the two: two 500 W panels on a 1000 W inverter make 1000 W.
-- Without it, the panels are drawn without a gauge. While an installation has no number of panels, the roof keeps its usual drawing.
-- The roof shows ten panels at most, shared between your installations.
-- These two values are only used to draw the roof and to show a percentage: the forecast does not depend on them.
+- its **location**: terrace, garage, garden… The panels of one location are drawn together, slightly apart from the others. Leave it empty if all your panels are in the same place.
+- its **number of panels**, all arrays together.
+
+Each panel fills with what its installation produces, out of its peak power, or of the inverter's maximum power if that is smaller. While an installation has no number of panels, the roof keeps its usual drawing. The roof has room for ten panels, fewer with several locations: beyond that, each location keeps its share. The forecast does not depend on these two fields.
 
 ## Three-phase homes
 

@@ -26,6 +26,9 @@ class SolarPanels(BaseModel):
     arrays: list[PanelArray] = Field(min_length=1)
     inverter_kw: float | None = Field(default=None, gt=0)  # plafond de l'onduleur (kW AC)
     efficiency: float = Field(default=0.9, gt=0, le=1)
+    # Pour le toit de l'écran « Maintenant » (note 3) ; la prévision n'en dépend pas.
+    count: int | None = Field(default=None, ge=1, le=1000)  # panneaux de l'installation
+    location: str | None = Field(default=None, max_length=60)  # emplacement : terrasse, garage…
 
 
 def _number(value: float) -> Literal:
@@ -41,6 +44,11 @@ def to_triples(owner: NamedNode, panels: SolarPanels) -> list[Triple]:
     ]
     if panels.inverter_kw is not None:
         triples.append(Triple(node, vocab("inverterKw"), _number(panels.inverter_kw)))
+    if panels.count is not None:
+        count = Literal(str(panels.count), datatype=XSD_INTEGER)
+        triples.append(Triple(node, vocab("panelCount"), count))
+    if panels.location and panels.location.strip():
+        triples.append(Triple(node, vocab("panelsLocation"), Literal(panels.location.strip())))
     for index, array in enumerate(panels.arrays):
         item = NamedNode(f"{node.value}/{index}")
         triples += [
@@ -59,11 +67,13 @@ def load(graph: GraphStore, graph_iri: str, owner: str, vocab_ns: str) -> SolarP
     for row in graph.select(
         f"""
         PREFIX wattslot: <{vocab_ns}>
-        SELECT ?panels ?efficiency ?inverter WHERE {{
+        SELECT ?panels ?efficiency ?inverter ?count ?location WHERE {{
           GRAPH <{graph_iri}> {{
             <{owner}> wattslot:hasSolarPanels ?panels .
             ?panels wattslot:panelsEfficiency ?efficiency .
             OPTIONAL {{ ?panels wattslot:inverterKw ?inverter }}
+            OPTIONAL {{ ?panels wattslot:panelCount ?count }}
+            OPTIONAL {{ ?panels wattslot:panelsLocation ?location }}
           }}
         }}
         """
@@ -94,4 +104,6 @@ def load(graph: GraphStore, graph_iri: str, owner: str, vocab_ns: str) -> SolarP
         arrays=arrays,
         inverter_kw=float(found["inverter"]) if "inverter" in found else None,
         efficiency=float(found["efficiency"]),
+        count=int(found["count"]) if "count" in found else None,
+        location=found.get("location"),
     )

@@ -13,6 +13,7 @@ function Harness({ onChange }: { onChange: (panels: SolarPanels | null) => void 
     <PanelsEditor
       panels={panels}
       name="Toiture"
+      locations={["Jardin"]}
       onChange={(next) => {
         setPanels(next);
         onChange(next);
@@ -55,6 +56,13 @@ describe("PanelsEditor", () => {
       inverter_kw: 4,
       efficiency: 0.85,
     });
+
+    // Pour le toit de « Maintenant » : l'emplacement, ceux déjà donnés étant proposés, et le nombre.
+    const place = screen.getByLabelText("Emplacement");
+    expect([...document.querySelectorAll("datalist option")].map((item) => item.getAttribute("value"))).toEqual(["Jardin"]);
+    fireEvent.change(place, { target: { value: "Garage" } });
+    fireEvent.change(screen.getByLabelText("Nombre de panneaux"), { target: { value: "2" } });
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ location: "Garage", count: 2 }));
 
     await user.click(screen.getByRole("button", { name: "Ne plus décrire les panneaux" }));
     expect(onChange).toHaveBeenLastCalledWith(null);

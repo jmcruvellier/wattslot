@@ -1456,16 +1456,12 @@
     "hint": "Die Energie wird vor der angegebenen Uhrzeit geliefert, ohne die maximale Leistung (die der Steckdose oder des Ladegeräts) zu überschreiten."
   },
   "roof": {
-    "unset": "max. Leistung anzugeben",
     "title": "Module auf dem Dach",
-    "intro": "Um Ihr Dach unter Jetzt zu zeichnen und jedes Modul nach seiner Erzeugung zu füllen. Die Prognose hängt nicht davon ab.",
-    "installation": "Anlage",
-    "count": "Module",
-    "power": "Max. Gesamtleistung",
-    "power_help": "Leistung der ganzen Anlage. Wenn sich Wechselrichter und Module unterscheiden, geben Sie den kleineren Wert an. Ohne sie werden die Module ohne Füllstand gezeichnet.",
-    "incomplete": "Geben Sie die Anzahl der Module jeder Anlage an: Bis dahin behält das Dach sein gewohntes Bild.",
-    "limit": "Das Dach zeigt höchstens {count} Module, auf Ihre Anlagen verteilt.",
-    "open": "Solarmodule: Details öffnen"
+    "location": "Standort",
+    "count": "Anzahl der Module",
+    "describe": "Ihre Module auf dem Dach sehen: Anzahl angeben",
+    "open": "Solarmodule: Details öffnen",
+    "limit": "Das Dach unter Jetzt hat keinen Platz für {count} weitere: Die Füllstände bleiben richtig."
   },
   "panels": {
     "title": "Module von {device}",
@@ -2808,7 +2804,7 @@
         "subscription": "Grundpreis und Leistung",
         "resale": "Verkauf des Überschusses"
       },
-      "panels_help": "Mit diesen Modulen wird eine Prognose mit Open-Meteo berechnet, nur wenn das Energie-Dashboard von Home Assistant keine liefert. Beschreiben Sie ein Feld je Ausrichtung (Dachseite, Pergola…): Die Spitzenleistung steht auf der Rechnung oder im Vertrag des Installateurs.",
+      "panels_help": "Mit diesen Modulen wird eine Prognose mit Open-Meteo berechnet, nur wenn das Energie-Dashboard von Home Assistant keine liefert. Beschreiben Sie ein Feld je Ausrichtung (Dachseite, Pergola…): Die Spitzenleistung steht auf der Rechnung oder im Vertrag des Installateurs. Die Anzahl der Module und ihr Standort dienen dazu, Ihr Dach unter Jetzt zu zeichnen. Geben Sie den Anlagen, die zusammengehören, denselben Standort.",
       "graph_help": "Den Graphen bedienen"
     },
     "unattributed": {

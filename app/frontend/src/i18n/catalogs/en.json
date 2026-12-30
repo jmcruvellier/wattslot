@@ -1456,16 +1456,12 @@
     "hint": "The energy is delivered before the given hour, without exceeding the maximum power (that of the socket or charger)."
   },
   "roof": {
-    "unset": "max. power to fill in",
     "title": "Panels on the roof",
-    "intro": "To draw your roof in Now and fill each panel with what it produces. The forecast does not depend on it.",
-    "installation": "Installation",
-    "count": "Panels",
-    "power": "Total max. power",
-    "power_help": "Power of the whole installation. If the inverter and the panels differ, enter the smaller of the two. Without it, the panels are drawn without a gauge.",
-    "incomplete": "Enter the number of panels of each installation: the roof keeps its usual drawing until then.",
-    "limit": "The roof shows {count} panels at most, shared between your installations.",
-    "open": "Solar panels: open the details"
+    "location": "Location",
+    "count": "Number of panels",
+    "describe": "See your panels on the roof: enter how many you have",
+    "open": "Solar panels: open the details",
+    "limit": "The roof in Now has no room to draw {count} more: the gauges stay correct."
   },
   "panels": {
     "title": "Panels of {device}",
@@ -2808,7 +2804,7 @@
         "subscription": "Subscription and power",
         "resale": "Selling the surplus"
       },
-      "panels_help": "These panels are used to calculate a forecast with Open-Meteo, only if the Home Assistant Energy dashboard gives none. Describe one array per orientation (a roof slope, a pergola…): its peak power is on the installer’s invoice or contract.",
+      "panels_help": "These panels are used to calculate a forecast with Open-Meteo, only if the Home Assistant Energy dashboard gives none. Describe one array per orientation (a roof slope, a pergola…): its peak power is on the installer’s invoice or contract. The number of panels and their location are used to draw your roof in Now. Give the same location to the installations to group together.",
       "graph_help": "Using the graph"
     },
     "unattributed": {

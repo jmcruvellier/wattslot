@@ -35,7 +35,6 @@ from wattslot.home_model import (
     LINES,
     RDF_TYPE,
     XSD_BOOLEAN,
-    XSD_DOUBLE,
     HomeDevice,
     HomeModel,
     Phase,
@@ -128,11 +127,6 @@ class DeviceSettings(BaseModel):
     runtime: RuntimeSettings | None = None
     # Panneaux d'une installation solaire (lot 4.4) : prévision Open-Meteo de repli.
     panels: SolarPanels | None = None
-    # Installation solaire, pour le toit de l'écran « Maintenant » (note 3) : nombre de panneaux et
-    # puissance maximale de l'installation (W). Seul l'affichage s'en sert : la prévision garde la
-    # description de ``panels``.
-    panel_count: int | None = Field(default=None, ge=1, le=1000)
-    max_power_w: float | None = Field(default=None, gt=0, le=1_000_000)
     # Besoin d'énergie avant une échéance (lot 3.4) ; aucun : traité comme un cycle à démarrer.
     energy: EnergyNeed | None = None
     # Contraintes horaires (lot 3.5) : cycles, besoins d'énergie et durées à placer.
@@ -441,22 +435,6 @@ def to_triples(configuration: Configuration) -> list[Triple]:
                     Literal(str(settings.max_delay_days), datatype=XSD_INTEGER),
                 )
             )
-        if settings.panel_count is not None:
-            triples.append(
-                Triple(
-                    node,
-                    vocab("panelCount"),
-                    Literal(str(settings.panel_count), datatype=XSD_INTEGER),
-                )
-            )
-        if settings.max_power_w is not None:
-            triples.append(
-                Triple(
-                    node,
-                    vocab("maxPowerW"),
-                    Literal(repr(float(settings.max_power_w)), datatype=XSD_DOUBLE),
-                )
-            )
         if settings.after_max_hours is not None:
             triples.append(
                 Triple(
@@ -559,8 +537,6 @@ def _load(graph: GraphStore) -> Configuration:
             recurrence=load_recurrence(graph, GRAPH_CONFIGURATION, row["settings"], VOCAB),
             max_delay_days=int(row["delay"]) if "delay" in row else None,
             after_max_hours=int(row["within"]) if "within" in row else None,
-            panel_count=int(row["count"]) if "count" in row else None,
-            max_power_w=float(row["power"]) if "power" in row else None,
             battery=load_battery(
                 graph, GRAPH_CONFIGURATION, NamedNode(row["settings"]), VOCAB, own=True
             ),
@@ -569,7 +545,6 @@ def _load(graph: GraphStore) -> Configuration:
             f"""
             PREFIX wattslot: <{VOCAB}>
             SELECT ?settings ?key ?behavior ?automation ?planned ?after ?delay ?within
-              ?count ?power
             WHERE {{
               GRAPH <{GRAPH_CONFIGURATION}> {{
                 <{CONFIGURATION_IRI.value}> wattslot:hasDeviceSettings ?settings .
@@ -579,8 +554,6 @@ def _load(graph: GraphStore) -> Configuration:
                 OPTIONAL {{ ?settings wattslot:startsAfterKey ?after }}
                 OPTIONAL {{ ?settings wattslot:maxDelayDays ?delay }}
                 OPTIONAL {{ ?settings wattslot:startsWithinHours ?within }}
-                OPTIONAL {{ ?settings wattslot:panelCount ?count }}
-                OPTIONAL {{ ?settings wattslot:maxPowerW ?power }}
               }}
             }}
             """

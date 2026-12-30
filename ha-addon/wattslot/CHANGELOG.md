@@ -51,7 +51,7 @@
   - The Assistant gives these estimates too, and says that they are not measured.
 
 - **New: your panels on the roof**
-  - Give the number of panels and the maximum power of each solar installation (**Devices**, **Sun**, **Settings**): the house of **Now** shows your panels, each filled with what it produces. The forecast does not change.
+  - Give the location and the number of panels of each solar installation (**Settings**, **Your home**, **Solar panels**): the house of **Now** shows your panels, grouped by location, each filled with what it produces. The forecast does not change.
 
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
@@ -151,7 +151,7 @@
   - L'Assistant donne aussi ces estimations, et dit qu'elles ne sont pas mesurées.
 
 - **Nouveau : vos panneaux sur le toit**
-  - Indiquez le nombre de panneaux et la puissance maximale de chaque installation solaire (**Appareils**, **Soleil**, **Réglages**) : la maison de **Maintenant** montre vos panneaux, chacun rempli selon sa production. La prévision ne change pas.
+  - Indiquez l'emplacement et le nombre de panneaux de chaque installation solaire (**Réglages**, **Votre maison**, **Panneaux solaires**) : la maison de **Maintenant** montre vos panneaux, groupés par emplacement, chacun rempli selon sa production. La prévision ne change pas.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.

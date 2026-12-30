@@ -18,7 +18,6 @@ import ConstraintEditor from "./ConstraintEditor";
 import CycleEditor from "./CycleEditor";
 import EnergyNeedEditor from "./EnergyNeedEditor";
 import PanelsEditor from "./PanelsEditor";
-import RoofFields from "./RoofFields";
 import RuntimeEditor from "./RuntimeEditor";
 import type { DeviceKind } from "./types";
 
@@ -32,6 +31,7 @@ export default function DeviceSettings({
   kind,
   name,
   others,
+  locations,
   onChange,
 }: {
   settings: Settings;
@@ -39,6 +39,7 @@ export default function DeviceSettings({
   kind: DeviceKind | null; // null : équipement absent de la maison enregistrée
   name: string;
   others: { key: string; name: string }[]; // autres cycles, pour « démarre après »
+  locations: string[]; // emplacements de panneaux déjà donnés, proposés à la saisie
   onChange: (update: Partial<Settings>) => void;
 }) {
   const { t } = useI18n();
@@ -97,10 +98,7 @@ export default function DeviceSettings({
         </label>
       )}
       {settings.behavior === "ProductionBehavior" && (
-        <>
-          <RoofFields settings={settings} name={name} onChange={onChange} />
-          <PanelsEditor panels={settings.panels ?? null} name={name} onChange={(panels) => onChange({ panels })} />
-        </>
+        <PanelsEditor panels={settings.panels ?? null} name={name} locations={locations} onChange={(panels) => onChange({ panels })} />
       )}
       {settings.behavior === "RuntimeBehavior" && settings.planned && (
         <RuntimeEditor runtime={settings.runtime ?? null} name={name} onChange={(runtime) => onChange({ runtime })} />

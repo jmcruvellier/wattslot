@@ -1456,16 +1456,12 @@
     "hint": "L'energia è fornita entro l'ora indicata, senza superare la potenza massima (quella della presa o del caricatore)."
   },
   "roof": {
-    "unset": "potenza max. da indicare",
     "title": "Pannelli sul tetto",
-    "intro": "Per disegnare il tetto in Adesso e riempire ogni pannello secondo la sua produzione. La previsione non ne dipende.",
-    "installation": "Impianto",
-    "count": "Pannelli",
-    "power": "Potenza max. totale",
-    "power_help": "Potenza dell'intero impianto. Se l'inverter e i pannelli sono diversi, indicate la minore delle due. Senza, i pannelli sono disegnati senza indicatore.",
-    "incomplete": "Indicate il numero di pannelli di ogni impianto: fino ad allora il tetto mantiene il disegno abituale.",
-    "limit": "Il tetto mostra al massimo {count} pannelli, distribuiti tra i vostri impianti.",
-    "open": "Pannelli solari: aprire il dettaglio"
+    "location": "Posizione",
+    "count": "Numero di pannelli",
+    "describe": "Vedere i vostri pannelli sul tetto: indicate quanti sono",
+    "open": "Pannelli solari: aprire il dettaglio",
+    "limit": "Il tetto di Adesso non ha posto per disegnarne altri {count}: gli indicatori restano corretti."
   },
   "panels": {
     "title": "Pannelli di {device}",
@@ -2808,7 +2804,7 @@
         "subscription": "Abbonamento e potenza",
         "resale": "Vendita dell'eccedenza"
       },
-      "panels_help": "Questi pannelli servono a calcolare una previsione con Open-Meteo, solo se la dashboard Energia di Home Assistant non ne fornisce una. Descriva un campo per orientamento (una falda del tetto, una pergola…): la potenza di picco è sulla fattura o sul contratto dell’installatore.",
+      "panels_help": "Questi pannelli servono a calcolare una previsione con Open-Meteo, solo se la dashboard Energia di Home Assistant non ne fornisce una. Descriva un campo per orientamento (una falda del tetto, una pergola…): la potenza di picco è sulla fattura o sul contratto dell’installatore. Il numero di pannelli e la loro posizione servono a disegnare il tetto in Adesso. Date la stessa posizione agli impianti da raggruppare.",
       "graph_help": "Usare il grafo"
     },
     "unattributed": {

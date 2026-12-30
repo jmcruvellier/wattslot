@@ -211,7 +211,7 @@ function Moment({ view, loading: reading }: { view: DayView | undefined; loading
   return (
     <>
     <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={longText(now)}>
-      {roof ? <RoofedHouse panels={roof} /> : <img src={hasSun ? solar : plain} width={1104} height={736} alt="" />}
+      {roof ? <RoofedHouse groups={roof} /> : <img src={hasSun ? solar : plain} width={1104} height={736} alt="" />}
       {items.map((item) => (
         <Plain
           key={item.which}

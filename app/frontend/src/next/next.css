@@ -2058,6 +2058,10 @@ html[data-design="next"] .nx select.nx-period-select {
   }
 }
 
+.nx .nx-part-link {
+  margin: var(--s3) 0 0;
+}
+
 .nx-list .nx-part-now {
   display: grid;
   justify-items: end;
@@ -2065,52 +2069,6 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-list .nx-part-now > small {
   margin: 0;
-}
-
-.nx .nx-roof-form {
-  display: grid;
-  gap: var(--s2);
-}
-
-.nx .nx-roof-form h3 {
-  margin: 0;
-  font-size: calc(var(--sz) * 1.1);
-  font-weight: 600;
-}
-
-.nx .nx-roof-form p {
-  margin: 0;
-  color: var(--text-dim);
-}
-
-.nx .nx-roof-form table {
-  display: table;
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.nx .nx-roof-form :is(th, td) {
-  padding: var(--s1) var(--s2) var(--s1) 0;
-  border-bottom: 1px solid var(--border);
-  text-align: start;
-}
-
-.nx .nx-roof-form thead th {
-  color: var(--text-dim);
-  font-size: var(--sm);
-  font-weight: 450;
-}
-
-.nx .nx-roof-form tbody th {
-  font-weight: 600;
-}
-
-.nx .nx-roof-form td > span {
-  white-space: nowrap;
-}
-
-.nx .nx-roof-form td input {
-  width: 5.5em;
 }
 
 /* Cadre haut : la maison prend la largeur, les mesures passent au-dessus et au-dessous d'elle. */

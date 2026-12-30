@@ -4,17 +4,14 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 
 import { ApiError, getJson, putJson } from "../api";
-import type { Configuration, DeviceSettings, TaskRules } from "../home/configuration";
-import NumberInput from "../common/NumberInput";
+import type { Configuration, TaskRules } from "../home/configuration";
 import DeviceSheet from "../home/DeviceSheet";
 import { buildDraft, loadHome, type DraftDevice, type LoadResult } from "../home/draft";
 import HomeEditor from "../home/HomeEditor";
 import { AddSheet, HomeSheet } from "../home/HomeScreen";
 import SettingsSheet from "../home/SettingsSheet";
 import { useI18n } from "../i18n/I18nProvider";
-import { homeData, settingsOf, useHouse, type House } from "./home";
-import { partsOf } from "./installation";
-import { PLACES } from "./roof";
+import { homeData, useHouse, type House } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel } from "./panel";
 import TariffForm, { type TariffTab } from "./TariffForm";
@@ -84,75 +81,6 @@ export function DeviceEditor({ device: key }: { device: string }) {
             house.reload();
           }}
         />
-      </Inline>
-    </>
-  );
-}
-
-/** Panneaux de toutes les installations solaires, d'un seul tenant : combien, et leur puissance. */
-export function RoofPage() {
-  const { t } = useI18n();
-  const house = useHouse();
-  const [version, setVersion] = useState(0);
-  const data = homeData(house);
-  if (!data) return <Message title={t("next.loading")} />;
-  const suns = [...partsOf(house, "sun")].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  return (
-    <>
-      <Saved shown={version > 0} />
-      <Inline key={version}>
-        <SettingsSheet
-          key={JSON.stringify(data.configuration)}
-          title={t("roof.title")}
-          configuration={data.configuration}
-          names={namesOf(house)}
-          onClose={() => undefined}
-          onSaved={() => {
-            setVersion((count) => count + 1);
-            house.reload();
-          }}
-        >
-          {(draft, change) => {
-            const of = (key: string) => draft.devices.find((item) => item.key === key) ?? settingsOf(house, key);
-            const set = (key: string, update: Partial<DeviceSettings>) =>
-              change({ ...draft, devices: draft.devices.map((item) => (item.key === key ? { ...item, ...update, default: false } : item)) });
-            const counts = suns.map((device) => of(device.key)?.panel_count ?? 0);
-            const total = counts.reduce((sum, count) => sum + count, 0);
-            return (
-              <div className="nx-roof-form">
-                <h3>{t("roof.title")}</h3>
-                <p>{t("roof.intro")}</p>
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t("roof.installation")}</th>
-                      <th scope="col">{t("roof.count")}</th>
-                      <th scope="col">{t("roof.power")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {suns.map((device) => (
-                      <tr key={device.key}>
-                        <th scope="row">{device.name}</th>
-                        <td>
-                          <NumberInput nullable integer min={1} max={1000} aria-label={`${t("roof.count")}, ${device.name}`} value={of(device.key)?.panel_count ?? null} onChange={(panel_count) => set(device.key, { panel_count })} />
-                        </td>
-                        <td>
-                          <span>
-                            <NumberInput nullable min={1} max={1_000_000} step={10} aria-label={`${t("roof.power")}, ${device.name}`} value={of(device.key)?.max_power_w ?? null} onChange={(max_power_w) => set(device.key, { max_power_w })} /> W
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p>{t("roof.power_help")}</p>
-                {total > 0 && counts.includes(0) && <p role="status">{t("roof.incomplete")}</p>}
-                {total > PLACES && <p role="status">{t("roof.limit", { count: PLACES })}</p>}
-              </div>
-            );
-          }}
-        </SettingsSheet>
       </Inline>
     </>
   );

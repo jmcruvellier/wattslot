@@ -1456,16 +1456,12 @@
     "hint": "La energía se entrega antes de la hora indicada, sin superar la potencia máxima (la del enchufe o del cargador)."
   },
   "roof": {
-    "unset": "potencia máx. por indicar",
     "title": "Paneles en el tejado",
-    "intro": "Para dibujar su tejado en Ahora y llenar cada panel según lo que produce. La previsión no depende de ello.",
-    "installation": "Instalación",
-    "count": "Paneles",
-    "power": "Potencia máx. total",
-    "power_help": "Potencia de toda la instalación. Si el inversor y los paneles son distintos, indique la menor de las dos. Sin ella, los paneles se dibujan sin indicador.",
-    "incomplete": "Indique el número de paneles de cada instalación: hasta entonces, el tejado conserva su dibujo habitual.",
-    "limit": "El tejado muestra {count} paneles como máximo, repartidos entre sus instalaciones.",
-    "open": "Paneles solares: abrir el detalle"
+    "location": "Ubicación",
+    "count": "Número de paneles",
+    "describe": "Ver sus paneles en el tejado: indique cuántos tiene",
+    "open": "Paneles solares: abrir el detalle",
+    "limit": "El tejado de Ahora no tiene sitio para dibujar {count} más: los indicadores siguen siendo correctos."
   },
   "panels": {
     "title": "Paneles de {device}",
@@ -2808,7 +2804,7 @@
         "subscription": "Abono y potencia",
         "resale": "Venta del excedente"
       },
-      "panels_help": "Estos paneles sirven para calcular una previsión con Open-Meteo, solo si el panel Energía de Home Assistant no ofrece ninguna. Describa un campo por orientación (una vertiente del tejado, una pérgola…): su potencia pico figura en la factura o el contrato del instalador.",
+      "panels_help": "Estos paneles sirven para calcular una previsión con Open-Meteo, solo si el panel Energía de Home Assistant no ofrece ninguna. Describa un campo por orientación (una vertiente del tejado, una pérgola…): su potencia pico figura en la factura o el contrato del instalador. El número de paneles y su ubicación sirven para dibujar su tejado en Ahora. Dé la misma ubicación a las instalaciones que quiera agrupar.",
       "graph_help": "Usar el grafo"
     },
     "unattributed": {

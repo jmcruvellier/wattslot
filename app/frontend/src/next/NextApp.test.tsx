@@ -191,7 +191,8 @@ describe("nouveau design", () => {
   it("Toit de Maintenant : les panneaux déclarés, leur jauge, et leur installation au clic", async () => {
     const shed = device("shed", "SolarInstallation", "Cabane");
     const rules = (key: string, roof: object) => ({ key, behavior: "ProductionBehavior", automation: "InformAutomation", planned: false, default: true, ...roof });
-    const configuration = (roof: object) => ({ version: 1, tariff: null, battery: null, objective: null, devices: [rules("solar", { panel_count: 4, max_power_w: 1000 }), rules("shed", roof)] });
+    const described = (count: number | null, kwp: number) => ({ panels: { arrays: [{ kwp, tilt: 30, azimuth: 180 }], inverter_kw: null, efficiency: 0.9, count, location: null } });
+    const configuration = (roof: object) => ({ version: 1, tariff: null, battery: null, objective: null, devices: [rules("solar", described(4, 1)), rules("shed", roof)] });
     const now = {
       "api/views/today": { ...TODAY, now: { ...TODAY.now, production_w: 516 } },
       "api/history/devices": [energy("solar", "Panneaux", 9, { power_w: 420 }), energy("shed", "Cabane", 2, { power_w: 96 })],
@@ -203,15 +204,13 @@ describe("nouveau design", () => {
     expect(document.querySelector(".nx-roofed")).toBeNull();
     cleanup();
 
-    serve([WASHER, SOLAR, shed], { ...now, "api/configuration": configuration({ panel_count: 2, max_power_w: null }) });
+    serve([WASHER, SOLAR, shed], { ...now, "api/configuration": configuration(described(2, 0.4)) });
     await open("#/today");
     const panels = await screen.findByRole("button", { name: /Panneaux : 420 W, 42 %/ });
     expect(panels.querySelectorAll(".nx-roof-hit")).toHaveLength(4);
     expect(panels.querySelectorAll(".nx-roof-empty")).toHaveLength(4);
-    // Sans puissance maximale : ses panneaux, sans jauge ni pourcentage.
-    const other = screen.getByRole("button", { name: "Cabane : 96 W, puissance max. à renseigner" });
+    const other = screen.getByRole("button", { name: "Cabane : 96 W, 24 %" });
     expect(other.querySelectorAll(".nx-roof-hit")).toHaveLength(2);
-    expect(other.querySelector(".nx-roof-empty")).toBeNull();
     await userEvent.setup().click(other);
     expect(await screen.findByRole("heading", { name: "Cabane" })).toBeInTheDocument();
   });

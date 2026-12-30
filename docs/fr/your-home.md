@@ -63,12 +63,12 @@ Seulement si le tableau Énergie de Home Assistant n'a pas de prévision solaire
 
 ### Panneaux sur le toit
 
-Pour voir vos propres panneaux sur la maison de **Maintenant**, ouvrez **Appareils › Soleil › Réglages** et indiquez, pour chaque installation, son **nombre de panneaux** et sa **puissance maximale** (avec une seule installation, ces champs sont dans les réglages de sa fiche).
+Pour voir vos propres panneaux sur la maison de **Maintenant**, ouvrez **Réglages › Votre maison › Panneaux solaires** et indiquez deux choses de plus pour chaque installation :
 
-- La puissance maximale est celle de toute l'installation, en watts. Si l'onduleur et les panneaux diffèrent, indiquez la plus petite des deux : deux panneaux de 500 W sur un onduleur de 1000 W font 1000 W.
-- Sans elle, les panneaux sont dessinés sans jauge. Tant qu'une installation n'a pas de nombre de panneaux, le toit garde son dessin habituel.
-- Le toit montre dix panneaux au plus, répartis entre vos installations.
-- Ces deux valeurs ne servent qu'à dessiner le toit et à donner un pourcentage : la prévision n'en dépend pas.
+- son **emplacement** : terrasse, garage, jardin… Les panneaux d'un même emplacement sont dessinés ensemble, un peu à l'écart des autres. Laissez vide si tous vos panneaux sont au même endroit.
+- son **nombre de panneaux**, tous champs réunis.
+
+Chaque panneau se remplit selon ce que produit son installation, par rapport à sa puissance crête, ou à la puissance maximale de l'onduleur si elle est plus petite. Tant qu'une installation n'a pas de nombre de panneaux, le toit garde son dessin habituel. Le toit a la place de dix panneaux, un peu moins avec plusieurs emplacements : au-delà, chaque emplacement garde sa part. La prévision ne dépend pas de ces deux champs.
 
 ## Maisons en triphasé
 

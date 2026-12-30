@@ -15,7 +15,8 @@ import ExchangeSection from "./ExchangeSection";
 import HomeEditor from "./HomeEditor";
 import { Devices, Essentials, type Essential, type HomeData } from "./HomeSummary";
 import ObjectiveEditor from "./ObjectiveEditor";
-import PanelsEditor from "./PanelsEditor";
+import PanelsEditor, { locationsOf } from "./PanelsEditor";
+import { missing } from "../next/roof";
 import SettingsSheet from "./SettingsSheet";
 import TariffEditor from "./TariffEditor";
 import { rememberTab, savedTab, TABS, type Tab } from "./tab";
@@ -447,9 +448,11 @@ export function HomeSheet({
                 key={settings.key}
                 panels={settings.panels ?? null}
                 name={names.get(settings.key) ?? settings.key}
+                locations={locationsOf(draft)}
                 onChange={(panels) => change(withDevice(draft, settings.key, { panels }))}
               />
             ))}
+          {missing(draft) > 0 && <p role="status">{t("roof.limit", { count: missing(draft) })}</p>}
         </div>
       ));
   }
