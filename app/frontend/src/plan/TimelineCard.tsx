@@ -209,7 +209,7 @@ export default function TimelineCard({
       what,
       kwh: kwh(bar.energy_kwh),
     });
-    return since !== null && bar.whole_kwh != null ? `${said} (${t("next.measured_since_yesterday", { kwh: kwh(bar.whole_kwh) })})` : said;
+    return since !== null && bar.whole_kwh != null ? `${said} (${t("next.measured_since_day_before", { kwh: kwh(bar.whole_kwh) })})` : said;
   };
 
   // Ligne d'état sous le nom : le bilan du cycle de l'équipement (celui en cours, sinon le

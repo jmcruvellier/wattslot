@@ -60,6 +60,7 @@
   - The plan no longer disappears for a minute when the day changes, even if the calculation fails.
   - A cycle that runs past midnight is followed to its end, with its real duration, energy and curve. The last 30 nights are measured again.
   - The next day, the timeline gives its real end and no longer says it is still running.
+  - The timeline of yesterday gives the real start of a cycle begun the evening before, *22:00 (the day before) to 2:04*, and its whole energy, instead of a start just after midnight.
 
 - **Fixed: measurements**
   - A pause of five minutes at most in a cycle is no longer taken for a stop.
@@ -151,6 +152,7 @@
   - Le plan ne disparaît plus pendant une minute au changement de jour, même si le calcul échoue.
   - Un cycle qui passe minuit est suivi jusqu'à sa fin, avec sa durée, son énergie et sa courbe réelles. Les 30 dernières nuits sont mesurées à nouveau.
   - Le lendemain, la frise donne sa vraie fin et ne le dit plus « en cours ».
+  - La frise d'Hier donne le vrai départ d'un cycle commencé la veille au soir, *22h (la veille) à 2h04*, et toute son énergie, au lieu d'un départ juste après minuit.
 
 - **Corrigé : mesures**
   - Une pause de cinq minutes au plus pendant un cycle n'est plus prise pour un arrêt.

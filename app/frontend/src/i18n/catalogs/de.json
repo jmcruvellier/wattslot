@@ -294,8 +294,8 @@
         "unplanned": "außerhalb des Plans, {time}",
         "carried": "Fortsetzung von gestern, fertig um {time}",
         "carried_running": "Fortsetzung von gestern, läuft",
-        "carried_since": "gestern um {since} gestartet, fertig um {time}",
-        "carried_since_running": "gestern um {since} gestartet, läuft"
+        "carried_since": "am Vortag um {since} gestartet, fertig um {time}",
+        "carried_since_running": "am Vortag um {since} gestartet, läuft"
       }
     },
     "summary": {
@@ -332,7 +332,7 @@
       "tip_planned": "Geplant {start} → {end}: {what}, {kwh} kWh",
       "tip_carried": "Fortsetzung vom Vortag {start} → {end}: {what}, {kwh} kWh",
       "tip_actual": "Tatsächlich {start} → {end}: {what}, {kwh} kWh",
-      "tip_actual_since": "Tatsächlich {start} (gestern) → {end}: {what}, {kwh} kWh",
+      "tip_actual_since": "Tatsächlich {start} (am Vortag) → {end}: {what}, {kwh} kWh",
       "legend_sun": "Solarproduktion",
       "legend_off_peak": "Niedertarif",
       "legend_link": "Läuft nach einem anderen Gerät (gestrichelt: noch nicht gestartet)",
@@ -342,7 +342,7 @@
         "gap": "Abweichung",
         "planned": "Geplant",
         "actual": "Tatsächlich",
-        "since": "{time} (gestern)",
+        "since": "{time} (am Vortag)",
         "carried": "Fortsetzung vom Vortag",
         "off_peak": "Niedertarif",
         "peak": "Hochtarif",
@@ -2866,6 +2866,8 @@
     "measured_today": "{kwh} kWh heute",
     "measured_since_eve": "{kwh} kWh seit gestern {time}",
     "measured_since_yesterday": "{kwh} kWh seit gestern",
+    "measured_that_day": "{kwh} kWh an diesem Tag",
+    "measured_since_day_before": "{kwh} kWh seit dem Vortag",
     "plan_of_day": "Der heutige Plan ist noch nicht berechnet: Das ist der Tag vom {date}.",
     "to_check": "zu prüfen",
     "upstream": {
@@ -2955,6 +2957,7 @@
     "from_battery": "Aus der Batterie",
     "battery_at": "Batterie um {time}",
     "eve": "gestern",
+    "day_before": "am Vortag",
     "cycles_energy_one": "{count} Zyklus: {energy}",
     "cycles_energy_other": "{count} Zyklen: {energy}",
     "outside_cycles": "außerhalb: {energy}",

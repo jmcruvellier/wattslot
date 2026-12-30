@@ -294,8 +294,8 @@
         "unplanned": "outside the plan, {time}",
         "carried": "continued from yesterday, done at {time}",
         "carried_running": "continued from yesterday, running",
-        "carried_since": "started yesterday at {since}, done at {time}",
-        "carried_since_running": "started yesterday at {since}, running"
+        "carried_since": "started the day before at {since}, done at {time}",
+        "carried_since_running": "started the day before at {since}, running"
       }
     },
     "summary": {
@@ -332,7 +332,7 @@
       "tip_planned": "Planned {start} → {end}: {what}, {kwh} kWh",
       "tip_carried": "Continued from the day before {start} → {end}: {what}, {kwh} kWh",
       "tip_actual": "Actual {start} → {end}: {what}, {kwh} kWh",
-      "tip_actual_since": "Actual {start} (yesterday) → {end}: {what}, {kwh} kWh",
+      "tip_actual_since": "Actual {start} (the day before) → {end}: {what}, {kwh} kWh",
       "legend_sun": "Solar production",
       "legend_off_peak": "Off-peak hours",
       "legend_link": "Runs after another appliance (dashed: not started yet)",
@@ -342,7 +342,7 @@
         "gap": "Gap",
         "planned": "Planned",
         "actual": "Actual",
-        "since": "{time} (yesterday)",
+        "since": "{time} (the day before)",
         "carried": "from the day before",
         "off_peak": "off-peak hours",
         "peak": "peak hours",
@@ -2866,6 +2866,8 @@
     "measured_today": "{kwh} kWh today",
     "measured_since_eve": "{kwh} kWh since {time} yesterday",
     "measured_since_yesterday": "{kwh} kWh since yesterday",
+    "measured_that_day": "{kwh} kWh that day",
+    "measured_since_day_before": "{kwh} kWh since the day before",
     "plan_of_day": "Today's plan is not computed yet: this is the day of {date}.",
     "to_check": "to check",
     "upstream": {
@@ -2955,6 +2957,7 @@
     "from_battery": "From the battery",
     "battery_at": "Battery at {time}",
     "eve": "yesterday",
+    "day_before": "the day before",
     "cycles_energy_one": "{count} cycle: {energy}",
     "cycles_energy_other": "{count} cycles: {energy}",
     "outside_cycles": "outside cycles: {energy}",

@@ -178,7 +178,7 @@ describe("vue d'un jour", () => {
     const whole = [{ ...carried_over[0], since_min: 1320, whole_kwh: 4.35 }];
     renderDay({ ...TODAY, timeline: { ...TODAY.timeline, statuses: [], unplanned: [], badge: null, carried_over: whole } });
     expect(within(screen.getByLabelText("Équipements")).getByText("Chauffe-eau").closest("li")).toHaveTextContent(
-      "Chauffe-eaulancé hier à 22h, fini à 3h404,35 kWh",
+      "Chauffe-eaulancé la veille à 22h, fini à 3h404,35 kWh",
     );
 
     // Seule la suite : la tuile le dit, sans « 0 lancé ».

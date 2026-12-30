@@ -76,7 +76,7 @@ export default function HourPanel({ day, hour }: { day: string; hour: number }) 
           <h3>
             {t("next.nav.devices")}{"\u00a0"}<Help text={t(item.measured ? "next.hour_whole" : "next.hour_whole_planned")} about={t("next.nav.devices")} />
           </h3>
-          <Devices lines={hourDetails(timeline, hour, data.when === "today" ? minute / 60 : null, t)} timeline={timeline} own={(key) => (item.measured ? data.device_hours?.[key]?.[hour] : undefined)} />
+          <Devices lines={hourDetails(timeline, hour, data.when === "today" ? minute / 60 : null, t)} timeline={timeline} past={data.when === "past"} own={(key) => (item.measured ? data.device_hours?.[key]?.[hour] : undefined)} />
           <Estimates report={data} hour={hour} />
         </>
       )}
@@ -169,12 +169,12 @@ function OpenHourTable({ report, item, open }: { report: DayReport; item: Report
   );
 }
 
-function Devices({ lines, timeline, own }: { lines: Detail[]; timeline: Partial<Timeline>; own: (key: string) => number | undefined }) {
+function Devices({ lines, timeline, past, own }: { lines: Detail[]; timeline: Partial<Timeline>; past: boolean; own: (key: string) => number | undefined }) {
   const { language, t } = useI18n();
   const { go } = usePanel();
   const house = useHouse();
   const text = (bar: Bar) =>
-    `${clock((bar.since_hour ?? bar.start_hour) * 60, language)}${bar.since_hour != null ? ` (${t("next.eve")})` : ""} – ${endClock(bar.end_hour * 60, language)}, ${kwh(bar.whole_kwh ?? bar.energy_kwh)} kWh`;
+    `${clock((bar.since_hour ?? bar.start_hour) * 60, language)}${bar.since_hour != null ? ` (${t(past ? "next.day_before" : "next.eve")})` : ""} – ${endClock(bar.end_hour * 60, language)}, ${kwh(bar.whole_kwh ?? bar.energy_kwh)} kWh`;
   if (lines.length === 0) return <p className="nx-note">{t("plan.timeline.detail.none")}</p>;
   return (
     <>

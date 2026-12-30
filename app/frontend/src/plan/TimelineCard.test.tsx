@@ -589,12 +589,12 @@ describe("frise des équipements", () => {
     renderTimeline({ ...TODAY.timeline, rows: [heater], statuses: [] }, 0.25);
 
     // « Réel 0h01 → 0h15, 0,15 kWh » se lisait comme un nouveau cycle.
-    const measured = screen.getByRole("button", { name: "Réel 22h (hier) → 0h15 : Chauffe-eau, 0,15 kWh (1,30 kWh depuis hier)" });
+    const measured = screen.getByRole("button", { name: "Réel 22h (la veille) → 0h15 : Chauffe-eau, 0,15 kWh (1,30 kWh depuis la veille)" });
     await user.click(measured);
     const row = within(screen.getByRole("status"))
       .getAllByRole("row")
       .find((one) => one.textContent?.includes("Chauffe-eau")) as HTMLElement;
-    expect(row).toHaveTextContent("22h (hier) → 0h15 1,30");
+    expect(row).toHaveTextContent("22h (la veille) → 0h15 1,30");
     expect(document.body).toHaveTextContent("0,2 kWh mesurés");
   });
 
