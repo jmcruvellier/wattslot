@@ -329,7 +329,7 @@
   "assistant.facts.together": "{first} en {second} samen: {value}",
   "assistant.facts.undetailed_of": "{value} van het verbruik van {device}, niet uitgesplitst door zijn apparaten",
   "assistant.facts.includes": "{devices} al inbegrepen",
-  "assistant.facts.whole_home": "{value} niet toegewezen verbruik voor het hele huis, door geen enkel gevolgd apparaat gemeten",
+  "assistant.facts.whole_home": "{value} voor het hele huis, buiten alle gevolgde apparaten: dit is het niet toegewezen verbruik",
   "assistant.facts.unchanged": "meter ongewijzigd sinds {date}, sensor te controleren: dit is geen nulverbruik",
   "assistant.facts.partial": "onvolledige meting, minstens {value}",
   "assistant.facts.exceeded": "minder dan de apparaten erachter: metingen te controleren",

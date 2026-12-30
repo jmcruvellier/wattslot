@@ -329,7 +329,7 @@
   "assistant.facts.together": "{first} et {second} ensemble : {value}",
   "assistant.facts.undetailed_of": "{value} de la consommation de {device}, non détaillés par ses appareils",
   "assistant.facts.includes": "{devices} déjà compris dedans",
-  "assistant.facts.whole_home": "{value} de consommation non attribuée pour toute la maison, qu'aucun appareil suivi ne mesure",
+  "assistant.facts.whole_home": "{value} pour toute la maison, en dehors de tous les appareils suivis : c'est la consommation non attribuée",
   "assistant.facts.unchanged": "compteur inchangé depuis le {date}, capteur à vérifier : ce n'est pas zéro consommé",
   "assistant.facts.partial": "mesure incomplète, au moins {value}",
   "assistant.facts.exceeded": "moins que les appareils branchés derrière lui : mesures à vérifier",
