@@ -430,8 +430,8 @@ function describe(row: DayRow, language: Language, t: T, now: number | null, sta
 const STEADY_POINTS = 2; // une batterie au repos perd un ou deux points dans la journée
 
 /** Niveau d'une batterie qui n'a presque pas bougé du jour ; ``null`` sinon, ou s'il en manque une
- * heure. Son maximum n'a alors pas d'heure : restée entre 10 et 12 %, elle était dite « au plus haut
- * 12 % à 6h15 » (17/12/2026). */
+ * heure. Son maximum n'a alors pas d'heure : restée entre 11 et 13 %, elle était dite « au plus haut
+ * 13 % à 11h15 » (17/11/2026). */
 function steadyLevel(hours: (number | null)[], others: (number | null | undefined)[]): number | null {
   if (hours.length === 0 || hours.includes(null)) return null;
   const known = [...hours, ...others].filter((level) => level != null);

@@ -217,7 +217,7 @@ describe("lignes d'un jour", () => {
     const said = (levels: (number | null)[], start: number | null, max: number, hour: number) =>
       dayRows(dayReport({ hours: levels.map((level, at) => reportHour(at, { soc_percent: level })), soc_start_percent: start, soc_max_percent: max, soc_max_hour: hour }), view([BATTERY]), house(), 14.5, "fr", t)[0].when;
     const flat = (level: number) => Array.from({ length: 24 }, (): number | null => level);
-    // 17/12/2026 : de 12 à 10,2 % dans la journée, dite « au plus haut 12 % à 6h15 ».
+    // De 12 à 10,2 % dans la journée (niveaux du 17/12/2026).
     expect(said([...flat(11.8).slice(8), ...flat(10.2).slice(16)], 11.8, 12, 6.25)).toBe("next.steady_at 11");
     expect(said(flat(100), 100, 100, 0)).toBe("next.steady_at 100");
     // Au-delà de deux points, au départ ou entre deux heures, ou s'il manque une heure : le maximum et son heure.
