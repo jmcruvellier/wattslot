@@ -57,13 +57,15 @@ export function ranOf(rows: Ended[], cycles: DayCycle[]): Map<string, Ran> {
 }
 
 /** Bilan de plusieurs cycles ; une valeur qui manque à l'un d'eux n'est pas totalisée. */
-export function totalOf(cycles: DayCycle[]): { energy: number; solar: number | null; cost: number | null } {
+export function totalOf(cycles: DayCycle[]): { energy: number; solar: number | null; battery: number | null; cost: number | null } {
   const energy = cycles.reduce((sum, item) => sum + item.energy_kwh, 0);
-  const known = (key: "solar_percent" | "cost_eur") => cycles.length > 0 && cycles.every((item) => item[key] != null);
+  const known = (key: "solar_percent" | "battery_percent" | "cost_eur") => cycles.length > 0 && cycles.every((item) => item[key] != null);
+  // Pondéré par l'énergie : 90 % d'un petit cycle ne vaut pas 90 % d'un gros.
+  const share = (key: "solar_percent" | "battery_percent") => (known(key) && energy > 0 ? cycles.reduce((sum, item) => sum + item.energy_kwh * item[key]!, 0) / energy : null);
   return {
     energy,
-    // Pondéré par l'énergie : 90 % d'un petit cycle ne vaut pas 90 % d'un gros.
-    solar: known("solar_percent") && energy > 0 ? cycles.reduce((sum, item) => sum + item.energy_kwh * item.solar_percent!, 0) / energy : null,
+    solar: share("solar_percent"),
+    battery: share("battery_percent"),
     cost: known("cost_eur") ? cycles.reduce((sum, item) => sum + item.cost_eur!, 0) : null,
   };
 }

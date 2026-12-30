@@ -7,6 +7,7 @@ import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { sharePart, wholeHour } from "../plan/format";
+import { solarText } from "./solarShare";
 import { kindOf, settingsOf, useHouse } from "./home";
 import { DeviceGlyph } from "./icons";
 import { costOf } from "./model";
@@ -126,7 +127,7 @@ export function EnergyList({
       item.cycles === 0 && t("next.cycles_none"),
       item.cycles_since && t("next.cycles_since", { date: shortDay(item.cycles_since, language) }),
       item.cycles === null && item.energy_kwh !== null && settingsOf(house, item.key)?.behavior === "CycleBehavior" && t("next.cycles_unknown"),
-      item.solar_percent !== null && house.solar && !still ? almost(t("next.solar_share", { percent: sharePart(item.solar_percent) })) : null,
+      item.solar_percent !== null && house.solar && !still ? almost(solarText(item.solar_percent, house.battery, t)) : null,
     ].filter(Boolean);
     return (
       <li key={item.key} data-inside={depth > 0} data-end={end} style={depth > 0 ? ({ "--depth": depth } as CSSProperties) : undefined}>

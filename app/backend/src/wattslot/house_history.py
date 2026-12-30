@@ -678,20 +678,23 @@ class Share(NamedTuple):
     measured: bool  # maison mesurée à cette heure
     solar: float | None  # part venue du soleil ; ``None`` : maison sans consommation connue
     price: float | None  # coût d'un kWh, part achetée seulement ; ``None`` : prix inconnu
+    battery: float | None = None  # dont passée par la batterie ; ``None`` : pas de batterie
 
 
 def shares_of(flows: Iterable[Flow], house: House) -> dict[datetime, Share]:
     """Par heure (début en UTC) : calculé une fois pour tous les équipements."""
     found = {}
     for flow in flows:
-        solar = price = None
+        solar = price = battery = None
         if flow.consumption:
             solar = (flow.solar + flow.battery - flow.battery_grid) / flow.consumption
+            if house.solar and house.batteries:
+                battery = (flow.battery - flow.battery_grid) / flow.consumption
             prices = house.prices_of(flow.start.date())
             if prices is not None:
                 price = flow.grid_share * prices[0][flow.start.hour]
         measured = flow.measured and flow.consumption is not None
-        found[flow.start.astimezone(UTC)] = Share(measured, solar, price)
+        found[flow.start.astimezone(UTC)] = Share(measured, solar, price, battery)
     return found
 
 
@@ -749,6 +752,23 @@ def device_cost(
     )
 
 
+def battery_percent(
+    hours: Mapping[datetime, float], shares: Mapping[datetime, Share]
+) -> float | None:
+    """Ce que la part solaire de ``exact_cost`` doit à la batterie, en % de l'énergie de
+    l'équipement. ``None`` comme elle, et dans une maison sans panneaux ou sans batterie."""
+    battery = energy = 0.0
+    for moment, kwh in hours.items():
+        if kwh <= ZERO_KWH:
+            continue
+        share = shares.get(moment)
+        if share is None or share.battery is None:
+            return None
+        energy += kwh
+        battery += kwh * share.battery
+    return 100 * battery / energy if energy > ZERO_KWH else None
+
+
 def cycle_hours(
     cycle: Cycle, zone: ZoneInfo, meter: Mapping[datetime, float]
 ) -> dict[datetime, float]:
@@ -797,6 +817,8 @@ class DayCycle(BaseModel):
     # maison n'est connu qu'à l'heure. ``None`` tant qu'une de ses heures n'est pas connue.
     cost_eur: float | None = None
     solar_percent: float | None = None
+    # Dont par la batterie ; ``None`` aussi dans une maison sans batterie.
+    battery_percent: float | None = None
 
 
 class Unmeasured(BaseModel):
@@ -1494,6 +1516,7 @@ def day_cycles(
         meter = {} if cycle.shape else house.consumption_of(device, start, end)
         hours = cycle_hours(cycle, house.zone, meter)
         cost, solar = exact_cost(hours, shares) if hours else (None, None)
+        battery = battery_percent(hours, shares)
         strange, usual = None, None
         if not cycle.hourly:
             before = [
@@ -1523,6 +1546,7 @@ def day_cycles(
                 usual_w=usual.mean_w if usual is not None else None,
                 cost_eur=_money(cost) if cost is not None else None,
                 solar_percent=round(solar, 4) if solar is not None else None,
+                battery_percent=round(battery, 4) if battery is not None else None,
             )
         )
     return sorted(cycles, key=lambda c: c.start)
