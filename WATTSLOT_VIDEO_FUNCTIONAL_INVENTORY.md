@@ -1588,7 +1588,7 @@ Rien n'a été corrigé. La colonne de droite est une proposition pour les vidé
 | Contrat (EN) | « Contract », « Rate », « tariff » | *Contract* pour l'écran, *rate* pour le prix |
 | Appareil (EN) | « Device » et « appliance » | *Appliance* pour une machine, *device* pour l'écran |
 | Cycle (EN) | « cycle » partout, « run » dans l'assistant | *Cycle* |
-| Orthographe (EN) | « behavior », « recognized » (États-Unis), « favourable » (Royaume-Uni) | **À trancher** avant les sous-titres |
+| Orthographe (EN) | « behavior », « recognized » (États-Unis), « favourable » (Royaume-Uni) | **Américain** pour la narration (décidé) ; libellés cités tels quels |
 | À venir (EN) | « Coming up » à l'écran, « Up next » dans le guide | *Coming up* |
 | Pilotables | Laisse croire à une commande. « schedulable » dans les réglages, « Controllable » dans Appareils | « que WattSlot sait placer » / *that WattSlot can schedule* |
 | Suivis | « Suivis uniquement » et « Suivi seulement » ; « Monitored only » et « Tracked consumption only » | « suivis » / *monitored* |
@@ -1866,15 +1866,22 @@ Constats seulement ; rien n'a été modifié. En cas de doute, **le code fait fo
 
 # 10. Points à vérifier ou à trancher
 
-## 10.1 Pour Jean-Marc
+## 10.1 Décisions de Jean-Marc (30/12/2026)
 
-1. **Version filmée.** Recommandation : la 1.1.1 publiée, figée pendant tout le tournage.
-2. **Consommation non attribuée.** La fusionner avant le tournage, ou l'exclure du premier lot de vidéos.
-3. **Démonstration.** Autoriser ou non l'extension des données fictives (d'abord : journée en plusieurs heures, maison sans panneaux ; ensuite : hiver, année, Tempo, écart provoqué).
-4. **« Pilotables ».** Garder le mot à l'écran, ou le changer avant de filmer.
-5. **Anglais.** Codex recommande le britannique pour la voix et les sous-titres, en citant les libellés de l'interface tels quels.
-6. **Corrections préalables.** D-01, D-10, D-15 et D-18 contredisent le discours des vidéos : les corriger d'abord serait préférable. D-17 compte si une vidéo parle de Tempo.
-7. **Chiffres à l'image.** N'employer que ceux de la démonstration, avec la mention « maison de démonstration ».
+| Sujet | Décision |
+|---|---|
+| Version filmée | La 1.1.1 **une fois publiée**, figée pendant tout le tournage |
+| Consommation non attribuée | Vidéo complète et tutoriels **seulement si elle est publiée** avant le tournage. La promotion n'en dépend pas |
+| Données fictives | Deux priorités : une journée à plusieurs heures, une maison sans panneaux ni batterie. Le reste se décide après les scénarios |
+| Chaîne YouTube | Une seule, vidéos FR et EN séparées, listes par langue |
+| Identité | Noir et doré du logo, ivoire en version claire, Manrope pour le nom, Figtree pour les textes |
+| Fichiers dérivés du logo | Trois essais d'abord : avatar rond, couverture, paire de miniatures FR/EN. Originaux intacts |
+| Anglais | **Américain**, voix et sous-titres. Libellés de l'interface cités tels quels |
+| Textes trompeurs de l'application (D-01, D-10, D-15, D-18) | À corriger avant le tournage, dans un lot séparé, après accord au moment voulu |
+
+Aucun de ces travaux n'est commencé. **Reste ouvert** : le mot « Pilotables », gardé tel quel pour l'instant.
+
+**Chiffres à l'image** : seulement ceux de la démonstration, avec la mention « maison de démonstration ».
 
 ## 10.2 À vérifier avant de tourner
 
