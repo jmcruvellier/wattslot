@@ -40,6 +40,7 @@ QUIET_KW = (
     0.05  # énergie peut-être en attente au compteur : en dessous, son silence vaut une mesure
 )
 COARSE_KW = 0.1  # un pas de compteur sur la durée lue
+SLICE = timedelta(minutes=1)
 STEPS = 6  # derniers pas, pour son rythme
 
 Point = tuple[datetime, float]
@@ -118,7 +119,10 @@ class Counter:
         silence = self.heard - last
         length = max(SHORTEST, self.heard - start)
         pace = sum(kwh for *_, kwh in rises) / ((last - rises[0][0]) / HOUR)
-        if pace * (min(silence, length) / length) <= QUIET_KW or silence >= HOUR:
+        # Sur un quart d'heure, comme le bout du trait : rapportée à l'heure entamée, l'attente d'un
+        # gros pas passait inaperçue et ce bout fléchissait.
+        pending = pace * (min(silence, SHORTEST) / SHORTEST)
+        if pending <= QUIET_KW or silence >= HOUR:
             return self.heard
         usual = median((moment - earlier) / HOUR for earlier, moment, _ in rises)
         if silence / HOUR <= 2 * usual:
@@ -126,8 +130,14 @@ class Counter:
         grain = min(kwh for *_, kwh in rises)
         return self.heard if grain / (length / HOUR) <= COARSE_KW else last
 
-    def last_rise(self) -> datetime | None:
-        return next((moment for _, moment, kwh in reversed(self.steps) if kwh > 0), None)
+    def last_rise(self) -> float:
+        """Énergie de son dernier pas."""
+        return next((kwh for *_, kwh in reversed(self.steps) if kwh > 0), 0.0)
+
+    def over(self, start: datetime, end: datetime) -> "Counter":
+        """Les seuls pas qui touchent [start, end]."""
+        steps = tuple(step for step in self.steps if step[1] > start and step[0] < end)
+        return Counter(steps, self.known, self.heard)
 
 
 def counter_of(points: Sequence[Point], heard: datetime) -> Counter | None:
@@ -143,6 +153,45 @@ def counter_of(points: Sequence[Point], heard: datetime) -> Counter | None:
         if kwh and moment > earlier:
             steps.append((earlier, moment, kwh))
     return Counter(tuple(steps), first[0], heard)
+
+
+def _rises(counter: Counter) -> list[datetime]:
+    return [moment for _, moment, kwh in counter.steps if kwh > 0]
+
+
+def _take_turns(one: Counter, other: Counter) -> bool:
+    """Index d'un même compteur (heures creuses, heures pleines) : l'un avance pendant que l'autre
+    se repose. Deux phases avancent ensemble, et leurs pas s'entremêlent."""
+    first, second = _rises(one), _rises(other)
+    order = sorted([(moment, 0) for moment in first] + [(moment, 1) for moment in second])
+    turns = sum(before[1] != after[1] for before, after in pairwise(order))
+    return turns <= min(len(first), len(second))
+
+
+def _as_one(one: Counter, other: Counter) -> Counter:
+    """Deux index qui se relaient, comme le seul compteur qu'ils sont : le premier pas de celui qui
+    reprend date du dernier pas de l'autre, pas du début de son repos."""
+    steps: list[tuple[datetime, datetime, float]] = []
+    last: datetime | None = None
+    for earlier, moment, kwh in sorted((*one.steps, *other.steps), key=lambda step: step[1]):
+        since = max(earlier, last) if last is not None and last < moment else earlier
+        steps.append((since, moment, kwh))
+        if kwh > 0:
+            last = moment
+    return Counter(tuple(steps), max(one.known, other.known), min(one.heard, other.heard))
+
+
+def by_meter(counters: Iterable[Counter]) -> list[Counter]:
+    """Compteurs d'achat, les index d'un même compteur réunis."""
+    found: list[Counter] = []
+    for counter in counters:
+        for i, other in enumerate(found):
+            if _take_turns(other, counter):
+                found[i] = _as_one(other, counter)
+                break
+        else:
+            found.append(counter)
+    return found
 
 
 def _joined(raw: Iterable[Point], recent: Iterable[Point]) -> list[Point]:
@@ -260,6 +309,10 @@ def open_hours(
                 parts[name] = None
             elif own is not None:
                 own.append((counter, sign))
+    if bought := parts.get("bought"):
+        # 30/12/2026, 22 h 21 : le premier pas des heures creuses, réparti sur leur repos, ne
+        # laissait que 0,02 kWh à l'heure entamée.
+        parts["bought"] = [(counter, 1) for counter in by_meter(c for c, _ in bought)]
     batteries = [d for d in home.devices if d.kind is DeviceKind.BATTERY]
     # Comme les heures closes : sans mesure du réseau, ou de la batterie, pas de consommation.
     solar = any(d.kind is DeviceKind.SOLAR for d in home.devices)
@@ -302,28 +355,32 @@ def open_hours(
             until=_clock(until, begin, hour),
         )
 
-    def waiting(own: Sequence[tuple[Counter, int]], begin: datetime) -> datetime | None:
-        """Dernier pas du compteur d'achat, si la maison semble ne plus rien consommer depuis : une
-        maison ne s'arrête pas, son énergie attend le pas suivant. Muet une heure, il est cru."""
-        rises = [
-            moment for counter, _ in parts.get("bought") or () if (moment := counter.last_rise())
-        ]
-        until = min(begin + HOUR, *(counter.until(begin) for counter, _ in own))
-        if not rises or not timedelta(0) < until - max(rises) < HOUR:
+    def fallen(own: Sequence[tuple[Counter, int]], begin: datetime) -> datetime | None:
+        """Quand la maison a semblé s'arrêter d'un coup, alors que l'achat se compte par gros pas :
+        une maison ne s'arrête pas, son énergie attend le pas suivant (ou la batterie vient de
+        passer la main au réseau). Au bout d'une heure ainsi, la mesure est crue."""
+        grain = max((counter.last_rise() for counter, _ in parts.get("bought") or ()), default=0.0)
+        if grain / (SHORTEST / HOUR) <= COARSE_KW:
             return None
-        quarter = SHORTEST / HOUR * QUIET_KW
+        until = min(begin + HOUR, *(counter.until(begin) for counter, _ in own))
+        near = [(counter.over(until - HOUR - SHORTEST, until), sign) for counter, sign in own]
 
-        def used(end: datetime) -> float:
-            return sum(c.between(end - SHORTEST, end) * sign for c, sign in own)
+        def power(low: datetime, high: datetime) -> float:
+            return sum(c.between(low, high) * sign for c, sign in near) / ((high - low) / HOUR)
 
-        return max(rises) if used(until) <= quarter < used(max(rises)) else None
+        last = until
+        while power(last - SLICE, last) <= COARSE_KW:
+            last -= SLICE
+            if until - last >= HOUR:
+                return None
+        return last if last < until and power(last - SHORTEST, last) > 1.5 * COARSE_KW else None
 
     found = []
     begin = start
     while begin < end:
         hour = begin.astimezone(zone).hour
         level = sensors.levels(batteries, begin, begin + HOUR)
-        stop = waiting(everything, begin) if whole else None
+        stop = fallen(everything, begin) if whole else None
         one = OpenHour(
             hour=hour,
             production=mean(parts.get("production"), begin, hour, False),

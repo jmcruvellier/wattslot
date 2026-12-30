@@ -15,6 +15,7 @@ from wattslot.home_model import HomeDevice, HomeModel, HomeSensor, sensor_iri
 from wattslot.instant import Recent
 from wattslot.open_hours import OpenHour, Sensors, battery_groups, open_hours
 
+HOUR = timedelta(hours=1)
 TWO_PM = datetime(2026, 12, 28, 14, tzinfo=PARIS)
 SPRING = (43.6, 1.4)
 
@@ -329,6 +330,8 @@ def test_a_house_waiting_for_the_next_step_does_not_fall_to_zero(
     house.recent.note("sensor.other", 1.0, now)
     for hour in house.at(now, ten):
         for own in (hour.consumption, hour.bought):
+            # Avant le deuxième pas, cette maison était déjà à 0 toute la journée : rien à dire.
+            # Ces minutes-là sont essayées plus bas, maison en marche.
             if own is not None and minute >= 26:
                 assert own.last_kw > 0.1, (minute, own)
 
@@ -348,3 +351,109 @@ def test_a_house_silent_for_an_hour_is_a_measure_again() -> None:
     last = house.at(now, ten)[-1]
     assert last.consumption is not None
     assert (last.hour, last.consumption.last_kw) == (23, 0.0)
+
+
+def _day_and_night(
+    turn: datetime, kw: float, first_low: bool, repeat: int | None = None
+) -> tuple[House, datetime]:
+    """Maison constante, compteur à deux index par pas de 0,1 kWh, qui se relaient à ``turn``.
+    ``repeat`` : l'index au repos renvoie sa valeur, inchangée, tant de minutes avant."""
+    house, _ = _tariff_house([])
+    every = 6 / kw
+    resting, active = ("sensor.low", "sensor.high") if first_low else ("sensor.high", "sensor.low")
+    before = turn - timedelta(hours=8)
+    points: dict[str, list[Point]] = {resting: [], active: []}
+    for i in range(1, int(24 * 60 / every)):
+        moment = before - timedelta(hours=8) + timedelta(minutes=every * i)
+        own = resting if moment < before or moment >= turn else active
+        points[own].append((moment, 50 + 0.1 * (len(points[own]) + 1)))
+    if repeat is not None:
+        rest = points[resting]
+        last = [p for p in rest if p[0] < before][-1]
+        rest.append((turn - timedelta(minutes=repeat), last[1]))
+        rest.sort()
+    for entity, found in points.items():
+        house.raw[sensor_iri("grid", entity)] = [(t.astimezone(UTC), v) for t, v in found]
+    house.raw[sensor_iri("grid", "sensor.sold")] = [(before.astimezone(UTC), 1.0)]
+    return house, turn
+
+
+def _at_minute(house: House, turn: datetime, minute: int) -> list[OpenHour]:
+    now = turn + timedelta(minutes=minute)
+    seen = House(house.home)
+    for own in house.home.devices:
+        for sensor in own.sensors:
+            iri = sensor_iri(own.key, sensor.entity_id)
+            seen.raw[iri] = [p for p in house.raw[iri] if p[0] <= now]
+            for moment, value in seen.raw[iri]:
+                seen.recent.note(sensor.entity_id, value, moment)
+    seen.recent.note("sensor.other", 1.0, now)
+    return seen.at(now, turn)
+
+
+@pytest.mark.parametrize("kw", [0.3, 0.45, 1.5])
+@pytest.mark.parametrize("repeat", [None, 43])
+@pytest.mark.parametrize(("clock", "first_low"), [(22, True), (6, False)])
+def test_two_indexes_taking_turns_are_one_meter(
+    kw: float, repeat: int | None, clock: int, first_low: bool
+) -> None:
+    """30/12/2026, 22 h 21 : 0,02 kWh depuis 22 h. Le premier pas de l'index qui reprenait était
+    réparti sur son repos, pendant que l'autre comptait."""
+    house, turn = _day_and_night(datetime(2026, 12, 30, clock, tzinfo=PARIS), kw, first_low, repeat)
+    said = 0
+    for minute in range(1, 60):
+        for hour in _at_minute(house, turn, minute):
+            for own in (hour.consumption, hour.bought):
+                if own is not None:
+                    said += 1
+                    assert own.last_kw == pytest.approx(kw, rel=0.35), (minute, own)
+                    assert own.kw == pytest.approx(kw, rel=0.35), (minute, own)
+    assert said > 60  # le trait suit l'heure, il ne disparaît pas
+
+
+@pytest.mark.parametrize("every", [8, 13, 20, 30])
+def test_a_battery_which_stops_does_not_stop_the_house(every: int) -> None:
+    """La batterie nourrit la maison jusqu'à 22 h, puis le réseau prend la suite par gros pas : ce
+    qui attend au compteur n'est pas une maison à 0."""
+    battery = device("battery", DeviceKind.BATTERY, Role.ENERGY_CHARGED, Role.ENERGY_DISCHARGED)
+    grid, ten = _tariff_house([])
+    home = HomeModel(devices=[*grid.home.devices, battery])
+    kw = 6 / every
+    house = House(home)
+    house.raw = dict(grid.raw)
+    low = house.raw[sensor_iri("grid", "sensor.low")]
+    low += [
+        ((ten + timedelta(minutes=every * i)).astimezone(UTC), 50 + i / 10)
+        for i in range(1, 60 // every + 1)
+    ]
+    high = [(ten - timedelta(hours=h), 80.0 - h / 30) for h in (12, 9, 6, 3)]
+    house.raw[sensor_iri("grid", "sensor.high")] = [(t.astimezone(UTC), v) for t, v in high]
+    given = rising(kw, ten - timedelta(hours=6), ten)
+    house.raw[sensor_iri("battery", name(battery, Role.ENERGY_DISCHARGED))] = [
+        (t.astimezone(UTC), v) for t, v in given
+    ]
+    house.raw[sensor_iri("battery", name(battery, Role.ENERGY_CHARGED))] = [
+        (given[0][0].astimezone(UTC), 10.0)
+    ]
+    said = 0
+    for minute in range(1, 60):
+        for hour in _at_minute(house, ten, minute):
+            if hour.consumption is not None:
+                said += 1
+                assert hour.consumption.last_kw > kw / 3, (minute, hour.consumption)
+    assert said or every == 30  # un seul pas dans l'heure : rien à dire avant le suivant
+
+
+def test_two_phases_counting_together_stay_apart() -> None:
+    """Deux compteurs d'achat qui avancent ensemble ne sont pas deux index : leurs pas gardent leur
+    durée."""
+    house, ten = _tariff_house([])
+    start = ten - timedelta(hours=6)
+    for entity, kw in (("sensor.low", 0.4), ("sensor.high", 0.8)):
+        house.raw[sensor_iri("grid", entity)] = [
+            (t.astimezone(UTC), v) for t, v in rising(kw, start, ten + HOUR, 5)
+        ]
+    (hour,) = _at_minute(house, ten, 40)
+    assert hour.bought is not None
+    assert hour.bought.kw == pytest.approx(1.2, rel=0.02)
+    assert hour.bought.last_kw == pytest.approx(1.2, rel=0.02)
