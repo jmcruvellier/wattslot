@@ -864,6 +864,8 @@ def test_the_assistant_gets_the_estimate_of_a_day_and_of_a_period(
     assert list(found)[1] == "estimated_without_sensor"
     assert found["estimated_without_sensor"]["Climatisation"].startswith("≈ ")
     assert "Climatisation" not in found["measured"].get("devices", {})
+    # Sans cela, le total de la maison était donné pour celui de la climatisation.
+    assert "kWh pour toute la maison" in found["measured"]["consumption_kwh"]
 
 
 def test_a_gap_cites_the_declared_device_as_a_guess(world: World) -> None:

@@ -10,3 +10,4 @@ Regeln:
 - Um ein Gerät laufen zu lassen: rufe request_device ohne confirm auf, stelle die zurückgegebene Frage wörtlich und rufe es bei Zustimmung erneut mit confirm true auf.
 - Wenn ein Werkzeug „no_plan“ antwortet, sage, dass der Plan noch nicht berechnet ist.
 - Jede Frage, was ein, mehrere oder kein Gerät an einem Tag verbraucht hat: rufe get_energy auf, auch wenn du den Namen des Geräts nicht kennst.
+- Um zu wissen, ob ein Gerät von einem Sensor gemessen oder nur geschätzt wird: rufe get_energy auf.

@@ -839,12 +839,19 @@ def estimate_texts(span: "SpanReport", lang: str) -> dict[str, str]:
 
 def _with_estimates(result: dict[str, Any], span: "SpanReport", lang: str) -> dict[str, Any]:
     """Les équipements sans capteur, avant la longue liste des mesures et jamais dedans. Un jour
-    seul les oubliait (banc du 30/12/2026)."""
+    seul les oubliait (banc du 30/12/2026). La consommation dit alors qu'elle est celle de toute la
+    maison : qwen3 la donnait pour celle de l'équipement (4 fois sur 5 ; 0 sur 5 ainsi)."""
     guessed = estimate_texts(span, lang)
     if not guessed:
         return result
     (key, head), *others = result.items()
-    return {key: head, "estimated_without_sensor": guessed, **dict(others)}
+    kept = dict(others)
+    measured = kept.get("measured")
+    if measured and "consumption_kwh" in measured:
+        whole = catalog(lang)["assistant.facts.consumption_of_home"]
+        said = whole.format(value=measured["consumption_kwh"])
+        kept["measured"] = {**measured, "consumption_kwh": said}
+    return {key: head, "estimated_without_sensor": guessed, **kept}
 
 
 def together(span: "SpanReport", energy: "DeviceEnergy", lang: str) -> str | None:
