@@ -4,6 +4,7 @@ import asyncio
 import json
 import random
 import sqlite3
+import threading
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
@@ -557,8 +558,58 @@ def test_a_linked_device_keeps_its_first_measure(world: World) -> None:
         assert (again.status_code, again.json()["detail"]) == (409, "already_linked")
     # Le premier appareil retiré de WattSlot : un autre peut prendre sa place, sans rien estimer.
     world.devices.remove(WINE)
+    shown = world.api.post(f"/api/unmetered/{key}/link/preview", json={"device": "second"}).json()
+    assert datetime.fromisoformat(shown["measured_from"]) == begin
+    between = next(day for day in shown["days"] if day["day"] == "2026-12-22")
+    assert (between["kwh"], between["measured_kwh"]) == (None, None)
     answer = world.api.post(f"/api/unmetered/{key}/link", json={"device": "second"})
     assert datetime.fromisoformat(answer.json()["link"]["measured_from"]) == begin
+
+
+def test_a_slow_change_does_not_erase_a_link(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Le changement du passé, long à recalculer, réécrit l'équipement : le capteur relié pendant
+    ce temps doit rester."""
+    key = link(world, datetime(2026, 12, 20, 5, tzinfo=PARIS))
+    started, release = threading.Event(), threading.Event()
+    store = unmetered_history._store
+
+    def slow(*args: Any) -> None:
+        started.set()
+        assert release.wait(20)
+        store(*args)
+
+    monkeypatch.setattr(unmetered_history, "_store", slow)
+    form = {"name": "Clim", "habit": {"slots": [{"start": 4, "end": 6}]}, "since": "2026-11-20"}
+    calls = [
+        threading.Thread(
+            target=world.api.put, args=(f"/api/unmetered/{key}",), kwargs={"json": form}
+        ),
+        threading.Thread(
+            target=world.api.post,
+            args=(f"/api/unmetered/{key}/link",),
+            kwargs={"json": {"device": "wine"}},
+        ),
+    ]
+    calls[0].start()
+    assert started.wait(20)
+    calls[1].start()
+    calls[1].join(1)  # il attend la fin du changement
+    release.set()
+    for call in calls:
+        call.join(20)
+    (saved,) = unmetered.load(world.state.database)
+    assert saved.name == "Clim" and saved.link is not None and saved.link.device == "wine"
+
+
+def test_days_estimated_before_a_parent_stay_visible(world: World) -> None:
+    key = world.declare(since="2026-12-01")
+    form = {"name": "Clim", "habit": {"slots": [], "parent": "fridge"}, "since": "2026-12-15"}
+    assert world.api.put(f"/api/unmetered/{key}", json=form).status_code == 200
+    report = world.month(12)
+    (line,) = report.estimates
+    assert line.energy_kwh > 0 and line.parent is None
+    assert total(report) == pytest.approx(consumed(report), abs=0.01)
+    assert world.day(date(2026, 12, 20)).estimates[0].parent == "fridge"
 
 
 def test_a_silent_sensor_is_not_shown_as_zero(world: World) -> None:

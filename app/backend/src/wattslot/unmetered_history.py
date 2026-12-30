@@ -4,6 +4,7 @@ Les règles sont dans ``unmetered.py``. Rien d'ici ne sert au calcul du planning
 
 import asyncio
 import logging
+import threading
 import uuid
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
@@ -165,7 +166,9 @@ def estimates(
                 names=[device.name for device in those],
                 icon=those[0].icon,
                 linked=linked if linked in names else None,
-                parent=habit.parent if habit and habit.parent in names else None,
+                # Estimé une partie de la période : sa ligne garde cette énergie, sans être rangée
+                # sous l'appareil qui le mesure depuis.
+                parent=habit.parent if habit and habit.parent in names and not own else None,
                 energy_kwh=round(sum(own.values()), 3),
                 cost_eur=cost if own else None,
                 solar_percent=solar if house.solar else None,
@@ -189,6 +192,11 @@ def estimates(
 # --- Capteur relié ----------------------------------------------------------------------------
 
 
+# Un équipement est relu, changé puis réécrit en entier : une modification à la fois, sinon la plus
+# lente effacerait l'autre (un capteur relié pendant qu'un changement du passé est recalculé).
+_writing = threading.RLock()
+
+
 def _first_measure(state: Any, house: House, device: HomeDevice, now: datetime) -> datetime | None:
     since = house_history.first_month(state)
     if since is None:
@@ -202,14 +210,15 @@ def refresh_links(state: Any, house: House, now: datetime) -> None:
     la faire remonter. Elle ne redescend jamais : la purge des heures anciennes ne rend pas la
     parole à l'estimation."""
     devices = {device.key: device for device in house.home.devices}
-    for one in unmetered.load(state.database):
-        if one.link is None or one.link.device not in devices:
-            continue
-        first = _first_measure(state, house, devices[one.link.device], now)
-        before = one.link.measured_from
-        if first is not None and (before is None or first < before):
-            link = one.link.model_copy(update={"measured_from": first})
-            unmetered.save(state.database, one.model_copy(update={"link": link}))
+    with _writing:
+        for one in unmetered.load(state.database):
+            if one.link is None or one.link.device not in devices:
+                continue
+            first = _first_measure(state, house, devices[one.link.device], now)
+            before = one.link.measured_from
+            if first is not None and (before is None or first < before):
+                link = one.link.model_copy(update={"measured_from": first})
+                unmetered.save(state.database, one.model_copy(update={"link": link}))
 
 
 async def freeze_loop(state: Any) -> None:
@@ -585,11 +594,16 @@ async def update_route(request: Request, key: str, form: Form) -> Unmetered:
 async def _record(request: Request, form: Form, key: str | None) -> Unmetered:
     state, house, now = await _house(request)
     today = _today(house, now)
-    before = _find(unmetered.load(state.database), key) if key else None
-    _checked(state, house, form, key, today)
-    device = _changed(before, form, today, now)
-    await anyio.to_thread.run_sync(_store, state, house, device, form.since or today, now)
-    return device
+
+    def write() -> Unmetered:
+        with _writing:
+            before = _find(unmetered.load(state.database), key) if key else None
+            _checked(state, house, form, key, today)
+            device = _changed(before, form, today, now)
+            _store(state, house, device, form.since or today, now)
+            return device
+
+    return await anyio.to_thread.run_sync(write)
 
 
 class Past(BaseModel):
@@ -622,9 +636,14 @@ async def delete_route(request: Request, key: str, withdraw: bool = Query(defaul
     """Plus rien à partir d'aujourd'hui. ``withdraw`` : ses estimations passées aussi reviennent
     dans la consommation non attribuée. Aucune mesure n'est touchée."""
     state, house, now = await _house(request)
-    device = _find(unmetered.load(state.database), key)
-    ended = device.model_copy(update={"ended": _today(house, now), "withdrawn": withdraw})
-    unmetered.save(state.database, ended)
+
+    def write() -> None:
+        with _writing:
+            device = _find(unmetered.load(state.database), key)
+            ended = device.model_copy(update={"ended": _today(house, now), "withdrawn": withdraw})
+            unmetered.save(state.database, ended)
+
+    await anyio.to_thread.run_sync(write)
 
 
 # --- Relier un capteur ------------------------------------------------------------------------
@@ -719,6 +738,9 @@ async def link_preview_route(request: Request, key: str, form: LinkForm) -> Link
         every = {moment: kwh for moment, (kwh, _, _) in read.items() if kwh is not None}
         meter = {moment: kwh for moment, kwh in every.items() if moment >= start}
         begin = min(every, default=None)
+    if device.link and (before := device.link.measured_from):
+        # Relié avant à un appareil retiré depuis : l'estimation reste arrêtée à cette date.
+        begin = before if begin is None else min(before, begin)
 
     def build() -> LinkPreview:
         devices = unmetered.load(state.database)
@@ -789,14 +811,20 @@ async def link_route(request: Request, key: str, form: LinkForm) -> Unmetered:
         if state.ingestor:
             await state.ingestor.reload(saved)
         source = added
-    # Appareil relié avant, puis retiré de WattSlot : ses heures ne redeviennent pas estimées.
-    before = device.link.measured_from if device.link else None
-    link = unmetered.Link(device=source.key, measured_from=before)
-    device = device.model_copy(update={"link": link})
-    unmetered.save(state.database, device)
-    house = await house_history.house_of(state)
-    await anyio.to_thread.run_sync(refresh_links, state, house, now)
-    return next(one for one in unmetered.load(state.database) if one.id == key)
+    house, target = await house_history.house_of(state), source.key
+
+    def write() -> Unmetered:
+        with _writing:
+            # Relu : une modification a pu être enregistrée entre-temps.
+            device = _linkable(house, _find(unmetered.load(state.database), key))
+            # Relié avant à un appareil retiré depuis : ses heures ne redeviennent pas estimées.
+            before = device.link.measured_from if device.link else None
+            link = unmetered.Link(device=target, measured_from=before)
+            unmetered.save(state.database, device.model_copy(update={"link": link}))
+            refresh_links(state, house, now)
+            return next(one for one in unmetered.load(state.database) if one.id == key)
+
+    return await anyio.to_thread.run_sync(write)
 
 
 # --- Suggestions ignorées ---------------------------------------------------------------------

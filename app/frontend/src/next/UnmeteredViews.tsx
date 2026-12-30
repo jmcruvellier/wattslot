@@ -218,9 +218,9 @@ export function UnmeteredFile({ id }: { id: string }) {
           <small>{parent ? t("next.unmetered.file_parent", { device: parent }) : t("next.unmetered.file", { hours: text.habit(item.habit) })}</small>
         </div>
       </header>
-      {parent ? (
-        <p>{t("next.unmetered.parent_result", { device: parent })}</p>
-      ) : (
+      {parent && <p>{t("next.unmetered.parent_result", { device: parent })}</p>}
+      {/* Mesuré en amont depuis peu : ses jours estimés avant restent lisibles. */}
+      {(!parent || item.energy_kwh > 0 || item.shared_kwh > 0) && (
         <>
           <Facts
             items={[
