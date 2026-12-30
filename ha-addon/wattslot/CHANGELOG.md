@@ -21,6 +21,13 @@
   - A finished request gives the real times, duration, energy, solar share and cost of its cycle, and opens it. When nothing is left to start, a summary adds up the day.
   - **Run a device** asks for an appliance in one tap, and tapping a cycle on the timeline shows what you can do with it.
 
+- **New: why the forecast was off**
+  - **Observed accuracy** explains before it counts: what happened in a few sentences, then the consumption and the grid purchase compared with the forecast. Below, up to three ranges of hours for each quantity that was badly forecast, with what the battery and the appliances did. A well forecast day simply says so.
+  - A charge of the battery from the grid, a cycle moved or requested during the day, an appliance that did not run and a consumption that no tracked device explains are told apart. Nothing is presented as a cause without a measurement or a decision behind it.
+  - The first forecast of the day now keeps the planned hours of each appliance. Days that started before the update do not have them, and the window says so.
+  - The percentage and the level (good, fair, poor) now use the same base, so a day can change level. The quantities are listed from the largest gap to the smallest.
+  - An energy gap is the difference between the two values you read. For the battery levels, the table says "Higher" or "Lower" instead of points.
+
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
   - When a day costs more than it would without the sun and the battery, WattSlot no longer says "thanks to" them. It says whether the figure is measured so far, expected or final, and names the charge of the battery from the grid only when that charge explains it.
@@ -81,6 +88,13 @@
   - Un onglet **Demandes**, dans **Journée** et dans **Bilan**, réunit ce qui reste à lancer, ce qui est reporté, terminé ou annulé, avec les actions de chaque demande sur place. Sa pastille compte celles qui restent ouvertes.
   - Une demande terminée donne les heures réelles, la durée, l'énergie, la part solaire et le coût de son cycle, et l'ouvre. Quand plus rien n'est à lancer, un résumé fait le total du jour.
   - **Faire tourner** demande un appareil d'un toucher, et toucher un cycle sur la frise montre ce que vous pouvez en faire.
+
+- **Nouveau : pourquoi la prévision s'est écartée**
+  - **Précision constatée** explique avant de chiffrer : ce qui s'est passé en quelques phrases, puis la consommation et l'achat au réseau face à la prévision. Dessous, trois plages d'heures au plus pour chaque grandeur mal prévue, avec ce qu'ont fait la batterie et les appareils. Une journée bien prévue le dit simplement.
+  - Une charge de la batterie depuis le réseau, un cycle déplacé ou demandé dans la journée, un appareil qui n'a pas tourné et une consommation qu'aucun appareil suivi n'explique sont distingués. Rien n'est présenté comme une cause sans mesure ni décision derrière.
+  - La première prévision du jour garde désormais les heures prévues de chaque appareil. Les jours commencés avant la mise à jour ne les ont pas, et la fenêtre le dit.
+  - Le pourcentage et le niveau (bonne, moyenne, faible) se calculent maintenant sur la même base : un jour peut donc changer de niveau. Les grandeurs sont classées de l'écart le plus important au plus faible.
+  - Un écart d'énergie est la différence entre les deux valeurs que vous lisez. Pour les niveaux de la batterie, le tableau dit « Plus élevé » ou « Plus faible » au lieu de points.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.

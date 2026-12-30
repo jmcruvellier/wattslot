@@ -14,6 +14,7 @@ from tests.planning.test_journal import raw_cycle
 from wattslot.aggregation import HOUR, QUARTER, Aggregate
 from wattslot.planning import assemble, choices, past, run_log
 from wattslot.planning import runner as runner_module
+from wattslot.planning.forecast_gaps import DEVICES_KEY
 from wattslot.planning.past import RunReader
 from wattslot.planning.plan import Plan
 from wattslot.planning.runner import (
@@ -168,6 +169,14 @@ def test_a_full_run_then_an_hourly_run_then_the_next_day(tmp_path: Path) -> None
     base = sum(today.content["consommation_baseline_horaire"].values())
     first_consumption = today.content["prevision_initiale"]["consommation_totale"]
     assert first_consumption >= base + planning["Lave-linge"]["energie_kwh"] - 1e-3
+    # Et les heures prévues de chaque appareil, pour expliquer les écarts : avec la consommation
+    # de base, elles font toute la consommation prévue.
+    by_device = today.content["prevision_initiale"][DEVICES_KEY]
+    assert sum(by_device["Lave-linge"]) == pytest.approx(
+        planning["Lave-linge"]["energie_kwh"], abs=0.01
+    )
+    placed = sum(sum(series) for series in by_device.values())
+    assert first_consumption == pytest.approx(base + placed, abs=0.05)
     assert planning["Batterie"]["soc_initial_kwh"] == 2.0  # SoC de 8 h (40 %), pas l'instant
     tomorrow = store.load("tomorrow")
     assert tomorrow is not None
@@ -198,6 +207,8 @@ def test_a_full_run_then_an_hourly_run_then_the_next_day(tmp_path: Path) -> None
     assert again is not None and not again.manual
     item = next(i for i in again.content["planning"] if i["equipement"] == "Lave-linge")
     assert item["debut_min"] == washer_start
+    # La première prévision ne change plus de la journée.
+    assert again.content["prevision_initiale"] == today.content["prevision_initiale"]
     # Lancé : son bloc garde le créneau annoncé au calcul d'avant (le « prévu » de la frise).
     assert item["annonce"]["debut_min"] == washer_start
     # Journal des calculs : annoncé au premier, reconnu lancé au second.

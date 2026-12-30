@@ -18,6 +18,7 @@ from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
 from wattslot.house_history import Flow, House, Note, attribute, balance
 from wattslot.main import create_app
 from wattslot.planning.appliances import Cycle
+from wattslot.planning.forecast_gaps import Decisions
 from wattslot.tariff import NO_CONTEXT, PriceBand, Tariff, TariffKind
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -590,6 +591,77 @@ def test_a_planned_grid_charge_goes_to_the_battery_not_to_the_house(tmp_path: Pa
             (plain.hours[h].import_kwh or 0) + 0.9, abs=0.002
         )
     assert found.balance.consumption_kwh == pytest.approx(plain.balance.consumption_kwh, abs=0.01)
+
+
+def test_what_was_decided_after_the_first_forecast(tmp_path: Path) -> None:
+    """Demande faite dans la journée, départ choisi, créneau déplacé, charge réglée ensuite."""
+    washer = device("ll", DeviceKind.WASHING_MACHINE, Role.ENERGY_CONSUMED)
+    home = house(GRID, washer).home
+    day = date(2026, 12, 29)
+    plan = {
+        "prevision_initiale": {"heure_iso": "2026-12-29T00:01:00+01:00"},
+        "planning": [
+            {
+                "equipement": "ll",
+                "debut_min": 665,
+                "fin_min": 755,
+                "annonce": {"debut_min": 660, "fin_min": 750},
+                "explication": {"raisons": [{"code": "launched"}, {"code": "chosen"}]},
+            },
+            {
+                "equipement": "sl",
+                "debut_min": 790,
+                "fin_min": 890,
+                "explication": {"raisons": [{"code": "launched"}]},
+            },
+        ],
+        "charge_reseau_horaire": {"3": 0.8},
+        "charge_complete_programmee": {
+            "kind": "grid",
+            "from_hour": 4,
+            "to_hour": 6,
+            "energy_kwh": 2.0,
+        },
+    }
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        database = cast(Any, api.app).state.database
+        for created in ("2026-12-28T20:00:00+00:00", "2026-12-29T07:21:00+00:00"):
+            database.execute(
+                "INSERT INTO requests (device, created_at) VALUES (?, ?)", (washer.key, created)
+            )
+        found = house_history.decisions_of(database, home, day, plan)
+        nothing = house_history.decisions_of(database, home, day, {"planning": plan["planning"]})
+
+    assert found.chosen == {"ll"} and found.asked == {washer.name: 501}
+    # Lancé sans créneau annoncé : son bloc est calé sur le réel, rien n'a été décidé.
+    assert found.replanned == {"ll": [(11.0, 12.5)]}
+    assert found.charge == {3: "set", 4: "programmed", 5: "programmed"}
+    assert nothing == Decisions()
+
+
+def test_the_hour_that_comes_twice_is_compared_once() -> None:
+    """Passage à l'heure d'hiver : 2 h mesurée deux fois, prévue une fois."""
+    flat = [0.5] * 24
+    hours = [
+        house_history.ReportHour(hour=h, measured=True, consumption_kwh=kwh)
+        for h, kwh in [(0, 0.5), (1, 0.5), (2, 0.4), (2, 0.6), *((h, 0.5) for h in range(3, 24))]
+    ]
+    report = house_history.DayReport.model_construct(
+        when="past",
+        solar=False,
+        battery=False,
+        hours=hours,
+        devices=[],
+        device_hours={},
+        soc_start_measured=False,
+        soc_start_percent=None,
+    )
+    initial = {
+        "heure_iso": "2026-10-25T00:01:00+02:00",
+        "horaire": {"production": flat, "consommation": flat, "soc_pct": flat},
+    }
+    found = house_history.day_accuracy(initial, report, 0.0)
+    assert (found.hours, found.items[0].gap, found.level) == (24, 0.0, "good")
 
 
 def test_the_grid_energy_kept_overnight_is_not_solar_the_next_day(

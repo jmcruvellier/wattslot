@@ -666,7 +666,93 @@ describe("nouveau design", () => {
     await userEvent.click(within(row).getByRole("button", { name: "Aide : Précision constatée" }));
     expect(within(row).getByRole("tooltip")).toHaveTextContent(/^La plus mauvaise/); // la règle seule, sans chiffre du jour
     await userEvent.click(within(row).getByRole("button", { name: "Précision constatée : Moyenne" }));
-    expect(await screen.findByRole("dialog", { name: "Précision constatée" })).toHaveTextContent(/14 h déjà mesurées.*consommation.*16 %.*Consommation.*16 %.*10,0 kWh → 11,6 kWh/);
+    expect(await screen.findByRole("dialog", { name: "Pourquoi la prévision a différé" })).toHaveTextContent(
+      /14 h déjà mesurées.*La maison a consommé plus que prévu\..*\+1,6 kWh \(\+16 %\)11,6 kWh au lieu de 10,0 kWh prévus/,
+    );
+  });
+
+  it("Prévu : une journée bien prévue le dit, sans chercher d'écart", async () => {
+    const good = (key: string, forecast: number, measured: number) => ({ key, forecast, measured, gap: measured - forecast, percent: 2, level: "good", ranges: [], others: null, offset: false });
+    const accuracy = {
+      status: "ok",
+      level: "good",
+      worst: "consumption",
+      hours: 14,
+      until: 14,
+      items: [good("consumption", 5, 5.1), good("production", 3, 3.06)],
+      missing: [],
+      recalibrated_points: null,
+      recalibrated_hour: null,
+      made_at: "2026-10-01T00:01:00+02:00",
+      by_device: true,
+      purchase: { forecast: 2, measured: 2.1 },
+    };
+    serve([WASHER], { "api/history/day": dayReport({ accuracy } as never) });
+    await open("#/planning");
+    await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Précision constatée : Bonne" }));
+    const dialog = await screen.findByRole("dialog", { name: "Bien prévu jusqu'à 14h" });
+    expect(dialog).toHaveTextContent(/Comparaison jusqu'à 14h/);
+    expect(dialog.querySelector(".nx-gap-story")).toHaveTextContent(/^Jusqu'à 14h, la journée s'est déroulée à peu près comme prévu\.$/);
+    expect(dialog.querySelector(".nx-gap-figures")).toBeNull(); // 0,1 kWh d'achat ne se remarque pas
+    expect(dialog).toHaveTextContent(/5,1 kWh au lieu de 5,0 kWh prévus/);
+  });
+
+  it("Prévu : la fenêtre dit quand l'écart s'est creusé et ce que les mesures en disent", async () => {
+    const accuracy = {
+      status: "ok",
+      level: "poor",
+      worst: "battery",
+      hours: 23,
+      until: 23,
+      made_at: "2026-12-29T00:01:00+01:00",
+      by_device: true,
+      purchase: { forecast: 5.54, measured: 12.36 },
+      items: [
+        {
+          key: "battery", forecast: 12, measured: 38, gap: 44, percent: null, level: "poor", final_gap: 26, final_hour: 22, others: null,
+          ranges: [
+            { start_hour: 2, end_hour: 6, gap_kwh: 3.97, sense: "charged", reasons: [{ code: "grid_charge", kwh: 3.97, planned_kwh: 0, decision: "set" }] },
+            { start_hour: 6, end_hour: 9, gap_kwh: -0.885, sense: "discharged", reasons: [] },
+          ],
+        },
+        {
+          key: "consumption", forecast: 12.85, measured: 16.1, gap: 3.25, percent: 25.3, level: "poor", others: -0.52,
+          ranges: [
+            { start_hour: 4, end_hour: 6, gap_kwh: 2.87, reasons: [{ code: "unattributed", kwh: 3.37, total_kwh: 3.95 }] },
+            { start_hour: 13, end_hour: 15, gap_kwh: 0.9, reasons: [{ code: "moved", device: "Sèche-linge", kwh: 0.65, planned_kwh: 0, start_hour: 10, end_hour: 12, decision: "asked", at_min: 501 }] },
+          ],
+        },
+        { key: "production", forecast: 5.7, measured: 6.2, gap: 0.5, percent: 8.1, level: "good", offset: true },
+      ],
+      recalibrated_points: null,
+      recalibrated_hour: null,
+    };
+    serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ accuracy } as never) });
+    await open("#/planning");
+    await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Précision constatée : Faible" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pourquoi la prévision a différé" });
+    // Les faits d'abord, sans chiffre, puis la consommation et l'achat au réseau.
+    expect(dialog.querySelector(".nx-gap-story")).toHaveTextContent(
+      /^La batterie a été chargée depuis le réseau de 2h à 6h\. Cette charge n'était pas prévue\. L'écart de consommation s'est surtout creusé de 4h à 6h\.$/,
+    );
+    expect(dialog.querySelector(".nx-gap-figures")).toHaveTextContent(/^Consommation\+3,2 kWh \(\+25 %\)16,1 kWh au lieu de 12,9 kWh prévus\.Achat au réseau\+6,9 kWh12,4 kWh au lieu de 5,5 kWh prévus\.$/);
+    expect(dialog).toHaveTextContent(/Comparaison jusqu'à 23h : prévision de 0h01, 23 h de mesures/);
+    expect(dialog).toHaveTextContent(/décisions prises après cette prévision/);
+    // La batterie se lit en % seulement : ni points, ni écart moyen.
+    expect(dialog).not.toHaveTextContent(/pts|44/);
+    const [battery, consumption, production] = [...dialog.querySelectorAll<HTMLElement>(".nx-gaps section")];
+    expect(battery).toHaveTextContent(/À 22h : 38 % au lieu de 12 % prévus\./);
+    expect(battery).toHaveTextContent(/2h – 6hécart de 4,0 kWhChargée depuis le réseau, ce qui n'était pas prévu\. Charge réglée après la prévision\./);
+    expect(battery).toHaveTextContent(/6h – 9hécart de 0,9 kWhElle s'est déchargée, ce qui n'était pas prévu\./);
+    // Déjà dans les indicateurs ; l'écart d'une plage est celui de la maison, pas d'un appareil.
+    expect(consumption).not.toHaveTextContent(/16,1 kWh/);
+    expect(consumption).toHaveTextContent(/4h – 6hMaison \+2,9 kWhWattSlot n'a pas pu attribuer 3,4 kWh aux appareils suivis, sur 4,0 kWh consommés\./);
+    expect(consumption).toHaveTextContent(/Sèche-linge a tourné à ces heures, au lieu de 10h à 12h\. Vous l'avez demandé à 8h21, après cette prévision\./);
+    expect(consumption).toHaveTextContent(/Les autres heures mesurées : 0,5 kWh de moins que prévu\./);
+    expect(production).toHaveTextContent(/des écarts contraires se compensent/);
+    expect(production.querySelector("ul")).toBeNull();
   });
 
   it("Prévu et Bilan écrivent la même énergie pour la journée", async () => {
