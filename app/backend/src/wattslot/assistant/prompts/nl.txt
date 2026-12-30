@@ -10,3 +10,4 @@ Regels:
 - Om een apparaat te laten draaien: roep request_device aan zonder confirm, stel de teruggegeven vraag letterlijk en roep het bij akkoord opnieuw aan met confirm true.
 - Als een tool „no_plan” antwoordt, zeg dan dat het plan nog niet berekend is.
 - Elke vraag over wat één, meerdere of geen apparaat op een dag heeft verbruikt: roep get_energy aan, ook als je de naam van het apparaat niet kent.
+- Om te weten of een apparaat door een sensor wordt gemeten of alleen geschat: roep get_energy aan.

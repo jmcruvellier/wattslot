@@ -335,6 +335,7 @@
   "assistant.facts.exceeded": "minder dan de apparaten erachter: metingen te controleren",
   "assistant.facts.undetailed": "waarvan {value} door geen enkel apparaat erachter wordt uitgesplitst",
   "assistant.facts.unmeasured": "waarvan {value} niet toegewezen verbruik, door geen enkel gevolgd apparaat gemeten",
+  "assistant.facts.consumption_of_home": "{value} voor het hele huis, alle apparaten samen",
   "assistant.facts.estimated": "≈ {value} geschat op basis van de gewoonten, zonder sensor: dit is geen meting",
   "assistant.facts.estimated_of": "{device}, zonder sensor: {text}",
   "assistant.facts.whole_home_estimated": "{value} voor het hele huis, buiten de gevolgde apparaten en de zonder sensor geschatte apparaten: dit is het niet toegewezen verbruik",
