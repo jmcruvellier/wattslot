@@ -27,7 +27,7 @@ from pydantic import BaseModel
 from wattslot import notification_events as events
 from wattslot import notifications
 from wattslot.home_assistant import ConnectionState, HomeAssistantClient
-from wattslot.languages import Language, number
+from wattslot.languages import Language, clock, number
 from wattslot.planning import declared, ended
 from wattslot.planning.store import PlanStore
 from wattslot.views.day import build_day
@@ -98,7 +98,7 @@ def due(
                 lang,
                 "device_now",
                 device=status.device,
-                time=events.clock(status.planned_start_min, lang),
+                time=clock(status.planned_start_min, lang),
                 kwh=number(status.planned_kwh, lang, 1),
             )
             to_send.append(Due(status.device, status.planned_start_min, message))

@@ -32,7 +32,7 @@ from wattslot.views.display import find_item
 PARIS = ZoneInfo("Europe/Paris")
 DROP_TEXT = (
     "Prévision de demain en baisse : 6,0 kWh de production, "
-    "contre 10,0 kWh prévus plus tôt (-40 %)."
+    "contre 10,0 kWh prévus plus tôt (\u221240 %)."
 )
 # Lave-linge prévu à 11 h, sèche-linge à 12 h 10, filtration à 13 h (durée, pas un cycle).
 LINGE = state_named("tomorrow_laundry")
@@ -69,12 +69,12 @@ def _full_at(state: dict[str, Any], hour: int) -> dict[str, Any]:
 def test_device_now_only_for_a_cycle_starting_within_the_hour() -> None:
     found = events.device_now(_today(), _local(10, 59), "fr")
     assert [c.message for c in found] == [
-        "Lancez Lave-linge maintenant : son cycle est prévu à 11h00 ("
+        "Lancez Lave-linge maintenant : son cycle est prévu à 11h ("
         + found[0].message.split("(")[1]
     ]
     # À plus de dix minutes du départ, le message dit l'heure, pas « maintenant ».
     early = events.device_now(_today(), _local(10, 30), "fr")[0].message
-    assert early.startswith("Lancez Lave-linge à 11h00 : son cycle est prévu à cette heure")
+    assert early.startswith("Lancez Lave-linge à 11h : son cycle est prévu à cette heure")
     # Un calcul horaire aura lieu avant le départ (dans 29 minutes) : il l'annoncera.
     assert events.device_now(_today(), _local(10, 30), "fr", next_run_min=29) == []
     assert len(events.device_now(_today(), _local(10, 59), "fr", next_run_min=60)) == 1
@@ -98,7 +98,7 @@ def test_device_ahead_at_each_mark() -> None:
     marks = events.ahead_marks(15, 5)  # lave-linge prévu à 11 h
     first = events.device_ahead(_today(), _local(10, 45), "fr", marks)
     assert [c.key for c in first] == ["Lave-linge@660-15"]
-    assert first[0].message.startswith("Lancez Lave-linge à 11h00, dans 15 min : son cycle")
+    assert first[0].message.startswith("Lancez Lave-linge à 11h, dans 15 min : son cycle")
     assert [c.key for c in events.device_ahead(_today(), _local(10, 50), "fr", marks)] == [
         "Lave-linge@660-10"
     ]
@@ -141,7 +141,7 @@ def test_plan_gap_for_a_cycle_not_started_after_30_minutes() -> None:
     later = _without_cycles(_today(), 14)
     found = events.plan_gap(later, _local(14, 30), "fr")
     assert [c.key for c in found] == ["cycle:Lave-linge@660", "cycle:Sèche-linge@730"]
-    assert found[0].message == "Lave-linge n'a pas démarré : son cycle était prévu à 11h00."
+    assert found[0].message == "Lave-linge n'a pas démarré : son cycle était prévu à 11h."
     assert events.plan_gap(_today(), _local(14, 30), "fr") == []  # sans relevé
     # Dit « Fait » : il a tourné, même si aucune mesure ne l'a montré.
     said = events.plan_gap(later, _local(14, 30), "fr", ended={"Lave-linge"})
@@ -171,7 +171,7 @@ def test_battery_full_before_noon_while_it_is_still_ahead() -> None:
     state = _full_at(_today(), 10)
     found = events.battery_full(state, _local(8), "fr")
     assert [c.message for c in found] == [
-        "Batterie pleine prévue vers 11h00 : le surplus suivant partira sur le réseau, "
+        "Batterie pleine prévue vers 11h : le surplus suivant partira sur le réseau, "
         "c'est le bon moment pour lancer un appareil."
     ]
     assert events.battery_full(state, _local(11), "fr") == []  # déjà passé
@@ -292,7 +292,7 @@ def test_test_send_uses_the_current_situation_or_an_example(database: sqlite3.Co
     client = FakeHA()
     # Sans plan : un exemple, marqué comme essai.
     sent = asyncio.run(send_test(client, database, "battery_full", _local(9), PARIS))  # type: ignore[arg-type]
-    assert sent.message.startswith("[Essai] Batterie pleine prévue vers 9h00")
+    assert sent.message.startswith("[Essai] Batterie pleine prévue vers 9h")
     _save_plan(database, "today", _today())
     sent = asyncio.run(send_test(client, database, "device_now", _local(10, 59), PARIS))  # type: ignore[arg-type]
     assert sent.message.startswith("[Essai] Lancez Lave-linge maintenant")

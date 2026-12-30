@@ -2,7 +2,7 @@
 // ligne par équipement, d'après le bilan du jour (house_history) et la vue du plan. Le mesuré et
 // le prévu restent distincts, et une valeur inconnue reste nulle.
 
-import { clock, duration, kwh, percent, power } from "../plan/format";
+import { clock, duration, endClock, kwh, percent, percentText, power, shareText } from "../plan/format";
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
 import type { BatteryCurve, Bar, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
@@ -337,7 +337,7 @@ export function elapsed(row: DayRow, now: number): number {
 /** « 10h à 13h » ; une fin après minuit dit « demain », ou « le lendemain » d'un jour passé. */
 export function span(start: number, end: number, language: Language, t: T, past = false, since?: number | null): string {
   if (past && end > 24 + EPS) return t("next.span", { start: clock(start * 60, language), end: t("next.asked.next_day", { time: clock(end * 60, language) }) });
-  const params = { start: since == null ? clock(start * 60, language) : `${clock(since * 60, language)} (${t("next.eve")})`, end: clock(end * 60, language) };
+  const params = { start: since == null ? clock(start * 60, language) : `${clock(since * 60, language)} (${t("next.eve")})`, end: endClock(end * 60, language) };
   return t(end > 24 + EPS ? "next.span_next_day" : "next.span", params);
 }
 
@@ -413,7 +413,7 @@ export function batteryText(levels: (number | null)[], language: Language, t: T)
     if (level !== null && level > (levels[top] ?? -1)) top = hour;
   });
   if (top < 0) return "";
-  const time = clock((top + 1) * 60, language); // niveau à la fin de l'heure
+  const time = endClock((top + 1) * 60, language); // niveau à la fin de l'heure
   const level = levels[top] ?? 0;
   return level >= 99.5 ? t("next.full_at", { time }) : t("next.highest_at", { percent: percent(level), time });
 }
@@ -421,7 +421,7 @@ export function batteryText(levels: (number | null)[], language: Language, t: T)
 /** Niveau le plus haut de la maison ce jour-là : le maximum relevé, pas celui d'une fin d'heure. */
 export function peakText(report: DayReport | undefined, language: Language, t: T): string {
   if (report?.soc_max_percent == null) return batteryText(report?.hours.map((item) => item.soc_percent) ?? [], language, t);
-  const time = clock((report.soc_max_hour ?? 0) * 60, language);
+  const time = endClock((report.soc_max_hour ?? 0) * 60, language);
   return report.soc_max_percent >= 99.5 ? t("next.full_at", { time }) : t("next.highest_at", { percent: percent(report.soc_max_percent), time });
 }
 
@@ -639,9 +639,8 @@ export function floors(balance: Balance, t: (key: string) => string): Floor[] {
 }
 
 /** Part d'un étage, d'après les valeurs non arrondies. Rien n'est retouché pour faire 100. */
-export function shareText(value: number, total: number): string {
-  const share = total > 0 ? (value / total) * 100 : 0;
-  return share > 0 && share < 0.5 ? "< 1 %" : `${percent(share)} %`;
+export function partText(value: number, total: number): string {
+  return shareText(total > 0 ? (value / total) * 100 : 0);
 }
 
 /** Totaux d'une journée d'après son bilan : la seule source des chiffres mesurés, puis prévus, pour
@@ -671,7 +670,7 @@ export function trend(key: LineKey, forecast: number | null, measured: number | 
   const relative = !level && Math.abs(forecast) >= 0.05;
   const size = level ? Math.round(Math.abs(gap)) : relative ? Math.round(Math.abs(gap / forecast) * 100) : Math.round(Math.abs(gap) * 10) / 10;
   if (size === 0) return { text: "–", tone: "same" };
-  const amount = level ? t(size === 1 ? "next.point_one" : "next.point_other", { count: size }) : relative ? `${kwh(size, 0)} %` : `${kwh(size, 1)} kWh`;
+  const amount = level ? t(size === 1 ? "next.point_one" : "next.point_other", { count: size }) : relative ? percentText(size) : `${kwh(size, 1)} kWh`;
   const wished = key === "production" || level ? 1 : key === "consumption" || key === "grid_import" ? -1 : 0;
   return { text: `${gap > 0 ? "↑ +" : "↓ −"}${amount}`, tone: wished === 0 ? "same" : gap * wished > 0 ? "good" : "bad" };
 }

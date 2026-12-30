@@ -59,7 +59,7 @@ def test_due_at_the_start_planned_by_the_current_plan() -> None:
     assert before == []
     found, launched = reminders.due(plan, waiting, at(11).astimezone(PARIS), PARIS, "fr")
     assert [(d.device, d.start_min) for d in found] == [("Lave-linge", 660)]
-    assert found[0].message.startswith("Lancez Lave-linge maintenant : son cycle est prévu à 11h00")
+    assert found[0].message.startswith("Lancez Lave-linge maintenant : son cycle est prévu à 11h")
     assert launched == []
 
 
@@ -134,7 +134,7 @@ def test_sent_again_when_the_plan_moves_the_start(tmp_path: Path) -> None:
     assert run(at(14, 59)) == []
     assert run(at(15, 0)) == ["Lave-linge"] and run(at(15, 1)) == []
     assert len(client.calls) == 2
-    assert "15h00" in client.calls[-1]["service_data"]["message"]
+    assert "15h" in client.calls[-1]["service_data"]["message"]
 
 
 def test_a_confirmed_start_holds_the_reminder_until_it_is_withdrawn(tmp_path: Path) -> None:
@@ -286,9 +286,9 @@ def test_the_launch_notification_goes_ahead_then_reminds(tmp_path: Path) -> None
         return asyncio.run(reminders.send_ahead(ha, database, moment, PARIS))
 
     assert run(at(10, 49)) == []
-    assert run(at(10, 50))[0].startswith("Lancez Lave-linge à 11h00, dans 10 min")
+    assert run(at(10, 50))[0].startswith("Lancez Lave-linge à 11h, dans 10 min")
     assert run(at(10, 51)) == []  # déjà envoyée
-    assert run(at(10, 55))[0].startswith("Lancez Lave-linge à 11h00, dans 5 min")
+    assert run(at(10, 55))[0].startswith("Lancez Lave-linge à 11h, dans 5 min")
     assert run(at(11, 0))[0].startswith("Lancez Lave-linge maintenant")
     assert len(client.calls) == 3
     # Désactivée : rien.

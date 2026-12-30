@@ -2,7 +2,7 @@
 // du surplus et de la batterie. En complément de la liste des jours, jamais à sa place.
 
 import { useI18n } from "../i18n/I18nProvider";
-import { kwh, percent, wholeHour } from "../plan/format";
+import { kwh, percent, percentText, wholeHour } from "../plan/format";
 import { actions } from "../plan/fullCharge";
 import { capitalized } from "../plan/sky";
 import type { WeekDay, WeekView } from "../plan/types";
@@ -147,7 +147,7 @@ export function WeekTable({ week, today, report, solar, battery, chosen, onChoos
                     <td>{value(item.grid_import_kwh)}</td>
                     {peak && <td>{value(item.grid_import_peak_kwh)}</td>}
                     {solar && <td>{value(item.grid_export_kwh)}</td>}
-                    {battery && <td>{item.soc_start_percent === null ? "—" : `${percent(item.soc_start_percent)} → ${percent(item.soc_end_percent)} %`}</td>}
+                    {battery && <td>{item.soc_start_percent === null ? "—" : `${percent(item.soc_start_percent)} → ${percentText(item.soc_end_percent)}`}</td>}
                   </>
                 ) : (
                   <td colSpan={columns} className="nx-no-plan">

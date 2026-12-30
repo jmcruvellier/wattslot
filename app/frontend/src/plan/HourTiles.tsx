@@ -5,7 +5,7 @@
 // (`HourPoint`), déjà lues pour le fond de la frise.
 
 import { useI18n } from "../i18n/I18nProvider";
-import { kwh, percent } from "./format";
+import { kwh, percentText } from "./format";
 import type { HourPoint } from "./types";
 
 const WIDTH = 120;
@@ -102,7 +102,7 @@ export default function HourTiles({
     const gap = actual !== null && planned !== null ? actual - planned : 0;
     const shown = metric.more !== 0 && Math.round(Math.abs(gap) * 100) / 100 >= GAP_KWH;
     const text = (amount: number | null) =>
-      metric.unit === "%" ? `${percent(amount)} %` : `${kwh(amount)} kWh`;
+      metric.unit === "%" ? `${percentText(amount)}` : `${kwh(amount)} kWh`;
     return [
       <div key={metric.key} className="tl-tile">
         <small>{t(`today.now.${metric.key}`)}</small>

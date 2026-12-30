@@ -3,7 +3,7 @@
 // les données réelles » sont dans la barre de titre de la section (`PlanActions`).
 
 import { useI18n } from "../i18n/I18nProvider";
-import { longDate, time } from "./format";
+import { duration, longDate, time } from "./format";
 import type { DayView } from "./types";
 import Icon from "../ui/Icon";
 
@@ -32,8 +32,7 @@ export default function ViewHeader({ view }: { view: DayView }) {
         <p className="pill pill-warning">
           {view.freshness.code === "stale_today"
             ? t("plan.freshness.stale_today", {
-                hours: Math.floor((view.freshness.minutes ?? 0) / 60),
-                minutes: String((view.freshness.minutes ?? 0) % 60).padStart(2, "0"),
+                duration: duration(view.freshness.minutes ?? 0, language),
               })
             : t("plan.freshness.stopped_yesterday", {
                 time: view.freshness.last_at ? time(view.freshness.last_at, language) : "",

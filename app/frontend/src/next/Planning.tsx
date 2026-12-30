@@ -5,7 +5,7 @@ import { useState, type CSSProperties } from "react";
 
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, longDate, percent, power, time } from "../plan/format";
+import { clock, longDate, percent, percentText, power, time } from "../plan/format";
 import { PlanFullChargePanel } from "../plan/fullCharge";
 import { capitalized, skyIcon, skyLabel, temperature, temperatureRange } from "../plan/sky";
 import type { DayView, Notice, WeekDay } from "../plan/types";
@@ -565,7 +565,7 @@ export function WeekScreen() {
                       {house.battery && !line.noPlan && (
                         <span className="nx-week-battery">
                           <BatteryLevel value={line.soc} />
-                          <small>{line.soc === null ? "—" : `${percent(line.soc)} %`}</small>
+                          <small>{line.soc === null ? "—" : percentText(line.soc)}</small>
                         </span>
                       )}
                     </Plain>

@@ -218,7 +218,7 @@
       "failed": "Der Vorgang ist fehlgeschlagen: siehe Diagnose."
     },
     "freshness": {
-      "stale_today": "⚠️ Letzte Berechnung vor {hours} h {minutes}: Die automatischen Berechnungen scheinen unterbrochen.",
+      "stale_today": "⚠️ Letzte Berechnung vor {duration}: Die automatischen Berechnungen scheinen unterbrochen.",
       "stopped_yesterday": "⚠️ Die Berechnungen von gestern endeten um {time}: Die automatischen Berechnungen wurden wohl unterbrochen."
     },
     "notices": "Hinweise zum Plan",
@@ -2494,7 +2494,8 @@
       "unpriced": "{count} Std. ohne bekannten Preis, nicht in den Kosten enthalten."
     },
     "hours_missing": "{count} Std. ohne Messung, nicht in diesen Summen enthalten.",
-    "autonomy_help": "Anteil des Verbrauchs, den Sonne und Batterie decken",
+    "autonomy_help": "Anteil des Verbrauchs, den Ihre Sonne deckt, direkt oder über die Batterie. Was die Batterie aus dem Netz geladen hat, zählt nicht.",
+    "autonomy_grid": "{kwh} aus der Batterie stammen aus dem Netz ({share} des Verbrauchs).",
     "sent": "Ins Netz eingespeist",
     "hour_by_hour": "Stunde für Stunde",
     "devices_so_far": "Gemessen seit Mitternacht.",
@@ -2551,6 +2552,7 @@
     "more_than_yesterday": "{amount} mehr als gestern.",
     "same_as_yesterday": "Gleiche Kosten wie gestern.",
     "measured_until": "Bis {time} gemessen, danach geplant.",
+    "measured_none": "Nur Prognose, noch keine volle Stunde gemessen.",
     "less_than_before": "{amount} weniger als im Zeitraum davor.",
     "more_than_before": "{amount} mehr als im Zeitraum davor.",
     "same_as_before": "Gleiche Kosten wie im Zeitraum davor.",
@@ -3220,6 +3222,7 @@
       "cost_measured": "Kosten gemessen bis {time}",
       "cost_estimated": "Geschätzte Kosten am Tagesende",
       "consumption": "Verbrauch: {measured} bis {time} gemessen, {estimated} bis Mitternacht geschätzt.",
+      "consumption_none": "Verbrauch: noch keine volle Stunde gemessen, {estimated} bis Mitternacht geschätzt.",
       "only_subscription": "Nur gemessene Stunden, ohne Prognose; die Grundgebühr zählt für den ganzen Tag."
     },
     "open": {

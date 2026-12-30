@@ -440,7 +440,7 @@ def test_problems_read_as_on_the_diagnostic_screen() -> None:
         "environ 6,0 Go et risque d'échouer."
     )
     assert problem_text("memory_heavy", {"used": "1100"}, "en").startswith(
-        "WattSlot has been using 1100 MB of memory"
+        "WattSlot has been using 1,100 MB of memory"
     )
     assert "18 Octobre 2026" in problem_text(
         "impossible_data_unknown",

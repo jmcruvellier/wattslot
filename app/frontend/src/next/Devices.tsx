@@ -7,7 +7,7 @@ import { useState } from "react";
 import type { HomeDevice } from "../home/types";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, duration, kwh, longDate, percent, power, wholeHour } from "../plan/format";
+import { clock, duration, kwh, longDate, power, sharePart, wholeHour } from "../plan/format";
 import { useDay, useDayHour, type DeviceEnergy } from "./data";
 import { DeviceFile } from "./DeviceFile";
 import { EnergyList } from "./EnergyList";
@@ -283,7 +283,7 @@ function Total({ devices }: { devices: DeviceEnergy[] }) {
       {costs.length > 0 && (
         <strong>
           {money(costs.reduce((sum, item) => sum + (item.cost ?? 0), 0))}
-          {share < 0.995 && <small> {t("next.cost_share", { percent: percent(Math.floor(share * 100)) })}</small>}
+          {share < 0.995 && <small> {t("next.cost_share", { percent: sharePart(share * 100) })}</small>}
         </strong>
       )}
     </p>

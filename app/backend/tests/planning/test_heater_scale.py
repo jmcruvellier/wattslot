@@ -252,8 +252,8 @@ def test_the_plan_says_the_heating_time() -> None:
 
 
 def test_durations_are_written_like_the_screen() -> None:
-    from wattslot.planning.explain import duration_text
+    from wattslot.languages import duration
 
-    assert duration_text(280, "fr") == "4 h 40"
-    assert duration_text(180, "fr") == "3 h"
-    assert duration_text(285, "en") == "4 h 45 min"
+    assert duration(280, "fr") == "4h40"
+    assert duration(180, "fr") == "3h"
+    assert duration(285, "en") == "4 h 45 min"

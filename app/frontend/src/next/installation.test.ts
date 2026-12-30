@@ -25,7 +25,7 @@ describe("valeur du moment", () => {
   });
 
   it("pas de mesure : jamais au repos", () => {
-    expect(said("battery", { battery_w: null, soc_percent: 60 })).toEqual({ value: "60 %", state: "next.state.unknown_flow" });
+    expect(said("battery", { battery_w: null, soc_percent: 60 })).toEqual({ value: "60%", state: "next.state.unknown_flow" });
     for (const [which, key] of [["battery", "battery_w"], ["grid", "grid_w"], ["sun", "production_w"]] as const)
       expect(said(which, { [key]: null, soc_percent: null })).toEqual({ value: null, state: "next.no_reading" });
   });

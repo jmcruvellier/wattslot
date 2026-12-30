@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { power, setNumberLanguage } from "../plan/format";
 import { TODAY } from "../plan/testViews";
 import type { Bar, DeviceStatus, TimelineRow } from "../plan/types";
-import { costOf, coverageOf, cycleState, dayLines, dayRows, drawnEnds, elapsed, eveTotal, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, rests, segLabel, shareText, sum, trend } from "./model";
+import { costOf, coverageOf, cycleState, dayLines, dayRows, drawnEnds, elapsed, eveTotal, floors, floorShares, hourReading, houseSoc, joints, labelSides, namePlaces, offPeak, periodCells, powerRuns, powerSpeeds, rests, segLabel, partText, sum, trend } from "./model";
 import { balance, dayReport, house, reportHour } from "./testData";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -416,9 +416,9 @@ describe("tendances face à la première prévision", () => {
 describe("parts de la maison", () => {
   it("calculées sur les valeurs non arrondies, sans forcer le total à 100", () => {
     setNumberLanguage("fr");
-    expect([1.8, 1.3, 5.8, 4.3].map((value) => shareText(value, 13.2))).toEqual(["14 %", "10 %", "44 %", "33 %"]);
-    expect(shareText(0.01, 13)).toBe("< 1 %");
-    expect(shareText(0, 0)).toBe("0 %");
+    expect([1.8, 1.3, 5.8, 4.3].map((value) => partText(value, 13.2))).toEqual(["14 %", "10 %", "44 %", "33 %"]);
+    expect(partText(0.01, 13)).toBe("< 1 %");
+    expect(partText(0, 0)).toBe("0 %");
   });
 });
 

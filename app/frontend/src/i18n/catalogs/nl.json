@@ -153,7 +153,7 @@
       "consumption_actual": "Gemeten verbruik",
       "soc": "Gepland laadniveau",
       "soc_actual": "Gemeten laadniveau",
-      "floor": "Ondergrens {pct} %",
+      "floor": "Ondergrens {pct}%",
       "import_actual": "Gemeten afname",
       "export_actual": "Gemeten overschot",
       "grid": "Gepland net (afname − overschot)",
@@ -166,7 +166,7 @@
       "seconds": "berekend in {seconds} s",
       "production": "Productie",
       "soc": "Laadniveau",
-      "soc_value": "{start} → {end} %",
+      "soc_value": "{start} → {end}%",
       "soc_max": "maximum",
       "import": "Afname van het net",
       "import_peak": "waarvan piekuren",
@@ -218,7 +218,7 @@
       "failed": "De bewerking is mislukt: zie de diagnose."
     },
     "freshness": {
-      "stale_today": "⚠️ Laatste berekening {hours} u {minutes} geleden: de automatische berekeningen lijken onderbroken.",
+      "stale_today": "⚠️ Laatste berekening {duration} geleden: de automatische berekeningen lijken onderbroken.",
       "stopped_yesterday": "⚠️ De berekeningen van gisteren stopten om {time}: de automatische berekeningen zijn waarschijnlijk onderbroken."
     },
     "notices": "Waarschuwingen bij het plan",
@@ -356,7 +356,7 @@
         "no_cycle": "niet gestart",
         "measured": "{kwh} kWh gemeten",
         "energy": "{kwh} kWh gepland",
-        "full_proposed": "100 % voorgesteld"
+        "full_proposed": "100% voorgesteld"
       },
       "battery_measured": "{name} (gemeten)",
       "no_surplus": "Geen zonne-overschot verwacht (productie {production} kWh, verbruik {consumption} kWh): geen apparaat gepland.",
@@ -421,7 +421,7 @@
           "missing": "{hours} van de 24 uur zonder genoeg metingen (minder dan 3 dagen): hun verbruik telt als nul."
         },
         "consumption_regularity": {
-          "text": "Regelmaat: het verbruik varieert ongeveer {percent} % van dag tot dag.",
+          "text": "Regelmaat: het verbruik varieert ongeveer {percent}% van dag tot dag.",
           "good": "Het is goed te voorspellen.",
           "fair": "Verschillen van dag tot dag zijn mogelijk.",
           "poor": "Een dag kan sterk van het gemiddelde afwijken."
@@ -543,11 +543,11 @@
       "cost_more_tiny": "minder dan {amount} meer",
       "cost_saving_tiny": "minder dan {amount} besparing",
       "cost_saving": "ongeveer {amount} besparing",
-      "week_as_set": "zoals ingesteld: {levels} %",
+      "week_as_set": "zoals ingesteld: {levels}%",
       "week_proposed": "voorgesteld: {range}",
       "day_proposed_grid": "Voorgestelde netlading tot {to}",
       "day_proposed_hold": "Voorgesteld: geen ontlading tot {to}",
-      "day_full": "Batterij vol, 100 % (met het voorstel)",
+      "day_full": "Batterij vol, 100% (met het voorstel)",
       "day_programmed_grid": "Netlading gepland tot {to}",
       "day_programmed_hold": "Geen ontlading gepland tot {to}",
       "day_programmed_detail": "door het script",
@@ -739,7 +739,7 @@
         },
         "plan_gap": {
           "title": "Afwijking van het plan",
-          "help": "Een geplande cyclus is 30 minuten na zijn tijdstip niet begonnen, of de zonneproductie wijkt meer dan 25 % af van de prognose."
+          "help": "Een geplande cyclus is 30 minuten na zijn tijdstip niet begonnen, of de zonneproductie wijkt meer dan 25% af van de prognose."
         },
         "battery_full": {
           "title": "Batterij vol vóór de middag",
@@ -747,7 +747,7 @@
         },
         "forecast_drop": {
           "title": "Prognose voor morgen daalt",
-          "help": "De geplande productie voor morgen daalt met meer dan 30 % ten opzichte van de hoogste prognose tot nu toe."
+          "help": "De geplande productie voor morgen daalt met meer dan 30% ten opzichte van de hoogste prognose tot nu toe."
         },
         "week": {
           "title": "Weekplanning",
@@ -1694,9 +1694,9 @@
       "internal_error": "Fout bij {component}: {error}",
       "live_readings_refused": "Home Assistant weigert de metingen van de sensoren te versturen: {error}",
       "writes_behind": "{count} metingen wachten om opgeslagen te worden: het apparaat kan het niet meer bijhouden.",
-      "disk_low": "Nog maar {free} GB vrij ({percent} %) op de gegevensschijf van WattSlot.",
+      "disk_low": "Nog maar {free} GB vrij ({percent}%) op de gegevensschijf van WattSlot.",
       "backup_space": "Nog maar {free} GB vrij op de gegevensschijf: een back-up van WattSlot heeft ongeveer {needed} GB nodig en kan mislukken.",
-      "memory_high": "WattSlot gebruikt al 15 minuten {used} MB geheugen, {percent} % van de limiet van zijn container.",
+      "memory_high": "WattSlot gebruikt al 15 minuten {used} MB geheugen, {percent}% van de limiet van zijn container.",
       "memory_heavy": "WattSlot gebruikt al 15 minuten {used} MB geheugen, veel meer dan gewoonlijk.",
       "plan_slow": "De laatste berekening van het plan duurde {minutes} minuten, veel langer dan gewoonlijk.",
       "no_statistics": "Geen geschiedenis in Home Assistant voor: {devices}.",
@@ -1763,7 +1763,7 @@
     "day": "Dag",
     "forecast": "Prognose",
     "measured": "Gemeten",
-    "ratio": "Over deze dagen is de gemeten productie {percent} % van de prognose.",
+    "ratio": "Over deze dagen is de gemeten productie {percent}% van de prognose.",
     "no_ratio": "Nog niet genoeg gemeten productie om te vergelijken.",
     "reason": {
       "no_panels": "Geen panelen beschreven: geen Open-Meteo-prognose om te vergelijken.",
@@ -2494,7 +2494,8 @@
       "unpriced": "{count} u zonder bekende prijs, niet in de kosten opgenomen."
     },
     "hours_missing": "{count} u zonder meting, niet in deze totalen opgenomen.",
-    "autonomy_help": "Deel van het verbruik gedekt door zon en batterij",
+    "autonomy_help": "Deel van het verbruik dat uw zon dekt, rechtstreeks of via de batterij. Wat de batterij van het net heeft geladen, telt niet mee.",
+    "autonomy_grid": "{kwh} uit de batterij komt van het net ({share} van het verbruik).",
     "sent": "Aan het net geleverd",
     "hour_by_hour": "Uur per uur",
     "devices_so_far": "Gemeten sinds middernacht.",
@@ -2551,6 +2552,7 @@
     "more_than_yesterday": "{amount} meer dan gisteren.",
     "same_as_yesterday": "Zelfde kosten als gisteren.",
     "measured_until": "Gemeten tot {time}, daarna gepland.",
+    "measured_none": "Alleen prognose, nog geen volledig uur gemeten.",
     "less_than_before": "{amount} minder dan de periode ervoor.",
     "more_than_before": "{amount} meer dan de periode ervoor.",
     "same_as_before": "Zelfde kosten als de periode ervoor.",
@@ -2980,11 +2982,11 @@
     "week_battery": "Batterij",
     "week_table_note": "In kWh, voorspeld door het plan. Batterij: niveau aan het begin, daarna aan het einde van de dag.",
     "full_sun": "Gunstige zonneproductie van {start} tot {end}",
-    "sun_more": "{percent} % meer zon dan vandaag",
-    "sun_less": "{percent} % minder zon dan vandaag",
+    "sun_more": "{percent}% meer zon dan vandaag",
+    "sun_less": "{percent}% minder zon dan vandaag",
     "sun_same": "Evenveel zon als vandaag",
-    "sun_than_more": "{percent} % meer dan vandaag",
-    "sun_than_less": "{percent} % minder dan vandaag",
+    "sun_than_more": "{percent}% meer dan vandaag",
+    "sun_than_less": "{percent}% minder dan vandaag",
     "sun_than_same": "zoals vandaag",
     "compare": {
       "title": "Eerste voorspelling en metingen, uur per uur",
@@ -3210,7 +3212,7 @@
       "read": "Gemeten {when}"
     },
     "hour_planned_same": "Gepland, zelfde duur",
-    "level_at": "{percent} % om {time}",
+    "level_at": "{percent}% om {time}",
     "hour_planned_whole": "Gepland, heel uur",
     "hour_open_note": "Lopend uur: ‘zelfde duur’ brengt de prognose voor het hele uur terug tot de al gemeten minuten, gelijkmatig verdeeld.",
     "total_consumption_measured": "Gemeten verbruik",
@@ -3220,6 +3222,7 @@
       "cost_measured": "Kosten gemeten tot {time}",
       "cost_estimated": "Geschatte kosten aan het einde van de dag",
       "consumption": "Verbruik: {measured} gemeten tot {time}, {estimated} geschat om middernacht.",
+      "consumption_none": "Verbruik: nog geen volledig uur gemeten, {estimated} geschat om middernacht.",
       "only_subscription": "Alleen gemeten uren, zonder prognose; het vastrecht telt voor de hele dag."
     },
     "open": {

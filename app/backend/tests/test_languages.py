@@ -5,7 +5,7 @@ recommandation, vues et notifications dans chaque langue."""
 import json
 import re
 import string
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -18,7 +18,7 @@ from tests.test_health import _settings
 from tests.test_views_day import state_of
 from tests.v1_oracle import STATES, v1
 from wattslot import notification_events
-from wattslot.languages import LANGUAGES, TO_REVIEW, language_of, number
+from wattslot.languages import LANGUAGES, TO_REVIEW, clock, end_clock, language_of, number
 from wattslot.main import create_app
 from wattslot.notifications import NotificationSettings
 from wattslot.planning.recommendation import recommendation, title
@@ -240,14 +240,14 @@ def test_the_impossible_data_warning_is_written_out_in_every_language() -> None:
 
     assert texts["fr"] == (
         "Prévisions arrêtées avant le Vendredi 23 Octobre 2026 : la consommation prévue à 20h "
-        "(10674 kWh) dépasse ce que votre maison peut tirer en une heure (11,5 kWh). Elle vient "
-        "d'un saut du capteur « Réseau » (sensor.grid_import) le Vendredi 16 Octobre 2026 à 20h : "
-        "64045 kWh comptés en une heure, sans doute une coupure du capteur. Les prévisions de ce "
-        "jour de la semaine resteront faussées jusqu'au Vendredi 27 Novembre 2026."
+        "(10\u202f674 kWh) dépasse ce que votre maison peut tirer en une heure (11,5 kWh). Elle "
+        "vient d'un saut du capteur « Réseau » (sensor.grid_import) le Vendredi 16 Octobre 2026 "
+        "à 20h : 64\u202f045 kWh comptés en une heure, sans doute une coupure du capteur. Les "
+        "prévisions de ce jour de la semaine resteront faussées jusqu'au Vendredi 27 Novembre 2026."
     )
     for lang, text in texts.items():
         assert "{" not in text and "NoPlanError" not in text and "None" not in text, lang
-        assert "sensor.grid_import" in text and "64045" in text, lang
+        assert "sensor.grid_import" in text and "64045" in re.sub(r"[.,\u202f]", "", text), lang
     bare = found.model_copy(update={"source_start": None})
     assert "Home Assistant" in warning_text(bare.warning(), "fr")
 
@@ -271,14 +271,15 @@ def test_a_missing_cycle_profile_says_why_and_what_to_do() -> None:
 def test_the_hours_of_a_warning_are_written_as_on_the_screen() -> None:
     """« 2 PM » et « 22h-7h » se lisaient en anglais à côté d'un écran en « 14:00 » (constaté
     le 02/12/2026) ; le français ne change pas."""
-    from wattslot.planning.warning_texts import hour, hour_minutes
+    from wattslot.languages import clock
+    from wattslot.planning.warning_texts import hour
 
-    assert hour(14, "fr") == "14h" and hour_minutes(680, "fr") == "11h20"
-    assert hour_minutes(600, "fr") == "10h"
+    assert hour(14, "fr") == "14h" and clock(680, "fr") == "11h20"
+    assert clock(600, "fr") == "10h"
     for lang in LANGUAGES:
         if lang != "fr":
             assert hour(14, lang) == "14:00" and hour(24, lang) == "0:00", lang
-            assert hour_minutes(600, lang) == "10:00" and hour_minutes(680, lang) == "11:20"
+            assert clock(600, lang) == "10:00" and clock(680, lang) == "11:20"
     warning = {
         "code": "contrainte_impossible",
         "params": {"equipement": "Chauffe-eau", "contraintes": "22h-7h, ≥15h"},
@@ -291,3 +292,42 @@ def test_the_hours_of_a_warning_are_written_as_on_the_screen() -> None:
 def test_a_warning_catalog_never_opens_a_file_outside_the_list() -> None:
     assert catalog("../plan/en") == catalog("fr")
     assert catalog("en") != catalog("fr")
+
+
+SOURCES = Path(__file__).parents[1] / "src" / "wattslot"
+
+
+def test_the_server_writes_numbers_and_times_like_the_screens() -> None:
+    """La même table est relue par l'interface (``plan/format.test.ts``)."""
+    from wattslot import languages
+
+    write: dict[str, Callable[[float, str, int], str]] = {
+        "energy": languages.energy_text,
+        "percent": lambda value, lang, _: languages.percent(value, lang),
+        "clock": lambda value, lang, _: languages.clock(value, lang),
+        "duration": lambda value, lang, _: languages.duration(int(value), lang),
+    }
+    table = Path(__file__).parents[2] / "frontend" / "src" / "i18n" / "numbers.json"
+    for lang, kind, value, digits, text in json.loads(table.read_text(encoding="utf-8")):
+        assert write[kind](value, lang, digits) == text, (lang, kind, value)
+
+
+def test_the_percent_sign_follows_the_language() -> None:
+    """« 92 % » et « 92% » se lisaient dans la même langue."""
+    for lang in LANGUAGES:
+        for folder in ("planning/locales", "planning/locales/warnings"):
+            text = (SOURCES / folder / f"{lang}.json").read_text(encoding="utf-8")
+            wrong = r"[0-9}]\s%" if lang in ("en", "nl", "it") else r"[0-9}]%"
+            assert re.findall(wrong, text) == [], (lang, folder)
+
+
+def test_a_span_ending_at_midnight_ends_at_24() -> None:
+    """« 22h-0h » dans le texte du plan, à côté d'une frise finie par « 24h » (30/12/2026)."""
+    assert [end_clock(at, "fr") for at in (1320, 1439.8, 1440, 1455)] == [
+        "22h",
+        "24h",
+        "24h",
+        "0h15",
+    ]
+    assert end_clock(1440, "en") == "24:00"
+    assert clock(1440, "fr") == "0h"

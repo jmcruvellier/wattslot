@@ -153,7 +153,7 @@
       "consumption_actual": "Measured consumption",
       "soc": "Planned SoC",
       "soc_actual": "Measured SoC",
-      "floor": "Floor {pct} %",
+      "floor": "Floor {pct}%",
       "import_actual": "Measured import",
       "export_actual": "Measured surplus",
       "grid": "Planned grid (import − surplus)",
@@ -166,7 +166,7 @@
       "seconds": "computed in {seconds} s",
       "production": "Production",
       "soc": "SoC",
-      "soc_value": "{start} → {end} %",
+      "soc_value": "{start} → {end}%",
       "soc_max": "peak",
       "import": "Grid import",
       "import_peak": "of which peak hours",
@@ -218,7 +218,7 @@
       "failed": "The operation failed: see the diagnostic."
     },
     "freshness": {
-      "stale_today": "⚠️ Last computation {hours} h {minutes} ago: automatic computations seem interrupted.",
+      "stale_today": "⚠️ Last computation {duration} ago: automatic computations seem interrupted.",
       "stopped_yesterday": "⚠️ Yesterday's computations stopped at {time}: automatic computations must have been interrupted."
     },
     "notices": "Plan warnings",
@@ -356,7 +356,7 @@
         "no_cycle": "not started",
         "measured": "{kwh} kWh measured",
         "energy": "{kwh} kWh planned",
-        "full_proposed": "100 % suggested"
+        "full_proposed": "100% suggested"
       },
       "battery_measured": "{name} (measured)",
       "no_surplus": "No solar surplus expected (production {production} kWh, consumption {consumption} kWh): no device scheduled.",
@@ -543,11 +543,11 @@
       "cost_more_tiny": "less than {amount} more",
       "cost_saving_tiny": "less than {amount} saved",
       "cost_saving": "about {amount} saved",
-      "week_as_set": "as set: {levels} %",
+      "week_as_set": "as set: {levels}%",
       "week_proposed": "suggested: {range}",
       "day_proposed_grid": "Suggested grid charge until {to}",
       "day_proposed_hold": "Suggested: no discharge until {to}",
-      "day_full": "Battery full, 100 % (with the suggestion)",
+      "day_full": "Battery full, 100% (with the suggestion)",
       "day_programmed_grid": "Grid charge scheduled until {to}",
       "day_programmed_hold": "No discharge scheduled until {to}",
       "day_programmed_detail": "by the script",
@@ -739,7 +739,7 @@
         },
         "plan_gap": {
           "title": "Off plan",
-          "help": "A planned cycle has not started 30 minutes after its time, or solar production is more than 25 % away from the forecast."
+          "help": "A planned cycle has not started 30 minutes after its time, or solar production is more than 25% away from the forecast."
         },
         "battery_full": {
           "title": "Battery full before noon",
@@ -747,7 +747,7 @@
         },
         "forecast_drop": {
           "title": "Tomorrow's forecast drops",
-          "help": "Tomorrow's planned production drops by more than 30 % against the highest forecast seen so far."
+          "help": "Tomorrow's planned production drops by more than 30% against the highest forecast seen so far."
         },
         "week": {
           "title": "This week's plan",
@@ -2494,7 +2494,8 @@
       "unpriced": "{count} h without a known price, left out of the cost."
     },
     "hours_missing": "{count} h without measurement, left out of these totals.",
-    "autonomy_help": "Share of consumption covered by the sun and the battery",
+    "autonomy_help": "Share of consumption covered by your sun, directly or through the battery. What the battery took from the grid does not count.",
+    "autonomy_grid": "{kwh} supplied by the battery came from the grid ({share} of consumption).",
     "sent": "Sent to the grid",
     "hour_by_hour": "Hour by hour",
     "devices_so_far": "Measured since midnight.",
@@ -2551,6 +2552,7 @@
     "more_than_yesterday": "{amount} more than yesterday.",
     "same_as_yesterday": "Same cost as yesterday.",
     "measured_until": "Measured until {time}, planned after that.",
+    "measured_none": "Forecast only, no full hour measured yet.",
     "less_than_before": "{amount} less than the period before.",
     "more_than_before": "{amount} more than the period before.",
     "same_as_before": "Same cost as the period before.",
@@ -2980,11 +2982,11 @@
     "week_battery": "Battery",
     "week_table_note": "In kWh, forecast by the plan. Battery: level at the start, then at the end of the day.",
     "full_sun": "Favourable solar production from {start} to {end}",
-    "sun_more": "{percent} % more sun than today",
-    "sun_less": "{percent} % less sun than today",
+    "sun_more": "{percent}% more sun than today",
+    "sun_less": "{percent}% less sun than today",
     "sun_same": "As much sun as today",
-    "sun_than_more": "{percent} % more than today",
-    "sun_than_less": "{percent} % less than today",
+    "sun_than_more": "{percent}% more than today",
+    "sun_than_less": "{percent}% less than today",
     "sun_than_same": "same as today",
     "compare": {
       "title": "First forecast and measurements, hour by hour",
@@ -3210,7 +3212,7 @@
       "read": "Read {when}"
     },
     "hour_planned_same": "Planned, same time",
-    "level_at": "{percent} % at {time}",
+    "level_at": "{percent}% at {time}",
     "hour_planned_whole": "Planned, whole hour",
     "hour_open_note": "Hour in progress: “same time” brings the forecast for the whole hour down to the minutes already measured, spreading it evenly.",
     "total_consumption_measured": "Measured consumption",
@@ -3220,6 +3222,7 @@
       "cost_measured": "Cost measured until {time}",
       "cost_estimated": "Estimated cost at the end of the day",
       "consumption": "Consumption: {measured} measured until {time}, {estimated} estimated at midnight.",
+      "consumption_none": "Consumption: no full hour measured yet, {estimated} estimated at midnight.",
       "only_subscription": "Measured hours only, no forecast; the standing charge counts for the whole day."
     },
     "open": {

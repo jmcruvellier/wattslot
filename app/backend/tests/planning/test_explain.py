@@ -8,10 +8,10 @@ import pytest
 
 from tests.v1_oracle import STATES, load, state_named
 from wattslot import currency, profiles
-from wattslot.languages import LANGUAGES
+from wattslot.languages import LANGUAGES, clock
 from wattslot.planning.assemble import configured
 from wattslot.planning.engine import Objective, load_kwh, plan_day
-from wattslot.planning.explain import catalog, clock, render, solar_percent
+from wattslot.planning.explain import catalog, render, solar_percent
 from wattslot.planning.inputs import from_v1
 from wattslot.planning.plan import Alternative, Explanation, Plan, Reason, RuntimePlan, Slot
 from wattslot.planning.problem import from_input

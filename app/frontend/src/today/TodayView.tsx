@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { ApiError, getJson, postJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { hourOfDay, minuteOfDay } from "../i18n/homeTime";
-import { clock, kwh, percent, time } from "../plan/format";
+import { clock, kwh, percent, percentText, time } from "../plan/format";
 import { RUN_EVENT } from "../plan/planView";
 import { actions, FullChargeCard, tonight } from "../plan/fullCharge";
 import { IndicatorsCard } from "../plan/InsightCards";
@@ -350,7 +350,7 @@ function NowCard({ now }: { now: Now | null }) {
   if (now.battery_w !== null || now.soc_percent !== null) {
     // Le niveau en grand, le mouvement dessous : sur une ligne, « 13 % · fournit 360 W » se
     // coupait en trois dans une tuile étroite.
-    const level = now.soc_percent !== null ? `${percent(now.soc_percent)} %` : null;
+    const level = now.soc_percent !== null ? `${percentText(now.soc_percent)}` : null;
     const flow = now.battery_w
       ? t(now.battery_w > 0 ? "today.now.charging" : "today.now.discharging", { kw: kw(now.battery_w) })
       : undefined;

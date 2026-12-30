@@ -4,7 +4,7 @@
 
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
-import { kwh } from "../plan/format";
+import { kwh, percentSign } from "../plan/format";
 import { countAxis, curve, envelope, nameMarks, niceStep, placeTip, useSize, type Line, type Reading } from "./plotMath";
 
 export interface Column {
@@ -19,6 +19,7 @@ export interface Column {
 export interface PlotProps {
   label: string; // nom du graphique pour les lecteurs d'écran
   unit: string; // axe de gauche
+  money?: (value: number, digits: number) => string; // graduations en montants, au centime
   domain: [number, number];
   lines?: Line[];
   columns?: Column[];
@@ -95,6 +96,7 @@ const NONE: ReadonlySet<string> = new Set();
 export default function Plot({
   label,
   unit,
+  money,
   domain,
   lines: every = [],
   columns: all = [],
@@ -143,10 +145,15 @@ export default function Plot({
   const [up, down] = [above(columns), below(columns)]; // hauteurs dessinées
   const high = Math.max(min, ...left, ...above(all), ...(band ?? []).map((item) => item.high));
   const low = Math.min(0, ...below(all), ...left);
-  const step = niceStep(high - low, Math.max(2, Math.min(tight ? 7 : 5, Math.floor(height / 42 / zoom))));
+  const step = niceStep(high - low, Math.max(2, Math.min(tight ? 7 : 5, Math.floor(height / 42 / zoom))), money ? 0.01 : 0);
   const top = tight ? high * 1.04 : Math.ceil(high / step - 1e-6) * step;
   const bottom = tight ? low * 1.04 : Math.floor(low / step + 1e-6) * step;
-  const longest = `${kwh(Math.max(top, -bottom), step % 1 === 0 ? 0 : 1)} ${unit}`.length;
+  // Un montant a ses centimes, ou aucune décimale : « 0,4 € » se lisait à côté de « 0,20 € ».
+  const fine = step % 1 === 0 ? 0 : (step * 10) % 1 === 0 ? 1 : Math.abs(step * 100 - Math.round(step * 100)) < 1e-6 ? 2 : 3;
+  const digits = money && fine > 0 ? 2 : fine;
+  // La dernière graduation porte l'unité, à la place qu'elle a dans la langue : « €0.40 ».
+  const topLabel = (value: number) => (money ? money(value, digits) : `${kwh(value, digits)}${unit === "%" ? percentSign() : ` ${unit}`}`);
+  const longest = topLabel(Math.max(top, -bottom)).length;
   const rows = Math.max(1, Math.round((top - bottom) / step));
   const counts = counted && countAxis(Math.max(0, ...counted.points.map((point) => point.y ?? 0)), rows);
   const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 6.8 + 8) * zoom, right ? 50 * zoom : counts ? (String(counts.top).length * 6.8 + 14) * zoom : 8];
@@ -179,7 +186,6 @@ export default function Plot({
   const aside = !live || beside === "after" ? 0 : (drawn > live.y ? 20 : -20) * zoom;
   const levels: number[] = [];
   for (let value = Math.ceil(bottom / step - 1e-6) * step; value <= top + step / 1000; value += step) levels.push(Math.abs(value) < 1e-9 ? 0 : value);
-  const digits = step < 0.1 ? (Math.abs(step * 100 - Math.round(step * 100)) < 1e-6 ? 2 : 3) : step % 1 === 0 ? 0 : step * 10 % 1 === 0 ? 1 : 2;
 
   const nearest = (x: number) => stops.reduce((best, stop) => (Math.abs(stop - x) < Math.abs(best - x) ? stop : best), stops[0]);
   const point = (event: PointerEvent<HTMLDivElement>) => {
@@ -340,8 +346,7 @@ export default function Plot({
             const last = i === levels.length - 1;
             return (
               <span key={value} className="nx-axis" style={{ top: sy(value) - (gutters && value === bottom ? 6 * zoom : 0), right: size.width - padL + 6 }}>
-                {kwh(value, digits)}
-                {last && !gutters && ` ${unit}`}
+                {last && !gutters ? topLabel(value) : kwh(value, digits)}
               </span>
             );
           })}
@@ -349,7 +354,7 @@ export default function Plot({
             [25, 50, 75, 100].map((value) => (
               <span key={value} className="nx-axis nx-axis-right" style={{ top: sp(value), left: padL + width + 6 }}>
                 {value}
-                {value === 100 && !gutters && " %"}
+                {value === 100 && !gutters && percentSign()}
               </span>
             ))}
           {counts?.levels.map((value) => (

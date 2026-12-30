@@ -55,8 +55,8 @@ def test_a_cycle_comes_with_what_is_usual() -> None:
 
     text = " ; ".join(context._cycle(cycle, SimpleNamespace(usual=usual), "fr"))
 
-    assert "durée 4 h 10" in text and "552 W" in text
-    assert "d'habitude, sur 21 cycles : 2 h" in text
+    assert "durée 4h10" in text and "552 W" in text
+    assert "d'habitude, sur 21 cycles : 2h, " in text
     assert "durée inhabituelle" in text
 
 

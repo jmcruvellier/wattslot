@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { axisTick, clock, hour, setNumberLanguage, slotEnd, wholeHour } from "./format";
+import table from "../i18n/numbers.json";
+import type { Language } from "../i18n/translate";
+import { axisTick, clock, duration, endClock, hour, kwh, percentText, setNumberLanguage, shareText, slotEnd, wholeHour } from "./format";
 
 describe("graduations des axes", () => {
   afterEach(() => setNumberLanguage("en"));
@@ -35,11 +37,40 @@ describe("heures", () => {
     expect(clock(10 * 60 + 5, "fr")).toBe("10h05");
   });
 
+  it("finit une plage à minuit par « 24h » ; un moment, et une fin après minuit, gardent leur heure", () => {
+    expect([1320, 1439.8, 1440, 1455].map((at) => endClock(at, "fr"))).toEqual(["22h", "24h", "24h", "0h15"]);
+    expect(endClock(1440, "en")).toBe("24:00");
+    expect(clock(1440, "fr")).toBe("0h");
+  });
+
   it("finit la dernière tranche d'une infobulle par « 24h », comme les axes (07/12/2026)", () => {
     expect(slotEnd(14, "fr")).toBe("15h");
     expect(slotEnd(14, "en")).toBe("15:00");
     // « 23h–0h » se lisait sous un axe fini par « 24h ».
     expect(slotEnd(23, "fr")).toBe("24h");
     expect(slotEnd(23, "en")).toBe("24:00");
+  });
+});
+
+describe("énergies, pourcentages, heures et durées", () => {
+  afterEach(() => setNumberLanguage("en"));
+
+  it("écrit la table partagée avec le serveur", () => {
+    // Relue aussi par ``tests/test_languages.py``.
+    const write: Record<string, (value: number, digits: number, language: Language) => string> = {
+      energy: (value, digits) => `${kwh(value, digits)} kWh`,
+      percent: (value) => percentText(value),
+      clock: (value, _, language) => clock(value, language),
+      duration: (value, _, language) => duration(value, language),
+    };
+    for (const [language, kind, value, digits, text] of table as [Language, string, number, number, string][]) {
+      setNumberLanguage(language);
+      expect(write[kind](value, digits, language), `${language} ${kind} ${value}`).toBe(text.replaceAll("\u00a0", " "));
+    }
+  });
+
+  it("ne dit ni rien ni tout d'une part qui ne l'est pas", () => {
+    setNumberLanguage("fr");
+    expect([0, 0.2, 0.5, 99.4, 99.7, 100, null].map(shareText)).toEqual(["0 %", "< 1 %", "1 %", "99 %", "> 99 %", "100 %", "—"]);
   });
 });

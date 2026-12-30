@@ -9,7 +9,7 @@ import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
-import { clock, percent, wholeHour } from "../plan/format";
+import { endClock, percent, percentText, sharePart, shareText, wholeHour } from "../plan/format";
 import { LevelMark, LevelPill, QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
@@ -21,7 +21,7 @@ import { EnergyList } from "./EnergyList";
 import { DayRequests, RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
-import { COLORS, coverageOf, dayTotals, floors, floorShares, namePlaces, NAME_LINES, gapsOf, shareText, STACK, sum, trend, type Coverage } from "./model";
+import { COLORS, coverageOf, dayTotals, floors, floorShares, namePlaces, NAME_LINES, gapsOf, partText, STACK, sum, trend, type Coverage } from "./model";
 import { useHourPick, usePanel, useRequestsTab, type RequestsFocus } from "./panel";
 import { WeatherStrip } from "./Planning";
 import Plot from "./Plot";
@@ -77,7 +77,7 @@ export function StackedHouse({ balance }: { balance: Balance }) {
               {item.label}
             </span>
             <b>{energyText(item.value)}</b>
-            <em>{shareText(item.value, all)}</em>
+            <em>{partText(item.value, all)}</em>
           </li>
         ))}
       </ul>
@@ -139,7 +139,7 @@ function CostPane({ balance, state, costs, solar, battery, footnote, coverage, d
               <>
                 <b>
                   {t(more ? "next.extra" : "next.saved", { amount: euro(Math.abs(shown.amount)) })}
-                  {shown.percent !== null && ` (${percent(shown.percent)} %)`}
+                  {shown.percent !== null && ` (${percentText(shown.percent)})`}
                 </b>{" "}
                 {!more
                   ? t(solar && battery ? "next.saved_both" : solar ? "next.saved_solar" : "next.saved_battery")
@@ -213,6 +213,9 @@ function useMeasuredTime(report: DayReport | undefined): string {
   return wholeHour(report?.measured_until ?? 0, language);
 }
 
+/** Pied du jour en cours. Juste après minuit, « Mesuré jusqu'à 0h » annonçait une mesure qui n'existe pas. */
+const measuredNote = (t: ReturnType<typeof useI18n>["t"], until: number, language: ReturnType<typeof useI18n>["language"]) => (until < 1 ? t("next.measured_none") : t("next.measured_until", { time: wholeHour(Math.floor(until), language) }));
+
 /** Au-dessus du coût d'aujourd'hui : ce qu'il compte, et la consommation des deux façons. */
 function DayCostHead({ report, measured }: { report: DayReport; measured: boolean }) {
   const { t } = useI18n();
@@ -222,7 +225,7 @@ function DayCostHead({ report, measured }: { report: DayReport; measured: boolea
     <div className="nx-cost-basis">
       <b>{measured ? t("next.basis.cost_measured", { time }) : t("next.basis.cost_estimated")}</b>
       <small>
-        {t("next.basis.consumption", { time, measured: energyText(report.measured.balance.consumption_kwh), estimated: energyText(report.balance.consumption_kwh) })}
+        {t(report.measured.balance.consumption_kwh === null ? "next.basis.consumption_none" : "next.basis.consumption", { time, measured: energyText(report.measured.balance.consumption_kwh), estimated: energyText(report.balance.consumption_kwh) })}
       </small>
     </div>
   );
@@ -232,7 +235,7 @@ function DayCostHead({ report, measured }: { report: DayReport; measured: boolea
  * répartit pas entre les heures : il est dans les postes seulement. */
 function DayCosts({ report }: { report: DayReport }) {
   const { language, t } = useI18n();
-  const { money, price: priceText, symbol } = useCurrency();
+  const { axis, money, price: priceText, symbol } = useCurrency();
   const pick = useHourPick(report);
   const series = useSeries();
   const { hours, balance, costs } = report;
@@ -273,6 +276,7 @@ function DayCosts({ report }: { report: DayReport }) {
       <Plot
         label={t("next.cost_by_hour")}
         unit={symbol}
+        money={axis}
         domain={[0, 24]}
         ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
         stops={hours.map((item) => item.hour + 0.5)}
@@ -451,6 +455,7 @@ const hoursRow = (slot: Pick<Slot, "hours">, t: (key: string, values?: Record<st
  * dessin partout. Une charge achetée au réseau puis rendue par la batterie n'y compte pas. */
 function EnergyTotals({ balance, own, total, autonomy }: { balance: Balance; own: boolean; total: string; autonomy: string }) {
   const { t } = useI18n();
+  const fromGrid = balance.consumption_kwh ? ((balance.battery_grid_kwh ?? 0) / balance.consumption_kwh) * 100 : 0;
   return (
     <div className="nx-day-totals" data-own={own}>
       <p className="nx-energy-total">
@@ -462,12 +467,15 @@ function EnergyTotals({ balance, own, total, autonomy }: { balance: Balance; own
           <span>
             {autonomy}{"\u00a0"}<Help text={t("next.autonomy_help")} about={autonomy} />
           </span>
-          <b>{balance.autonomy_percent === null ? "—" : `${percent(balance.autonomy_percent)} %`}</b>
+          <b>{shareText(balance.autonomy_percent)}</b>
           {balance.autonomy_percent !== null && (
             <i>
               <u style={{ width: `${balance.autonomy_percent}%` }} />
             </i>
           )}
+          {/* Les étages comptent toute la batterie : sans cette ligne, 24 % et 25 % se lisaient à
+           * côté d'une autonomie de 37 % (29/12/2026). */}
+          {fromGrid >= 0.5 && <small>{t("next.autonomy_grid", { kwh: energyText(balance.battery_grid_kwh), share: shareText(fromGrid) })}</small>}
         </p>
       )}
     </div>
@@ -483,7 +491,7 @@ function EnergyFacts({ balance, solar, carbon, extra = [] }: { balance: Balance;
         { label: t("next.bought_grid"), value: energyText(balance.import_kwh) },
         (solar || (balance.export_kwh ?? 0) > 0.05) && { label: t("next.sent"), value: energyText(balance.export_kwh) },
         solar && { label: t("next.solar_production"), value: energyText(balance.production_kwh) },
-        solar && { label: t("next.self_consumption"), value: balance.self_consumption_percent === null ? "—" : `${percent(balance.self_consumption_percent)} %` },
+        solar && { label: t("next.self_consumption"), value: shareText(balance.self_consumption_percent) },
         ...extra,
         co2Fact(balance, carbon, t),
       ]}
@@ -500,11 +508,11 @@ function ConsumptionPane({ report }: { report: DayReport }) {
   const only = report.basis === "measured";
   const time = useMeasuredTime(report);
   const last = (only ? hours.filter((item) => item.measured) : hours).at(-1)?.soc_percent ?? null;
-  const share = (value: number | null) => (value === null ? "—" : `${percent(value)} %`);
+  const share = percentText;
   const known = hours.some((item) => item.consumption_kwh !== null || item.import_kwh !== null);
   const suffix = only ? "_measured" : when === "past" ? "" : when === "today" ? "_estimated" : "_planned";
   const note = [
-    when === "past" ? balance.hours_missing === 0 && t("next.all_measured") : when === "future" ? t("next.all_planned") : only ? `${t("next.measured")} ${t("next.until", { time })}.` : t("next.measured_until", { time }),
+    when === "past" ? balance.hours_missing === 0 && t("next.all_measured") : when === "future" ? t("next.all_planned") : only ? `${t("next.measured")} ${t("next.until", { time })}.` : measuredNote(t, report.measured_until ?? 0, language),
     balance.hours_missing > 0 && t("next.hours_missing", { count: balance.hours_missing }),
   ];
   return (
@@ -572,7 +580,7 @@ function DevicesShare({ devices, unmeasured, total }: { devices: DeviceEnergy[];
   const details = unmeasured && [
     t("next.share_rest_help"),
     unmeasured.cost_eur !== null && money(unmeasured.cost_eur),
-    unmeasured.solar_percent !== null && house.solar && t("next.solar_share", { percent: percent(unmeasured.solar_percent) }),
+    unmeasured.solar_percent !== null && house.solar && t("next.solar_share", { percent: sharePart(unmeasured.solar_percent) }),
   ];
   return (
     <div className="nx-devices-share">
@@ -627,7 +635,7 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
   const missing = accuracy.missing ?? [];
   const points = (value: number) => t("next.point_other", { count: percent(value) });
   const gap = (item: Accuracy["items"][number]) =>
-    item.key === "battery" ? points(item.gap) : item.percent === null ? energyText(Math.abs(item.gap), 2) : `${item.gap < 0 ? "−" : "+"}${percent(Math.abs(item.percent))} %`;
+    item.key === "battery" ? points(item.gap) : item.percent === null ? energyText(Math.abs(item.gap), 2) : `${item.gap < 0 ? "−" : "+"}${percentText(Math.abs(item.percent))}`;
   const badge = t(`next.precision_level.${accuracy.level}`);
   const said = [
     t(today ? "next.precision_so_far" : "next.precision_day", { hours: accuracy.hours, time: wholeHour(accuracy.until ?? 24, language) }),
@@ -656,7 +664,7 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
                       {t(`next.precision_item.${item.key}`)} <b>{gap(item)}</b>
                     </span>
                     <span className="quality-line">
-                      {item.key === "battery" ? `${percent(item.forecast)} → ${percent(item.measured)} %` : `${energyText(item.forecast)} → ${energyText(item.measured)}`}
+                      {item.key === "battery" ? `${percent(item.forecast)} → ${percentText(item.measured)}` : `${energyText(item.forecast)} → ${energyText(item.measured)}`}
                     </span>
                   </span>
                 </li>
@@ -683,7 +691,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
   if (!view) return <Message title={t(report.when === "future" ? "next.no_plan_day" : "next.forecast_not_kept")} />;
   const capacity = view.battery_capacity_kwh;
   const amount = (line: CardLine, value: number | null) =>
-    (line.key === "soc" || line.key === "soc_max") && value !== null && capacity ? `${percent((value / capacity) * 100)} %` : energyText(value);
+    (line.key === "soc" || line.key === "soc_max") && value !== null && capacity ? percentText((value / capacity) * 100) : energyText(value);
   const { balance } = report;
   // Journée entière : les totaux et les niveaux du Bilan, relus dans les mesures. Ceux gardés avec
   // le plan s'arrêtent à son dernier relevé.
@@ -758,7 +766,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
                 report.solar && {
                   label: t("next.line.production"),
                   value: energyText(totals.production ?? view.summary.production_kwh),
-                  help: view.weather.best_kwh && view.weather.share_percent !== null ? t("next.share_of_best", { percent: percent(view.weather.share_percent), days: view.weather.best_days ?? 0 }) : undefined,
+                  help: view.weather.best_kwh && view.weather.share_percent !== null ? t("next.share_of_best", { percent: sharePart(view.weather.share_percent), days: view.weather.best_days ?? 0 }) : undefined,
                 },
                 { label: t("next.line.grid_import"), value: energyText(balance.import_kwh) },
                 report.solar && { label: t("next.line.grid_export"), value: energyText(balance.export_kwh) },
@@ -766,10 +774,10 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
                 report.battery && { label: t("next.line.discharge"), value: energyText(balance.discharge_kwh) },
                 report.battery && {
                   label: t("next.line.soc_max"),
-                  value: `${percent(report.soc_max_percent ?? view.summary.soc_max_percent)} %`,
-                  help: t("next.at_time", { time: clock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
+                  value: percentText(report.soc_max_percent ?? view.summary.soc_max_percent),
+                  help: t("next.at_time", { time: endClock((report.soc_max_hour ?? view.summary.soc_max_hour) * 60, language) }),
                 },
-                report.battery && { label: t("next.line.soc"), value: `${percent(totals.soc ?? view.summary.soc_end_percent)} %` },
+                report.battery && { label: t("next.line.soc"), value: percentText(totals.soc ?? view.summary.soc_end_percent) },
                 co2Fact(balance, report.carbon, t),
               ]}
             />
@@ -818,7 +826,7 @@ function Co2Row({ report }: { report: DayReport }) {
       <td>
         {gap === null ? "—" : (
           <span className="nx-trend" data-tone={gap > 0 ? "bad" : gap < 0 ? "good" : "same"}>
-            {gap === 0 ? "–" : `${gap > 0 ? "↑ +" : "↓ −"}${percent(Math.abs(gap))} %`}
+            {gap === 0 ? "–" : `${gap > 0 ? "↑ +" : "↓ −"}${percentText(Math.abs(gap))}`}
           </span>
         )}
       </td>
@@ -842,7 +850,7 @@ function useDayFootnote(report: DayReport | undefined, now: number | null): stri
   }
   // Dit au-dessus du coût dès qu'une heure est mesurée (``DayCostHead``).
   const until = report.measured ? null : (report.measured_until ?? now);
-  if (until !== null) parts.push(t("next.measured_until", { time: wholeHour(Math.floor(until), language) }));
+  if (until !== null) parts.push(measuredNote(t, until, language));
   return parts.join(" ");
 }
 
@@ -1035,7 +1043,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
 
 function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs: React.ReactNode; start: string | null }) {
   const { language, t } = useI18n();
-  const { code, money, symbol } = useCurrency();
+  const { axis, code, money, symbol } = useCurrency();
   const { go } = usePanel();
   const { today } = useShell();
   const [tab, setTab] = useState<"energy" | "cost" | "devices">("energy");
@@ -1146,6 +1154,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
                   <Plot
                     label={t(period === "month" ? "next.cost_by_day" : "next.cost_by_month")}
                     unit={symbol}
+        money={axis}
                     domain={[0, size]}
                     ticks={ticks}
                     stops={cells.map((cell) => cell.from + 0.5)}

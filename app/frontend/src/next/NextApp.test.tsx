@@ -229,7 +229,7 @@ describe("nouveau design", () => {
     };
     serve([WASHER, SOLAR, BATTERY], { "api/history/period/year": year, "api/views/today": { ...TODAY, day: "2026-06-10" } });
     await open("#/report/year");
-    expect(await screen.findByText("Maison mesurée du 11 mai au 10 juin ; 3000 h sans mesure sur la période, absentes des totaux. Période en cours, mesurée jusqu'au 10 juin à 14h.")).toBeInTheDocument();
+    expect(await screen.findByText("Maison mesurée du 11 mai au 10 juin ; 3 000 h sans mesure sur la période, absentes des totaux. Période en cours, mesurée jusqu'au 10 juin à 14h.")).toBeInTheDocument();
     const chart = await screen.findByRole("group", { name: "Consommation et échanges réseau" });
     expect(document.querySelectorAll(".nx-summary .nx-plot")).toHaveLength(1);
     // Le mois en cours a son propre signe, distinct de « mesuré en partie ».
@@ -332,6 +332,31 @@ describe("nouveau design", () => {
     await open("#/report/day/2026-06-09");
     await screen.findAllByText(/9,0 kWh/);
     expect(screen.queryByText(/^Production solaire :/)).toBeNull();
+  });
+
+  it("Bilan : l'autonomie dit la part de la batterie chargée au réseau, qu'elle ne compte pas", async () => {
+    // 29/12/2026 : 24 % de soleil et 25 % de batterie se lisaient à côté de 37 % d'autonomie.
+    const day = (grid: number, share: number) => ({ "api/history/day": dayReport({ day: "2026-06-09", when: "past", measured_until: null, balance: balance({ consumption_kwh: 16.5, solar_kwh: 3.96, battery_kwh: 4.16, battery_grid_kwh: grid, autonomy_percent: share, cost_eur: 1 }) }) });
+    serve([WASHER, SOLAR, BATTERY], day(1.96, 37.4));
+    const { unmount } = await open("#/report/day/2026-06-09");
+    const autonomy = () => document.querySelector(".nx-energy-autonomy")!;
+    await waitFor(() => expect(autonomy()).toHaveTextContent(/37 %.*2,0 kWh fournis par la batterie proviennent du réseau \(12 % de la consommation\)\./));
+    unmount();
+
+    // Rien, ou presque, venu du réseau : pas de ligne en plus.
+    serve([WASHER, SOLAR, BATTERY], day(0.02, 49.1));
+    await open("#/report/day/2026-06-09");
+    await waitFor(() => expect(autonomy()).toHaveTextContent(/49 %/));
+    expect(autonomy()).not.toHaveTextContent(/réseau/);
+  });
+
+  it("Bilan juste après minuit : aucune heure complète mesurée, dit sans tiret", async () => {
+    const report = dayReport({ measured_until: 0, balance: balance({ consumption_kwh: 12.8, cost_eur: 2.15 }), measured: { until: "2026-06-09T22:00:00Z", balance: balance({ hours: 0 }), costs: null } });
+    serve([WASHER, SOLAR, BATTERY], { "api/history/day": report });
+    await open("#/report/day");
+    expect(await screen.findByText("Consommation : aucune heure complète mesurée pour l'instant, 12,8 kWh estimés à minuit.")).toBeInTheDocument();
+    expect(screen.getByText("Prévision uniquement, aucune heure complète mesurée pour l'instant.")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("Mesuré jusqu'à 0h");
   });
 
   it("Maintenant : météo, à venir, puis coût, qui ouvre le bilan, sans second coût plus bas", async () => {
