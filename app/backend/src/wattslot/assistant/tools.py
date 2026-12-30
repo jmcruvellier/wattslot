@@ -837,6 +837,16 @@ def estimate_texts(span: "SpanReport", lang: str) -> dict[str, str]:
     return found
 
 
+def _with_estimates(result: dict[str, Any], span: "SpanReport", lang: str) -> dict[str, Any]:
+    """Les équipements sans capteur, avant la longue liste des mesures et jamais dedans. Un jour
+    seul les oubliait (banc du 30/12/2026)."""
+    guessed = estimate_texts(span, lang)
+    if not guessed:
+        return result
+    (key, head), *others = result.items()
+    return {key: head, "estimated_without_sensor": guessed, **dict(others)}
+
+
 def together(span: "SpanReport", energy: "DeviceEnergy", lang: str) -> str | None:
     """Ce qu'un équipement et celui d'en amont ont consommé ensemble, tout fait : même averti,
     qwen3 additionnait les deux (5 fois sur 5 au banc du 30/12/2026)."""
@@ -944,8 +954,7 @@ async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, An
         "measured": _energy_texts(measured, lang),
     }
     add_device_notes(result, span, lang)
-    if guessed := estimate_texts(span, lang):
-        result["estimated_without_sensor"] = guessed
+    result = _with_estimates(result, span, lang)
     if span.balance.cost_eur is not None:
         result["cost"] = cost_text(span.balance.cost_eur, span.balance.subscription_eur, lang)
     if span.balance.hours_missing:
@@ -1028,6 +1037,7 @@ async def get_energy(state: Any, day: str = "today") -> dict[str, Any]:
     }
     if span_of_day is not None:
         add_device_notes(result, span_of_day, lang)
+        result = _with_estimates(result, span_of_day, lang)
     if view is None:
         return result
     production = round(sum(h.production_kwh for h in view.hours), 2)

@@ -808,6 +808,29 @@ def test_the_assistant_never_calls_an_estimate_a_measure(world: World) -> None:
     assert "≈" in texts["Climatisation"] and "pas une mesure" in texts["Climatisation"]
 
 
+@pytest.mark.parametrize("asked", ["2026-12-29", "2026-12"])
+def test_the_assistant_gets_the_estimate_of_a_day_and_of_a_period(
+    world: World, monkeypatch: pytest.MonkeyPatch, asked: str
+) -> None:
+    """Un jour seul l'oubliait : « Combien la climatisation a consommé hier ? » restait sans
+    réponse au banc du 30/12/2026."""
+    world.declare(since="2026-12-02")
+
+    async def span(_: Any, first: date, last: date) -> Any:
+        return house_history.span_report(world.state, world.house, first, last, NOW)
+
+    async def no_view(*_: Any) -> None:
+        return None
+
+    monkeypatch.setattr(tools, "measured_span", span)
+    monkeypatch.setattr(tools, "day_view_of", no_view)
+    monkeypatch.setattr(tools, "today_of", lambda _: TODAY)
+    found = asyncio.run(tools.get_energy(world.state, asked))
+    assert list(found)[1] == "estimated_without_sensor"
+    assert found["estimated_without_sensor"]["Climatisation"].startswith("≈ ")
+    assert "Climatisation" not in found["measured"].get("devices", {})
+
+
 def test_a_gap_cites_the_declared_device_as_a_guess(world: World) -> None:
     from wattslot.planning.forecast_gaps import Facts, consumption_reasons
 
