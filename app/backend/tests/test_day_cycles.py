@@ -105,6 +105,44 @@ def test_a_cycle_past_midnight_is_counted_whole_on_its_first_day(
     assert (found.cost_eur, found.solar_percent) == (0.25, 0.0)  # moitié à 0,30, moitié à 0,20
 
 
+def past_bars(
+    monkeypatch: pytest.MonkeyPatch, cycle: Cycle, day: date, *extra: Aggregate
+) -> list[tuple[Any, ...]]:
+    home = _measured(house(SOLAR, GRID, WASHER, tariff=OFF_PEAK), *extra)
+    monkeypatch.setattr(house_history, "cycle_logs", lambda *_: {"washer": CycleLog((cycle,))})
+    return [
+        (b.start_hour, b.end_hour, b.energy_kwh, b.since_hour, b.whole_kwh)
+        for row in house_history.past_rows(None, home, day)
+        for b in row.actual
+    ]
+
+
+def test_an_older_day_shows_the_end_of_a_cycle_begun_the_day_before(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Chauffe-eau parti à 23 h 30 : le lendemain, la frise ne montrait rien (30/12/2026)."""
+    cycle = Cycle(at(23, 30), at(0, 30, day=NEXT), 1.0, shape=(0.3, 0.3, 0.3, 0.1), night=True)
+    assert past_bars(monkeypatch, cycle, NEXT) == [(0.0, 0.5, 0.4, 23.5, 1.0)]
+    # Le jour du départ garde le cycle entier ; le surlendemain n'en dit rien.
+    assert past_bars(monkeypatch, cycle, DAY) == [(23.5, 24.5, 1.0, None, None)]
+    assert past_bars(monkeypatch, cycle, NEXT + timedelta(days=1)) == []
+
+
+def test_a_cycle_ended_at_midnight_leaves_the_next_day_empty(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cycle = Cycle(at(23), at(0, day=NEXT), 1.0, shape=(0.25,) * 4)
+    assert past_bars(monkeypatch, cycle, NEXT) == []
+
+
+def test_the_end_of_a_night_cycle_known_by_its_hours_follows_the_meter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cycle = Cycle(at(23), at(1, day=NEXT), 1.0, hourly=True)
+    meter = hours("sensor.washer", {at(23): 0.25, at(0, day=NEXT): 0.75})
+    assert past_bars(monkeypatch, cycle, NEXT, *meter) == [(0.0, 1.0, 0.75, 23.0, 1.0)]
+
+
 def test_an_hour_not_measured_yet_leaves_no_partial_value(monkeypatch: pytest.MonkeyPatch) -> None:
     done = Cycle(at(11), at(11, 30), 0.4, shape=(0.5, 0.5))
     fresh = Cycle(at(11, 45), at(12, 15), 0.6, shape=(0.5, 0.5))
