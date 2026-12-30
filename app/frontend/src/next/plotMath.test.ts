@@ -233,6 +233,12 @@ describe("place de l'infobulle", () => {
     expect(placeTip(at(560, 200), own).left).toBe(560 - 14 - 150);
   });
 
+  it("un graphique bas, trop étroit pour elle : dessous, la barre touchée reste visible", () => {
+    const low = { ...at(85, 60, 320), height: 100 };
+    expect(placeTip(low, { width: 270, height: 95 })).toEqual({ left: 0, top: 100 });
+    expect(placeTip(low, { width: 150, height: 95 }).left).toBe(99);
+  });
+
   it("reste toujours dans le cadre", () => {
     for (const width of [170, 320, 600])
       for (let x = 0; x <= width; x += 10)

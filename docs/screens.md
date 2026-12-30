@@ -84,6 +84,13 @@ What a **day**, a **month** or a **year** cost, against what it would have cost 
 - When the cost is above what it would have been without the sun and the battery, the sentence says what the figure is worth: *so far*, *expected over the day*, *over the day*, or *over the measured hours* when some are missing. The charge of the battery from the grid is given as the cause only when it explains the difference by itself, with no hour missing.
 - **How it is calculated** gives the prices and the hours behind the figures.
 - What is not measured is written as such: hours without measurements are left out of the totals and counted, never estimated in silence.
+- **Unattributed consumption**, in the devices tab, is what the home used without any tracked device explaining it. A chart shows the hours it falls in (the months, for a year), and WattSlot breaks it down from the habits of the home:
+  - *Background consumption*: the level of the quiet hours, day and night, with its average power;
+  - *Recurring consumption*: what comes back at the same hours, at least one day in four or almost every week on the same day;
+  - *Occasional peaks*: a clear rise at an unusual hour;
+  - *Other consumption*: the small variations above the background, including habits too small to be recognised.
+
+  This is an estimate, made from the 28 closest measured days, before and after: that of the last two weeks may still move a little, never the total. WattSlot does not guess which appliance is running. It takes 14 measured days; below that, only the total is given.
 - A day keeps its measurements for as long as the hourly history (15 months by default).
 
 ## Devices
@@ -92,7 +99,7 @@ Appliances WattSlot can schedule under **Controllable**, the others under **Moni
 
 ![Devices](images/en/devices-desktop-light.png)
 
-**Devices behind another one.** In Home Assistant, a device of the Energy dashboard can have an *upstream device*: a UPS and the computer plugged into it, for example. WattSlot reads this link by itself, there is nothing to set. In **Devices** and **Report**, the computer stands under the UPS, linked to it by a line, and its energy counts once in the totals and in what is *not measured*.
+**Devices behind another one.** In Home Assistant, a device of the Energy dashboard can have an *upstream device*: a UPS and the computer plugged into it, for example. WattSlot reads this link by itself, there is nothing to set. In **Devices** and **Report**, the computer stands under the UPS, linked to it by a line, and its energy counts once in the totals and in the *unattributed consumption*.
 
 - The page of the UPS gives the **consumption not broken down**: what none of the devices behind it explains. It can be devices that are not tracked, its own consumption and its losses.
 - Shown without its upstream device (the other tab, a search), a device says where it is *included*.

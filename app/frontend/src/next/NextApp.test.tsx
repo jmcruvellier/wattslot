@@ -198,8 +198,8 @@ describe("nouveau design", () => {
     await open("#/report/day");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("tab", { name: "Appareils" }));
-    const rest = (await screen.findByText("Non mesuré")).closest(".nx-devices-share")!;
-    expect(rest).toHaveTextContent(/Non mesuré3,2 kWh/);
+    const rest = (await screen.findByText("Consommation non attribuée")).closest(".nx-devices-share")!;
+    expect(rest).toHaveTextContent(/Consommation non attribuée3,2 kWh/);
     const names = [...document.querySelectorAll(".nx-energy-list b")].map((item) => item.textContent);
     expect(names).toEqual(["Four", "Lave-linge"]);
   });
@@ -250,7 +250,7 @@ describe("nouveau design", () => {
     await user.click(screen.getByRole("tab", { name: "Appareils" }));
     const share = document.querySelector(".nx-devices-share")!;
     expect(share).toHaveTextContent(/mêmes heures150,0 kWh/);
-    expect(share).toHaveTextContent(/Non mesuré50,0 kWh/);
+    expect(share).toHaveTextContent(/Consommation non attribuée50,0 kWh25 % de la maison/);
     expect(share).toHaveTextContent(/La liste compte aussi 170,0 kWh/);
     expect(screen.getByRole("button", { name: /Lave-linge/ })).toHaveTextContent(/300,0 kWhcycles inconnus12,00 €sur 50 %/);
     expect(screen.getByRole("button", { name: /Four/ })).toHaveTextContent(/20,0 kWhnon chiffré/);

@@ -30,10 +30,15 @@
   - An energy gap is the difference between the two values you read. For the battery levels, the table says "Higher" or "Lower" instead of points.
 
 - **New: devices behind another one**
-  - A device plugged in behind another one, as set in the Energy dashboard of Home Assistant (*upstream device*), counts once: it was counted twice in the total of the tracked devices, and what is not measured was too low by as much. Past days, months and years are recomputed with the current links, so these figures can change.
+  - A device plugged in behind another one, as set in the Energy dashboard of Home Assistant (*upstream device*), counts once: it was counted twice in the total of the tracked devices, and the unattributed consumption was too low by as much. Past days, months and years are recomputed with the current links, so these figures can change.
   - **Devices** and **Report** show it under its upstream device, whose page gives the consumption not broken down. The Assistant knows the link too.
   - The advised prompt of the Assistant has one more line, so that a question about what a device used on a day is always looked up. Copy it again into your conversation agent (**Settings › Assistant**).
   - A meter that has stopped moving for 14 days after counting almost every day is said to be *unchanged since* that day, with an invitation to check its sensor. Its consumption is then unknown, on its page and for the Assistant, instead of zero.
+
+- **New: what the unattributed consumption is made of**
+  - "Not measured" becomes **Unattributed consumption** in **Report**: it is measured for the home, but no tracked device explains it.
+  - A chart shows the hours it falls in, or the months for a year. Below it, WattSlot tells apart the background, what comes back at the same hours, the occasional peaks and the rest.
+  - This is an estimate from the 28 closest measured days. It never names an appliance, and the totals and costs do not change.
 
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
@@ -71,6 +76,7 @@
   - A slot or a period that ends at midnight ends at *24:00*, no longer *0:00*, and large numbers of hours have a thousands separator.
   - **Report** explains its self-sufficiency: it counts the sun only, directly or through the battery. When the battery also gave back energy bought from the grid, a line says how much of it came from the grid.
     The expected self-sufficiency of tomorrow and the days after no longer takes that energy, still in the battery at midnight, for sun.
+  - On a phone, the bubble of a chart read by sliding a finger closes as soon as you touch elsewhere or scroll the page. It stayed open.
 
 - **Fixed: plan**
   - The charge of the battery from the grid is no longer counted in the expected consumption of the house. The estimated savings go down a little as a result.
@@ -106,10 +112,15 @@
   - Un écart d'énergie est la différence entre les deux valeurs que vous lisez. Pour les niveaux de la batterie, le tableau dit « Plus élevé » ou « Plus faible » au lieu de points.
 
 - **Nouveau : des appareils derrière un autre**
-  - Un appareil branché derrière un autre, comme réglé dans le tableau Énergie de Home Assistant (*appareil en amont*), compte une seule fois : il l'était deux fois dans le total des appareils suivis, et ce qui est non mesuré était trop faible d'autant. Les jours, mois et années passés sont recalculés avec les liens actuels : ces chiffres peuvent donc changer.
+  - Un appareil branché derrière un autre, comme réglé dans le tableau Énergie de Home Assistant (*appareil en amont*), compte une seule fois : il l'était deux fois dans le total des appareils suivis, et la consommation non attribuée était trop faible d'autant. Les jours, mois et années passés sont recalculés avec les liens actuels : ces chiffres peuvent donc changer.
   - **Appareils** et **Bilan** le montrent sous son appareil en amont, dont la fiche donne la consommation non détaillée. L'Assistant connaît aussi ce lien.
   - Le prompt conseillé de l'Assistant compte une ligne de plus, pour qu'une question sur ce qu'un appareil a consommé un jour soit toujours cherchée. Recopiez-le dans votre agent de conversation (**Réglages › Assistant**).
   - Un compteur qui n'avance plus depuis 14 jours, après avoir compté presque chaque jour, est dit *inchangé depuis* ce jour-là, avec une invitation à vérifier son capteur. Sa consommation est alors dite inconnue, sur sa fiche et par l'Assistant, au lieu de zéro.
+
+- **Nouveau : de quoi est faite la consommation non attribuée**
+  - « Non mesuré » devient **Consommation non attribuée** dans **Bilan** : elle est mesurée pour la maison, mais aucun appareil suivi ne l'explique.
+  - Un graphique montre à quelles heures elle tombe, ou les mois pour une année. Dessous, WattSlot distingue le fond, ce qui revient aux mêmes heures, les pics ponctuels et le reste.
+  - C'est une estimation d'après les 28 jours mesurés les plus proches. Elle ne nomme jamais un appareil, et les totaux comme les coûts ne changent pas.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.
@@ -147,6 +158,7 @@
   - Un créneau ou une période qui finit à minuit finit à *24h*, et non plus *0h*, et les grands nombres d'heures ont leur séparateur de milliers.
   - **Bilan** explique l'autonomie : elle ne compte que le soleil, en direct ou par la batterie. Quand la batterie a aussi rendu de l'énergie achetée au réseau, une ligne dit combien vient du réseau.
     L'autonomie prévue de demain et des jours suivants ne prend plus cette énergie, encore dans la batterie à minuit, pour du soleil.
+  - Au téléphone, la bulle d'un graphique lu en glissant le doigt se ferme dès que vous touchez ailleurs ou faites défiler la page. Elle restait ouverte.
 
 - **Corrigé : plan**
   - La charge de la batterie depuis le réseau n'est plus comptée dans la consommation prévue de la maison. L'économie estimée baisse un peu en conséquence.

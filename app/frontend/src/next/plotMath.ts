@@ -180,18 +180,20 @@ export function curve(points: LinePoint[], sx: (x: number) => number, sy: (y: nu
 
 /** Place d'une infobulle dans son cadre : à côté du point lu (du côté où elle tient), un peu
  * au-dessus du pointeur. Trop large pour les deux côtés (téléphone) : en haut ou en bas, là où
- * elle cache le moins de valeurs. */
+ * elle cache le moins de valeurs, ou sous un graphique bas, qu'elle cacherait en entier. */
 export function placeTip(
   at: { x: number; y: number; lift: number; width: number; height: number; avoid: number[] },
   own: { width: number; height: number },
 ): { left: number; top: number } {
   const GAP = 14;
+  const LOW = 130; // plus bas que tous les graphiques à hauteur ordinaire (.nx-plot)
   const within = (value: number, most: number) => Math.max(0, Math.min(value, Math.max(0, most)));
   const [right, left] = [at.x + GAP, at.x - GAP - own.width];
   const above = at.y - at.lift - own.height;
   const top = within(above >= 0 ? above : at.y + at.lift, at.height - own.height);
   if (right + own.width <= at.width) return { left: right, top };
   if (left >= 0) return { left, top };
+  if (at.height < LOW) return { left: within(at.x - own.width / 2, at.width - own.width), top: at.height };
   const bottom = Math.max(0, at.height - own.height);
   const hidden = (from: number) => at.avoid.filter((y) => y > from - 6 && y < from + own.height + 6).length;
   const low = hidden(bottom) < hidden(0) || (hidden(bottom) === hidden(0) && at.y < at.height / 2);

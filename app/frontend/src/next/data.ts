@@ -144,6 +144,26 @@ export interface Unmeasured {
   energy_kwh: number;
   cost_eur: number | null;
   solar_percent: number | null;
+  split?: Unattributed | null;
+}
+
+export type UnattributedKind = "base" | "recurring" | "peak" | "other" | "unsplit";
+
+export interface UnattributedPart {
+  kind: UnattributedKind;
+  energy_kwh: number;
+  days: number; // jours où il y en a
+  mean_w: number | null; // fond seulement
+  slots: { start: number; end: number; days: number; energy_kwh: number }[]; // les plus grosses d'abord
+  more_slots: boolean;
+}
+
+/** Répartition estimée ; ``parts`` vide : trop peu de jours mesurés. */
+export interface Unattributed {
+  days: number;
+  parts: UnattributedPart[];
+  bars: { start: number; parts: Partial<Record<UnattributedKind, number>> }[]; // heure, ou mois de 1 à 12
+  refining: boolean; // les jours d'après manquent encore
 }
 
 export interface ReportHour {
