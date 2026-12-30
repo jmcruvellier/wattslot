@@ -520,7 +520,7 @@ function Dependency({ row, waiting }: { row: DayRow; waiting: boolean }) {
     : row.state === "running" && end
       ? t("next.before.running", { device: row.name, time: end })
       : row.state === "running" || row.state === "waiting"
-        ? `${row.name}\u00a0: ${row.when}`
+        ? t("next.labelled", { label: row.name, value: row.when })
       : row.state === "confirmed"
         ? t("next.before.confirmed", { device: row.name })
         : row.state === "planned" && end

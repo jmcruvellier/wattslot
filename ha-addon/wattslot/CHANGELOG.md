@@ -46,6 +46,8 @@
   - The saving shown beside two costs is always the difference between the two amounts you read, and its percentage follows.
   - An appliance that has just stopped is said to have "just stopped", no longer "end to be confirmed". A cycle longer than expected says by how much.
   - "Today" and "this month" replace "in progress" in the tables of an appliance.
+  - The first steps say what WattSlot really does: it suggests when to start your appliances and foresees what the battery will do. It does not start your appliances, and acts on the battery only through a script you choose.
+  - **Settings › Notifications** says that only the resource alerts are on by default, and that nothing is sent until a device is chosen. The help of the battery script names the right button, and says that the automatic choice is for today or tomorrow.
 
 - **Fixed: midnight**
   - The plan no longer disappears for a minute when the day changes, even if the calculation fails.
@@ -128,6 +130,8 @@
   - L'économie affichée à côté de deux coûts est toujours la différence entre les deux montants que vous lisez, et son pourcentage suit.
   - Un appareil qui vient de s'arrêter est dit ainsi, et non plus « fin à confirmer ». Un cycle plus long que prévu dit de combien.
   - « Aujourd'hui » et « ce mois-ci » remplacent « en cours » dans les tableaux d'un appareil.
+  - Les premiers pas disent ce que WattSlot fait vraiment : il conseille quand lancer vos appareils et prévoit ce que fera la batterie. Il ne démarre pas vos appareils, et n'agit sur la batterie que par un script que vous choisissez.
+  - **Réglages › Notifications** précise que seules les alertes des ressources sont activées par défaut, et que rien n'est envoyé tant qu'aucun appareil n'est choisi. L'aide du script de batterie cite le bon bouton, et dit que le choix automatique porte sur aujourd'hui ou demain.
 
 - **Corrigé : minuit**
   - Le plan ne disparaît plus pendant une minute au changement de jour, même si le calcul échoue.

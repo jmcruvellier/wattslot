@@ -103,7 +103,10 @@ function ChargePanel({ day }: { day: string }) {
       )}
       {done != null && option?.energy_kwh != null && (
         <p className="nx-note">
-          {t("next.line.charge")} : {t("next.kwh_of", { done: kwh(done, 1), total: kwh(option.energy_kwh, 1) })}
+          {t("next.labelled", {
+            label: t("next.line.charge"),
+            value: t("next.kwh_of", { done: kwh(done, 1), total: kwh(option.energy_kwh, 1) }),
+          })}
         </p>
       )}
     </div>

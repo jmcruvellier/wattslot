@@ -68,7 +68,7 @@ Rien à faire à la mise à jour : vos réglages, votre historique et votre plan
 ## Fonctions
 
 - **Lit votre maison dans Home Assistant** : le tableau Énergie donne la production solaire, le réseau, la batterie et les appareils suivis ; l'historique vient des statistiques. Rien à saisir pour commencer.
-- **Plan du jour et horizon de sept jours** : quand lancer chaque appareil, quand charger ou décharger la batterie, d'après la prévision solaire et vos prix (prix unique, heures creuses, jours de couleur, prix dynamiques lus dans une entité).
+- **Plan du jour et horizon de sept jours** : quand lancer chaque appareil et comment la batterie devrait se charger et se décharger, d'après la prévision solaire et vos prix (prix unique, heures creuses, jours de couleur, prix dynamiques lus dans une entité).
 - **Votre maison, vos règles** : comportement des appareils, plages horaires, récurrences, réglages de la batterie, et ce qu'il faut optimiser (coût, autoconsommation, achat au réseau, CO₂). Modèles prêts à l'emploi, sauvegarde et partage.
 - **Fait pour tous les jours** : **Planning** (maintenant, la journée, la semaine), **Bilan** (jour, mois, année) et **Appareils**, sur téléphone, tablette ou ordinateur. Cinq thèmes avec clair et sombre automatiques, six langues.
 - **Des bilans vérifiables** : ce qu'a coûté chaque jour, mois ou année, d'où venait l'énergie, et ce qu'a consommé chaque appareil, cycle par cycle, face à ses habitudes. Ce qui n'a pas été mesuré est dit, jamais deviné.
