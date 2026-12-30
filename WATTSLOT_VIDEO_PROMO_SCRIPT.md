@@ -24,7 +24,7 @@ On arrive en pleine lessive, avec une question concrète et une réponse en moin
 - Les textes d'interface sont ceux de l'application. Rien n'est redessiné ni réécrit.
 - **Coin bas droit libre** : le filigrane de YouTube s'y pose. Les prises de l'application en plein cadre laissent une marge ; aucun texte ni chiffre dessous.
 - **Aucun bruit de machine après un toucher** : WattSlot ne démarre rien.
-- Économies, pourcentages d'économie et comparaisons financières des bilans restent hors cadre. Seul montant permis : l'écart de coût du plan 05.
+- Économies, pourcentages d'économie et comparaisons financières des bilans restent hors cadre. Seul montant permis : l'écart de coût du plan 05. **Le coût du jour, en haut de Planning › Maintenant, est donc à cadrer dehors** (plans 01 à 04, 09 et 11, 12).
 - L'interface anglaise affiche les heures sur 24 h (« 14:45 »), la voix américaine dit “two forty-five”.
 
 ## 3. Le film, plan par plan
@@ -211,6 +211,8 @@ Prises FR et EN séparées, mêmes données. Ordinateur 1440 × 900, téléphone
 - **C3** : Plan 09, intertitre identifiant la seconde maison.
 - **C4** : Plan 13, engagement sur le calcul local et les connexions possibles.
 - **C5** : Plan 14, logo officiel intact, signature, licence et informations pratiques.
+
+C1 à C4 composés le 30/12/2026 dans `video/promo/cartons` ; C5 est la signature de `video/identite/serie`. **Reste à faire** : la signature de la version de 30 s, qui porte « Nécessite Home Assistant et son tableau Énergie configuré ».
 
 Ordre conseillé : B2 à B4, puis A5 et A8, car le montage en dépend.
 
