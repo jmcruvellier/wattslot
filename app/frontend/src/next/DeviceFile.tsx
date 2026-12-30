@@ -13,7 +13,7 @@ import { clock, duration, kwh, longDate, percentText, power, sharePart, time, wh
 import { capitalized } from "../plan/sky";
 import { useFocus } from "./assistant/context";
 import { GapKeys } from "./coverage";
-import { useApi, useNowMinute, type CycleRecord, type DayReport, type DaySum, type DeviceHistory, type LatestAnswer, type LatestCycle, type NoteKind, type PowerPoint, type Usual } from "./data";
+import { useApi, useDay, useNowMinute, type CycleRecord, type DayReport, type DaySum, type DeviceHistory, type LatestAnswer, type LatestCycle, type NoteKind, type PowerPoint, type Usual } from "./data";
 import { shortDay } from "./units";
 import { DeviceEditor } from "./editors";
 import { kindOf, settingsOf, useHouse } from "./home";
@@ -81,8 +81,11 @@ export function DeviceFile({ device: key, tab, at, row, state }: { device: strin
       return [value, doing].filter(Boolean).join(", ");
     }
     const draws = ownPower(now, key);
-    return [when ? t("next.today_when", { when }) : state, draws !== null && t("next.instant.draws", { power: power(draws) })].filter(Boolean).join(" · ");
+    return [when ? t("next.today_when", { when }) : state, draws !== null && t("next.instant.draws", { power: power(draws) }), above && t("next.upstream.file", { device: above })].filter(Boolean).join(" · ");
   };
+  // Branché derrière un autre : sa consommation est déjà dans la sienne.
+  const summary = devices.data?.find((item) => item.key === key);
+  const above = house.devices.find((item) => item.key === summary?.parent)?.name;
   const wait = (
     <Message title={t(loading ? "next.loading" : "next.unavailable")}>{!loading && <Btn onClick={reload}>{t("next.retry")}</Btn>}</Message>
   );
@@ -107,6 +110,7 @@ export function DeviceFile({ device: key, tab, at, row, state }: { device: strin
       value={shown}
       onChange={(next) => go({ view: "devices", device: key, tab: next })}
     >
+      {summary?.unchanged_since && <p className="nx-note nx-unchanged">{t("next.upstream.unchanged_file", { date: shortDay(summary.unchanged_since, language) })}</p>}
       {content()}
     </FileFrame>
   );
@@ -134,7 +138,8 @@ function useHistory(key: string, active: boolean) {
 function OwnToday({ history, which }: { history: DeviceHistory; which: Source | null }) {
   const { language, t } = useI18n();
   const house = useHouse();
-  const { devices } = useShell();
+  const { devices, today: day } = useShell();
+  const own = useDay(which ? null : day).report.data?.devices.find((item) => item.key === history.key);
   const minute = useNowMinute();
   const hours = history.today ?? [];
   const curve = history.power ?? [];
@@ -158,14 +163,16 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
     const [since, until] = which === "sun" ? [summary?.power_from, summary?.power_until] : [live?.since, live?.until];
     const battery = live?.batteries?.find((item) => item.key === history.key);
     const reading = live?.instant?.devices?.[history.key]?.reading ?? (which ? live?.instant?.readings?.[which] : undefined);
-    const own = ownPower(live, history.key);
+    const draws = ownPower(live, history.key);
     return [
       now && { label: t("next.right_now"), value: now.value ?? "—", help: now.value === null || which === "battery" ? now.state : live?.instant ? readingNote(reading, language, t) : since && until ? t("next.mean_of", { start: time(since, language), end: time(until, language) }) : undefined },
-      !which && own !== null && { label: t("next.right_now"), value: power(own) },
+      !which && draws !== null && { label: t("next.right_now"), value: power(draws) },
       battery !== undefined && { label: t("next.stored"), value: energy(battery.stored_kwh, 1) },
       ...(back
         ? sides.map((side, index) => ({ label: t(side.label), value: energy(total(index === 0 ? "energy_kwh" : "returned_kwh"), 1) }))
         : [{ label: t(which === "sun" ? "next.produced_so_far" : which ? "next.bought" : "next.consumed_so_far"), value: energy(total("energy_kwh")), help: last !== undefined ? t("next.until", { time: wholeHour(last + 1, language) }) : undefined }]),
+      own?.exceeded ? { label: t("next.upstream.undetailed"), value: "—", help: t("next.upstream.exceeded") } : null,
+      own?.undetailed_kwh != null && own.undetailed_kwh >= 0.005 ? { label: t("next.upstream.undetailed"), value: energy(own.undetailed_kwh), help: t("next.upstream.undetailed_help") } : null,
     ];
   };
   const stops = Array.from({ length: 24 }, (_, hour) => hour + 0.5);

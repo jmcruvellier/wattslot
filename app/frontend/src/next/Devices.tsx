@@ -21,7 +21,8 @@ import { EnergyFile } from "./PanelView";
 import type { DeviceTab } from "./routes";
 import { useShell } from "./shell";
 import { Btn, Message, Plain, Split, Tabs } from "./ui";
-import { energyText } from "./units";
+import { energyText, shortDay } from "./units";
+import { countedOnce } from "./upstream";
 
 type Side = "placed" | "followed";
 type Span = "today" | "month";
@@ -43,6 +44,11 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
   const summaries = shell.devices.data;
   const found = groups(house);
   const alertOf = (key: string) => (summaries?.find((item) => item.key === key)?.alert ? t("next.to_check") : null);
+  const unchanged = (key: string) => summaries?.find((item) => item.key === key)?.unchanged_since ?? null;
+  const parentOf = (key: string) => {
+    const above = summaries?.find((item) => item.key === key)?.parent;
+    return house.devices.find((item) => item.key === above)?.name ?? null;
+  };
   const rowOf = (key: string) => rows.find((row) => row.key === key);
   const rank = (key: string) => (alertOf(key) ? 0 : RANK[rowOf(key)?.state ?? "none"]);
   const placed = [...found.placed].sort((a, b) => rank(a.key) - rank(b.key) || (rowOf(a.key)?.start ?? 99) - (rowOf(b.key)?.start ?? 99) || a.name.localeCompare(b.name, language));
@@ -111,14 +117,14 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
             found.followed.length === 0 ? (
               <Message title={t("next.no_followed")} />
             ) : (
-              waiting ?? <Followed devices={energies(found.followed)} chosen={chosen} onOpen={open} marked={alertOf} />
+              waiting ?? <Followed devices={energies(found.followed)} every={source ?? []} chosen={chosen} onOpen={open} marked={alertOf} unchanged={unchanged} />
             )
           ) : placed.length === 0 ? (
             <Message title={t("next.no_placed")} />
           ) : span === "month" ? (
             waiting ?? <div className="nx-devices-pane">
-              <Total devices={energies(placed)} />
-              <EnergyList devices={sorted(energies(placed), "energy", language)} chosen={chosen} onOpen={open} marked={alertOf} />
+              <Total devices={energies(placed)} every={source ?? []} />
+              <EnergyList devices={sorted(energies(placed), "energy", language)} every={source ?? []} chosen={chosen} onOpen={open} marked={alertOf} unchanged={unchanged} />
             </div>
           ) : (
             <div className="nx-cards" data-many={placed.length > 6}>
@@ -131,6 +137,7 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
                   past={past}
                   current={item.key === chosen}
                   alert={alertOf(item.key)}
+                  parent={parentOf(item.key)}
                   // Jusqu'au dernier relevé, comme son cycle en cours ; sinon les heures closes.
                   energy={report.data ? (report.data.devices_now?.[item.key] ?? energies([item])[0].energy_kwh ?? null) : undefined}
                   onOpen={open}
@@ -164,7 +171,9 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
               found.placed.some((item) => item.key === chosen)
                 ? idle
                 : span === "today" && energy !== null
-                  ? t("next.measured_today", { kwh: kwh(energy) })
+                  ? unchanged(chosen) !== null && energy === 0
+                    ? t("next.upstream.unchanged_since", { date: shortDay(unchanged(chosen)!, language) })
+                    : t("next.measured_today", { kwh: kwh(energy) })
                   : t("next.followed")
             }
           />
@@ -177,7 +186,7 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
 }
 
 /** Ce que l'appareil fait aujourd'hui. Rien de prévu ne veut pas dire rien consommé. */
-function Card({ device, row, idle, alert, energy, past, current, onOpen }: { past: boolean; device: HomeDevice; row: DayRow | undefined; idle: string; alert: string | null; energy: number | null | undefined; current: boolean; onOpen: (key: string) => void }) {
+function Card({ device, row, idle, alert, parent, energy, past, current, onOpen }: { past: boolean; parent: string | null; device: HomeDevice; row: DayRow | undefined; idle: string; alert: string | null; energy: number | null | undefined; current: boolean; onOpen: (key: string) => void }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { hour } = useDayHour(useShell().today);
@@ -204,7 +213,7 @@ function Card({ device, row, idle, alert, energy, past, current, onOpen }: { pas
         ) : (
           <span className="nx-card-idle">{idle}</span>
         )}
-        {alert ? <small className="nx-to-check">{alert}</small> : <small>{[drawing, measured].filter(Boolean).join(" · ") || "\u00a0"}</small>}
+        {alert ? <small className="nx-to-check">{alert}</small> : <small>{[drawing, measured, parent && t("next.upstream.included", { device: parent })].filter(Boolean).join(" · ") || "\u00a0"}</small>}
       </span>
       {/* Rien de prévu ni de fait : pas de frise vide. */}
       {row && row.segs.length > 0 && <Day segs={row.segs} hour={past ? null : hour} due={row.over?.due ?? null} />}
@@ -268,17 +277,18 @@ function sorted(devices: DeviceEnergy[], by: Sort, language: string): DeviceEner
   return [...devices].sort((a, b) => (by === "name" || value(a) === value(b) ? name(a, b) : value(b) - value(a)));
 }
 
-function Total({ devices }: { devices: DeviceEnergy[] }) {
+function Total({ devices, every }: { devices: DeviceEnergy[]; every: DeviceEnergy[] }) {
   const { t } = useI18n();
   const { money } = useCurrency();
-  const known = devices.filter((item) => item.energy_kwh !== null);
-  if (known.length === 0) return null;
+  const count = devices.filter((item) => item.energy_kwh !== null).length;
+  const known = countedOnce(devices, every).filter((item) => item.energy_kwh !== null);
+  if (count === 0) return null;
   const all = known.reduce((sum, item) => sum + (item.energy_kwh ?? 0), 0);
   const costs = known.map((item) => ({ ...costOf(item), energy: item.energy_kwh ?? 0 })).filter((item) => item.cost !== null);
   const share = all > 0 ? costs.reduce((sum, item) => sum + item.energy * item.share, 0) / all : 1;
   return (
     <p className="nx-total">
-      <span>{t("next.list_total", { count: known.length })}</span>
+      <span>{t("next.list_total", { count })}</span>
       <strong>{energyText(all)}</strong>
       {costs.length > 0 && (
         <strong>
@@ -293,7 +303,7 @@ function Total({ devices }: { devices: DeviceEnergy[] }) {
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Appareils suivis : recherche, tri, et une liste qui défile seule. */
-function Followed({ devices, chosen, onOpen, marked }: { devices: DeviceEnergy[]; chosen: string | null; onOpen: (key: string) => void; marked: (key: string) => string | null }) {
+function Followed({ devices, every, chosen, onOpen, marked, unchanged }: { devices: DeviceEnergy[]; every: DeviceEnergy[]; unchanged: (key: string) => string | null; chosen: string | null; onOpen: (key: string) => void; marked: (key: string) => string | null }) {
   const { language, t } = useI18n();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<Sort>("energy");
@@ -314,8 +324,8 @@ function Followed({ devices, chosen, onOpen, marked }: { devices: DeviceEnergy[]
           <option value="name">{t("next.sort.name")}</option>
         </select>
       </div>
-      <Total devices={shown} />
-      {shown.length === 0 ? <Message title={t("next.none_found", { text: search.trim() })} /> : <EnergyList devices={shown} chosen={chosen} onOpen={onOpen} marked={marked} />}
+      <Total devices={shown} every={every} />
+      {shown.length === 0 ? <Message title={t("next.none_found", { text: search.trim() })} /> : <EnergyList devices={shown} every={every} chosen={chosen} onOpen={onOpen} marked={marked} unchanged={unchanged} />}
     </div>
   );
 }

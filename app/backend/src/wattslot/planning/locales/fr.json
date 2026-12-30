@@ -325,6 +325,7 @@
   "assistant.facts.mean_unknown": "durée moyenne inconnue sur cette période",
   "assistant.facts.mean_rebuilt": "durée moyenne inconnue : les cycles de cette période sont reconstitués à partir des heures, leur durée n'a pas été mesurée",
   "assistant.facts.energy": "énergie mesurée {value}",
+  "assistant.facts.included": "déjà comptée dans l'énergie de {device}",
   "assistant.facts.cost": "coût total de l'électricité achetée pour lui sur toute la période : {value}",
   "assistant.facts.cost_partial": "coût connu pour {energy} seulement : {value}",
   "assistant.facts.cost_unknown": "coût inconnu",

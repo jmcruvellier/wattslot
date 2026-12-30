@@ -325,6 +325,7 @@
   "assistant.facts.mean_unknown": "durata media sconosciuta in questo periodo",
   "assistant.facts.mean_rebuilt": "durata media sconosciuta: i cicli di questo periodo sono ricostruiti dalle ore, la loro durata non è stata misurata",
   "assistant.facts.energy": "energia misurata {value}",
+  "assistant.facts.included": "già contata nell'energia di {device}",
   "assistant.facts.cost": "costo totale dell'elettricità acquistata per esso in tutto il periodo: {value}",
   "assistant.facts.cost_partial": "costo noto solo per {energy}: {value}",
   "assistant.facts.cost_unknown": "costo sconosciuto",

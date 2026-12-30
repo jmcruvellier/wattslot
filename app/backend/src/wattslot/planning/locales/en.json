@@ -325,6 +325,7 @@
   "assistant.facts.mean_unknown": "average duration unknown for this period",
   "assistant.facts.mean_rebuilt": "average duration unknown: the cycles of this period are reconstructed from hours, their duration was not measured",
   "assistant.facts.energy": "measured energy {value}",
+  "assistant.facts.included": "already counted in the energy of {device}",
   "assistant.facts.cost": "total cost of the electricity bought for it over the whole period: {value}",
   "assistant.facts.cost_partial": "cost known for {energy} only: {value}",
   "assistant.facts.cost_unknown": "cost unknown",

@@ -1292,10 +1292,76 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-energy-list li i {
   display: block;
+  width: calc((100% + var(--inset)) * var(--share, 0));
   height: clamp(4px, 0.5vh, 9px);
   margin-top: var(--s1);
   border-radius: 3px;
   background: var(--nx-stack-battery);
+}
+
+/* Équipement branché derrière un autre : sous lui, en retrait, relié par un trait. Sa barre garde
+ * l'échelle des autres : le retrait ne la raccourcit pas. */
+.nx-list.nx-energy-list > li {
+  --inset: calc(var(--depth, 0) * 32px);
+
+  position: relative;
+}
+
+.nx-list.nx-energy-list > li[data-end="false"] {
+  border-bottom-color: transparent;
+}
+
+.nx-list.nx-energy-list > li[data-inside="true"] > .nx-b {
+  padding-left: calc(var(--inset) + var(--start, 0px));
+}
+
+.nx-list.nx-energy-list:has(> li > [aria-current]) {
+  --start: var(--s2);
+}
+
+.nx-list.nx-energy-list > li[data-inside="true"] > .nx-b > svg {
+  margin-inline: 2px;
+}
+
+.nx-energy-list li[data-inside="true"] b {
+  font-weight: 500;
+}
+
+.nx p.nx-unchanged {
+  margin-bottom: var(--s3);
+}
+
+.nx-energy-list li > s {
+  position: absolute;
+  z-index: 1;
+  top: -8px;
+  bottom: 0;
+  left: calc(var(--level) * 32px + 12px + var(--start, 0px));
+  width: 14px;
+  border-left: 1.5px solid currentcolor;
+  color: var(--text-dim);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.nx-energy-list li > s[data-own="true"]::before {
+  position: absolute;
+  top: 0;
+  left: -1.5px;
+  width: 14px;
+  height: calc(50% + 4px);
+  border-bottom: 1.5px solid currentcolor;
+  content: "";
+}
+
+.nx-energy-list li > s[data-own="true"][data-on="false"] {
+  border-left: 0;
+}
+
+.nx-energy-list li > s[data-own="true"][data-on="false"]::before {
+  left: 0;
+  border-left: 1.5px solid currentcolor;
+  border-bottom-left-radius: 6px;
 }
 
 .nx-energy-list :is(.nx-energy-kwh, .nx-energy-cost) {
@@ -6130,6 +6196,14 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
 
   .nx-timeline {
     --block: 28px;
+  }
+
+  .nx-energy-list .nx-energy-kwh small {
+    max-width: 13em;
+  }
+
+  .nx-energy-list li[data-inside="true"] .nx-energy-kwh small {
+    max-width: 8em;
   }
 
   .nx-energy-list b {

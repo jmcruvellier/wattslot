@@ -17,7 +17,7 @@ import logging
 import re
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -351,12 +351,7 @@ class HomeAssistantClient:
             self.command("config/entity_registry/list"),
             self.command("config/device_registry/list"),
         )
-        try:
-            energy = await self.command("energy/get_prefs")
-        except CommandError as exc:
-            if exc.code != "not_found":
-                raise
-            energy = None
+        energy = await self._read_energy()
         currency.note_home_assistant((config or {}).get("currency"))
         before = self.snapshot.energy_preferences
         self.snapshot = HomeSnapshot(
@@ -366,11 +361,36 @@ class HomeAssistantClient:
             entities={e["entity_id"]: e for e in entities or []},
             devices={d["id"]: d for d in devices or []},
         )
+        await self._tell_energy(before)
+        return self.snapshot
+
+    async def refresh_energy(self) -> None:
+        """Relit le tableau Énergie seul : HA n'annonce pas ses changements. Un refus ou une
+        coupure laisse le dernier connu."""
+        before = self.snapshot.energy_preferences
+        try:
+            energy = await self._read_energy()
+        except (CommandError, NotConnectedError, TimeoutError) as error:
+            logger.warning("Relecture du tableau Énergie impossible : %s", error)
+            return
+        self.snapshot = replace(self.snapshot, energy_preferences=energy)
+        await self._tell_energy(before)
+
+    async def _read_energy(self) -> dict[str, Any] | None:
+        try:
+            found: dict[str, Any] | None = await self.command("energy/get_prefs")
+        except CommandError as exc:
+            if exc.code != "not_found":
+                raise
+            return None
+        return found
+
+    async def _tell_energy(self, before: dict[str, Any] | None) -> None:
         # À la connexion, ``on_connected`` s'en charge, une fois les abonnements rétablis.
-        if energy != before and self.status.state is ConnectionState.CONNECTED:
+        changed = self.snapshot.energy_preferences != before
+        if changed and self.status.state is ConnectionState.CONNECTED:
             for callback in self._on_energy_callbacks:
                 await callback()
-        return self.snapshot
 
     async def _session(self, websocket: WebSocket) -> None:
         await self._authenticate(websocket)

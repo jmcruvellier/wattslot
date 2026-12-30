@@ -207,6 +207,50 @@ def test_a_day_gives_the_figures_of_its_report(state: Any) -> None:
     )
 
 
+class Linked(Meters):
+    """Le sèche-linge compte la moitié du ballon, aux mêmes heures."""
+
+    def read(self, entity_id: str, period: str, start: datetime, end: datetime) -> list[Aggregate]:
+        if entity_id != "sensor.dryer":
+            return super().read(entity_id, period, start, end)
+        return [
+            a.model_copy(update={"entity_id": entity_id, "energy_kwh": (a.energy_kwh or 0.0) / 2})
+            for a in super().read("sensor.heater", period, start, end)
+        ]
+
+
+def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: TestClient) -> None:
+    """La hiérarchie de HA, du tableau Énergie jusqu'aux bilans, à la liste et à l'assistant."""
+    state.aggregator = Linked()
+    day = datetime.now(PARIS).date() - timedelta(days=1)
+    url = f"/api/history/day/{day}"
+    apart = api.get(url).json()
+    assert "included_devices" not in asyncio.run(get_energy(state, day.isoformat()))
+
+    link = {"stat_consumption": "sensor.dryer", "included_in_stat": "sensor.heater"}
+    state.home_assistant = SimpleNamespace(energy_preferences={"device_consumption": [link]})
+    once = api.get(url).json()
+    state.home_assistant = None  # HA absent : le dernier lien connu reste
+    assert api.get(url).json()["unmeasured"] == once["unmeasured"]
+
+    dryer = next(d for d in once["devices"] if d["key"] == "dryer")
+    assert (dryer["parent"], dryer["outside"]["energy_kwh"]) == ("heater", None)
+    more = once["unmeasured"]["energy_kwh"] - apart["unmeasured"]["energy_kwh"]
+    assert more == pytest.approx(dryer["energy_kwh"]) and more > 0
+    assert once["balance"] == apart["balance"]
+    month = api.get(f"/api/history/period/month?start={day.replace(day=1)}")
+    assert month.status_code == 200
+    assert {d["key"]: d["parent"] for d in month.json()["devices"]}["dryer"] == "heater"
+    listed = {d["key"]: d for d in api.get("/api/history/devices").json()}
+    assert (listed["dryer"]["parent"], listed["heater"]["parent"]) == ("heater", None)
+
+    said = "déjà comptée dans l'énergie de Ballon cellier"
+    tool = asyncio.run(get_energy(state, day.isoformat()))
+    assert tool["included_devices"] == {"Sèche-linge": said}
+    assert said in _facts(state, "Combien a consommé le sèche-linge hier ?")
+    assert said not in _facts(state, "Combien a consommé le ballon cellier hier ?")
+
+
 def test_which_appliance_used_the_most(state: Any) -> None:
     text = _facts(state, "Quel appareil a consommé le plus le mois dernier ?")
     assert "Ballon cellier : " in text and "la maison : " in text

@@ -371,3 +371,22 @@ def test_a_run_reader_reads_each_window_once() -> None:
     assert reader.seconds >= 0.0
     # Le reste vient du lecteur enveloppé (état de la reprise de l'historique).
     assert reader.pending == ["sensor.imp"]
+
+
+def test_a_planned_device_behind_another_planned_one_is_removed_once() -> None:
+    reader = FakeReader()
+    for day in days_back(56):
+        for hour in range(24):
+            house(reader, day, hour, 3.0)
+            reader.add("sensor.wh", day, hour, energy_kwh=1.0)
+            if hour != 5:
+                reader.add("sensor.pool", day, hour, energy_kwh=1.5)
+    linked = MODEL.model_copy(update={"upstream": {"heater": "pool"}})
+    apart = baseline(MODEL, reader, TODAY, TODAY, PARIS)
+    once = baseline(linked, reader, TODAY, TODAY, PARIS)
+
+    assert apart[4] - once[4] == pytest.approx(-1.3)  # ballon : 0,3 + 1
+    assert apart[5] == pytest.approx(once[5])  # la pompe sans mesure : le ballon compte
+    assert baseline(linked, reader, TODAY, TODAY, PARIS, planned=["heater"]) == pytest.approx(
+        baseline(MODEL, reader, TODAY, TODAY, PARIS, planned=["heater"])
+    )

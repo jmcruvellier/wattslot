@@ -128,6 +128,15 @@ export interface DeviceEnergy {
   covered_kwh?: number | null;
   priced_kwh?: number | null;
   priced_cost_eur?: number | null;
+  // Branché derrière un autre, dont la mesure le compte déjà ; ``outside`` : les seules heures où
+  // celle-ci manque.
+  parent?: string | null;
+  outside?: { energy_kwh: number | null; cost_eur: number | null; covered_kwh: number | null; priced_kwh: number | null; priced_cost_eur: number | null } | null;
+  // En amont d'autres : ce qu'ils ont consommé pendant qu'il n'était pas mesuré, ce qu'aucun d'eux
+  // n'explique, et s'ils comptent plus que lui.
+  partial_kwh?: number | null;
+  undetailed_kwh?: number | null;
+  exceeded?: boolean;
 }
 
 /** Consommation de la maison qu'aucun équipement suivi n'explique. */
@@ -413,23 +422,14 @@ export interface DeviceHour {
   soc_percent: number | null;
 }
 
-export interface DeviceSummary {
-  key: string;
-  name: string;
-  kind: string;
+export interface DeviceSummary extends DeviceEnergy {
   behavior: string | null;
-  energy_kwh: number | null;
-  cost_eur: number | null;
-  solar_percent: number | null;
-  cycles: number | null;
+  unchanged_since?: string | null; // compteur peut-être figé : dernier jour où il a avancé
   last_start: string | null;
   alert: Alert | null;
   power_w: number | null; // panneaux : moyenne du dernier quart d'heure clos
   power_from?: string | null;
   power_until?: string | null;
-  covered_kwh?: number | null;
-  priced_kwh?: number | null;
-  priced_cost_eur?: number | null;
 }
 
 /** Cycle pas encore dans l'historique : en marche, ou arrêté sans que sa fin soit établie. */

@@ -811,6 +811,18 @@ def measured_values(span: "SpanReport") -> dict[str, Any]:
     return found
 
 
+def included_devices(span: "SpanReport", lang: str) -> dict[str, str]:
+    """Équipements dont un autre compte déjà l'énergie : sans le savoir, le modèle les
+    additionnerait. Absents des réponses quand aucun ne l'est."""
+    names = {d.key: d.name for d in span.devices}
+    text = catalog(lang)["assistant.facts.included"]
+    return {
+        d.name: text.format(device=names[d.parent])
+        for d in span.devices
+        if d.parent in names and d.energy_kwh is not None
+    }
+
+
 async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, Any]:
     """Énergie mesurée et cycles d'une période : le serveur additionne, le modèle ne calcule
     rien. Une période en cours s'arrête à aujourd'hui."""
@@ -833,6 +845,8 @@ async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, An
         ),
         "measured": _energy_texts(measured, lang),
     }
+    if included := included_devices(span, lang):
+        result["included_devices"] = included
     if span.balance.cost_eur is not None:
         result["cost"] = cost_text(span.balance.cost_eur, span.balance.subscription_eur, lang)
     if span.balance.hours_missing:
@@ -913,6 +927,8 @@ async def get_energy(state: Any, day: str = "today") -> dict[str, Any]:
         "day": _when(wanted, today, lang),
         "measured": _energy_texts(measured, lang) if measured else None,
     }
+    if span_of_day is not None and (included := included_devices(span_of_day, lang)):
+        result["included_devices"] = included
     if view is None:
         return result
     production = round(sum(h.production_kwh for h in view.hours), 2)

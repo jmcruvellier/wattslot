@@ -325,6 +325,7 @@
   "assistant.facts.mean_unknown": "durchschnittliche Dauer für diesen Zeitraum unbekannt",
   "assistant.facts.mean_rebuilt": "durchschnittliche Dauer unbekannt: Die Zyklen dieses Zeitraums sind aus Stundenwerten rekonstruiert, ihre Dauer wurde nicht gemessen",
   "assistant.facts.energy": "gemessene Energie {value}",
+  "assistant.facts.included": "bereits in der Energie von {device} enthalten",
   "assistant.facts.cost": "Gesamtkosten des dafür gekauften Stroms im ganzen Zeitraum: {value}",
   "assistant.facts.cost_partial": "Kosten nur für {energy} bekannt: {value}",
   "assistant.facts.cost_unknown": "Kosten unbekannt",

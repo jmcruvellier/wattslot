@@ -22,7 +22,7 @@ journée pas encore reçue n'est pas comptée nulle.
 
 import itertools
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from time import perf_counter as time_counter
@@ -42,6 +42,7 @@ from wattslot.home_model import (
     phase_gaps,
 )
 from wattslot.planning.forecast_quality import BaselineQuality, spread_percent
+from wattslot.upstream import counted
 
 SAME_WEEKDAY_OCCURRENCES = 6
 SAFETY_WEEKS = 3  # marge contre les trous de données : fenêtre de 9 semaines (63 jours)
@@ -245,6 +246,20 @@ def baseline(
     return baseline_detail(model, reader, target, today, zone, occurrences, planned).kwh
 
 
+def _once(devices: Mapping[str, DaySeries], upstream: Mapping[str, str]) -> DaySeries:
+    """Somme des équipements, sans compter deux fois celui dont un autre de la liste mesure déjà
+    l'énergie à cette heure."""
+    flat = {
+        key: {(day, hour): kwh for day, by_hour in found.items() for hour, kwh in by_hour.items()}
+        for key, found in devices.items()
+    }
+    total: DaySeries = {day: {} for found in devices.values() for day in found}
+    for hours in counted(flat, upstream).values():
+        for (day, hour), kwh in hours.items():
+            total[day][hour] = total[day].get(hour, 0.0) + kwh
+    return total
+
+
 def baseline_detail(
     model: HomeModel,
     reader: AggregateReader,
@@ -261,22 +276,23 @@ def baseline_detail(
     def read(roles: Iterable[Role], kinds: Iterable[DeviceKind] | None = None) -> DaySeries:
         return series(reader, sensors(model, roles, kinds), start, end, zone)
 
-    appliances = (
-        series(
-            reader,
-            [
-                sensor.entity_id
-                for device in model.devices
-                if device.key in planned
-                for sensor in device.sensors
-                if sensor.role is Role.ENERGY_CONSUMED
-            ],
-            start,
-            end,
-            zone,
-        )
-        if planned is not None
-        else read([Role.ENERGY_CONSUMED], PLANNED_KINDS)
+    appliances = _once(
+        {
+            device.key: series(
+                reader,
+                [
+                    sensor.entity_id
+                    for sensor in (counted_sensors(device) if planned is None else device.sensors)
+                    if sensor.role is Role.ENERGY_CONSUMED
+                ],
+                start,
+                end,
+                zone,
+            )
+            for device in model.devices
+            if (device.kind in PLANNED_KINDS if planned is None else device.key in planned)
+        },
+        model.upstream,
     )
     flows = _Flows(
         produced=read([Role.ENERGY_PRODUCED]),
@@ -467,7 +483,9 @@ def baseline_by_phase(
             exported=of_grid(line, Role.ENERGY_EXPORTED),
             charged=charged,
             discharged=discharged,
-            appliances=flow(line, Role.ENERGY_CONSUMED, planned),
+            appliances=_once(
+                {key: flow(line, Role.ENERGY_CONSUMED, [key]) for key in planned}, model.upstream
+            ),
             has_battery=bool(charged or discharged),
         )
         found[line] = _typical(flows, target, occurrences)

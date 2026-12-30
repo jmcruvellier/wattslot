@@ -32,7 +32,7 @@ import anyio.to_thread
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from wattslot import configuration, cycle_history, day_weather, home_model, quality
+from wattslot import configuration, cycle_history, day_weather, home_model, quality, upstream
 from wattslot.aggregation import HOUR, QUARTER
 from wattslot.assistant.tools import live_tariff_context
 from wattslot.configuration import Behavior, Configuration
@@ -78,6 +78,14 @@ WARM_UP_DELAY_S = 90.0  # après le démarrage, le temps que la maison soit conn
 QUARTER_LENGTH = timedelta(minutes=15)
 
 ZERO_KWH = 0.0005
+# Équipements branchés derrière un autre : leur somme peut le dépasser un peu, les compteurs ne
+# sont pas relevés au même instant ni avec la même finesse.
+EXCEEDED_SHARE = 0.05
+EXCEEDED_KWH = 0.05
+# Compteur inchangé (``unchanged_since``) : rien depuis ce nombre de jours, après une consommation
+# presque chaque jour du mois d'avant. Un appareil qui sert de temps en temps n'est pas signalé.
+UNCHANGED_DAYS = 14
+STEADY_DAYS, STEADY_LEAST = 30, 27
 SHOWN_KWH = 0.05  # en dessous, la frise ne montre pas de cycle (réveil de veille)
 RUN_KWH_PER_HOUR = 0.05  # au-dessus : un équipement sans cycle est dit en marche
 SILENCE = timedelta(minutes=10)  # sans aucun relevé de toute la maison : mesures interrompues
@@ -429,7 +437,12 @@ async def house_of(state: Any) -> House:
     if state.aggregator is None:
         raise HTTPException(status_code=503, detail="not_connected")
     saved = configuration.load(state.graph)
-    home = home_model.load(state.graph)
+    home = upstream.attached(
+        home_model.load(state.graph),
+        getattr(getattr(state, "home_assistant", None), "energy_preferences", None),
+        state.database,
+    )
+    state.upstream = tuple(sorted(home.upstream.items()))  # bilans gardés (``_data_version``)
     zone = state.raw.zone
     tariff = configuration.tariff_of(saved)
     context = await live_tariff_context(state, tariff, datetime.now(UTC).astimezone(zone).date())
@@ -604,6 +617,17 @@ def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) 
     return found
 
 
+class OutsideEnergy(BaseModel):
+    """Part de l'énergie d'un équipement pendant les heures où aucun équipement en amont n'est
+    mesuré : la seule à ajouter à un total qui compte déjà celui-ci."""
+
+    energy_kwh: float | None = None
+    cost_eur: float | None = None
+    covered_kwh: float | None = None
+    priced_kwh: float | None = None
+    priced_cost_eur: float | None = None
+
+
 class DeviceEnergy(BaseModel):
     """Un équipement sur la période : son énergie, et la part de l'électricité achetée."""
 
@@ -627,6 +651,15 @@ class DeviceEnergy(BaseModel):
     covered_kwh: float | None = None
     priced_kwh: float | None = None
     priced_cost_eur: float | None = None
+    # Équipement en amont, dont la mesure compte déjà celui-ci (``upstream.py``).
+    parent: str | None = None
+    outside: OutsideEnergy | None = None  # seulement avec ``parent``
+    # Équipement en amont d'autres. ``partial_kwh`` : ce qu'ils ont consommé pendant les heures où
+    # lui n'est pas mesuré, un minimum et non sa mesure. ``undetailed_kwh`` : son énergie qu'aucun
+    # d'eux n'explique. ``exceeded`` : ils comptent plus que lui, les mesures ne concordent pas.
+    partial_kwh: float | None = None
+    undetailed_kwh: float | None = None
+    exceeded: bool = False
 
 
 class Share(NamedTuple):
@@ -823,6 +856,44 @@ class CycleSum:
     since: date | None = None  # période connue en partie seulement : depuis ce jour
 
 
+def _outside(hours: Mapping[datetime, float], shares: Mapping[datetime, Share]) -> OutsideEnergy:
+    if not hours:
+        return OutsideEnergy()
+    covered, priced, partial = device_coverage(hours, shares)
+    return OutsideEnergy(
+        energy_kwh=_round(sum(hours.values())),
+        cost_eur=device_cost(hours, shares)[0],
+        covered_kwh=covered,
+        priced_kwh=priced,
+        priced_cost_eur=partial if priced else None,
+    )
+
+
+def _behind(
+    key: str, measured: Mapping[str, Mapping[datetime, float]], above: Mapping[str, str]
+) -> dict[str, Any]:
+    """Ce que disent d'un équipement ceux qui sont branchés derrière lui, à tous les niveaux."""
+    inside = {k: measured[k] for k in upstream.descendants(key, above) if measured.get(k)}
+    if not inside:
+        return {}
+    sums: dict[datetime, float] = defaultdict(float)
+    for hours in upstream.counted(inside, above).values():
+        for moment, kwh in hours.items():
+            sums[moment] += kwh
+    own = measured[key]
+    both = [moment for moment in sums if moment in own]
+    detailed, same = sum(sums[m] for m in both), sum(own[m] for m in both)
+    missing = sum(kwh for moment, kwh in sums.items() if moment not in own)
+    exceeded = detailed > same * (1 + EXCEEDED_SHARE) + EXCEEDED_KWH
+    return {
+        "partial_kwh": _round(missing) if missing > ZERO_KWH else None,
+        "undetailed_kwh": _round(max(0.0, sum(own.values()) - detailed))
+        if both and not exceeded
+        else None,
+        "exceeded": exceeded,
+    }
+
+
 def device_energies(
     house: House,
     flows: Sequence[Flow],
@@ -831,6 +902,8 @@ def device_energies(
 ) -> list[DeviceEnergy]:
     """Équipements mesurés (``device_hours``), du plus gros au plus petit."""
     shares = shares_of(flows, house)
+    above = house.home.upstream
+    alone = upstream.counted(measured, above)
     found = []
     for device in house.home.devices:
         if device.key not in measured:
@@ -856,6 +929,9 @@ def device_energies(
                 covered_kwh=covered,
                 priced_kwh=priced,
                 priced_cost_eur=partial if priced else None,
+                parent=above.get(device.key),
+                outside=_outside(alone[device.key], shares) if device.key in above else None,
+                **_behind(device.key, measured, above),
             )
         )
     return sorted(found, key=lambda d: -(d.energy_kwh or 0.0))
@@ -1482,7 +1558,9 @@ def day_accuracy(
     }
     names = {device.key: device.name for device in report.devices}
     planned = (initial or {}).get(DEVICES_KEY)
+    above = {device.name: names.get(device.parent) for device in report.devices if device.parent}
     facts = Facts(
+        upstream={name: parent for name, parent in above.items() if parent is not None},
         devices={
             names[key]: {hour: kwh / times[hour] for hour, kwh in hours.items() if times.get(hour)}
             for key, hours in report.device_hours.items()
@@ -1718,7 +1796,9 @@ def day_report(
         weather=_weather_of(state, day, now, house.zone),
         devices=(device_energies(house, flows, measured, counts) if when != "future" else []),
         device_hours=_by_clock_hour(measured, house.zone),
-        unmeasured=unmeasured(flows, measured.values(), house),
+        unmeasured=unmeasured(
+            flows, upstream.counted(measured, house.home.upstream).values(), house
+        ),
         planned_costs=_planned_costs(view, flows, house)
         if view is not None and when != "past"
         else {},
@@ -1908,7 +1988,9 @@ def period_report(
         devices=device_energies(house, flows, measured, _counts(state, house, begin, shown))
         if flows
         else [],
-        unmeasured=unmeasured(flows, measured.values(), house),
+        unmeasured=unmeasured(
+            flows, upstream.counted(measured, house.home.upstream).values(), house
+        ),
     )
 
 
@@ -1927,6 +2009,7 @@ def _data_version(state: Any) -> tuple[Any, ...]:
             "SELECT COUNT(*), MAX(imported_at), SUM(hours) FROM history_import"
         ).fetchone(),
         getattr(ingestor, "absent_count", 0),
+        getattr(state, "upstream", ()),
     )
 
 
@@ -2167,6 +2250,8 @@ class DeviceHour(BaseModel):
 
 class DeviceSummary(DeviceEnergy):
     behavior: str | None = None
+    # Dernier jour où son compteur a avancé, quand il est peut-être figé (``unchanged_since``).
+    unchanged_since: date | None = None
     last_start: datetime | None = None
     alert: Alert | None = None
     # Panneaux : production moyenne du dernier quart d'heure clos, celui de ``views/now.py``.
@@ -2682,6 +2767,35 @@ def device_history(state: Any, house: House, device: HomeDevice, now: datetime) 
     )
 
 
+def unchanged_since(
+    house: House, device: HomeDevice, today: date, since: date | None
+) -> date | None:
+    """Dernier jour où ce compteur a avancé, s'il est peut-être figé ; ``None`` : rien à dire.
+
+    Une supposition : l'appareil peut aussi être débranché. ``since`` : premier mois gardé."""
+
+    def used(first: date, last: date) -> dict[datetime, float]:
+        return house.consumption_of(device, *day_bounds(first, last, house.zone))
+
+    if house.lost(device):
+        return None  # sans valeur dans HA : une mesure absente, pas un compteur inchangé
+    recent = used(today - timedelta(days=UNCHANGED_DAYS), today)
+    if not recent or any(kwh > ZERO_KWH for kwh in recent.values()):
+        return None
+    first = today.replace(day=1)
+    for _ in range(HISTORY_MONTHS):
+        if since is not None and first < since:
+            return None
+        active = [m for m, kwh in used(first, month_end(first)).items() if kwh > ZERO_KWH]
+        if active:
+            last = max(active).astimezone(house.zone).date()
+            before = used(last - timedelta(days=STEADY_DAYS - 1), last)
+            days = {m.astimezone(house.zone).date() for m, k in before.items() if k > ZERO_KWH}
+            return last if len(days) >= STEADY_LEAST else None
+        first = previous_month(first)
+    return None
+
+
 def device_summaries(state: Any, house: House, days: int, now: datetime) -> list[DeviceSummary]:
     today = now.astimezone(house.zone).date()
     first = today - timedelta(days=days - 1)
@@ -2693,6 +2807,8 @@ def device_summaries(state: Any, house: House, days: int, now: datetime) -> list
             house, flows, device_hours(house, start, end), _counts(state, house, first, today)
         )
     }
+    # Un équipement à cycles ou à durée peut ne pas servir pendant des semaines.
+    cyclic = set(configuration.keys_with(house.home, house.saved, configuration.SCHEDULED))
     found = []
     for device in house.home.devices:
         log = _log_of(state, house, device.key)
@@ -2707,6 +2823,9 @@ def device_summaries(state: Any, house: House, days: int, now: datetime) -> list
             DeviceSummary(
                 **energy.model_dump(),
                 behavior=behavior.value if behavior is not None else None,
+                unchanged_since=unchanged_since(house, device, today, first_month(state))
+                if energy.energy_kwh is not None and device.key not in cyclic
+                else None,
                 last_start=max((c.start for c in kept), default=None),
                 alert=alert_of(cycles, notes_of(state.database, device.key), house.zone, now)
                 if cycles

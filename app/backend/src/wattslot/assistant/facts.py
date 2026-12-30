@@ -358,6 +358,9 @@ def _device(
     if "energy" in topics:
         value = energy_text(energy.energy_kwh, lang)
         found.append(texts["assistant.facts.energy"].format(value=value))
+        above = next((d.name for d in span.devices if d.key == energy.parent), None)
+        if above is not None:
+            found.append(texts["assistant.facts.included"].format(device=above))
     if "cost" not in topics:
         return found
     if energy.cost_eur is not None:
