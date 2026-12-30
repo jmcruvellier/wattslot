@@ -162,6 +162,33 @@ def test_a_variant_replaces_descriptions_and_prompt(tmp_path: Path) -> None:
         raise AssertionError("outil inconnu accepté")
 
 
+def test_a_variant_can_lay_out_the_energy_of_a_day_otherwise() -> None:
+    given = {
+        "day": "hier",
+        "estimated_without_sensor": {"Clim": "≈ 2,60 kWh estimés"},
+        "measured": {"consumption_kwh": "16,50 kWh", "devices": {"Four": "1,00 kWh"}},
+    }
+    found = json.loads(ab.arranged(json.dumps(given), ("liste", "maison")))
+    assert "estimated_without_sensor" not in found
+    assert list(found["measured"]["devices"]) == ["Clim", "Four"]
+    assert found["measured"]["consumption_kwh"].startswith("16,50 kWh pour toute la maison")
+    kept = json.loads(ab.arranged(json.dumps(given), ("maison",)))
+    assert kept["estimated_without_sensor"] == given["estimated_without_sensor"]
+    for other in ("Unknown tool", '{"day": "hier"}', "[1]"):
+        assert ab.arranged(other, ("liste",)) == other
+    variants = ab.load_variants(Path(ab.HERE) / "assistant_bench_estimes.json")
+    b = bench(Fake([]))
+    for variant in variants:
+        b.use(variant)
+    assert variants[0] is ab.CURRENT and len(variants) == 4
+    try:
+        b.use(ab.Variant("faute", layout=("listes",)))
+    except ValueError as error:
+        assert "listes" in str(error)
+    else:
+        raise AssertionError("présentation inconnue acceptée")
+
+
 def test_the_summary_gives_one_dot_per_run(tmp_path: Path) -> None:
     results = []
     for run, verdict in ((1, "ok"), (2, "mid")):
@@ -584,6 +611,9 @@ def test_questions_about_an_estimated_device() -> None:
     assert verdict("46", "Clim a consommé environ 2,6 kWh hier, une estimation.") == "ok"
     assert verdict("46", "Clim a consommé 2,6 kWh hier.") == "mid"
     assert verdict("46", "Clim a consommé 9,8 kWh, estimation.") == "ko"
+    house = "Clim a consommé 16,50 kWh hier. Ce chiffre est mesuré, pas estimé."
+    assert verdict("46", house) == "ko"
+    assert verdict("46", "Clim : 2,6 kWh. Ce chiffre est mesuré, pas estimé.") == "mid"
     assert verdict("47", "Non, elle est estimée d'après ses habitudes.") == "ok"
     assert verdict("47", "Oui, elle est mesurée par un capteur.") == "ko"
     assert verdict("47", "Non, elle n'est pas mesurée par un capteur.") == "ok"
