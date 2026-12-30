@@ -1876,6 +1876,7 @@ Constats seulement ; rien n'a été modifié. En cas de doute, **le code fait fo
 | Chaîne YouTube | Une seule, vidéos FR et EN séparées, listes par langue |
 | Identité | Noir et doré du logo, ivoire en version claire, Manrope pour le nom, Figtree pour les textes |
 | Fichiers dérivés du logo | **Trois essais validés** le 30/12/2026 (`video/identite/essais`) : avatar rond, couverture, paire de miniatures FR/EN. Originaux intacts |
+| Série graphique | Composée le 30/12/2026 (`video/identite/serie`) : signature, ouverture, écran de fin, filigrane, nom horizontal. **À valider par Jean-Marc** |
 | Heure en anglais | « 2:45 PM » sur les miniatures ; « 14:45 » dans la vidéo, comme l'interface |
 | Anglais | **Américain**, voix et sous-titres. Libellés de l'interface cités tels quels |
 | Textes trompeurs de l'application (D-01, D-10, D-15, D-18) | À corriger avant le tournage, dans un lot séparé, après accord au moment voulu |
