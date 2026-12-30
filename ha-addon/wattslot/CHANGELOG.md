@@ -49,6 +49,9 @@
   - The planning does not choose their hours.
   - The Assistant gives these estimates too, and says that they are not measured.
 
+- **New: your panels on the roof**
+  - Give the number of panels and the maximum power of each solar installation (**Devices**, **Sun**, **Settings**): the house of **Now** shows your panels, each filled with what it produces. The forecast does not change.
+
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
   - When a day costs more than it would without the sun and the battery, WattSlot no longer says "thanks to" them. It says whether the figure is measured so far, expected or final, and names the charge of the battery from the grid only when that charge explains it.
@@ -144,6 +147,9 @@
   - La frise les montre aussi, hachurés : aux heures à venir, la part que la courbe prévue contient déjà ; ensuite, l'estimation du jour, ou rien si la consommation n'y était pas.
   - Le planning ne choisit pas leurs heures.
   - L'Assistant donne aussi ces estimations, et dit qu'elles ne sont pas mesurées.
+
+- **Nouveau : vos panneaux sur le toit**
+  - Indiquez le nombre de panneaux et la puissance maximale de chaque installation solaire (**Appareils**, **Soleil**, **Réglages**) : la maison de **Maintenant** montre vos panneaux, chacun rempli selon sa production. La prévision ne change pas.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.

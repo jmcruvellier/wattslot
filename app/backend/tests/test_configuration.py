@@ -234,8 +234,25 @@ def test_configuration_api(tmp_path: Path) -> None:
             "recurrence": None,
             "battery": None,
             "water_heater": None,
+            "panel_count": None,
+            "max_power_w": None,
         }
         assert api.get("/api/configuration").json() == saved
+
+
+def test_the_roof_of_a_solar_installation_is_kept_apart_from_its_forecast(tmp_path: Path) -> None:
+    """Nombre de panneaux et puissance maximale : pour dessiner le toit, pas pour prévoir."""
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        api.put("/api/home", json=HOME.model_dump(mode="json"))
+        solar = {"key": "solar", "behavior": "ProductionBehavior", "automation": "InformAutomation"}
+        roof = {**solar, "panel_count": 2, "max_power_w": 1000}
+        assert api.put("/api/configuration", json={"devices": [roof]}).status_code == 200
+        read = api.get("/api/configuration").json()["devices"]
+        kept = next(d for d in read if d["key"] == "solar")
+        assert (kept["panel_count"], kept["max_power_w"], kept["panels"]) == (2, 1000, None)
+        for wrong in ({"panel_count": 0}, {"panel_count": 1.5}, {"max_power_w": 0}):
+            refused = api.put("/api/configuration", json={"devices": [{**solar, **wrong}]})
+            assert refused.status_code == 422
 
 
 @pytest.mark.parametrize("name", profiles.names())

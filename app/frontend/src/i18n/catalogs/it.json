@@ -1455,6 +1455,18 @@
     "reset": "Rimuovi il fabbisogno",
     "hint": "L'energia è fornita entro l'ora indicata, senza superare la potenza massima (quella della presa o del caricatore)."
   },
+  "roof": {
+    "unset": "potenza max. da indicare",
+    "title": "Pannelli sul tetto",
+    "intro": "Per disegnare il tetto in Adesso e riempire ogni pannello secondo la sua produzione. La previsione non ne dipende.",
+    "installation": "Impianto",
+    "count": "Pannelli",
+    "power": "Potenza max. totale",
+    "power_help": "Potenza dell'intero impianto. Se l'inverter e i pannelli sono diversi, indicate la minore delle due. Senza, i pannelli sono disegnati senza indicatore.",
+    "incomplete": "Indicate il numero di pannelli di ogni impianto: fino ad allora il tetto mantiene il disegno abituale.",
+    "limit": "Il tetto mostra al massimo {count} pannelli, distribuiti tra i vostri impianti.",
+    "open": "Pannelli solari: aprire il dettaglio"
+  },
   "panels": {
     "title": "Pannelli di {device}",
     "unset": "Non descritti. Senza previsione nella dashboard energia di Home Assistant, descriva i pannelli: l'applicazione calcolerà una previsione con Open-Meteo.",

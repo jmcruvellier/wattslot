@@ -1455,6 +1455,18 @@
     "reset": "Remove the need",
     "hint": "The energy is delivered before the given hour, without exceeding the maximum power (that of the socket or charger)."
   },
+  "roof": {
+    "unset": "max. power to fill in",
+    "title": "Panels on the roof",
+    "intro": "To draw your roof in Now and fill each panel with what it produces. The forecast does not depend on it.",
+    "installation": "Installation",
+    "count": "Panels",
+    "power": "Total max. power",
+    "power_help": "Power of the whole installation. If the inverter and the panels differ, enter the smaller of the two. Without it, the panels are drawn without a gauge.",
+    "incomplete": "Enter the number of panels of each installation: the roof keeps its usual drawing until then.",
+    "limit": "The roof shows {count} panels at most, shared between your installations.",
+    "open": "Solar panels: open the details"
+  },
   "panels": {
     "title": "Panels of {device}",
     "unset": "Not described. Without a forecast in the Home Assistant Energy dashboard, describe your panels: the application will compute a forecast with Open-Meteo.",

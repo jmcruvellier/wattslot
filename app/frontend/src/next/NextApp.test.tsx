@@ -188,6 +188,34 @@ describe("nouveau design", () => {
     expect(await screen.findByRole("heading", { name: "Soleil" })).toBeInTheDocument();
   });
 
+  it("Toit de Maintenant : les panneaux déclarés, leur jauge, et leur installation au clic", async () => {
+    const shed = device("shed", "SolarInstallation", "Cabane");
+    const rules = (key: string, roof: object) => ({ key, behavior: "ProductionBehavior", automation: "InformAutomation", planned: false, default: true, ...roof });
+    const configuration = (roof: object) => ({ version: 1, tariff: null, battery: null, objective: null, devices: [rules("solar", { panel_count: 4, max_power_w: 1000 }), rules("shed", roof)] });
+    const now = {
+      "api/views/today": { ...TODAY, now: { ...TODAY.now, production_w: 516 } },
+      "api/history/devices": [energy("solar", "Panneaux", 9, { power_w: 420 }), energy("shed", "Cabane", 2, { power_w: 96 })],
+    };
+    // Une installation n'a pas dit combien elle a de panneaux : le toit habituel.
+    serve([WASHER, SOLAR, shed], { ...now, "api/configuration": configuration({}) });
+    await open("#/today");
+    await waitFor(() => expect(document.querySelector(".nx-moment > img")).not.toBeNull());
+    expect(document.querySelector(".nx-roofed")).toBeNull();
+    cleanup();
+
+    serve([WASHER, SOLAR, shed], { ...now, "api/configuration": configuration({ panel_count: 2, max_power_w: null }) });
+    await open("#/today");
+    const panels = await screen.findByRole("button", { name: /Panneaux : 420 W, 42 %/ });
+    expect(panels.querySelectorAll(".nx-roof-hit")).toHaveLength(4);
+    expect(panels.querySelectorAll(".nx-roof-empty")).toHaveLength(4);
+    // Sans puissance maximale : ses panneaux, sans jauge ni pourcentage.
+    const other = screen.getByRole("button", { name: "Cabane : 96 W, puissance max. à renseigner" });
+    expect(other.querySelectorAll(".nx-roof-hit")).toHaveLength(2);
+    expect(other.querySelector(".nx-roof-empty")).toBeNull();
+    await userEvent.setup().click(other);
+    expect(await screen.findByRole("heading", { name: "Cabane" })).toBeInTheDocument();
+  });
+
   it("Bilan : ce qu'aucun appareil n'explique est dit au-dessus du classement", async () => {
     const energy = (key: string, name: string, kwh: number) => ({ key, name, kind: "WashingMachine", energy_kwh: kwh, cost_eur: 0.2, solar_percent: null, cycles: null });
     const report = dayReport({

@@ -1455,6 +1455,18 @@
     "reset": "Retirer le besoin",
     "hint": "L'énergie est fournie avant l'heure indiquée, sans dépasser la puissance maximale (celle de la prise ou de la borne)."
   },
+  "roof": {
+    "unset": "puissance max. à renseigner",
+    "title": "Panneaux sur le toit",
+    "intro": "Pour dessiner votre toit dans Maintenant et remplir chaque panneau selon sa production. La prévision n'en dépend pas.",
+    "installation": "Installation",
+    "count": "Panneaux",
+    "power": "Puissance max. totale",
+    "power_help": "Puissance de toute l'installation. Si l'onduleur et les panneaux diffèrent, indiquez la plus petite des deux. Sans elle, les panneaux sont dessinés sans jauge.",
+    "incomplete": "Indiquez le nombre de panneaux de chaque installation : le toit garde son dessin habituel d'ici là.",
+    "limit": "Le toit dessine {count} panneaux au plus, répartis entre vos installations.",
+    "open": "Panneaux solaires : ouvrir le détail"
+  },
   "panels": {
     "title": "Panneaux de {device}",
     "unset": "Non décrits. Sans prévision dans le tableau Énergie de Home Assistant, décrivez vos panneaux : l'application calculera une prévision avec Open-Meteo.",

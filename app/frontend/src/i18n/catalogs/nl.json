@@ -1455,6 +1455,18 @@
     "reset": "De behoefte verwijderen",
     "hint": "De energie wordt vóór het opgegeven uur geleverd, zonder het maximale vermogen (dat van het stopcontact of de lader) te overschrijden."
   },
+  "roof": {
+    "unset": "max. vermogen in te vullen",
+    "title": "Panelen op het dak",
+    "intro": "Om uw dak in Nu te tekenen en elk paneel te vullen volgens zijn opbrengst. De prognose hangt er niet van af.",
+    "installation": "Installatie",
+    "count": "Panelen",
+    "power": "Totaal max. vermogen",
+    "power_help": "Vermogen van de hele installatie. Verschillen de omvormer en de panelen, vul dan het kleinste van de twee in. Zonder dit worden de panelen zonder meter getekend.",
+    "incomplete": "Vul het aantal panelen van elke installatie in: tot dan houdt het dak zijn gewone tekening.",
+    "limit": "Het dak toont hoogstens {count} panelen, verdeeld over uw installaties.",
+    "open": "Zonnepanelen: details openen"
+  },
   "panels": {
     "title": "Panelen van {device}",
     "unset": "Niet beschreven. Zonder prognose in het energiedashboard van Home Assistant beschrijft u uw panelen: de toepassing berekent een prognose met Open-Meteo.",

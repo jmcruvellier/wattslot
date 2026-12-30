@@ -18,6 +18,7 @@ import ConstraintEditor from "./ConstraintEditor";
 import CycleEditor from "./CycleEditor";
 import EnergyNeedEditor from "./EnergyNeedEditor";
 import PanelsEditor from "./PanelsEditor";
+import RoofFields from "./RoofFields";
 import RuntimeEditor from "./RuntimeEditor";
 import type { DeviceKind } from "./types";
 
@@ -96,7 +97,10 @@ export default function DeviceSettings({
         </label>
       )}
       {settings.behavior === "ProductionBehavior" && (
-        <PanelsEditor panels={settings.panels ?? null} name={name} onChange={(panels) => onChange({ panels })} />
+        <>
+          <RoofFields settings={settings} name={name} onChange={onChange} />
+          <PanelsEditor panels={settings.panels ?? null} name={name} onChange={(panels) => onChange({ panels })} />
+        </>
       )}
       {settings.behavior === "RuntimeBehavior" && settings.planned && (
         <RuntimeEditor runtime={settings.runtime ?? null} name={name} onChange={(runtime) => onChange({ runtime })} />

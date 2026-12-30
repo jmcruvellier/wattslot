@@ -61,6 +61,15 @@ A constraint is strict by default. Tick **Soft** to have it met if possible: oth
 
 Needed only if Home Assistant's Energy dashboard has no solar forecast: describe each **array** (one per orientation) with its **peak power** (kWp, on the installer's invoice), its **tilt** and its **orientation**, plus the inverter's maximum power if it caps the production. WattSlot then computes a forecast with Open-Meteo, at your Home Assistant's location (rounded). A forecast integration in Home Assistant (Forecast.Solar, Solcast…) is usually more accurate.
 
+### Panels on the roof
+
+To see your own panels on the house of **Now**, open **Devices › Sun › Settings** and give, for each installation, its **number of panels** and its **maximum power** (with a single installation, these fields are in the settings of its page).
+
+- The maximum power is that of the whole installation, in watts. If the inverter and the panels differ, enter the smaller of the two: two 500 W panels on a 1000 W inverter make 1000 W.
+- Without it, the panels are drawn without a gauge. While an installation has no number of panels, the roof keeps its usual drawing.
+- The roof shows ten panels at most, shared between your installations.
+- These two values are only used to draw the roof and to show a percentage: the forecast does not depend on them.
+
 ## Three-phase homes
 
 > **Experimental.** Three-phase support has been checked on simulated homes and is only starting to run on real installations. If something looks wrong in yours, please [tell us](https://github.com/jmcruvellier/wattslot/issues) and attach the report from **Settings › Status**.

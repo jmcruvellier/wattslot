@@ -61,6 +61,15 @@ Une contrainte est stricte par défaut. Cochez **Souple** pour qu'elle soit resp
 
 Seulement si le tableau Énergie de Home Assistant n'a pas de prévision solaire : décrivez chaque **champ** (un par orientation) avec sa **puissance crête** (kWc, sur la facture de l'installateur), son **inclinaison** et son **orientation**, plus la puissance maximale de l'onduleur s'il plafonne la production. WattSlot calcule alors une prévision avec Open-Meteo, à l'emplacement (arrondi) de votre Home Assistant. Une intégration de prévision dans Home Assistant (Forecast.Solar, Solcast…) est en général plus juste.
 
+### Panneaux sur le toit
+
+Pour voir vos propres panneaux sur la maison de **Maintenant**, ouvrez **Appareils › Soleil › Réglages** et indiquez, pour chaque installation, son **nombre de panneaux** et sa **puissance maximale** (avec une seule installation, ces champs sont dans les réglages de sa fiche).
+
+- La puissance maximale est celle de toute l'installation, en watts. Si l'onduleur et les panneaux diffèrent, indiquez la plus petite des deux : deux panneaux de 500 W sur un onduleur de 1000 W font 1000 W.
+- Sans elle, les panneaux sont dessinés sans jauge. Tant qu'une installation n'a pas de nombre de panneaux, le toit garde son dessin habituel.
+- Le toit montre dix panneaux au plus, répartis entre vos installations.
+- Ces deux valeurs ne servent qu'à dessiner le toit et à donner un pourcentage : la prévision n'en dépend pas.
+
 ## Maisons en triphasé
 
 > **Expérimental.** Le triphasé a été vérifié sur des maisons simulées et commence seulement à tourner sur de vraies installations. Si quelque chose vous semble faux chez vous, [dites-le-nous](https://github.com/jmcruvellier/wattslot/issues) en joignant le rapport de **Réglages › État**.

@@ -1455,6 +1455,18 @@
     "reset": "Bedarf entfernen",
     "hint": "Die Energie wird vor der angegebenen Uhrzeit geliefert, ohne die maximale Leistung (die der Steckdose oder des Ladegeräts) zu überschreiten."
   },
+  "roof": {
+    "unset": "max. Leistung anzugeben",
+    "title": "Module auf dem Dach",
+    "intro": "Um Ihr Dach unter Jetzt zu zeichnen und jedes Modul nach seiner Erzeugung zu füllen. Die Prognose hängt nicht davon ab.",
+    "installation": "Anlage",
+    "count": "Module",
+    "power": "Max. Gesamtleistung",
+    "power_help": "Leistung der ganzen Anlage. Wenn sich Wechselrichter und Module unterscheiden, geben Sie den kleineren Wert an. Ohne sie werden die Module ohne Füllstand gezeichnet.",
+    "incomplete": "Geben Sie die Anzahl der Module jeder Anlage an: Bis dahin behält das Dach sein gewohntes Bild.",
+    "limit": "Das Dach zeigt höchstens {count} Module, auf Ihre Anlagen verteilt.",
+    "open": "Solarmodule: Details öffnen"
+  },
   "panels": {
     "title": "Module von {device}",
     "unset": "Nicht beschrieben. Ohne Prognose im Energie-Dashboard von Home Assistant beschreiben Sie Ihre Module: Die Anwendung berechnet eine Prognose mit Open-Meteo.",

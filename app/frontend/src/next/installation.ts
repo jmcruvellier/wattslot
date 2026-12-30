@@ -65,6 +65,14 @@ export function wholeNow(which: Source, now: LiveNow | null, language: Language,
   return none;
 }
 
+/** Ce que produit une installation solaire, en watts ; ``null`` : pas de mesure. */
+export function sunWatts(device: HomeDevice, house: House, now: LiveNow | null, summaries: { data?: { key: string; power_w?: number | null }[] | null }): number | null {
+  if (partsOf(house, "sun").length === 1) return now?.production_w ?? null;
+  const own = now?.instant?.devices?.[device.key];
+  if (own || now?.instant) return own?.power_w ?? null;
+  return summaries.data?.find((item) => item.key === device.key)?.power_w ?? null;
+}
+
 /** Une seule installation, d'après ses propres capteurs. */
 export function ownNow(device: HomeDevice, house: House, now: LiveNow | null, summaries: { data?: { key: string; power_w?: number | null }[] | null; loading: boolean }, language: Language, t: T): Moment {
   const which = sourceOf(device);

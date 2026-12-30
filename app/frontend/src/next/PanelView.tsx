@@ -6,7 +6,7 @@ import { lazy, Suspense, useState } from "react";
 import type { HomeDevice } from "../home/types";
 import { useI18n } from "../i18n/I18nProvider";
 import { BatteryList } from "../plan/BatteryList";
-import { kwh, longDate, percent, percentText, time, wholeHour } from "../plan/format";
+import { kwh, longDate, percent, percentText, shareText, time, wholeHour } from "../plan/format";
 import { PlanFullChargePanel } from "../plan/fullCharge";
 import PhasesCard from "../plan/PhasesCard";
 import { capitalized } from "../plan/sky";
@@ -16,11 +16,12 @@ import CyclePanel from "./CyclePanel";
 import { RequestsPanel } from "./DayRequests";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, type DeviceHistory, type PeriodReport, type ReportHour } from "./data";
 import HistoryWait from "./HistoryWait";
-import { useHouse } from "./home";
+import { settingsOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
 import { readingNote, useNow, watts as wattsOf, type LiveNow } from "./instant";
 import { WithNow } from "./WithNow";
 import { ownNow, partsOf, wholeNow } from "./installation";
+import { shareOf } from "./roof";
 import { BatteryPhases } from "./Compare";
 import { COLORS, dayLines, dayRows, dayTotals, hourReading, houseSoc, offPeak, STACK } from "./model";
 import { usePanel, type Panel, type Which } from "./panel";
@@ -37,6 +38,7 @@ import { Facts, FileFrame, Message, Plain } from "./ui";
 import { energyText } from "./units";
 
 const HourPanel = lazy(() => import("./HourPanel"));
+const RoofPage = lazy(() => import("./editors").then((module) => ({ default: module.RoofPage })));
 const UnmeteredPanel = lazy(() => import("./UnmeteredForms"));
 const WhyPanel = lazy(() => import("./WhyPanel"));
 
@@ -136,6 +138,8 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
     { key: "today", label: t("plan.tabs.today") },
     ...(many ? [{ key: "parts" as const, label: t(which === "battery" ? "next.each_battery" : "next.each_part", { count: parts.length }) }] : []),
     { key: "months", label: t("next.period.month") },
+    // Une seule installation : ces réglages sont dans sa fiche.
+    ...(many && which === "sun" ? [{ key: "settings" as const, label: t("next.nav.settings") }] : []),
   ];
   const tab = tabs.find((item) => item.key === (given === undefined ? own : given))?.key ?? "today";
   const state = (live: LiveNow | null) => {
@@ -158,6 +162,10 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
             <Part key={device.key} device={device} />
           ))}
         </ul>
+      ) : tab === "settings" ? (
+        <Suspense fallback={<Message title={t("next.loading")} />}>
+          <RoofPage />
+        </Suspense>
       ) : tab === "months" ? (
         <EnergyMonth which={which} />
       ) : (
@@ -183,6 +191,8 @@ function Part({ device }: { device: HomeDevice }) {
   const house = useHouse();
   const { data } = useApi<DeviceHistory>(`api/history/devices/${encodeURIComponent(device.key)}`, 5 * 60_000);
   const { value, state } = ownNow(device, house, now, devices, language, t);
+  const share = device.kind === "SolarInstallation" ? shareOf(device, house, now, devices) : null;
+  const unset = device.kind === "SolarInstallation" && !settingsOf(house, device.key)?.max_power_w;
   const known = (data?.today ?? []).map((item) => item.energy_kwh).filter((item): item is number => item !== null);
   const today = known.length > 0 ? t("next.measured_today", { kwh: kwh(known.reduce((sum, item) => sum + item, 0)) }) : null;
   return (
@@ -193,7 +203,12 @@ function Part({ device }: { device: HomeDevice }) {
           <b>{device.name}</b>
           <small>{device.kind === "SolarInstallation" && today ? today : state}</small>
         </span>
-        {value !== null && <strong>{value}</strong>}
+        {value !== null && (
+          <strong className="nx-part-now">
+            {value}
+            {share !== null ? <small>{shareText(share * 100)}</small> : unset && <small>{t("roof.unset")}</small>}
+          </strong>
+        )}
         <Glyph name="chevron-right" size={18} />
       </Plain>
     </li>

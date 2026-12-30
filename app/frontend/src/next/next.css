@@ -1997,7 +1997,7 @@ html[data-design="next"] .nx select.nx-period-select {
   container-type: size;
 }
 
-.nx-moment img {
+.nx-moment > :is(img, .nx-roofed) {
   position: absolute;
   inset: 3% 16%;
   width: 68%;
@@ -2006,10 +2006,117 @@ html[data-design="next"] .nx select.nx-period-select {
   pointer-events: none;
 }
 
+/* Panneaux déclarés : sombres là où ils ne produisent pas, tels quels en dessous. */
+.nx-roof-empty {
+  fill: rgb(9 13 22 / 82%);
+}
+
+.nx-roof-level {
+  fill: none;
+  stroke: #bcdcff;
+  stroke-width: 1.5;
+}
+
+.nx-roof-hit {
+  fill: transparent;
+  stroke: none;
+}
+
+.nx-roof-panel,
+.nx-roof-all {
+  outline: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.nx-roof-all {
+  display: none;
+}
+
+:is(.nx-roof-panel, .nx-roof-all):is(:hover, :focus-visible) .nx-roof-hit {
+  fill: rgb(255 255 255 / 14%);
+}
+
+:is(.nx-roof-panel, .nx-roof-all):focus-visible .nx-roof-hit {
+  stroke: var(--nx-accent);
+  stroke-width: 4;
+}
+
+/* Au doigt, un panneau est trop petit pour être visé : le toit entier ouvre leur liste. */
+@media (max-width: 899px), (hover: none) {
+  .nx-roof-panel {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .nx-roof-panel :is(.nx-roof-empty, .nx-roof-level) {
+    visibility: visible;
+  }
+
+  .nx-roof-all {
+    display: block;
+  }
+}
+
+.nx-list .nx-part-now {
+  display: grid;
+  justify-items: end;
+}
+
+.nx-list .nx-part-now > small {
+  margin: 0;
+}
+
+.nx .nx-roof-form {
+  display: grid;
+  gap: var(--s2);
+}
+
+.nx .nx-roof-form h3 {
+  margin: 0;
+  font-size: calc(var(--sz) * 1.1);
+  font-weight: 600;
+}
+
+.nx .nx-roof-form p {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.nx .nx-roof-form table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.nx .nx-roof-form :is(th, td) {
+  padding: var(--s1) var(--s2) var(--s1) 0;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+}
+
+.nx .nx-roof-form thead th {
+  color: var(--text-dim);
+  font-size: var(--sm);
+  font-weight: 450;
+}
+
+.nx .nx-roof-form tbody th {
+  font-weight: 600;
+}
+
+.nx .nx-roof-form td > span {
+  white-space: nowrap;
+}
+
+.nx .nx-roof-form td input {
+  width: 5.5em;
+}
+
 /* Cadre haut : la maison prend la largeur, les mesures passent au-dessus et au-dessous d'elle. */
 @media (min-width: 900px) {
   @container (max-aspect-ratio: 1.7) {
-    .nx-moment img {
+    .nx-moment > :is(img, .nx-roofed) {
       --measure: calc(var(--sz) * 6.2); /* place d'une mesure ; le toit commence sous celles du haut */
       /* Le faîte est à 14 % du haut de l'image : elle descend juste assez pour laisser voir « ≈ ». */
       --roof: max(0px, (var(--sz) * 5.4 - 0.14 * (100cqh - var(--measure))) / 0.86);
@@ -6055,7 +6162,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     font-size: calc(var(--sz) * 1.2);
   }
 
-  .nx-moment img {
+  .nx-moment > :is(img, .nx-roofed) {
     inset: 9% 22%;
     width: 56%;
     height: 82%;
@@ -6259,7 +6366,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     container-type: normal;
   }
 
-  .nx-moment img {
+  .nx-moment > :is(img, .nx-roofed) {
     position: static;
     grid-row: 2;
     grid-column: 1 / -1;
@@ -6876,7 +6983,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     grid-auto-columns: minmax(min-content, 1fr);
   }
 
-  .nx:has(> .nx-ask:not([data-large])) .nx-moment img {
+  .nx:has(> .nx-ask:not([data-large])) .nx-moment > :is(img, .nx-roofed) {
     inset: 14% 12%;
     width: 76%;
     height: 72%;
@@ -6887,7 +6994,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
  * les mesures. */
 @media (min-width: 1430px) and (max-width: 1700px) {
   @container (min-aspect-ratio: 1.25) {
-    .nx:has(> .nx-ask:not([data-large])) .nx-moment img {
+    .nx:has(> .nx-ask:not([data-large])) .nx-moment > :is(img, .nx-roofed) {
       inset: 18% 24%;
       width: 52%;
       height: 64%;
@@ -6902,7 +7009,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     min-height: 380px;
   }
 
-  .nx .nx-now > .nx-moment[data-long="always"] img {
+  .nx .nx-now > .nx-moment[data-long="always"] > :is(img, .nx-roofed) {
     --measure: calc(var(--sz) * 6.2);
     --roof: max(0px, (var(--sz) * 7 - 0.14 * (100cqh - var(--measure))) / 0.86);
     inset: var(--roof) 2% var(--measure);
@@ -6924,7 +7031,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     min-height: 380px;
   }
 
-  .nx .nx-now > .nx-moment[data-long="small"] img {
+  .nx .nx-now > .nx-moment[data-long="small"] > :is(img, .nx-roofed) {
     --measure: calc(var(--sz) * 6.2);
     --roof: max(0px, (var(--sz) * 7 - 0.14 * (100cqh - var(--measure))) / 0.86);
     inset: var(--roof) 2% var(--measure);

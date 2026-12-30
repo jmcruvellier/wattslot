@@ -383,6 +383,10 @@ wattslot:maxKw a owl:DatatypeProperty ;
 	rdfs:domain wattslot:EnergyNeed ;
 	rdfs:label "maximum power (kW)"@en , "puissance maximale (kW)"@fr ;
 	rdfs:range xsd:double .
+wattslot:maxPowerW a owl:DatatypeProperty ;
+	rdfs:domain wattslot:DeviceSettings ;
+	rdfs:label "maximum power of the installation (W)"@en , "puissance maximale de l'installation (W)"@fr ;
+	rdfs:range xsd:double .
 wattslot:maxStarts a owl:DatatypeProperty ;
 	rdfs:domain wattslot:RuntimeSettings ;
 	rdfs:label "démarrages par jour au plus"@fr , "maximum starts per day"@en ;
@@ -408,6 +412,10 @@ wattslot:objectivePreset a owl:DatatypeProperty ;
 	rdfs:range xsd:string .
 wattslot:order a owl:DatatypeProperty ;
 	rdfs:label "order"@en , "rang"@fr ;
+	rdfs:range xsd:integer .
+wattslot:panelCount a owl:DatatypeProperty ;
+	rdfs:domain wattslot:DeviceSettings ;
+	rdfs:label "nombre de panneaux"@fr , "number of panels"@en ;
 	rdfs:range xsd:integer .
 wattslot:panelsEfficiency a owl:DatatypeProperty ;
 	rdfs:domain wattslot:SolarPanels ;

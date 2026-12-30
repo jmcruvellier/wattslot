@@ -1455,6 +1455,18 @@
     "reset": "Quitar la necesidad",
     "hint": "La energía se entrega antes de la hora indicada, sin superar la potencia máxima (la del enchufe o del cargador)."
   },
+  "roof": {
+    "unset": "potencia máx. por indicar",
+    "title": "Paneles en el tejado",
+    "intro": "Para dibujar su tejado en Ahora y llenar cada panel según lo que produce. La previsión no depende de ello.",
+    "installation": "Instalación",
+    "count": "Paneles",
+    "power": "Potencia máx. total",
+    "power_help": "Potencia de toda la instalación. Si el inversor y los paneles son distintos, indique la menor de las dos. Sin ella, los paneles se dibujan sin indicador.",
+    "incomplete": "Indique el número de paneles de cada instalación: hasta entonces, el tejado conserva su dibujo habitual.",
+    "limit": "El tejado muestra {count} paneles como máximo, repartidos entre sus instalaciones.",
+    "open": "Paneles solares: abrir el detalle"
+  },
   "panels": {
     "title": "Paneles de {device}",
     "unset": "Sin describir. Sin previsión en el panel de energía de Home Assistant, describa sus paneles: la aplicación calculará una previsión con Open-Meteo.",
