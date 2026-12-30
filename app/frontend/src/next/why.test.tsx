@@ -93,6 +93,19 @@ describe("Pourquoi ce plan ?", () => {
     expect(when("Filtration")).toBe("9h à 11h et 14h à 17h");
   });
 
+  it("ne donne pas d'horaire à une filtration lancée sans être prévue", () => {
+    const off = { ...why("Filtration", "Aucune heure de marche prévue."), explanation: { raisons: [{ code: "objective" }, { code: "runtime_off" }] } };
+    const { names, when } = show(
+      [row("Filtration", "runtime", [], [bar(12.75, 14.28)]), row("Sèche-linge", "cycle", [bar(13.25, 15)], [bar(13.25, 15)])],
+      { explanations: [off, why("Sèche-linge")] },
+      [status("Sèche-linge", 13.25, false)],
+      { when: "past" },
+    );
+    expect(names).toEqual(["Sèche-linge", "Filtration"]);
+    expect(when("Filtration")).toBeUndefined();
+    expect(when("Sèche-linge")).toBe("13h15 à 15h");
+  });
+
   it("donne à chaque cycle d'un même appareil son propre horaire", () => {
     shown.hour = 6;
     const { names, when } = show(

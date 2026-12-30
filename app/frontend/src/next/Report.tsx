@@ -709,7 +709,7 @@ function ComparedTable({ report, lines, capacity }: { report: DayReport; lines: 
   const amount = (line: CardLine, value: number | null) =>
     (line.key === "soc" || line.key === "soc_max") && value !== null && capacity ? percentText((value / capacity) * 100) : energyText(value);
   return (
-    <table className="nx-table">
+    <table className="nx-table nx-compared">
       <thead>
         <tr>
           <th scope="col">{t("next.quantity")}</th>

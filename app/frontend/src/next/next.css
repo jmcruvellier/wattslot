@@ -1496,6 +1496,17 @@ html[data-design="next"] .nx select.nx-period-select {
   font-size: var(--sm);
 }
 
+/* Une valeur et son unité ne se séparent pas : le nom de la grandeur passe à la ligne à leur place. */
+.nx-compared td {
+  white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .nx-compared :is(th, td):not(:first-child) {
+    padding-left: var(--s1);
+  }
+}
+
 /* ---- Maintenant ---- */
 .nx-now {
   display: flex;

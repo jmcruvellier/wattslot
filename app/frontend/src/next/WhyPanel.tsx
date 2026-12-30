@@ -16,6 +16,9 @@ import { Btn, Message, Plain } from "./ui";
 
 /** Départ que l'on peut encore changer : ni parti, ni fini, ni passé. */
 const MOVABLE = ["planned", "late"];
+/** Le plan n'a rien placé : une marche mesurée ce jour-là, lancée autrement, n'est pas son horaire
+ * (« 12h45 à 14h17 » au-dessus d'« Aucune heure de marche prévue », 30/12/2026). */
+const UNPLACED = ["runtime_off", "skipped_full_charge"];
 
 export default function WhyPanel({ day }: { day: string }) {
   const { language, t } = useI18n();
@@ -41,7 +44,8 @@ export default function WhyPanel({ day }: { day: string }) {
     .map((item) => {
       const row = rows.find((one) => !one.sub && one.device === item.device) ?? rows.find((one) => one.type === "cycle" && one.device === item.device.replace(/ #\d+$/, ""));
       const battery = kind(item.device) === "Battery";
-      return { item, row, battery, start: battery ? 48 : startOf(item.device, row) };
+      const placed = !item.explanation?.raisons?.some((reason) => UNPLACED.includes(reason.code));
+      return { item, row, battery, placed, start: battery ? 48 : placed ? startOf(item.device, row) : 24 };
     })
     .sort((a, b) => a.start - b.start || place(a.row) - place(b.row));
   const movable = (name: string, row: DayRow | undefined) => when !== undefined && when !== "past" && row?.type === "cycle" && MOVABLE.includes(cycleState(rows, name) ?? "none");
@@ -62,13 +66,13 @@ export default function WhyPanel({ day }: { day: string }) {
           <p>{t("next.why_none")}</p>
         ) : (
           <ul className="nx-why-devices">
-            {explained.map(({ item, row, battery }) => (
+            {explained.map(({ item, row, battery, placed }) => (
               <li key={item.device}>
                 <DeviceGlyph kind={kind(item.device)} size={24} />
                 <div>
                   <div className="nx-why-name">
                     <b>{battery && row ? row.name : item.device}</b>
-                    {row?.when && <small>{explainedWhen(row, item.device, view, now, language, t, when === "past")}</small>}
+                    {placed && row?.when && <small>{explainedWhen(row, item.device, view, now, language, t, when === "past")}</small>}
                   </div>
                   {(item.why ?? item.text) && <p>{(item.why ?? item.text).replace(/ %/g, "\u00a0%")}</p>}
                   {movable(item.device, row) && (
