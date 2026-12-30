@@ -8,7 +8,7 @@ vivent que dans le magasin de l'installation, jamais dans le dépôt (décision 
 from collections.abc import Sequence
 from importlib import resources
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pyoxigraph import Literal, NamedNode, Triple
 
 from wattslot.detection import DeviceKind, Role, slug
@@ -89,6 +89,9 @@ class HomeModel(BaseModel):
     # Le compteur compte la somme des trois phases : l'injection sur l'une compense le soutirage
     # sur une autre. Sinon, chaque phase est comptée à part. Lu en triphasé seulement.
     meter_sums_phases: bool = True
+    # Équipement → celui dont la mesure le compte déjà (``upstream.py``). Lu dans HA, jamais
+    # enregistré ni rendu par l'API de la maison.
+    upstream: dict[str, str] = Field(default_factory=dict, exclude=True)
 
 
 # Types de la bibliothèque qui peuvent avoir des sous-types propres : tous sauf le raccordement

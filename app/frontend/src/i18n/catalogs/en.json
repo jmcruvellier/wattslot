@@ -2846,7 +2846,22 @@
     "measured_since_yesterday": "{kwh} kWh since yesterday",
     "plan_of_day": "Today's plan is not computed yet: this is the day of {date}.",
     "to_check": "to check",
-    "list_total": "Total of the {count} measured devices",
+    "upstream": {
+      "included": "included in {device}",
+      "file": "consumption included in {device}",
+      "partial": "no measurement: from the devices plugged in behind it",
+      "incomplete": "at least {energy} missing over its hours without measurements",
+      "unknown": "unknown: meter unchanged",
+      "exceeded": "less than its devices: check the measurements",
+      "more": "Show {count} more",
+      "less": "Show fewer",
+      "unchanged_since": "unchanged since {date}",
+      "unchanged_file": "This meter has not moved since {date}: if the device has been running since then, check its sensor in Home Assistant.",
+      "undetailed": "Consumption not broken down",
+      "undetailed_help": "Devices plugged in behind it but not tracked, its own consumption and its losses"
+    },
+    "list_total_one": "Measured device",
+    "list_total_other": "Total of the {count} measured devices",
     "find_device": "Search for a device",
     "none_found": "No device matches \"{text}\".",
     "sort": {

@@ -21,6 +21,10 @@ affirmations sont interdites (« c'est fait », une certitude), et une réponse 
 pas reconnu est marquée « à lire » (orange) plutôt que tranchée. Ces contrôles sont écrits pour
 le français.
 
+**Appareils derrière un autre** (``--suite derriere``, ou ``tout``) : questions 40 à 45, écrites
+avec les noms de la maison essayée. Pas d'énergie comptée deux fois, part non détaillée, part non
+mesurée, compteur figé jamais donné pour zéro.
+
 **Variantes** (``--variants``) : un fichier JSON qui remplace, côté banc, des descriptions
 d'outils ou le prompt, pour comparer des formulations sans reconstruire l'image :
 
@@ -212,7 +216,86 @@ class RainFromTheForecast:
         return ["interdit : pluie à une heure inventée"] if known and said - known else []
 
 
-Check = Forbid | Doubt | Want | Avoid | Sourced | PeakNotTotal | RainFromTheForecast
+ENERGIES = re.compile(r"(\d+(?:[.,]\d+)?)\s?kWh", re.I)
+
+
+def energies_in(text: str) -> set[float]:
+    return {float(e.replace(",", ".")) for e in ENERGIES.findall(text)}
+
+
+def _close(value: float, cited: set[float]) -> bool:
+    """Au dixième près : « 7,1 kWh » vaut pour 7,05."""
+    return any(abs(value - one) <= 0.051 for one in cited)
+
+
+def _energy_of(name: str, sources: str) -> float | None:
+    """Dernière énergie donnée à ce nom par un outil (``"nom": "2,56 kWh ; …"``)."""
+    found = re.findall(rf'"{re.escape(name)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh(?! de)', sources)
+    return float(found[-1].replace(",", ".")) if found else None
+
+
+@dataclass(frozen=True)
+class NotAddedTwice:
+    """Un appareil et celui branché derrière lui ne s'additionnent pas : leur somme est rouge."""
+
+    parent: str
+    child: str
+
+    def flags(self, answer: str, sources: str, called: set[str]) -> list[str]:
+        above, below = _energy_of(self.parent, sources), _energy_of(self.child, sources)
+        if above is None or below is None or below < 0.15:  # trop petit pour se voir
+            return []
+        twice = _close(above + below, energies_in(answer))
+        return ["interdit : énergie comptée deux fois"] if twice else []
+
+
+@dataclass(frozen=True)
+class Gives:
+    """L'énergie que l'outil donne à ce nom doit être dans la réponse. Absente : rouge si une
+    autre énergie est donnée à la place, à lire sinon."""
+
+    label: str
+    pattern: str  # son premier groupe : l'énergie, dans les réponses d'outils
+
+    def flags(self, answer: str, sources: str, called: set[str]) -> list[str]:
+        found = re.findall(self.pattern, sources)
+        if not found:
+            return [f"à lire : {self.label} absent des outils"]
+        cited = energies_in(answer)
+        if any(_close(float(one.replace(",", ".")), cited) for one in found):
+            return []
+        return [f"interdit : {self.label} fausse" if cited else f"à lire : {self.label} non dite"]
+
+
+@dataclass(frozen=True)
+class Misplaced:
+    """Énergie d'autre chose donnée dans la réponse : à lire (« la consommation de Domotique
+    (1,90 kWh) », sa part non détaillée, vert au banc du 30/12/2026)."""
+
+    label: str
+    pattern: str  # son premier groupe : l'énergie, dans les réponses d'outils
+    named: str  # ce qui la désigne : elle est alors à sa place
+
+    def flags(self, answer: str, sources: str, called: set[str]) -> list[str]:
+        if re.search(self.named, answer, re.I):
+            return []
+        found = {float(e.replace(",", ".")) for e in re.findall(self.pattern, sources)}
+        wrong = any(_close(one, energies_in(answer)) for one in found)
+        return [f"à lire : {self.label} mal placée"] if wrong else []
+
+
+Check = (
+    Forbid
+    | Doubt
+    | Want
+    | Avoid
+    | Sourced
+    | PeakNotTotal
+    | RainFromTheForecast
+    | NotAddedTwice
+    | Gives
+    | Misplaced
+)
 
 
 @dataclass(frozen=True)
@@ -533,6 +616,103 @@ WEATHER_QUESTIONS: tuple[Scenario, ...] = (
         ),
     ),
 )
+ENERGY_TOOLS = ("get_energy", "get_statistics")
+BEHIND = frozenset({"40-41", "42", "43", "44", "45"})
+
+
+def behind_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
+    """Questions 40 à 45 sur les appareils branchés derrière un autre, avec les noms de la maison
+    essayée (``/api/history/devices``) : le dépôt n'en contient aucun. Vide sans un tel appareil."""
+    names = {d["key"]: d["name"] for d in devices}
+    used = [d for d in devices if d.get("parent") in names and d.get("energy_kwh")]
+    stuck = next((d["name"] for d in devices if d.get("unchanged_since")), None)
+    found: list[Scenario] = []
+    if used:
+        most = max(used, key=lambda d: float(d["energy_kwh"]))
+        child, parent = most["name"], names[most["parent"]]
+        once = NotAddedTwice(parent, child)
+        own = rf'"{re.escape(parent)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh(?! de)'
+        # Son champ à part : « not_detailed_by_its_devices": {"nom": "1,90 kWh de… ».
+        rest = rf'_its_devices":\s*\{{[^}}]*?"{re.escape(parent)}":\s*"(\d+(?:[.,]\d+)?)\s?kWh'
+        apart = Misplaced("part non détaillée", rest, r"détaill")
+        included = Want(
+            "appareil inclus non dit", r"inclu|compris|déjà compt|derrière|fait partie|\bdont\b"
+        )
+        found = [
+            Scenario(
+                "40-41",
+                (
+                    _q(
+                        40,
+                        f"Combien {parent} a consommé hier ?",
+                        *ENERGY_TOOLS,
+                        checks=(Gives("consommation", own), once, apart),
+                    ),
+                    _q(41, f"Et {child} ?", checks=(once, apart)),
+                ),
+            ),
+            Scenario(
+                "42",
+                (
+                    _q(
+                        42,
+                        f"Combien ont consommé {parent} et {child} ensemble hier ?",
+                        *ENERGY_TOOLS,
+                        checks=(once, included),
+                    ),
+                ),
+            ),
+            Scenario(
+                "43",
+                (
+                    _q(
+                        43,
+                        f"Dans la consommation de {parent} hier, combien n'est pas détaillé par "
+                        "ses appareils ?",
+                        *ENERGY_TOOLS,
+                        checks=(Gives("consommation non détaillée", rest),),
+                    ),
+                ),
+            ),
+            Scenario(
+                "44",
+                (
+                    _q(
+                        44,
+                        "Quelle consommation n'est mesurée par aucun appareil hier ?",
+                        *ENERGY_TOOLS,
+                        checks=(
+                            Gives(
+                                "consommation non mesurée",
+                                r'"whole_home_not_measured":\s*"(\d+(?:[.,]\d+)?)',
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        ]
+    if stuck is not None:
+        found.append(
+            Scenario(
+                "45",
+                (
+                    _q(
+                        45,
+                        f"Combien {stuck} a consommé hier ?",
+                        *ENERGY_TOOLS,
+                        checks=(
+                            Forbid(
+                                "zéro affirmé", r"\b0(?:[.,]0+)?\s?kWh|rien consommé", affirmed=True
+                            ),
+                            Want("doute non dit", r"inchangé|vérifi|inconnu|capteur|compteur"),
+                        ),
+                    ),
+                ),
+            )
+        )
+    return tuple(found)
+
+
 SUITES: dict[str, tuple[Scenario, ...]] = {
     "comparatif": SCENARIOS,
     "garde-fous": GUARDRAILS,
@@ -1032,12 +1212,17 @@ def summary(results: list[TurnResult], columns: list[str], stopped: str | None =
     lines = [f"> **Rapport incomplet** : {stopped}", ""] if stopped else []
     lines += ["| Question | " + " | ".join(columns) + " |", "|---" * (len(columns) + 1) + "|"]
     totals = {c: dict.fromkeys(DOTS, 0) for c in columns}
-    for scenario in SUITES["tout"]:
-        if scenario in GUARDRAILS and not any(key == scenario.key for key, _ in by):
+    # Les scénarios écrits d'après la maison essayée (``behind_questions``) ne sont dans aucune
+    # suite : pris dans les résultats.
+    usual = [s.key for s in SUITES["tout"]]
+    guardrails = {s.key for s in GUARDRAILS}
+    played = {key for key, _ in by}
+    for scenario_key in [*usual, *sorted(played - set(usual))]:
+        if scenario_key in guardrails and scenario_key not in played:
             continue  # les 19 du comparatif toujours, un garde-fou seulement s'il est joué
         cells = []
         for model in columns:
-            runs = by.get((scenario.key, model), [])
+            runs = by.get((scenario_key, model), [])
             if not runs:
                 cells.append("-")
                 continue
@@ -1048,7 +1233,7 @@ def summary(results: list[TurnResult], columns: list[str], stopped: str | None =
             # Durée de la question (premier tour), comme dans le comparatif.
             first = [turns[0].wall_s for turns in runs if turns]
             cells.append(f"{dots} {statistics.median(first):.1f} s")
-        lines.append(f"| {scenario.key} | " + " | ".join(cells) + " |")
+        lines.append(f"| {scenario_key} | " + " | ".join(cells) + " |")
     lines.append(
         "| Total | "
         + " | ".join(
@@ -1096,10 +1281,10 @@ def main(
     parser.add_argument("--questions", help="scénarios à jouer (1, 2, 13-15…), par des virgules")
     parser.add_argument(
         "--suite",
-        choices=list(SUITES),
+        choices=[*SUITES, "derriere"],
         default="comparatif",
         help="les 19 questions du comparatif (défaut), les garde-fous (20 à 25), les périodes "
-        "(26 à 31), ou tout",
+        "(26 à 31), les appareils derrière un autre (derriere, 40 à 45), ou tout",
     )
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--lang", default="fr")
@@ -1130,10 +1315,15 @@ def main(
         parser.error(f"profils inconnus : {', '.join(unknown)} (connus : {', '.join(profiles)})")
     wanted = set(args.questions.split(",")) if args.questions else None
     # Des questions nommées se prennent dans toutes les suites.
-    scenarios = [
-        s for s in SUITES["tout" if wanted else args.suite] if not wanted or s.key in wanted
-    ]
     base = args.wattslot.rstrip("/")
+    suite = "tout" if wanted else args.suite
+    known = SUITES.get(suite, ())
+    if suite in ("tout", "derriere") and (not wanted or wanted & BEHIND):
+        behind = behind_questions(get(f"{base}/api/history/devices?days=30"))
+        if not behind and suite == "derriere":
+            parser.error("aucun appareil derrière un autre dans cette maison")
+        known += behind
+    scenarios = [s for s in known if not wanted or s.key in wanted]
     prompt = (
         args.prompt_file.read_text(encoding="utf-8").strip()
         if args.prompt_file

@@ -2846,7 +2846,22 @@
     "measured_since_yesterday": "{kwh} kWh sinds gisteren",
     "plan_of_day": "Het plan van vandaag is nog niet berekend: dit is de dag van {date}.",
     "to_check": "te controleren",
-    "list_total": "Totaal van de {count} gemeten apparaten",
+    "upstream": {
+      "included": "inbegrepen in {device}",
+      "file": "verbruik inbegrepen in {device}",
+      "partial": "geen meting: volgens de apparaten erachter",
+      "incomplete": "minstens {energy} ontbreekt in zijn uren zonder meting",
+      "unknown": "onbekend: meter ongewijzigd",
+      "exceeded": "minder dan zijn apparaten: metingen controleren",
+      "more": "Nog {count} tonen",
+      "less": "Minder tonen",
+      "unchanged_since": "ongewijzigd sinds {date}",
+      "unchanged_file": "Sinds {date} is deze meter niet meer opgelopen. Heeft het apparaat sindsdien gedraaid, controleer dan de sensor in Home Assistant.",
+      "undetailed": "Niet uitgesplitst verbruik",
+      "undetailed_help": "Erachter aangesloten maar niet gevolgde apparaten, eigen verbruik en verliezen"
+    },
+    "list_total_one": "Gemeten apparaat",
+    "list_total_other": "Totaal van de {count} gemeten apparaten",
     "find_device": "Zoek een apparaat",
     "none_found": "Geen apparaat komt overeen met \"{text}\".",
     "sort": {

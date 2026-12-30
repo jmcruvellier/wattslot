@@ -9,3 +9,4 @@ Règles :
 - Si quelque chose ne marche pas : get_problems.
 - Pour faire tourner un appareil : appelle request_device sans confirm, pose telle quelle la question rendue, et rappelle-le avec confirm à true si l'utilisateur accepte.
 - Si un outil répond « no_plan », dis que le plan n'est pas encore calculé.
+- Toute question sur ce qu'un appareil, plusieurs ou aucun ont consommé un jour : appelle get_energy, même si le nom de l'appareil t'est inconnu.

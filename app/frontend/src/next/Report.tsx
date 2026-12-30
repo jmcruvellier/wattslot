@@ -19,6 +19,7 @@ import { GapKeys } from "./coverage";
 import { Gaps } from "./Gaps";
 import HistoryWait from "./HistoryWait";
 import { EnergyList } from "./EnergyList";
+import { countedOnce, leastOf } from "./upstream";
 import { DayRequests, RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
@@ -574,8 +575,9 @@ function DevicesShare({ devices, unmeasured, total }: { devices: DeviceEnergy[];
   const { money } = useCurrency();
   const house = useHouse();
   const known = devices.some((item) => item.covered_kwh != null);
-  const covered = devices.reduce((all, item) => all + (item.covered_kwh ?? 0), 0);
-  const outside = devices.reduce((all, item) => all + (item.energy_kwh ?? 0), 0) - covered;
+  const once = countedOnce(devices);
+  const covered = once.reduce((all, item) => all + (item.covered_kwh ?? 0), 0);
+  const outside = once.reduce((all, item) => all + (item.energy_kwh ?? 0), 0) - covered;
   if (total === null) return <p className="nx-note nx-devices-share">{t("next.covered_none")}</p>;
   if (!known && !unmeasured) return null;
   const details = unmeasured && [
@@ -602,12 +604,12 @@ function DevicesShare({ devices, unmeasured, total }: { devices: DeviceEnergy[];
 export function DevicesPane({ devices, unmeasured, total, note }: { devices: DeviceEnergy[]; unmeasured: Unmeasured | null; total: number | null; note?: string }) {
   const { t } = useI18n();
   const { go } = usePanel();
-  const shown = devices.filter((item) => (item.energy_kwh ?? 0) >= 0.005).sort((a, b) => (b.energy_kwh ?? 0) - (a.energy_kwh ?? 0));
+  const shown = devices.filter((item) => (item.energy_kwh ?? 0) >= 0.005 || (item.partial_kwh ?? 0) >= 0.05).sort((a, b) => (leastOf(b) ?? 0) - (leastOf(a) ?? 0));
   if (shown.length === 0 && !unmeasured) return <Message title={t("next.no_device_energy")} />;
   return (
     <div className="nx-devices-pane">
       <DevicesShare devices={devices} unmeasured={unmeasured} total={total} />
-      <EnergyList devices={shown} note={note} onOpen={(key) => go({ view: "devices", device: key, tab: null })} />
+      <EnergyList devices={shown} every={devices} note={note} onOpen={(key) => go({ view: "devices", device: key, tab: null })} />
     </div>
   );
 }

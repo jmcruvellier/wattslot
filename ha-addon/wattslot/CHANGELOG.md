@@ -29,6 +29,12 @@
   - The percentage and the level (good, fair, poor) now use the same base, so a day can change level. The quantities are listed from the largest gap to the smallest.
   - An energy gap is the difference between the two values you read. For the battery levels, the table says "Higher" or "Lower" instead of points.
 
+- **New: devices behind another one**
+  - A device plugged in behind another one, as set in the Energy dashboard of Home Assistant (*upstream device*), counts once: it was counted twice in the total of the tracked devices, and what is not measured was too low by as much. Past days, months and years are recomputed with the current links, so these figures can change.
+  - **Devices** and **Report** show it under its upstream device, whose page gives the consumption not broken down. The Assistant knows the link too.
+  - The advised prompt of the Assistant has one more line, so that a question about what a device used on a day is always looked up. Copy it again into your conversation agent (**Settings › Assistant**).
+  - A meter that has stopped moving for 14 days after counting almost every day is said to be *unchanged since* that day, with an invitation to check its sensor. Its consumption is then unknown, on its page and for the Assistant, instead of zero.
+
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
   - When a day costs more than it would without the sun and the battery, WattSlot no longer says "thanks to" them. It says whether the figure is measured so far, expected or final, and names the charge of the battery from the grid only when that charge explains it.
@@ -97,6 +103,12 @@
   - La première prévision de chaque jour est gardée 90 jours, avec ce qui a été décidé ensuite : un jour passé peut encore lui être comparé. L'historique commence à la veille de la mise à jour, les jours d'avant ne sont pas reconstitués.
   - Le pourcentage et le niveau (bonne, moyenne, faible) se calculent maintenant sur la même base : un jour peut donc changer de niveau. Les grandeurs sont classées de l'écart le plus important au plus faible.
   - Un écart d'énergie est la différence entre les deux valeurs que vous lisez. Pour les niveaux de la batterie, le tableau dit « Plus élevé » ou « Plus faible » au lieu de points.
+
+- **Nouveau : des appareils derrière un autre**
+  - Un appareil branché derrière un autre, comme réglé dans le tableau Énergie de Home Assistant (*appareil en amont*), compte une seule fois : il l'était deux fois dans le total des appareils suivis, et ce qui est non mesuré était trop faible d'autant. Les jours, mois et années passés sont recalculés avec les liens actuels : ces chiffres peuvent donc changer.
+  - **Appareils** et **Bilan** le montrent sous son appareil en amont, dont la fiche donne la consommation non détaillée. L'Assistant connaît aussi ce lien.
+  - Le prompt conseillé de l'Assistant compte une ligne de plus, pour qu'une question sur ce qu'un appareil a consommé un jour soit toujours cherchée. Recopiez-le dans votre agent de conversation (**Réglages › Assistant**).
+  - Un compteur qui n'avance plus depuis 14 jours, après avoir compté presque chaque jour, est dit *inchangé depuis* ce jour-là, avec une invitation à vérifier son capteur. Sa consommation est alors dite inconnue, sur sa fiche et par l'Assistant, au lieu de zéro.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.

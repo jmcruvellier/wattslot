@@ -54,6 +54,7 @@ from wattslot import (
     published_sensors,
     report,
     templates,
+    upstream,
     user_requests,
 )
 from wattslot.aggregation import PERIODS, Aggregate, AggregationStatus, Aggregator
@@ -446,9 +447,10 @@ def _scheduler(
     async def runner(now: datetime) -> RunReport:
         if client.status.state is not ConnectionState.CONNECTED:
             raise RuntimeError("Home Assistant non connecté")
+        await client.refresh_energy()  # appareil en amont changé dans HA : rien ne l'annonce
         context = Context(
             client=client,
-            model=home_model.load(graph),
+            model=upstream.attached(home_model.load(graph), client.energy_preferences, database),
             reader=aggregator,
             raw=raw,
             database=database,
@@ -1472,9 +1474,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         state = request.app.state
         if state.aggregator is None:
             raise HTTPException(status_code=503, detail="Agrégation inactive")
+        await client.refresh_energy()
         context = Context(
             client=client,
-            model=home_model.load(state.graph),
+            model=upstream.attached(
+                home_model.load(state.graph), client.energy_preferences, state.database
+            ),
             reader=state.aggregator,
             raw=state.raw,
             database=state.database,
@@ -1544,8 +1549,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if found is not None:
                 return found
             context = Context(
-                client=connected_client(request),
-                model=model,
+                client=(client := connected_client(request)),
+                model=upstream.attached(model, client.energy_preferences, state.database),
                 reader=state.aggregator,
                 raw=state.raw,
                 database=state.database,

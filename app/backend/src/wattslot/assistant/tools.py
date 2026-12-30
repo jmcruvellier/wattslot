@@ -37,7 +37,7 @@ from wattslot.views.sky import SkyDay, SkyHour
 from wattslot.views.timeline import Bar, DeviceStatus
 
 if TYPE_CHECKING:
-    from wattslot.house_history import SpanReport
+    from wattslot.house_history import DeviceEnergy, SpanReport
 
 Day = Literal["yesterday", "today", "tomorrow"]
 
@@ -696,6 +696,7 @@ def day_of(state: Any, day: str) -> date | None:
 # Périodes de l'énergie mesurée, en plus d'un jour. Bornées à un mois : les agrégats à l'heure
 # se lisent un à un (environ 750 par capteur et par mois).
 PERIODS = ("this_week", "last_week", "this_month", "last_month", "last_7_days", "last_30_days")
+PARTIAL_KWH = 0.05  # en dessous, un manque ou un reste ne se dit pas
 MONTH = re.compile(r"\d{4}-\d{2}")
 
 
@@ -805,10 +806,97 @@ def measured_values(span: "SpanReport") -> dict[str, Any]:
         "battery_discharge_kwh": balance.discharge_kwh,
     }
     found: dict[str, Any] = {key: value for key, value in totals.items() if value is not None}
-    devices = {d.name: d.energy_kwh for d in span.devices if d.energy_kwh is not None}
+    devices = {
+        d.name: d.energy_kwh
+        for d in span.devices
+        if d.energy_kwh is not None and d.key not in span.unchanged  # voir ``device_notes``
+    }
     if devices:
         found["devices"] = devices
     return found
+
+
+def together(span: "SpanReport", energy: "DeviceEnergy", lang: str) -> str | None:
+    """Ce qu'un équipement et celui d'en amont ont consommé ensemble, tout fait : même averti,
+    qwen3 additionnait les deux (5 fois sur 5 au banc du 30/12/2026)."""
+    above = next((d for d in span.devices if d.key == energy.parent), None)
+    if above is None or above.energy_kwh is None or above.exceeded:
+        return None
+    apart = energy.outside.energy_kwh if energy.outside is not None else None
+    return str(
+        catalog(lang)["assistant.facts.together"].format(
+            first=above.name,
+            second=energy.name,
+            value=energy_text(above.energy_kwh + (apart or 0.0), lang),
+        )
+    )
+
+
+def device_notes(
+    span: "SpanReport", energy: "DeviceEnergy", lang: str, undetailed: bool = True
+) -> list[str]:
+    """Ce que l'énergie d'un équipement ne dit pas seule : déjà comptée dans celle d'un autre,
+    en partie non détaillée (``undetailed``), partielle ou douteuse."""
+    texts = catalog(lang)
+    if energy.key in span.unchanged:
+        day = long_date(span.unchanged[energy.key], lang)
+        found = [texts["assistant.facts.unchanged"].format(date=day)]
+    else:
+        found = []
+    above = next((d.name for d in span.devices if d.key == energy.parent), None)
+    if above is not None:
+        found.append(texts["assistant.facts.included"].format(device=above))
+    least = max(PARTIAL_KWH, 0.005 * (energy.energy_kwh or 0.0))
+    if energy.partial_kwh is not None and energy.partial_kwh >= least:
+        known = energy_text((energy.energy_kwh or 0.0) + energy.partial_kwh, lang)
+        found.append(texts["assistant.facts.partial"].format(value=known))
+    if energy.exceeded:
+        found.append(texts["assistant.facts.exceeded"])
+    if undetailed and (energy.undetailed_kwh or 0.0) >= PARTIAL_KWH:
+        value = energy_text(energy.undetailed_kwh or 0.0, lang)
+        found.append(texts["assistant.facts.undetailed"].format(value=value))
+    return found
+
+
+def add_device_notes(result: dict[str, Any], span: "SpanReport", lang: str) -> None:
+    """Quand des équipements sont branchés derrière un autre, ou que leur compteur est figé : ce
+    qu'il faut savoir de chacun, et les totaux tout faits. Rien dans les autres maisons.
+
+    Dans la valeur même de l'équipement : rangées à part, qwen3 ne les lisait pas. Il additionnait
+    « 2,56 kWh » et « 0,47 kWh » déjà compris dedans. La part non détaillée a son propre champ, à
+    côté de la part non mesurée de la maison, donnée sinon à sa place (banc du 30/12/2026)."""
+    texts = catalog(lang)
+    notes = {d.key: device_notes(span, d, lang, undetailed=False) for d in span.devices}
+    apart = {
+        d.name: texts["assistant.facts.undetailed_of"].format(
+            value=energy_text(d.undetailed_kwh, lang), device=d.name
+        )
+        for d in span.devices
+        if d.undetailed_kwh is not None and d.undetailed_kwh >= PARTIAL_KWH
+    }
+    if not (apart or any(notes.values())) or not isinstance(result.get("measured"), dict):
+        return
+    devices: dict[str, Any] = result["measured"].setdefault("devices", {})
+    for energy in span.devices:
+        behind = [
+            d.name for d in span.devices if d.parent == energy.key and (d.energy_kwh or 0.0) > 0
+        ]
+        said = notes[energy.key]
+        if (energy.energy_kwh or 0.0) > 0 and (both := together(span, energy, lang)):
+            said = [*said, both]
+        if behind:
+            said = [texts["assistant.facts.includes"].format(devices=", ".join(behind)), *said]
+        if said:
+            value = devices.get(energy.name) or texts["assistant.facts.energy_unknown"]
+            devices[energy.name] = f"{value} ; {' ; '.join(said)}"
+    if apart:
+        result["not_detailed_by_its_devices"] = apart
+    if span.tracked_kwh is not None:
+        result["all_tracked_devices"] = energy_text(span.tracked_kwh, lang)
+    if span.unmeasured is not None:
+        result["whole_home_not_measured"] = texts["assistant.facts.whole_home"].format(
+            value=energy_text(span.unmeasured.energy_kwh, lang)
+        )
 
 
 async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, Any]:
@@ -833,6 +921,7 @@ async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, An
         ),
         "measured": _energy_texts(measured, lang),
     }
+    add_device_notes(result, span, lang)
     if span.balance.cost_eur is not None:
         result["cost"] = cost_text(span.balance.cost_eur, span.balance.subscription_eur, lang)
     if span.balance.hours_missing:
@@ -913,6 +1002,8 @@ async def get_energy(state: Any, day: str = "today") -> dict[str, Any]:
         "day": _when(wanted, today, lang),
         "measured": _energy_texts(measured, lang) if measured else None,
     }
+    if span_of_day is not None:
+        add_device_notes(result, span_of_day, lang)
     if view is None:
         return result
     production = round(sum(h.production_kwh for h in view.hours), 2)

@@ -26,6 +26,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from wattslot.upstream import ancestors, counted
+
 DEVICES_KEY = "appareils"  # dans ``prevision_initiale`` : kWh de chaque heure, par appareil
 HOUR_KWH = 0.1  # en dessous, l'écart d'une heure est du bruit
 RANGE_KWH = 0.3
@@ -122,6 +124,8 @@ class Facts:
     production_gap: Mapping[int, float] = field(default_factory=dict)
     devices: Mapping[str, Mapping[int, float]] = field(default_factory=dict)
     managed: frozenset[str] = frozenset()  # appareils que le calcul place
+    # Appareil → celui dont la mesure le compte déjà (``upstream.py``).
+    upstream: Mapping[str, str] = field(default_factory=dict)
     planned: Mapping[str, Sequence[float]] | None = None
     grid_charge: Mapping[int, float] = field(default_factory=dict)
     planned_grid_charge: Mapping[int, float] = field(default_factory=dict)
@@ -269,7 +273,13 @@ def _device(
 
 def consumption_reasons(facts: Facts) -> Callable[[range, float], list[GapReason]]:
     def reasons(hours: range, gap: float) -> list[GapReason]:
-        names = [name for name in facts.devices if name in facts.managed]
+        followed = facts.managed.intersection(facts.devices)
+        # Derrière un autre appareil piloté : l'écart de celui-ci le compte déjà.
+        names = [
+            name
+            for name in facts.devices
+            if name in followed and followed.isdisjoint(ancestors(name, facts.upstream))
+        ]
         found: list[tuple[float, GapReason]] = []
         if facts.planned is not None:
             for name in names:
@@ -285,7 +295,8 @@ def consumption_reasons(facts: Facts) -> Callable[[range, float], list[GapReason
         found.sort(key=lambda item: item[0], reverse=True)
         kept = [reason for _, reason in found[:MOST_DEVICES]]
         total = _over(facts.consumption, hours)
-        rest = total - sum(_over(series, hours) for series in facts.devices.values())
+        once = counted(facts.devices, facts.upstream)
+        rest = total - sum(_over(series, hours) for series in once.values())
         # Sans les heures prévues des appareils, rien ne dit ce qu'ils expliquent : le reste n'est
         # cité que s'il fait la plus grande part de la consommation.
         missing = (

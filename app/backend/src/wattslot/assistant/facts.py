@@ -41,7 +41,15 @@ from wattslot.assistant.context import ScreenContext, balance_facts, flow_facts
 from wattslot.assistant.open_webui import HistoryLine
 from wattslot.assistant.outlook import WORDS as DAY_WORDS
 from wattslot.assistant.outlook import Outlook, day_asked, outlook
-from wattslot.assistant.tools import _plain, clock, cycles_text, period_of, tariff_of_day
+from wattslot.assistant.tools import (
+    _plain,
+    clock,
+    cycles_text,
+    device_notes,
+    period_of,
+    tariff_of_day,
+    together,
+)
 from wattslot.assistant.words import WORDS, Words
 from wattslot.detection import DeviceKind
 from wattslot.home_model import HomeDevice
@@ -352,12 +360,13 @@ def _device(
             found.append(texts[f"assistant.facts.{why}"])
     if not topics & {"energy", "cost"}:
         return found
-    if energy.energy_kwh is None:
+    if energy.energy_kwh is None or energy.key in span.unchanged:
         found.append(texts["assistant.facts.energy_unknown"])
-        return found
+        return found + device_notes(span, energy, lang)
     if "energy" in topics:
         value = energy_text(energy.energy_kwh, lang)
         found.append(texts["assistant.facts.energy"].format(value=value))
+        found += device_notes(span, energy, lang)
     if "cost" not in topics:
         return found
     if energy.cost_eur is not None:
@@ -486,7 +495,10 @@ async def facts(
         for key in wanted.devices:
             if key in known:
                 energy = known[key]
-                parts.append((energy.name, _device(span, energy, wanted.topics, lang, view)))
+                values = _device(span, energy, wanted.topics, lang, view)
+                if "energy" in wanted.topics and energy.parent in wanted.devices:
+                    values += [both] if (both := together(span, energy, lang)) else []
+                parts.append((energy.name, values))
             else:  # aucune mesure sur la période : le dire, plutôt que laisser deviner
                 name = next(d.name for d in house.home.devices if d.key == key)
                 parts.append((name, _unknown(wanted.topics, lang)))
@@ -506,6 +518,11 @@ async def facts(
         found = balance_facts(
             span.balance, lang, energies if simple else None, cost="cost" in wanted.topics
         )
+        # Sans lui, « quelle consommation n'est mesurée par aucun appareil ? » ne recevait que le
+        # total de la maison (30/12/2026).
+        if found and not simple and "energy" in wanted.topics and span.unmeasured is not None:
+            value = energy_text(span.unmeasured.energy_kwh, lang)
+            found = [*found, texts["assistant.facts.unmeasured"].format(value=value)]
         parts.insert(0, (texts["assistant.facts.house"], found or [texts["assistant.facts.none"]]))
     if not parts:
         return None

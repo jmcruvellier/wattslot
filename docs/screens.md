@@ -92,6 +92,17 @@ Appliances WattSlot can schedule under **Controllable**, the others under **Moni
 
 ![Devices](images/en/devices-desktop-light.png)
 
+**Devices behind another one.** In Home Assistant, a device of the Energy dashboard can have an *upstream device*: a UPS and the computer plugged into it, for example. WattSlot reads this link by itself, there is nothing to set. In **Devices** and **Report**, the computer stands under the UPS, linked to it by a line, and its energy counts once in the totals and in what is *not measured*.
+
+- The page of the UPS gives the **consumption not broken down**: what none of the devices behind it explains. It can be devices that are not tracked, its own consumption and its losses.
+- Shown without its upstream device (the other tab, a search), a device says where it is *included*.
+- `≥` in front of an energy: the upstream device was not measured, and the figure adds up the devices behind it only. It is a minimum.
+- *At least … missing over its hours without measurements*: the upstream device was not measured all the time. The energy shown is its own, and the known shortfall comes from the devices behind it.
+- *Check the measurements*: the devices behind count more than their upstream device. Nothing is adjusted.
+- Home Assistant keeps the current link only: past days, months and years follow it too, even if the device was plugged in elsewhere then.
+
+**Unchanged since…** A meter that moved almost every day, then not at all for 14 days, may be stuck: check its sensor in Home Assistant. The device may also simply be unplugged. Its measurements are kept as they are. Its consumption is then said to be unknown, not zero.
+
 Tap an appliance to open its page:
 
 - **Normal?** compares its last cycle with its usual ones: shape, length, energy and power.
