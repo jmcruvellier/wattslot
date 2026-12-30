@@ -212,7 +212,7 @@ Prises FR et EN séparées, mêmes données. Ordinateur 1440 × 900, téléphone
 - **C4** : Plan 13, engagement sur le calcul local et les connexions possibles.
 - **C5** : Plan 14, logo officiel intact, signature, licence et informations pratiques.
 
-C1 à C4 composés et validés par Jean-Marc le 30/12/2026, dans `video/promo/cartons` ; C5 est la signature de `video/identite/serie`. La signature de la version de 30 s et les textes posés sur les prises sont composés aussi.
+C1 à C4 composés et validés par Jean-Marc le 30/12/2026, dans `video/promo/cartons` ; C5 est la signature de `video/identite/serie`. La signature de la version de 30 s et les textes posés sur les prises sont composés et validés aussi. **Tous les visuels de la promo sont prêts** ; les prises attendent la 1.1.1 publiée.
 
 Ordre conseillé : B2 à B4, puis A5 et A8, car le montage en dépend.
 
