@@ -400,7 +400,9 @@ describe("tendances face à la première prévision", () => {
     expect(trend("production", 10, 10.8, t)).toEqual({ text: "↑ +8 %", tone: "good" });
     expect(trend("consumption", 10, 12, t)).toMatchObject({ tone: "bad" });
     expect(trend("grid_import", 10, 8, t)).toEqual({ text: "↓ −20 %", tone: "good" });
-    expect(trend("soc", 6, 53, t)).toEqual({ text: "↑ +next.point_other 47", tone: "good" });
+    expect(trend("soc", 6, 53, t)).toEqual({ text: "↑ next.level_higher", tone: "good" });
+    expect(trend("soc_max", 53, 6, t)?.text).toBe("↓ next.level_lower");
+    expect(trend("soc", 12.1, 12.4, t)?.text).toBe("–"); // 12 % et 12 % à l'écran
     expect(trend("charge", 2, 4, t)).toMatchObject({ tone: "same" });
     expect(trend("discharge", 4, 2, t)).toMatchObject({ tone: "same" });
   });

@@ -2,7 +2,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { clock, percentText, wholeHour } from "../plan/format";
 import { LevelMark } from "../plan/QualityBadge";
 import type { Accuracy, AccuracyItem, GapRange, GapReason } from "./data";
-import { energyText } from "./units";
+import { energyText, shownGap } from "./units";
 
 const NOTHING = 0.05; // kWh : sous l'arrondi d'affichage
 const TOLD = 0.1; // kWh : en dessous, ni la maison ni le soleil n'expliquent un écart de la batterie
@@ -103,7 +103,7 @@ function useStory(): (accuracy: Accuracy, today: boolean) => string[] {
     const ranges = item.ranges ?? [];
     const strongest = (found: GapRange[]) => [...found].sort((a, b) => Math.abs(b.gap_kwh) - Math.abs(a.gap_kwh))[0];
     const hours = (range: GapRange) => ({ start: wholeHour(range.start_hour, language), end: wholeHour(range.end_hour, language) });
-    if (item.key === "production") return t(`next.gaps.summary.sun_${item.gap > 0 ? "more" : "less"}`, { kwh: energyText(Math.abs(item.gap)) });
+    if (item.key === "production") return t(`next.gaps.summary.sun_${item.gap > 0 ? "more" : "less"}`, { kwh: energyText(Math.abs(shownGap(item.measured, item.forecast))) });
     if (item.key === "consumption") {
       const most = strongest(ranges.filter((range) => range.gap_kwh * item.gap > 0));
       if (most && Math.abs(most.gap_kwh) >= PEAK_SHARE * Math.abs(item.gap)) return t("next.gaps.summary.peak", hours(most));
@@ -208,8 +208,8 @@ export function Gaps({ accuracy, today }: { accuracy: Accuracy; today: boolean }
       <p className="nx-gap-story">{joined(story(accuracy, today).join(" "))}</p>
       {(house || purchase) && (
         <dl className="nx-gap-figures">
-          {house && <Indicator label={t("next.gaps.indicator.house")} gap={house.gap} percent={house.percent} detail={energy({ ...house, percent: null })} />}
-          {purchase && <Indicator label={t("next.gaps.indicator.grid")} gap={purchase.measured - purchase.forecast} detail={energy(purchase)} />}
+          {house && <Indicator label={t("next.gaps.indicator.house")} gap={shownGap(house.measured, house.forecast)} percent={house.percent} detail={energy({ ...house, percent: null })} />}
+          {purchase && <Indicator label={t("next.gaps.indicator.grid")} gap={shownGap(purchase.measured, purchase.forecast)} detail={energy(purchase)} />}
         </dl>
       )}
       {reasons.some((reason) => reason.decision && DECIDED.includes(reason.decision)) && <p>{t("next.gaps.decided")}</p>}
