@@ -484,7 +484,7 @@ export function dayRows(
       const found = base(row.key, row.device, row.device, row.kind, row.key, kindOf(house, row.key) ?? row.type);
       const measured = past && row.kind === "cycle" ? pastBars(row.actual, row.key, report?.cycles) : row.actual;
       const bars = measured.filter((bar) => bar.energy_kwh >= (SHOWN_KWH));
-      const next = describe({ ...found, segs: apart(bars.map((bar) => seg(bar, "done"))).sort((a, b) => a.start - b.start) }, language, t, null, [], [], past);
+      const next = describe({ ...found, segs: apart(bars.map((bar) => seg(bar, "done", bar.since_hour == null ? {} : { since: bar.since_hour, whole: bar.whole_kwh }))).sort((a, b) => a.start - b.start) }, language, t, null, [], [], past);
       return row.kind === "battery" ? { ...next, when: alone ? peakText(report, language, t) : "", known: alone ? knownHours(report, null) : [] } : next;
     });
   }
