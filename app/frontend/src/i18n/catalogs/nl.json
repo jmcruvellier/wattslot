@@ -415,7 +415,7 @@
       },
       "factors": {
         "consumption_history": {
-          "same": "Gebruikelijk verbruik: gemiddelde van de laatste {days} zelfde weekdagen ({target} verwacht).",
+          "same": "Gebruikelijk verbruik: gemiddelde van de laatste {days} zelfde weekdagen ({target} verwacht), aangepast aan wat de laatste dagen laten zien.",
           "all": "Gebruikelijk verbruik: minder dan {target} zelfde weekdagen in de geschiedenis, gemiddelde van alle beschikbare dagen ({days} dagen).",
           "none": "Gebruikelijk verbruik: nog niet genoeg metingen om het te schatten.",
           "missing": "{hours} van de 24 uur zonder genoeg metingen (minder dan 3 dagen): hun verbruik telt als nul."

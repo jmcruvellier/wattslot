@@ -110,21 +110,83 @@ def fill(reader: FakeReader, days: list[date], base: Callable[[date, int], float
             house(reader, day, hour, base(day, hour))
 
 
-def test_baseline_uses_the_last_six_same_weekdays() -> None:
+def test_baseline_keeps_the_rhythm_of_the_week() -> None:
+    """Vendredis à 1,0 kWh, autres jours à 0,2 : les derniers jours ne tirent pas le vendredi
+    vers eux, ni l'inverse."""
     reader = FakeReader()
-    # Vendredis à 1,0 kWh, autres jours à 0,2 ; les vendredis plus anciens que les 6 derniers à 5.
-    fridays = [d for d in days_back(63) if d.weekday() == TODAY.weekday()]
-    old = set(fridays[6:])
-    fill(
-        reader,
-        days_back(63),
-        lambda d, h: 5.0 if d in old else 1.0 if d.weekday() == TODAY.weekday() else 0.2,
-    )
+    fill(reader, days_back(63), lambda d, h: 1.0 if d.weekday() == TODAY.weekday() else 0.2)
+
+    friday = baseline(MODEL, reader, TODAY, TODAY, PARIS)
+    saturday = baseline(MODEL, reader, TODAY + timedelta(days=1), TODAY, PARIS)
+
+    assert sorted(friday) == list(range(24))
+    assert all(v == pytest.approx(1.0) for v in friday.values())
+    assert all(v == pytest.approx(0.2) for v in saturday.values())
+
+
+def test_days_before_the_window_are_ignored() -> None:
+    reader = FakeReader()
+    recent = set(days_back(63))
+    fill(reader, days_back(70), lambda d, h: 1.0 if d in recent else 5.0)
 
     result = baseline(MODEL, reader, TODAY, TODAY, PARIS)
 
-    assert sorted(result) == list(range(24))
     assert all(v == pytest.approx(1.0) for v in result.values())
+
+
+def test_recent_same_weekdays_count_more() -> None:
+    last = TODAY - timedelta(days=7)
+    oldest = TODAY - timedelta(days=42)
+
+    def forecast(changed: date) -> float:
+        reader = FakeReader()
+        fill(reader, days_back(63), lambda d, h: 1.0 if d == changed else 0.4)
+        return baseline(MODEL, reader, TODAY, TODAY, PARIS)[12]
+
+    assert forecast(last) > forecast(oldest) > 0.4
+
+
+def heating(since: int) -> FakeReader:
+    """Maison régulière à 0,4 kWh, plus un chauffage de 1,6 kWh à 4 h depuis ``since`` jours."""
+    reader = FakeReader()
+    on = set(days_back(since))
+    fill(reader, days_back(63), lambda d, h: 2.0 if d in on and h == 4 else 0.4)
+    return reader
+
+
+def test_a_new_habit_is_followed_within_days() -> None:
+    """30/12/2026 : un chauffage commencé une semaine plus tôt n'était prévu qu'au sixième, et
+    il aurait fallu six semaines pour le prévoir en entier."""
+    found = [
+        baseline(MODEL, heating(since), TODAY, TODAY, PARIS)[4] - 0.4 for since in (1, 3, 7, 14, 42)
+    ]
+
+    assert found[0] < 0.25 * 1.6  # un seul jour ne fait pas une habitude
+    assert found[2] > 0.6 * 1.6
+    # Ensuite, un léger dépassement au plus : la moyenne des mêmes jours rattrape l'habitude avant
+    # que l'écart récent s'éteigne.
+    assert found[3:] == [pytest.approx(1.6, rel=0.15)] * 2
+    # Les autres heures ne bougent pas.
+    assert baseline(MODEL, heating(7), TODAY, TODAY, PARIS)[5] == pytest.approx(0.4)
+
+
+def test_a_habit_that_ends_is_forgotten_as_fast() -> None:
+    reader = FakeReader()
+    off = set(days_back(7))
+    fill(reader, days_back(63), lambda d, h: 2.0 if h == 4 and d not in off else 0.4)
+
+    assert baseline(MODEL, reader, TODAY, TODAY, PARIS)[4] < 0.4 + 0.4 * 1.6
+
+
+@pytest.mark.parametrize("jump", [64045.0, -90.0])
+def test_a_meter_jump_does_not_spoil_the_other_weekdays(jump: float) -> None:
+    """Index entier compté en une heure, la veille : seuls les mêmes jours en dépendent
+    (``spike`` le signale), pas les autres."""
+    reader = FakeReader()
+    fill(reader, days_back(63), lambda d, h: 0.4)
+    reader.add("sensor.imp_hp", TODAY - timedelta(days=1), 20, energy_kwh=jump)
+
+    assert baseline(MODEL, reader, TODAY, TODAY, PARIS)[20] == pytest.approx(0.4)
 
 
 def test_young_history_uses_every_day() -> None:
@@ -134,6 +196,16 @@ def test_young_history_uses_every_day() -> None:
     result = baseline(MODEL, reader, TODAY, TODAY, PARIS)
 
     assert result[12] == pytest.approx((2 * 1.4 + 12 * 0.4) / 14)
+
+
+def test_young_history_has_no_recent_gap() -> None:
+    reader = FakeReader()
+    on = set(days_back(7))
+    fill(reader, days_back(35), lambda d, h: 1.4 if d in on else 0.4)
+
+    result = baseline(MODEL, reader, TODAY, TODAY, PARIS)
+
+    assert result[12] == pytest.approx((7 * 1.4 + 28 * 0.4) / 35)
 
 
 def test_hours_need_grid_and_battery_on_three_days() -> None:

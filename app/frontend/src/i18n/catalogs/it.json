@@ -415,7 +415,7 @@
       },
       "factors": {
         "consumption_history": {
-          "same": "Consumo abituale: media degli ultimi {days} stessi giorni della settimana ({target} attesi).",
+          "same": "Consumo abituale: media degli ultimi {days} stessi giorni della settimana ({target} attesi), adattata a ciò che mostrano gli ultimi giorni.",
           "all": "Consumo abituale: meno di {target} stessi giorni della settimana nello storico, media di tutti i giorni disponibili ({days} giorni).",
           "none": "Consumo abituale: non ci sono ancora abbastanza letture per stimarlo.",
           "missing": "{hours} ore su 24 senza abbastanza letture (meno di 3 giorni): il loro consumo conta come zero."

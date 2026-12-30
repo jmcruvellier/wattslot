@@ -128,7 +128,7 @@ Touchez un appareil pour ouvrir sa fiche :
 - Si un appareil suivi le mesure déjà, une prise mesurée par exemple, indiquez lequel : il s'affiche dessous, sans énergie à son nom, et rien n'est compté deux fois.
 - Le jour où vous posez un capteur, **Relier un capteur** remplace l'estimation dès sa première mesure. L'équipement passe alors dans **Suivis** et garde son historique. Si le capteur s'interrompt, WattSlot le dit et ne revient pas à l'estimation.
 
-Ces estimations ne servent qu'aux bilans et à l'assistant : le planning ne les utilise pas.
+Ces estimations ne servent qu'aux bilans et à l'assistant : le planning ne les utilise pas. Il s'appuie sur la consommation mesurée : une habitude qui commence ou s'arrête, comme un chauffage chaque matin, est suivie en une à deux semaines, que vous déclariez l'équipement ou non.
 
 ## Réglages
 

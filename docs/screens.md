@@ -128,7 +128,7 @@ Tap an appliance to open its page:
 - If a tracked device already measures it, a metered plug for example, choose that device: it is shown under it, with no energy of its own, so nothing is counted twice.
 - Once you install a sensor, **Link a sensor** replaces the estimate from its first reading. The device then moves to **Monitored** and keeps its history. If the sensor stops, WattSlot says so and does not go back to the estimate.
 
-These estimates are for the reports and the assistant only: the planning does not use them.
+These estimates are for the reports and the assistant only: the planning does not use them. It relies on the measured consumption: a habit that starts or stops, such as heating every morning, is followed within one to two weeks, whether you declare the device or not.
 
 ## Settings
 
