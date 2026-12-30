@@ -46,6 +46,7 @@
   - When a consumption often comes back at the same hours, **Report** shows it and asks whether you know the device. It never guesses which one. A badge on **Devices** shows it from any screen until you answer.
   - Past reports only change if you ask for it, after a preview. A sensor added later takes over from its first reading.
   - The planning does not use these estimates.
+  - Known limit: the Assistant may give the consumption of the whole home for a device without a sensor, or say that it is measured. Rely on **Report** and **Devices**.
 
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
@@ -138,6 +139,7 @@
   - Quand une consommation revient souvent aux mêmes heures, **Bilan** la montre et demande si vous connaissez l'équipement. Il ne devine jamais lequel. Une pastille sur **Appareils** la signale depuis tous les écrans, jusqu'à votre réponse.
   - Les bilans passés ne changent que si vous le demandez, après un aperçu. Un capteur ajouté plus tard prend la suite dès sa première mesure.
   - Le planning n'utilise pas ces estimations.
+  - Limite connue : l'Assistant peut donner la consommation de toute la maison pour un équipement sans capteur, ou la dire mesurée. Fiez-vous à **Bilan** et à **Appareils**.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.
