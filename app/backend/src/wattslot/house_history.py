@@ -1382,6 +1382,35 @@ def _merge_bars(
     return bars
 
 
+def _ends_of_the_day_before(
+    house: House, device: HomeDevice, log: cycle_history.CycleLog, day: date
+) -> list[Bar]:
+    """Fin, ``day``, des cycles partis la veille : de 0 h à leur vraie fin, avec l'énergie de ce
+    jour-là seulement ; le départ et le cycle entier sont dits à part, comme dans la vue Hier. Un
+    chauffe-eau parti à 22 h ne se voyait pas du tout le lendemain (30/12/2026)."""
+    start, end = day_bounds(day, day, house.zone)
+    before = day - timedelta(days=1)
+    bars = []
+    for cycle in log.between(before, before, house.zone):
+        if cycle.end <= start:
+            continue
+        meter = {}
+        if not cycle.shape:
+            meter = house.consumption_of(device, day_bounds(before, before, house.zone)[0], end)
+        parts = cycle_hours(cycle, house.zone, meter)
+        bars.append(
+            Bar(
+                start_hour=0.0,
+                end_hour=_hour_of(cycle.end, house.zone) if cycle.end < end else 24.0,
+                energy_kwh=_round(sum(kwh for moment, kwh in parts.items() if moment >= start)),
+                hourly=cycle.hourly,
+                since_hour=_hour_of(cycle.start, house.zone),
+                whole_kwh=_round(cycle.energy_kwh),
+            )
+        )
+    return bars
+
+
 def past_rows(state: Any, house: House, day: date) -> list[PastRow]:
     start, end = day_bounds(day, day, house.zone)
     cycles = cycle_logs(state, house)
@@ -1391,7 +1420,8 @@ def past_rows(state: Any, house: House, day: date) -> list[PastRow]:
         kind: Literal["battery", "cycle", "runtime"]
         if device.key in cycles and device.key not in planned:
             kind = "cycle"
-            bars = [
+            bars = _ends_of_the_day_before(house, device, cycles[device.key], day)
+            bars += [
                 Bar(
                     start_hour=_hour_of(c.start, house.zone),
                     end_hour=_hour_of(c.start, house.zone) + c.minutes / 60,

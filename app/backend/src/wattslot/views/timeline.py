@@ -43,7 +43,7 @@ class Bar(BaseModel):
     # Fin d'un cycle commencé la veille avant minuit (débordement) : de 0 h à sa fin, rien à
     # lancer. Un cycle qui déborde a, lui, ``end_hour`` au-delà de 24.
     carried: bool = False
-    # Vue Aujourd'hui, barre mesurée de la suite d'un cycle commencé la veille : son départ la
+    # Barre mesurée de la suite d'un cycle commencé la veille : son départ la
     # veille (heure d'horloge, « 22h ») et l'énergie du cycle entier, veille comprise. La barre
     # part de 0 h ; seule l'infobulle dit le cycle entier, comme la vue Hier (17/12/2026).
     since_hour: float | None = None
