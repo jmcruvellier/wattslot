@@ -22,6 +22,7 @@ On arrive en pleine lessive, avec une question concrète et une réponse en moin
 - Image 16:9, thème Ivoire. Cartons ivoire ou noir `#17191c`, accents dorés. WattSlot en Manrope, le reste en Figtree. Logo intact.
 - Mention permanente « Maison de démonstration » / “Demo home” sur toutes les prises de l'application.
 - Les textes d'interface sont ceux de l'application. Rien n'est redessiné ni réécrit.
+- **Coin bas droit libre** : le filigrane de YouTube s'y pose. Les prises de l'application en plein cadre laissent une marge ; aucun texte ni chiffre dessous.
 - **Aucun bruit de machine après un toucher** : WattSlot ne démarre rien.
 - Économies, pourcentages d'économie et comparaisons financières des bilans restent hors cadre. Seul montant permis : l'écart de coût du plan 05.
 - L'interface anglaise affiche les heures sur 24 h (« 14:45 »), la voix américaine dit “two forty-five”.

@@ -1,6 +1,6 @@
 # Série graphique des vidéos WattSlot
 
-Composée le 30/12/2026 d'après les essais validés (`../essais`). Le logo est `app/frontend/public/favicon.svg`, tel quel.
+Validée par Jean-Marc le 30/12/2026, composée d'après les essais validés (`../essais`). Le logo est `app/frontend/public/favicon.svg`, tel quel.
 
 | Fichier | Format | Usage |
 |---|---|---|
@@ -13,7 +13,7 @@ Composée le 30/12/2026 d'après les essais validés (`../essais`). Le logo est 
 
 **La promo n'a pas d'ouverture** : son scénario commence directement sur la question.
 
-**Filigrane** : YouTube le pose en bas à droite. Essayé sur une capture de l'application en plein cadre, il recouvre un chiffre de la ligne de la batterie. Au tournage, garder ce coin libre (prise dans une marge), ou ne pas activer le filigrane.
+**Filigrane** : YouTube le pose en bas à droite. Essayé sur une capture de l'application en plein cadre, il recouvre un chiffre de la ligne de la batterie. Décision : filigrane activé, et ce coin gardé libre au tournage (prise dans une marge).
 
 ## Placer les éléments de l'écran de fin
 
