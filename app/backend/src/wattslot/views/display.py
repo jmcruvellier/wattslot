@@ -8,7 +8,7 @@ dashboard copié.
 """
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
@@ -185,6 +185,39 @@ def planned_devices_hourly(
             for h, kwh in source.items():
                 by_hour[h] += kwh
     return dict(by_hour)
+
+
+def planned_by_device(
+    state: Mapping[str, Any], names: Iterable[str], speed_kw: Callable[[str, str], float]
+) -> dict[str, list[float]]:
+    """kWh de chaque heure du jour prévus pour chaque appareil de ``names`` (des zéros s'il n'a
+    rien de prévu), fins des cycles de la veille comprises. ``speed_kw`` : puissance d'une vitesse
+    d'un appareil à durée de marche."""
+    found = {name: [0.0] * 24 for name in names}
+
+    def add(name: str, hourly: Mapping[Any, Any]) -> None:
+        series = found.setdefault(name, [0.0] * 24)
+        for hour, kwh in hourly.items():
+            if 0 <= int(hour) < 24:
+                series[int(hour)] += float(kwh)
+
+    for item in state.get("suite_veille") or []:
+        add(item["equipement"], item.get("horaire") or {})
+    for item in state.get("planning", []):
+        name = item.get("equipement")
+        if name is None or name == BATTERY:
+            continue
+        if is_runtime(item):
+            for segment in item.get("segments", []):
+                if segment["mode"] != "off":
+                    power = speed_kw(name, segment["mode"])
+                    hours = range(segment["heure_debut"], segment["heure_fin"])
+                    add(name, dict.fromkeys(hours, power))
+        elif item.get("energie_horaire_kwh"):
+            add(name, item["energie_horaire_kwh"])
+        else:
+            add(name, planned_devices_hourly([item], None, Context()))
+    return {name: [round(kwh, 3) for kwh in series] for name, series in found.items()}
 
 
 def actual_devices_hourly(segments_by_device: Mapping[str, Any] | None) -> dict[int, float]:

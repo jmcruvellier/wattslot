@@ -32,6 +32,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from wattslot import configuration as config
 from wattslot import day_carbon, day_weather, user_requests
 from wattslot.aggregation import HOUR, QUARTER
 from wattslot.configuration import Configuration
@@ -47,6 +48,7 @@ from wattslot.planning import (
     declared,
     ended,
     forecast_accuracy,
+    forecast_archive,
     forecast_quality,
     full_charge,
     heater_gap,
@@ -68,6 +70,7 @@ from wattslot.planning.engine import (
     load_kwh,
     plan_day,
 )
+from wattslot.planning.forecast_gaps import DEVICES_KEY
 from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice, FullChargeOption
 from wattslot.planning.heater_scale import heater_scales
 from wattslot.planning.horizon import HORIZON_DAYS, DayForecast, compute_horizon, end_soc_kwh
@@ -99,7 +102,7 @@ from wattslot.planning.weather import WEATHER_KEY, read_weather
 from wattslot.storage.raw import RawStores
 from wattslot.views.cards import CONSUMPTION_TOTAL
 from wattslot.views.day import stored_initial_forecast
-from wattslot.views.display import grid_exchange, initial_soc_percent
+from wattslot.views.display import grid_exchange, initial_soc_percent, planned_by_device
 
 logger = logging.getLogger(__name__)
 
@@ -410,6 +413,14 @@ def programmed_by_hand(database: sqlite3.Connection) -> bool:
 
 
 PROGRAMMED_KEY = "charge_complete_programmee"  # lu par ``views.display.programmed_grid``
+
+
+def _managed(ctx: Context) -> list[str]:
+    """Appareils que le calcul place : les autres sont dans la consommation habituelle."""
+    if ctx.configuration is None:
+        return []
+    keys = config.keys_with(ctx.model, ctx.configuration, config.SCHEDULED)
+    return [device.name for device in ctx.model.devices if device.key in keys]
 
 
 def programmed_extra(option: FullChargeOption | None, day: date) -> dict[str, Any]:
@@ -743,6 +754,9 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
     )
     if previous is not None and previous.day != today:
         archive(ctx, previous.day, previous.content, previous.seconds, previous.manual, now)
+        forecast_archive.keep(
+            ctx.database, ctx.model, previous.day, previous.content, now.astimezone(zone)
+        )
         previous = None
     old = previous.content if previous else None
 
@@ -900,6 +914,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         for hour, kwh in load_kwh(problem, result.plan).items():
             if hour < 24:
                 consumption[hour] = consumption.get(hour, 0.0) + kwh
+        speeds = {runtime.name: dict(runtime.speeds) for runtime in problem.runtimes}
         merged["prevision_initiale"] = {
             **stored_initial_forecast(merged),
             CONSUMPTION_TOTAL: round(sum(consumption.values()), 3),
@@ -910,6 +925,10 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
                 initial_soc_percent(merged),
                 *grid_exchange(merged),
                 data.co2.hourly(today),
+            ),
+            # Heures prévues de chaque appareil, pour expliquer les écarts (``forecast_gaps.py``).
+            DEVICES_KEY: planned_by_device(
+                merged, _managed(ctx), lambda name, mode: speeds.get(name, {}).get(mode, 0.0)
             ),
             "heure_iso": now.astimezone(zone).isoformat(),
         }
@@ -934,6 +953,8 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
         merged.pop(WEATHER_KEY, None)
     seconds_today = time.perf_counter() - began
     store.turn_today(today, merged, seconds_today, manual)
+    forecast_archive.keep(ctx.database, ctx.model, today, merged, now.astimezone(zone))
+    forecast_archive.keep_yesterday(ctx.database, ctx.model, today, now.astimezone(zone))
     # Journal des calculs : ce que ce calcul annonce, à côté du précédent. Un échec ici ne
     # doit pas faire perdre le plan, déjà enregistré.
     try:

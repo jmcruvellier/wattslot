@@ -23,7 +23,7 @@ aucun créneau ne la tient, le cycle est placé quand même et le plan le dit (i
 import sqlite3
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence, Set
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from enum import StrEnum
 from typing import Any
 
@@ -106,6 +106,14 @@ def recent(database: sqlite3.Connection, now: datetime) -> list[UserRequest]:
         (since,),
     ).fetchall()
     return [_row(r) for r in rows]
+
+
+def on_day(database: sqlite3.Connection, day: date, zone: tzinfo | None) -> list[UserRequest]:
+    """Demandes faites ce jour-là, closes ou non, de la plus ancienne à la plus récente."""
+    start = datetime.combine(day, time.min, zone).astimezone(UTC)
+    end = datetime.combine(day + timedelta(days=1), time.min, zone).astimezone(UTC)
+    found = [_row(row) for row in database.execute(f"SELECT {COLUMNS} FROM requests ORDER BY id")]
+    return [request for request in found if start <= request.created_at < end]
 
 
 def with_days(

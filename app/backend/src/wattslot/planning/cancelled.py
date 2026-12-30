@@ -174,6 +174,10 @@ def add_cancelled(request: Request, body: Cancelled) -> Cancelled:
 @router.delete("/api/planning/cancelled/{device}", status_code=204)
 def remove_cancelled(request: Request, device: str, uid: str | None = None) -> Response:
     """Rend l'appareil au calcul ; 404 s'il n'était pas annulé."""
-    if not restore(request.app.state.database, _today(request), device, uid):
+    database, today = request.app.state.database, _today(request)
+    if not restore(database, today, device, uid):
         raise HTTPException(status_code=404, detail="not_cancelled")
+    from wattslot.planning import forecast_archive  # il lit ce module
+
+    forecast_archive.restored(database, today, device)
     return Response(status_code=204)

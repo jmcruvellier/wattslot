@@ -5,7 +5,8 @@
 import { clock, duration, endClock, kwh, percent, percentText, power, shareText } from "../plan/format";
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
-import type { BatteryCurve, Bar, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
+import type { BatteryCurve, Bar, CardLine, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
+import { shownGap } from "./units";
 import { shiftDay, type Balance, type CycleRecord, type LatestCycle, type PowerPoint, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
 import { pastBars } from "./doneCycles";
 import { keyOf, kindOf, type House } from "./home";
@@ -660,19 +661,45 @@ export function dayTotals(report: DayReport): Record<LineKey, number | null> {
   };
 }
 
+/** Première prévision gardée d'un jour passé, face à ses mesures ; niveaux de batterie en %. Sa
+ * charge et sa décharge se déduisent, heure par heure, du reste de la prévision. */
+export function keptLines(report: DayReport): CardLine[] {
+  const first = report.first_forecast;
+  if (!first) return [];
+  const { grid_import: bought, grid_export: sold } = first;
+  const stored = bought && sold ? bought.map((kwh, h) => kwh - sold[h] - first.consumption[h] + first.production[h]) : null;
+  const total = (values: number[] | null | undefined) => (values ? values.reduce((all, value) => all + value, 0) : null);
+  const forecast: Partial<Record<LineKey, number | null>> = {
+    ...(report.solar && { production: total(first.production) }),
+    consumption: total(first.consumption),
+    grid_import: total(bought),
+    ...(report.solar && { grid_export: total(sold) }),
+    ...(report.battery && {
+      charge: total(stored?.map((kwh) => Math.max(0, kwh))),
+      discharge: total(stored?.map((kwh) => Math.max(0, -kwh))),
+      soc_max: Math.max(...first.soc_percent),
+      soc: first.soc_percent[23],
+    }),
+  };
+  const measured = dayTotals(report);
+  return (Object.keys(forecast) as LineKey[]).map((key) => ({ key, estimated_kwh: forecast[key] ?? null, measured_kwh: measured[key] }) as CardLine);
+}
+
 /** Écart à la première prévision : le sens de la flèche dit la valeur, le ton si c'est favorable.
  * Une charge ou une décharge ne l'est ni l'une ni l'autre. Presque rien de prévu : écart en kWh,
- * un pourcentage n'aurait pas de sens. Niveaux de batterie : en points. */
+ * un pourcentage n'aurait pas de sens. Niveaux de batterie : le sens seul, les deux sont écrits à
+ * côté. */
 export function trend(key: LineKey, forecast: number | null, measured: number | null, t: T): { text: string; tone: "good" | "bad" | "same" } | null {
   if (forecast === null || measured === null) return null;
-  const gap = measured - forecast;
   const level = key === "soc" || key === "soc_max";
   const relative = !level && Math.abs(forecast) >= 0.05;
-  const size = level ? Math.round(Math.abs(gap)) : relative ? Math.round(Math.abs(gap / forecast) * 100) : Math.round(Math.abs(gap) * 10) / 10;
+  const gap = relative ? measured - forecast : shownGap(measured, forecast, level ? 0 : 1);
+  const size = level ? Math.abs(gap) : relative ? Math.round(Math.abs(gap / forecast) * 100) : Math.round(Math.abs(gap) * 10) / 10;
   if (size === 0) return { text: "–", tone: "same" };
-  const amount = level ? t(size === 1 ? "next.point_one" : "next.point_other", { count: size }) : relative ? percentText(size) : `${kwh(size, 1)} kWh`;
+  const amount = relative ? percentText(size) : `${kwh(size, 1)} kWh`;
   const wished = key === "production" || level ? 1 : key === "consumption" || key === "grid_import" ? -1 : 0;
-  return { text: `${gap > 0 ? "↑ +" : "↓ −"}${amount}`, tone: wished === 0 ? "same" : gap * wished > 0 ? "good" : "bad" };
+  const text = level ? `${gap > 0 ? "↑" : "↓"} ${t(gap > 0 ? "next.level_higher" : "next.level_lower")}` : `${gap > 0 ? "↑ +" : "↓ −"}${amount}`;
+  return { text, tone: wished === 0 ? "same" : gap * wished > 0 ? "good" : "bad" };
 }
 
 /** Étages à dessiner : la part de chacun, les plus petits agrandis juste assez pour se voir et se
