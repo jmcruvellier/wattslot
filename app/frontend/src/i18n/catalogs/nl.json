@@ -1455,6 +1455,9 @@
     "reset": "De behoefte verwijderen",
     "hint": "De energie wordt vóór het opgegeven uur geleverd, zonder het maximale vermogen (dat van het stopcontact of de lader) te overschrijden."
   },
+  "pool": {
+    "off": "uit"
+  },
   "roof": {
     "title": "Panelen op het dak",
     "location": "Locatie",

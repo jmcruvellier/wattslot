@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { Light, Scene } from "./decor";
-import { HEIGHT, PICTURED, WIDTH, type Point } from "./roof";
+import { houseIn, placeOf } from "./place";
+import { PICTURED, WIDTH, type Point } from "./roof";
 import { HOUSE, painter, warmBay, type Bounds, type Look } from "./skyPaint";
 
 const lighter = (element: Element) => {
@@ -59,7 +60,7 @@ export default function HouseSky({ light, scene, panels }: { light: Light; scene
   useEffect(() => {
     const layers = [behind.current, ahead.current];
     const frame = behind.current?.parentElement;
-    const house = frame?.querySelector(":scope > :is(img, .nx-roofed)");
+    const house = frame && houseIn(frame);
     const contexts = layers.map((canvas) => canvas?.getContext("2d") ?? null);
     if (dark === null || !frame || !house || contexts.includes(null)) return;
     const { back, front, backRate, frontRate } = painter({ ...(JSON.parse(look) as Pick<Look, "light" | "scene" | "panels">), dark }, warm);
@@ -72,14 +73,13 @@ export default function HouseSky({ light, scene, panels }: { light: Light; scene
       (index === 0 ? back : front)(context, bounds, performance.now() / 1000 + 20, unit);
     };
     const measure = () => {
-      const [around, box] = [frame.getBoundingClientRect(), house.getBoundingClientRect()];
-      if (!around.width || !box.width) return;
+      const around = frame.getBoundingClientRect();
+      const place = placeOf(frame, house);
+      if (!place) return;
       const density = Math.min(window.devicePixelRatio || 1, 2);
-      // L'image est contenue dans son cadre, sans le remplir, et posée en bas.
-      const width = Math.min(box.width, (box.height * WIDTH) / HEIGHT);
-      const zoom = width / HOUSE.width;
-      const left = box.left - around.left + (box.width - width) / 2 - HOUSE.x * zoom;
-      const top = box.top - around.top + box.height - (width * HEIGHT) / WIDTH - HOUSE.y * zoom;
+      const zoom = (place.zoom * WIDTH) / HOUSE.width;
+      const left = place.left - HOUSE.x * zoom;
+      const top = place.top - HOUSE.y * zoom;
       unit = zoom * density;
       bounds = { left: -left / zoom, top: -top / zoom, right: (around.width - left) / zoom, bottom: (around.height - top) / zoom };
       // Les mesures, que le ciel contourne.
@@ -108,8 +108,8 @@ export default function HouseSky({ light, scene, panels }: { light: Light; scene
         if (seen && !document.hidden) requestAnimationFrame(() => paint(index));
       }, 1000 / rate);
     });
-    const view = new IntersectionObserver(([entry]) => {
-      seen = entry.isIntersecting;
+    const view = new IntersectionObserver((entries) => {
+      seen = entries[entries.length - 1].isIntersecting; // plusieurs états peuvent arriver ensemble
     });
     view.observe(frame);
     return () => {

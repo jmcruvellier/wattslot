@@ -15,6 +15,7 @@ import { planAlerts } from "./alerts";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type DayReport } from "./data";
 import { RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
+import { Pool } from "./Pool";
 import { RoofedHouse } from "./RoofedHouse";
 import { lightAt, rememberDaylight, rememberedDaylight, sceneOf, toneOf, type Daylight } from "./decor";
 import { roofOf } from "./roof";
@@ -197,6 +198,8 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
   const hasSun = view ? view.solar !== false : house.solar;
   const hasBattery = view ? view.battery_capacity_kwh !== null : house.battery;
   const roof = hasSun ? roofOf(house) : null;
+  // Sa place se prend sur la maison, plus petite : seulement une fois les équipements connus.
+  const pool = house.ready ? house.devices.find((device) => device.kind === "PoolPump") : undefined;
   const minute = useNowMinute();
   const daylight = useDaylight(report);
   const scene = sceneOf(report?.weather?.now);
@@ -248,12 +251,13 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
   });
   return (
     <>
-    <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={longText(now)}>
+    <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={longText(now)} data-pool={pool !== undefined || undefined}>
       {tone && <Shade tone={tone} />}
       {roof ? <RoofedHouse groups={roof} shade={shade} /> : (
         // Tant que la maison n'est pas lue, son toit n'est pas connu : pas de panneaux qui changent sous les yeux.
         <img src={hasSun ? solar : plain} width={1104} height={736} alt="" data-waiting={!house.ready || undefined} style={{ filter: shade }} />
       )}
+      {pool && <Pool device={pool} light={light} scene={scene} tone={tone} shade={shade} roofed={roof !== null} />}
       {light && house.ready && (
         <Suspense fallback={null}>
           <HouseSky light={light} scene={scene} panels={roof && roof.flatMap((group) => group.panels.map((panel) => panel.corners))} />

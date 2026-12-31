@@ -1455,6 +1455,9 @@
     "reset": "Rimuovi il fabbisogno",
     "hint": "L'energia è fornita entro l'ora indicata, senza superare la potenza massima (quella della presa o del caricatore)."
   },
+  "pool": {
+    "off": "spenta"
+  },
   "roof": {
     "title": "Pannelli sul tetto",
     "location": "Posizione",
