@@ -9,7 +9,7 @@ L'ancienne interface reste disponible quelque temps : **Réglages › Affichage 
 Trois choses sont toujours à portée :
 
 - **Faire tourner** demande un appareil (dès que possible, tel jour, avant telle heure). Choisissez l'appareil, puis quand. Un appareil déjà demandé peut recevoir un cycle de plus, ou vous modifiez une de ses demandes en attente. Les demandes elles-mêmes se suivent dans Planning.
-- **Données à jour**, en haut, dit si les chiffres sont fiables ; une couleur et d'autres mots signalent un problème. Touchez-le pour voir quatre âges distincts (mesures instantanées, mesures historiques, prévisions météo, planning) et deux actions : **Rafraîchir les données** relit les mesures déjà reçues, **Recalculer le planning** calcule un nouveau plan. Rafraîchir ne change jamais le plan.
+- **Données à jour**, en haut, dit si les chiffres sont fiables ; une couleur et d'autres mots signalent un problème. Touchez-le pour voir quatre âges distincts (mesures instantanées, mesures historiques, prévisions météo, planning) et deux actions, chacune à côté de ce qu'elle met à jour : **Rafraîchir** relit les mesures déjà reçues, **Recalculer** calcule un nouveau plan. Rafraîchir ne change jamais le plan.
 - **Assistant** ouvre l'assistant à côté de l'écran que vous regardez : voir [Assistant](assistant.md).
 
 ## Planning

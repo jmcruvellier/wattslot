@@ -1603,7 +1603,7 @@ describe("nouveau design", () => {
       expect(button()).toHaveAttribute("data-problem", "false");
       const menu = within(document.querySelector<HTMLElement>(".nx-top .nx-sync-menu")!);
       expect(menu.getByText("il y a 12 s")).toBeInTheDocument();
-      for (const name of ["Mesures instantanées", "Mesures historiques", "Prévisions météo", "Planning calculé"]) expect(menu.getByText(name)).toBeInTheDocument();
+      for (const name of ["Mesures instantanées", "Mesures historiques", "Prévisions météo", "Calcul automatique"]) expect(menu.getByText(name)).toBeInTheDocument();
       expect(menu.getByText(/rien n'est envoyé à Home Assistant/)).toBeInTheDocument();
     });
 
@@ -1639,6 +1639,39 @@ describe("nouveau design", () => {
       await user.click(screen.getByRole("button", { name: "Recalculer le planning" }));
       expect(await screen.findByText("Planning recalculé.")).toBeInTheDocument();
       expect(posts(calls)).toEqual(["POST api/planning/run"]);
+    });
+
+    it("l'avancement se lit dans le bouton, et dans l'en-tête seulement une fois la fenêtre fermée", async () => {
+      const { user } = await start();
+      const real = globalThis.fetch;
+      let answer = () => {};
+      vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+        init?.method === "POST" ? new Promise<Response>((resolve) => (answer = () => resolve(new Response(JSON.stringify({ errors: [] }))))) : real(url, init),
+      );
+      await user.click(screen.getByRole("button", { name: "Recalculer le planning" }));
+      const running = screen.getByRole("button", { name: "Calcul…" });
+      expect(running).toHaveFocus(); // grisé, mais le clavier garde sa place
+      expect(running).toHaveAttribute("aria-disabled", "true");
+      expect(screen.getByRole("button", { name: "Rafraîchir les données" })).toHaveAttribute("aria-disabled", "true");
+      expect(button()).toHaveTextContent("Données à jour");
+      await user.click(button());
+      expect(button()).toHaveTextContent("Calcul du planning…");
+      await user.click(button());
+      answer();
+      expect(await screen.findByRole("button", { name: "Recalculé" })).toBeInTheDocument();
+      expect(document.querySelector(".nx-sync-result")).toBeNull(); // rien ne s'ajoute à la fenêtre
+    });
+
+    it("un échec s'explique sous son groupe, et le retard s'écrit", async () => {
+      const { user } = await start({ plan: { ...source(180, true), manual: false, failed: false } });
+      const plan = within(await screen.findByRole("region", { name: "Planning" }));
+      expect(await plan.findByText("En retard")).toBeInTheDocument();
+      expect(plan.getByText("Calcul automatique")).toBeInTheDocument();
+      const real = globalThis.fetch;
+      vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "POST" ? Promise.resolve(new Response(null, { status: 500 })) : real(url, init)));
+      await user.click(plan.getByRole("button", { name: "Recalculer le planning" }));
+      expect(await plan.findByRole("alert")).toHaveTextContent(/n'a pas pu être recalculé/);
+      expect(plan.getByRole("button", { name: "Recalculer le planning" })).toHaveAttribute("aria-disabled", "false");
     });
   });
 

@@ -898,13 +898,36 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   right: 0;
   z-index: 20;
   display: grid;
-  gap: var(--s3);
-  width: min(340px, 88vw);
-  padding: var(--s3);
+  width: min(max(340px, calc(var(--sz) * 22.7)), 88vw); /* le texte grandit avec l'écran, la fenêtre aussi */
+  padding: var(--s1) var(--s3);
   border: 1px solid var(--nx-line-strong);
   border-radius: 8px;
   background: var(--bg);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+}
+
+.nx-sync-menu > .nx-note {
+  padding-top: var(--s2);
+}
+
+.nx-sync-menu section {
+  display: grid;
+  gap: var(--s2);
+  padding-block: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+
+.nx-sync-menu header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1) var(--s3);
+}
+
+.nx .nx-sync-menu h3 {
+  font-size: inherit;
+  font-weight: 650;
 }
 
 .nx-sync-menu dl {
@@ -931,34 +954,62 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   text-align: right;
 }
 
+.nx-sync-menu dd em {
+  display: block;
+  font-size: var(--sm);
+  font-style: normal;
+}
+
 .nx-sync-menu div[data-late] dd {
   color: var(--nx-alert);
 }
 
-.nx-sync-actions {
-  display: grid;
-  gap: var(--s2);
+.nx .nx-sync-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 var(--s2);
+  font-size: var(--sm);
 }
 
-.nx-sync-result:empty {
-  display: none;
+.nx .nx-sync-act[aria-disabled="true"] {
+  color: var(--text-dim);
+  cursor: default;
+}
+
+.nx .nx-sync-act[data-state] {
+  border-color: currentColor;
+  color: var(--nx-sync-ink);
+}
+
+.nx-sync-act[data-state="running"] svg {
+  animation: nx-turn 1s linear infinite;
 }
 
 .nx-sync-result[data-ok="true"] {
   color: var(--nx-sync-ink);
 }
 
-.nx-sync-result[data-ok="false"] {
-  color: var(--nx-alert-ink);
+/* Déjà dans une fenêtre, sous son groupe : sans le cadre des alertes. */
+.nx .nx-sync-menu .nx-sync-result {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--sm);
+  font-weight: 400;
+}
+
+.nx .nx-sync-menu .nx-sync-result[data-ok="false"] {
+  color: var(--nx-alert);
 }
 
 .nx .nx-sync-status {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 40px;
-  padding-top: var(--s2);
-  border-top: 1px solid var(--border);
+  min-height: 44px;
 }
 
 /* Deux volets */
@@ -7054,6 +7105,7 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .nx-sync-act[data-state="running"] svg,
   .nx-sync-button i[data-running="true"] svg {
     animation: none;
   }

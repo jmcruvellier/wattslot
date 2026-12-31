@@ -2735,7 +2735,6 @@
       "instant": "Actuele metingen",
       "history": "Eerdere metingen",
       "weather": "Weersverwachting",
-      "plan": "Planning berekend",
       "no_weather": "niet gekozen",
       "last_failed": "laatste poging mislukt",
       "refresh": "Gegevens vernieuwen",
@@ -2750,7 +2749,19 @@
       "no_forecast": "Geen zonverwachting: de vorige planning blijft zichtbaar.",
       "no_answer": "WattSlot reageert niet. Probeer het zo opnieuw.",
       "read_only": "Proefversie: er wordt niets naar Home Assistant gestuurd.",
-      "stale": "Vernieuwen mislukt"
+      "stale": "Vernieuwen mislukt",
+      "data": "Gegevens",
+      "planning": "Planning",
+      "last_computed": "Laatste berekening",
+      "computed_auto": "Automatische berekening",
+      "computed_manual": "Handmatige berekening",
+      "late": "Te laat",
+      "refresh_short": "Vernieuwen",
+      "refresh_running": "Lezen…",
+      "refresh_done": "Vernieuwd",
+      "compute_short": "Herberekenen",
+      "compute_running": "Berekening…",
+      "compute_done": "Herberekend"
     },
     "set": {
       "search": "Zoek een instelling",
