@@ -4,7 +4,7 @@ import asyncio
 import dataclasses
 import json
 from collections.abc import AsyncIterator, Callable, Iterator
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -91,8 +91,10 @@ def _cycle(day: date, minutes: int = 120, kwh: float = 1.0) -> dict[str, Any]:
     }
 
 
-def _month(back: int) -> tuple[date, date]:
-    first = datetime.now(PARIS).date().replace(day=1)
+def _month(back: int, zone: tzinfo = UTC) -> tuple[date, date]:
+    """La maison des tests est en UTC, faute de Home Assistant : à minuit et demi à Paris, un 1er
+    du mois, elle est encore au mois d'avant."""
+    first = datetime.now(zone).date().replace(day=1)
     for _ in range(back):
         first = house_history.previous_month(first)
     return first, house_history.month_end(first)
@@ -670,7 +672,7 @@ def test_the_questions_the_page_offers_are_understood(lang: Any) -> None:
     real = datetime.now(PARIS).date()  # ``period_of`` lit l'horloge
     spans = {
         "this_month": (real.replace(day=1), real),
-        "last_month": _month(1),
+        "last_month": _month(1, PARIS),
         "this_week": (real - timedelta(days=real.weekday()), real),
         "yesterday": (real - timedelta(days=1),) * 2,
     }
@@ -748,7 +750,9 @@ def test_no_model_can_contradict_a_figure(agent: str, api: TestClient, ask: Any)
     found = {ask(agent, "Et le mois dernier ?", history) for _ in range(3)}
     assert len(found) == 1
     text = found.pop()
-    assert "disponibles" not in text and "99" not in text and "Cycles terminés : 7, mais" in text
+    cycles = len(range(17, _month(1)[1].day + 1, 2))  # un jour sur deux à partir du 17
+    assert "disponibles" not in text and "99" not in text
+    assert f"Cycles terminés : {cycles}, mais" in text
     assert ask(agent, "Et leur consommation ?", [*history, *history]).count("**") == 2
 
 
