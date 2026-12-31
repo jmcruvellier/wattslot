@@ -55,15 +55,18 @@ const BADGE = 34; // demi-largeur de l'heure courante, écrite là par la frise
 /** Infobulle de tous les graphiques : à côté du point lu, à la hauteur du pointeur, dans le cadre. */
 function Tip({ reading, ...place }: { reading: Reading; x: number; y: number; lift: number; width: number; height: number; avoid: number[] }) {
   const box = useRef<HTMLDivElement>(null);
-  const [own, setOwn] = useState<{ width: number; height: number } | null>(null);
+  const [own, setOwn] = useState<{ width: number; height: number; text: string } | null>(null);
   const text = reading.title + reading.rows.map((row) => row.label + (row.until ?? "") + row.value + (row.planned ?? "")).join();
   useLayoutEffect(() => {
-    if (box.current) setOwn({ width: box.current.offsetWidth, height: box.current.offsetHeight });
+    if (box.current) setOwn({ width: box.current.offsetWidth, height: box.current.offsetHeight, text });
   }, [text]);
   const colored = reading.rows.some((row) => row.color);
-  const { left, top } = placeTip(place, own ?? { width: 0, height: 0 });
+  // Mesurée au bord gauche, puis posée : à droite du doigt sans connaître sa largeur, elle dépassait
+  // de l'écran, le téléphone rétrécissait la page un instant et celle-ci remontait (31/12/2026).
+  const size = own?.text === text ? own : null;
+  const { left, top } = size ? placeTip(place, size) : { left: 0, top: 0 };
   return (
-    <div ref={box} className="nx-reading" role="status" data-pair={reading.columns !== undefined || undefined} style={{ left, top, visibility: own ? undefined : "hidden" }}>
+    <div ref={box} className="nx-reading" role="status" data-pair={reading.columns !== undefined || undefined} style={{ left, top, visibility: size ? undefined : "hidden" }}>
       <strong>{reading.title}</strong>
       {reading.columns && (
         <span>
