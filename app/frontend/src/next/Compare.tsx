@@ -1,4 +1,5 @@
-// La première prévision du jour face aux mesures, heure par heure, une grandeur à la fois ; puis,
+// La première prévision du jour face aux mesures, heure par heure, une grandeur à la fois ; le jour
+// en cours, les mesures se poursuivent par la prévision du plan actuel, jusqu'à minuit. Puis,
 // pour une maison à plusieurs batteries, le niveau de chaque groupe ou de chacune.
 
 import { useState } from "react";
@@ -54,14 +55,19 @@ export function CompareChart({ report }: { report: DayReport }) {
   if (!first) return <p className="nx-note">{t("next.compare.none")}</p>;
   const level = which === "battery";
   const measured = new Map(report.hours.filter((item) => item.measured).map((item) => [item.hour, MEASURED[which](item)]));
+  // Aujourd'hui, les heures qui suivent la dernière mesurée : la prévision du plan actuel. Une heure
+  // sans mesure plus tôt dans la journée reste un trou.
+  const closed = Math.max(-1, ...measured.keys());
+  const ahead = new Map(report.when === "today" ? report.hours.filter((item) => !item.measured && item.hour > closed).map((item) => [item.hour, MEASURED[which](item)]) : []);
   const color = COLORS[which];
   const shift = level ? 1 : 0.5; // niveau de la batterie : à la fin de l'heure
   const openAt = (hour: number) => openOf(report, report.hours.find((item) => item.hour === hour));
   // L'heure entamée : une moyenne, à la même échelle que les énergies des heures d'à côté.
   const seen = (hour: number): LinePoint[] => {
-    const point: LinePoint = { x: hour + shift, y: measured.get(hour) ?? null, measured: true, span: [hour, hour + 1] };
+    const planned = ahead.has(hour);
+    const point: LinePoint = { x: hour + shift, y: (planned ? ahead : measured).get(hour) ?? null, measured: !planned, span: [hour, hour + 1] };
     const open = openAt(hour);
-    if (level) return levelPoints({ ...point, measured: point.y !== null }, open?.soc);
+    if (level) return levelPoints({ ...point, measured: !planned && point.y !== null }, open?.soc);
     return meanPoints(point, which === "grid" ? openNet(open) : openMean(open, which === "sun" ? "production" : "consumption"));
   };
   // Le jour entier, de 0h à 24h : la prévision commençait à 0h30 et finissait à 23h30 (31/12/2026).
@@ -71,9 +77,14 @@ export function CompareChart({ report }: { report: DayReport }) {
   const whole = (points: LinePoint[], from: number, before: number | null): LinePoint[] =>
     level ? [{ x: from, y: before, measured: points[0].measured }, ...points] : toEdges(points, from, 24);
   const planned = HOURS.map((hour): LinePoint => ({ x: hour + shift, y: forecastAt(first, which, hour), measured: false, span: [hour, hour + 1] }));
+  const day = whole(HOURS.flatMap((hour) => seen(hour)), 0, midnight);
+  const continued = day.some((point) => !point.measured && point.y !== null);
+  // Le dernier relevé, là où la prévision prend la suite.
+  const reached = day.filter((point) => point.measured && point.y !== null && point.span?.[1] === point.x).at(-1);
   const lines: Line[] = [
-    { key: "forecast", label: t("next.first_forecast"), color, unit: "", points: whole(planned.slice(start), start, start === 0 ? report.soc_start_percent : (measured.get(start - 1) ?? null)) },
-    { key: "measured", label: t("next.measured"), color, unit: "", weight: "strong", points: whole(HOURS.flatMap((hour) => seen(hour)), 0, midnight) },
+    // En gris : la couleur est à la journée réelle et à sa suite, sinon deux prévisions se confondent.
+    { key: "forecast", label: t("next.first_forecast"), color: "var(--text-dim)", unit: "", dashes: true, points: whole(planned.slice(start), start, start === 0 ? report.soc_start_percent : (measured.get(start - 1) ?? null)) },
+    { key: "measured", label: t("next.measured"), color, unit: "", weight: "strong", points: day },
   ];
   const known = planned.some((point) => point.y !== null);
   const text = (value: number | null | undefined) => (value == null ? "—" : level ? percentText(value) : energyText(value, 2));
@@ -97,17 +108,24 @@ export function CompareChart({ report }: { report: DayReport }) {
         <>
           <div className="nx-legend" data-states>
             {lines.map((line) => (
-              <span key={line.key} style={{ color }} data-dashed={line.key === "forecast" || undefined}>
+              <span key={line.key} style={{ color: line.color }} data-dashed={line.dashes}>
                 <i />
                 <em>{line.label}</em>
               </span>
             ))}
+            {continued && (
+              <span style={{ color }} data-dotted>
+                <i />
+                <em>{t("next.now_planned")}</em>
+              </span>
+            )}
           </div>
           <Plot
             label={`${t("next.compare.title")} : ${t(which === "home" ? "next.house" : `next.${which}`)}`}
             unit={level ? "%" : "kWh"}
             domain={[0, 24]}
             lines={lines}
+            live={continued && reached ? { x: reached.x, y: reached.y ?? 0, label: "", key: "measured" } : undefined}
             min={level ? 100 : 0.5}
             ticks={TICKS.map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
             stops={HOURS.map((hour) => hour + 0.5)}
@@ -115,12 +133,14 @@ export function CompareChart({ report }: { report: DayReport }) {
               const hour = Math.min(23, Math.floor(x));
               const now = readOpen(hour);
               if (now) return now;
+              const planned = ahead.has(hour);
+              const value = (planned ? ahead : measured).get(hour);
               return {
                 title: `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)}`,
                 rows: [
                   { label: t("next.first_forecast"), value: text(forecastAt(first, which, hour)) },
-                  { label: t("next.measured"), value: text(measured.get(hour)) },
-                  { label: t("next.gap_column"), value: gap(forecastAt(first, which, hour), measured.get(hour) ?? null) },
+                  { label: t(planned ? "next.now_planned" : "next.measured"), value: text(value) },
+                  { label: t("next.gap_column"), value: gap(forecastAt(first, which, hour), value ?? null) },
                 ],
               };
             }}

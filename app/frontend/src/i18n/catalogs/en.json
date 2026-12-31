@@ -2568,6 +2568,7 @@
     "quantity": "Quantity",
     "first_forecast": "First forecast",
     "now_expected": "Measured, then planned",
+    "now_planned": "Planned now",
     "line": {
       "production": "Solar production",
       "consumption": "Consumption",

@@ -2568,6 +2568,7 @@
     "quantity": "Grootheid",
     "first_forecast": "Eerste voorspelling",
     "now_expected": "Gemeten, dan gepland",
+    "now_planned": "Nu gepland",
     "line": {
       "production": "Zonneproductie",
       "consumption": "Verbruik",

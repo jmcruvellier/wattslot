@@ -1,6 +1,6 @@
 // Fonctions de la 1.0.4 rétablies dans le nouveau design (lot 7).
 
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -181,6 +181,32 @@ describe("parité avec la 1.0.4", () => {
     expect(screen.getByText(/commence à 6h/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "Réseau" }));
     expect(screen.getByText(/n'étaient pas gardés/)).toBeInTheDocument();
+  });
+
+  it("première prévision : les mesures du jour se poursuivent par la prévision actuelle, un trou reste un trou", async () => {
+    const first = { first_hour: 0, production: flat(1), consumption: flat(0.5), soc_percent: flat(40), grid_import: null, grid_export: null, co2_g_kwh: null };
+    // 5h n'a pas été mesurée ; 13h est la première heure à venir.
+    const hours = Array.from({ length: 24 }, (_, hour) => reportHour(hour, { measured: hour < 13 && hour !== 5, production_kwh: hour < 13 ? 0.8 : 0.3 }));
+    const shown = (when: "today" | "past") => (
+      <I18nProvider>
+        <CompareChart report={dayReport({ when, measured_until: when === "today" ? 13 : null, first_forecast: first, hours })} />
+      </I18nProvider>
+    );
+    const { rerender } = render(shown("today"));
+    expect(screen.getByText("Prévu maintenant")).toBeInTheDocument();
+    const plot = screen.getByRole("group", { name: /Soleil/ });
+    const at = (hour: number) => {
+      fireEvent.keyDown(plot, { key: "Escape" });
+      for (let i = 0; i <= hour; i += 1) fireEvent.keyDown(plot, { key: "ArrowRight" });
+      return screen.getByRole("status").textContent;
+    };
+    expect(at(12)).toMatch(/Mesuré.*0,80/);
+    expect(at(14)).toMatch(/Prévu maintenant.*0,30.*−0,70/);
+    expect(at(5)).toMatch(/Mesuré —/);
+    // Un jour passé : ce qui n'a pas été mesuré n'est jamais remplacé par une prévision.
+    rerender(shown("past"));
+    expect(screen.queryByText("Prévu maintenant")).toBeNull();
+    expect(at(14)).toMatch(/Mesuré —/);
   });
 
   it("un jour passé : le niveau final de la batterie est le même dans Consommation et dans Prévu", async () => {

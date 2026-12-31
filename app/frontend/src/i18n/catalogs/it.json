@@ -2568,6 +2568,7 @@
     "quantity": "Grandezza",
     "first_forecast": "Prima previsione",
     "now_expected": "Misurato, poi previsto",
+    "now_planned": "Previsto ora",
     "line": {
       "production": "Produzione solare",
       "consumption": "Consumo",
