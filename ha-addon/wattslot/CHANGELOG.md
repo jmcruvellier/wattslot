@@ -100,6 +100,7 @@
     The expected self-sufficiency of tomorrow and the days after no longer takes that energy, still in the battery at midnight, for sun.
   - On a phone, the bubble of a chart read by sliding a finger closes as soon as you touch elsewhere or scroll the page. It stayed open.
   - On a phone, touching a chart at the bottom of a page no longer makes the page jump up.
+  - In Home Assistant, `sensor.wattslot_plan_today` gives the measured end of a finished cycle, no longer its planned end.
 
 - **Fixed: plan**
   - The expected consumption follows a new habit, such as heating that starts, in one to two weeks instead of six. The rhythm of the week is kept, and it needs six weeks of history.
@@ -206,6 +207,7 @@
     L'autonomie prévue de demain et des jours suivants ne prend plus cette énergie, encore dans la batterie à minuit, pour du soleil.
   - Au téléphone, la bulle d'un graphique lu en glissant le doigt se ferme dès que vous touchez ailleurs ou faites défiler la page. Elle restait ouverte.
   - Au téléphone, toucher un graphique en bas de page ne fait plus remonter la page.
+  - Dans Home Assistant, `sensor.wattslot_plan_today` donne la fin mesurée d'un cycle terminé, et non plus sa fin prévue.
 
 - **Corrigé : plan**
   - La consommation prévue suit une nouvelle habitude, comme un chauffage qui commence, en une à deux semaines au lieu de six. Le rythme de la semaine est gardé, et il faut six semaines d'historique.

@@ -121,6 +121,8 @@ class DeviceStatus(BaseModel):
     # Il ne consomme plus, mais une reprise continuerait le même cycle : fin à confirmer, à
     # ``actual_end_min``. ``running`` reste vrai jusque-là.
     waiting: bool = False
+    # Arrêt mesuré, à confirmer ou établi. ``None`` : en marche, jamais mesuré, ou un équipement
+    # qui tourne en plusieurs fois.
     actual_end_min: int | None = None
     energy_gap_percent: int | None = None  # au-delà de 10 %, cycle terminé seulement
     shift_min: int | None = None  # démarrage réel moins prévu
@@ -441,7 +443,9 @@ def statuses(
                     actual_kwh=round(cycle["kwh"], 3),
                     running=cycle["running"],
                     waiting=bool(cycle.get("waiting")),
-                    actual_end_min=cycle["end"] if cycle.get("waiting") else None,
+                    actual_end_min=cycle.get("end")
+                    if cycle.get("waiting") or not cycle["running"]
+                    else None,
                     energy_gap_percent=percent,
                     shift_min=None if on_time else gap,
                 )

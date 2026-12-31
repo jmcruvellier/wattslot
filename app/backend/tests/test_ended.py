@@ -18,9 +18,10 @@ from tests.v1_oracle import state_named
 from wattslot import home_model, user_requests
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
-from wattslot.main import create_app
+from wattslot.main import _day_plan, create_app
 from wattslot.planning import ended
 from wattslot.planning.store import PlanStore
+from wattslot.published_sensors import DayCycle
 from wattslot.storage.database import open_database
 from wattslot.views.display import Context
 from wattslot.views.now import idle_reason, next_action, with_waits
@@ -94,6 +95,12 @@ class House:
     def washer(self) -> dict[str, Any]:
         statuses: list[dict[str, Any]] = self.view()["timeline"]["statuses"]
         return next(s for s in statuses if s["device"] == "Lave-linge")
+
+    def published(self) -> DayCycle:
+        """Ce que Home Assistant reçoit du lave-linge."""
+        plan = asyncio.run(_day_plan(self.state))
+        assert plan is not None
+        return next(c for c in plan.cycles if c.cycle == "Lave-linge")
 
     def ask(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
         async def run() -> dict[str, Any]:
@@ -182,6 +189,49 @@ def test_a_stopped_cycle_is_neither_running_nor_over(house: House) -> None:
     house.done()
     washer = house.washer()
     assert not washer["running"] and not washer["waiting"] and washer["ended_min"] is not None
+
+
+def test_home_assistant_receives_the_measured_end(house: House) -> None:
+    """Un cycle fini plus tôt que prévu était publié jusqu'à sa fin prévue (31/12/2026)."""
+    washer = house.washer()
+    length = washer["planned_end_min"] - washer["planned_start_min"]
+    assert length > 1
+    # En marche : la fin prévue, depuis le départ réel.
+    found = house.published()
+    assert (found.status, found.start_min, found.end_min) == ("started", 0, length)
+    # Arrêté, fin à confirmer : l'heure de l'arrêt, encore « lancé ».
+    house.segment["fin_a_confirmer"] = True
+    house.keep()
+    found = house.published()
+    assert (found.status, found.end_min) == ("started", 1)
+    # Fini de lui-même.
+    del house.segment["fin_a_confirmer"]
+    house.segment["en_cours"] = False
+    house.keep()
+    found = house.published()
+    assert (found.status, found.end_min) == ("done", 1)
+
+
+def test_home_assistant_receives_the_stop_not_the_click(house: House) -> None:
+    house.segment["fin_a_confirmer"] = True
+    house.keep()
+    house.done()
+    clicked = house.washer()["ended_min"]
+    found = house.published()
+    assert (found.status, found.end_min) == ("done", 1)
+    assert clicked is not None
+
+
+def test_home_assistant_keeps_the_planned_end_without_a_measure(house: House) -> None:
+    house.plan["donnees_reelles_cache"]["equipements_reels_horaire"] = {}
+    house.keep()
+    house.done()
+    washer, found = house.washer(), house.published()
+    assert found.status == "done"
+    assert (found.start_min, found.end_min) == (
+        washer["planned_start_min"],
+        washer["planned_end_min"],
+    )
 
 
 def test_the_assistant_says_the_confirmed_end(house: House) -> None:

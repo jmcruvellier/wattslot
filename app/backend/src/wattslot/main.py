@@ -400,13 +400,17 @@ async def _day_plan(state: Any) -> published_sensors.DayPlan | None:
     cycles = []
     for item in view.timeline.statuses:
         start = item.planned_start_min if item.actual_start_min is None else item.actual_start_min
-        length = item.planned_end_min - item.planned_start_min
+        # Arrêté, il a fini à l'heure mesurée : un chauffe-eau arrêté à 2h25 était publié jusqu'à
+        # 3h (31/12/2026). ``ended_min`` n'est que l'heure du clic sur « C'est terminé ».
+        end = item.actual_end_min
+        if end is None:
+            end = start + item.planned_end_min - item.planned_start_min
         cycles.append(
             published_sensors.DayCycle(
                 cycle=item.device,
                 appliance=item.appliance or item.device,
                 start_min=start,
-                end_min=start + length,
+                end_min=end,
                 status=status(item),
             )
         )
