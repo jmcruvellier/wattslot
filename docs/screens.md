@@ -55,7 +55,7 @@ Tap a cycle on the timeline, or its reason under **Up next**: its request is hig
 
 ### Day
 
-The same day in full, for yesterday, today, tomorrow or any day of the calendar: the curves on one side, the report of the day on the other. **Why this plan?** gives the goal of the calculation and the reason for each time, in the order of the day. The **Forecast** tab gives the figures and how reliable they are, then compares the first forecast, in grey, with the measurements, hour by hour; today, the curve goes on after the last measurement with the current forecast, in dots. The first forecast of each day is kept 90 days, to compare it with the measurements.
+The same day in full, for yesterday, today, tomorrow or any day of the calendar: the curves on one side, the report of the day on the other. **Why this plan?** gives the goal of the calculation and the reason for each time, in the order of the day. The **Forecast** tab gives the figures and how reliable they are, then compares the first forecast, in grey, with the measurements, hour by hour; today, the curve goes on after the last measurement with the current forecast, in dots. Today's figures give two differences with the first forecast: the one already measured, over the same hours as the observed accuracy, and the one expected at the end of the day. The first forecast of each day is kept 90 days, to compare it with the measurements.
 
 **Favourable solar production from … to …** gives the hours when the panels should produce at least half of that day's maximum. It says nothing of the sky: these hours exist on a cloudy day too.
 
