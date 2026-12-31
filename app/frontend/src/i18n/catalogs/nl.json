@@ -757,6 +757,10 @@
           "title": "Volledige lading van de batterij",
           "help": "Wanneer het plan de verwachte volledige lading niet haalt, de dag ervoor: de optie om in de app van de batterij in te stellen, de kosten en wanneer de batterij vol zou zijn. Ook één keer wanneer die deze week niet mogelijk is."
         },
+        "unusual_cycle": {
+          "title": "Ongewone cyclus",
+          "help": "Een apparaat nam duidelijk meer of minder vermogen dan gewoonlijk. Eén keer per cyclus, na afloop; tijdens de stille uren wacht het bericht."
+        },
         "resources": {
           "title": "Waarschuwingen over middelen",
           "help": "Schijf bijna vol, geheugen zwaar belast of een zeer lange planberekening: één keer per dag zolang het duurt. Standaard ingeschakeld."
@@ -2493,7 +2497,10 @@
       "cost": "Kosten",
       "curve": "Curve",
       "forecast": "Voorspeld",
-      "requests": "Aanvragen"
+      "requests": "Aanvragen",
+      "placed": "Stuurbaar",
+      "followed": "Gevolgd",
+      "unmetered": "Zonder sensor"
     },
     "the_detail": "De details",
     "source": {
@@ -2595,9 +2602,6 @@
     "same_as_before": "Zelfde kosten als de periode ervoor.",
     "cost_by_day": "Kosten per dag",
     "cost_by_month": "Kosten per maand",
-    "alert": {
-      "count": "{count} apparaat/apparaten te bekijken"
-    },
     "other_starts": "Tijd wijzigen",
     "open_file": "Open de fiche",
     "right_now": "Op dit moment",
@@ -2918,7 +2922,6 @@
     "measured_that_day": "{kwh} kWh die dag",
     "measured_since_day_before": "{kwh} kWh sinds de dag ervoor",
     "plan_of_day": "Het plan van vandaag is nog niet berekend: dit is de dag van {date}.",
-    "to_check": "te controleren",
     "upstream": {
       "included": "inbegrepen in {device}",
       "file": "verbruik inbegrepen in {device}",
@@ -3496,7 +3499,6 @@
     },
     "unmetered": {
       "name": "Apparaten zonder sensor",
-      "count": "Zonder sensor ({count})",
       "of_house": "geschat, {percent}% van het huis",
       "unseen_day": "{devices} (zonder sensor): gewoonte die dag niet zichtbaar, er wordt niets toegewezen.",
       "unseen": "{devices} (zonder sensor): gewoonte in deze periode niet zichtbaar, er wordt niets toegewezen.",
@@ -3706,7 +3708,10 @@
         "hours": "van {from} tot {to}",
         "partly": "In de gedeelde uren met {devices} is de verdeling onbekend: die energie blijft in de voorspelling."
       }
-    }
+    },
+    "check_count_one": "{count} apparaat te controleren",
+    "check_count_other": "{count} apparaten te controleren",
+    "unusual_power": "Ongewoon vermogen"
   },
   "news": {
     "close": "Sluiten",

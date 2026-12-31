@@ -6,13 +6,13 @@ import type { DeviceEnergy } from "./data";
 type Linked = Pick<DeviceEnergy, "key" | "parent">;
 
 /** Du plus proche au plus lointain. */
-function ancestors(key: string, parents: Map<string, string>): string[] {
+export function ancestors(key: string, parents: Map<string, string>): string[] {
   const found: string[] = [];
   for (let above = parents.get(key); above !== undefined && !found.includes(above); above = parents.get(above)) found.push(above);
   return found;
 }
 
-const parentsOf = (devices: Linked[]) => new Map(devices.flatMap((item) => (item.parent ? [[item.key, item.parent] as [string, string]] : [])));
+export const parentsOf = (devices: Linked[]) => new Map(devices.flatMap((item) => (item.parent ? [[item.key, item.parent] as [string, string]] : [])));
 
 export interface Branch<T> {
   item: T;

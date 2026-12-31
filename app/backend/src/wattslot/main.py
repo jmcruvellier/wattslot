@@ -24,6 +24,7 @@ from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
 import anyio.from_thread
+import anyio.to_thread
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import (
     FileResponse,
@@ -103,7 +104,7 @@ from wattslot.maintenance import (
     save_retention,
     save_schedule,
 )
-from wattslot.notification_events import Candidate
+from wattslot.notification_events import Candidate, UnusualCycle
 from wattslot.ontology import GRAPH_CONFIGURATION, GRAPH_HOME
 from wattslot.ontology import migration as ontology_migration
 from wattslot.planning import (
@@ -347,16 +348,36 @@ async def _notify(
     report: RunReport,
     week_of: notifications.WeekOf | None = None,
     alerts_of: notifications.AlertsOf | None = None,
+    unusual_of: notifications.UnusualOf | None = None,
 ) -> None:
     """Notifications activées, envoyées après un calcul planifié (lot 5.6) ; l'échec de l'une
     est noté dans le bilan du calcul sans empêcher les autres."""
     before = len(report.errors)
     try:
-        await notifications.dispatch(client, database, now, zone, report.errors, week_of, alerts_of)
+        await notifications.dispatch(
+            client, database, now, zone, report.errors, week_of, alerts_of, unusual_of
+        )
     except Exception as exc:  # noqa: BLE001 — noté dans le bilan, comme les autres échecs
         report.errors.append(f"notification : {type(exc).__name__}: {exc}")
     for error in report.errors[before:]:
         logger.warning("Notification impossible : %s", error)
+
+
+async def _unusual_cycles(state: Any, since: datetime) -> list[UnusualCycle]:
+    """Cycles à vérifier finis depuis ``since``, ceux que signale la liste des appareils."""
+    house = await house_history.house_of(state)
+    found = await anyio.to_thread.run_sync(house_history.alerts_to_send, state, house, since)
+    return [
+        UnusualCycle(
+            device=device.key,
+            name=device.name,
+            start=alert.cycle.start,
+            end=alert.cycle.end,
+            mean_w=alert.cycle.mean_w,
+            usual_w=alert.usual.mean_w,
+        )
+        for device, alert in found
+    ]
 
 
 async def _consumption_forecasts(
@@ -453,6 +474,7 @@ def _scheduler(
     data_dir: Path | None = None,
     week_of: notifications.WeekOf | None = None,
     alerts_of: notifications.AlertsOf | None = None,
+    unusual_of: notifications.UnusualOf | None = None,
     after_run: Callable[[], Awaitable[None]] | None = None,
     change_of: announced.ChangeOf | None = None,
 ) -> PlanningScheduler:
@@ -476,7 +498,7 @@ def _scheduler(
         )
         used_before = memory.heap_used()  # sépare ce que gagne le calcul (``memory.py``)
         report = await run_apart(context, now)
-        await _notify(client, database, now, raw.zone, report, week_of, alerts_of)
+        await _notify(client, database, now, raw.zone, report, week_of, alerts_of, unusual_of)
         if after_run is not None:
             await after_run()  # capteurs publiés dans HA : la prévision vient de changer
         # Le calcul lit des semaines d'agrégats puis les libère : cette mémoire, gardée par
@@ -677,6 +699,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 settings.data_dir,
                 lambda lang: views_routes.week_view_of(app.state, lang),
                 lambda lang, sample: resource_alerts(app.state, lang, sample),
+                lambda since: _unusual_cycles(app.state, since),
                 publisher.publish if publisher else None,
                 partial(unmetered_history.change_of, app.state),
             )
@@ -1631,6 +1654,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 zone=request.app.state.raw.zone,
                 week_of=lambda lang: views_routes.week_view_of(request.app.state, lang),
                 alerts_of=lambda lang, sample: resource_alerts(request.app.state, lang, sample),
+                unusual_of=lambda since: _unusual_cycles(request.app.state, since),
             )
         except LookupError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc

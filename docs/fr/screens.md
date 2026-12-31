@@ -113,6 +113,8 @@ Les appareils que WattSlot sait placer sous **Pilotables**, les autres sous **Su
 
 **Inchangé depuis le…** Un compteur qui avançait presque chaque jour, puis plus du tout pendant 14 jours, est peut-être figé : vérifiez son capteur dans Home Assistant. L'appareil peut aussi être simplement débranché. Ses mesures sont gardées telles quelles. Sa consommation est alors dite inconnue, pas nulle.
 
+**Puissance inhabituelle** Un cycle récent a pris nettement plus ou moins de puissance que d'habitude : l'appareil passe en tête de sa liste, mis en évidence, et les pastilles de son onglet et d'**Appareils** le comptent. Ouvrez-le et dites si c'est normal : la pastille disparaît, comme au bout de 7 jours sans réponse. La pastille d'**Appareils** additionne celles de ses onglets, et prend la couleur d'alerte dès qu'un appareil est à vérifier ; sinon, elle dit seulement qu'une consommation attend d'être identifiée. Une durée inhabituelle seule ne se voit que parmi les cycles de la fiche : elle dépend de l'usage. La notification [Cycle inhabituel](notifications.md) prévient votre téléphone.
+
 Touchez un appareil pour ouvrir sa fiche :
 
 - **Normal ?** compare son dernier cycle à ses cycles habituels : forme, durée, énergie et puissance.

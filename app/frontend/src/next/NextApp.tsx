@@ -32,7 +32,8 @@ import { hashOf, resolveNext, useNextRoute, type NextRoute } from "./routes";
 import { SettingsScreenNext } from "./Settings";
 import { ShellContext, type Shell } from "./shell";
 import Sync from "./Sync";
-import { Plain } from "./ui";
+import { checkText, toCheck } from "./toCheck";
+import { Count, Plain } from "./ui";
 import { useSuggested } from "./unmetered";
 
 const AssistantPanel = lazy(() => import("./assistant/AssistantPanel"));
@@ -166,8 +167,10 @@ export default function NextApp() {
   }, [section, t]);
 
   const problems = toLookAt(status);
-  const unusual = devices.data?.filter((device) => device.alert).length ?? 0;
+  // La somme des pastilles des onglets d'Appareils, dans la couleur de la plus grave.
+  const unusual = devices.data?.filter(toCheck).length ?? 0;
   const suggested = useSuggested();
+  const waiting = [unusual > 0 && checkText(unusual, t), suggested && t("next.unmetered.waiting")].filter(Boolean).join(", ");
   const links: { section: Section; icon: GlyphName; route: NextRoute }[] = [
     { section: "planning", icon: "calendar", route: { view: "now" } },
     { section: "report", icon: "report", route: { view: "report", period: "day", start: null } },
@@ -201,12 +204,7 @@ export default function NextApp() {
                     >
                       <Glyph name={link.icon} size={22} />
                       <span>{t(`next.nav.${link.section}`)}</span>
-                      {link.section === "devices" && unusual > 0 && (
-                        <b title={t("next.alert.count", { count: unusual })}>{unusual}</b>
-                      )}
-                      {link.section === "devices" && unusual === 0 && suggested && (
-                        <b data-level="info" title={t("next.unmetered.waiting")}>1</b>
-                      )}
+                      {link.section === "devices" && <Count value={unusual + (suggested ? 1 : 0)} title={waiting} level={unusual > 0 ? "alert" : undefined} />}
                       {link.section === "settings" && problems.length > 0 && (
                         <b data-level={status?.level} title={problemsText(problems, t)}>{problems.length}</b>
                       )}

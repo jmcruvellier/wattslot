@@ -757,6 +757,10 @@
           "title": "Vollladung der Batterie",
           "help": "Wenn der Plan die fällige Vollladung nicht erreicht, am Vortag: die in der App der Batterie einzustellende Option, ihre Kosten und wann die Batterie voll wäre. Außerdem einmal, wenn sie diese Woche nicht möglich ist."
         },
+        "unusual_cycle": {
+          "title": "Ungewöhnlicher Zyklus",
+          "help": "Ein Gerät hat deutlich mehr oder weniger Leistung aufgenommen als üblich. Einmal pro Zyklus, nach dessen Ende; während der Ruhezeiten wartet die Nachricht."
+        },
         "resources": {
           "title": "Ressourcenwarnungen",
           "help": "Festplatte fast voll, Arbeitsspeicher stark belegt oder sehr lange Planberechnung: einmal am Tag, solange es anhält. Standardmäßig aktiviert."
@@ -2493,7 +2497,10 @@
       "cost": "Kosten",
       "curve": "Kurve",
       "forecast": "Prognose",
-      "requests": "Anfragen"
+      "requests": "Anfragen",
+      "placed": "Steuerbar",
+      "followed": "Beobachtet",
+      "unmetered": "Ohne Sensor"
     },
     "the_detail": "Im Einzelnen",
     "source": {
@@ -2595,9 +2602,6 @@
     "same_as_before": "Gleiche Kosten wie im Zeitraum davor.",
     "cost_by_day": "Kosten pro Tag",
     "cost_by_month": "Kosten pro Monat",
-    "alert": {
-      "count": "{count} Gerät(e) zu prüfen"
-    },
     "other_starts": "Uhrzeit ändern",
     "open_file": "Gerät öffnen",
     "right_now": "In diesem Moment",
@@ -2918,7 +2922,6 @@
     "measured_that_day": "{kwh} kWh an diesem Tag",
     "measured_since_day_before": "{kwh} kWh seit dem Vortag",
     "plan_of_day": "Der heutige Plan ist noch nicht berechnet: Das ist der Tag vom {date}.",
-    "to_check": "zu prüfen",
     "upstream": {
       "included": "in {device} enthalten",
       "file": "Verbrauch in {device} enthalten",
@@ -3496,7 +3499,6 @@
     },
     "unmetered": {
       "name": "Geräte ohne Sensor",
-      "count": "Ohne Sensor ({count})",
       "of_house": "geschätzt, {percent} % des Hauses",
       "unseen_day": "{devices} (ohne Sensor): übliches Muster an diesem Tag nicht erkennbar, nichts wird zugeordnet.",
       "unseen": "{devices} (ohne Sensor): übliches Muster in diesem Zeitraum nicht erkennbar, nichts wird zugeordnet.",
@@ -3706,7 +3708,10 @@
         "hours": "von {from} bis {to}",
         "partly": "In den gemeinsamen Stunden mit {devices} ist die Aufteilung unbekannt: Diese Energie bleibt in der Prognose."
       }
-    }
+    },
+    "check_count_one": "{count} Gerät zu prüfen",
+    "check_count_other": "{count} Geräte zu prüfen",
+    "unusual_power": "Ungewöhnliche Leistung"
   },
   "news": {
     "close": "Schließen",

@@ -601,7 +601,19 @@ function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; en
           )}
           {state === "failed" && <p role="alert">{t("next.failed")}</p>}
         </section>
-      ) : running ? null : (
+      ) : running ? null : cycle.unusual && usual ? (
+        <>
+          {/* Durée seule, ou déjà jugé : dit, sans rien demander. */}
+          <p className="nx-fine">
+            <Glyph name="info" size={20} />
+            {t(`next.unusual.${cycle.unusual}`, {
+              value: cycle.unusual === "duration" ? duration(cycle.minutes, language) : `${kwh(cycle.mean_w, 0)} W`,
+              usual: cycle.unusual === "duration" ? duration(usual.minutes, language) : `${kwh(usual.mean_w, 0)} W`,
+            })}
+          </p>
+          {cycle.unusual === "duration" && <p className="nx-note">{t("next.unusual_help.duration")}</p>}
+        </>
+      ) : (
         <p className="nx-fine">
           <Glyph name="check" size={20} />
           {cycle.hourly ? t("next.cycle_hourly") : usual ? t("next.as_usual", { count: usual.cycles }) : t("next.not_enough_cycles")}

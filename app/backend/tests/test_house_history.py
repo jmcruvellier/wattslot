@@ -384,23 +384,114 @@ def test_too_few_cycles_compare_nothing() -> None:
     assert house_history.usual_of(before) is None
 
 
-def test_alert_waits_for_a_judgement_and_recalls_the_last_reason() -> None:
+def shaped(days_ago: int, *watts: int) -> Cycle:
+    """Cycle d'un quart d'heure par puissance."""
+    kwh = sum(watts) / 4000
+    start = datetime(2026, 6, 10, 10, tzinfo=UTC) - timedelta(days=days_ago)
+    return Cycle(
+        start=start,
+        end=start + timedelta(minutes=15 * len(watts)),
+        energy_kwh=kwh,
+        shape=tuple(w / 4000 / kwh for w in watts),
+    )
+
+
+@pytest.mark.parametrize(
+    ("watts", "expected"),
+    [
+        ((2000, 200, 200, 200), None),
+        # Programme plus court : la moyenne monte, la pointe reste celle d'avant.
+        ((2000, 200), None),
+        # Resté longtemps en veille après sa chauffe : la moyenne baisse, pas la pointe.
+        ((2000, 200, 200, 200, *[20] * 9), "duration"),
+        # Une pointe seule ne suffit pas non plus.
+        ((2700, 100, 0, 0), None),
+        ((3500, 900, 900, 900), "power_high"),
+        ((800, 100, 100, 100), "power_low"),
+    ],
+)
+def test_unusual_power_needs_the_mean_and_the_peak(
+    watts: tuple[int, ...], expected: str | None
+) -> None:
+    before = [shaped(n, 2000, 200, 200, 200) for n in range(10, 2, -1)]
+
+    assert house_history.unusual(shaped(1, *watts), before) == expected
+
+
+def test_a_long_cycle_alone_is_no_alert() -> None:
     now = datetime(2026, 6, 10, 18, tzinfo=UTC)
     long = cycle(1, 300, 5.0)
     cycles = [*(cycle(n, 120, 2.0) for n in range(12, 2, -1)), long]
-    past = Note(id=1, created_at=now, day=DAY, kind="normal", code="duration", text="des invités")
+
+    assert house_history.alert_of(cycles, [], PARIS, now) is None
+    # Il reste marqué parmi les cycles de la fiche.
+    assert house_history.cycle_records(cycles, [], PARIS)[0].unusual == "duration"
+
+
+def test_alert_waits_for_a_judgement_and_recalls_the_last_reason() -> None:
+    now = datetime(2026, 6, 10, 18, tzinfo=UTC)
+    strong = cycle(1, 120, 3.4)
+    cycles = [*(cycle(n, 120, 2.0) for n in range(12, 2, -1)), strong]
+    past = Note(id=1, created_at=now, day=DAY, kind="normal", code="power_high", text="eau froide")
 
     found = house_history.alert_of(cycles, [past], PARIS, now)
     assert found is not None
-    assert found.cycle.unusual == "duration"
+    assert found.cycle.unusual == "power_high"
     assert found.usual.minutes == 120
     assert found.seen is not None
-    assert found.seen.text == "des invités"
+    assert found.seen.text == "eau froide"
+    assert not found.known  # la note n'a pas de cycle : rien à quoi comparer l'écart
 
-    judged = past.model_copy(update={"id": 2, "cycle_start": long.start})
+    judged = past.model_copy(update={"id": 2, "cycle_start": strong.start})
     assert house_history.alert_of(cycles, [judged], PARIS, now) is None
     # Ancien : il n'est plus signalé.
     assert house_history.alert_of(cycles, [], PARIS, now + timedelta(days=10)) is None
+
+
+@pytest.mark.parametrize(
+    ("kwh", "later", "known"),
+    [
+        (3.4, None, True),  # le même écart
+        (4.2, None, False),  # nettement plus fort
+        (3.4, "fault", False),  # un cas semblable a été jugé en défaut depuis
+        (3.4, "unknown", True),
+    ],
+)
+def test_a_gap_already_judged_normal_is_known(kwh: float, later: str | None, known: bool) -> None:
+    now = datetime(2026, 6, 10, 18, tzinfo=UTC)
+    first, second, last = cycle(20, 120, 3.4), cycle(15, 120, 3.5), cycle(1, 120, kwh)
+    usual = [cycle(n, 120, 2.0) for n in range(60, 1, -1) if n not in (20, 15)]
+    note = Note(id=1, created_at=now, day=DAY, kind="normal", code="power_high")
+    notes = [note.model_copy(update={"cycle_start": first.start})]
+    if later is not None:
+        update = {"id": 2, "kind": later, "cycle_start": second.start}
+        notes.insert(0, note.model_copy(update=update))
+
+    found = house_history.alert_of([*usual, first, second, last], notes, PARIS, now)
+
+    assert found is not None
+    assert (found.cycle.start, found.known) == (last.start.astimezone(PARIS), known)
+
+
+def test_an_alert_to_check_comes_before_a_known_one() -> None:
+    now = datetime(2026, 6, 10, 18, tzinfo=UTC)
+    judged, strong, known = cycle(20, 120, 3.4), cycle(3, 120, 6.0), cycle(1, 120, 3.4)
+    usual = [cycle(n, 120, 2.0) for n in range(60, 1, -1) if n not in (20, 3)]
+    note = Note(
+        id=1,
+        created_at=now,
+        day=DAY,
+        kind="normal",
+        code="power_high",
+        cycle_start=judged.start,
+    )
+    cycles = [*usual, judged, strong, known]
+    since = now - timedelta(days=7)
+
+    alerts = list(house_history.alerts_in(cycles, [note], PARIS, since))
+    assert [a.known for a in alerts] == [True, False]
+    found = house_history.alert_of(cycles, [note], PARIS, now)
+    assert found is not None and found.cycle.start == strong.start
 
 
 def test_notes_follow_their_cycle() -> None:

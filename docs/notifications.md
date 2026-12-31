@@ -38,7 +38,7 @@ script:
           message: "{{ message }}"
 ```
 
-## The eight notifications
+## The nine notifications
 
 | Notification | When |
 |---|---|
@@ -49,9 +49,10 @@ script:
 | **Battery full before noon** | The plan expects a full battery before noon: a good time to start an appliance, as the next surplus would go to the grid |
 | **Tomorrow's forecast drops** | Tomorrow's planned production drops by more than 30 % against the highest forecast seen so far |
 | **Battery full charge** | The plan does not reach the [full charge](battery.md#when-the-full-charge-is-out-of-reach) when it is due: the day before the option's day, the option to set in the battery's app (a grid charge tonight, or no discharge tomorrow morning), with its cost and the time the battery would be full. Once per due date, also when it is not possible this week. **Sending hour**: from 6 pm by default, before the night |
+| **Unusual cycle** | A finished cycle drew clearly more or less power than the appliance's previous cycles (at least five over 90 days): both its average and its highest quarter-hour are out of the ordinary. An unusual length alone is not notified: it depends on use. Sent once per cycle, with the first automatic run after it ends, and never for a cycle that ended before you switched it on. The message gives the times and the two powers; say on the appliance's page (**Devices**, **Normal?**) whether it is normal. A similar gap you have already called normal is not sent again, unless it is clearly stronger |
 | **Resource alerts** | The data disk is nearly full, WattSlot uses a lot of memory, or a plan computation takes very long (see [Troubleshooting](troubleshooting.md)). Once a day for each alert while it lasts. **On by default**: switch it off here |
 
-**Quiet hours**, on each notification: nothing is sent between two hours (the night, for instance).
+**Quiet hours**, on each notification: nothing is sent between two hours (the night, for instance). Only **Unusual cycle** waits for their end instead of being skipped, up to one day after the cycle.
 
 Notifications sent "from a given hour" leave with the first automatic run after that hour (runs take place every hour, at the minute set in **Settings › Calculation**). This week's plan is a forecast: beyond two or three days it follows a still uncertain weather forecast, and the plan is recalculated every hour. "Start X at 14:00" and reminders follow the plan of the moment.
 

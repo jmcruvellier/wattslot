@@ -757,6 +757,10 @@
           "title": "Charge complète de la batterie",
           "help": "Quand le plan n'atteint pas la charge complète due, la veille du jour concerné : l'option à régler dans l'application de la batterie, son coût et l'heure où elle serait pleine. Aussi, une fois, quand elle n'est pas possible de la semaine."
         },
+        "unusual_cycle": {
+          "title": "Cycle inhabituel",
+          "help": "Un appareil a pris nettement plus ou moins de puissance que d'habitude. Une fois par cycle, après sa fin ; pendant les heures de silence, le message attend."
+        },
         "resources": {
           "title": "Alertes des ressources",
           "help": "Disque presque plein, mémoire très utilisée ou calcul du plan très long : une fois par jour tant que cela dure. Activé par défaut."
@@ -2493,7 +2497,10 @@
       "cost": "Coût",
       "curve": "Courbe",
       "forecast": "Prévu",
-      "requests": "Demandes"
+      "requests": "Demandes",
+      "placed": "Pilotables",
+      "followed": "Suivis",
+      "unmetered": "Sans capteur"
     },
     "the_detail": "Le détail",
     "source": {
@@ -2595,9 +2602,6 @@
     "same_as_before": "Même coût que la période d'avant.",
     "cost_by_day": "Coût de chaque jour",
     "cost_by_month": "Coût de chaque mois",
-    "alert": {
-      "count": "{count} appareil(s) à regarder"
-    },
     "other_starts": "Changer l'heure",
     "open_file": "Ouvrir sa fiche",
     "right_now": "En ce moment",
@@ -2918,7 +2922,6 @@
     "measured_that_day": "{kwh} kWh ce jour-là",
     "measured_since_day_before": "{kwh} kWh depuis la veille",
     "plan_of_day": "Le plan d'aujourd'hui n'est pas encore calculé : voici la journée du {date}.",
-    "to_check": "à vérifier",
     "upstream": {
       "included": "inclus dans {device}",
       "file": "consommation incluse dans {device}",
@@ -3496,7 +3499,6 @@
     },
     "unmetered": {
       "name": "Équipements sans capteur",
-      "count": "Sans capteur ({count})",
       "of_house": "estimés, {percent} % de la maison",
       "unseen_day": "{devices} (sans capteur) : habitude non visible ce jour-là, rien n'est attribué.",
       "unseen": "{devices} (sans capteur) : habitude non visible sur cette période, rien n'est attribué.",
@@ -3706,7 +3708,10 @@
         "hours": "de {from} à {to}",
         "partly": "Aux heures communes avec {devices}, leur répartition est inconnue : cette énergie reste dans la prévision."
       }
-    }
+    },
+    "check_count_one": "{count} appareil à vérifier",
+    "check_count_other": "{count} appareils à vérifier",
+    "unusual_power": "Puissance inhabituelle"
   },
   "news": {
     "close": "Fermer",

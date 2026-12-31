@@ -476,6 +476,7 @@ export interface Alert {
   cycle: CycleRecord;
   usual: Usual;
   seen: Note | null;
+  known?: boolean; // écart semblable déjà jugé normal : dit dans la fiche seulement
 }
 
 export interface DaySum {

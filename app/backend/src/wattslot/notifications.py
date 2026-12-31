@@ -22,6 +22,10 @@ La charge complète de la batterie (issue 462) part la veille du jour d'une opti
 fois, au premier calcul à partir de l'heure choisie ; qu'elle n'est pas possible, une seule fois
 par échéance. Elle lit l'avis gardé avec le plan de l'horizon.
 
+Le cycle inhabituel (31/12/2026) part une seule fois par cycle, au premier calcul après sa fin.
+Pendant les heures de silence, il attend leur fin au lieu d'être sauté : c'est peut-être une
+panne. Rien pour un cycle fini depuis plus d'un jour, ou avant l'activation.
+
 Les alertes de ressources (disque, mémoire, calcul lent : problèmes du diagnostic), seules
 activées par défaut, partent une fois par alerte et par jour tant qu'elles durent.
 
@@ -33,7 +37,7 @@ import hashlib
 import json
 import sqlite3
 from collections.abc import Awaitable, Callable, Set
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Annotated, Any, Literal, get_args
 from zoneinfo import ZoneInfo
 
@@ -62,11 +66,15 @@ Kind = Literal[
     "forecast_drop",
     "week",
     "full_charge",
+    "unusual_cycle",
     "resources",
 ]
 # Après chaque calcul ; « appareil à lancer » part à la minute, avec son avance (``reminders``).
 EVENT_KINDS: tuple[Kind, ...] = ("plan_gap", "battery_full", "forecast_drop")
 FORECAST_KEY = "notifications_forecast_reference"  # plus haute prévision vue pour demain
+UNUSUAL_KEY = "notifications_unusual_since"  # quand le cycle inhabituel a été activé
+UNUSUAL_AGE = timedelta(days=1)  # fini depuis plus longtemps : plus rien à regarder sur place
+MOVED = timedelta(minutes=30)  # départ d'un cycle déplacé depuis l'envoi, comme pour les notes
 Cadence = Literal["every_run", "when_changed", "daily"]
 Weekday = Annotated[int, Field(ge=0, le=6)]  # lundi = 0, comme ``date.weekday()``
 # Vue Semaine dans une langue (``views.routes.week_view_of`` sur l'état de l'application).
@@ -74,6 +82,8 @@ WeekOf = Callable[[str], Awaitable[WeekView | None]]
 # Alertes de ressources du diagnostic (disque, mémoire, calcul lent) en phrases, dans une langue ;
 # avec ``True``, un exemple s'il n'y en a aucune (envoi d'essai).
 AlertsOf = Callable[[str, bool], Awaitable[list[events.Candidate]]]
+# Cycles à vérifier finis depuis ce moment (``house_history.alerts_to_send``).
+UnusualOf = Callable[[datetime], Awaitable[list[events.UnusualCycle]]]
 
 
 class QuietHours(BaseModel):
@@ -138,6 +148,7 @@ class NotificationSettings(BaseModel):
     forecast_drop: Rule = Rule()
     week: WeekRule = WeekRule()
     full_charge: FullChargeRule = FullChargeRule()
+    unusual_cycle: Rule = Rule()
     # Seule activée par défaut : une alerte de ressources ne double rien de la v1.
     resources: Rule = Rule(enabled=True)
 
@@ -171,8 +182,17 @@ def load(database: sqlite3.Connection) -> NotificationSettings:
     )
 
 
-def save(database: sqlite3.Connection, settings: NotificationSettings) -> None:
+def save(
+    database: sqlite3.Connection, settings: NotificationSettings, now: datetime | None = None
+) -> None:
+    activated = settings.unusual_cycle.enabled and not load(database).unusual_cycle.enabled
     with database:
+        if activated:
+            database.execute(
+                "INSERT INTO app_settings VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (UNUSUAL_KEY, json.dumps((now or datetime.now(UTC)).isoformat())),
+            )
         database.execute(
             "INSERT INTO app_settings VALUES (?, ?) "
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -316,6 +336,24 @@ def already_sent(database: sqlite3.Connection, kind: str, key: str, day: str) ->
     return row is not None
 
 
+def unusual_since(database: sqlite3.Connection, now: datetime) -> datetime:
+    """Les cycles finis avant ce moment ne sont pas annoncés."""
+    row = database.execute(
+        "SELECT value FROM app_settings WHERE key = ?", (UNUSUAL_KEY,)
+    ).fetchone()
+    recent = now - UNUSUAL_AGE
+    return max(recent, datetime.fromisoformat(json.loads(row[0]))) if row else recent
+
+
+def cycle_sent(database: sqlite3.Connection, found: events.UnusualCycle) -> bool:
+    """Déjà annoncé, même si son départ a bougé depuis (cycle séparé ou réuni autrement)."""
+    rows = database.execute(
+        "SELECT day FROM notifications_sent WHERE kind = 'unusual_cycle' AND key = ?",
+        (found.device,),
+    ).fetchall()
+    return any(found.start - MOVED <= datetime.fromisoformat(day) < found.end for (day,) in rows)
+
+
 def forecast_reference(database: sqlite3.Connection, state: dict[str, Any] | None) -> float | None:
     """Plus haute prévision vue jusque-là pour demain (avant celle-ci), puis mise à jour."""
     if state is None:
@@ -381,6 +419,7 @@ async def dispatch(
     errors: list[str] | None = None,
     week_of: WeekOf | None = None,
     alerts_of: AlertsOf | None = None,
+    unusual_of: UnusualOf | None = None,
 ) -> list[Sent]:
     """Notifications à envoyer après un calcul planifié ; renvoie celles envoyées. Avec
     ``errors`` (bilan du calcul), l'échec d'une notification y est noté sans empêcher les autres ;
@@ -518,6 +557,29 @@ async def dispatch(
         except Exception as exc:  # noqa: BLE001 — noté, les autres continuent
             failed("full_charge", exc)
 
+    cycle_rule = settings.unusual_cycle
+    service = settings.service_of("unusual_cycle")
+    if (
+        cycle_rule.enabled
+        and service is not None
+        and unusual_of is not None
+        and not _quiet(cycle_rule, local)
+    ):
+        try:
+            for cycle in await unusual_of(unusual_since(database, now)):
+                if not cycle_sent(database, cycle):
+                    said = events.unusual_cycle(cycle, local, lang)
+                    await deliver(
+                        "unusual_cycle",
+                        said.key,
+                        said.day,
+                        said.message,
+                        service,
+                        heading=said.title,
+                    )
+        except Exception as exc:  # noqa: BLE001 — noté, les autres continuent
+            failed("unusual_cycle", exc)
+
     alert_rule = settings.resources
     service = settings.service_of("resources")
     if (
@@ -554,6 +616,13 @@ def _sample_advice(local: datetime) -> FullChargeAdvice:
     return FullChargeAdvice(due=tomorrow, status="variant", options=[option], from_grid=True)
 
 
+def _sample_cycle(local: datetime) -> events.UnusualCycle:
+    """Exemple d'essai : un chauffe-eau qui vient de finir."""
+    return events.UnusualCycle(
+        "sample", "Chauffe-eau", local - timedelta(minutes=145), local, 2050, 720
+    )
+
+
 def sample(kind: Kind, local: datetime, lang: str) -> str:
     key, params = SAMPLES[kind]
     moment = clock(local.hour * 60 + local.minute, lang)
@@ -568,6 +637,7 @@ async def send_test(
     zone: ZoneInfo | None = None,
     week_of: WeekOf | None = None,
     alerts_of: AlertsOf | None = None,
+    unusual_of: UnusualOf | None = None,
 ) -> Sent:
     """Envoi d'essai, tout de suite, sans heures de silence ni rythme, et sans le noter. La
     recommandation est celle du plan du jour, le planning de la semaine celui de la vue Semaine ;
@@ -607,6 +677,13 @@ async def send_test(
         candidate = (found or example)[0]
         message = events.text(lang, "test", message=candidate.message)
         await send(client, service, kind, message, lang, heading=candidate.title)
+        return Sent(kind=kind, service=service, message=message)
+    elif kind == "unusual_cycle":
+        local = (now or datetime.now(zone)).astimezone(zone)
+        cycles = await unusual_of(local - UNUSUAL_AGE) if unusual_of is not None else []
+        said = events.unusual_cycle(cycles[-1] if cycles else _sample_cycle(local), local, lang)
+        message = events.text(lang, "test", message=said.message)
+        await send(client, service, kind, message, lang, heading=said.title)
         return Sent(kind=kind, service=service, message=message)
     else:
         local = (now or datetime.now(zone)).astimezone(zone)

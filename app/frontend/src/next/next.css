@@ -798,6 +798,12 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   color: var(--bg);
 }
 
+.nx-top nav a > b[data-level="alert"],
+.nx-count[data-level="alert"] {
+  background: var(--nx-alert);
+  color: var(--bg);
+}
+
 .nx-top nav a > b,
 .nx-count {
   display: inline-grid;
@@ -1145,20 +1151,6 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 .nx .nx-switch button[aria-selected="true"] {
   background: var(--surface-alt);
   color: var(--nx-accent);
-}
-
-.nx-tab-mark {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-left: var(--s2);
-  border-radius: 50%;
-  background: var(--nx-alert);
-  vertical-align: 1px;
-}
-
-.nx-tab-mark[data-quiet="true"] {
-  background: var(--nx-primary);
 }
 
 .nx-tab-body {
@@ -4579,6 +4571,25 @@ html[data-design="next"] .nx select.nx-period-select {
   font-weight: 650;
 }
 
+.nx .nx-unusual {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  color: var(--nx-alert);
+  font-weight: 650;
+}
+
+.nx-unusual > svg {
+  flex: none;
+}
+
+/* Une puissance, puis une énergie : bien séparées, à la ligne s'il le faut. */
+.nx-card-more {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s4);
+}
+
 .nx-to-check::before,
 .nx-card small[data-tone]::before {
   display: inline-block;
@@ -4728,14 +4739,26 @@ html[data-design="next"] .nx select.nx-period-select {
   border-color: color-mix(in srgb, var(--nx-accent) 45%, var(--border));
 }
 
-.nx .nx-card:is([data-state="alert"], [data-state="late"]) {
+.nx .nx-card[data-state="late"] {
   border-color: color-mix(in srgb, var(--nx-alert) 55%, var(--border));
+}
+
+/* À vérifier : le fond aussi, pour le trouver avant les « non lancé ». */
+.nx .nx-card[data-alert] {
+  border-color: color-mix(in srgb, var(--nx-alert) 70%, var(--border));
+  background: color-mix(in srgb, var(--nx-alert) 9%, var(--surface));
 }
 
 .nx .nx-card[aria-current="true"] {
   border-color: var(--nx-accent);
   background: var(--surface-alt);
   box-shadow: inset 3px 0 var(--nx-accent);
+}
+
+/* En tête, il est souvent aussi celui dont la fiche est ouverte : il reste en évidence. */
+.nx .nx-card[data-alert][aria-current="true"] {
+  border-color: color-mix(in srgb, var(--nx-alert) 70%, var(--border));
+  background: color-mix(in srgb, var(--nx-alert) 12%, var(--surface-alt));
 }
 
 .nx :is(.nx-card, .nx-source)[aria-current="true"] > svg {
@@ -4852,7 +4875,15 @@ html[data-design="next"] .nx select.nx-period-select {
   font-weight: 400;
 }
 
-.nx-energy-list li small.nx-to-check {
+.nx-energy-list li[data-alert] {
+  background: color-mix(in srgb, var(--nx-alert) 9%, transparent);
+}
+
+.nx .nx-energy-list li[data-alert] > .nx-b[aria-current="true"] {
+  background: color-mix(in srgb, var(--nx-alert) 12%, var(--surface-alt));
+}
+
+.nx-energy-list li small:is(.nx-to-check, .nx-unusual) {
   font-size: var(--xs);
 }
 
@@ -6677,18 +6708,9 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     hyphens: auto;
   }
 
+  /* Trois noms et leurs pastilles sur une ligne à 360 px, dans les six langues. */
   .nx .nx-devices > .nx-tabs button {
-    position: relative;
-  }
-
-  /* À côté du nom, il passait à la ligne. */
-  .nx .nx-devices > .nx-tabs .nx-tab-mark {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 7px;
-    height: 7px;
-    margin: 0;
+    padding-inline: 2px;
   }
 
   .nx-top nav a > b {
@@ -6994,12 +7016,6 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
       min-width: 40px;
       padding: 0 1px;
       font-size: var(--sm);
-    }
-
-    .nx-file > .nx-tabs .nx-tab-mark {
-      width: 6px;
-      height: 6px;
-      margin-left: 3px;
     }
 
     .nx .nx-btn {

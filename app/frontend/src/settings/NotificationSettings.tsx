@@ -27,6 +27,7 @@ export type NotificationKind =
   | "battery_full"
   | "forecast_drop"
   | "full_charge"
+  | "unusual_cycle"
   | "resources";
 const KINDS: NotificationKind[] = [
   "recommendation",
@@ -36,6 +37,7 @@ const KINDS: NotificationKind[] = [
   "battery_full",
   "forecast_drop",
   "full_charge",
+  "unusual_cycle",
   "resources",
 ];
 
@@ -93,6 +95,7 @@ export interface NotificationSettings {
   battery_full: Rule;
   forecast_drop: Rule;
   full_charge?: FullChargeRule; // absente d'un serveur d'avant l'issue 462
+  unusual_cycle?: Rule; // absente d'un serveur d'avant le 31/12/2026
   resources: Rule; // alertes de ressources (disque, mémoire, calcul lent), activées par défaut
 }
 
