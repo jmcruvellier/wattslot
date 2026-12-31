@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { shiftDay } from "./data";
 import { byConfidence, defaultIndex, groupsOf, netPrice, paybackOf, slide, usualGap, type FollowDay } from "./followDays";
+import { parseNext } from "./routes";
 
 const day = (date: string, more: Partial<FollowDay> = {}): FollowDay => ({
   day: date,
@@ -108,4 +109,9 @@ describe("suivi", () => {
     const rows = [day("2026-12-01", { level: "good" }), day("2026-12-02", { level: "poor", confidence: "good" }), day("2026-12-03", { confidence: "fair" })];
     expect(byConfidence(rows)).toEqual([{ confidence: "good", levels: { good: 0, fair: 0, poor: 1 }, judged: 1 }]);
   });
+});
+
+it("Suivi s'ouvre sur le jour, comme les autres écrans", () => {
+  expect(parseNext("#/follow")).toEqual({ view: "follow", period: "day", start: null });
+  expect(parseNext("#/follow/month/2026-03-01")).toEqual({ view: "follow", period: "month", start: "2026-03-01" });
 });

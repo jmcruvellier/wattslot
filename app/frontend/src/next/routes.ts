@@ -89,7 +89,7 @@ export function parseNext(hash: string): NextRoute | null {
   if (section === "week") return { view: "week" };
   if (section === "planning") return { view: "day", date: first && DATE.test(first) ? first : null };
   if (section === "report" || section === "follow") {
-    const period = PERIODS.includes(first ?? "") ? (first as Period) : section === "report" ? "day" : "month";
+    const period = PERIODS.includes(first ?? "") ? (first as Period) : "day";
     return { view: section, period, start: second && DATE.test(second) ? second : null };
   }
   if (section === "home" && first === "device" && second) {

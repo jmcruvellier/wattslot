@@ -177,7 +177,7 @@ export default function NextApp() {
     { section: "planning", icon: "calendar", route: { view: "now" } },
     { section: "report", icon: "report", route: { view: "report", period: "day", start: null } },
     { section: "devices", icon: "devices", route: { view: "devices", device: null, tab: null } },
-    { section: "follow", icon: "trend", route: { view: "follow", period: "month", start: null } },
+    { section: "follow", icon: "trend", route: { view: "follow", period: "day", start: null } },
     { section: "settings", icon: "sliders", route: { view: "settings", page: null } },
   ];
   const running = panel?.kind === "run";
