@@ -434,14 +434,16 @@ describe("tendances face à la première prévision", () => {
     expect(trend("grid_import", 10, 8, t)).toEqual({ text: "↓ −20 %", tone: "good" });
     expect(trend("soc", 6, 53, t)).toEqual({ text: "↑ next.level_higher", tone: "good" });
     expect(trend("soc_max", 53, 6, t)?.text).toBe("↓ next.level_lower");
-    expect(trend("soc", 12.1, 12.4, t)?.text).toBe("–"); // 12 % et 12 % à l'écran
+    expect(trend("soc", 12.1, 12.4, t)?.text).toBe("next.level_same"); // 12 % et 12 % à l'écran
     expect(trend("charge", 2, 4, t)).toMatchObject({ tone: "same" });
     expect(trend("discharge", 4, 2, t)).toMatchObject({ tone: "same" });
   });
 
-  it("rien de prévu : écart en kWh ; pas d'écart : un tiret ; inconnu : rien", () => {
+  it("rien de prévu : écart en kWh ; pas d'écart : zéro, jamais un tiret ; inconnu : rien", () => {
     expect(trend("grid_import", 0, 1.2, t)?.text).toBe("↑ +1,2 kWh");
-    expect(trend("production", 10, 10.02, t)).toEqual({ text: "–", tone: "same" });
+    expect(trend("production", 10, 10.02, t)).toEqual({ text: "0 %", tone: "same" });
+    expect(trend("grid_export", 0, 0.04, t)?.text).toBe("0 kWh");
+    expect(trend("charge", 1.8, 2.3, t, false)?.text).toBe("↑ +0,5 kWh"); // petite énergie, dit par le serveur
     expect(trend("production", null, 3, t)).toBeNull();
     expect(trend("production", 3, null, t)).toBeNull();
   });

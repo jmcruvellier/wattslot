@@ -741,15 +741,16 @@ export function keptLines(report: DayReport): CardLine[] {
 
 /** Écart à la première prévision : le sens de la flèche dit la valeur, le ton si c'est favorable.
  * Une charge ou une décharge ne l'est ni l'une ni l'autre. Presque rien de prévu : écart en kWh,
- * un pourcentage n'aurait pas de sens. Niveaux de batterie : le sens seul, les deux sont écrits à
+ * un pourcentage n'aurait pas de sens (``percent`` : le serveur l'a déjà décidé). Aucun écart se
+ * dit, « 0 % » ou « Égal » : un tiret se lisait comme une valeur inconnue. Niveaux de batterie : le sens seul, les deux sont écrits à
  * côté. */
-export function trend(key: LineKey, forecast: number | null, measured: number | null, t: T): { text: string; tone: "good" | "bad" | "same" } | null {
+export function trend(key: LineKey, forecast: number | null, measured: number | null, t: T, percent?: boolean): { text: string; tone: "good" | "bad" | "same" } | null {
   if (forecast === null || measured === null) return null;
   const level = key === "soc" || key === "soc_max";
-  const relative = !level && Math.abs(forecast) >= 0.05;
+  const relative = !level && (percent ?? Math.abs(forecast) >= 0.05);
   const gap = relative ? measured - forecast : shownGap(measured, forecast, level ? 0 : 1);
   const size = level ? Math.abs(gap) : relative ? Math.round(Math.abs(gap / forecast) * 100) : Math.round(Math.abs(gap) * 10) / 10;
-  if (size === 0) return { text: "–", tone: "same" };
+  if (size === 0) return { text: level ? t("next.level_same") : relative ? percentText(0) : `${kwh(0, 0)} kWh`, tone: "same" };
   const amount = relative ? percentText(size) : `${kwh(size, 1)} kWh`;
   const wished = key === "production" || level ? 1 : key === "consumption" || key === "grid_import" ? -1 : 0;
   const text = level ? `${gap > 0 ? "↑" : "↓"} ${t(gap > 0 ? "next.level_higher" : "next.level_lower")}` : `${gap > 0 ? "↑ +" : "↓ −"}${amount}`;

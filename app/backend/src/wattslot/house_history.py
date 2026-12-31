@@ -1749,6 +1749,7 @@ def day_accuracy(
             charged=mean(h.hour, lambda one: one.charge_kwh),
             discharged=mean(h.hour, lambda one: one.discharge_kwh),
             bought=mean(h.hour, lambda one: one.import_kwh),
+            sold=mean(h.hour, lambda one: one.export_kwh),
         )
         for h in closed
     }

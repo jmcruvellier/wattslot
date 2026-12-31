@@ -67,6 +67,9 @@ MIN_HOURS_DAY = 20
 
 Level = Literal["good", "fair", "poor"]
 Key = Literal["production", "consumption", "battery"]
+ComparedKey = Literal[
+    "production", "consumption", "grid_import", "grid_export", "charge", "discharge"
+]
 RANK: dict[str, int] = {"good": 0, "fair": 1, "poor": 2}
 
 
@@ -81,6 +84,7 @@ class MeasuredHour:
     charged: float | None = None  # les deux séparées : une heure peut faire l'une et l'autre
     discharged: float | None = None
     bought: float | None = None  # achat au réseau, charge de la batterie comprise
+    sold: float | None = None
 
 
 class Purchase(BaseModel):
@@ -110,6 +114,16 @@ class AccuracyItem(BaseModel):
     offset: bool = False
 
 
+class Compared(BaseModel):
+    """Une énergie du jour en cours jusqu'à la dernière heure mesurée, et la prévision des mêmes
+    heures. Rien n'est jugé de plus : production et consommation sont celles d'``items``."""
+
+    key: ComparedKey
+    forecast: float
+    measured: float
+    percent: float | None = None  # comme ``AccuracyItem`` : aucun pour une petite énergie
+
+
 class ForecastAccuracy(BaseModel):
     # too_early, incomplete : pas assez d'heures mesurées ; no_forecast : première prévision pas
     # gardée ; no_detail : gardée sans ses heures (plan d'avant ce suivi).
@@ -124,6 +138,7 @@ class ForecastAccuracy(BaseModel):
     recalibrated_hour: int | None = None
     made_at: datetime | None = None  # calcul de la première prévision
     purchase: Purchase | None = None
+    compared: list[Compared] = []  # aujourd'hui seulement ; une énergie trop peu mesurée manque
     by_device: bool = False  # elle garde les heures prévues de chaque appareil
 
 
@@ -382,8 +397,64 @@ def assess(
         recalibrated_hour=biggest,
         made_at=made_at(initial),
         purchase=_purchase(series, hours, measured) if detailed else None,  # type: ignore[arg-type]
+        compared=_compared(items, series, hours, measured, scale, solar, battery)  # type: ignore[arg-type]
+        if today and detailed
+        else [],
         by_device=isinstance(initial.get(DEVICES_KEY), Mapping),
     )
+
+
+def _compared(
+    items: Sequence[AccuracyItem],
+    series: Mapping[str, Any],
+    hours: Sequence[int],
+    measured: Mapping[int, MeasuredHour],
+    consumption: float,
+    solar: bool,
+    battery: bool,
+) -> list[Compared]:
+    """Chaque énergie face à la prévision des mêmes heures. Sans elles, l'écart de la fin de journée
+    se lisait à côté d'une précision qui ne porte que sur ce qui est mesuré (31/12/2026)."""
+    found = [
+        Compared(key=item.key, forecast=item.forecast, measured=item.measured, percent=item.percent)
+        for item in items
+        if item.key != "battery"
+    ]
+    flows = planned_flows(series)
+    if flows is None:
+        return found
+
+    def add(
+        key: ComparedKey,
+        planned: Callable[[int], float],
+        value: Callable[[MeasuredHour], float | None],
+    ) -> None:
+        known = {h: kwh for h in hours if (kwh := value(measured[h])) is not None}
+        if len(known) < MEASURED_SHARE * len(hours):
+            return
+        forecast, total = sum(planned(h) for h in known), sum(known.values())
+        percent = _energy("consumption", forecast, total, consumption).percent
+        found.append(
+            Compared(
+                key=key, forecast=round(forecast, 3), measured=round(total, 3), percent=percent
+            )
+        )
+
+    def part(charge: bool) -> Callable[[MeasuredHour], float | None]:
+        def value(hour: MeasuredHour) -> float | None:
+            known = hour.charged if charge else hour.discharged
+            return None if known is None and hour.stored is None else _part(hour, charge)
+
+        return value
+
+    add("grid_import", lambda h: float(series["soutire"][h]), lambda hour: hour.bought)
+    if solar:
+        add("grid_export", lambda h: float(series["injecte"][h]), lambda hour: hour.sold)
+    if battery:
+        net = flows[0]
+        add("charge", lambda h: max(0.0, net[h]), part(charge=True))
+        add("discharge", lambda h: max(0.0, -net[h]), part(charge=False))
+    return found
 
 
 def _purchase(

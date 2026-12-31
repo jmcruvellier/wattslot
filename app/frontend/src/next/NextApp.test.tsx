@@ -794,6 +794,30 @@ describe("nouveau design", () => {
     );
   });
 
+  it("Prévu : l'écart déjà mesuré à côté de celui de la fin de journée, chacun avec sa période", async () => {
+    const own = (key: string, forecast: number, measured: number, percent: number | null) => ({ key, forecast, measured, percent });
+    const accuracy = { status: "ok", level: "good", worst: "production", hours: 11, until: 11, items: [], recalibrated_points: null, recalibrated_hour: null, compared: [own("production", 1.3, 1.1, -8), own("consumption", 5, 5.04, 0.8), own("grid_import", 0.4, 0.44, null)] };
+    const line = (key: string, estimated_kwh: number, measured_kwh: number) => ({ key, estimated_kwh, measured_kwh });
+    const cards = { ...TODAY.cards, day: [line("production", 5.1, 4.1), line("consumption", 14, 14), line("grid_import", 9, 10), line("soc", 0.6, 0.6)] };
+    const day = (more: object) => ({ "api/views/today": { ...TODAY, cards, battery_capacity_kwh: 5 }, "api/history/day": dayReport({ accuracy, ...more } as never) });
+    serve([WASHER, SOLAR, BATTERY], day({}));
+    await open("#/planning");
+    await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
+    const table = await screen.findByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Écart mesuré jusqu'à 11h" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Écart estimé fin de journée" })).toBeInTheDocument();
+    const cells = (name: RegExp) => within(within(table).getByRole("row", { name })).getAllByRole("cell").map((cell) => cell.textContent);
+    expect(cells(/^Production solaire/)[2]).toContain("↓ −15 %");
+    expect(cells(/^Consommation/)[2]).toContain("↑ +1 %");
+    expect(cells(/^Acheté au réseau/)[2]).toContain("0 kWh"); // petite énergie : en kWh
+    expect(cells(/^Batterie en fin de journée/)[2]).toContain("Pas comparé avant la fin de la journée");
+    await userEvent.click(within(table).getByRole("button", { name: /15 %/ }));
+    expect(within(table).getByText("Jusqu'à 11h : 1,1 kWh au lieu de 1,3 kWh prévus.")).toBeInTheDocument();
+    await userEvent.click(within(table).getByRole("button", { name: /\+1 %/ }));
+    expect(within(table).getByText("Jusqu'à 11h : 5,0 kWh, comme prévu.")).toBeInTheDocument();
+    expect(within(table).queryByText(/au lieu de/)).toBeNull(); // une ligne ouverte à la fois
+  });
+
   it("Prévu : une journée bien prévue le dit, sans chercher d'écart", async () => {
     const good = (key: string, forecast: number, measured: number) => ({ key, forecast, measured, gap: measured - forecast, percent: 2, level: "good", ranges: [], others: null, offset: false });
     const accuracy = {

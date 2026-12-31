@@ -3,7 +3,7 @@
 // Le bilan d'un jour est le même dans Planning › Journée. Les totaux viennent du serveur
 // (house_history) ; ce qui manque reste « — », et les heures sans mesure sont dites.
 
-import { useState, type CSSProperties } from "react";
+import { Fragment, useState, type CSSProperties } from "react";
 
 import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
@@ -642,11 +642,11 @@ export function DevicesPane({ devices, estimates = [], unmeasured, total, period
 }
 
 /** Écart d'une ligne à la première prévision ; les niveaux de batterie en points. */
-function Trend({ line, capacity }: { line: CardLine; capacity: number | null }) {
+function Trend({ line, capacity, percent }: { line: Pick<CardLine, "key" | "estimated_kwh" | "measured_kwh">; capacity: number | null; percent?: boolean }) {
   const { t } = useI18n();
   const level = line.key === "soc" || line.key === "soc_max";
   const scale = (value: number | null) => (value === null || !level ? value : capacity ? (value / capacity) * 100 : null);
-  const found = trend(line.key, scale(line.estimated_kwh), scale(line.measured_kwh), t);
+  const found = trend(line.key, scale(line.estimated_kwh), scale(line.measured_kwh), t, percent);
   if (!found) return <>—</>;
   return (
     <span className="nx-trend" data-tone={found.tone}>
@@ -720,38 +720,96 @@ function KeptForecast({ report }: { report: DayReport }) {
   );
 }
 
-/** Première prévision et mesures, grandeur par grandeur. ``capacity`` : celle de la batterie, dont
+/** Rien à comparer avant la fin du jour : un niveau de batterie, ou trop peu de mesures. */
+function NotYet() {
+  const { t } = useI18n();
+  return (
+    <td className="nx-not-yet">
+      <span aria-hidden="true">—</span>
+      <span className="nx-sr">{t("next.gaps.not_yet")}</span>
+    </td>
+  );
+}
+
+/** Première prévision et mesures, grandeur par grandeur. Aujourd'hui, deux écarts : celui des heures
+ * déjà mesurées, le même que la précision constatée, puis celui de la fin de journée estimée. Seul,
+ * le second semblait contredire cette précision (31/12/2026). ``capacity`` : celle de la batterie, dont
  * les niveaux sont écrits en % ; 100 quand ils le sont déjà. */
 function ComparedTable({ report, lines, capacity }: { report: DayReport; lines: CardLine[]; capacity: number | null }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
+  const [opened, setOpened] = useState<string | null>(null);
+  const today = report.when === "today";
+  const { accuracy } = report;
+  const soFar = today && accuracy?.status === "ok" && accuracy.compared?.length ? accuracy.compared : null;
+  const until = t("next.until", { time: wholeHour(accuracy?.until ?? 24, language) });
+  const pair = ({ measured, forecast }: { measured: number; forecast: number }) => {
+    const [found, planned] = [energyText(measured), energyText(forecast)];
+    return found === planned ? t("next.gaps.energy_same", { measured: found }) : t("next.gaps.energy_small", { measured: found, forecast: planned });
+  };
   const amount = (line: CardLine, value: number | null) =>
     (line.key === "soc" || line.key === "soc_max") && value !== null && capacity ? percentText((value / capacity) * 100) : energyText(value);
   return (
-    <table className="nx-table nx-compared">
-      <thead>
-        <tr>
-          <th scope="col">{t("next.quantity")}</th>
-          <th scope="col">{t("next.first_forecast")}</th>
-          <th scope="col">{t(report.when === "today" ? "next.now_expected" : "next.measured")}</th>
-          <th scope="col">{t("next.gap_column")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {lines.map((line) => (
-          <tr key={line.key}>
-            <th scope="row">{t(`next.line.${line.key}`)}</th>
-            <td>{amount(line, line.estimated_kwh)}</td>
-            <td>
-              <b>{amount(line, line.measured_kwh)}</b>
-            </td>
-            <td>
-              <Trend line={line} capacity={capacity} />
-            </td>
+    <div className="nx-compared-box">
+      <table className="nx-table nx-compared" data-both={soFar ? "" : undefined}>
+        <thead>
+          <tr>
+            <th scope="col">{t("next.quantity")}</th>
+            <th scope="col">{t("next.first_forecast")}</th>
+            <th scope="col">{t(today ? "next.now_expected" : "next.measured")}</th>
+            {soFar && (
+              <th scope="col">
+                <b>{t("next.gap_measured")}</b> <span>{until}</span>
+              </th>
+            )}
+            <th scope="col">
+              {today ? (
+                <>
+                  <b>{t("next.gap_estimated")}</b> <span>{t("next.gap_day_end")}</span>
+                </>
+              ) : (
+                t("next.gap_column")
+              )}
+            </th>
           </tr>
-        ))}
-        <Co2Row report={report} />
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {lines.map((line) => {
+            const own = soFar?.find((item) => item.key === line.key);
+            const open = own !== undefined && opened === line.key;
+            return (
+              <Fragment key={line.key}>
+                <tr data-open={open || undefined}>
+                  <th scope="row">{t(`next.line.${line.key}`)}</th>
+                  <td>{amount(line, line.estimated_kwh)}</td>
+                  <td>
+                    <b>{amount(line, line.measured_kwh)}</b>
+                  </td>
+                  {soFar && !own && <NotYet />}
+                  {own && (
+                    <td>
+                      <Plain className="nx-gap-open" aria-expanded={open} onClick={() => setOpened(open ? null : line.key)}>
+                        <Trend line={{ key: own.key, estimated_kwh: own.forecast, measured_kwh: own.measured }} capacity={null} percent={own.percent !== null} />
+                      </Plain>
+                    </td>
+                  )}
+                  <td>
+                    <Trend line={line} capacity={capacity} />
+                  </td>
+                </tr>
+                {open && (
+                  <tr className="nx-gap-pair">
+                    <td colSpan={5}>
+                      {capitalized(until)} : {pair(own)}
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+          <Co2Row report={report} both={soFar !== null} />
+        </tbody>
+      </table>
+      </div>
   );
 }
 
@@ -803,7 +861,10 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
             </dl>
           </section>
           <section>
-          <h3>{t("next.forecast_numbers")}</h3>
+          <h3>
+            {t("next.forecast_numbers")}
+            {report.when === "today" && report.accuracy?.compared?.length ? <>{"\u00a0"}<Help text={t("next.gaps.pick")} about={t("next.forecast_numbers")} /></> : null}
+          </h3>
           {report.when !== "future" && compared.length > 0 ? (
             <ComparedTable report={report} lines={compared} capacity={capacity} />
           ) : (
@@ -845,7 +906,7 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
 
 /** CO₂ des achats : ce que la première prévision en attendait, avec l'intensité connue alors, face
  * au bilan. Rien si l'un des deux manque, ou ne couvre qu'une partie du jour. */
-function Co2Row({ report }: { report: DayReport }) {
+function Co2Row({ report, both }: { report: DayReport; both: boolean }) {
   const { t } = useI18n();
   const { first_forecast: first, balance } = report;
   const { grid_import: bought, co2_g_kwh: intensity } = first ?? {};
@@ -859,10 +920,11 @@ function Co2Row({ report }: { report: DayReport }) {
       <td>
         <b>{co2Text(balance.co2_kg)}</b>
       </td>
+      {both && <NotYet />}
       <td>
         {gap === null ? "—" : (
           <span className="nx-trend" data-tone={gap > 0 ? "bad" : gap < 0 ? "good" : "same"}>
-            {gap === 0 ? "–" : `${gap > 0 ? "↑ +" : "↓ −"}${percentText(Math.abs(gap))}`}
+            {gap === 0 ? percentText(0) : `${gap > 0 ? "↑ +" : "↓ −"}${percentText(Math.abs(gap))}`}
           </span>
         )}
       </td>
