@@ -21,7 +21,7 @@ WattSlot trouve le bon créneau pour lancer vos appareils : quand votre électri
 
 1. [Installation](installation.md) : comme application de Home Assistant ou avec Docker, mises à jour, sauvegardes.
 2. [Premiers pas](getting-started.md) : les premiers pas guidés, la reprise de l'historique.
-3. [Les écrans](screens.md) : Planning, Bilan, Appareils, Réglages ; l'[ancienne interface](classic-screens.md) reste disponible quelque temps.
+3. [Les écrans](screens.md) : Planning, Bilan, Appareils, Suivi, Réglages ; l'[ancienne interface](classic-screens.md) reste disponible quelque temps.
 4. [Votre maison et ses règles](your-home.md) : appareils, plages horaires, récurrences, demandes, modèles, objectif.
 5. [Tarifs](tariffs.md) : prix unique, heures creuses, jours de couleur, prix dynamiques, revente du surplus.
 6. [Batterie](battery.md) : plancher, puissances, charge complète, comment le plan s'en sert.

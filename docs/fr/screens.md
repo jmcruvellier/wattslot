@@ -2,7 +2,7 @@
 
 *[English version](../screens.md) · [Guide d'utilisation](README.md)*
 
-WattSlot 1.1.0 a une nouvelle interface : trois écrans, **Planning**, **Bilan** et **Appareils**, plus les **Réglages** et un volet **Assistant**. Le menu est en haut sur un ordinateur, en bas sur un téléphone. Vos données, vos réglages et votre plan sont les mêmes qu'avant.
+WattSlot 1.1.0 a une nouvelle interface : quatre écrans, **Planning**, **Bilan**, **Appareils** et **Suivi**, plus les **Réglages** et un volet **Assistant**. Le menu est en haut sur un ordinateur, en bas sur un téléphone. Vos données, vos réglages et votre plan sont les mêmes qu'avant.
 
 L'ancienne interface reste disponible quelque temps : **Réglages › Affichage › Interface › Ancienne interface**. Ses écrans sont décrits dans [L'ancienne interface](classic-screens.md), avec [la nouvelle place de chaque chose](classic-screens.md#où-le-trouver-dans-la-nouvelle-interface).
 
@@ -75,7 +75,7 @@ Touchez le nom d'une courbe ou d'une couleur, au-dessus d'un graphique, pour la 
 
 ## Bilan
 
-Ce qu'ont coûté une **journée**, un **mois** ou une **année**, face à ce qu'ils auraient coûté sans le soleil ni la batterie, et d'où venait l'énergie de la maison.
+Ce qu'ont coûté une **journée**, une **semaine**, un **mois** ou une **année**, face à ce qu'ils auraient coûté sans le soleil ni la batterie, et d'où venait l'énergie de la maison.
 
 ![Bilan d'une journée](../images/fr/report-desktop-light.png)
 
@@ -83,10 +83,11 @@ Ce qu'ont coûté une **journée**, un **mois** ou une **année**, face à ce qu
 - Un montant de moins d'un centime s'écrit *< 0,01 €* ; *0,00 €* veut dire que rien n'a été payé. Chaque montant est arrondi à part : la somme des lignes peut différer du total d'un centime.
 - Sous la maison, **Production solaire** dit ce que les panneaux ont produit et où c'est allé : consommé en direct, vers la batterie, vers le réseau. La maison montre ce qu'elle a consommé : *Soleil en direct* n'est donc qu'une partie de la production.
 - Le bilan d'aujourd'hui compte les heures mesurées, puis la prévision jusqu'à minuit : c'est la **Fin de journée estimée**. **Mesuré** ne garde que les heures mesurées, dans tous les onglets sauf la prévision ; il donne alors les mêmes chiffres que la colonne du jour dans le mois.
-- Un mois et une année ne comptent que des mesures. Le jour ou le mois **en cours** a un contour en pointillé, et dit jusqu'à quand il est mesuré ; les hachures sont pour les mesures absentes.
+- Une semaine, un mois et une année ne comptent que des mesures. Le jour ou le mois **en cours** a un contour en pointillé, et dit jusqu'à quand il est mesuré ; les hachures sont pour les mesures absentes.
 - Quand le coût dépasse ce qu'il aurait été sans soleil ni batterie, la phrase dit ce que vaut le chiffre : *pour l'instant*, *prévus sur la journée*, *sur la journée* ou *sur les heures mesurées* quand il en manque. La charge de la batterie depuis le réseau n'est donnée comme cause que si elle explique l'écart à elle seule, sans aucune heure manquante.
 - **Comment c'est calculé** donne les prix et les heures derrière les chiffres.
 - Ce qui n'est pas mesuré est écrit comme tel : les heures sans mesure sont absentes des totaux et comptées, jamais estimées sans le dire.
+- **Appareils** donne, pour chaque appareil mesuré, ce qu'il a payé au réseau et ce que le soleil et la batterie lui ont économisé. La barre entière est ce qu'il aurait coûté sans eux. *Reste de la maison* est ce qui n'est pas mesuré séparément. La vente d'électricité et la recharge de la batterie sur le réseau ont leur ligne : le total est donc l'économie affichée à gauche.
 - **Consommation non attribuée**, dans l'onglet des appareils, est ce que la maison a consommé sans qu'aucun appareil suivi ne l'explique. Un graphique montre à quelles heures elle tombe (les mois, pour une année), et WattSlot la répartit d'après les habitudes de la maison :
   - *Consommation de fond* : le niveau des heures calmes, jour et nuit, avec sa puissance moyenne ;
   - *Consommation récurrente* : ce qui revient aux mêmes heures, au moins un jour sur quatre ou presque chaque semaine le même jour ;
@@ -95,6 +96,18 @@ Ce qu'ont coûté une **journée**, un **mois** ou une **année**, face à ce qu
 
   C'est une estimation, faite sur les 28 jours mesurés les plus proches, avant et après : celle des deux dernières semaines peut encore bouger un peu, jamais le total. WattSlot ne devine pas quel appareil consomme. Il faut 14 jours mesurés ; en dessous, seul le total est donné.
 - Une journée garde ses mesures aussi longtemps que l'historique horaire (15 mois par défaut).
+
+## Suivi
+
+Ce que le soleil et la batterie rapportent, et si les prévisions sont fiables, dans le temps. Tout l'écran suit le **jour**, la **semaine**, le **mois** ou l'**année** choisis ; toucher une barre choisit aussi sa période.
+
+- **Rentabilité** : ce qui a été économisé sur la période, puis la part du prix de l'installation couverte à sa fin. Ce prix et les aides se saisissent dans **Réglages › Prix de l'installation**. La ligne *À ce jour* ne suit pas la période.
+- L'économie est celle de **Bilan** : ce que la maison aurait payé au réseau aux mêmes heures, moins ce qu'elle a payé. Elle compte depuis la première mesure de WattSlot : ce que l'installation a rapporté avant n'est pas connu.
+- L'année où le prix sera couvert vient des douze derniers mois. Elle n'est donnée qu'une fois ceux-ci mesurés presque en entier, et reste un ordre de grandeur : les prix et les habitudes changent.
+- **Fiabilité des prévisions** : chaque jour fini, sa première prévision est comparée aux mesures pour le soleil, la maison et la batterie. Le jour prend le niveau de la moins bonne des trois.
+- **Précision selon la confiance annoncée** dit si une confiance élevée valait mieux qu'une faible. Aucun pourcentage n'est donné en dessous de 14 jours.
+- Le bilan et la fiabilité de chaque jour sont gardés pour de bon, même une fois l'historique horaire supprimé. Les jours sans première prévision restent *pas jugés* : rien n'est reconstruit.
+- Sans panneaux ni batterie, l'écran montre le coût de chaque période à la place des économies.
 
 ## Appareils
 
@@ -143,7 +156,7 @@ Tout est sur une page, avec un champ de recherche.
 
 ![Réglages](../images/fr/preferences-desktop-light.png)
 
-- **Électricité** : votre [contrat](tariffs.md), votre **priorité** (coût le plus bas, autonomie…), votre raccordement.
+- **Électricité** : votre [contrat](tariffs.md), votre **priorité** (coût le plus bas, autonomie…), votre raccordement, le **prix de l'installation** pour **Suivi**.
 - **Installation** : **votre maison** (panneaux solaires, [batteries](battery.md)), **règles d'un appareil**, **ajouter un appareil**.
 - **Préférences**
   - **Notifications** : quels messages, sur quel appareil, heures de silence ([Notifications](notifications.md)).

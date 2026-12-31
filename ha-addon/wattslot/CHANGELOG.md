@@ -19,6 +19,13 @@
   - On a phone, the menu follows the same order as on a computer: **Schedule**, **Report**, **Devices**, **Run a device**, **Settings**. In the **Forecast** tab, the confidence and the accuracy stand beside their titles.
   - The window of **Data up to date** has two groups, the data and the plan, each with its own button. The button shows the progress, and the window no longer changes height.
 
+- **New: Tracking**
+  - A **Tracking** button, to the right of **Devices**: what the sun and the battery saved, and how reliable the forecasts were, by day, week, month or year. Touch a bar to choose its period.
+  - Enter what the installation cost, and the grants, in **Settings › Price of the installation**: a gauge shows the part already covered and, after twelve months of measurements, the year when it will be. This price changes nothing in the plan.
+  - The report and the reliability of each day are now kept for good. Reliability starts with the days whose first forecast was kept; older days are not rebuilt.
+  - **Report** has a **Week**, and its **Devices** tab says what each device paid to the grid and what the sun and the battery saved it. The total is the saving of the home.
+  - On a phone, the menu has six buttons: each one takes the width of its name, and no word is cut.
+
 - **New: the requests of the day**
   - A **Requests** tab in **Day** and in **Report** gathers what is still to start, postponed, finished and cancelled, with the actions of each request in place. Its badge counts the ones still open.
   - A finished request gives the real times, duration, energy, self-sufficiency and cost of its cycle, and opens it. Self-sufficiency is split into direct solar and battery. It was called "solar" although it already counted the battery, in the devices of **Report** too. When nothing is left to start, a summary adds up the day.
@@ -134,6 +141,13 @@
   - **Pourquoi ce plan ?** et l'onglet **Prévu** ne se répètent plus : le premier donne les raisons, appareil par appareil dans l'ordre de la journée, le second donne les chiffres. **Changer l'heure** n'est proposé que pour un appareil qui n'est pas parti.
   - Sur téléphone, le menu suit le même ordre que sur ordinateur : **Planning**, **Bilan**, **Appareils**, **Faire tourner**, **Réglages**. Dans l'onglet **Prévu**, la confiance et la précision sont à droite de leurs titres.
   - La fenêtre de **Données à jour** a deux groupes, les données et le planning, chacun avec son bouton. L'avancement se lit dans le bouton, et la fenêtre ne change plus de hauteur.
+
+- **Nouveau : le Suivi**
+  - Un bouton **Suivi**, à droite d'**Appareils** : ce que le soleil et la batterie ont économisé, et si les prévisions étaient fiables, par jour, semaine, mois ou année. Touchez une barre pour choisir sa période.
+  - Saisissez ce que l'installation a coûté, et les aides, dans **Réglages › Prix de l'installation** : une jauge montre la part déjà couverte et, après douze mois de mesures, l'année où elle le sera en entier. Ce prix ne change rien au plan.
+  - Le bilan et la fiabilité de chaque jour sont désormais gardés pour de bon. La fiabilité commence aux jours dont la première prévision a été gardée ; les plus anciens ne sont pas reconstruits.
+  - **Bilan** a une **Semaine**, et son onglet **Appareils** dit ce que chaque appareil a payé au réseau et ce que le soleil et la batterie lui ont économisé. Le total est l'économie de la maison.
+  - Sur téléphone, le menu a six boutons : chacun prend la largeur de son nom, et aucun mot n'est coupé.
 
 - **Nouveau : les demandes du jour**
   - Un onglet **Demandes**, dans **Journée** et dans **Bilan**, réunit ce qui reste à lancer, ce qui est reporté, terminé ou annulé, avec les actions de chaque demande sur place. Sa pastille compte celles qui restent ouvertes.
