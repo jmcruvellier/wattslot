@@ -1,12 +1,14 @@
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 
 from wattslot import __version__
 from wattslot.home_assistant import ConnectionState, HomeAssistantStatus, HomeSnapshot
 from wattslot.ingress import SUPERVISOR_INGRESS_ADDRESS
-from wattslot.main import create_app
+from wattslot.main import SWITCH_INTERVAL_S, create_app
 from wattslot.runtime import RunMode, Settings
 from wattslot.storage.database import DATABASE_FILENAME
 from wattslot.storage.graph import GRAPH_DIRNAME
@@ -53,6 +55,17 @@ def test_startup_creates_the_data_directory(tmp_path: Path) -> None:
 
     assert (settings.data_dir / DATABASE_FILENAME).is_file()
     assert (settings.data_dir / GRAPH_DIRNAME).is_dir()
+
+
+def test_startup_shortens_the_wait_behind_a_calculation(tmp_path: Path) -> None:
+    """Une page attendait des secondes derrière la lecture anticipée des bilans (31/12/2026)."""
+    before = sys.getswitchinterval()
+    sys.setswitchinterval(0.005)  # valeur de Python, quoi qu'aient réglé les tests précédents
+    try:
+        with TestClient(create_app(_settings(tmp_path))):
+            assert sys.getswitchinterval() == pytest.approx(SWITCH_INTERVAL_S)
+    finally:
+        sys.setswitchinterval(before)
 
 
 def test_health_reports_addon_mode(tmp_path: Path) -> None:
