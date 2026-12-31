@@ -275,6 +275,24 @@ def test_only_days_with_their_first_forecast_are_judged(
     assert rows[FIRST].level is None
 
 
+def test_yesterday_is_judged_a_few_minutes_after_midnight(state: Any) -> None:
+    def at(day: int, hour: int, minute: int) -> datetime:
+        return datetime(2026, 6, day, hour, minute, tzinfo=ZONE).astimezone(UTC)
+
+    assert follow.next_pass(state, at(9, 15, 0)) == 3600
+    assert follow.next_pass(state, at(9, 23, 40)) == 23 * 60  # 0 h 03
+    assert follow.next_pass(state, at(10, 0, 3)) == 3600  # sans première prévision, rien à juger
+    with state.database:
+        state.database.execute("INSERT INTO first_forecasts VALUES ('2026-06-09', '{}', '{}')")
+    assert follow.next_pass(state, at(10, 0, 3)) == 300
+    assert follow.next_pass(state, at(10, 2, 30)) == 3600  # relevés perdus : plus d'insistance
+    day = date(2026, 6, 9)
+    follow._save(state.database, "day_accuracies", {day: {"status": "incomplete"}}, NOW)
+    assert follow.next_pass(state, at(10, 0, 8)) == 300
+    follow._save(state.database, "day_accuracies", {day: {"status": "ok"}}, NOW)
+    assert follow.next_pass(state, at(10, 0, 13)) == 3600
+
+
 def test_the_accuracy_keeps_the_confidence_told_before(
     state: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
