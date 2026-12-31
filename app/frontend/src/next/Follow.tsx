@@ -461,7 +461,7 @@ export function FollowScreen({ period, start }: { period: Period; start: string 
   const { today: homeToday } = useShell();
   const [phone, setPhone] = useState(false);
   const [from, setFrom] = useState<number | null>(null); // début de la fenêtre des graphiques
-  const read = useApi<FollowData>("api/history/follow", 5 * 60_000);
+  const read = useApi<FollowData>("api/history/follow");
   const data = read.data;
   const tabs = (
     <Tabs
