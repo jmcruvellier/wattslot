@@ -384,3 +384,12 @@ def test_the_week_lists_only_what_will_run(world: World) -> None:
     assert told() == {}
     tell(world, key, runs=False)
     assert told() == {}
+
+
+def test_the_announced_devices_are_in_the_order_of_the_day(world: World, oven: str) -> None:
+    """Notifications et Semaine : l'ordre des heures, pas celui des équipements."""
+    other = world.declare(habit={"slots": [{"start": 4, "end": 6}], "power_w": 1000})
+    tell(world, oven, runs=True, start=16, end=18)
+    tell(world, other, runs=True, start=9, end=11)
+    (runs,) = unmetered.announced_runs(world.state.database, TOMORROW, TOMORROW).values()
+    assert [(run.id, run.start_hour) for run in runs] == [(other, 9), (oven, 16)]

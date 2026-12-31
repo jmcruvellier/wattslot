@@ -556,4 +556,6 @@ def announced_runs(
                         )
                     )
             found.setdefault(day, []).extend(runs)
+    for listed in found.values():
+        listed.sort(key=lambda run: (run.start_hour, run.end_hour))
     return found
