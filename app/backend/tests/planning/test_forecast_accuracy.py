@@ -222,3 +222,46 @@ def test_the_first_forecast_is_told_as_it_was_kept() -> None:
     assert before is not None and before.grid_import is None and before.co2_g_kwh is None
     assert first_forecast({"production_totale": 3.0}) is None
     assert first_forecast(None) is None
+
+
+def test_every_energy_of_the_day_so_far_is_compared_over_the_same_hours() -> None:
+    # Par heure : 0,5 de soleil, 0,5 consommé, 0,3 acheté qui charge la batterie.
+    first = initial()
+    first[HOURLY_KEY] |= {"soutire": [0.3] * 24, "injecte": [0.0] * 24}
+    hour = MeasuredHour(
+        0.6, 0.5, 50.0, stored=0.2, charged=0.3, discharged=0.1, bought=0.4, sold=0.05
+    )
+    found = judge(first, dict.fromkeys(range(10), hour), today=True)
+
+    lines = {line.key: (line.forecast, line.measured, line.percent) for line in found.compared}
+    assert lines == {
+        "production": (5.0, 6.0, 20.0),
+        "consumption": (5.0, 5.0, 0.0),
+        "grid_import": (3.0, 4.0, 33.333),
+        "grid_export": (0.0, 0.5, None),
+        "charge": (3.0, 3.0, 0.0),
+        "discharge": (0.0, 1.0, None),
+    }
+    # Les mêmes chiffres que la précision, jamais un second calcul.
+    solar = item_of(found, "production")
+    assert lines["production"] == (solar.forecast, solar.measured, solar.percent)
+
+
+def test_the_day_so_far_leaves_out_what_is_unknown() -> None:
+    first = initial()
+    # Échanges non gardés, batterie et réseau non mesurés : les deux énergies jugées seulement.
+    assert [line.key for line in judge(first, measured(10), today=True).compared] == [
+        "production",
+        "consumption",
+    ]
+    first[HOURLY_KEY] |= {"soutire": [0.0] * 24, "injecte": [0.0] * 24}
+    hour = MeasuredHour(0.5, 0.5, 50.0)
+    found = judge(first, dict.fromkeys(range(10), hour), today=True)
+    assert [line.key for line in found.compared] == ["production", "consumption"]
+    # Une petite énergie face à la maison : en kWh, sans pourcentage.
+    small = initial(production=0.05)
+    assert judge(small, measured(10, production=0.1), today=True).compared[0].percent is None
+
+
+def test_a_past_day_has_no_day_so_far() -> None:
+    assert judge(initial(), measured()).compared == []

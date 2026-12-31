@@ -1,13 +1,17 @@
 // Explication secondaire, hors de l'écran tant qu'on ne la demande pas : au survol, au clavier ou
 // d'un toucher sur le « i ». Un second toucher, Échap ou un clic ailleurs la referme.
+// Avec un contenu (une valeur du tableau), c'est lui le bouton, et la bulle attend un clic : au survol,
+// elle cacherait la valeur du dessous à chaque passage.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
 
 const EDGE = 8; // px gardés entre la bulle et le bord de l'écran
 
-export default function Help({ text, about, label }: { text: string; about: string; label?: string }) {
+type HelpProps = { text: string; label?: string } & ({ about: string; children?: undefined } | { about?: undefined; children: ReactNode });
+
+export default function Help({ text, about, label, children }: HelpProps) {
   const { t } = useI18n();
   const id = useId();
   const box = useRef<HTMLSpanElement>(null);
@@ -51,23 +55,25 @@ export default function Help({ text, about, label }: { text: string; about: stri
     <span
       ref={box}
       className="nx-help"
-      onPointerEnter={(event) => event.pointerType === "mouse" && setOver(true)}
+      onPointerEnter={(event) => event.pointerType === "mouse" && about !== undefined && setOver(true)}
       onPointerLeave={(event) => event.pointerType === "mouse" && setOver(false)}
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setPinned(false)}
     >
       <button
         type="button"
         className="nx-b"
-        aria-label={t("next.help_about", { what: about })}
+        aria-label={about === undefined ? undefined : t("next.help_about", { what: about })}
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
         onClick={() => setPinned(!pinned)}
       >
         {label && <span>{label}</span>}
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <circle cx="8" cy="8" r="6.500" />
-          <path d="M8 7.300v3.700M8 4.900v.2" />
-        </svg>
+        {children ?? (
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.500" />
+            <path d="M8 7.300v3.700M8 4.900v.2" />
+          </svg>
+        )}
       </button>
       {open && (
         <span ref={bubble} id={id} role="tooltip" className="nx-help-text">

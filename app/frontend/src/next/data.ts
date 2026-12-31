@@ -244,7 +244,16 @@ export interface Accuracy {
   recalibrated_hour: number | null;
   made_at?: string | null; // calcul de la première prévision
   purchase?: { forecast: number; measured: number } | null; // achat au réseau, mêmes heures
+  compared?: ComparedSoFar[]; // aujourd'hui : chaque énergie jusqu'à la dernière heure mesurée
   by_device?: boolean; // elle garde les heures prévues de chaque appareil
+}
+
+/** Une énergie mesurée et la prévision des mêmes heures ; ``percent`` : aucun si elle est petite. */
+export interface ComparedSoFar {
+  key: "production" | "consumption" | "grid_import" | "grid_export" | "charge" | "discharge";
+  forecast: number;
+  measured: number;
+  percent: number | null;
 }
 
 export interface AccuracyItem {
