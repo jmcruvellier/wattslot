@@ -42,6 +42,8 @@ def _charging_days(count: int, first_back: int = 1) -> FakeReader:
         day = TODAY - timedelta(days=back)
         _hour(reader, day, 11, 0.5, 0.01, 0.0)
         _hour(reader, day, 12, 0.6, 0.03, 0.02)
+        for hour in (11, 12):
+            reader.add("sensor.pv", day, hour, energy_kwh=1.0)
     return reader
 
 
@@ -66,6 +68,25 @@ def test_nothing_is_learned_from_too_few_old_or_missing_hours() -> None:
     assert learned(MODEL, _charging_days(4), TODAY, PARIS) is None
     assert learned(MODEL, _charging_days(20, first_back=29), TODAY, PARIS) is None
     assert learned(HomeModel(devices=[]), _charging_days(9), TODAY, PARIS) is None
+
+
+def test_a_sunny_hour_counts_whatever_the_battery_does() -> None:
+    reader = FakeReader()
+    for back in range(1, 6):
+        day = TODAY - timedelta(days=back)
+        for hour, charge, bought, sent, sun in (
+            (9, 0.0, 0.3, 0.01, 0.2),  # la maison achète
+            (12, 0.6, 0.02, 0.02, 1.0),  # la batterie charge
+            (15, 0.0, 0.2, 0.0, 0.1),
+            (16, 0.0, 0.0, 0.4, 0.5),  # vraie injection
+            (22, 0.0, 0.5, 0.05, 0.0),  # nuit
+        ):
+            _hour(reader, day, hour, charge, bought, sent)
+            reader.add("sensor.pv", day, hour, energy_kwh=sun)
+    found = learned(MODEL, reader, TODAY, PARIS)
+    assert found is not None
+    assert found.export_kwh == pytest.approx(0.01)
+    assert found.import_kwh == 0  # cinq heures de charge : trop peu
 
 
 def _data(**values: Any) -> PlanningInput:
@@ -102,37 +123,40 @@ def _state(residual: dict[int, float], charging: dict[int, float]) -> dict[str, 
         "residu_reseau_horaire": residual,
         "indicateurs": {
             "cout_eur": 1.0,
-            "soutirage_kwh": 2.0,
+            "soutirage_kwh": 2.4,
             "injection_kwh": 0.5,
             "autoconsommation_pct": 91.7,
         },
     }
 
 
-# 10 h et 11 h : charge ; 12 h : batterie bientôt pleine ; 13 h : presque rien ; 22 h : achat.
-RESIDUAL = {10: 0.0, 11: 0.0, 12: 0.5, 13: 0.0, 20: 0.0, 22: -2.0}
+# 10 h et 11 h : charge ; 12 h : batterie bientôt pleine ; 13 h : presque rien ;
+# 14 h : soleil, et la maison achète ; 22 h : achat.
+RESIDUAL = {10: 0.0, 11: 0.0, 12: 0.5, 13: 0.0, 14: -0.4, 20: 0.0, 22: -2.0}
 CHARGING = {10: 0.4, 11: 0.6, 12: 0.3, 13: 0.01}
 
 
-def test_the_charging_hours_of_the_plan_get_them() -> None:
+def test_the_sunny_and_charging_hours_of_the_plan_get_them() -> None:
     before = _state(RESIDUAL, CHARGING)
     found = with_slips(before, _data())
     bought, sent = grid_exchange(found)
-    assert bought == pytest.approx({10: 0.02, 11: 0.02, 12: 0, 13: 0, 20: 0, 22: 2.0})
-    assert sent == pytest.approx({10: 0.006, 11: 0.006, 12: 0.5, 13: 0, 20: 0, 22: 0})
+    assert bought == pytest.approx({10: 0.02, 11: 0.02, 12: 0, 13: 0, 14: 0.4, 20: 0, 22: 2.0})
+    assert sent == pytest.approx(
+        {10: 0.006, 11: 0.006, 12: 0.5, 13: 0.006, 14: 0.006, 20: 0, 22: 0}
+    )
     # Le coût et les échanges du plan les comptent, la batterie et l'échange simulé non.
     counted = found["indicateurs"]
     assert counted["soutirage_kwh"] == pytest.approx(sum(bought.values()))
     assert counted["injection_kwh"] == pytest.approx(sum(sent.values()))
-    assert counted["cout_eur"] == pytest.approx(1.0 + 2 * (0.02 * 0.5 - 0.006 * 0.1), abs=0.001)
-    assert counted["autoconsommation_pct"] == pytest.approx(100 * (6 - 0.512) / 6, abs=0.1)
+    assert counted["cout_eur"] == pytest.approx(1.0 + 2 * 0.02 * 0.5 - 4 * 0.006 * 0.1, abs=0.001)
+    assert counted["autoconsommation_pct"] == pytest.approx(100 * (6 - 0.524) / 6, abs=0.1)
     assert found["planning"] == before["planning"]
     assert found["residu_reseau_horaire"] == RESIDUAL
     assert before == _state(RESIDUAL, CHARGING)
 
 
-def test_a_day_without_charge_keeps_a_forecast_of_zero() -> None:
-    found = with_slips(_state({h: -0.3 for h in range(10, 24)}, {}), _data())
+def test_a_day_without_sun_keeps_a_forecast_of_zero() -> None:
+    found = with_slips(_state({h: -0.3 for h in range(16, 24)}, {}), _data())
     assert sum(grid_exchange(found)[1].values()) == 0
     assert found["indicateurs"] == _state({}, {})["indicateurs"]
 

@@ -192,7 +192,8 @@ class RecentHistory:
 
 @dataclass(frozen=True)
 class GridSlips:
-    """Petits échanges avec le réseau d'une heure où la batterie charge (``grid_slips``)."""
+    """Petits échanges avec le réseau (``grid_slips``) : achat d'une heure où la batterie charge,
+    injection d'une heure de soleil."""
 
     import_kwh: float
     export_kwh: float
