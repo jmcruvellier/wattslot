@@ -375,6 +375,9 @@ async def _unusual_cycles(state: Any, since: datetime) -> list[UnusualCycle]:
             end=alert.cycle.end,
             mean_w=alert.cycle.mean_w,
             usual_w=alert.usual.mean_w,
+            minutes=alert.cycle.minutes,
+            usual_minutes=alert.usual.minutes,
+            long=alert.cycle.unusual == "duration",
         )
         for device, alert in found
     ]

@@ -783,6 +783,12 @@
         "never": "nooit",
         "every": "elke {duration}",
         "summary_repeat": "herinnering elke {duration}"
+      },
+      "long": {
+        "label": "Ook melden bij te lange cycli",
+        "help": "Bijvoorbeeld na veel warmwaterverbruik of bij een lang programma",
+        "both": "Een apparaat nam duidelijk meer of minder vermogen dan gewoonlijk, of draaide te lang. Eén keer per cyclus, na afloop; tijdens de stille uren wacht het bericht.",
+        "summary": "vermogen en te lange cycli"
       }
     },
     "weather": {

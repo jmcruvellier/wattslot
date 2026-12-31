@@ -2835,10 +2835,15 @@ def with_rest(house: House, device: HomeDevice, records: list[CycleRecord]) -> l
     ]
 
 
-def _power_gap(cycle: Cycle, before: Sequence[Cycle]) -> float | None:
-    """Écart relatif de sa puissance moyenne à celle des cycles d'avant."""
+def _gap(code: str, cycle: Cycle, before: Sequence[Cycle]) -> float | None:
+    """Écart relatif de sa durée ou de sa puissance moyenne à celle des cycles d'avant."""
     usual = usual_of(before)
-    return abs(_mean_w(cycle) / usual.mean_w - 1) if usual is not None and usual.mean_w else None
+    if usual is None:
+        return None
+    value, normal = (
+        (cycle.minutes, usual.minutes) if code == "duration" else (_mean_w(cycle), usual.mean_w)
+    )
+    return abs(value / normal - 1) if normal else None
 
 
 def _judged_normal(code: str, ordered: Sequence[Cycle], notes: Sequence[Note]) -> float:
@@ -2853,16 +2858,21 @@ def _judged_normal(code: str, ordered: Sequence[Cycle], notes: Sequence[Note]) -
         start = cycle_of(note, ordered)
         index = next((i for i, c in enumerate(ordered) if c.start == start), None)
         if index is not None:
-            most = max(most, _power_gap(ordered[index], _before(ordered, index)) or 0.0)
+            most = max(most, _gap(code, ordered[index], _before(ordered, index)) or 0.0)
     return most
 
 
 def alerts_in(
-    cycles: Sequence[Cycle], notes: Sequence[Note], zone: ZoneInfo, since: datetime
+    cycles: Sequence[Cycle],
+    notes: Sequence[Note],
+    zone: ZoneInfo,
+    since: datetime,
+    long: bool = False,
 ) -> Iterator[Alert]:
     """Cycles de puissance inhabituelle pas encore jugés, partis depuis ``since``, du plus récent
     au plus ancien. Une durée inhabituelle seule n'en est pas : elle suit l'usage et ne se dit que
-    parmi les cycles de la fiche (décision du 19/12/2026)."""
+    parmi les cycles de la fiche (décision du 19/12/2026), sauf avec ``long``, pour l'option de la
+    notification (31/12/2026)."""
     ordered = sorted(cycles, key=lambda c: c.start)
     for index in range(len(ordered) - 1, -1, -1):
         cycle = ordered[index]
@@ -2870,11 +2880,11 @@ def alerts_in(
             return
         before = _before(ordered, index)
         found = unusual(cycle, before)
-        if found is None or found == "duration":
+        if found is None or (found == "duration" and not long):
             continue
         if any(cycle_of(n, ordered) == cycle.start for n in notes):
             continue
-        usual, gap = usual_of(before), _power_gap(cycle, before)
+        usual, gap = usual_of(before), _gap(found, cycle, before)
         if usual is None or gap is None:
             continue
         yield Alert(
@@ -2901,7 +2911,7 @@ def alert_of(
 
 def alerts_to_send(state: Any, house: House, since: datetime) -> list[tuple[HomeDevice, Alert]]:
     """Cycles à vérifier finis depuis ``since``, pour la notification, du plus ancien au plus
-    récent."""
+    récent ; les cycles trop longs aussi, que la notification n'annonce que si on l'a demandé."""
     found = []
     for device in house.home.devices:
         log = _log_of(state, house, device.key)
@@ -2909,7 +2919,7 @@ def alerts_to_send(state: Any, house: House, since: datetime) -> list[tuple[Home
             continue
         notes = notes_of(state.database, device.key)
         # Parti avant ``since``, il a pu finir après : la fin seule décide.
-        for alert in alerts_in(log.measured, notes, house.zone, since - timedelta(days=1)):
+        for alert in alerts_in(log.measured, notes, house.zone, since - timedelta(days=1), True):
             if not alert.known and alert.cycle.end >= since:
                 found.append((device, alert))
     return sorted(found, key=lambda item: item[1].cycle.end)

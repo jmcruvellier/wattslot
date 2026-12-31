@@ -783,6 +783,12 @@
         "never": "mai",
         "every": "ogni {duration}",
         "summary_repeat": "promemoria ogni {duration}"
+      },
+      "long": {
+        "label": "Avvisare anche dei cicli troppo lunghi",
+        "help": "Ad esempio dopo un forte consumo di acqua calda o con un programma lungo",
+        "both": "Un apparecchio ha assorbito nettamente più o meno potenza del solito, oppure è rimasto in funzione troppo a lungo. Una volta per ciclo, dopo la fine; durante le ore di silenzio il messaggio aspetta.",
+        "summary": "potenza e cicli troppo lunghi"
       }
     },
     "weather": {

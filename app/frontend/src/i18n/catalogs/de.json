@@ -783,6 +783,12 @@
         "never": "nie",
         "every": "alle {duration}",
         "summary_repeat": "Erinnerung alle {duration}"
+      },
+      "long": {
+        "label": "Auch bei zu langen Zyklen benachrichtigen",
+        "help": "Zum Beispiel nach hohem Warmwasserverbrauch oder bei einem langen Programm",
+        "both": "Ein Gerät hat deutlich mehr oder weniger Leistung aufgenommen als üblich oder lief zu lange. Einmal pro Zyklus, nach dessen Ende; während der Ruhezeiten wartet die Nachricht.",
+        "summary": "Leistung und zu lange Zyklen"
       }
     },
     "weather": {

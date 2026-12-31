@@ -783,6 +783,12 @@
         "never": "jamais",
         "every": "toutes les {duration}",
         "summary_repeat": "rappel toutes les {duration}"
+      },
+      "long": {
+        "label": "Prévenir aussi des cycles trop longs",
+        "help": "Par exemple après une forte consommation d'eau chaude, ou avec un programme long",
+        "both": "Un appareil a pris nettement plus ou moins de puissance que d'habitude, ou a tourné trop longtemps. Une fois par cycle, après sa fin ; pendant les heures de silence, le message attend.",
+        "summary": "puissance et cycles trop longs"
       }
     },
     "weather": {

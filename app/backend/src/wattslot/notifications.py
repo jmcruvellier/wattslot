@@ -73,6 +73,7 @@ Kind = Literal[
 EVENT_KINDS: tuple[Kind, ...] = ("plan_gap", "battery_full", "forecast_drop")
 FORECAST_KEY = "notifications_forecast_reference"  # plus haute prévision vue pour demain
 UNUSUAL_KEY = "notifications_unusual_since"  # quand le cycle inhabituel a été activé
+LONG_KEY = "notifications_long_since"  # quand son option des cycles trop longs l'a été
 UNUSUAL_AGE = timedelta(days=1)  # fini depuis plus longtemps : plus rien à regarder sur place
 MOVED = timedelta(minutes=30)  # départ d'un cycle déplacé depuis l'envoi, comme pour les notes
 Cadence = Literal["every_run", "when_changed", "daily"]
@@ -138,6 +139,11 @@ class FullChargeRule(Rule):
     at: time = time(18, 0)  # la veille, à partir de cette heure : avant la nuit
 
 
+class UnusualRule(Rule):
+    # Aussi les cycles trop longs. Désactivé : la durée suit l'usage, elle trahit peu les pannes.
+    long: bool = False
+
+
 class NotificationSettings(BaseModel):
     service: str | None = Field(default=None, pattern=SERVICE_PATTERN)  # appareil commun
     language: Language = "fr"  # une des six langues (lot 5.7)
@@ -148,7 +154,7 @@ class NotificationSettings(BaseModel):
     forecast_drop: Rule = Rule()
     week: WeekRule = WeekRule()
     full_charge: FullChargeRule = FullChargeRule()
-    unusual_cycle: Rule = Rule()
+    unusual_cycle: UnusualRule = UnusualRule()
     # Seule activée par défaut : une alerte de ressources ne double rien de la v1.
     resources: Rule = Rule(enabled=True)
 
@@ -185,13 +191,16 @@ def load(database: sqlite3.Connection) -> NotificationSettings:
 def save(
     database: sqlite3.Connection, settings: NotificationSettings, now: datetime | None = None
 ) -> None:
-    activated = settings.unusual_cycle.enabled and not load(database).unusual_cycle.enabled
+    before, rule = load(database).unusual_cycle, settings.unusual_cycle
+    activated = [UNUSUAL_KEY] if rule.enabled and not before.enabled else []
+    if rule.long and not before.long:
+        activated.append(LONG_KEY)
     with database:
-        if activated:
+        for key in activated:
             database.execute(
                 "INSERT INTO app_settings VALUES (?, ?) "
                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (UNUSUAL_KEY, json.dumps((now or datetime.now(UTC)).isoformat())),
+                (key, json.dumps((now or datetime.now(UTC)).isoformat())),
             )
         database.execute(
             "INSERT INTO app_settings VALUES (?, ?) "
@@ -336,11 +345,9 @@ def already_sent(database: sqlite3.Connection, kind: str, key: str, day: str) ->
     return row is not None
 
 
-def unusual_since(database: sqlite3.Connection, now: datetime) -> datetime:
+def unusual_since(database: sqlite3.Connection, now: datetime, key: str) -> datetime:
     """Les cycles finis avant ce moment ne sont pas annoncés."""
-    row = database.execute(
-        "SELECT value FROM app_settings WHERE key = ?", (UNUSUAL_KEY,)
-    ).fetchone()
+    row = database.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
     recent = now - UNUSUAL_AGE
     return max(recent, datetime.fromisoformat(json.loads(row[0]))) if row else recent
 
@@ -566,7 +573,10 @@ async def dispatch(
         and not _quiet(cycle_rule, local)
     ):
         try:
-            for cycle in await unusual_of(unusual_since(database, now)):
+            long_since = unusual_since(database, now, LONG_KEY)
+            for cycle in await unusual_of(unusual_since(database, now, UNUSUAL_KEY)):
+                if cycle.long and not (cycle_rule.long and cycle.end >= long_since):
+                    continue
                 if not cycle_sent(database, cycle):
                     said = events.unusual_cycle(cycle, local, lang)
                     await deliver(
@@ -681,6 +691,7 @@ async def send_test(
     elif kind == "unusual_cycle":
         local = (now or datetime.now(zone)).astimezone(zone)
         cycles = await unusual_of(local - UNUSUAL_AGE) if unusual_of is not None else []
+        cycles = [c for c in cycles if settings.unusual_cycle.long or not c.long]
         said = events.unusual_cycle(cycles[-1] if cycles else _sample_cycle(local), local, lang)
         message = events.text(lang, "test", message=said.message)
         await send(client, service, kind, message, lang, heading=said.title)

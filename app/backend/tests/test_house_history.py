@@ -424,6 +424,10 @@ def test_a_long_cycle_alone_is_no_alert() -> None:
     cycles = [*(cycle(n, 120, 2.0) for n in range(12, 2, -1)), long]
 
     assert house_history.alert_of(cycles, [], PARIS, now) is None
+    # Sauf pour l'option de la notification, tant qu'il n'est pas déjà jugé normal.
+    since = now - timedelta(days=7)
+    found = list(house_history.alerts_in(cycles, [], PARIS, since, long=True))
+    assert [(a.cycle.unusual, a.known) for a in found] == [("duration", False)]
     # Il reste marqué parmi les cycles de la fiche.
     assert house_history.cycle_records(cycles, [], PARIS)[0].unusual == "duration"
 

@@ -783,6 +783,12 @@
         "never": "never",
         "every": "every {duration}",
         "summary_repeat": "reminder every {duration}"
+      },
+      "long": {
+        "label": "Also notify of cycles that run too long",
+        "help": "For example after heavy hot water use, or with a long programme",
+        "both": "A device drew clearly more or less power than usual, or ran for too long. Once per cycle, after it ends; during quiet hours, the message waits.",
+        "summary": "power and cycles that run too long"
       }
     },
     "weather": {

@@ -4,6 +4,7 @@ plutôt que perdue, jamais pour un cycle d'avant son activation ; contre un faux
 import asyncio
 import sqlite3
 from datetime import UTC, datetime, time, timedelta
+from itertools import product
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ from wattslot.notification_events import UnusualCycle, unusual_cycle
 from wattslot.notifications import (
     NotificationSettings,
     QuietHours,
-    Rule,
+    UnusualRule,
     dispatch,
     save,
     send_test,
@@ -36,7 +37,7 @@ def database(tmp_path: Path) -> sqlite3.Connection:
 
 
 def _activate(database: sqlite3.Connection, now: datetime, **rule: Any) -> None:
-    rule_ = Rule(enabled=True, **rule)
+    rule_ = UnusualRule(enabled=True, **rule)
     save(database, NotificationSettings(service=PHONE, unusual_cycle=rule_), now)
 
 
@@ -96,6 +97,32 @@ def test_cycles_before_the_activation_or_too_old_are_not_sent(
     assert len(_run(client, database, _at(16, 12), later)) == 1
 
 
+LONG = UnusualCycle(
+    "heater", "Chauffe-eau", _at(16, 4, 0), _at(16, 9, 20), 700, 720, 320, 150, long=True
+)
+
+
+def test_long_cycles_only_on_request(database: sqlite3.Connection) -> None:
+    client = FakeHA()
+    _activate(database, _at(15, 12))
+    assert _run(client, database, _at(16, 9), LONG) == []
+    # Cochée après sa fin : il n'est pas annoncé non plus.
+    _activate(database, _at(16, 10), long=True)
+    assert _run(client, database, _at(16, 10), LONG) == []
+
+
+def test_a_long_cycle_says_its_length(database: sqlite3.Connection) -> None:
+    client = FakeHA()
+    _activate(database, _at(15, 12), long=True)
+    assert _run(client, database, _at(16, 9), LONG) == [
+        "Aujourd'hui, de 4h à 9h20 : 5h20 de marche, au lieu de 2h30. "
+        "C'est souvent dû à l'usage. Détail dans sa fiche."
+    ]
+    title = client.sent[0]["service_data"]["title"]
+    assert title == "Chauffe-eau : cycle plus long que d'habitude"
+    assert _run(client, database, _at(16, 10), LONG) == []
+
+
 def test_test_send_uses_the_last_one_or_a_sample(database: sqlite3.Connection) -> None:
     client = FakeHA()
     _activate(database, _at(15, 12))
@@ -112,6 +139,6 @@ def test_test_send_uses_the_last_one_or_a_sample(database: sqlite3.Connection) -
 
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_texts_in_every_language(lang: str) -> None:
-    for days in (0, 1, 3):
-        said = unusual_cycle(HEATER, _at(16, 12) + timedelta(days=days), lang)
+    for days, cycle in product((0, 1, 3), (HEATER, LONG)):
+        said = unusual_cycle(cycle, _at(16, 12) + timedelta(days=days), lang)
         assert "{" not in said.message and "Chauffe-eau" in str(said.title)

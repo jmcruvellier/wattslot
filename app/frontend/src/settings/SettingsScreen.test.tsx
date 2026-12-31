@@ -29,6 +29,7 @@ const NOTIFICATIONS: NotificationSettings = {
   battery_full: OFF,
   forecast_drop: OFF,
   full_charge: { ...OFF, at: "18:00:00" },
+  unusual_cycle: { ...OFF, long: false },
   resources: OFF,
   week: { ...OFF, weekdays: [6], at: "18:00:00" },
 };
@@ -354,6 +355,26 @@ describe("SettingsScreen", () => {
     const put = calls.find((call) => call.method === "PUT" && call.url === "api/settings/notifications");
     expect((put?.body as NotificationSettings).week).toMatchObject({ enabled: true, weekdays: [0, 6], at: "07:30" });
     expect(calls.some((call) => call.url === "api/notifications/week/test")).toBe(true);
+  });
+
+  it("cycle inhabituel : les cycles trop longs seulement sur demande", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi();
+    renderScreen();
+
+    await user.selectOptions(await screen.findByLabelText("Appareil commun"), "notify.mobile_app_phone");
+    const cycle = screen.getByRole("group", { name: "Cycle inhabituel" });
+    await user.click(within(cycle).getByLabelText("Cycle inhabituel"));
+    const long = within(cycle).getByLabelText("Prévenir aussi des cycles trop longs");
+    expect(long.getAttribute("aria-checked")).toBe("false");
+    expect(within(cycle).queryByText(/ou a tourné trop longtemps/)).toBeNull();
+    await user.click(long);
+    expect(within(cycle).getByText(/ou a tourné trop longtemps/)).toBeTruthy();
+    expect(within(cycle).getByText("Puissance et cycles trop longs · l'appareil commun")).toBeTruthy();
+
+    await user.click(within(cycle).getByRole("button", { name: "Envoyer un essai : Cycle inhabituel" }));
+    const put = calls.find((call) => call.method === "PUT" && call.url === "api/settings/notifications");
+    expect((put?.body as NotificationSettings).unusual_cycle).toMatchObject({ enabled: true, long: true });
   });
 
   it("charge complète de la batterie : heure d'envoi la veille et résumé (issue 462)", async () => {

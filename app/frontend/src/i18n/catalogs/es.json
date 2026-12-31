@@ -783,6 +783,12 @@
         "never": "nunca",
         "every": "cada {duration}",
         "summary_repeat": "recordatorio cada {duration}"
+      },
+      "long": {
+        "label": "Avisar también de los ciclos demasiado largos",
+        "help": "Por ejemplo, tras un gran consumo de agua caliente o con un programa largo",
+        "both": "Un aparato ha tomado claramente más o menos potencia de lo habitual, o ha funcionado demasiado tiempo. Una vez por ciclo, al terminar; durante las horas de silencio, el mensaje espera.",
+        "summary": "potencia y ciclos demasiado largos"
       }
     },
     "weather": {

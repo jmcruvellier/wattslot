@@ -85,6 +85,11 @@ export interface FullChargeRule extends Rule {
   at: string;
 }
 
+// Cycle inhabituel (31/12/2026) : sa puissance ; les cycles trop longs aussi, sur demande.
+export interface UnusualRule extends Rule {
+  long?: boolean;
+}
+
 export interface NotificationSettings {
   service: string | null;
   language: Language;
@@ -95,7 +100,7 @@ export interface NotificationSettings {
   battery_full: Rule;
   forecast_drop: Rule;
   full_charge?: FullChargeRule; // absente d'un serveur d'avant l'issue 462
-  unusual_cycle?: Rule; // absente d'un serveur d'avant le 31/12/2026
+  unusual_cycle?: UnusualRule; // absente d'un serveur d'avant le 31/12/2026
   resources: Rule; // alertes de ressources (disque, mémoire, calcul lent), activées par défaut
 }
 
@@ -216,6 +221,7 @@ export default function NotificationSettingsSection({
     if (kind === "full_charge" && settings.full_charge) {
       parts.push(`${t("settings.notification.cadence.at")} ${hhmm(settings.full_charge.at)}`);
     }
+    if (kind === "unusual_cycle" && settings.unusual_cycle?.long) parts.push(t("settings.notification.long.summary"));
     if (kind === "device_now") {
       const lead = settings.device_now.lead_min ?? DEFAULT_LEAD;
       const repeat = settings.device_now.repeat_min;
@@ -319,7 +325,11 @@ export default function NotificationSettingsSection({
             <div key={kind} role="group" aria-label={title} className="notification-item">
               <Switch
                 label={title}
-                description={t(`settings.notification.kinds.${kind}.help`)}
+                description={t(
+                  kind === "unusual_cycle" && rule.enabled && settings.unusual_cycle?.long
+                    ? "settings.notification.long.both"
+                    : `settings.notification.kinds.${kind}.help`,
+                )}
                 checked={rule.enabled}
                 onChange={(enabled) => setRule(kind, { enabled })}
               />
@@ -487,6 +497,14 @@ export default function NotificationSettingsSection({
                         </div>
                       )}
                     </>
+                  )}
+                  {kind === "unusual_cycle" && settings.unusual_cycle && (
+                    <Switch
+                      label={t("settings.notification.long.label")}
+                      description={t("settings.notification.long.help")}
+                      checked={settings.unusual_cycle.long ?? false}
+                      onChange={(long) => setRule("unusual_cycle", { long })}
+                    />
                   )}
                   {kind === "full_charge" && settings.full_charge && (
                     <div className="ui-setting-row">
