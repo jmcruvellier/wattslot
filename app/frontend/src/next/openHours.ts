@@ -51,6 +51,11 @@ export const openMean = (open: OpenHour | undefined, key: Mean) => open?.[key] ?
 export function openNet(open: OpenHour | undefined): OpenMean | undefined {
   const [bought, sold] = [open?.bought, open?.sold];
   if (!bought || !sold) return bought ?? (sold ? { ...sold, kwh: -sold.kwh, kw: -sold.kw, last_kw: -sold.last_kw } : undefined);
+  // Rien de vendu (ou d'acheté) au moins jusque-là : l'autre dit tout, même arrêté plus tôt, le temps
+  // que son compteur avance. Le réseau restait sans mesure à côté de la maison (31/12/2026).
+  const none = (one: OpenMean, other: OpenMean) => one.kwh === 0 && one.kw === 0 && one.last_kw === 0 && one.until >= other.until - FULL;
+  if (none(sold, bought)) return bought;
+  if (none(bought, sold)) return { ...sold, kwh: -sold.kwh, kw: -sold.kw, last_kw: -sold.last_kw };
   if (Math.abs(bought.until - sold.until) > FULL) return undefined;
   return { ...bought, kwh: bought.kwh - sold.kwh, kw: bought.kw - sold.kw, last_kw: bought.last_kw - sold.last_kw };
 }

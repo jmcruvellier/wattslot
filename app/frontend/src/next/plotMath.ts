@@ -9,6 +9,19 @@ export interface LinePoint {
   span?: [number, number]; // période que couvre la valeur : une moyenne d'heure est posée au milieu, un niveau à la fin
 }
 
+/** Une moyenne d'heure est posée au milieu : la première et la dernière se prolongent jusqu'aux
+ * bords, si leur heure va jusque-là. Une mesure en cours s'arrête où elle en est. */
+export function toEdges(points: LinePoint[], from: number, to: number): LinePoint[] {
+  const known = points.filter((point) => point.y !== null);
+  const [first, last] = [known[0], known[known.length - 1]];
+  const near = (a: number | undefined, b: number) => a !== undefined && Math.abs(a - b) < 0.03;
+  return [
+    ...(first && first.x > from && near(first.span?.[0], from) ? [{ ...first, x: from }] : []),
+    ...points,
+    ...(last && last.x < to && near(last.span?.[1], to) ? [{ ...last, x: to }] : []),
+  ];
+}
+
 export interface Line {
   key: string;
   label: string;
