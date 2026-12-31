@@ -132,6 +132,7 @@ export interface Notice {
   code: string;
   info: boolean;
   text: string;
+  short?: string | null; // en une ligne, pour la liste de la semaine
 }
 
 export interface Freshness {
@@ -467,6 +468,14 @@ export interface FullChargeAdvice {
   options?: FullChargeOption[]; // de la moins chère à la plus chère, attendre en dernier
 }
 
+/** Équipement sans capteur dont l'utilisateur a dit qu'il tournera ce jour-là. */
+export interface AnnouncedRun {
+  device: string;
+  icon: string;
+  start_hour: number;
+  end_hour: number;
+}
+
 export interface WeekDay {
   day: string;
   detail_view: "today" | "tomorrow" | LaterKind | null;
@@ -480,6 +489,7 @@ export interface WeekDay {
   grid_import_peak_kwh: number;
   grid_export_kwh: number;
   devices: PlannedDevice[];
+  announced?: AnnouncedRun[];
   notices: Notice[];
 }
 

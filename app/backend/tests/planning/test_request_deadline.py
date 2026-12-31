@@ -17,7 +17,7 @@ from wattslot.planning.explain import render
 from wattslot.planning.inputs import PlanningInput, TaskRequest
 from wattslot.planning.occurrences import today_tasks
 from wattslot.planning.problem import from_input
-from wattslot.planning.warning_texts import warning_text
+from wattslot.planning.warning_texts import short_warning, warning_text
 from wattslot.storage.database import open_database
 
 TODAY = date(2026, 10, 12)
@@ -105,6 +105,9 @@ def test_a_finish_hour_that_cannot_be_met_is_reported_and_the_cycle_placed() -> 
     for lang in LANGUAGES:
         text = warning_text(warning, lang)
         assert text != "heure_limite_depassee" and "{" not in text
+        short = short_warning(warning, lang)  # la même chose en une ligne, pour la semaine
+        assert short is not None and "{" not in short and len(short) < len(text)
+    assert short_warning({"code": "horizon_interrompu"}, "fr") is None
 
 
 def test_a_finish_hour_that_cannot_be_met_starts_the_cycle_at_the_earliest() -> None:

@@ -4,7 +4,7 @@
 import { useI18n } from "../i18n/I18nProvider";
 import { percent, percentText, wholeHour } from "../plan/format";
 import { actions } from "../plan/fullCharge";
-import { capitalized } from "../plan/sky";
+import { capitalized, skyLabel, temperatureSpan } from "../plan/sky";
 import type { WeekDay, WeekView } from "../plan/types";
 import type { DayReport } from "./data";
 import { COLORS, dayTotals } from "./model";
@@ -12,6 +12,7 @@ import { levelPoints, meanPoints, openMean, openOf, readHour } from "./openHours
 import Plot from "./Plot";
 import type { Line, LinePoint } from "./plotMath";
 import { useSeries } from "./series";
+import { SkyMark } from "./Planning";
 import { Legend } from "./Timeline";
 import { Plain } from "./ui";
 import { energyNumber, energyText } from "./units";
@@ -24,6 +25,10 @@ const dayName = (day: string, language: string, weekday: "short" | "long" = "sho
 export function weekDays(week: WeekView): string[] {
   return [...new Set([...week.days.map((day) => day.day), ...week.missing_days])].sort();
 }
+
+/** Temps d'un jour : celui du bilan pour aujourd'hui, comme dans Journée. */
+const skyOf = (week: WeekView, day: string, today: DayReport | undefined) =>
+  (today?.day === day && today.weather) || week.days.find((one) => one.day === day)?.sky || null;
 
 /** Soleil, consommation et batterie, heure par heure sur toute la semaine. Le jour en cours vient
  * de son bilan : ce qui y est mesuré reste en trait plein, le reste est prévu. */
@@ -76,6 +81,20 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
         bounds={days.slice(1).map((_, i) => (i + 1) * 24)}
         now={now !== null && index >= 0 ? index * 24 + now : null}
         ticks={days.map((day, i) => ({ x: i * 24 + 12, label: dayName(day, language), short: shortDay(day, language) }))}
+        heads={days.map((day, i) => {
+          const sky = skyOf(week, day, today);
+          return {
+            x: i * 24 + 12,
+            title: sky ? [capitalized(skyLabel(t, sky.condition)), temperatureSpan(t, sky)].filter(Boolean).join(", ") : undefined,
+            node: (
+              <>
+                <SkyMark sky={sky} quality={solar ? week.days.find((one) => one.day === day)?.weather : null} />
+                {sky && <b className="nx-on-wide">{temperatureSpan(t, sky, true)}</b>}
+                {sky && <b className="nx-on-phone">{temperatureSpan(t, { ...sky, temperature_min: null }, true)}</b>}
+              </>
+            ),
+          };
+        })}
         gaps={days.flatMap((day, i) => (week.missing_days.includes(day) ? [{ from: i * 24, to: (i + 1) * 24, partial: false }] : []))}
         stops={hours.map((hour) => hour + 0.5)}
         read={(x) => {
@@ -113,8 +132,14 @@ export function asReported(day: WeekDay, report: DayReport | undefined): WeekDay
   };
 }
 
+/** Heures favorables : près du jour sur un téléphone, près de la production ailleurs. */
+export function GoodSun({ hours, where }: { hours: [number, number]; where: "phone" | "wide" }) {
+  const { language, t } = useI18n();
+  return <span className={`nx-week-good nx-on-${where}`}>{t("next.week_good", { start: wholeHour(hours[0], language), end: wholeHour(hours[1], language) })}</span>;
+}
+
 /** Une ligne par jour : acheté, dont heures pleines, envoyé, batterie du début à la fin. */
-export function WeekTable({ week, today, report, solar, battery, chosen, onChoose }: { week: WeekView; today: string; report: DayReport | undefined; solar: boolean; battery: boolean; chosen: string | null; onChoose: (day: string) => void }) {
+export function WeekTable({ week, today, report, solar, battery, good, chosen, onChoose }: { week: WeekView; today: string; report: DayReport | undefined; solar: boolean; battery: boolean; good: (day: string) => [number, number] | null; chosen: string | null; onChoose: (day: string) => void }) {
   const { language, t } = useI18n();
   const value = (energy: number) => energyNumber(energy);
   const peak = week.points.some((point) => point.off_peak);
@@ -135,11 +160,19 @@ export function WeekTable({ week, today, report, solar, battery, chosen, onChoos
           {weekDays(week).map((day) => {
             const planned = week.days.find((one) => one.day === day);
             const item = planned && day === today ? asReported(planned, report) : planned;
+            const sky = skyOf(week, day, day === today ? report : undefined);
+            const hours = good(day);
             return (
               <tr key={day} data-chosen={day === chosen || undefined}>
                 <th scope="row">
                   <Plain aria-pressed={day === chosen} onClick={() => onChoose(day)}>
                     {day === today ? t("plan.tabs.today") : dayName(day, language)}
+                    {(sky || item?.weather) && (
+                      <small>
+                        <SkyMark sky={sky} quality={solar ? item?.weather : null} /> {sky && temperatureSpan(t, sky)}
+                        {hours && <GoodSun hours={hours} where="wide" />}
+                      </small>
+                    )}
                   </Plain>
                 </th>
                 {item ? (

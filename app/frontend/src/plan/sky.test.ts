@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { translate } from "../i18n/translate";
 import { setNumberLanguage } from "./format";
-import { SKY_CONDITIONS, precipitation, skyDayText, skyIcon, skyLabel, temperatureRange } from "./sky";
+import { SKY_CONDITIONS, precipitation, skyDayText, skyIcon, skyLabel, temperatureRange, temperatureSpan } from "./sky";
 import type { SkyDay } from "./types";
 
 const t = (key: string, params?: Record<string, string | number>) => translate("fr", key, params);
@@ -50,5 +50,13 @@ describe("temps de l'entité météo de HA (issue 454)", () => {
     expect(precipitation({ ...DAY, precipitation: 0.4, precipitation_unit: "in" })).toBe("0,4 in");
     expect(temperatureRange(t, { ...DAY, temperature_min: null, temperature_unit: "°F" })).toBe("3 °F");
     expect(skyDayText(t, { ...DAY, condition: null, temperature_min: null, temperature_max: null })).toBe("");
+  });
+
+  it("en court : un tiret entre deux températures, jamais à côté d'un signe moins", () => {
+    const day = { ...DAY, temperature_min: 13, temperature_max: 23 };
+    expect([temperatureSpan(t, day), temperatureSpan(t, day, true)]).toEqual(["13–23 °C", "13–23°"]);
+    expect([temperatureSpan(t, DAY), temperatureSpan(t, DAY, true)]).toEqual(["−2 à 3 °C", "−2/3°"]);
+    expect(temperatureSpan(t, { ...day, temperature_min: null }, true)).toBe("23°");
+    expect(temperatureSpan(t, { ...day, temperature_min: null, temperature_max: null })).toBe("");
   });
 });

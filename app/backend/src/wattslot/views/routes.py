@@ -39,6 +39,7 @@ from wattslot.planning.runner import programmed_by_hand, programmed_option
 from wattslot.planning.sources import has_production, load_settings
 from wattslot.planning.store import PlanStore
 from wattslot.tariff import off_peak_ranges
+from wattslot.unmetered import announced_runs
 from wattslot.views.day import LATER_KINDS, DayView, Kind, LaterKind, build_day
 from wattslot.views.display import Context, recalculated_production
 from wattslot.views.now import (
@@ -195,6 +196,10 @@ async def week_view_of(state: Any, lang: str = "fr") -> WeekView | None:
                 "full_charge_by_hand": programmed_by_hand(state.database),
             }
         )
+    if view.days:
+        runs = announced_runs(state.database, view.days[0].day, view.days[-1].day)
+        dated = [d.model_copy(update={"announced": runs.get(d.day, [])}) for d in view.days]
+        view = view.model_copy(update={"days": dated})
     # Temps de chaque jour d'après l'entité météo de HA (issue 454), lue au dernier calcul.
     forecast = weather.stored(today.content) if today is not None else None
     if forecast is None:

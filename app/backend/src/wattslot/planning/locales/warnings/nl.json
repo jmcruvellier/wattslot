@@ -31,6 +31,9 @@
     "donnees_impossibles": "Prognoses gestopt vóór {jour}: het verwachte verbruik om {heure} ({kwh} kWh) is meer dan uw huis in een uur kan afnemen ({limite} kWh). Het komt van een sprong van de sensor \"{capteur}\" ({entite}) op {jour_source} om {heure_source}: {kwh_source} kWh in één uur geteld, waarschijnlijk een storing van de sensor. De prognoses voor deze weekdag blijven onjuist tot {jour_fin}.",
     "donnees_impossibles_sans_origine": "Prognoses gestopt vóór {jour}: het verwachte verbruik om {heure} ({kwh} kWh) is meer dan uw huis in een uur kan afnemen ({limite} kWh). Waarschijnlijk vertekent een metersprong het basisverbruik: controleer de geschiedenis van uw energiemeters in Home Assistant."
   },
+  "avertissement_court": {
+    "heure_limite_depassee": "{equipement}: verwacht einde om {fin_min}, na de grens van {heure_limite}."
+  },
   "date": {
     "format": "{jour} {num} {mois} {annee}",
     "jour_0": "maandag",

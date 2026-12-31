@@ -83,6 +83,15 @@ class Link(BaseModel):
     measured_from: datetime | None = None  # ``None`` : rien de mesuré encore
 
 
+class AnnouncedRun(BaseModel):
+    """Équipement sans capteur dont l'utilisateur a dit qu'il tournera ce jour-là."""
+
+    device: str
+    icon: Icon
+    start_hour: int
+    end_hour: int
+
+
 class Unmetered(BaseModel):
     id: str
     name: str = Field(min_length=1, max_length=60)
@@ -512,3 +521,37 @@ def save_dismissed(database: sqlite3.Connection, found: Sequence[Pattern]) -> No
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             (DISMISSED_KEY, json.dumps([one.model_dump() for one in found])),
         )
+
+
+def announced_runs(
+    database: sqlite3.Connection, first: date, last: date
+) -> dict[date, list[AnnouncedRun]]:
+    """Ce que l'utilisateur a dit qui tournera, par jour : une plage par suite d'heures annoncées.
+    Ni « ne tournera pas », ni les heures d'habitude."""
+    made = announced.load(database, first, last)
+    if not made:
+        return {}
+    devices = {device.id: device for device in load(database)}
+    found: dict[date, list[AnnouncedRun]] = {}
+    for day, those in made.items():
+        for one in those:
+            device = devices.get(one.device)
+            if device is None or as_usual(device, day) is None:
+                continue  # supprimé, ou mesuré depuis par son capteur
+            if one.current is None or not one.current.runs:
+                continue
+            runs: list[AnnouncedRun] = []
+            for hour in sorted(one.current.told):
+                if runs and runs[-1].end_hour == hour:
+                    runs[-1].end_hour = hour + 1
+                else:
+                    runs.append(
+                        AnnouncedRun(
+                            device=device.name,
+                            icon=device.icon,
+                            start_hour=hour,
+                            end_hour=hour + 1,
+                        )
+                    )
+            found.setdefault(day, []).extend(runs)
+    return found

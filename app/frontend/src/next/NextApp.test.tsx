@@ -1393,6 +1393,74 @@ describe("nouveau design", () => {
     expect(document.querySelectorAll('.nx-week-detail .nx-seg:not([data-state="planned"])')).toHaveLength(0);
   });
 
+  describe("Semaine : ce qui quitte le volet du jour", () => {
+    const sky = { condition: "sunny", temperature_min: 13, temperature_max: 23, precipitation: null, temperature_unit: "°C", precipitation_unit: "mm", hours: [], now: null };
+    const late = { code: "heure_limite_depassee", info: false, text: "Sèche-linge : ne sera pas terminé avant 10h.", short: "Sèche-linge : fin prévue à 18h30." };
+    const [first, second, ...others] = WEEK.days;
+    const points = WEEK.points.map((point) => ({ ...point, production_kwh: point.hour >= 10 && point.hour < 18 ? 3 : 0 }));
+    const announced = [{ device: "Climatisation", icon: "AirConditioner", start_hour: 14, end_hour: 16 }];
+    const week = { ...WEEK, points, days: [first, { ...second, weather: "sunny", sky, announced, notices: [late] }, ...others] };
+    const tomorrow = { ...TODAY, day: second.day, kind: "tomorrow", notices: [late], weather: { ...TODAY.weather, quality: "sunny", today_gap_percent: 3 } };
+    const show = async (devices = [WASHER, SOLAR, BATTERY], values = {}) => {
+      serve(devices, {
+        "api/views/week": { ...week, ...values },
+        "api/views/tomorrow": tomorrow,
+        [`api/history/day/${second.day}`]: dayReport({ day: second.day, when: "future", view: "tomorrow", measured_until: null }),
+      });
+      await open("#/week");
+      return (await screen.findByText("Demain")).closest("button")!;
+    };
+
+    it("la ligne donne le temps, les heures favorables, l'annonce et l'avertissement en court", async () => {
+      const row = await show();
+      expect(row).toHaveTextContent(/13–23 °C/);
+      expect(row).toHaveTextContent(/Favorable 10h–18h/);
+      expect(row.querySelector("[data-told]")).toHaveTextContent("Climatisation : annoncé de 14h à 16h, sans capteur 14h");
+      expect(row).toHaveTextContent("fin prévue à 18h30");
+      expect(screen.getByText("Annoncé, sans capteur")).toBeInTheDocument();
+      await userEvent.click(row);
+      const detail = document.querySelector(".nx-week-detail")!;
+      // Le volet ne répète pas l'avertissement sur un écran large ; un téléphone le garde entier.
+      await waitFor(() => expect(within(detail as HTMLElement).getByText(late.text).closest(".nx-on-phone")).not.toBeNull());
+      expect(detail).toHaveTextContent("Soleil favorable de");
+      expect(detail).not.toHaveTextContent("3 % de plus");
+    });
+
+    it("deux cycles du même appareil : à chacun son état, et l'heure confirmée fait foi", async () => {
+      const bar = (cycle: string, start: number, launched = false) => ({ cycle, start_hour: start, end_hour: start + 1, energy_kwh: 0.8, action: null, launched, running: false, waiting: false });
+      const actual = { ...bar("Lave-linge", 10), cycle: null };
+      const status = (device: string, planned: number, measured: number | null) => ({ device, appliance: "Lave-linge", status: measured ? "on_time" : "planned", planned_start_min: planned, actual_start_min: measured, running: false, waiting: false, ended_min: null });
+      const today = {
+        ...TODAY,
+        day: first.day,
+        timeline: { ...TODAY.timeline, statuses: [status("Lave-linge", 590, 600), status("Lave-linge #2", 1200, null)], rows: [{ device: "Lave-linge", kind: "cycle", type: "WashingMachine", planned: [bar("Lave-linge", 10, true), bar("Lave-linge #2", 20)], actual: [actual], phase: null, batteries: [], follows: null }] },
+        confirmed_starts: [{ device: "Lave-linge #2", request: null, at_min: 1175 }],
+      };
+      const devices = [600, 1200].map((start) => ({ device: "Lave-linge", start_min: start, end_min: start + 60 }));
+      serve([WASHER, SOLAR, BATTERY], { "api/views/week": { ...week, days: [{ ...first, devices }, ...week.days.slice(1)] }, "api/views/today": today });
+      await open("#/week");
+      const row = (await screen.findByText("Aujourd'hui", { selector: ".nx-week-sun *" })).closest("button")!;
+      await waitFor(() => expect([...row.querySelectorAll("[data-state]")].map((item) => [item.getAttribute("data-state"), item.querySelector("small")!.lastChild!.textContent])).toEqual([["done", "10h"], ["confirmed", "19h35"]]));
+    });
+
+    it("Courbes et Tableau : le volet garde l'avertissement, le tableau dit le temps", async () => {
+      await userEvent.click(await show());
+      await userEvent.click(screen.getByRole("tab", { name: "Tableau" }));
+      expect(screen.queryByText("Annoncé, sans capteur")).toBeNull();
+      expect(screen.getByRole("rowheader", { name: /13–23 °C.*Favorable 10h–18h/ })).toBeInTheDocument();
+      const short = await within(document.querySelector(".nx-week-detail") as HTMLElement).findByText(late.short);
+      expect(short.closest(".nx-on-phone")).toBeNull();
+    });
+
+    it("sans panneaux ni batterie : ni production, ni heures favorables, ni niveau", async () => {
+      const row = await show([WASHER], { solar: false });
+      expect(row).toHaveTextContent(/13–23 °C/);
+      expect(row).not.toHaveTextContent(/Favorable|kWh|Max\./);
+      expect(row.closest("ul")).toHaveAttribute("data-sun", "false");
+      expect(screen.getByRole("heading", { name: "Planning de la semaine" })).toBeInTheDocument();
+    });
+  });
+
   it("Semaine : hier n'est pas dit sans départ tant que ses appareils ne sont pas lus", async () => {
     serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ when: "past", view: "yesterday" }), "api/views/yesterday": new Promise(() => {}) });
     await open("#/week");

@@ -31,6 +31,9 @@
     "donnees_impossibles": "Prévisions arrêtées avant le {jour} : la consommation prévue à {heure} ({kwh} kWh) dépasse ce que votre maison peut tirer en une heure ({limite} kWh). Elle vient d'un saut du capteur « {capteur} » ({entite}) le {jour_source} à {heure_source} : {kwh_source} kWh comptés en une heure, sans doute une coupure du capteur. Les prévisions de ce jour de la semaine resteront faussées jusqu'au {jour_fin}.",
     "donnees_impossibles_sans_origine": "Prévisions arrêtées avant le {jour} : la consommation prévue à {heure} ({kwh} kWh) dépasse ce que votre maison peut tirer en une heure ({limite} kWh). Un saut de compteur fausse sans doute la consommation de base : vérifiez l'historique de vos compteurs d'énergie dans Home Assistant."
   },
+  "avertissement_court": {
+    "heure_limite_depassee": "{equipement} : fin prévue à {fin_min}, après la limite de {heure_limite}."
+  },
   "date": {
     "format": "{jour} {num} {mois} {annee}",
     "jour_0": "Lundi",
