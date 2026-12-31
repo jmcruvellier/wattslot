@@ -140,6 +140,13 @@ describe("courbes mesurées dans l'heure entamée", () => {
     expect(openNet(open(14.5))?.kw).toBeCloseTo(-0.8);
     expect(openNet({ hour: 14, bought: mean(1, 14.5), sold: mean(1, 14.2) })).toBeUndefined();
   });
+
+  it("rien de vendu : l'achat est montré, même si son compteur attend son pas suivant", () => {
+    expect(openNet({ hour: 14, bought: mean(1, 14.2), sold: mean(0, 14.5) })).toMatchObject({ kw: 1, until: 14.2 });
+    expect(openNet({ hour: 14, bought: mean(0, 14.5), sold: mean(1, 14.2) })).toMatchObject({ kw: -1, until: 14.2 });
+    // La vente n'est connue que jusqu'à 14h12 : la suite peut être vendue.
+    expect(openNet({ hour: 14, bought: mean(1, 14.5), sold: mean(0, 14.2) })).toBeUndefined();
+  });
 });
 
 describe("niveau de chaque batterie", () => {
