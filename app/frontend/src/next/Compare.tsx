@@ -8,7 +8,7 @@ import { clock, percentText, wholeHour } from "../plan/format";
 import type { BatteryCurve, DayView } from "../plan/types";
 import type { DayReport, FirstForecast, OpenLevel, ReportHour } from "./data";
 import { COLORS } from "./model";
-import { levelPoints, meanPoints, openMean, openNet, openOf } from "./openHours";
+import { compareOpen, levelPoints, meanPoints, openMean, openNet, openOf } from "./openHours";
 import type { Which } from "./panel";
 import Plot from "./Plot";
 import { toEdges, type Line, type LinePoint } from "./plotMath";
@@ -77,19 +77,17 @@ export function CompareChart({ report }: { report: DayReport }) {
   ];
   const known = planned.some((point) => point.y !== null);
   const text = (value: number | null | undefined) => (value == null ? "—" : level ? percentText(value) : energyText(value, 2));
-  const soFar = (hour: number) => {
-    const open = openAt(hour);
-    const own = level ? open?.soc : which === "grid" ? openNet(open) : openMean(open, which === "sun" ? "production" : "consumption");
-    if (!own || measured.get(hour) != null) return null;
-    return `${text("percent" in own ? own.percent : own.kwh)} (${t("next.until", { time: clock(own.until * 60, language) })})`;
-  };
-  const gap = (hour: number) => {
-    const [before, after] = [forecastAt(first, which, hour), measured.get(hour) ?? null];
+  const gap = (before: number | null, after: number | null) => {
     if (before === null || after === null) return "—";
     const value = shownGap(after, before, level ? 0 : 2);
     if (level) return value === 0 ? "–" : t(value > 0 ? "next.level_higher" : "next.level_lower");
     const size = energyText(Math.abs(value), 2);
     return `${value > 0 ? "+" : value < 0 ? "−" : ""}${size}`;
+  };
+  const readOpen = (hour: number) => {
+    const open = openAt(hour);
+    const own = level ? open?.soc : which === "grid" ? openNet(open) : openMean(open, which === "sun" ? "production" : "consumption");
+    return measured.get(hour) == null ? compareOpen(open, own, forecastAt(first, which, hour), text, gap, language, t) : null;
   };
   return (
     <section className="nx-compare">
@@ -115,12 +113,14 @@ export function CompareChart({ report }: { report: DayReport }) {
             stops={HOURS.map((hour) => hour + 0.5)}
             read={(x) => {
               const hour = Math.min(23, Math.floor(x));
+              const now = readOpen(hour);
+              if (now) return now;
               return {
                 title: `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)}`,
                 rows: [
                   { label: t("next.first_forecast"), value: text(forecastAt(first, which, hour)) },
-                  { label: t("next.measured"), value: soFar(hour) ?? text(measured.get(hour)) },
-                  { label: t("next.gap_column"), value: gap(hour) },
+                  { label: t("next.measured"), value: text(measured.get(hour)) },
+                  { label: t("next.gap_column"), value: gap(forecastAt(first, which, hour), measured.get(hour) ?? null) },
                 ],
               };
             }}

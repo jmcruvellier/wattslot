@@ -96,6 +96,33 @@ export function sameSpan(planned: number | null, own: { until: number } | null |
 export const levelAt = (planned: number | null, hour: number, language: Language, t: T): string =>
   planned === null ? "—" : t("next.level_at", { percent: percent(planned), time: wholeHour(hour + 1, language) });
 
+/** Première prévision face à l'heure entamée, sur les mêmes minutes. 51 minutes mesurées face à une
+ * heure entière prévue annonçaient presque la même valeur, quand la courbe montrait un écart
+ * (31/12/2026). Le niveau prévu est celui de la fin de l'heure : aucun écart à donner. */
+export function compareOpen(
+  open: OpenHour | undefined,
+  own: OpenMean | OpenLevel | null | undefined,
+  planned: number | null,
+  text: (value: number) => string,
+  gap: (before: number | null, after: number | null) => string,
+  language: Language,
+  t: T,
+): Reading | null {
+  if (!open || !own) return null;
+  const level = "percent" in own;
+  const share = Math.min(1, Math.max(0, own.until - open.hour));
+  const whole = share >= 1 - FULL;
+  const found = level || planned === null ? "—" : gap(whole ? planned : planned * share, own.kwh);
+  return {
+    title: `${wholeHour(open.hour, language)} – ${timeOf(own.until, open.hour, language)}`,
+    rows: [
+      { label: t("next.first_forecast"), value: level ? levelAt(planned, open.hour, language, t) : sameSpan(planned, own, open, text) },
+      { label: t("next.measured"), value: text(level ? own.percent : own.kwh) },
+      { label: t("next.gap_column"), value: whole || found === "—" ? found : `≈ ${found}` },
+    ],
+  };
+}
+
 export interface HourLine {
   key?: string;
   label: string;
