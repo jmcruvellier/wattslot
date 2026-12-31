@@ -1455,6 +1455,38 @@
     "reset": "Remove the need",
     "hint": "The energy is delivered before the given hour, without exceeding the maximum power (that of the socket or charger)."
   },
+  "roof": {
+    "title": "Panels on the roof",
+    "location": "Location",
+    "count": "Number of panels",
+    "describe": "See your panels on the roof: enter how many you have",
+    "open": "Solar panels: open the details",
+    "limit": "The roof in Now has no room to draw {count} more: the gauges stay correct.",
+    "tab": "On the roof",
+    "moves_one": "You are moving the panel of {place}.",
+    "moves_all": "You are moving the {count} panels of {place} together; they are outlined.",
+    "moves_group": "You are moving the {count} panels of {place} together.",
+    "ringed": "Selected: {device}.",
+    "shape": "Layout",
+    "line": "In a row",
+    "column": "In a column",
+    "two_rows": "On two rows",
+    "side": "Side",
+    "move": "Move",
+    "left": "Left",
+    "right": "Right",
+    "left_of": "Left of {place}",
+    "right_of": "Right of {place}",
+    "height": "Height",
+    "top": "Top",
+    "bottom": "Bottom",
+    "order": "Order within the group",
+    "order_rows": "Top row first, from left to right.",
+    "reverse": "Reverse the order",
+    "move_one": "Move {device}",
+    "edit": "Edit the installation in Your home",
+    "save": "Save"
+  },
   "panels": {
     "title": "Panels of {device}",
     "unset": "Not described. Without a forecast in the Home Assistant Energy dashboard, describe your panels: the application will compute a forecast with Open-Meteo.",
@@ -2796,7 +2828,7 @@
         "subscription": "Subscription and power",
         "resale": "Selling the surplus"
       },
-      "panels_help": "These panels are used to calculate a forecast with Open-Meteo, only if the Home Assistant Energy dashboard gives none. Describe one array per orientation (a roof slope, a pergola…): its peak power is on the installer’s invoice or contract.",
+      "panels_help": "These panels are used to calculate a forecast with Open-Meteo, only if the Home Assistant Energy dashboard gives none. Describe one array per orientation (a roof slope, a pergola…): its peak power is on the installer’s invoice or contract. The number of panels and their location are used to draw your roof in Now. Give the same location to the installations to group together.",
       "graph_help": "Using the graph"
     },
     "unattributed": {

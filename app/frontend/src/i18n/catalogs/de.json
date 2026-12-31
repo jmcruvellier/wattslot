@@ -1455,6 +1455,38 @@
     "reset": "Bedarf entfernen",
     "hint": "Die Energie wird vor der angegebenen Uhrzeit geliefert, ohne die maximale Leistung (die der Steckdose oder des Ladegeräts) zu überschreiten."
   },
+  "roof": {
+    "title": "Module auf dem Dach",
+    "location": "Standort",
+    "count": "Anzahl der Module",
+    "describe": "Ihre Module auf dem Dach sehen: Anzahl angeben",
+    "open": "Solarmodule: Details öffnen",
+    "limit": "Das Dach unter Jetzt hat keinen Platz für {count} weitere: Die Füllstände bleiben richtig.",
+    "tab": "Auf dem Dach",
+    "moves_one": "Sie verschieben das Modul von {place}.",
+    "moves_all": "Sie verschieben die {count} umrandeten Module von {place} gemeinsam.",
+    "moves_group": "Sie verschieben die {count} Module von {place} gemeinsam.",
+    "ringed": "Ausgewählt: {device}.",
+    "shape": "Anordnung",
+    "line": "In einer Reihe",
+    "column": "Übereinander",
+    "two_rows": "In zwei Reihen",
+    "side": "Seite",
+    "move": "Verschieben",
+    "left": "Links",
+    "right": "Rechts",
+    "left_of": "Links von {place}",
+    "right_of": "Rechts von {place}",
+    "height": "Höhe",
+    "top": "Oben",
+    "bottom": "Unten",
+    "order": "Reihenfolge in der Gruppe",
+    "order_rows": "Zuerst die obere Reihe, von links nach rechts.",
+    "reverse": "Reihenfolge umkehren",
+    "move_one": "{device} verschieben",
+    "edit": "Anlage unter Ihr Haus ändern",
+    "save": "Speichern"
+  },
   "panels": {
     "title": "Module von {device}",
     "unset": "Nicht beschrieben. Ohne Prognose im Energie-Dashboard von Home Assistant beschreiben Sie Ihre Module: Die Anwendung berechnet eine Prognose mit Open-Meteo.",
@@ -2796,7 +2828,7 @@
         "subscription": "Grundpreis und Leistung",
         "resale": "Verkauf des Überschusses"
       },
-      "panels_help": "Mit diesen Modulen wird eine Prognose mit Open-Meteo berechnet, nur wenn das Energie-Dashboard von Home Assistant keine liefert. Beschreiben Sie ein Feld je Ausrichtung (Dachseite, Pergola…): Die Spitzenleistung steht auf der Rechnung oder im Vertrag des Installateurs.",
+      "panels_help": "Mit diesen Modulen wird eine Prognose mit Open-Meteo berechnet, nur wenn das Energie-Dashboard von Home Assistant keine liefert. Beschreiben Sie ein Feld je Ausrichtung (Dachseite, Pergola…): Die Spitzenleistung steht auf der Rechnung oder im Vertrag des Installateurs. Die Anzahl der Module und ihr Standort dienen dazu, Ihr Dach unter Jetzt zu zeichnen. Geben Sie den Anlagen, die zusammengehören, denselben Standort.",
       "graph_help": "Den Graphen bedienen"
     },
     "unattributed": {

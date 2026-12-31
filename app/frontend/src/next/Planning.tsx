@@ -15,6 +15,8 @@ import { planAlerts } from "./alerts";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type DayReport } from "./data";
 import { RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
+import { RoofedHouse } from "./RoofedHouse";
+import { roofOf } from "./roof";
 import { DeviceGlyph, Glyph } from "./icons";
 import { ChargeForecast, DayNotices, optionsOf, SunText, useFullChargeOn, WeekCharge } from "./notices";
 import { unread, wholeNow, type Source } from "./installation";
@@ -162,6 +164,7 @@ function Moment({ view, loading: reading }: { view: DayView | undefined; loading
   const loading = reading || waiting;
   const hasSun = view ? view.solar !== false : house.solar;
   const hasBattery = view ? view.battery_capacity_kwh !== null : house.battery;
+  const roof = hasSun ? roofOf(house) : null;
   const items: { which: Which; name: string; value: string; state: string; off?: boolean }[] = [];
   // Tant que la vue du jour n'est pas lue, rien ne dit qu'un relevé manque.
   const none = loading ? t("next.loading") : unread(now, language, t);
@@ -208,7 +211,10 @@ function Moment({ view, loading: reading }: { view: DayView | undefined; loading
   return (
     <>
     <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={longText(now)}>
-      <img src={hasSun ? solar : plain} width={1104} height={736} alt="" />
+      {roof ? <RoofedHouse groups={roof} /> : (
+        // Tant que la maison n'est pas lue, son toit n'est pas connu : pas de panneaux qui changent sous les yeux.
+        <img src={hasSun ? solar : plain} width={1104} height={736} alt="" data-waiting={!house.ready || undefined} />
+      )}
       {items.map((item) => (
         <Plain
           key={item.which}

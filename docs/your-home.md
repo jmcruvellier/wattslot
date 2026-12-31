@@ -61,6 +61,17 @@ A constraint is strict by default. Tick **Soft** to have it met if possible: oth
 
 Needed only if Home Assistant's Energy dashboard has no solar forecast: describe each **array** (one per orientation) with its **peak power** (kWp, on the installer's invoice), its **tilt** and its **orientation**, plus the inverter's maximum power if it caps the production. WattSlot then computes a forecast with Open-Meteo, at your Home Assistant's location (rounded). A forecast integration in Home Assistant (Forecast.Solar, Solcast…) is usually more accurate.
 
+### Panels on the roof
+
+To see your own panels on the house of **Now**, open **Settings › Your home › Solar panels** and give two more things for each installation:
+
+- its **location**: terrace, garage, garden… The panels of one location are drawn together, slightly apart from the others. Leave it empty if all your panels are in the same place.
+- its **number of panels**, all arrays together.
+
+Each panel fills with what its installation produces, out of its peak power, or of the inverter's maximum power if that is smaller. While an installation has no number of panels, the roof keeps its usual drawing. The roof has room for ten panels, fewer with several locations: beyond that, each location keeps its share. The forecast does not depend on these two fields.
+
+To choose where a group of panels stands, open one of its installations (click a panel on a computer, or **Devices › Sun › Installations**), then its **On the roof** tab: in a row, in a column or on two rows, to the left or right of the others, at the top or bottom. When a location has several installations, **Order within the group** puts them in the order of your real roof: choose one and move it to the left or right, or reverse them all. The preview follows each choice, and **Save** keeps it for the whole location. The roof has two rows of five panels: a choice that does not fit with the other groups is struck through. The sensors, name and type of an installation are in its card, in **Settings › Your home › Solar panels**.
+
 ## Three-phase homes
 
 > **Experimental.** Three-phase support has been checked on simulated homes and is only starting to run on real installations. If something looks wrong in yours, please [tell us](https://github.com/jmcruvellier/wattslot/issues) and attach the report from **Settings › Status**.

@@ -612,10 +612,18 @@ wattslot:objectivePreset a owl:DatatypeProperty ;
 wattslot:order a owl:DatatypeProperty ;
 	rdfs:label "order"@en , "rang"@fr ;
 	rdfs:range xsd:integer .
+wattslot:panelCount a owl:DatatypeProperty ;
+	rdfs:domain wattslot:SolarPanels ;
+	rdfs:label "nombre de panneaux"@fr , "number of panels"@en ;
+	rdfs:range xsd:integer .
 wattslot:panelsEfficiency a owl:DatatypeProperty ;
 	rdfs:domain wattslot:SolarPanels ;
 	rdfs:label "overall efficiency (excluding temperature)"@en , "rendement global (hors température)"@fr ;
 	rdfs:range xsd:double .
+wattslot:panelsLocation a owl:DatatypeProperty ;
+	rdfs:domain wattslot:SolarPanels ;
+	rdfs:label "emplacement des panneaux"@fr , "location of the panels"@en ;
+	rdfs:range xsd:string .
 wattslot:peakPowerKw a owl:DatatypeProperty ;
 	rdfs:domain wattslot:PanelArray ;
 	rdfs:label "peak power (kWp)"@en , "puissance crête (kWc)"@fr ;
@@ -669,6 +677,22 @@ wattslot:role a owl:ObjectProperty ;
 	rdfs:domain wattslot:Sensor ;
 	rdfs:label "role"@en , "rôle"@fr ;
 	rdfs:range wattslot:Role .
+wattslot:roofOrder a owl:DatatypeProperty ;
+	rdfs:domain wattslot:SolarPanels ;
+	rdfs:label "position on the drawn roof, left to right"@en , "rang sur le toit dessiné, de gauche à droite"@fr ;
+	rdfs:range xsd:integer .
+wattslot:roofRank a owl:DatatypeProperty ;
+	rdfs:domain wattslot:SolarPanels ;
+	rdfs:label "position within its group, on the drawn roof"@en , "rang dans son groupe, sur le toit dessiné"@fr ;
+	rdfs:range xsd:integer .
+wattslot:roofRow a owl:DatatypeProperty ;
+	rdfs:domain wattslot:SolarPanels ;
+	rdfs:label "rangée du toit dessiné (haut ou bas)"@fr , "row of the drawn roof (top or bottom)"@en ;
+	rdfs:range xsd:string .
+wattslot:roofRows a owl:DatatypeProperty ;
+	rdfs:domain wattslot:SolarPanels ;
+	rdfs:label "rangées sur le toit dessiné"@fr , "rows on the drawn roof"@en ;
+	rdfs:range xsd:integer .
 wattslot:season a owl:DatatypeProperty ;
 	rdfs:label "saison"@fr , "season"@en ;
 	rdfs:range xsd:string .

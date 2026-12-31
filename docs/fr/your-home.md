@@ -61,6 +61,17 @@ Une contrainte est stricte par défaut. Cochez **Souple** pour qu'elle soit resp
 
 Seulement si le tableau Énergie de Home Assistant n'a pas de prévision solaire : décrivez chaque **champ** (un par orientation) avec sa **puissance crête** (kWc, sur la facture de l'installateur), son **inclinaison** et son **orientation**, plus la puissance maximale de l'onduleur s'il plafonne la production. WattSlot calcule alors une prévision avec Open-Meteo, à l'emplacement (arrondi) de votre Home Assistant. Une intégration de prévision dans Home Assistant (Forecast.Solar, Solcast…) est en général plus juste.
 
+### Panneaux sur le toit
+
+Pour voir vos propres panneaux sur la maison de **Maintenant**, ouvrez **Réglages › Votre maison › Panneaux solaires** et indiquez deux choses de plus pour chaque installation :
+
+- son **emplacement** : terrasse, garage, jardin… Les panneaux d'un même emplacement sont dessinés ensemble, un peu à l'écart des autres. Laissez vide si tous vos panneaux sont au même endroit.
+- son **nombre de panneaux**, tous champs réunis.
+
+Chaque panneau se remplit selon ce que produit son installation, par rapport à sa puissance crête, ou à la puissance maximale de l'onduleur si elle est plus petite. Tant qu'une installation n'a pas de nombre de panneaux, le toit garde son dessin habituel. Le toit a la place de dix panneaux, un peu moins avec plusieurs emplacements : au-delà, chaque emplacement garde sa part. La prévision ne dépend pas de ces deux champs.
+
+Pour choisir la place d'un groupe de panneaux, ouvrez l'une de ses installations (cliquez sur un panneau sur ordinateur, ou **Appareils › Soleil › Installations**), puis son onglet **Sur le toit** : en ligne, en colonne ou sur deux rangées, à gauche ou à droite des autres, en haut ou en bas. Quand un emplacement a plusieurs installations, **Ordre dans le groupe** les range comme sur votre vrai toit : choisissez-en une et déplacez-la à gauche ou à droite, ou inversez-les toutes. L'aperçu suit chaque choix, et **Enregistrer** le garde pour tout l'emplacement. Le toit a deux rangées de cinq panneaux : un choix qui ne tient pas avec les autres groupes est barré. Les capteurs, le nom et le type d'une installation sont dans sa carte, dans **Réglages › Votre maison › Panneaux solaires**.
+
 ## Maisons en triphasé
 
 > **Expérimental.** Le triphasé a été vérifié sur des maisons simulées et commence seulement à tourner sur de vraies installations. Si quelque chose vous semble faux chez vous, [dites-le-nous](https://github.com/jmcruvellier/wattslot/issues) en joignant le rapport de **Réglages › État**.

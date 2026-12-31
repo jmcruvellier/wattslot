@@ -1455,6 +1455,38 @@
     "reset": "De behoefte verwijderen",
     "hint": "De energie wordt vóór het opgegeven uur geleverd, zonder het maximale vermogen (dat van het stopcontact of de lader) te overschrijden."
   },
+  "roof": {
+    "title": "Panelen op het dak",
+    "location": "Locatie",
+    "count": "Aantal panelen",
+    "describe": "Uw panelen op het dak zien: vul in hoeveel u er hebt",
+    "open": "Zonnepanelen: details openen",
+    "limit": "Het dak in Nu heeft geen plaats voor nog {count}: de meters blijven juist.",
+    "tab": "Op het dak",
+    "moves_one": "U verplaatst het paneel van {place}.",
+    "moves_all": "U verplaatst de {count} omlijnde panelen van {place} samen.",
+    "moves_group": "U verplaatst de {count} panelen van {place} samen.",
+    "ringed": "Selectie: {device}.",
+    "shape": "Indeling",
+    "line": "Op een rij",
+    "column": "Onder elkaar",
+    "two_rows": "Op twee rijen",
+    "side": "Kant",
+    "move": "Verplaatsen",
+    "left": "Links",
+    "right": "Rechts",
+    "left_of": "Links van {place}",
+    "right_of": "Rechts van {place}",
+    "height": "Hoogte",
+    "top": "Boven",
+    "bottom": "Onder",
+    "order": "Volgorde in de groep",
+    "order_rows": "Eerst de bovenste rij, van links naar rechts.",
+    "reverse": "Volgorde omkeren",
+    "move_one": "{device} verplaatsen",
+    "edit": "Installatie wijzigen in Uw huis",
+    "save": "Opslaan"
+  },
   "panels": {
     "title": "Panelen van {device}",
     "unset": "Niet beschreven. Zonder prognose in het energiedashboard van Home Assistant beschrijft u uw panelen: de toepassing berekent een prognose met Open-Meteo.",
@@ -2796,7 +2828,7 @@
         "subscription": "Abonnement en vermogen",
         "resale": "Verkoop van het overschot"
       },
-      "panels_help": "Deze panelen dienen om een voorspelling met Open-Meteo te berekenen, alleen als het Energie-dashboard van Home Assistant er geen geeft. Beschrijf één veld per oriëntatie (een dakvlak, een pergola…): het piekvermogen staat op de factuur of het contract van de installateur.",
+      "panels_help": "Deze panelen dienen om een voorspelling met Open-Meteo te berekenen, alleen als het Energie-dashboard van Home Assistant er geen geeft. Beschrijf één veld per oriëntatie (een dakvlak, een pergola…): het piekvermogen staat op de factuur of het contract van de installateur. Het aantal panelen en hun locatie dienen om uw dak in Nu te tekenen. Geef installaties die bij elkaar horen dezelfde locatie.",
       "graph_help": "De graaf gebruiken"
     },
     "unattributed": {

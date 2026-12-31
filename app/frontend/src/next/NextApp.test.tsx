@@ -188,6 +188,117 @@ describe("nouveau design", () => {
     expect(await screen.findByRole("heading", { name: "Soleil" })).toBeInTheDocument();
   });
 
+  it("Toit de Maintenant : les panneaux déclarés, leur jauge, et leur installation au clic", async () => {
+    const shed = device("shed", "SolarInstallation", "Cabane");
+    const rules = (key: string, roof: object) => ({ key, behavior: "ProductionBehavior", automation: "InformAutomation", planned: false, default: true, ...roof });
+    const described = (count: number | null, kwp: number) => ({ panels: { arrays: [{ kwp, tilt: 30, azimuth: 180 }], inverter_kw: null, efficiency: 0.9, count, location: null } });
+    const configuration = (roof: object) => ({ version: 1, tariff: null, battery: null, objective: null, devices: [rules("solar", described(4, 1)), rules("shed", roof)] });
+    const now = {
+      "api/views/today": { ...TODAY, now: { ...TODAY.now, production_w: 516 } },
+      "api/history/devices": [energy("solar", "Panneaux", 9, { power_w: 420 }), energy("shed", "Cabane", 2, { power_w: 96 })],
+    };
+    // Une installation n'a pas dit combien elle a de panneaux : le toit habituel.
+    serve([WASHER, SOLAR, shed], { ...now, "api/configuration": configuration({}) });
+    await open("#/today");
+    await waitFor(() => expect(document.querySelector(".nx-moment > img")).not.toBeNull());
+    expect(document.querySelector(".nx-roofed")).toBeNull();
+    cleanup();
+
+    serve([WASHER, SOLAR, shed], { ...now, "api/configuration": configuration(described(2, 0.4)) });
+    await open("#/today");
+    const panels = await screen.findByRole("button", { name: /Panneaux : 420 W, 42 %/ });
+    expect(panels.querySelectorAll(".nx-roof-hit")).toHaveLength(4);
+    expect(panels.querySelectorAll(".nx-roof-empty")).toHaveLength(4);
+    const other = screen.getByRole("button", { name: "Cabane : 96 W, 24 %" });
+    expect(other.querySelectorAll(".nx-roof-hit")).toHaveLength(2);
+    // La bulle est celle des graphiques, pas celle du navigateur.
+    expect(document.querySelector(".nx-roofed title")).toBeNull();
+    await userEvent.hover(other);
+    expect(document.querySelector(".nx-reading")).toHaveTextContent("Cabane96 W, 24 %");
+    await userEvent.unhover(other);
+    expect(document.querySelector(".nx-reading")).toBeNull();
+    await userEvent.setup().click(other);
+    // Sa fiche s'ouvre à droite, comme celle de « Soleil » : la maison reste affichée.
+    const right = screen.getByRole("region", { name: "Détail" });
+    expect(await within(right).findByRole("heading", { name: "Cabane" })).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(within(right).getByRole("tab", { name: "Sur le toit" }));
+    expect(await within(right).findByRole("img", { name: "Panneaux sur le toit" })).toBeInTheDocument();
+    await user.click(within(right).getByRole("button", { name: /Tout le soleil/ }));
+    await user.click(await within(right).findByRole("tab", { name: /Installations/ }));
+    await user.click(await within(right).findByRole("button", { name: /Panneaux/ }));
+    expect(await within(right).findByRole("heading", { name: "Panneaux" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/today");
+    expect(document.querySelector(".nx-roofed")).not.toBeNull();
+    await user.click(within(right).getByRole("button", { name: "Retour" }));
+    expect(within(right).getByRole("heading", { name: "Le fil de la journée" })).toBeInTheDocument();
+  });
+
+  it("Sur le toit : la place d'un groupe s'essaie puis s'enregistre ; ses réglages sont dans Votre maison", async () => {
+    const shed = device("shed", "SolarInstallation", "Cabane");
+    const rules = (key: string, count: number, location: string) => ({
+      key, behavior: "ProductionBehavior", automation: "InformAutomation", planned: false, default: false,
+      panels: { arrays: [{ kwp: 1, tilt: 30, azimuth: 180 }], inverter_kw: null, efficiency: 0.9, count, location },
+    });
+    const configuration = { version: 1, tariff: null, battery: null, objective: null, devices: [rules("solar", 4, "Jardin"), rules("shed", 2, "Garage")] };
+    serve([WASHER, SOLAR, shed], { "api/configuration": configuration });
+    await open("#/home/device/shed/roof");
+    const user = userEvent.setup();
+    const press = (name: string | RegExp) => screen.findByRole("button", { name });
+    expect(await press(/En colonne/)).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("group", { name: "Hauteur" })).toBeNull(); // deux rangées : toute la hauteur
+    // Jardin prend ses deux rangées : à côté, deux panneaux en ligne tiennent, en haut ou en bas.
+    await user.click(await press(/En ligne/));
+    await user.click(await press("En bas"));
+    expect(screen.getByRole("button", { name: "À droite de Jardin" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(await press("À gauche de Jardin"));
+    expect(screen.getByText("Modifications non enregistrées")).toBeInTheDocument();
+    await user.click(await press("Enregistrer"));
+    await screen.findByText("Réglages enregistrés.");
+    const put = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "PUT")!;
+    const sent = JSON.parse(String(put[1]!.body)) as { devices: { panels: object }[] };
+    expect(sent.devices[0].panels).toMatchObject({ roof_rows: 2, roof_row: null, roof_order: 1 });
+    expect(sent.devices[1].panels).toMatchObject({ roof_rows: 1, roof_row: "bottom", roof_order: 0 });
+    cleanup();
+
+    // L'ancienne adresse de ses réglages, celle des avertissements, mène à sa carte.
+    serve([WASHER, SOLAR, shed], { "api/configuration": configuration });
+    await open("#/home/device/shed/settings");
+    const card = await screen.findByRole("group", { name: /Cabane/ });
+    expect(within(card).getByLabelText("Nombre de panneaux")).toHaveValue("2");
+    await user.click(within(card).getByText("Capteurs, nom et type"));
+    await user.clear(within(card).getByLabelText("Nom"));
+    await user.type(within(card).getByLabelText("Nom"), "Abri");
+    await user.click(screen.getByRole("button", { name: "Enregistrer les réglages" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PUT").map(([url]) => String(url))).toEqual(["api/home", "api/configuration"]));
+    const home = vi.mocked(fetch).mock.calls.find(([url, init]) => init?.method === "PUT" && String(url) === "api/home")!;
+    expect((JSON.parse(String(home[1]!.body)) as { devices: { name: string }[] }).devices.map((item) => item.name)).toContain("Abri");
+  });
+
+  it("Sur le toit : l'ordre dans un groupe s'inverse, ou se change une installation à la fois", async () => {
+    const parts = ["Un", "Deux", "Trois"].map((name) => device(name.toLowerCase(), "SolarInstallation", name));
+    const panels = { arrays: [{ kwp: 1, tilt: 30, azimuth: 180 }], inverter_kw: null, efficiency: 0.9, count: 1, location: "Jardin" };
+    const rules = parts.map(({ key }) => ({ key, behavior: "ProductionBehavior", automation: "InformAutomation", planned: false, default: false, panels }));
+    serve([WASHER, ...parts], { "api/configuration": { version: 1, tariff: null, battery: null, objective: null, devices: rules } });
+    await open("#/home/device/un/roof");
+    const user = userEvent.setup();
+    const order = await screen.findByRole("group", { name: "Ordre dans le groupe" });
+    const names = () => within(order).getAllByRole("listitem").map((item) => item.textContent);
+    const before = names();
+    await user.click(within(order).getByRole("button", { name: "Inverser l'ordre" }));
+    expect(names()).toEqual([...before].reverse());
+    await user.click(within(order).getByRole("button", { name: names()[0]! }));
+    expect(within(order).getByRole("button", { name: "À gauche" })).toBeDisabled();
+    await user.click(within(order).getByRole("button", { name: "À droite" }));
+    const wanted = [before[1], before[2], before[0]];
+    expect(names()).toEqual(wanted);
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await screen.findByText("Réglages enregistrés.");
+    const put = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "PUT")!;
+    const sent = JSON.parse(String(put[1]!.body)) as { devices: { key: string; panels: { roof_rank: number } }[] };
+    expect([...sent.devices].sort((a, b) => a.panels.roof_rank - b.panels.roof_rank).map((item) => item.key)).toEqual(wanted.map((name) => name!.toLowerCase()));
+  });
+
   it("Bilan : ce qu'aucun appareil n'explique est dit au-dessus du classement", async () => {
     const energy = (key: string, name: string, kwh: number) => ({ key, name, kind: "WashingMachine", energy_kwh: kwh, cost_eur: 0.2, solar_percent: null, cycles: null });
     const report = dayReport({

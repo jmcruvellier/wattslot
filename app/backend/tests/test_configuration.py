@@ -238,6 +238,31 @@ def test_configuration_api(tmp_path: Path) -> None:
         assert api.get("/api/configuration").json() == saved
 
 
+def test_the_number_and_location_of_the_panels_are_kept_with_them(tmp_path: Path) -> None:
+    """Nombre et emplacement des panneaux : gardés avec leur description, pour le dessin du toit."""
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        api.put("/api/home", json=HOME.model_dump(mode="json"))
+        solar = {"key": "solar", "behavior": "ProductionBehavior", "automation": "InformAutomation"}
+        panels = {"arrays": [{"kwp": 1}], "inverter_kw": 1, "count": 2, "location": " Garage "}
+        panels |= {"roof_rows": 1, "roof_row": "bottom", "roof_order": 1, "roof_rank": 3}
+        body = {"devices": [{**solar, "panels": panels}]}
+        assert api.put("/api/configuration", json=body).status_code == 200
+        read = api.get("/api/configuration").json()["devices"]
+        kept = next(d for d in read if d["key"] == "solar")["panels"]
+        assert (kept["count"], kept["location"]) == (2, "Garage")
+        assert kept["roof_rank"] == 3
+        assert (kept["roof_rows"], kept["roof_row"], kept["roof_order"]) == (1, "bottom", 1)
+        for wrong in (
+            {"count": 0},
+            {"count": 1.5},
+            {"location": "x" * 61},
+            {"roof_rows": 3},
+            {"roof_row": "left"},
+        ):
+            refused = {"devices": [{**solar, "panels": {**panels, **wrong}}]}
+            assert api.put("/api/configuration", json=refused).status_code == 422
+
+
 @pytest.mark.parametrize("name", profiles.names())
 def test_default_settings_are_valid_for_every_profile(name: str) -> None:
     """Lot 4.7 : qui ne déplie aucun réglage avancé enregistre les réglages par défaut, valides."""

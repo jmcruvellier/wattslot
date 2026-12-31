@@ -26,6 +26,7 @@ import { usePanel } from "./panel";
 import { EnergyMonth, EnergyToday } from "./PanelView";
 import Plot from "./Plot";
 import { closedAlone, useRequests } from "./requests";
+import { RoofTab } from "./RoofTab";
 import type { DeviceTab } from "./routes";
 import { useSeries } from "./series";
 import { SeriesKey } from "./SeriesKey";
@@ -49,11 +50,11 @@ const OWN_SIDES: Record<Source, { label: string; color: string }[]> = {
   ],
 };
 
-export function DeviceFile({ device: key, tab, at, row, state }: { device: string; tab: DeviceTab | null; at?: { day: string; minute: number }; row: DayRow | undefined; state: string }) {
+export function DeviceFile({ device: key, tab, at, row, state, aside = false }: { device: string; tab: DeviceTab | null; at?: { day: string; minute: number }; row: DayRow | undefined; state: string; aside?: boolean /* ouverte à côté d'un écran, qui reste affiché */ }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { devices } = useShell();
-  const { go } = usePanel();
+  const { go, open } = usePanel();
   const device = house.devices.find((item) => item.key === key);
   const { data, loading, reload } = useHistory(key, row?.state === "running" || row?.state === "waiting");
   if (!device) return <Message title={t(house.ready ? "next.device_unknown" : "next.loading")} />;
@@ -70,7 +71,8 @@ export function DeviceFile({ device: key, tab, at, row, state }: { device: strin
       : []),
     { key: "months", label: t("next.period.month") },
     { key: "notes", label: t("next.file.notes") },
-    { key: "settings", label: t("next.nav.settings") },
+    // Panneaux : leur place sur le toit ; leurs réglages sont avec ceux de la maison.
+    which === "sun" ? { key: "roof", label: t("roof.tab") } : { key: "settings", label: t("next.nav.settings") },
   ];
   const shown = tabs.find((item) => item.key === tab)?.key ?? tabs[0].key;
   // Arrêté sans que sa fin soit établie : ni « en cours jusqu'à… », ni terminé.
@@ -92,6 +94,7 @@ export function DeviceFile({ device: key, tab, at, row, state }: { device: strin
   );
   const content = () => {
     if (shown === "settings") return <DeviceEditor key={key} device={key} />;
+    if (shown === "roof") return <RoofTab key={key} device={device} />;
     if (alone && which && shown === "today") return <EnergyToday which={which} />;
     if (alone && which && shown === "months") return <EnergyMonth which={which} />;
     if (!data) return wait;
@@ -106,10 +109,10 @@ export function DeviceFile({ device: key, tab, at, row, state }: { device: strin
       icon={<DeviceGlyph kind={kindOf(house, key)} size={36} />}
       title={device.name}
       state={<WithNow>{(now) => said(now)}</WithNow>}
-      up={which && !alone ? { label: t(`next.all_${which}`), onClick: () => go({ view: "devices", device: groupKey(which), tab: null }) } : undefined}
+      up={which && !alone ? { label: t(`next.all_${which}`), onClick: () => (aside ? open({ kind: "energy", which }) : go({ view: "devices", device: groupKey(which), tab: null })) } : undefined}
       tabs={tabs}
       value={shown}
-      onChange={(next) => go({ view: "devices", device: key, tab: next })}
+      onChange={(next) => (aside ? open({ kind: "device", device: key, tab: next }) : go({ view: "devices", device: key, tab: next }))}
     >
       <PastEstimates device={key} />
       {summary?.unchanged_since && <p className="nx-note nx-unchanged">{t("next.upstream.unchanged_file", { date: shortDay(summary.unchanged_since, language) })}</p>}

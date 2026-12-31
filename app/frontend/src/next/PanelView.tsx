@@ -6,7 +6,7 @@ import { lazy, Suspense, useState } from "react";
 import type { HomeDevice } from "../home/types";
 import { useI18n } from "../i18n/I18nProvider";
 import { BatteryList } from "../plan/BatteryList";
-import { kwh, longDate, percent, percentText, time, wholeHour } from "../plan/format";
+import { kwh, longDate, percent, percentText, shareText, time, wholeHour } from "../plan/format";
 import { PlanFullChargePanel } from "../plan/fullCharge";
 import PhasesCard from "../plan/PhasesCard";
 import { capitalized } from "../plan/sky";
@@ -21,6 +21,7 @@ import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
 import { readingNote, useNow, watts as wattsOf, type LiveNow } from "./instant";
 import { WithNow } from "./WithNow";
 import { ownNow, partsOf, wholeNow } from "./installation";
+import { roofOf, shareOf } from "./roof";
 import { BatteryPhases } from "./Compare";
 import { COLORS, dayLines, dayRows, dayTotals, hourReading, houseSoc, offPeak, STACK } from "./model";
 import { usePanel, type Panel, type Which } from "./panel";
@@ -36,6 +37,8 @@ import { periodName, periodStart, shiftPeriod, useFirstPeriod } from "./periods"
 import { Facts, FileFrame, Message, Plain } from "./ui";
 import { energyText } from "./units";
 
+// À la demande : ses formulaires de réglage ne suivent pas tous les volets.
+const DeviceFile = lazy(() => import("./DeviceFile").then((module) => ({ default: module.DeviceFile })));
 const HourPanel = lazy(() => import("./HourPanel"));
 const UnmeteredPanel = lazy(() => import("./UnmeteredForms"));
 const WhyPanel = lazy(() => import("./WhyPanel"));
@@ -44,7 +47,13 @@ export default function PanelView({ panel }: { panel: Panel }) {
   const { t } = useI18n();
   switch (panel.kind) {
     case "energy":
-      return <EnergyFile key={panel.which} which={panel.which} />;
+      return <EnergyFile key={`${panel.which} ${panel.tab ?? ""}`} which={panel.which} first={panel.tab} />;
+    case "device":
+      return (
+        <Suspense fallback={<Message title={t("next.loading")} />}>
+          <DeviceFile key={panel.device} device={panel.device} tab={panel.tab ?? null} row={undefined} state="" aside />
+        </Suspense>
+      );
     case "run":
       return <RunPanel />;
     case "start":
@@ -122,12 +131,19 @@ function ChargePanel({ day }: { day: string }) {
 
 const GLYPHS: Record<Which, GlyphName> = { sun: "sun", home: "house", battery: "battery", grid: "grid" };
 
+/** La fiche d'une installation : dans le volet déjà ouvert à côté de l'écran, sinon sous Appareils. */
+function useOpenPart(aside: boolean) {
+  const { go, open } = usePanel();
+  return (device: string) => (aside ? open({ kind: "device", device }) : go({ view: "devices", device, tab: null }));
+}
+
 /** Soleil, maison, batterie ou réseau, dans leur ensemble : aujourd'hui (mesuré, prévu, écart),
  * jour par jour, et chacune des installations s'il y en a plusieurs. */
-export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: DeviceTab | null; onTab?: (tab: DeviceTab) => void }) {
+export function EnergyFile({ which, tab: given, first = "today", onTab }: { which: Which; first?: DeviceTab; tab?: DeviceTab | null; onTab?: (tab: DeviceTab) => void }) {
   const { language, t } = useI18n();
-  const [own, setOwn] = useState<DeviceTab>("today");
+  const [own, setOwn] = useState<DeviceTab>(first);
   const { go } = usePanel();
+  const openPart = useOpenPart(given === undefined);
   const house = useHouse();
   const parts = which === "home" ? [] : partsOf(house, which);
   const many = parts.length > 1;
@@ -153,11 +169,20 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
       onChange={onTab ?? setOwn}
     >
       {tab === "parts" && which !== "home" ? (
-        <ul className="nx-list nx-parts">
-          {parts.map((device) => (
-            <Part key={device.key} device={device} />
-          ))}
-        </ul>
+        <>
+          <ul className="nx-list nx-parts">
+            {parts.map((device) => (
+              <Part key={device.key} device={device} onOpen={openPart} />
+            ))}
+          </ul>
+          {which === "sun" && !roofOf(house) && (
+            <p className="nx-part-link">
+              <Plain className="nx-link" onClick={() => go({ view: "settings", page: "solar" })}>
+                {t("roof.describe")} <Glyph name="chevron-right" size={16} />
+              </Plain>
+            </p>
+          )}
+        </>
       ) : tab === "months" ? (
         <EnergyMonth which={which} />
       ) : (
@@ -165,7 +190,7 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
       )}
       {given === undefined && parts.length === 1 && (
         <p className="nx-links">
-          <Plain className="nx-link" onClick={() => go({ view: "devices", device: parts[0].key, tab: null })}>
+          <Plain className="nx-link" onClick={() => openPart(parts[0].key)}>
             {t("next.open_file")} <Glyph name="chevron-right" size={16} />
           </Plain>
         </p>
@@ -175,25 +200,30 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
 }
 
 /** Une installation parmi plusieurs : sa valeur du moment et son énergie du jour, à elle seule. */
-function Part({ device }: { device: HomeDevice }) {
+function Part({ device, onOpen }: { device: HomeDevice; onOpen: (key: string) => void }) {
   const { language, t } = useI18n();
-  const { go } = usePanel();
   const { devices } = useShell();
   const { now } = useNow();
   const house = useHouse();
   const { data } = useApi<DeviceHistory>(`api/history/devices/${encodeURIComponent(device.key)}`, 5 * 60_000);
   const { value, state } = ownNow(device, house, now, devices, language, t);
+  const share = device.kind === "SolarInstallation" ? shareOf(device, house, now, devices) : null;
   const known = (data?.today ?? []).map((item) => item.energy_kwh).filter((item): item is number => item !== null);
   const today = known.length > 0 ? t("next.measured_today", { kwh: kwh(known.reduce((sum, item) => sum + item, 0)) }) : null;
   return (
     <li>
-      <Plain onClick={() => go({ view: "devices", device: device.key, tab: null })}>
+      <Plain onClick={() => onOpen(device.key)}>
         <DeviceGlyph kind={device.kind} size={24} />
         <span>
           <b>{device.name}</b>
           <small>{device.kind === "SolarInstallation" && today ? today : state}</small>
         </span>
-        {value !== null && <strong>{value}</strong>}
+        {value !== null && (
+          <strong className="nx-part-now">
+            {value}
+            {share !== null && <small>{shareText(share * 100)}</small>}
+          </strong>
+        )}
         <Glyph name="chevron-right" size={18} />
       </Plain>
     </li>

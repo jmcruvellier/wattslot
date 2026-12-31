@@ -58,6 +58,12 @@ export function screenOf(route: NextRoute, panel: Panel | null, focus: Focus | n
   if (panel?.kind === "energy") {
     return panel.which === "battery" ? battery() : make({ screen: "now" }, t("next.ask.on.now"));
   }
+  const ofDevice = (key: string) => {
+    const device = house.devices.find((item) => item.key === key);
+    if (!device) return make({ screen: "now" }, t("next.ask.on.now"));
+    return device.kind === "Battery" ? battery() : make({ screen: "device", device: device.key }, device.name);
+  };
+  if (panel?.kind === "device") return ofDevice(panel.device);
   if (panel && "day" in panel) return onDay(panel.day);
   switch (route.view) {
     case "now":
@@ -76,13 +82,11 @@ export function screenOf(route: NextRoute, panel: Panel | null, focus: Focus | n
       if (route.device === null) return make({ screen: "home" }, t("next.nav.devices"));
       if (route.device === "battery") return battery();
       const device = house.devices.find((item) => item.key === route.device);
-      if (!device) return make({ screen: "now" }, t("next.ask.on.now"));
-      if (device.kind === "Battery") return battery();
-      if (focus && focus.device === device.key && (route.tab === "cycles" || route.tab === "check" || route.tab === null)) {
+      if (device && device.kind !== "Battery" && focus && focus.device === device.key && (route.tab === "cycles" || route.tab === "check" || route.tab === null)) {
         const day = new Date(focus.cycle).toLocaleDateString(language, zoned({ day: "numeric", month: "long" }));
         return make({ screen: "cycle", device: device.key, cycle: focus.cycle }, t("next.ask.on.cycle", { device: device.name, date: day }));
       }
-      return make({ screen: "device", device: device.key }, device.name);
+      return ofDevice(route.device);
     }
     case "settings":
       return make({ screen: "settings" }, t("next.nav.settings"));

@@ -1455,6 +1455,38 @@
     "reset": "Quitar la necesidad",
     "hint": "La energía se entrega antes de la hora indicada, sin superar la potencia máxima (la del enchufe o del cargador)."
   },
+  "roof": {
+    "title": "Paneles en el tejado",
+    "location": "Ubicación",
+    "count": "Número de paneles",
+    "describe": "Ver sus paneles en el tejado: indique cuántos tiene",
+    "open": "Paneles solares: abrir el detalle",
+    "limit": "El tejado de Ahora no tiene sitio para dibujar {count} más: los indicadores siguen siendo correctos.",
+    "tab": "En el tejado",
+    "moves_one": "Mueve el panel de {place}.",
+    "moves_all": "Mueve juntos los {count} paneles de {place}, rodeados.",
+    "moves_group": "Mueve juntos los {count} paneles de {place}.",
+    "ringed": "Selección: {device}.",
+    "shape": "Disposición",
+    "line": "En línea",
+    "column": "En columna",
+    "two_rows": "En dos filas",
+    "side": "Lado",
+    "move": "Mover",
+    "left": "A la izquierda",
+    "right": "A la derecha",
+    "left_of": "A la izquierda de {place}",
+    "right_of": "A la derecha de {place}",
+    "height": "Altura",
+    "top": "Arriba",
+    "bottom": "Abajo",
+    "order": "Orden dentro del grupo",
+    "order_rows": "Primero la fila de arriba, de izquierda a derecha.",
+    "reverse": "Invertir el orden",
+    "move_one": "Mover {device}",
+    "edit": "Modificar la instalación en Su casa",
+    "save": "Guardar"
+  },
   "panels": {
     "title": "Paneles de {device}",
     "unset": "Sin describir. Sin previsión en el panel de energía de Home Assistant, describa sus paneles: la aplicación calculará una previsión con Open-Meteo.",
@@ -2796,7 +2828,7 @@
         "subscription": "Abono y potencia",
         "resale": "Venta del excedente"
       },
-      "panels_help": "Estos paneles sirven para calcular una previsión con Open-Meteo, solo si el panel Energía de Home Assistant no ofrece ninguna. Describa un campo por orientación (una vertiente del tejado, una pérgola…): su potencia pico figura en la factura o el contrato del instalador.",
+      "panels_help": "Estos paneles sirven para calcular una previsión con Open-Meteo, solo si el panel Energía de Home Assistant no ofrece ninguna. Describa un campo por orientación (una vertiente del tejado, una pérgola…): su potencia pico figura en la factura o el contrato del instalador. El número de paneles y su ubicación sirven para dibujar su tejado en Ahora. Dé la misma ubicación a las instalaciones que quiera agrupar.",
       "graph_help": "Usar el grafo"
     },
     "unattributed": {

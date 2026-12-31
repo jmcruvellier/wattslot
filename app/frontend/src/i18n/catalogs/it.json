@@ -1455,6 +1455,38 @@
     "reset": "Rimuovi il fabbisogno",
     "hint": "L'energia è fornita entro l'ora indicata, senza superare la potenza massima (quella della presa o del caricatore)."
   },
+  "roof": {
+    "title": "Pannelli sul tetto",
+    "location": "Posizione",
+    "count": "Numero di pannelli",
+    "describe": "Vedere i vostri pannelli sul tetto: indicate quanti sono",
+    "open": "Pannelli solari: aprire il dettaglio",
+    "limit": "Il tetto di Adesso non ha posto per disegnarne altri {count}: gli indicatori restano corretti.",
+    "tab": "Sul tetto",
+    "moves_one": "Spostate il pannello di {place}.",
+    "moves_all": "Spostate insieme i {count} pannelli di {place}, evidenziati.",
+    "moves_group": "Spostate insieme i {count} pannelli di {place}.",
+    "ringed": "Selezione: {device}.",
+    "shape": "Disposizione",
+    "line": "In linea",
+    "column": "In colonna",
+    "two_rows": "Su due file",
+    "side": "Lato",
+    "move": "Spostare",
+    "left": "A sinistra",
+    "right": "A destra",
+    "left_of": "A sinistra di {place}",
+    "right_of": "A destra di {place}",
+    "height": "Altezza",
+    "top": "In alto",
+    "bottom": "In basso",
+    "order": "Ordine nel gruppo",
+    "order_rows": "Prima la fila in alto, da sinistra a destra.",
+    "reverse": "Invertire l'ordine",
+    "move_one": "Spostare {device}",
+    "edit": "Modificare l'impianto in La sua casa",
+    "save": "Salvare"
+  },
   "panels": {
     "title": "Pannelli di {device}",
     "unset": "Non descritti. Senza previsione nella dashboard energia di Home Assistant, descriva i pannelli: l'applicazione calcolerà una previsione con Open-Meteo.",
@@ -2796,7 +2828,7 @@
         "subscription": "Abbonamento e potenza",
         "resale": "Vendita dell'eccedenza"
       },
-      "panels_help": "Questi pannelli servono a calcolare una previsione con Open-Meteo, solo se la dashboard Energia di Home Assistant non ne fornisce una. Descriva un campo per orientamento (una falda del tetto, una pergola…): la potenza di picco è sulla fattura o sul contratto dell’installatore.",
+      "panels_help": "Questi pannelli servono a calcolare una previsione con Open-Meteo, solo se la dashboard Energia di Home Assistant non ne fornisce una. Descriva un campo per orientamento (una falda del tetto, una pergola…): la potenza di picco è sulla fattura o sul contratto dell’installatore. Il numero di pannelli e la loro posizione servono a disegnare il tetto in Adesso. Date la stessa posizione agli impianti da raggruppare.",
       "graph_help": "Usare il grafo"
     },
     "unattributed": {

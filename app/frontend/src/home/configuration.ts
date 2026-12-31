@@ -93,6 +93,14 @@ export interface SolarPanels {
   arrays: PanelArray[];
   inverter_kw: number | null; // plafond de l'onduleur ; null : aucun
   efficiency: number; // rendement global hors température (0,9 par défaut)
+  // Pour le toit de « Maintenant » ; la prévision n'en dépend pas.
+  count?: number | null; // panneaux de l'installation
+  location?: string | null; // emplacement : les panneaux d'un même endroit sont dessinés ensemble
+  // Place du groupe sur ce toit (« Sur le toit ») ; absente, elle est choisie par l'écran.
+  roof_rows?: number | null; // 1 : en ligne ; 2 : sur deux rangées
+  roof_row?: "top" | "bottom" | null; // en ligne : rangée du haut ou du bas
+  roof_order?: number | null; // rang, de gauche à droite
+  roof_rank?: number | null; // rang de l'installation dans son groupe
 }
 
 export interface DeviceSettings {

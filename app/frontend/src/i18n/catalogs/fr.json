@@ -1455,6 +1455,38 @@
     "reset": "Retirer le besoin",
     "hint": "L'énergie est fournie avant l'heure indiquée, sans dépasser la puissance maximale (celle de la prise ou de la borne)."
   },
+  "roof": {
+    "title": "Panneaux sur le toit",
+    "location": "Emplacement",
+    "count": "Nombre de panneaux",
+    "describe": "Voir vos panneaux sur le toit : indiquez leur nombre",
+    "open": "Panneaux solaires : ouvrir le détail",
+    "limit": "Le toit de Maintenant n'a pas la place d'en dessiner {count} de plus : les jauges restent justes.",
+    "tab": "Sur le toit",
+    "moves_one": "Vous déplacez le panneau de {place}.",
+    "moves_all": "Vous déplacez ensemble les {count} panneaux de {place}, entourés.",
+    "moves_group": "Vous déplacez ensemble les {count} panneaux de {place}.",
+    "ringed": "Sélection : {device}.",
+    "shape": "Disposition",
+    "line": "En ligne",
+    "column": "En colonne",
+    "two_rows": "Sur deux rangées",
+    "side": "Côté",
+    "move": "Déplacer",
+    "left": "À gauche",
+    "right": "À droite",
+    "left_of": "À gauche de {place}",
+    "right_of": "À droite de {place}",
+    "height": "Hauteur",
+    "top": "En haut",
+    "bottom": "En bas",
+    "order": "Ordre dans le groupe",
+    "order_rows": "Rangée du haut d'abord, de gauche à droite.",
+    "reverse": "Inverser l'ordre",
+    "move_one": "Déplacer {device}",
+    "edit": "Modifier l'installation dans Votre maison",
+    "save": "Enregistrer"
+  },
   "panels": {
     "title": "Panneaux de {device}",
     "unset": "Non décrits. Sans prévision dans le tableau Énergie de Home Assistant, décrivez vos panneaux : l'application calculera une prévision avec Open-Meteo.",
@@ -2796,7 +2828,7 @@
         "subscription": "Abonnement et puissance",
         "resale": "Revente du surplus"
       },
-      "panels_help": "Ces panneaux servent à calculer une prévision avec Open-Meteo, seulement si le tableau Énergie de Home Assistant n’en donne pas. Décrivez un champ par orientation (un pan de toit, une pergola…) : sa puissance crête figure sur la facture ou le contrat de l’installateur.",
+      "panels_help": "Ces panneaux servent à calculer une prévision avec Open-Meteo, seulement si le tableau Énergie de Home Assistant n’en donne pas. Décrivez un champ par orientation (un pan de toit, une pergola…) : sa puissance crête figure sur la facture ou le contrat de l’installateur. Le nombre de panneaux et leur emplacement servent à dessiner votre toit dans Maintenant. Donnez le même emplacement aux installations à regrouper.",
       "graph_help": "Utiliser le graphe"
     },
     "unattributed": {
