@@ -902,6 +902,18 @@ describe("nouveau design", () => {
     expect(production.querySelector("ul")).toBeNull();
   });
 
+  it("Consommation : un petit envoi au réseau se voit sous zéro, une journée sans envoi n'en parle pas", async () => {
+    for (const [sent, shown] of [[0.004, true], [0, false]] as const) {
+      const hours = Array.from({ length: 24 }, (_, hour) => ({ ...dayReport({}).hours[0], hour, measured: false, consumption_kwh: 0.5, solar_kwh: 0.5, export_kwh: hour >= 9 && hour < 18 ? sent : 0 }));
+      serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ hours }) });
+      const { unmount } = await open("#/planning");
+      await userEvent.click(await screen.findByRole("tab", { name: "Consommation" }));
+      await screen.findByRole("group", { name: "Consommation et échanges réseau" });
+      expect(screen.queryByText("Envoi au réseau, sous zéro") !== null).toBe(shown);
+      unmount();
+    }
+  });
+
   it("Prévu et Bilan écrivent la même énergie pour la journée", async () => {
     serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ balance: balance({ consumption_kwh: 13.2, production_kwh: 23, import_kwh: 4.1, export_kwh: 4.3 }) }) });
     await open("#/planning");

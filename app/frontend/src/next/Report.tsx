@@ -387,8 +387,10 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
     some("charge", 0.005) && { key: "charge" as const, color: STACK.charge, label: t("next.bought_battery") },
     (solar || some("sold", 0.05)) && { key: "sold" as const, color: STACK.solar, label: t("next.sent_below"), below: true },
   ].filter((part) => part !== false);
-  // Rien d'envoyé de toute la période : ni trait ni légende ; la lecture et le total le disent.
-  const drawn = parts.filter((part) => !part.below || some("sold", 0.02));
+  // Rien d'envoyé de toute la période : ni trait ni légende ; la lecture et le total le disent. Jugé
+  // sur le total : 0,04 kWh étalés sur dix heures ne se voyaient pas (31/12/2026).
+  const sold = slots.reduce((all, slot) => all + (slot.sold ?? 0), 0);
+  const drawn = parts.filter((part) => !part.below || sold >= 0.005);
   const states = new Set(slots.map((slot) => slot.state));
   const series = useSeries();
   // Le total de la maison ne se lit que devant toutes ses parts : sinon la colonne dirait moins que lui.

@@ -108,7 +108,7 @@
   - The expected consumption follows a new habit, such as heating that starts, in one to two weeks instead of six. The rhythm of the week is kept, and it needs six weeks of history.
   - The charge of the battery from the grid is no longer counted in the expected consumption of the house. The estimated savings go down a little as a result.
   - The other starts proposed for an appliance never come before the end of the one it follows.
-  - A little energy goes to the grid at any sunny hour, with or without a battery. The forecast learns it from your measurements of the last 28 days, instead of often announcing 0 sent to the grid.
+  - A little energy goes to the grid at any sunny hour, with or without a battery. The forecast learns it from your measurements of the last 28 days, instead of often announcing 0 sent to the grid. The *Consumption* chart draws it below zero, however small.
 
 - **Fixed: speed**
   - A page opened while WattSlot is reading your history, above all in the minutes after a restart, waits much less. It could stay on *Loading…* for several seconds.
@@ -224,7 +224,7 @@
   - La consommation prévue suit une nouvelle habitude, comme un chauffage qui commence, en une à deux semaines au lieu de six. Le rythme de la semaine est gardé, et il faut six semaines d'historique.
   - La charge de la batterie depuis le réseau n'est plus comptée dans la consommation prévue de la maison. L'économie estimée baisse un peu en conséquence.
   - Les autres départs proposés pour un appareil ne tombent jamais avant la fin de celui qu'il suit.
-  - Un peu d'énergie part au réseau à toute heure de soleil, avec ou sans batterie. La prévision l'apprend de vos mesures des 28 derniers jours, au lieu d'annoncer souvent 0 envoyé au réseau.
+  - Un peu d'énergie part au réseau à toute heure de soleil, avec ou sans batterie. La prévision l'apprend de vos mesures des 28 derniers jours, au lieu d'annoncer souvent 0 envoyé au réseau. Le graphique *Consommation* le dessine sous zéro, même tout petit.
 
 - **Corrigé : rapidité**
   - Une page ouverte pendant que WattSlot relit votre historique, surtout dans les minutes qui suivent un redémarrage, attend beaucoup moins. Elle pouvait rester plusieurs secondes sur *Lecture en cours…*.

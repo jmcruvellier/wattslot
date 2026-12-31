@@ -512,7 +512,7 @@ def test_the_two_days_change_places_in_one_write(tmp_path: Path) -> None:
     assert store.load("yesterday") is None
 
 
-def test_the_small_exchanges_of_the_charging_hours_reach_every_plan(
+def test_the_small_exchanges_with_the_grid_reach_every_plan(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Appris de l'historique, ajoutés à aujourd'hui, demain et l'horizon, comptés dans la
@@ -522,7 +522,12 @@ def test_the_small_exchanges_of_the_charging_hours_reach_every_plan(
         reader = reader_with_history()
         for k in range(1, 15):
             start = local(TODAY - timedelta(days=k), 12)
-            for entity, kwh in (("sensor.imp", 0.02), ("sensor.exp", 0.01), ("sensor.chg", 0.5)):
+            for entity, kwh in (
+                ("sensor.imp", 0.02),
+                ("sensor.exp", 0.01),
+                ("sensor.chg", 0.5),
+                ("sensor.pv", 1.0),
+            ):
                 kept = reader.data[(entity, HOUR)]
                 kept[:] = [a for a in kept if a.start != start]
                 reader.add(entity, HOUR, start, energy_kwh=kwh)

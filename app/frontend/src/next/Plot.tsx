@@ -317,13 +317,16 @@ export default function Plot({
                   if (value > 0) above += value;
                   else below += value;
                   const [y0, y1] = [sy(start), sy(start + value)];
+                  const tallness = Math.max(0.5, Math.abs(y1 - y0));
+                  // Un contour sous zéro s'écarte de l'axe : petit, il soulignait la colonne du dessus.
+                  const apart = part.outline && value < 0 ? 2 : 0;
                   return (
                     <rect
                       key={part.key}
                       x={sx(column.from) + gap}
                       width={Math.max(1, sx(column.to) - sx(column.from) - 2 * gap)}
-                      y={Math.min(y0, y1)}
-                      height={Math.max(0.5, Math.abs(y1 - y0))}
+                      y={Math.min(y0, y1) + apart}
+                      height={Math.max(Math.min(tallness, 2.5), tallness - apart)}
                       {...(part.outline ? { fill: "none", stroke: part.color, strokeWidth: 1.4 } : part.doubt ? { fill: part.color, fillOpacity: 0.5, stroke: part.color, strokeWidth: 1.4, strokeDasharray: "3 2" } : { fill: part.color })}
                     />
                   );
