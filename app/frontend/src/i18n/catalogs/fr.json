@@ -780,6 +780,9 @@
         "before": "{duration} avant",
         "repeat": "Rappeler",
         "repeat_help": "plus souvent que l'avance, jusqu'à l'heure",
+        "announced": "Prévenir aussi pour les appareils sans capteur",
+        "announced_help": "Ceux dont vous avez annoncé la marche. WattSlot ne voit pas s'ils tournent déjà : le message part même s'ils sont lancés.",
+        "announced_summary": "avec les appareils sans capteur",
         "never": "jamais",
         "every": "toutes les {duration}",
         "summary_repeat": "rappel toutes les {duration}"

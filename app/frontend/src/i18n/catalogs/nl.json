@@ -780,6 +780,9 @@
         "before": "{duration} vooraf",
         "repeat": "Herinneren",
         "repeat_help": "vaker dan de voorsprong, tot de start",
+        "announced": "Ook melden voor apparaten zonder sensor",
+        "announced_help": "De apparaten die u hebt aangekondigd. WattSlot ziet niet of ze al draaien: het bericht wordt ook verstuurd als ze al gestart zijn.",
+        "announced_summary": "met apparaten zonder sensor",
         "never": "nooit",
         "every": "elke {duration}",
         "summary_repeat": "herinnering elke {duration}"

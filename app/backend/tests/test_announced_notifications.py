@@ -26,6 +26,10 @@ def _runs(*hours: tuple[int, int], device: str = "Climatisation") -> list[Announ
     ]
 
 
+def _texts(lang: str, *hours: tuple[int, int]) -> list[str]:
+    return [events.announced_text(run, lang) for run in _runs(*hours)]
+
+
 @pytest.fixture
 def told(monkeypatch: pytest.MonkeyPatch) -> dict[date, list[AnnouncedRun]]:
     found: dict[date, list[AnnouncedRun]] = {}
@@ -39,8 +43,8 @@ def told(monkeypatch: pytest.MonkeyPatch) -> dict[date, list[AnnouncedRun]]:
 
 def test_the_recommendation_lists_what_was_announced() -> None:
     for lang in events.TEXTS:
-        assert "{" not in recommendation(_plan(), lang, _runs((14, 16)))
-    message = recommendation(_plan(), "fr", _runs((14, 16), (22, 24)))
+        assert "{" not in recommendation(_plan(), lang, _texts(lang, (14, 16)))
+    message = recommendation(_plan(), "fr", _texts("fr", (14, 16), (22, 24)))
     assert (
         "Déjà annoncé pour aujourd'hui :\n"
         "- Climatisation de 14h à 16h\n"

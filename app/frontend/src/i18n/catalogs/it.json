@@ -780,6 +780,9 @@
         "before": "{duration} prima",
         "repeat": "Ricordare",
         "repeat_help": "più spesso dell'anticipo, fino all'ora",
+        "announced": "Avvisare anche per gli apparecchi senza sensore",
+        "announced_help": "Quelli di cui ha annunciato il funzionamento. WattSlot non vede se sono già in funzione: il messaggio parte anche se sono avviati.",
+        "announced_summary": "con gli apparecchi senza sensore",
         "never": "mai",
         "every": "ogni {duration}",
         "summary_repeat": "promemoria ogni {duration}"

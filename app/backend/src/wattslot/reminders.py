@@ -30,6 +30,7 @@ from wattslot.home_assistant import ConnectionState, HomeAssistantClient
 from wattslot.languages import Language, clock, number
 from wattslot.planning import declared, ended
 from wattslot.planning.store import PlanStore
+from wattslot.unmetered import announced_runs
 from wattslot.views.day import build_day
 from wattslot.views.display import Context
 
@@ -165,14 +166,18 @@ async def send_ahead(
     store = PlanStore(database)
     sent: list[str] = []
     for kind, offset in (("today", 0), ("tomorrow", -24 * 60)):
+        day = local.date() - timedelta(minutes=offset)
+        found: list[events.Candidate] = []
         plan = store.load(kind)
-        if plan is None or plan.day != local.date() - timedelta(minutes=offset):
-            continue
-        done = ended.cycles(plan.content.get("planning", []), ended.load(database, plan.day))
-        said = declared.load(database, plan.day) | done
-        found = await asyncio.to_thread(
-            events.device_ahead, plan.content, local, settings.language, marks, said, offset
-        )
+        if plan is not None and plan.day == day:
+            done = ended.cycles(plan.content.get("planning", []), ended.load(database, day))
+            said = declared.load(database, day) | done
+            found = await asyncio.to_thread(
+                events.device_ahead, plan.content, local, settings.language, marks, said, offset
+            )
+        if rule.announced:
+            runs = announced_runs(database, day, day).get(day, [])
+            found += events.announced_ahead(runs, day, local, settings.language, marks, offset)
         for candidate in found:
             if notifications.already_sent(database, "device_now", candidate.key, candidate.day):
                 continue
