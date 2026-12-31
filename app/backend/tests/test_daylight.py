@@ -8,7 +8,7 @@ import pytest
 
 from wattslot import day_weather
 from wattslot.assistant.tools import _sky
-from wattslot.daylight import matched, night_at, night_hour, sun_elevation
+from wattslot.daylight import daylight_of, matched, night_at, night_hour, sun_elevation
 from wattslot.planning.weather import WeatherDay, WeatherForecast, WeatherHour, days_from_hours
 from wattslot.storage.database import open_database
 from wattslot.views.sky import sky_of
@@ -173,3 +173,23 @@ def test_a_whole_day_is_not_a_clear_night() -> None:
     assert days_from_hours(points, HOUSE)[0].condition == "sunny"
     july = [h.model_copy(update={"at": h.at.replace(month=6)}) for h in points]
     assert days_from_hours(july, HOUSE)[0].condition == "rainy"
+
+
+def test_sunrise_and_sunset_of_a_day() -> None:
+    def times(day: date) -> tuple[str, str]:
+        found = daylight_of(day, PARIS, HOUSE)
+        assert found is not None and found.sunrise is not None and found.sunset is not None
+        return f"{found.sunrise:%H:%M}", f"{found.sunset:%H:%M}"
+
+    # Éphéméride de Paris, à deux minutes près.
+    for day, expected in ((WINTER, ("08:44", "17:00")), (SUMMER, ("05:47", "21:58"))):
+        for read, wanted in zip(times(day), expected, strict=True):
+            gap = datetime.strptime(read, "%H:%M") - datetime.strptime(wanted, "%H:%M")
+            assert abs(gap) <= timedelta(minutes=2)
+    assert daylight_of(WINTER, PARIS, None) is None
+    # Au nord du cercle polaire : ni lever ni coucher.
+    north = (78.2, 15.6)
+    for day, up in ((WINTER, False), (SUMMER, True)):
+        found = daylight_of(day, PARIS, north)
+        assert found is not None
+        assert (found.sunrise, found.sunset, found.up) == (None, None, up)

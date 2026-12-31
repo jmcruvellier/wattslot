@@ -234,6 +234,24 @@ describe("nouveau design", () => {
     expect(within(right).getByRole("heading", { name: "Le fil de la journée" })).toBeInTheDocument();
   });
 
+  it("Décor : la maison s'assombrit la nuit, et le navigateur s'en souvient ; sans lever connu, rien ne change", async () => {
+    const image = () => document.querySelector<HTMLElement>(".nx-moment > img");
+    serve([WASHER], {});
+    await open("#/today");
+    await waitFor(() => expect(image()).not.toBeNull());
+    expect(image()!.style.filter).toBe("");
+    expect(document.querySelector(".nx-decor")).toBeNull();
+    cleanup();
+
+    const night = { sunrise: null, sunset: null, up: false }; // nuit polaire : à toute heure
+    serve([WASHER], { "api/history/day": dayReport({ daylight: night }) });
+    await open("#/today");
+    await waitFor(() => expect(image()?.style.filter).toContain("nx-shade-of-now"));
+    expect(document.querySelector("#nx-shade-of-now")).not.toBeNull();
+    await waitFor(() => expect(document.querySelectorAll('.nx-decor[aria-hidden="true"]')).toHaveLength(2));
+    expect(JSON.parse(window.localStorage.getItem("wattslot-daylight")!)).toEqual(night);
+  });
+
   it("Sur le toit : la place d'un groupe s'essaie puis s'enregistre ; ses réglages sont dans Votre maison", async () => {
     const shed = device("shed", "SolarInstallation", "Cabane");
     const rules = (key: string, count: number, location: string) => ({

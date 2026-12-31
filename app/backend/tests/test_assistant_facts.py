@@ -219,9 +219,20 @@ class Linked(Meters):
         ]
 
 
-def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: TestClient) -> None:
+def _base_w(start: datetime, end: datetime) -> int:
+    """Fond moyen de ``Linked`` : 1 kWh chaque heure, moins le ballon."""
+    hours = [start + timedelta(hours=n) for n in range((end - start) // timedelta(hours=1))]
+    heated = sum(hour.astimezone(PARIS).hour in (10, 11) for hour in hours)
+    return round(1000 * (len(hours) - heated / 2) / len(hours))
+
+
+def test_a_device_behind_another_is_counted_once_everywhere(
+    state: Any, api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """La hiérarchie de HA, du tableau Énergie jusqu'aux bilans, à la liste et à l'assistant."""
     state.aggregator = Linked()
+    # Maison suivie depuis deux mois : au début d'un mois, ses seuls jours ne suffisent pas.
+    monkeypatch.setattr(house_history, "first_month", lambda state: _month(2)[0])
     # Hier pour la maison, en UTC sans HA : le jour de Paris n'y est pas fini entre minuit et 1 h.
     zone = asyncio.run(house_history.house_of(state)).zone
     day = datetime.now(zone).date() - timedelta(days=1)
@@ -240,15 +251,23 @@ def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: Tes
     more = once["unmeasured"]["energy_kwh"] - apart["unmeasured"]["energy_kwh"]
     assert more == pytest.approx(dryer["energy_kwh"]) and more > 0
     assert once["balance"] == apart["balance"]
+    hour = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
     month = api.get(f"/api/history/period/month?start={day.replace(day=1)}")
     assert month.status_code == 200
     # La répartition redonne la consommation non attribuée, sans changer ni total ni coût.
-    for report in (once, month.json()):
+    # Le mois en cours compte la matinée d'aujourd'hui : son fond moyen dépend de l'heure.
+    midnight = datetime.combine(day, time(), zone)
+    opening = midnight.replace(day=1)
+    closing = datetime.combine(house_history.month_end(day) + timedelta(days=1), time(), zone)
+    for report, mean_w in (
+        (once, _base_w(midnight, midnight + timedelta(days=1))),
+        (month.json(), _base_w(opening, min(hour, closing))),
+    ):
         split = report["unmeasured"]["split"]
         assert sum(part["energy_kwh"] for part in split["parts"]) == pytest.approx(
             report["unmeasured"]["energy_kwh"], abs=0.01
         )
-        assert next(p for p in split["parts"] if p["kind"] == "base")["mean_w"] == 958
+        assert next(p for p in split["parts"] if p["kind"] == "base")["mean_w"] == mean_w
     assert {d["key"]: d["parent"] for d in month.json()["devices"]}["dryer"] == "heater"
     listed = {d["key"]: d for d in api.get("/api/history/devices").json()}
     assert (listed["dryer"]["parent"], listed["heater"]["parent"]) == ("heater", None)

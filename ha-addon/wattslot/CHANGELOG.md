@@ -54,6 +54,9 @@
   - Give the location and the number of panels of each solar installation (**Settings**, **Your home**, **Solar panels**): the house of **Now** shows your panels, grouped by location, each filled with what it produces. The forecast does not change.
   - Choose where each group stands, and the order of its panels, in the new **On the roof** tab of a solar installation. Its other settings, sensors, name and type are now in its card, in **Your home**.
 
+- **New: the sky around the house**
+  - On **Now**, the light on the house follows the real sunrise and sunset, and the sky follows the last reading of your weather entity: clouds, fog, rain, snow and wind. The four values and the panels stay readable, and nothing moves if your device asks for reduced motion.
+
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
   - When a day costs more than it would without the sun and the battery, WattSlot no longer says "thanks to" them. It says whether the figure is measured so far, expected or final, and names the charge of the battery from the grid only when that charge explains it.
@@ -156,6 +159,9 @@
 - **Nouveau : vos panneaux sur le toit**
   - Indiquez l'emplacement et le nombre de panneaux de chaque installation solaire (**Réglages**, **Votre maison**, **Panneaux solaires**) : la maison de **Maintenant** montre vos panneaux, groupés par emplacement, chacun rempli selon sa production. La prévision ne change pas.
   - Choisissez la place de chaque groupe, et l'ordre de ses panneaux, dans le nouvel onglet **Sur le toit** d'une installation solaire. Ses autres réglages, ses capteurs, son nom et son type sont maintenant dans sa carte, dans **Votre maison**.
+
+- **Nouveau : le ciel autour de la maison**
+  - Dans **Maintenant**, la lumière sur la maison suit le vrai lever et le vrai coucher du soleil, et le ciel suit le dernier relevé de votre entité météo : nuages, brouillard, pluie, neige et vent. Les quatre valeurs et les panneaux restent lisibles, et rien ne bouge si votre appareil demande moins de mouvement.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.

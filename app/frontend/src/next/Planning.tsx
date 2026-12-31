@@ -1,7 +1,7 @@
 // Planning : Maintenant (la maison en ce moment, l'appareil à lancer, la suite), Journée (un jour
 // au choix, son fil et son bilan) et Semaine (sept jours, et le détail du jour choisi).
 
-import { useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
@@ -16,6 +16,7 @@ import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type D
 import { RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
 import { RoofedHouse } from "./RoofedHouse";
+import { lightAt, rememberDaylight, rememberedDaylight, sceneOf, toneOf, type Daylight } from "./decor";
 import { roofOf } from "./roof";
 import { DeviceGlyph, Glyph } from "./icons";
 import { ChargeForecast, DayNotices, optionsOf, SunText, useFullChargeOn, WeekCharge } from "./notices";
@@ -98,7 +99,7 @@ export function NowScreen() {
             )}
             <DayCost cost={report.data?.balance.cost_eur ?? null} />
           </div>
-          <Moment view={view} loading={shell.viewLoading} />
+          <Moment view={view} loading={shell.viewLoading} report={report.data} />
           <Later rows={rows} />
         </div>
       }
@@ -146,6 +147,9 @@ function DayCost({ cost }: { cost: number | null }) {
   );
 }
 
+// Chargé à part : le ciel vient après la maison et ses mesures.
+const HouseSky = lazy(() => import("./HouseSky"));
+
 const ICONS: Record<Which, Glyph> = { sun: "sun", home: "house", battery: "battery", grid: "grid" };
 
 /** L'âge commun des mesures, sous la maison : le dernier relevé, et ce que « ≈ » veut dire. */
@@ -155,8 +159,36 @@ function Age({ now }: { now: LiveNow | null }) {
   return text && <small className="nx-age">{text}</small>;
 }
 
+const SHADE = "nx-shade-of-now";
+
+/** La lumière du moment, posée sur l'image de la maison. */
+function Shade({ tone: [red, green, blue, colour] }: { tone: [number, number, number, number] }) {
+  return (
+    <svg className="nx-shade" width={0} height={0} aria-hidden="true">
+      <filter id={SHADE} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+        <feColorMatrix type="saturate" values={String(colour)} />
+        <feComponentTransfer>
+          <feFuncR type="linear" slope={red} />
+          <feFuncG type="linear" slope={green} />
+          <feFuncB type="linear" slope={blue} />
+        </feComponentTransfer>
+      </filter>
+    </svg>
+  );
+}
+
+/** Le lever et le coucher du soleil : ceux du jour, sinon les derniers connus de ce navigateur. */
+function useDaylight(report: DayReport | undefined): Daylight | null {
+  const [known] = useState(rememberedDaylight);
+  const daylight = report?.daylight ?? null;
+  useEffect(() => {
+    if (daylight) rememberDaylight(daylight);
+  }, [daylight]);
+  return daylight ?? known;
+}
+
 /** La maison et ses quatre mesures du moment ; chacune ouvre son détail. */
-function Moment({ view, loading: reading }: { view: DayView | undefined; loading: boolean }) {
+function Moment({ view, loading: reading, report }: { view: DayView | undefined; loading: boolean; report: DayReport | undefined }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { open } = usePanel();
@@ -165,6 +197,12 @@ function Moment({ view, loading: reading }: { view: DayView | undefined; loading
   const hasSun = view ? view.solar !== false : house.solar;
   const hasBattery = view ? view.battery_capacity_kwh !== null : house.battery;
   const roof = hasSun ? roofOf(house) : null;
+  const minute = useNowMinute();
+  const daylight = useDaylight(report);
+  const scene = sceneOf(report?.weather?.now);
+  const light = daylight && lightAt(daylight, minute);
+  const tone = light && toneOf(light, scene);
+  const shade = tone ? `url("#${SHADE}")` : undefined;
   const items: { which: Which; name: string; value: string; state: string; off?: boolean }[] = [];
   // Tant que la vue du jour n'est pas lue, rien ne dit qu'un relevé manque.
   const none = loading ? t("next.loading") : unread(now, language, t);
@@ -211,9 +249,15 @@ function Moment({ view, loading: reading }: { view: DayView | undefined; loading
   return (
     <>
     <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={longText(now)}>
-      {roof ? <RoofedHouse groups={roof} /> : (
+      {tone && <Shade tone={tone} />}
+      {roof ? <RoofedHouse groups={roof} shade={shade} /> : (
         // Tant que la maison n'est pas lue, son toit n'est pas connu : pas de panneaux qui changent sous les yeux.
-        <img src={hasSun ? solar : plain} width={1104} height={736} alt="" data-waiting={!house.ready || undefined} />
+        <img src={hasSun ? solar : plain} width={1104} height={736} alt="" data-waiting={!house.ready || undefined} style={{ filter: shade }} />
+      )}
+      {light && house.ready && (
+        <Suspense fallback={null}>
+          <HouseSky light={light} scene={scene} panels={roof && roof.flatMap((group) => group.panels.map((panel) => panel.corners))} />
+        </Suspense>
       )}
       {items.map((item) => (
         <Plain
