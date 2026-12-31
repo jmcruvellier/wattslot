@@ -24,7 +24,7 @@ import json
 import logging
 import sqlite3
 from collections import defaultdict
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal
 
 import anyio.to_thread
@@ -43,6 +43,9 @@ router = APIRouter()
 
 START_DELAY_S = 180.0  # après les premières lectures de l'écran
 RECORD_EVERY_S = 3600.0
+AFTER_MIDNIGHT = timedelta(minutes=3)  # la dernière heure de la veille vient d'être close
+RETRY_S = 300.0  # tant que la veille n'est pas jugée, ses derniers relevés arrivent
+RETRY_FOR = timedelta(hours=2)  # après minuit ; ensuite, une fois par heure
 PAUSE_S = 0.5  # entre deux mois ou deux jours : les écrans passent avant
 SETTLING_DAYS = 5  # jours dont des mesures peuvent encore arriver
 SETTINGS_KEY = "installation_cost"
@@ -364,20 +367,40 @@ async def record(state: Any, now: datetime, full: bool) -> None:
             await asyncio.sleep(PAUSE_S)
 
 
+def next_pass(state: Any, now: datetime) -> float:
+    """Secondes avant le prochain passage : une heure, moins à l'approche de minuit et tant que la
+    veille attend son jugement. Suivi la montre dès les premières minutes du jour."""
+    zone = state.raw.zone
+    today = now.astimezone(zone).date()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    if now - datetime.combine(today, time(), zone) < RETRY_FOR:
+        waiting = state.database.execute(
+            "SELECT 1 FROM first_forecasts WHERE day = ? AND NOT EXISTS (SELECT 1 FROM "
+            "day_accuracies WHERE day = ? AND json_extract(content, '$.status') = 'ok')",
+            (yesterday, yesterday),
+        ).fetchone()
+        if waiting:
+            return RETRY_S
+    midnight = datetime.combine(today + timedelta(days=1), time(), zone) + AFTER_MIDNIGHT
+    return min(RECORD_EVERY_S, (midnight.astimezone(UTC) - now).total_seconds())
+
+
 async def record_loop(state: Any) -> None:
-    """Chaque heure ; tous les mois une fois par jour, et au démarrage. Un arrêt au milieu ne perd
-    rien : le passage suivant reprend."""
+    """Chaque heure, et peu après minuit (``next_pass``) ; tous les mois une fois par jour, et au
+    démarrage. Un arrêt au milieu ne perd rien : le passage suivant reprend."""
     await asyncio.sleep(START_DELAY_S)
     complete: date | None = None
     while True:
+        wait = RECORD_EVERY_S
         now = datetime.now(UTC)
         today = now.astimezone(state.raw.zone).date()
         try:
             await record(state, now, full=complete != today)
             complete = today
+            wait = next_pass(state, datetime.now(UTC))
         except Exception:
             logger.exception("Suivi : bilans des jours passés pas gardés")
-        await asyncio.sleep(RECORD_EVERY_S)
+        await asyncio.sleep(wait)
 
 
 # --- Prix de l'installation -------------------------------------------------------------------
