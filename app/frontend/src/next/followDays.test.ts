@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+
+import { shiftDay } from "./data";
+import { byConfidence, defaultIndex, groupsOf, netPrice, paybackOf, slide, usualGap, type FollowDay } from "./followDays";
+
+const day = (date: string, more: Partial<FollowDay> = {}): FollowDay => ({
+  day: date,
+  hours: 24,
+  hours_missing: 0,
+  hours_priced: 24,
+  consumption_kwh: 10,
+  own_kwh: 5,
+  production_kwh: 8,
+  sold_kwh: 2,
+  cost_eur: 2,
+  saved_eur: 1,
+  level: null,
+  confidence: null,
+  production_gap: null,
+  consumption_gap: null,
+  battery_gap: null,
+  ...more,
+});
+const days = (first: string, count: number, more: (index: number) => Partial<FollowDay> = () => ({})) => Array.from({ length: count }, (_, index) => day(shiftDay(first, index), more(index)));
+
+describe("suivi", () => {
+  it("regroupe sans trou, une semaine du lundi au dimanche même entre deux années", () => {
+    const rows = days("2026-12-24", 14);
+    expect(groupsOf(rows, "week", "2027-01-06").map((one) => [one.start, one.end, one.days.length, one.open])).toEqual([
+      ["2026-12-21", "2026-12-27", 4, false],
+      ["2026-12-28", "2027-01-03", 7, false],
+      ["2027-01-04", "2027-01-10", 3, true],
+    ]);
+    expect(groupsOf(rows, "month", "2027-01-06").map((one) => one.saved)).toEqual([8, 6]);
+    expect(groupsOf(rows, "year", "2027-01-06").map((one) => one.start)).toEqual(["2026-01-01", "2027-01-01"]);
+  });
+
+  it("pondère l'autonomie par la consommation", () => {
+    const [one] = groupsOf([day("2026-06-01", { consumption_kwh: 30, own_kwh: 0 }), day("2026-06-02", { consumption_kwh: 10, own_kwh: 10 })], "month", "2026-07-01");
+    expect(one.autonomy).toBe(25);
+    expect(one.self_consumption).toBe(75);
+  });
+
+  it("garde inconnu ce qui n'est pas mesuré", () => {
+    const none = { hours: 0, hours_missing: 24, hours_priced: 0, consumption_kwh: null, own_kwh: null, production_kwh: null, sold_kwh: null, cost_eur: null, saved_eur: null };
+    const [one] = groupsOf([day("2026-06-01", none)], "day", "2026-07-01");
+    expect(one).toMatchObject({ state: "missing", saved: null, autonomy: null, self_consumption: null });
+    expect(groupsOf([day("2026-06-01"), day("2026-06-02", none)], "month", "2026-07-01")[0]).toMatchObject({ state: "partial", saved: 1 });
+  });
+
+  it("montre d'abord la dernière période jugée", () => {
+    const rows = days("2026-12-01", 31);
+    expect(defaultIndex(groupsOf(rows, "day", "2026-12-31"), "day")).toBe(29);
+    expect(defaultIndex(groupsOf(rows, "month", "2026-12-31"), "month")).toBe(0);
+    expect(defaultIndex(groupsOf(rows.slice(-1), "day", "2026-12-31"), "day")).toBe(0);
+  });
+
+  it("ne fait glisser la fenêtre que si le choix en sort", () => {
+    expect(slide(null, 39, 12, 40)).toBe(28);
+    expect(slide(28, 30, 12, 40)).toBe(28); // visible : rien ne bouge
+    expect(slide(28, 27, 12, 40)).toBe(27); // en arrière : le choix d'abord
+    expect(slide(10, 22, 12, 40)).toBe(11); // en avant : le choix à la fin
+    expect(slide(28, 3, 12, 40)).toBe(0); // saut : elle finit sur le choix
+    expect(slide(null, 2, 12, 3)).toBe(0);
+    expect(slide(null, 1, Infinity, 2)).toBe(0);
+  });
+
+  it("compte les achats et les aides à leur date", () => {
+    const list = [
+      { day: "2025-06-01", amount_eur: 5000, label: "", aid: false },
+      { day: "2025-09-01", amount_eur: 800, label: "", aid: true },
+      { day: "2026-11-01", amount_eur: 2000, label: "", aid: false },
+    ];
+    expect(netPrice(list, "2025-05-31")).toBe(0);
+    expect(netPrice(list, "2025-12-31")).toBe(4200);
+    expect(netPrice(list, null)).toBe(6200);
+  });
+
+  it("n'annonce une année qu'après un an de mesures", () => {
+    const today = "2026-12-31";
+    expect(paybackOf(days("2026-06-01", 214), 4000, today)).toEqual({ kind: "wait", from: "2027-06-01" });
+    const year = days("2025-12-01", 396);
+    // 396 € économisés, 365 € par an : il reste 3 650 €, soit dix ans.
+    expect(paybackOf(year, 4046, today)).toEqual({ kind: "year", year: 2036 });
+    expect(paybackOf(year, 300, today)).toEqual({ kind: "done" });
+    expect(paybackOf(year, 0, today)).toBeNull();
+    expect(paybackOf(year.map((one) => ({ ...one, saved_eur: -1 })), 4000, today)).toEqual({ kind: "never" });
+  });
+
+  it("ne tire pas une année d'une saison sans mesure", () => {
+    // Dix jours d'affilée sans prix : l'année en garde 97 %, mais pas ce mois-là.
+    const holed = days("2025-12-01", 396, (index) => (index >= 65 && index < 75 ? { hours_priced: 0 } : {}));
+    expect(paybackOf(holed, 4000, "2026-12-31")).toEqual({ kind: "gaps" });
+    const thin = days("2025-12-01", 396, (index) => (index % 15 === 0 ? { hours_priced: 0 } : {}));
+    expect(paybackOf(thin, 4000, "2026-12-31")).toEqual({ kind: "gaps" });
+  });
+
+  it("donne l'écart habituel sans que les signes se compensent", () => {
+    const rows = [-30, 10, 20].map((gap, index) => day(`2026-12-0${index + 1}`, { production_gap: gap }));
+    expect(usualGap(rows, "production")).toBe(20);
+    expect(usualGap(rows.slice(0, 2), "production")).toBe(20);
+    expect(usualGap(rows, "battery")).toBeNull();
+  });
+
+  it("ne range que les jours dont la confiance a été gardée", () => {
+    const rows = [day("2026-12-01", { level: "good" }), day("2026-12-02", { level: "poor", confidence: "good" }), day("2026-12-03", { confidence: "fair" })];
+    expect(byConfidence(rows)).toEqual([{ confidence: "good", levels: { good: 0, fair: 0, poor: 1 }, judged: 1 }]);
+  });
+});
