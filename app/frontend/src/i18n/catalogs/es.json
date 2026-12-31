@@ -2735,7 +2735,6 @@
       "instant": "Medidas instantáneas",
       "history": "Medidas históricas",
       "weather": "Previsión del tiempo",
-      "plan": "Plan calculado",
       "no_weather": "no elegido",
       "last_failed": "último intento fallido",
       "refresh": "Actualizar los datos",
@@ -2750,7 +2749,17 @@
       "no_forecast": "Sin previsión solar: se mantiene el plan anterior.",
       "no_answer": "WattSlot no responde. Vuelva a intentarlo en un momento.",
       "read_only": "Versión de prueba: no se envía nada a Home Assistant.",
-      "stale": "No se pudo actualizar"
+      "stale": "No se pudo actualizar",
+      "data": "Datos",
+      "planning": "Plan",
+      "last_computed": "Último cálculo",
+      "late": "Con retraso",
+      "refresh_short": "Actualizar",
+      "refresh_running": "Lectura…",
+      "refresh_done": "Actualizados",
+      "compute_short": "Recalcular",
+      "compute_running": "Cálculo…",
+      "compute_done": "Recalculado"
     },
     "set": {
       "search": "Buscar un ajuste",

@@ -2735,7 +2735,6 @@
       "instant": "Live measurements",
       "history": "Past measurements",
       "weather": "Weather forecast",
-      "plan": "Plan computed",
       "no_weather": "not chosen",
       "last_failed": "last attempt failed",
       "refresh": "Refresh the data",
@@ -2750,7 +2749,17 @@
       "no_forecast": "No solar forecast: the previous plan stays on screen.",
       "no_answer": "WattSlot is not responding. Try again in a moment.",
       "read_only": "Trial version: nothing is sent to Home Assistant.",
-      "stale": "Could not refresh"
+      "stale": "Could not refresh",
+      "data": "Data",
+      "planning": "Plan",
+      "last_computed": "Last computed",
+      "late": "Late",
+      "refresh_short": "Refresh",
+      "refresh_running": "Reading…",
+      "refresh_done": "Refreshed",
+      "compute_short": "Recompute",
+      "compute_running": "Computing…",
+      "compute_done": "Recomputed"
     },
     "set": {
       "search": "Search for a setting",

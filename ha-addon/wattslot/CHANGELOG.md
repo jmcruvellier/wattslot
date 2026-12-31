@@ -16,6 +16,7 @@
   - On a computer, much less scrolling: the house stands beside the cost of the day, and **Settings** are tighter on small screens.
   - **Why this plan?** and the **Forecast** tab no longer repeat each other: the first gives the reasons, device by device in the order of the day, the second gives the figures. **Change the time** is only offered for a device that has not started.
   - On a phone, the menu follows the same order as on a computer: **Schedule**, **Report**, **Devices**, **Run a device**, **Settings**. In the **Forecast** tab, the confidence and the accuracy stand beside their titles.
+  - The window of **Data up to date** has two groups, the data and the plan, each with its own button. The button shows the progress, and the window no longer changes height.
 
 - **New: the requests of the day**
   - A **Requests** tab in **Day** and in **Report** gathers what is still to start, postponed, finished and cancelled, with the actions of each request in place. Its badge counts the ones still open.
@@ -127,6 +128,7 @@
   - Sur ordinateur, beaucoup moins de défilement : la maison se place à côté du coût du jour, et les **Réglages** sont plus resserrés sur les petits écrans.
   - **Pourquoi ce plan ?** et l'onglet **Prévu** ne se répètent plus : le premier donne les raisons, appareil par appareil dans l'ordre de la journée, le second donne les chiffres. **Changer l'heure** n'est proposé que pour un appareil qui n'est pas parti.
   - Sur téléphone, le menu suit le même ordre que sur ordinateur : **Planning**, **Bilan**, **Appareils**, **Faire tourner**, **Réglages**. Dans l'onglet **Prévu**, la confiance et la précision sont à droite de leurs titres.
+  - La fenêtre de **Données à jour** a deux groupes, les données et le planning, chacun avec son bouton. L'avancement se lit dans le bouton, et la fenêtre ne change plus de hauteur.
 
 - **Nouveau : les demandes du jour**
   - Un onglet **Demandes**, dans **Journée** et dans **Bilan**, réunit ce qui reste à lancer, ce qui est reporté, terminé ou annulé, avec les actions de chaque demande sur place. Sa pastille compte celles qui restent ouvertes.
