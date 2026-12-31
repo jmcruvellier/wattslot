@@ -1522,8 +1522,11 @@ html[data-design="next"] .nx select.nx-period-select {
   }
 }
 
-/* Aujourd'hui, deux écarts et la période de chacun sous son nom. */
+/* Aujourd'hui, deux écarts et la période de chacun sous son nom. Le conteneur s'empile à part : sa bulle passe devant
+ * le graphique qui suit. */
 .nx-compared-box {
+  position: relative;
+  z-index: 1;
   container: compared / inline-size;
 }
 
@@ -1545,49 +1548,31 @@ html[data-design="next"] .nx select.nx-period-select {
   color: var(--text-dim);
 }
 
-.nx-compared [data-open] > :is(th, td) {
-  border-bottom-color: transparent;
-}
-
-.nx .nx-forecast .nx-compared[data-both] tbody .nx-gap-pair > td {
-  padding-top: 0;
-  color: var(--text-dim);
-  font-size: var(--sm);
-  text-align: right;
-  white-space: normal;
-}
-
-/* Le souligné dit que l'écart s'ouvre ; la zone à toucher déborde la ligne sans la grandir. */
-.nx .nx-gap-open {
-  position: relative;
-  font: inherit;
+/* Le souligné dit que l'écart s'ouvre ; la zone à toucher remplit sa ligne, sans mordre sur les voisines. */
+.nx .nx-gap-open .nx-help > button {
+  display: inline-block;
+  color: inherit;
   text-decoration: underline dotted color-mix(in srgb, currentColor 55%, transparent);
   text-underline-offset: 4px;
 }
 
-.nx-gap-open::after {
-  position: absolute;
-  inset: -0.7rem -0.4rem;
-  content: "";
+.nx .nx-gap-open .nx-help > button::after {
+  inset: calc(var(--gap-pad, var(--s2)) * -1) -0.4rem;
 }
 
 /* Cinq colonnes ne tiennent pas : le nom de la grandeur passe au-dessus de ses quatre valeurs. */
 @container compared (max-width: 31em) {
-  .nx-compared[data-both] tr:not(.nx-gap-pair) {
+  .nx-compared[data-both] tr {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     border-bottom: 1px solid var(--border);
   }
 
-  .nx-compared[data-both] tr[data-open] {
-    border-bottom-color: transparent;
-  }
-
-  .nx-compared[data-both] tr:not(.nx-gap-pair) > :is(th, td) {
+  .nx-compared[data-both] tr > :is(th, td) {
     border-bottom: 0;
   }
 
-  .nx .nx-forecast .nx-compared[data-both] tbody tr:not(.nx-gap-pair) > td {
+  .nx .nx-forecast .nx-compared[data-both] tbody tr > td {
     padding-block: 2px var(--s2);
   }
 
@@ -1601,15 +1586,16 @@ html[data-design="next"] .nx select.nx-period-select {
     display: none;
   }
 
-  .nx .nx-forecast .nx-compared[data-both] tbody tr:not(.nx-gap-pair) > th {
+  .nx .nx-forecast .nx-compared[data-both] tbody tr > th {
     grid-column: 1 / -1;
     padding-block: var(--s2) 0;
     color: var(--text-dim);
     font-size: var(--sm);
   }
 
-  .nx-compared[data-both] tr.nx-gap-pair {
-    display: grid;
+  /* Le nom est au-dessus : la zone à toucher remonte jusqu'à lui. */
+  .nx .nx-gap-open .nx-help > button::after {
+    inset: -1.4rem -0.3rem calc(var(--s2) * -1);
   }
 }
 
@@ -8751,6 +8737,7 @@ html:has(.nx-ask[data-large]) {
 
   /* La seconde ligne des titres se reprend sur les lignes : le graphique reste visible dessous. */
   .nx .nx-forecast .nx-compared[data-both] :is(th, td) {
+    --gap-pad: 3px;
     padding-block: 3px;
   }
 

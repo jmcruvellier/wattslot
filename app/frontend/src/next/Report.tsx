@@ -3,7 +3,7 @@
 // Le bilan d'un jour est le même dans Planning › Journée. Les totaux viennent du serveur
 // (house_history) ; ce qui manque reste « — », et les heures sans mesure sont dites.
 
-import { Fragment, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 
 import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
@@ -737,7 +737,6 @@ function NotYet() {
  * les niveaux sont écrits en % ; 100 quand ils le sont déjà. */
 function ComparedTable({ report, lines, capacity }: { report: DayReport; lines: CardLine[]; capacity: number | null }) {
   const { language, t } = useI18n();
-  const [opened, setOpened] = useState<string | null>(null);
   const today = report.when === "today";
   const { accuracy } = report;
   const soFar = today && accuracy?.status === "ok" && accuracy.compared?.length ? accuracy.compared : null;
@@ -775,41 +774,31 @@ function ComparedTable({ report, lines, capacity }: { report: DayReport; lines: 
         <tbody>
           {lines.map((line) => {
             const own = soFar?.find((item) => item.key === line.key);
-            const open = own !== undefined && opened === line.key;
             return (
-              <Fragment key={line.key}>
-                <tr data-open={open || undefined}>
-                  <th scope="row">{t(`next.line.${line.key}`)}</th>
-                  <td>{amount(line, line.estimated_kwh)}</td>
-                  <td>
-                    <b>{amount(line, line.measured_kwh)}</b>
+              <tr key={line.key}>
+                <th scope="row">{t(`next.line.${line.key}`)}</th>
+                <td>{amount(line, line.estimated_kwh)}</td>
+                <td>
+                  <b>{amount(line, line.measured_kwh)}</b>
+                </td>
+                {soFar && !own && <NotYet />}
+                {own && (
+                  <td className="nx-gap-open">
+                    <Help text={`${capitalized(until)} : ${pair(own)}`}>
+                      <Trend line={{ key: own.key, estimated_kwh: own.forecast, measured_kwh: own.measured }} capacity={null} percent={own.percent !== null} />
+                    </Help>
                   </td>
-                  {soFar && !own && <NotYet />}
-                  {own && (
-                    <td>
-                      <Plain className="nx-gap-open" aria-expanded={open} onClick={() => setOpened(open ? null : line.key)}>
-                        <Trend line={{ key: own.key, estimated_kwh: own.forecast, measured_kwh: own.measured }} capacity={null} percent={own.percent !== null} />
-                      </Plain>
-                    </td>
-                  )}
-                  <td>
-                    <Trend line={line} capacity={capacity} />
-                  </td>
-                </tr>
-                {open && (
-                  <tr className="nx-gap-pair">
-                    <td colSpan={5}>
-                      {capitalized(until)} : {pair(own)}
-                    </td>
-                  </tr>
                 )}
-              </Fragment>
+                <td>
+                  <Trend line={line} capacity={capacity} />
+                </td>
+              </tr>
             );
           })}
           <Co2Row report={report} both={soFar !== null} />
         </tbody>
       </table>
-      </div>
+    </div>
   );
 }
 

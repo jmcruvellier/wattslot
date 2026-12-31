@@ -815,7 +815,7 @@ describe("nouveau design", () => {
     expect(within(table).getByText("Jusqu'à 11h : 1,1 kWh au lieu de 1,3 kWh prévus.")).toBeInTheDocument();
     await userEvent.click(within(table).getByRole("button", { name: /\+1 %/ }));
     expect(within(table).getByText("Jusqu'à 11h : 5,0 kWh, comme prévu.")).toBeInTheDocument();
-    expect(within(table).queryByText(/au lieu de/)).toBeNull(); // une ligne ouverte à la fois
+    expect(within(table).queryByText(/au lieu de/)).toBeNull(); // une bulle à la fois
   });
 
   it("Prévu : une journée bien prévue le dit, sans chercher d'écart", async () => {
