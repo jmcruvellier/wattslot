@@ -6,10 +6,13 @@ import type { CSSProperties } from "react";
 
 import Help from "../common/Help";
 import { useI18n } from "../i18n/I18nProvider";
-import { shareText, slotEnd, wholeHour } from "../plan/format";
+import { kwh as number, shareText, slotEnd, wholeHour } from "../plan/format";
 import type { Unattributed, UnattributedKind, UnattributedPart } from "./data";
 import Plot from "./Plot";
 import { energyText, roundedParts } from "./units";
+
+/** Part déjà arrondie avec les autres (``roundedParts``) : écrite telle quelle, sans centième inventé. */
+const rounded = (value: number, digits: number) => `${number(value, digits)} kWh`;
 
 const KINDS: UnattributedKind[] = ["base", "recurring", "peak", "other", "unsplit"];
 const color = (kind: UnattributedKind) => `var(--nx-rest-${kind})`;
@@ -81,7 +84,7 @@ export function UnattributedSplit({ split, energy, period }: { split: Unattribut
             title: period === "month" ? `${title} · ${t("next.unattributed.mean")}` : title,
             rows: [
               { label: t("next.unattributed.total"), value: energyText(total, digits) },
-              ...kinds.map((kind, index) => ({ label: t(`next.unattributed.${kind}`), value: energyText(values[index], digits), color: color(kind) })),
+              ...kinds.map((kind, index) => ({ label: t(`next.unattributed.${kind}`), value: rounded(values[index], digits), color: color(kind) })),
             ],
           };
         }}
@@ -95,7 +98,7 @@ export function UnattributedSplit({ split, energy, period }: { split: Unattribut
               <small>{detail(part)}</small>
             </span>
             <b>
-              {energyText(kwh)}
+              {rounded(kwh, 1)}
               <small>{shareText(shares[index])}</small>
             </b>
           </li>

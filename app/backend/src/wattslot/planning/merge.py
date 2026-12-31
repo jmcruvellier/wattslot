@@ -39,6 +39,10 @@ HOURLY_FIELDS = (
 # Achat prévu pour charger la batterie (``full_charge.set_apart``), absent sans charge réglée.
 GRID_CHARGE = "charge_reseau_horaire"
 
+# Petits échanges avec le réseau pendant la charge de la batterie (``grid_slips``) : « soutire » et
+# « injecte », par heure ; absents tant qu'ils ne sont pas appris.
+SLIPS = "petits_echanges_reseau"
+
 # Échange prévu avec le réseau : fusionné à part (``merge_exchange``).
 RESIDUAL = "residu_reseau_horaire"
 
@@ -378,6 +382,12 @@ def merge_plans(
     for field in (*HOURLY_FIELDS, *([GRID_CHARGE] if old.get(GRID_CHARGE) else [])):
         merged[field] = merge_hourly(old.get(field, {}), new.get(field, {}), first_hour)
     merged[RESIDUAL] = merge_exchange(old.get(RESIDUAL, {}), new.get(RESIDUAL, {}), first_hour)
+    if SLIPS in new or SLIPS in old:
+        past, future = old.get(SLIPS) or {}, new.get(SLIPS) or {}
+        merged[SLIPS] = {
+            side: merge_exchange(past.get(side), future.get(side), first_hour)
+            for side in ("soutire", "injecte")
+        }
     if PHASE_RESIDUAL in new:  # échange de chaque phase : heure par heure, comme le total
         before = old.get(PHASE_RESIDUAL) or {}
         merged[PHASE_RESIDUAL] = {

@@ -75,6 +75,7 @@ html[data-design="next"][data-theme="ivory"] {
   --nx-stack-low: #a5adbf;
   --nx-stack-high: #7079a3;
   --nx-stack-charge: #a8607a;
+  --nx-stack-sent: #00647d;
   --nx-sync: #dce8d2;
   --nx-sync-ink: #38693b;
   --nx-alert: #a64a22;
@@ -129,6 +130,7 @@ html[data-design="next"]:is([data-theme="graphite"], [data-theme="dusk"]) {
   --nx-stack-low: #a5b2c8;
   --nx-stack-high: #7b89b6;
   --nx-stack-charge: #d08aa6;
+  --nx-stack-sent: #55dbf5;
   --nx-sync: #224a45;
   --nx-sync-ink: #9be3cb;
   --nx-alert: #f0a17e;
@@ -181,6 +183,7 @@ html[data-design="next"]:is([data-theme="graphite"], [data-theme="dusk"]) {
     --nx-stack-low: #a5b2c8;
     --nx-stack-high: #7b89b6;
     --nx-stack-charge: #d08aa6;
+    --nx-stack-sent: #55dbf5;
     --nx-sync: #224a45;
     --nx-sync-ink: #9be3cb;
     --nx-alert: #f0a17e;
@@ -1562,9 +1565,10 @@ html[data-design="next"] .nx select.nx-period-select {
 
 /* Cinq colonnes ne tiennent pas : le nom de la grandeur passe au-dessus de ses quatre valeurs. */
 @container compared (max-width: 31em) {
+  /* Les écarts sont les plus longs : « ↓ −0,90 kWh » dépassait de sa colonne sur un téléphone. */
   .nx-compared[data-both] tr {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 0.92fr) repeat(2, minmax(0, 1.12fr));
     border-bottom: 1px solid var(--border);
   }
 
@@ -3980,10 +3984,6 @@ html[data-design="next"] .nx select.nx-period-select {
   display: block;
   height: 100%;
   background: var(--nx-stack-battery);
-}
-
-.nx-keys [data-below] i {
-  border: 1.5px solid;
 }
 
 .nx-day-energy .nx-facts dd {

@@ -128,6 +128,7 @@ def next_day_input(
         constraints=first.constraints,
         max_delay_days=first.max_delay_days,
         southern=first.southern,
+        grid_slips=first.grid_slips,
         tariff=first.tariff,
         tariff_context=first.tariff_context,
         heater_scales=first.heater_scales,  # chauffe-eau thermodynamique (issue 455)

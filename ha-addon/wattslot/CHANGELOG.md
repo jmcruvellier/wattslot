@@ -89,7 +89,9 @@
   - The comparison with yesterday is the difference between the two amounts you read, or "Same cost as yesterday".
 
 - **Fixed: energy, percentages, times and charts**
+  - In the grid, sun and battery windows, *Open its page* no longer covers the scale of the chart: it is now next to the title.
   - Above the curves of the day, the weather of the current part of the day stands out in bold, no longer greyed until its measurement arrives.
+  - Below 1 kWh, an energy is written with two decimals: 0.05 kWh sent to the grid read *0.1 kWh*, twice as much. In the forecast table, a gap below 0.1 kWh reads *Minimal*, and no gap at all *Same*.
   - A tiny amount of energy reads *< 0.01 kWh* everywhere, no longer *0.00 kWh*. A tiny or nearly whole share reads *< 1%* or *> 99%*, so *100%* solar means that nothing was bought.
   - The notifications, the words of the plan and the Assistant write numbers, percentages, times and durations as the screens do.
   - The Assistant gives the same solar production for the day as **Report**.
@@ -107,6 +109,7 @@
   - The expected consumption follows a new habit, such as heating that starts, in one to two weeks instead of six. The rhythm of the week is kept, and it needs six weeks of history.
   - The charge of the battery from the grid is no longer counted in the expected consumption of the house. The estimated savings go down a little as a result.
   - The other starts proposed for an appliance never come before the end of the one it follows.
+  - A little energy goes to the grid at any sunny hour, with or without a battery. The forecast learns it from your measurements of the last 28 days, instead of often announcing 0 sent to the grid. The charts draw it below zero in a colour of its own, however small.
 
 - **Fixed: speed**
   - A page opened while WattSlot is reading your history, above all in the minutes after a restart, waits much less. It could stay on *Loading…* for several seconds.
@@ -203,7 +206,9 @@
   - La comparaison avec hier est la différence entre les deux montants que vous lisez, ou « Même coût qu'hier ».
 
 - **Corrigé : énergies, pourcentages, heures et graphiques**
+  - Dans les fenêtres du réseau, du soleil et de la batterie, « Ouvrir sa fiche » ne recouvre plus l'échelle du graphique : le lien est à côté du titre.
   - Au-dessus des courbes du jour, la météo de la tranche horaire en cours ressort en gras, au lieu d'être grisée en attendant son relevé.
+  - Sous 1 kWh, une énergie s'écrit avec deux décimales : 0,05 kWh envoyé au réseau se lisait *0,1 kWh*, le double. Dans le tableau de la prévision, un écart de moins de 0,1 kWh se lit *Minime*, et aucun écart *Égal*.
   - Une toute petite énergie se lit *< 0,01 kWh* partout, et non plus *0,00 kWh*. Une part infime ou presque entière se lit *< 1 %* ou *> 99 %* : *100 %* de solaire veut donc dire que rien n'a été acheté.
   - Les notifications, les textes du plan et l'Assistant écrivent les nombres, les pourcentages, les heures et les durées comme les écrans.
   - L'Assistant donne pour la journée la même production solaire que **Bilan**.
@@ -221,6 +226,7 @@
   - La consommation prévue suit une nouvelle habitude, comme un chauffage qui commence, en une à deux semaines au lieu de six. Le rythme de la semaine est gardé, et il faut six semaines d'historique.
   - La charge de la batterie depuis le réseau n'est plus comptée dans la consommation prévue de la maison. L'économie estimée baisse un peu en conséquence.
   - Les autres départs proposés pour un appareil ne tombent jamais avant la fin de celui qu'il suit.
+  - Un peu d'énergie part au réseau à toute heure de soleil, avec ou sans batterie. La prévision l'apprend de vos mesures des 28 derniers jours, au lieu d'annoncer souvent 0 envoyé au réseau. Les graphiques le dessinent sous zéro dans une couleur à lui, même tout petit.
 
 - **Corrigé : rapidité**
   - Une page ouverte pendant que WattSlot relit votre historique, surtout dans les minutes qui suivent un redémarrage, attend beaucoup moins. Elle pouvait rester plusieurs secondes sur *Lecture en cours…*.

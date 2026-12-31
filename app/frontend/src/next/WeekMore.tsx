@@ -2,7 +2,7 @@
 // du surplus et de la batterie. En complément de la liste des jours, jamais à sa place.
 
 import { useI18n } from "../i18n/I18nProvider";
-import { kwh, percent, percentText, wholeHour } from "../plan/format";
+import { percent, percentText, wholeHour } from "../plan/format";
 import { actions } from "../plan/fullCharge";
 import { capitalized } from "../plan/sky";
 import type { WeekDay, WeekView } from "../plan/types";
@@ -14,7 +14,7 @@ import type { Line, LinePoint } from "./plotMath";
 import { useSeries } from "./series";
 import { Legend } from "./Timeline";
 import { Plain } from "./ui";
-import { energyText } from "./units";
+import { energyNumber, energyText } from "./units";
 
 const shortDay = (day: string, language: string) => capitalized(new Date(`${day}T12:00:00`).toLocaleDateString(language, { weekday: "short" }));
 const dayName = (day: string, language: string, weekday: "short" | "long" = "short") =>
@@ -116,7 +116,7 @@ export function asReported(day: WeekDay, report: DayReport | undefined): WeekDay
 /** Une ligne par jour : acheté, dont heures pleines, envoyé, batterie du début à la fin. */
 export function WeekTable({ week, today, report, solar, battery, chosen, onChoose }: { week: WeekView; today: string; report: DayReport | undefined; solar: boolean; battery: boolean; chosen: string | null; onChoose: (day: string) => void }) {
   const { language, t } = useI18n();
-  const value = (energy: number) => kwh(energy, 1);
+  const value = (energy: number) => energyNumber(energy);
   const peak = week.points.some((point) => point.off_peak);
   const columns = 1 + Number(peak) + Number(solar) + Number(battery);
   return (

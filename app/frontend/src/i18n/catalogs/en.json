@@ -3012,6 +3012,7 @@
     "level_same": "Same",
     "level_higher": "Higher",
     "level_lower": "Lower",
+    "gap_minor": "Minimal",
     "confidence": "Confidence in the forecast",
     "confidence_help": "Before the day: quality of the data used.",
     "precision": "Observed accuracy",

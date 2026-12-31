@@ -266,8 +266,8 @@ function DayCosts({ report }: { report: DayReport }) {
           );
         })}
         {income && (
-          <SeriesKey id="sold" name={t("next.sold_below")} series={series} below>
-            <i style={{ borderColor: STACK.solar }} />
+          <SeriesKey id="sold" name={t("next.sold_below")} series={series}>
+            <i style={{ background: STACK.sent }} />
             {t("next.sold_below")}
           </SeriesKey>
         )}
@@ -295,7 +295,7 @@ function DayCosts({ report }: { report: DayReport }) {
           faded: !item.measured,
           parts: [
             { key: band(two && item.off_peak), color: color(two && item.off_peak), value: item.cost_eur ?? 0 },
-            { key: "sold", color: STACK.solar, value: -(item.income_eur ?? 0), outline: true },
+            { key: "sold", color: STACK.sent, value: -(item.income_eur ?? 0), apart: true },
           ],
         }))}
         read={(x) => {
@@ -309,7 +309,7 @@ function DayCosts({ report }: { report: DayReport }) {
               { key: band(two && item.off_peak), label: t("next.tab.cost"), value: euro(item.cost_eur), color: color(two && item.off_peak) },
               { label: t("next.bought_grid"), value: energyText(item.import_kwh, 2) },
               { label: t("next.price"), value: item.price_eur_kwh === null ? "—" : `${priceText(item.price_eur_kwh)}/kWh` },
-              ...(income ? [{ key: "sold", label: t("next.calc.sold"), value: euro(item.income_eur ?? 0), color: STACK.solar }] : []),
+              ...(income ? [{ key: "sold", label: t("next.calc.sold"), value: euro(item.income_eur ?? 0), color: STACK.sent }] : []),
             ],
           };
         }}
@@ -385,10 +385,12 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
     battery && { key: "battery" as const, color: STACK.battery, label: t("next.battery") },
     { key: "grid" as const, color: STACK.high, label: t("next.bought_home") },
     some("charge", 0.005) && { key: "charge" as const, color: STACK.charge, label: t("next.bought_battery") },
-    (solar || some("sold", 0.05)) && { key: "sold" as const, color: STACK.solar, label: t("next.sent_below"), below: true },
+    (solar || some("sold", 0.05)) && { key: "sold" as const, color: STACK.sent, label: t("next.sent_below"), below: true },
   ].filter((part) => part !== false);
-  // Rien d'envoyé de toute la période : ni trait ni légende ; la lecture et le total le disent.
-  const drawn = parts.filter((part) => !part.below || some("sold", 0.02));
+  // Rien d'envoyé de toute la période : ni trait ni légende ; la lecture et le total le disent. Jugé
+  // sur le total : 0,04 kWh étalés sur dix heures ne se voyaient pas (31/12/2026).
+  const sold = slots.reduce((all, slot) => all + (slot.sold ?? 0), 0);
+  const drawn = parts.filter((part) => !part.below || sold >= 0.005);
   const states = new Set(slots.map((slot) => slot.state));
   const series = useSeries();
   // Le total de la maison ne se lit que devant toutes ses parts : sinon la colonne dirait moins que lui.
@@ -398,8 +400,8 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
       <h3>{t("next.energy_chart")}</h3>
       <div className="nx-keys">
         {drawn.map((part) => (
-          <SeriesKey key={part.key} id={part.key} name={part.label} series={series} alone={drawn.length === 1} below={part.below}>
-            <i style={part.below ? { borderColor: part.color } : { background: part.color }} />
+          <SeriesKey key={part.key} id={part.key} name={part.label} series={series} alone={drawn.length === 1}>
+            <i style={{ background: part.color }} />
             {part.label}
           </SeriesKey>
         ))}
@@ -428,7 +430,7 @@ function EnergyChart({ slots, domain, ticks, solar, battery, pick }: { slots: Sl
           to: slot.to,
           faded: slot.faded,
           open: slot.open !== undefined,
-          parts: drawn.map((part) => ({ key: part.key, color: part.color, value: (slot[part.key] ?? 0) * (part.below ? -1 : 1), outline: part.below })),
+          parts: drawn.map((part) => ({ key: part.key, color: part.color, value: (slot[part.key] ?? 0) * (part.below ? -1 : 1), apart: part.below })),
         }))}
         read={(x) => {
           const slot = slots.find((item) => x >= item.from && x < item.to);
