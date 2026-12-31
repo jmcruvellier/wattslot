@@ -14,7 +14,7 @@ statistiques ne comptent toujours que les heures closes.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from itertools import pairwise
 from statistics import median
@@ -155,43 +155,94 @@ def counter_of(points: Sequence[Point], heard: datetime) -> Counter | None:
     return Counter(tuple(steps), first[0], heard)
 
 
-def _rises(counter: Counter) -> list[datetime]:
-    return [moment for _, moment, kwh in counter.steps if kwh > 0]
-
-
-def _take_turns(one: Counter, other: Counter) -> bool:
+def _take_turns(group: Sequence[Counter], other: Counter) -> bool:
     """Index d'un même compteur (heures creuses, heures pleines) : l'un avance pendant que l'autre
     se repose. Deux phases avancent ensemble, et leurs pas s'entremêlent."""
-    first, second = _rises(one), _rises(other)
+    first = [moment for one in group for _, moment, kwh in one.steps if kwh > 0]
+    second = [moment for _, moment, kwh in other.steps if kwh > 0]
     order = sorted([(moment, 0) for moment in first] + [(moment, 1) for moment in second])
     turns = sum(before[1] != after[1] for before, after in pairwise(order))
     return turns <= min(len(first), len(second))
 
 
-def _as_one(one: Counter, other: Counter) -> Counter:
-    """Deux index qui se relaient, comme le seul compteur qu'ils sont : le premier pas de celui qui
-    reprend date du dernier pas de l'autre, pas du début de son repos."""
-    steps: list[tuple[datetime, datetime, float]] = []
-    last: datetime | None = None
-    for earlier, moment, kwh in sorted((*one.steps, *other.steps), key=lambda step: step[1]):
-        since = max(earlier, last) if last is not None and last < moment else earlier
-        steps.append((since, moment, kwh))
-        if kwh > 0:
-            last = moment
-    return Counter(tuple(steps), max(one.known, other.known), min(one.heard, other.heard))
+@dataclass(frozen=True)
+class _Step:
+    since: datetime
+    moment: datetime
+    kwh: float
+    index: int
+
+
+def _turned_yesterday(steps: Sequence[_Step], own: _Step) -> bool:
+    """La veille, dans l'heure qui suivait, c'est l'autre index qui comptait."""
+    day = own.moment - LOOK_BACK
+    after = [step for step in steps if day < step.moment <= day + HOUR]
+    return any(step.index != own.index for step in after) and not any(
+        step.index == own.index and step.moment > day + HOUR / 3 for step in after
+    )
+
+
+def _as_one(group: Sequence[Counter]) -> Counter:
+    """Index qui se relaient, comme le seul compteur qu'ils sont : le premier pas de celui qui
+    reprend date du dernier pas de l'autre, pas du début de son repos.
+
+    Celui qui s'arrête envoie son reste, plus petit que ses pas et jusqu'à un quart d'heure en
+    retard : l'autre compte déjà. Les deux n'en font donc qu'un. 31/12/2026 : le reste de 22 h,
+    reçu à 22 h 07, donnait 0,2 kW, puis le premier pas des heures creuses 0,5 kW, pour une maison
+    à 0,43 kW."""
+    steps: list[_Step] = []
+    seen: list[list[float]] = [[] for _ in group]
+    rest = False  # le dernier pas est petit : un reste, peut-être
+    heard = min(one.heard for one in group)
+    rises = [(step, i) for i, one in enumerate(group) for step in one.steps if step[2] > 0]
+    for (earlier, moment, kwh), index in sorted(rises, key=lambda item: item[0][1]):
+        last = steps[-1] if steps else None
+        since = max(earlier, last.moment) if last else earlier
+        small = len(seen[index]) > 1 and kwh < 0.9 * median(seen[index][-STEPS:])
+        seen[index].append(kwh)
+        if last is not None and last.index != index:
+            turn = next((i for i in range(len(steps), 0, -1) if steps[i - 1].index == index), 0)
+            if small and turn and moment - steps[turn].since <= HOUR:
+                # L'autre a compté avant l'arrivée de ce reste, qui se joint à son premier pas.
+                first = steps[turn]
+                steps[turn] = replace(first, kwh=first.kwh + kwh)
+                rest = False
+                continue
+            if last.moment == moment:  # les deux moitiés du relais ensemble
+                steps[-1] = replace(last, kwh=last.kwh + kwh)
+                rest = False
+                continue
+            if rest and moment - last.since <= HOUR:
+                steps[-1] = _Step(last.since, moment, last.kwh + kwh, index)
+                rest = False
+                continue
+        steps.append(_Step(since, moment, kwh, index))
+        rest = small
+    if (
+        rest
+        and len(steps) > 1
+        and heard - steps[-1].since < HOUR
+        and (steps[-2].index != steps[-1].index or _turned_yesterday(steps, steps[-1]))
+    ):
+        # L'autre moitié du relais manque encore : d'ici là, la mesure s'arrête au pas d'avant.
+        heard = steps.pop().since
+    return Counter(
+        tuple((step.since, step.moment, step.kwh) for step in steps),
+        max(one.known for one in group),
+        heard,
+    )
 
 
 def by_meter(counters: Iterable[Counter]) -> list[Counter]:
     """Compteurs d'achat, les index d'un même compteur réunis."""
-    found: list[Counter] = []
+    found: list[list[Counter]] = []
     for counter in counters:
-        for i, other in enumerate(found):
-            if _take_turns(other, counter):
-                found[i] = _as_one(other, counter)
-                break
+        group = next((one for one in found if _take_turns(one, counter)), None)
+        if group is None:
+            found.append([counter])
         else:
-            found.append(counter)
-    return found
+            group.append(counter)
+    return [group[0] if len(group) == 1 else _as_one(group) for group in found]
 
 
 def _joined(raw: Iterable[Point], recent: Iterable[Point]) -> list[Point]:

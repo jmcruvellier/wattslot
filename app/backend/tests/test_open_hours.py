@@ -1,6 +1,6 @@
 """Heures pas encore closes : la part que les capteurs ont déjà mesurée."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
@@ -409,6 +409,83 @@ def test_two_indexes_taking_turns_are_one_meter(
                     assert own.last_kw == pytest.approx(kw, rel=0.35), (minute, own)
                     assert own.kw == pytest.approx(kw, rel=0.35), (minute, own)
     assert said > 60  # le trait suit l'heure, il ne disparaît pas
+
+
+def _reported(turn: datetime, load: Callable[[datetime], float], days: int = 2) -> House:
+    """Compteur à deux index, tel qu'il parle : une valeur dès que 0,1 kWh s'ajoute, ou toutes les
+    quinze minutes ; celui qui s'arrête envoie son reste à la fin de ce délai. ``load`` : la maison,
+    en kW. Heures creuses de 22 h à 6 h."""
+    house, _ = _tariff_house([])
+    index = {"sensor.low": 50.0, "sensor.high": 80.0}
+    sent = dict(index)
+    begin = turn - timedelta(days=days)
+    told = dict.fromkeys(index, begin)
+    points: dict[str, list[Point]] = {entity: [(begin, value)] for entity, value in index.items()}
+    moment = begin
+    while moment < turn + HOUR:
+        low = moment.hour >= 22 or moment.hour < 6
+        index["sensor.low" if low else "sensor.high"] += load(moment) / 120
+        moment += timedelta(seconds=30)
+        for entity, value in index.items():
+            waiting = round(value - sent[entity], 6)
+            if waiting >= 0.1 or (waiting > 0 and moment - told[entity] >= timedelta(minutes=15)):
+                sent[entity], told[entity] = value, moment
+                points[entity].append((moment, value))
+    for entity, found in points.items():
+        house.raw[sensor_iri("grid", entity)] = [(t.astimezone(UTC), v) for t, v in found]
+    house.raw[sensor_iri("grid", "sensor.sold")] = [(begin.astimezone(UTC), 1.0)]
+    return house
+
+
+@pytest.mark.parametrize("kw", [0.25, 0.33, 0.43, 0.7, 2.4])
+@pytest.mark.parametrize("clock", [22, 6])
+def test_the_rest_of_an_index_which_stops_is_not_a_slower_house(kw: float, clock: int) -> None:
+    """31/12/2026, 22 h 07 : 0,2 kW, puis 0,5 kW à 22 h 13, pour une maison à 0,43 kW."""
+    turn = datetime(2026, 12, 31, clock, tzinfo=PARIS)
+    house = _reported(turn, lambda _: kw)
+    # À plus forte puissance, plusieurs pas arrivent avant le reste : il manque un moment.
+    near = 0.12 if kw < 0.5 else 0.3
+    said = 0
+    for minute in range(1, 60):
+        for hour in _at_minute(house, turn, minute):
+            for own in (hour.consumption, hour.bought):
+                if own is not None:
+                    said += 1
+                    assert own.last_kw == pytest.approx(kw, rel=near), (minute, own)
+                    assert own.kw == pytest.approx(kw, rel=near), (minute, own)
+                    assert own.kwh == pytest.approx(kw * (own.until - clock), rel=near, abs=0.01)
+    assert said > 60
+
+
+def test_a_load_which_starts_with_the_night_keeps_its_energy() -> None:
+    """Chauffe-eau à 22 h : les heures creuses comptent avant que le reste n'arrive."""
+    turn = datetime(2026, 12, 31, 22, tzinfo=PARIS)
+    house = _reported(turn, lambda t: 2.6 if t >= turn else 0.4)
+    for minute in range(20, 60):
+        (hour,) = _at_minute(house, turn, minute)
+        assert hour.bought is not None
+        assert hour.bought.last_kw == pytest.approx(2.6, rel=0.05), (minute, hour.bought)
+        assert hour.bought.kwh == pytest.approx(2.6 * (hour.bought.until - 22), rel=0.06)
+
+
+def test_a_house_which_slows_down_is_measured_at_once() -> None:
+    """En pleine journée, un petit pas n'annonce aucun relais : la baisse se voit."""
+    noon = datetime(2026, 12, 31, 12, tzinfo=PARIS)
+    house = _reported(noon, lambda t: 0.2 if t >= noon else 0.43)
+    waited = [
+        minute
+        for minute in range(16, 60)
+        for hour in _at_minute(house, noon, minute)
+        if hour.bought is None or hour.bought.until < 12 + (minute - 17) / 60
+    ]
+    assert waited == []
+
+
+def test_a_rest_does_not_wait_for_ever() -> None:
+    """Le réseau se tait après le relais : au bout d'une heure, la maison est de nouveau dite."""
+    turn = datetime(2026, 12, 31, 22, tzinfo=PARIS)
+    house = _reported(turn, lambda t: 0.0 if t >= turn else 0.43)
+    assert _at_minute(house, turn, 100)[-1].bought is not None
 
 
 @pytest.mark.parametrize("every", [8, 13, 20, 30])

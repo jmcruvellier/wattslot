@@ -79,7 +79,7 @@
   - A pool filtration started by hand is shown running at once, with each of its speeds, and no longer as finished. The words of the plan say that no running hours are planned, no longer that it is off all day.
   - The tile of a finished pool filtration gives the start of the whole run, as its page does, no longer that of its last speed.
   - The curve of a running cycle no longer drops at each quarter of an hour, and ends on the power of the moment. The page of a pool filtration shows its power through the day, one colour for each speed; the few negative watts of a sensor at rest count as zero.
-  - The house no longer falls to 0 W between two readings of a meter. The measured curve of the day no longer ends at 0 either, when a meter counts in large steps, when off-peak hours begin or when the battery hands over to the grid. The solid line then waits for the next reading of the meter.
+  - The house no longer falls to 0 W between two readings of a meter. The measured curve of the day no longer ends at 0 either, when a meter counts in large steps, when off-peak hours begin or when the battery hands over to the grid. The solid line then waits for the next reading of the meter. When peak and off-peak hours take turns, it no longer shows half of the real power, then too much.
   - The direction of the battery is checked before it is shown. After the update, **≈** or a dash can appear for a few minutes at its next charge or discharge.
   - A battery whose level barely moves all day is said to be *steady around 11%*, no longer at its peak at a time that means nothing.
 
@@ -198,7 +198,7 @@
   - Une filtration de piscine lancée à la main est montrée en marche aussitôt, avec chacune de ses vitesses, et non plus terminée. Le texte du plan dit qu'aucune heure de marche n'est prévue, et non plus qu'elle est à l'arrêt toute la journée.
   - La tuile d'une filtration terminée donne le départ de toute la marche, comme sa fiche, et non plus celui de sa dernière vitesse.
   - La courbe d'un cycle en marche ne tombe plus à chaque quart d'heure, et finit sur la puissance du moment. La fiche d'une filtration de piscine montre sa puissance au fil de la journée, une couleur par vitesse ; les quelques watts négatifs d'un capteur au repos comptent pour zéro.
-  - La maison ne descend plus à 0 W entre deux relevés d'un compteur. La courbe mesurée de la journée ne finit plus à 0 non plus, quand un compteur avance par gros paquets, au début des heures creuses ou quand la batterie laisse la place au réseau. Le trait plein attend alors le relevé suivant du compteur.
+  - La maison ne descend plus à 0 W entre deux relevés d'un compteur. La courbe mesurée de la journée ne finit plus à 0 non plus, quand un compteur avance par gros paquets, au début des heures creuses ou quand la batterie laisse la place au réseau. Le trait plein attend alors le relevé suivant du compteur. Au passage des heures pleines aux heures creuses, et l'inverse, elle n'affiche plus la moitié de la vraie puissance, puis un peu trop.
   - Le sens de la batterie est vérifié avant d'être montré. Après la mise à jour, **≈** ou un tiret peut s'afficher quelques minutes, à sa prochaine charge ou décharge.
   - Une batterie dont le niveau ne bouge presque pas de la journée est dite *stable autour de 11 %*, et non plus au plus haut à une heure qui ne veut rien dire.
 
