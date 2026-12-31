@@ -152,7 +152,7 @@ export interface DeviceStatus {
   actual_kwh: number | null;
   running: boolean;
   waiting?: boolean; // il ne consomme plus, sa fin est à confirmer (``running`` reste vrai)
-  actual_end_min?: number | null; // son arrêt, alors
+  actual_end_min?: number | null; // son arrêt mesuré, à confirmer ou établi
   energy_gap_percent: number | null;
   shift_min: number | null;
   // « Fait » : fin confirmée par l'utilisateur (minutes depuis minuit), et la puissance que
