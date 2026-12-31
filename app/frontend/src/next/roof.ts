@@ -30,6 +30,7 @@ const BOTTOM: Quad[] = [
   [[733.3, 209], [857.3, 204.3], [829, 271.7], [701.3, 275]],
 ];
 
+export const PICTURED: Point[][] = [...TOP, ...BOTTOM];
 const COLUMNS = TOP.length;
 const GAP = 24; // écart entre deux emplacements, en pixels de l'image
 const HALF = 30; // une colonne libre en trop : le groupe se rapproche du milieu

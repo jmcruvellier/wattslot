@@ -20,7 +20,7 @@ import logging
 import math
 import sqlite3
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -67,6 +67,22 @@ class WeatherReading:
     condition: str | None
     temperature: float | None
     at: datetime
+    wind_kmh: float | None = None
+
+
+# Unités de vent de HA, en km/h.
+WIND_FACTORS = {"km/h": 1.0, "m/s": 3.6, "mph": 1.609344, "kn": 1.852, "ft/s": 1.09728}
+
+
+def wind_kmh(attributes: Mapping[str, Any], unit: str | None) -> float | None:
+    """Vent de l'entité météo en km/h ; ``None`` sans vitesse, ou dans une unité inconnue."""
+    speed = attributes.get("wind_speed")
+    if not isinstance(speed, int | float) or isinstance(speed, bool) or speed < 0:
+        return None
+    if unit == "Beaufort":
+        return round(3.01 * math.pow(speed, 1.5), 1)
+    factor = WIND_FACTORS.get(str(unit or "km/h"))
+    return None if factor is None else round(float(speed) * factor, 1)
 
 
 @dataclass(frozen=True)
@@ -304,6 +320,7 @@ class Ingestor:
         self._absent: set[str] = set()  # sans valeur dans HA en ce moment
         self._weather_entity: str | None = None
         self.weather_now: WeatherReading | None = None
+        self._wind_unit: str | None = None
         self.directions = Directions(database)
         self._restore_time_zone()
 
@@ -511,6 +528,7 @@ class Ingestor:
         Lue seulement à chaque calcul, elle avait jusqu'à une heure de retard à l'écran."""
         if entity_id != self._weather_entity:
             self.weather_now = None
+            self._wind_unit = None
         self._weather_entity = entity_id
         try:
             if entity_id and is_entity_id(entity_id):
@@ -534,6 +552,11 @@ class Ingestor:
             known = self.weather_now
             attributes = state.get("a") or {}
             degrees = attributes.get("temperature")
+            # Une différence ne redonne pas l'unité, déjà reçue avec le premier état.
+            self._wind_unit = attributes.get("wind_speed_unit", self._wind_unit)
+            wind = known.wind_kmh if known else None
+            if "wind_speed" in attributes:
+                wind = wind_kmh(attributes, self._wind_unit)
             self.weather_now = WeatherReading(
                 condition=str(state["s"]) if "s" in state else known.condition if known else None,
                 temperature=float(degrees)
@@ -542,6 +565,7 @@ class Ingestor:
                 if known
                 else None,
                 at=time,
+                wind_kmh=wind,
             )
 
     @property

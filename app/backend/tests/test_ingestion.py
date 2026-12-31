@@ -16,7 +16,7 @@ from tests.fake_home_assistant import (
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import HomeAssistantClient
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
-from wattslot.ingestion import Ingestor, ReadingFilter, normalize, targets
+from wattslot.ingestion import Ingestor, ReadingFilter, normalize, targets, wind_kmh
 from wattslot.storage.database import open_database
 from wattslot.storage.raw import RawStores, Reading
 
@@ -632,6 +632,13 @@ def test_the_weather_follows_each_change_without_a_computation(tmp_path: Path) -
     # Indisponible : le dernier relevé reste, avec son heure, sans être rajeuni.
     ingestor.on_weather({"c": {"weather.home": {"+": {"s": "unavailable", "lu": stamp + 900}}}})
     assert now() == ("sunny", 12.0, T0 + timedelta(minutes=10))
+    # Le vent suit, dans l'unité de l'entité, que les différences ne répètent pas.
+    assert ingestor.weather_now is not None and ingestor.weather_now.wind_kmh is None
+    for attributes in ({"wind_speed": 10, "wind_speed_unit": "m/s"}, {"temperature": 11}):
+        ingestor.on_weather({"c": {"weather.home": {"+": {"a": attributes, "lu": stamp + 950}}}})
+        assert ingestor.weather_now.wind_kmh == 36.0
+    ingestor.on_weather({"c": {"weather.home": {"+": {"a": {"wind_speed": 5}, "lu": stamp + 960}}}})
+    assert ingestor.weather_now.wind_kmh == 18.0
     asyncio.run(ingestor.follow_weather(None))
     assert now() is None
     assert asked == [("météo", ["weather.home"]), ("météo", [])]
@@ -657,3 +664,13 @@ def test_the_home_time_zone_is_known_before_home_assistant_answers(tmp_path: Pat
             assert str(stores.zone) == "UTC"
 
     asyncio.run(scenario())
+
+
+def test_wind_is_read_in_every_unit_of_home_assistant() -> None:
+    def read(speed: object, unit: str | None) -> float | None:
+        return wind_kmh({"wind_speed": speed}, unit)
+
+    assert read(20, "km/h") == read(20, None) == 20.0
+    assert (read(10, "mph"), read(10, "kn")) == (16.1, 18.5)
+    assert read(6, "Beaufort") == 44.2
+    assert [read(20, "furlong"), read(None, "km/h"), read(True, "km/h")] == [None, None, None]

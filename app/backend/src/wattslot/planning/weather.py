@@ -16,7 +16,7 @@ ne change.
 import logging
 from collections import Counter
 from collections.abc import Mapping
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from itertools import pairwise
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -101,6 +101,24 @@ class WeatherForecast(BaseModel):
         if best is None or abs((best.at - moment).total_seconds()) > NEAREST_CONDITION_H * 3600:
             return None
         return best.condition
+
+    def rate_at(self, moment: datetime) -> float | None:
+        """Pluie ou neige prévue à ``moment``, en mm d'eau par heure : le cumul du point qui
+        couvre cet instant, divisé par son pas (1, 3 ou 6 h). ``None`` si elle n'est pas donnée."""
+        points = sorted(self.hours, key=lambda h: h.at)
+        for index, point in enumerate(points):
+            after = points[index + 1].at if index + 1 < len(points) else None
+            span = (after - point.at).total_seconds() / 3600 if after else 1.0
+            if not 0 < span <= MAX_GAP_H:
+                span = 1.0
+            # La prévision peut ne commencer qu'à l'heure suivante.
+            begin = point.at - timedelta(hours=1) if index == 0 else point.at
+            if begin <= moment < point.at + timedelta(hours=span):
+                if point.precipitation is None:
+                    return None
+                inches = self.precipitation_unit.strip().lower() in ("in", "inch")
+                return round(point.precipitation * (25.4 if inches else 1.0) / span, 2)
+        return None
 
 
 def _number(value: Any) -> float | None:
