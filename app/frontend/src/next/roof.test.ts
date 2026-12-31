@@ -94,7 +94,7 @@ describe("toit de Maintenant", () => {
   });
 
   it("dans un groupe, les installations changent de place une à une, ou toutes d'un coup", () => {
-    const names: Sun[] = ["T1", "T2", "T3", "T4"].map((name): Sun => [name, 1, "Terrasse"]);
+    const names: Sun[] = ["T1", "T2", "T3", "T4"].map((name): Sun => [name, 1, "Jardin"]);
     const groups = disposed(groupsOf(countedOf(house([...names, ["Garage", 2, "Garage"]]))!), 0, 1)!;
     const order = (items: Group[] | null) => items && items[0].suns.map((sun) => sun.name).join(" ");
     expect(order(ranked(groups, 0, "T1", 1))).toBe("T2 T1 T3 T4");
