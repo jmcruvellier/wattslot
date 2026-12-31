@@ -188,6 +188,19 @@ describe("nouveau design", () => {
     expect(await screen.findByRole("heading", { name: "Soleil" })).toBeInTheDocument();
   });
 
+  it("Fenêtre d'une seule installation : sa fiche s'ouvre depuis l'en-tête, jamais par-dessus le graphique", async () => {
+    serve([WASHER, SOLAR, BATTERY]);
+    await open("#/today");
+    const user = userEvent.setup();
+    const [sun] = await screen.findAllByRole("button", { name: /Soleil/ });
+    await waitFor(() => expect(sun).toBeEnabled());
+    await user.click(sun);
+    const link = await screen.findByRole("button", { name: /Ouvrir sa fiche/ });
+    expect(link.closest(".nx-file-head")).not.toBeNull();
+    await user.click(link);
+    expect(await screen.findByRole("heading", { name: "Panneaux" })).toBeInTheDocument();
+  });
+
   it("Toit de Maintenant : les panneaux déclarés, leur jauge, et leur installation au clic", async () => {
     const shed = device("shed", "SolarInstallation", "Cabane");
     const rules = (key: string, roof: object) => ({ key, behavior: "ProductionBehavior", automation: "InformAutomation", planned: false, default: true, ...roof });
@@ -450,7 +463,7 @@ describe("nouveau design", () => {
     const day = (values: Parameters<typeof balance>[0]) => ({ "api/history/day": dayReport({ day: "2026-06-09", when: "past", measured_until: null, balance: balance({ consumption_kwh: 9, cost_eur: 1, ...values }) }) });
     serve([WASHER, SOLAR, BATTERY], day({ production_kwh: 6.162, solar_kwh: 3.912, solar_charge_kwh: 2.2, solar_export_kwh: 0.05 }));
     const { unmount } = await open("#/report/day/2026-06-09");
-    expect(await screen.findByText(/^Production solaire :/)).toHaveTextContent("Production solaire : 6,2 kWh, dont 3,9 kWh consommés en direct, 2,2 kWh vers la batterie et 0,1 kWh vers le réseau.");
+    expect(await screen.findByText(/^Production solaire :/)).toHaveTextContent("Production solaire : 6,2 kWh, dont 3,9 kWh consommés en direct, 2,2 kWh vers la batterie et 0,05 kWh vers le réseau.");
     // La répartition est calculée, pas mesurée : dit à la demande.
     fireEvent.click(screen.getByRole("button", { name: "Aide : Production solaire" }));
     expect(screen.getByRole("tooltip")).toHaveTextContent("Seule la production est mesurée : sa répartition est calculée d'après les autres compteurs.");
@@ -808,12 +821,12 @@ describe("nouveau design", () => {
     expect(within(table).getByRole("columnheader", { name: "Écart estimé fin de journée" })).toBeInTheDocument();
     const cells = (name: RegExp) => within(within(table).getByRole("row", { name })).getAllByRole("cell").map((cell) => cell.textContent);
     expect(cells(/^Production solaire/)[2]).toContain("↓ −15 %");
-    expect(cells(/^Consommation/)[2]).toContain("↑ +1 %");
-    expect(cells(/^Acheté au réseau/)[2]).toContain("0 kWh"); // petite énergie : en kWh
+    expect(cells(/^Consommation/)[2]).toContain("Égal"); // 5,0 et 5,0 kWh à l'écran
+    expect(cells(/^Acheté au réseau/)[2]).toContain("Minime"); // 0,04 kWh
     expect(cells(/^Batterie en fin de journée/)[2]).toContain("Pas comparé avant la fin de la journée");
     await userEvent.click(within(table).getByRole("button", { name: /15 %/ }));
     expect(within(table).getByText("Jusqu'à 11h : 1,1 kWh au lieu de 1,3 kWh prévus.")).toBeInTheDocument();
-    await userEvent.click(within(table).getByRole("button", { name: /\+1 %/ }));
+    await userEvent.click(within(table).getByRole("button", { name: /Égal/ }));
     expect(within(table).getByText("Jusqu'à 11h : 5,0 kWh, comme prévu.")).toBeInTheDocument();
     expect(within(table).queryByText(/au lieu de/)).toBeNull(); // une bulle à la fois
   });
@@ -892,14 +905,42 @@ describe("nouveau design", () => {
     const [battery, consumption, production] = [...dialog.querySelectorAll<HTMLElement>(".nx-gaps section")];
     expect(battery).toHaveTextContent(/À 22h : 38 % au lieu de 12 % prévus\./);
     expect(battery).toHaveTextContent(/2h – 6hécart de 4,0 kWhChargée depuis le réseau, ce qui n'était pas prévu\. Charge réglée après la prévision\./);
-    expect(battery).toHaveTextContent(/6h – 9hécart de 0,9 kWhElle s'est déchargée, ce qui n'était pas prévu\./);
+    expect(battery).toHaveTextContent(/6h – 9hécart de 0,89 kWhElle s'est déchargée, ce qui n'était pas prévu\./);
     // Déjà dans les indicateurs ; l'écart d'une plage est celui de la maison, pas d'un appareil.
     expect(consumption).not.toHaveTextContent(/16,1 kWh/);
     expect(consumption).toHaveTextContent(/4h – 6hMaison \+2,9 kWhWattSlot n'a pas pu attribuer 3,4 kWh aux appareils suivis, sur 4,0 kWh consommés\./);
     expect(consumption).toHaveTextContent(/Sèche-linge a tourné à ces heures, au lieu de 10h à 12h\. Vous l'avez demandé à 8h21, après cette prévision\./);
-    expect(consumption).toHaveTextContent(/Les autres heures mesurées : 0,5 kWh de moins que prévu\./);
+    expect(consumption).toHaveTextContent(/Les autres heures mesurées : 0,52 kWh de moins que prévu\./);
     expect(production).toHaveTextContent(/des écarts contraires se compensent/);
     expect(production.querySelector("ul")).toBeNull();
+  });
+
+  it("Consommation : un petit envoi au réseau se voit sous zéro, une journée sans envoi n'en parle pas", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private readonly told: () => void) {}
+        observe() {
+          this.told();
+        }
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+    for (const [sent, shown] of [[0.004, true], [0, false]] as const) {
+      const hours = Array.from({ length: 24 }, (_, hour) => ({ ...dayReport({}).hours[0], hour, measured: false, consumption_kwh: 0.5, solar_kwh: 0.5, export_kwh: hour >= 9 && hour < 18 ? sent : 0 }));
+      serve([WASHER, SOLAR, BATTERY], { "api/history/day": dayReport({ hours }) });
+      const { unmount } = await open("#/planning");
+      await userEvent.click(await screen.findByRole("tab", { name: "Consommation" }));
+      const chart = await screen.findByRole("group", { name: "Consommation et échanges réseau" });
+      expect(screen.queryByText("Envoi au réseau, sous zéro") !== null).toBe(shown);
+      // Une couleur pleine à elle, et jamais moins de 3 px de haut.
+      const bars = [...chart.querySelectorAll('rect[fill="var(--nx-stack-sent)"]')];
+      expect(bars).toHaveLength(shown ? 9 : 0);
+      for (const bar of bars) expect(Number(bar.getAttribute("height"))).toBeGreaterThanOrEqual(3);
+      unmount();
+    }
   });
 
   it("Prévu et Bilan écrivent la même énergie pour la journée", async () => {

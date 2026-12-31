@@ -3,7 +3,24 @@
 import { kwh } from "../plan/format";
 
 export function energyText(value: number | null | undefined, digits = 1): string {
-  return value == null ? "—" : `${kwh(value, digits)} kWh`;
+  return value == null ? "—" : `${energyNumber(value, digits)} kWh`;
+}
+
+/** La même sans son unité, pour un tableau dont l'en-tête la dit. */
+export function energyNumber(value: number, digits = 1): string {
+  return kwh(value, digits === 1 ? digitsOf(value) : digits);
+}
+
+/** Au dixième, une petite énergie peut doubler : 0,05 kWh envoyé au réseau se lisait « 0,1 ». Sous
+ * 1 kWh, elle s'écrit au centième. Un vrai zéro reste « 0,0 ». */
+const digitsOf = (value: number) => (Math.abs(value) >= 0.0001 && Math.abs(value) < 0.995 ? 2 : 1);
+
+/** Écart entre deux énergies écrites par ``energyText``, au plus fin de leurs deux arrondis :
+ * 12,4 et 12,0 donnent « 0,4 », 0,05 et 0,03 donnent « 0,02 ». ``text`` : sans son signe. */
+export function energyGap(measured: number, forecast: number): { value: number; text: string } {
+  const digits = Math.max(digitsOf(measured), digitsOf(forecast));
+  const value = shownGap(measured, forecast, digits);
+  return { value, text: digits === 1 ? `${kwh(Math.abs(value), 1)} kWh` : energyText(Math.abs(value)) };
 }
 
 /** Écart entre deux énergies telles qu'on les lit : 12,4 et 5,5 donnent 6,9, même si l'écart exact

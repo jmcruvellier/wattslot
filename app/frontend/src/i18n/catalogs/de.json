@@ -3021,6 +3021,7 @@
     "level_same": "Gleich",
     "level_higher": "Höher",
     "level_lower": "Niedriger",
+    "gap_minor": "Minimal",
     "confidence": "Vertrauen in die Prognose",
     "confidence_help": "Vor dem Tag: Qualität der verwendeten Daten.",
     "precision": "Tatsächliche Genauigkeit",

@@ -191,6 +191,15 @@ class RecentHistory:
 
 
 @dataclass(frozen=True)
+class GridSlips:
+    """Petits échanges avec le réseau (``grid_slips``) : achat d'une heure où la batterie charge,
+    injection d'une heure de soleil."""
+
+    import_kwh: float
+    export_kwh: float
+
+
+@dataclass(frozen=True)
 class PlanningInput:
     day: date
     first_hour: int  # heure d'exécution : rien n'est décidé avant
@@ -246,6 +255,7 @@ class PlanningInput:
     )
     co2: Co2Context = field(default_factory=Co2Context)  # intensité du réseau (lot 3.6)
     history: RecentHistory | None = None
+    grid_slips: GridSlips | None = None  # ``None`` : pas assez d'heures de charge mesurées
     measured_production_kwh: float | None = None  # production mesurée au relevé
     measured_at_hour: float | None = None  # heure du relevé (fractionnaire)
     forecast_warnings: tuple[dict[str, Any], ...] = ()

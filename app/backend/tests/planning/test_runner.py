@@ -15,6 +15,7 @@ from wattslot.aggregation import HOUR, QUARTER, Aggregate
 from wattslot.planning import assemble, choices, past, run_log
 from wattslot.planning import runner as runner_module
 from wattslot.planning.forecast_gaps import DEVICES_KEY
+from wattslot.planning.merge import SLIPS
 from wattslot.planning.past import RunReader
 from wattslot.planning.plan import Plan
 from wattslot.planning.runner import (
@@ -509,3 +510,44 @@ def test_the_two_days_change_places_in_one_write(tmp_path: Path) -> None:
     kept = store.load("today")
     assert kept is not None and (kept.day, kept.content) == (TODAY, {"n": 2})
     assert store.load("yesterday") is None
+
+
+def test_the_small_exchanges_with_the_grid_reach_every_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Appris de l'historique, ajoutés à aujourd'hui, demain et l'horizon, comptés dans la
+    première prévision ; ni les départs ni la batterie n'en dépendent."""
+
+    def computed(folder: Path) -> list[dict[str, Any]]:
+        reader = reader_with_history()
+        for k in range(1, 15):
+            start = local(TODAY - timedelta(days=k), 12)
+            for entity, kwh in (
+                ("sensor.imp", 0.02),
+                ("sensor.exp", 0.01),
+                ("sensor.chg", 0.5),
+                ("sensor.pv", 1.0),
+            ):
+                kept = reader.data[(entity, HOUR)]
+                kept[:] = [a for a in kept if a.start != start]
+                reader.add(entity, HOUR, start, energy_kwh=kwh)
+        folder.mkdir()
+        ctx = context(folder, reader)
+        assert asyncio.run(run(ctx, local(TODAY, 9, 20))).errors == []
+        plans = [PlanStore(ctx.database).load(kind) for kind in ("today", "tomorrow", "horizon")]
+        today, tomorrow, horizon = (plan.content for plan in plans if plan is not None)
+        return [today, tomorrow, *horizon["jours"]]
+
+    found = computed(tmp_path / "with")
+    monkeypatch.setattr("wattslot.planning.grid_slips.learned", lambda *_: None)
+    without = computed(tmp_path / "without")
+
+    charged = [day for day in found if any(day[SLIPS]["injecte"].values())]
+    assert found[0] in charged and found[1] in charged and len(charged) > 2
+    assert all(SLIPS not in day for day in without)
+    assert [day["planning"] for day in found] == [day["planning"] for day in without]
+    first, before = found[0]["prevision_initiale"], without[0]["prevision_initiale"]
+    hours = len([h for h, kwh in found[0][SLIPS]["injecte"].items() if kwh])
+    assert sum(first["horaire"]["injecte"]) - sum(before["horaire"]["injecte"]) == pytest.approx(
+        0.01 * hours, abs=0.002
+    )

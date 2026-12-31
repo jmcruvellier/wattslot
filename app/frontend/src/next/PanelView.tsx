@@ -164,6 +164,7 @@ export function EnergyFile({ which, tab: given, first = "today", onTab }: { whic
       icon={<Glyph name={GLYPHS[which]} size={36} />}
       title={name}
       state={<WithNow>{state}</WithNow>}
+      up={given === undefined && parts.length === 1 ? { label: t("next.open_file"), onClick: () => openPart(parts[0].key) } : undefined}
       tabs={tabs}
       value={tab}
       onChange={onTab ?? setOwn}
@@ -187,13 +188,6 @@ export function EnergyFile({ which, tab: given, first = "today", onTab }: { whic
         <EnergyMonth which={which} />
       ) : (
         <EnergyToday which={which} />
-      )}
-      {given === undefined && parts.length === 1 && (
-        <p className="nx-links">
-          <Plain className="nx-link" onClick={() => openPart(parts[0].key)}>
-            {t("next.open_file")} <Glyph name="chevron-right" size={16} />
-          </Plain>
-        </p>
       )}
     </FileFrame>
   );
@@ -327,7 +321,7 @@ export function EnergyToday({ which }: { which: Which }) {
             faded: !hour.measured,
             parts: [
               { key: "bought", color: STACK.high, value: hour.import_kwh ?? 0 },
-              { key: "sold", color: STACK.solar, value: -(hour.export_kwh ?? 0) },
+              { key: "sold", color: STACK.sent, value: -(hour.export_kwh ?? 0), apart: true },
             ],
           }))}
           stops={data.hours.map((hour) => hour.hour + 0.5)}
@@ -337,7 +331,7 @@ export function EnergyToday({ which }: { which: Which }) {
               title: `${wholeHour(hour.hour, language)} – ${wholeHour(hour.hour + 1, language)} · ${t(hour.measured ? "next.measured" : "next.planned")}`,
               rows: [
                 { label: t("next.bought"), value: `${kwh(hour.import_kwh)} kWh`, color: STACK.high },
-                ...(data.solar ? [{ label: t("next.sold"), value: `${kwh(hour.export_kwh)} kWh`, color: STACK.solar }] : []),
+                ...(data.solar ? [{ label: t("next.sold"), value: `${kwh(hour.export_kwh)} kWh`, color: STACK.sent }] : []),
               ],
             };
           }}
@@ -380,7 +374,7 @@ const SIDES: Record<Which, { key: keyof PeriodReport["balance"]; sign: 1 | -1; c
   ],
   grid: [
     { key: "import_kwh", sign: 1, color: STACK.high, label: "next.bought" },
-    { key: "export_kwh", sign: -1, color: STACK.solar, label: "next.sold" },
+    { key: "export_kwh", sign: -1, color: STACK.sent, label: "next.sold" },
   ],
 };
 
@@ -400,7 +394,7 @@ export function EnergyMonth({ which }: { which: Which }) {
   const columns: Column[] = buckets.map((bucket) => ({
     from: slot(bucket.start),
     to: slot(bucket.start) + 1,
-    parts: sides.map((side) => ({ key: side.key, color: side.color, value: side.sign * (bucket.balance[side.key] ?? 0) })),
+    parts: sides.map((side) => ({ key: side.key, color: side.color, value: side.sign * (bucket.balance[side.key] ?? 0), apart: side.key === "export_kwh" })),
   }));
   return (
     <div className="nx-consumption">

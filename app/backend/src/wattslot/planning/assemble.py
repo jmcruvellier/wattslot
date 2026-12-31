@@ -34,7 +34,7 @@ from wattslot.configuration import Behavior, Configuration, DeviceSettings
 from wattslot.detection import DeviceKind, Role, classify_appliance
 from wattslot.home_assistant import HomeAssistantClient
 from wattslot.home_model import LINES, HomeDevice, HomeModel, Phase, Supply, line_shares
-from wattslot.planning import announced, declared, ended, past
+from wattslot.planning import announced, declared, ended, grid_slips, past
 from wattslot.planning.appliances import DEFAULT_RULES, RULES
 from wattslot.planning.co2_sources import co2_context
 from wattslot.planning.inputs import (
@@ -318,6 +318,7 @@ async def build_input(
         )
         if history
         else None,
+        grid_slips=grid_slips.learned(model, reader, today, zone),
         measured_production_kwh=produced,
         measured_at_hour=at_hour,
         forecast_warnings=tuple(warnings),
