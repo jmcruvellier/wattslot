@@ -757,6 +757,10 @@
           "title": "Carica completa della batteria",
           "help": "Quando il piano non raggiunge la carica completa prevista, il giorno prima: l'opzione da impostare nell'app della batteria, il suo costo e quando sarebbe piena. Anche, una volta, quando non è possibile questa settimana."
         },
+        "unusual_cycle": {
+          "title": "Ciclo insolito",
+          "help": "Un apparecchio ha assorbito nettamente più o meno potenza del solito. Una volta per ciclo, dopo la fine; durante le ore di silenzio il messaggio aspetta."
+        },
         "resources": {
           "title": "Avvisi sulle risorse",
           "help": "Disco quasi pieno, memoria molto usata o calcolo del piano molto lungo: una volta al giorno finché dura. Attivo per impostazione predefinita."
@@ -779,6 +783,12 @@
         "never": "mai",
         "every": "ogni {duration}",
         "summary_repeat": "promemoria ogni {duration}"
+      },
+      "long": {
+        "label": "Avvisare anche dei cicli troppo lunghi",
+        "help": "Ad esempio dopo un forte consumo di acqua calda o con un programma lungo",
+        "both": "Un apparecchio ha assorbito nettamente più o meno potenza del solito, oppure è rimasto in funzione troppo a lungo. Una volta per ciclo, dopo la fine; durante le ore di silenzio il messaggio aspetta.",
+        "summary": "potenza e cicli troppo lunghi"
       }
     },
     "weather": {
@@ -2493,7 +2503,10 @@
       "cost": "Costo",
       "curve": "Curva",
       "forecast": "Previsto",
-      "requests": "Richieste"
+      "requests": "Richieste",
+      "placed": "Controllabili",
+      "followed": "Monitorati",
+      "unmetered": "Senza sensore"
     },
     "the_detail": "Il dettaglio",
     "source": {
@@ -2595,9 +2608,6 @@
     "same_as_before": "Stesso costo del periodo precedente.",
     "cost_by_day": "Costo di ogni giorno",
     "cost_by_month": "Costo di ogni mese",
-    "alert": {
-      "count": "{count} apparecchio/i da guardare"
-    },
     "other_starts": "Cambiare l'orario",
     "open_file": "Apri la scheda",
     "right_now": "In questo momento",
@@ -2918,7 +2928,6 @@
     "measured_that_day": "{kwh} kWh quel giorno",
     "measured_since_day_before": "{kwh} kWh dal giorno prima",
     "plan_of_day": "Il piano di oggi non è ancora calcolato: ecco la giornata di {date}.",
-    "to_check": "da verificare",
     "upstream": {
       "included": "incluso in {device}",
       "file": "consumo incluso in {device}",
@@ -3496,7 +3505,6 @@
     },
     "unmetered": {
       "name": "Apparecchi senza sensore",
-      "count": "Senza sensore ({count})",
       "of_house": "stimati, {percent}% della casa",
       "unseen_day": "{devices} (senza sensore): abitudine non visibile quel giorno, nulla viene attribuito.",
       "unseen": "{devices} (senza sensore): abitudine non visibile in questo periodo, nulla viene attribuito.",
@@ -3706,7 +3714,10 @@
         "hours": "dalle {from} alle {to}",
         "partly": "Nelle ore in comune con {devices} la ripartizione è sconosciuta: quell'energia resta nella previsione."
       }
-    }
+    },
+    "check_count_one": "{count} apparecchio da verificare",
+    "check_count_other": "{count} apparecchi da verificare",
+    "unusual_power": "Potenza insolita"
   },
   "news": {
     "close": "Chiudere",

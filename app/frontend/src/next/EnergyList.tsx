@@ -10,6 +10,7 @@ import { sharePart, wholeHour } from "../plan/format";
 import { solarText } from "./solarShare";
 import { kindOf, settingsOf, useHouse } from "./home";
 import { DeviceGlyph } from "./icons";
+import { Unusual } from "./toCheck";
 import { costOf } from "./model";
 import { Plain } from "./ui";
 import { energyText, shortDay } from "./units";
@@ -130,7 +131,7 @@ export function EnergyList({
       item.solar_percent !== null && house.solar && !still ? almost(solarText(item.solar_percent, house.battery, t)) : null,
     ].filter(Boolean);
     return (
-      <li key={item.key} data-inside={depth > 0} data-end={end} style={depth > 0 ? ({ "--depth": depth } as CSSProperties) : undefined}>
+      <li key={item.key} data-alert={alert ? true : undefined} data-inside={depth > 0} data-end={end} style={depth > 0 ? ({ "--depth": depth } as CSSProperties) : undefined}>
         <Rails levels={rails} />
         <Plain aria-current={chosen === undefined ? undefined : item.key === chosen} onClick={() => onOpen(item.key)}>
           <DeviceGlyph kind={kindOf(house, item.key) ?? item.kind} size={depth > 0 ? 20 : 24} />
@@ -141,7 +142,7 @@ export function EnergyList({
               style={{ "--share": (item.energy_kwh ?? 0) / most, "--measured": (item.measured_kwh ?? 0) / (item.energy_kwh || 1) } as CSSProperties}
             />
             {item.exceeded && <small className="nx-to-check">{t("next.upstream.exceeded")}</small>}
-            {alert && <small className="nx-to-check">{alert}</small>}
+            {alert && <Unusual text={alert} />}
           </span>
           <span className="nx-energy-kwh">
             {still ? (

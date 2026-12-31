@@ -134,11 +134,11 @@ describe("nouveau design", () => {
     });
     await open("#/home");
     const user = userEvent.setup();
-    expect(await screen.findByRole("tab", { name: "Pilotables (1)" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("tab", { name: "Pilotables" })).toHaveAttribute("aria-selected", "true");
     // Rien de prévu se dit en toutes lettres, sans tiret.
     const card = document.querySelector(".nx-card")!;
     expect(card.querySelector("strong")?.textContent).not.toBe("—");
-    await user.click(screen.getByRole("tab", { name: "Suivis (4)" }));
+    await user.click(screen.getByRole("tab", { name: "Suivis" }));
     expect(document.querySelector(".nx-card")).toBeNull();
     await waitFor(() => expect(names()).toEqual(["Four", "Pompe", "Télévision", "Lampe"]));
     const line = (name: string) => screen.getByText(name).closest("li")!;
@@ -155,7 +155,7 @@ describe("nouveau design", () => {
     expect(screen.queryByRole("option", { name: "Par coût" })).toBeNull();
     await user.click(screen.getByText("Lampe"));
     expect(await screen.findByRole("heading", { name: "Lampe" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Suivis (4)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Suivis" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("Plusieurs installations solaires : le total d'un côté, chacune avec ses propres valeurs", async () => {
@@ -1561,9 +1561,9 @@ describe("nouveau design", () => {
     const user = userEvent.setup();
     const title = () => document.querySelector(".nx-right h2")?.textContent;
     await waitFor(() => expect(title()).toBe("Lave-linge"));
-    await user.click(await screen.findByRole("tab", { name: "Suivis (1)" }));
+    await user.click(await screen.findByRole("tab", { name: "Suivis" }));
     await waitFor(() => expect(title()).toBe("Télévision"));
-    await user.click(screen.getByRole("tab", { name: "Pilotables (1)" }));
+    await user.click(screen.getByRole("tab", { name: "Pilotables" }));
     await waitFor(() => expect(title()).toBe("Lave-linge"));
   });
 
@@ -1736,22 +1736,52 @@ describe("nouveau design", () => {
       await waitFor(() => expect(link().querySelector("b")).toHaveAttribute("title", "Une consommation qui revient attend d'être identifiée"));
       const user = userEvent.setup();
       await user.click(link());
-      expect(await screen.findByRole("tab", { name: "Sans capteur (0)" })).toHaveAttribute("aria-selected", "true");
+      expect(await screen.findByRole("tab", { name: /^Sans capteur/ })).toHaveAttribute("aria-selected", "true");
       expect(await screen.findByRole("button", { name: "Ignorer" })).toBeInTheDocument();
       await user.click(screen.getByRole("tab", { name: /Pilotables/ }));
-      expect(screen.getByRole("tab", { name: /Sans capteur \(0\).*attend d'être identifiée/ })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: /Sans capteur.*attend d'être identifiée/ })).toBeInTheDocument();
       // Partir sans répondre ne l'efface pas.
       await user.click(document.querySelector<HTMLElement>('nav a[data-section="planning"]')!);
       expect(link().querySelector("b")).not.toBeNull();
     });
 
-    it("un appareil à vérifier passe avant", async () => {
-      serve([WASHER], { ...waiting, "api/history/devices": [energy("washer", "Lave-linge", 1, { alert: { kind: "longer" } as never })] });
+    const strong = { cycle: { start: "2026-06-02T10:00:00+02:00", unusual: "power_high" }, usual: {}, seen: null };
+    const listed = (key: string, alert: object | null) => energy(key, key === "tv" ? "Télévision" : "Lave-linge", 1, { alert: alert as never });
+
+    it("la pastille additionne celles des onglets, dans la couleur de la plus grave", async () => {
+      serve([WASHER, device("tv", "OtherLoad", "Télévision")], { ...waiting, "api/history/devices": [listed("washer", strong), listed("tv", strong)] });
       await open();
-      await waitFor(() => expect(link().querySelector("b")).not.toBeNull());
-      expect(link().querySelector("b")).not.toHaveAttribute("data-level");
+      await waitFor(() => expect(link().querySelector("b")).toHaveTextContent("3"));
+      expect(link().querySelector("b")).toHaveAttribute("data-level", "alert");
+      expect(link().querySelector("b")).toHaveAttribute("title", expect.stringMatching(/^2 appareils à vérifier, .*attend d'être identifiée$/));
       await userEvent.setup().click(link());
-      expect(await screen.findByRole("tab", { name: /Pilotables/ })).toHaveAttribute("aria-selected", "true");
+      expect(await screen.findByRole("tab", { name: /^Pilotables 1 appareil à vérifier$/ })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("tab", { name: /^Suivis 1 appareil à vérifier$/ })).toBeInTheDocument();
+      const mark = screen.getByRole("tab", { name: /^Sans capteur .*attend d'être identifiée$/ }).querySelector("b");
+      expect(mark).not.toHaveAttribute("data-level");
+      expect(document.querySelector(".nx-card[data-alert]")).toHaveTextContent(/Lave-linge.*Puissance inhabituelle/);
+      await userEvent.setup().click(screen.getByRole("tab", { name: /^Suivis/ }));
+      expect(await screen.findByText("Puissance inhabituelle")).toBeInTheDocument();
+    });
+
+    it("un écart semblable à un cas jugé normal ne compte pas", async () => {
+      serve([WASHER], { "api/history/devices": [listed("washer", { ...strong, known: true })] });
+      await open("#/home");
+      expect(await screen.findByRole("tab", { name: "Pilotables" })).toBeInTheDocument();
+      expect(link().querySelector("b")).toBeNull();
+      expect(document.querySelector(".nx-card[data-alert]")).toBeNull();
+    });
+
+    it("à vérifier parmi les suivis seulement : leur onglet s'ouvre, l'appareil en tête", async () => {
+      serve([WASHER, device("lamp", "OtherLoad", "Lampe"), device("tv", "OtherLoad", "Télévision")], {
+        "api/history/devices": [listed("washer", null), energy("lamp", "Lampe", 9), listed("tv", strong)],
+      });
+      await open();
+      await waitFor(() => expect(link().querySelector("b")).toHaveTextContent("1"));
+      await userEvent.setup().click(link());
+      expect(await screen.findByRole("tab", { name: /^Suivis/ })).toHaveAttribute("aria-selected", "true");
+      await waitFor(() => expect(document.querySelector(".nx-energy-list li")).toHaveTextContent("Télévision"));
+      expect(document.querySelector(".nx-energy-list li")).toHaveAttribute("data-alert");
     });
   });
 

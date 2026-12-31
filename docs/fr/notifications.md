@@ -38,7 +38,7 @@ script:
           message: "{{ message }}"
 ```
 
-## Les huit notifications
+## Les neuf notifications
 
 | Notification | Quand |
 |---|---|
@@ -49,9 +49,10 @@ script:
 | **Batterie pleine avant midi** | Le plan prévoit la batterie pleine avant midi : bon moment pour lancer un appareil, le surplus suivant partirait sur le réseau |
 | **Prévision de demain en baisse** | La production prévue pour demain baisse de plus de 30 % par rapport à la prévision la plus haute vue jusque-là |
 | **Charge complète de la batterie** | Le plan n'atteint pas la [charge complète](battery.md#quand-la-charge-complète-est-hors-de-portée) due : la veille du jour de l'option, celle à régler dans l'application de la batterie (une charge réseau cette nuit, ou pas de décharge demain matin), avec son coût et l'heure où la batterie serait pleine. Une seule fois par échéance, aussi quand elle n'est pas possible de la semaine. **Heure d'envoi** : à partir de 18h par défaut, avant la nuit |
+| **Cycle inhabituel** | Un cycle terminé a pris nettement plus ou moins de puissance que les cycles précédents de l'appareil (au moins cinq sur 90 jours) : sa moyenne et son quart d'heure le plus fort sortent tous deux de l'habitude. Une durée inhabituelle seule n'est pas annoncée, car elle dépend de l'usage ; activez **Prévenir aussi des cycles trop longs** pour l'être aussi (au moins moitié plus longs que d'habitude, et de 45 minutes). Une seule fois par cycle, au premier calcul automatique après sa fin, et jamais pour un cycle terminé avant l'activation. Le message donne les heures et les deux puissances ; dites sur la fiche de l'appareil (**Appareils**, **Normal ?**) si c'est normal. Un écart semblable que vous avez déjà dit normal n'est pas renvoyé, sauf s'il est nettement plus fort |
 | **Alertes des ressources** | Le disque des données est presque plein, WattSlot utilise beaucoup de mémoire, ou un calcul du plan est très long (voir [Dépannage](troubleshooting.md)). Une fois par jour pour chaque alerte tant qu'elle dure. **Activées par défaut** : désactivez-les ici |
 
-**Heures de silence**, sur chaque notification : rien n'est envoyé entre deux heures (la nuit, par exemple).
+**Heures de silence**, sur chaque notification : rien n'est envoyé entre deux heures (la nuit, par exemple). Seul **Cycle inhabituel** attend leur fin au lieu d'être sauté, jusqu'à un jour après le cycle.
 
 Une notification envoyée « à partir d'une heure » part avec le premier calcul automatique après cette heure (les calculs ont lieu chaque heure, à la minute choisie dans **Réglages › Calcul**). Le planning de la semaine est une prévision : au-delà de deux ou trois jours, il suit une prévision météo encore incertaine, et le plan est recalculé chaque heure. « Lancez X à 14h00 » et les rappels suivent le plan du moment.
 

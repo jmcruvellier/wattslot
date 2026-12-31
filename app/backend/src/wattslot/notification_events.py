@@ -16,6 +16,9 @@ heures de silence et l'appareil sont l'affaire de ``notifications``.
   échéance, qu'elle n'est pas possible de la semaine. L'heure d'envoi est l'affaire de
   ``notifications``.
 
+- Cycle inhabituel (31/12/2026) : un cycle fini dont la puissance sort de l'habitude, pas encore
+  jugé (``house_history.alerts_to_send``). Le choix des cycles est l'affaire de ``notifications``.
+
 Le planning de la semaine (``week``) n'a pas de condition : c'est un texte, une ligne par jour à
 venir de la vue Semaine, envoyé les jours choisis (``notifications``).
 """
@@ -26,7 +29,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from wattslot import currency
-from wattslot.languages import clock, end_clock, number
+from wattslot.languages import clock, duration, end_clock, number
 from wattslot.planning.full_charge import FullChargeAdvice
 from wattslot.planning.warning_texts import catalog as warning_catalog
 from wattslot.planning.warning_texts import long_date
@@ -94,6 +97,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "full_charge.grid_hint": (
             "Une charge depuis le réseau peut être proposée : réglage de la batterie dans WattSlot."
         ),
+        "unusual_cycle.title": "Cycle inhabituel",
+        "unusual_cycle.heading": "{device} : puissance inhabituelle",
+        "unusual_cycle": (
+            "{day}, de {start} à {end} : {mean} W en moyenne, au "
+            "lieu de {usual} W d'habitude. Est-ce normal ? Répondez dans sa fiche."
+        ),
+        "unusual_cycle.heading_long": "{device} : cycle plus long que d'habitude",
+        "unusual_cycle.long": (
+            "{day}, de {start} à {end} : {length} de marche, au lieu de {usual}. "
+            "C'est souvent dû à l'usage. Détail dans sa fiche."
+        ),
+        "unusual_cycle.today": "Aujourd'hui",
+        "unusual_cycle.yesterday": "Hier",
         "test": "[Essai] {message}",
         "week.title": "Planning de la semaine",
         "resources.title": "Ressources de WattSlot",
@@ -155,6 +171,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "full_charge.grid_hint": (
             "A charge from the grid can be suggested: battery setting in WattSlot."
         ),
+        "unusual_cycle.title": "Unusual cycle",
+        "unusual_cycle.heading": "{device}: unusual power",
+        "unusual_cycle": (
+            "{day}, from {start} to {end}: {mean} W on average, "
+            "instead of the usual {usual} W. Is that normal? Answer on its page."
+        ),
+        "unusual_cycle.heading_long": "{device}: longer cycle than usual",
+        "unusual_cycle.long": (
+            "{day}, from {start} to {end}: ran for {length} instead of {usual}. "
+            "It often comes from use. Details on its page."
+        ),
+        "unusual_cycle.today": "Today",
+        "unusual_cycle.yesterday": "Yesterday",
         "test": "[Test] {message}",
         "week.title": "This week's plan",
         "resources.title": "WattSlot resources",
@@ -219,6 +248,19 @@ TEXTS: dict[str, dict[str, str]] = {
             "Eine Ladung aus dem Netz kann vorgeschlagen werden: Einstellung der Batterie in "
             "WattSlot."
         ),
+        "unusual_cycle.title": "Ungewöhnlicher Zyklus",
+        "unusual_cycle.heading": "{device}: ungewöhnliche Leistung",
+        "unusual_cycle": (
+            "{day}, von {start} bis {end}: im Mittel {mean} W statt der "
+            "üblichen {usual} W. Ist das normal? Antworten Sie auf der Seite des Geräts."
+        ),
+        "unusual_cycle.heading_long": "{device}: Zyklus länger als üblich",
+        "unusual_cycle.long": (
+            "{day}, von {start} bis {end}: lief {length} statt {usual}. "
+            "Das liegt oft an der Nutzung. Einzelheiten auf der Seite des Geräts."
+        ),
+        "unusual_cycle.today": "Heute",
+        "unusual_cycle.yesterday": "Gestern",
         "test": "[Test] {message}",
         "week.title": "Wochenplan",
         "resources.title": "Ressourcen von WattSlot",
@@ -280,6 +322,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "full_charge.grid_hint": (
             "Een lading uit het net kan worden voorgesteld: instelling van de batterij in WattSlot."
         ),
+        "unusual_cycle.title": "Ongewone cyclus",
+        "unusual_cycle.heading": "{device}: ongewoon vermogen",
+        "unusual_cycle": (
+            "{day}, van {start} tot {end}: gemiddeld {mean} W in plaats van de "
+            "gebruikelijke {usual} W. Is dat normaal? Antwoord op de pagina van het apparaat."
+        ),
+        "unusual_cycle.heading_long": "{device}: cyclus langer dan gewoonlijk",
+        "unusual_cycle.long": (
+            "{day}, van {start} tot {end}: {length} gedraaid in plaats van {usual}. "
+            "Dat komt vaak door het gebruik. Details op de pagina van het apparaat."
+        ),
+        "unusual_cycle.today": "Vandaag",
+        "unusual_cycle.yesterday": "Gisteren",
         "test": "[Test] {message}",
         "week.title": "Weekplanning",
         "resources.title": "Middelen van WattSlot",
@@ -342,6 +397,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "full_charge.grid_hint": (
             "Se puede proponer una carga desde la red: ajuste de la batería en WattSlot."
         ),
+        "unusual_cycle.title": "Ciclo inusual",
+        "unusual_cycle.heading": "{device}: potencia inusual",
+        "unusual_cycle": (
+            "{day}, de {start} a {end}: {mean} W de media, en "
+            "lugar de los {usual} W habituales. ¿Es normal? Responda en su ficha."
+        ),
+        "unusual_cycle.heading_long": "{device}: ciclo más largo de lo habitual",
+        "unusual_cycle.long": (
+            "{day}, de {start} a {end}: {length} de marcha, en lugar de {usual}. "
+            "Suele deberse al uso. Detalles en su ficha."
+        ),
+        "unusual_cycle.today": "Hoy",
+        "unusual_cycle.yesterday": "Ayer",
         "test": "[Prueba] {message}",
         "week.title": "Planificación de la semana",
         "resources.title": "Recursos de WattSlot",
@@ -404,6 +472,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "full_charge.grid_hint": (
             "Si può proporre una carica dalla rete: impostazione della batteria in WattSlot."
         ),
+        "unusual_cycle.title": "Ciclo insolito",
+        "unusual_cycle.heading": "{device}: potenza insolita",
+        "unusual_cycle": (
+            "{day}, dalle {start} alle {end}: in media {mean} W invece dei "
+            "soliti {usual} W. È normale? Risponda nella sua scheda."
+        ),
+        "unusual_cycle.heading_long": "{device}: ciclo più lungo del solito",
+        "unusual_cycle.long": (
+            "{day}, dalle {start} alle {end}: in funzione per {length} invece di {usual}. "
+            "Spesso dipende dall'uso. Dettagli nella sua scheda."
+        ),
+        "unusual_cycle.today": "Oggi",
+        "unusual_cycle.yesterday": "Ieri",
         "test": "[Prova] {message}",
         "week.title": "Programma della settimana",
         "resources.title": "Risorse di WattSlot",
@@ -711,6 +792,52 @@ def _end(minutes: int, lang: str) -> str:
     if minutes <= 24 * 60:
         return end_clock(minutes, lang)
     return text(lang, "week.next_day", time=clock(minutes - 24 * 60, lang))
+
+
+@dataclass(frozen=True)
+class UnusualCycle:
+    device: str  # clé de l'équipement
+    name: str
+    start: datetime
+    end: datetime
+    mean_w: int
+    usual_w: int
+    minutes: int = 0
+    usual_minutes: int = 0
+    long: bool = False  # seule sa durée est inhabituelle : option de la notification
+
+
+def unusual_cycle(found: UnusualCycle, local: datetime, lang: str) -> Candidate:
+    """Cycle à vérifier. Le jour est celui du départ, dit au moment de l'envoi : après des heures
+    de silence, « aujourd'hui » serait faux."""
+    start, end = found.start.astimezone(local.tzinfo), found.end.astimezone(local.tzinfo)
+    ago = (local.date() - start.date()).days
+    day = (
+        text(lang, "unusual_cycle.today" if ago == 0 else "unusual_cycle.yesterday")
+        if ago in (0, 1)
+        else _short_date(start.date(), lang)
+    )
+    return Candidate(
+        key=found.device,
+        day=found.start.isoformat(),
+        message=text(
+            lang,
+            "unusual_cycle.long" if found.long else "unusual_cycle",
+            day=day,
+            start=clock(start.hour * 60 + start.minute, lang),
+            end=clock(end.hour * 60 + end.minute, lang),
+            mean=number(found.mean_w, lang, 0),
+            length=duration(found.minutes, lang),
+            usual=duration(found.usual_minutes, lang)
+            if found.long
+            else number(found.usual_w, lang, 0),
+        ),
+        title=text(
+            lang,
+            "unusual_cycle.heading_long" if found.long else "unusual_cycle.heading",
+            device=found.name,
+        ),
+    )
 
 
 def week(view: WeekView, local: datetime, lang: str) -> str | None:

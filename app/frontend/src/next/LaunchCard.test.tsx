@@ -336,7 +336,7 @@ describe("« C'est lancé »", () => {
     expect(document.querySelector(".nx-now > .nx-day-notice")).toBeNull();
     expect(document.querySelector(".nx-up")).not.toHaveTextContent("Lave-linge");
     window.location.hash = "#/planning";
-    fireEvent.click(await screen.findByRole("tab", { name: "Demandes 1" }));
+    fireEvent.click(await screen.findByRole("tab", { name: /^Demandes .*: 1$/ }));
     const restore = await screen.findByRole("button", { name: "Remettre aujourd'hui, Lave-linge" });
     expect(screen.getByRole("region", { name: "Reportées" })).toBeInTheDocument();
     await waitFor(() => expect(restore).toBeEnabled());

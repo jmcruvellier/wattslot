@@ -21,7 +21,7 @@ import logging
 import sqlite3
 import time as time_module
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from statistics import median
@@ -109,7 +109,8 @@ USUAL_DAYS = 90  # cycles d'avant, auxquels un cycle est comparé
 USUAL_CYCLES = 5  # moins de cycles : pas de comparaison
 ALERT_DAYS = 7  # un cycle inhabituel plus ancien n'est plus signalé
 LONG_RATIO, LONG_MIN = 1.5, 45  # durée : au moins moitié plus longue, et de 45 minutes
-POWER_RATIO = 0.25  # puissance moyenne : écart d'au moins un quart
+POWER_RATIO = 0.25  # puissance : écart d'au moins un quart, sur la moyenne et sur la pointe
+STRONGER = 1.1  # écart nettement plus fort que celui déjà jugé normal
 MAX_CYCLES = 600  # quinze mois d'un appareil lancé chaque jour
 NOTE_MARGIN = timedelta(minutes=30)  # départ d'un cycle déplacé depuis sa note
 
@@ -2474,6 +2475,9 @@ class Alert(BaseModel):
     cycle: CycleRecord
     usual: Usual
     seen: Note | None = None  # dernière explication donnée au même écart
+    # Écart semblable déjà jugé normal, et pas nettement plus fort : dit dans la fiche seulement,
+    # sans pastille ni notification.
+    known: bool = False
 
 
 class DaySum(BaseModel):
@@ -2661,12 +2665,25 @@ def usual_of(cycles: Sequence[Cycle]) -> Usual | None:
     )
 
 
+def _above(value: float, usual: Sequence[float]) -> bool:
+    return value > max(median(usual) * (1 + POWER_RATIO), _quantile(usual, 0.95) * 1.1)
+
+
+def _below(value: float, usual: Sequence[float]) -> bool:
+    return value < min(median(usual) * (1 - POWER_RATIO), _quantile(usual, 0.05) * 0.9)
+
+
 def unusual(
     cycle: Cycle, before: Sequence[Cycle]
 ) -> Literal["duration", "power_high", "power_low"] | None:
     """Écart d'un cycle aux cycles d'avant. La puissance d'abord : c'est elle qui trahit une
     panne ; la durée seule varie avec l'usage (eau tirée, programme choisi) et n'est signalée
-    que bien au-delà des cycles déjà vus. Un cycle qui en contient peut-être deux n'est pas jugé."""
+    que bien au-delà des cycles déjà vus. Un cycle qui en contient peut-être deux n'est pas jugé.
+
+    La puissance moyenne ne suffit pas : celle d'un lave-linge monte avec un programme plus court
+    ou une eau plus froide, celle d'un chauffe-eau baisse s'il reste en veille après sa chauffe.
+    Sa pointe (le quart d'heure le plus fort) doit sortir de l'habitude aussi, dans le même sens
+    (31/12/2026). Sans courbe gardée, la moyenne décide seule."""
     if cycle.uncertain:
         return None
     kept = significant([*(c for c in before if not c.uncertain), cycle])
@@ -2674,10 +2691,13 @@ def unusual(
         return None
     others = [c for c in kept if c is not cycle]
     powers = [_mean_w(c) for c in others]
-    power, usual = _mean_w(cycle), median(powers)
-    if power > max(usual * (1 + POWER_RATIO), _quantile(powers, 0.95) * 1.1):
+    measures: list[tuple[float, Sequence[float]]] = [(_mean_w(cycle), powers)]
+    peaks = [max(watts) for c in others if (watts := cycle_watts(c))]
+    if (watts := cycle_watts(cycle)) and len(peaks) >= USUAL_CYCLES:
+        measures.append((max(watts), peaks))
+    if all(_above(value, usual) for value, usual in measures):
         return "power_high"
-    if power < min(usual * (1 - POWER_RATIO), _quantile(powers, 0.05) * 0.9):
+    if all(_below(value, usual) for value, usual in measures):
         return "power_low"
     minutes = [c.minutes for c in others]
     if (
@@ -2815,24 +2835,94 @@ def with_rest(house: House, device: HomeDevice, records: list[CycleRecord]) -> l
     ]
 
 
-def alert_of(
-    cycles: Sequence[Cycle], notes: Sequence[Note], zone: ZoneInfo, now: datetime
-) -> Alert | None:
+def _gap(code: str, cycle: Cycle, before: Sequence[Cycle]) -> float | None:
+    """Écart relatif de sa durée ou de sa puissance moyenne à celle des cycles d'avant."""
+    usual = usual_of(before)
+    if usual is None:
+        return None
+    value, normal = (
+        (cycle.minutes, usual.minutes) if code == "duration" else (_mean_w(cycle), usual.mean_w)
+    )
+    return abs(value / normal - 1) if normal else None
+
+
+def _judged_normal(code: str, ordered: Sequence[Cycle], notes: Sequence[Note]) -> float:
+    """Plus grand écart du même sens déjà jugé normal, depuis le dernier jugé en défaut ; zéro
+    sans jugement."""
+    most = 0.0
+    for note in sorted(notes, key=lambda n: n.id, reverse=True):
+        if note.code != code or note.kind not in ("normal", "fault"):
+            continue
+        if note.kind == "fault":
+            break
+        start = cycle_of(note, ordered)
+        index = next((i for i, c in enumerate(ordered) if c.start == start), None)
+        if index is not None:
+            most = max(most, _gap(code, ordered[index], _before(ordered, index)) or 0.0)
+    return most
+
+
+def alerts_in(
+    cycles: Sequence[Cycle],
+    notes: Sequence[Note],
+    zone: ZoneInfo,
+    since: datetime,
+    long: bool = False,
+) -> Iterator[Alert]:
+    """Cycles de puissance inhabituelle pas encore jugés, partis depuis ``since``, du plus récent
+    au plus ancien. Une durée inhabituelle seule n'en est pas : elle suit l'usage et ne se dit que
+    parmi les cycles de la fiche (décision du 19/12/2026), sauf avec ``long``, pour l'option de la
+    notification (31/12/2026)."""
     ordered = sorted(cycles, key=lambda c: c.start)
     for index in range(len(ordered) - 1, -1, -1):
         cycle = ordered[index]
-        if cycle.start < now - timedelta(days=ALERT_DAYS):
-            return None
-        found = unusual(cycle, _before(ordered, index))
-        if found is None or any(cycle_of(n, ordered) == cycle.start for n in notes):
+        if cycle.start < since:
+            return
+        before = _before(ordered, index)
+        found = unusual(cycle, before)
+        if found is None or (found == "duration" and not long):
             continue
-        usual = usual_of(_before(ordered, index))
-        if usual is None:
+        if any(cycle_of(n, ordered) == cycle.start for n in notes):
             continue
-        record = cycle_records([cycle], notes, zone)[0].model_copy(update={"unusual": found})
-        seen = next((n for n in notes if n.code == found and n.kind == "normal" and n.text), None)
-        return Alert(cycle=record, usual=usual, seen=seen)
-    return None
+        usual, gap = usual_of(before), _gap(found, cycle, before)
+        if usual is None or gap is None:
+            continue
+        yield Alert(
+            cycle=cycle_records([cycle], notes, zone)[0].model_copy(update={"unusual": found}),
+            usual=usual,
+            seen=next(
+                (n for n in notes if n.code == found and n.kind == "normal" and n.text), None
+            ),
+            known=gap <= STRONGER * _judged_normal(found, ordered, notes),
+        )
+
+
+def alert_of(
+    cycles: Sequence[Cycle], notes: Sequence[Note], zone: ZoneInfo, now: datetime
+) -> Alert | None:
+    """Le dernier cycle à vérifier ; à défaut, le dernier semblable à un cas jugé normal."""
+    known = None
+    for alert in alerts_in(cycles, notes, zone, now - timedelta(days=ALERT_DAYS)):
+        if not alert.known:
+            return alert
+        known = known or alert
+    return known
+
+
+def alerts_to_send(state: Any, house: House, since: datetime) -> list[tuple[HomeDevice, Alert]]:
+    """Cycles à vérifier finis depuis ``since``, pour la notification, du plus ancien au plus
+    récent ; les cycles trop longs aussi, que la notification n'annonce que si on l'a demandé."""
+    found = []
+    for device in house.home.devices:
+        log = _log_of(state, house, device.key)
+        if log is None:
+            continue
+        notes = notes_of(state.database, device.key)
+        # Parti avant ``since``, il a pu finir après : la fin seule décide.
+        for alert in alerts_in(log.measured, notes, house.zone, since - timedelta(days=1), True):
+            if not alert.known and alert.cycle.end >= since:
+                found.append((device, alert))
+    return sorted(found, key=lambda item: item[1].cycle.end)
 
 
 def own_hours(
@@ -2989,7 +3079,8 @@ def device_history(state: Any, house: House, device: HomeDevice, now: datetime) 
                     found.cycles_since = tally.since if tally.knowledge == "partial" else None
     recent = today - timedelta(days=30)
     behavior = _behavior(house, device.key)
-    alert = alert_of(cycles, notes, house.zone, now)
+    # Tout ce qui est mesuré, comme la liste des appareils : les deux disent la même chose.
+    alert = alert_of(log.measured, notes, house.zone, now) if log is not None else None
     if alert is not None:
         alert.cycle = with_rest(house, device, [alert.cycle])[0]
     return DeviceHistory(
@@ -3103,8 +3194,8 @@ def device_summaries(state: Any, house: House, days: int, now: datetime) -> list
                 behavior=behavior.value if behavior is not None else None,
                 unchanged_since=still.get(device.key),
                 last_start=max((c.start for c in kept), default=None),
-                alert=alert_of(cycles, notes_of(state.database, device.key), house.zone, now)
-                if cycles
+                alert=alert_of(log.measured, notes_of(state.database, device.key), house.zone, now)
+                if log is not None
                 else None,
             )
         )

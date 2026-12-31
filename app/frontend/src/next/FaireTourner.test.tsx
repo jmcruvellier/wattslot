@@ -304,7 +304,7 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     expect(read(".nx-asks-ended button > span")).toEqual(["Annulée à 10h54"]);
     expect(card("Lave-linge #1")).toHaveTextContent("Terminé, de 8h à 9h30");
     expect(document.querySelector(".nx-asks-sum")).toBeNull(); // il reste à lancer
-    expect(await screen.findByRole("tab", { name: "Demandes 2" })).toContainHTML("nx-count");
+    expect(await screen.findByRole("tab", { name: /^Demandes .*: 2$/ })).toContainHTML("nx-count");
     // Annulée : ce qui était demandé, sans passer pour un cycle ; terminée : son cycle mesuré.
     await press(/^Lave-linge.*Annulée/);
     expect(screen.getByText(/^Demandé dès que possible \(le .+ à .+\)\.$/)).toBeInTheDocument();
@@ -320,7 +320,7 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     await press("Modifier la demande");
     expect(card("Lave-linge #2").querySelector("[data-wide]")).not.toBeNull();
     expect(card("Lave-linge #1").querySelector("[data-wide]")).toBeNull();
-    expect(screen.getByRole("tab", { name: "Demandes 2" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /^Demandes .*: 2$/ })).toHaveAttribute("aria-selected", "true");
     await press("Fermer");
     expect(document.querySelector(".nx-asks [data-wide]")).toBeNull();
     expect(sent).toEqual([]);
@@ -331,13 +331,13 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     window.location.hash = "#/planning";
     show();
     await openSecond();
-    expect(screen.getByRole("tab", { name: "Demandes 2" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /^Demandes .*: 2$/ })).toHaveAttribute("aria-selected", "true");
     expect(card("Lave-linge #1")).not.toHaveAttribute("data-focus");
     expect(screen.queryByRole("button", { name: "Retour" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Coût" }));
     expect(screen.getByRole("tab", { name: "Coût" })).toHaveAttribute("aria-selected", "true");
     // Revenir à l'onglet ne la met plus en évidence ; toucher de nouveau son bloc, si.
-    fireEvent.click(screen.getByRole("tab", { name: "Demandes 2" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Demandes .*: 2$/ }));
     expect(document.querySelector(".nx-asks > li[data-focus]")).toBeNull();
     await openSecond();
   });
@@ -346,7 +346,7 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     const sent = server(twice([status("Lave-linge", 11.5, { actual_start_min: 690, running: true }), status("Lave-linge #2", 18)]), [{ ...PLACED[0], launched_on: DAY }, PLACED[1]]);
     show();
     await openTab();
-    expect(await screen.findByRole("tab", { name: "Demandes 2" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: /^Demandes .*: 2$/ })).toBeInTheDocument();
     expect(await screen.findByRole("region", { name: "Demandes ouvertes" })).toHaveTextContent(/^Lave-linge #1En marche/);
     await press("C'est terminé, Lave-linge #1");
     await waitFor(() => expect(sent.length).toBeGreaterThan(0));
@@ -367,7 +367,7 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     server(twice(), PLACED);
     window.location.hash = "#/report/day";
     show();
-    fireEvent.click(await screen.findByRole("tab", { name: "Demandes 2" }));
+    fireEvent.click(await screen.findByRole("tab", { name: /^Demandes .*: 2$/ }));
     expect(await button("C'est lancé, Lave-linge #2")).toBeInTheDocument();
   });
 });

@@ -113,6 +113,8 @@ Appliances WattSlot can schedule under **Controllable**, the others under **Moni
 
 **Unchanged since…** A meter that moved almost every day, then not at all for 14 days, may be stuck: check its sensor in Home Assistant. The device may also simply be unplugged. Its measurements are kept as they are. Its consumption is then said to be unknown, not zero.
 
+**Unusual power** A recent cycle drew clearly more or less power than usual: the appliance comes first in its list, highlighted, and the badges of its tab and of **Devices** count it. Open it and say whether it is normal: the badge goes away, as it does after 7 days without an answer. The badge of **Devices** adds up those of its tabs, and takes the alert colour as soon as one appliance is to be checked; otherwise it only says that a consumption is waiting to be identified. An unusual length alone is only shown among the cycles of the page: it depends on use. The [Unusual cycle](notifications.md) notification tells your phone.
+
 Tap an appliance to open its page:
 
 - **Normal?** compares its last cycle with its usual ones: shape, length, energy and power.

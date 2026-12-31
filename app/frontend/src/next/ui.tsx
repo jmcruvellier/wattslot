@@ -27,11 +27,20 @@ export function Plain({ className, ...props }: ButtonHTMLAttributes<HTMLButtonEl
   return <button type="button" {...props} className={className ? `nx-b ${className}` : "nx-b"} />;
 }
 
-/** Pastille d'un nombre, comme celle de Réglages ; rien à zéro. */
-export function Count({ value, title }: { value: number; title: string }) {
+/** Ce que compte une pastille. `level` : « alert » pour ce qui est peut-être anormal. */
+export interface Counted {
+  value: number;
+  title: string;
+  level?: "alert";
+}
+
+/** Pastille d'un nombre, comme celle de Réglages ; rien à zéro. La couleur ne dit pas tout : ce
+ * qu'elle compte se lit au survol et par un lecteur d'écran. */
+export function Count({ value, title, level }: Counted) {
   return value > 0 ? (
-    <b className="nx-count" title={title}>
-      {value}
+    <b className="nx-count" data-level={level} title={title}>
+      <span aria-hidden="true">{value}</span>
+      <span className="nx-sr">{title}</span>
     </b>
   ) : null;
 }
@@ -44,8 +53,7 @@ export function Tabs<K extends string>({
   compact = false,
 }: {
   label: string;
-  // `mark` : quelque chose à y regarder (`quiet` : sans rien d'anormal) ; `count` : la pastille, et ce qu'elle compte.
-  tabs: { key: K; label: string; mark?: string | null; quiet?: boolean; count?: { value: number; title: string } }[];
+  tabs: { key: K; label: string; count?: Counted }[];
   value: K;
   onChange: (key: K) => void;
   compact?: boolean; // choix secondaire, à la largeur de ses noms
@@ -74,11 +82,6 @@ export function Tabs<K extends string>({
         >
           {tab.label}
           {tab.count && <> <Count {...tab.count} /></>}
-          {tab.mark && (
-            <i className="nx-tab-mark" data-quiet={tab.quiet} title={tab.mark}>
-              <span className="nx-sr">{tab.mark}</span>
-            </i>
-          )}
         </button>
       ))}
     </div>

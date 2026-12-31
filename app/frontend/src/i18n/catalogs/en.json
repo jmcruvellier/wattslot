@@ -757,6 +757,10 @@
           "title": "Battery full charge",
           "help": "When the plan does not reach the due full charge, the day before: the option to set in the battery's app, its cost and when the battery would be full. Also, once, when it is not possible this week."
         },
+        "unusual_cycle": {
+          "title": "Unusual cycle",
+          "help": "A device drew clearly more or less power than usual. Once per cycle, after it ends; during quiet hours, the message waits."
+        },
         "resources": {
           "title": "Resource alerts",
           "help": "Disk nearly full, memory heavily used or a very long plan computation: once a day while it lasts. On by default."
@@ -779,6 +783,12 @@
         "never": "never",
         "every": "every {duration}",
         "summary_repeat": "reminder every {duration}"
+      },
+      "long": {
+        "label": "Also notify of cycles that run too long",
+        "help": "For example after heavy hot water use, or with a long programme",
+        "both": "A device drew clearly more or less power than usual, or ran for too long. Once per cycle, after it ends; during quiet hours, the message waits.",
+        "summary": "power and cycles that run too long"
       }
     },
     "weather": {
@@ -2493,7 +2503,10 @@
       "cost": "Cost",
       "curve": "Curve",
       "forecast": "Forecast",
-      "requests": "Requests"
+      "requests": "Requests",
+      "placed": "Controllable",
+      "followed": "Monitored",
+      "unmetered": "No sensor"
     },
     "the_detail": "The detail",
     "source": {
@@ -2595,9 +2608,6 @@
     "same_as_before": "Same cost as the period before.",
     "cost_by_day": "Cost of each day",
     "cost_by_month": "Cost of each month",
-    "alert": {
-      "count": "{count} device(s) to look at"
-    },
     "other_starts": "Change the time",
     "open_file": "Open its page",
     "right_now": "Right now",
@@ -2918,7 +2928,6 @@
     "measured_that_day": "{kwh} kWh that day",
     "measured_since_day_before": "{kwh} kWh since the day before",
     "plan_of_day": "Today's plan is not computed yet: this is the day of {date}.",
-    "to_check": "to check",
     "upstream": {
       "included": "included in {device}",
       "file": "consumption included in {device}",
@@ -3496,7 +3505,6 @@
     },
     "unmetered": {
       "name": "Devices without a sensor",
-      "count": "No sensor ({count})",
       "of_house": "estimated, {percent}% of the home",
       "unseen_day": "{devices} (no sensor): usual pattern not visible that day, nothing is assigned.",
       "unseen": "{devices} (no sensor): usual pattern not visible over this period, nothing is assigned.",
@@ -3706,7 +3714,10 @@
         "hours": "from {from} to {to}",
         "partly": "At the hours it shares with {devices}, how they split is unknown: that energy stays in the forecast."
       }
-    }
+    },
+    "check_count_one": "{count} device to check",
+    "check_count_other": "{count} devices to check",
+    "unusual_power": "Unusual power"
   },
   "news": {
     "close": "Close",
