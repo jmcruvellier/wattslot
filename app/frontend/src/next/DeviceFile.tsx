@@ -50,11 +50,11 @@ const OWN_SIDES: Record<Source, { label: string; color: string }[]> = {
   ],
 };
 
-export function DeviceFile({ device: key, tab, at, row, state }: { device: string; tab: DeviceTab | null; at?: { day: string; minute: number }; row: DayRow | undefined; state: string }) {
+export function DeviceFile({ device: key, tab, at, row, state, aside = false }: { device: string; tab: DeviceTab | null; at?: { day: string; minute: number }; row: DayRow | undefined; state: string; aside?: boolean /* ouverte à côté d'un écran, qui reste affiché */ }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { devices } = useShell();
-  const { go } = usePanel();
+  const { go, open } = usePanel();
   const device = house.devices.find((item) => item.key === key);
   const { data, loading, reload } = useHistory(key, row?.state === "running" || row?.state === "waiting");
   if (!device) return <Message title={t(house.ready ? "next.device_unknown" : "next.loading")} />;
@@ -109,10 +109,10 @@ export function DeviceFile({ device: key, tab, at, row, state }: { device: strin
       icon={<DeviceGlyph kind={kindOf(house, key)} size={36} />}
       title={device.name}
       state={<WithNow>{(now) => said(now)}</WithNow>}
-      up={which && !alone ? { label: t(`next.all_${which}`), onClick: () => go({ view: "devices", device: groupKey(which), tab: null }) } : undefined}
+      up={which && !alone ? { label: t(`next.all_${which}`), onClick: () => (aside ? open({ kind: "energy", which }) : go({ view: "devices", device: groupKey(which), tab: null })) } : undefined}
       tabs={tabs}
       value={shown}
-      onChange={(next) => go({ view: "devices", device: key, tab: next })}
+      onChange={(next) => (aside ? open({ kind: "device", device: key, tab: next }) : go({ view: "devices", device: key, tab: next }))}
     >
       <PastEstimates device={key} />
       {summary?.unchanged_since && <p className="nx-note nx-unchanged">{t("next.upstream.unchanged_file", { date: shortDay(summary.unchanged_since, language) })}</p>}

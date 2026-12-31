@@ -460,6 +460,10 @@ wattslot:roofOrder a owl:DatatypeProperty ;
 	rdfs:domain wattslot:SolarPanels ;
 	rdfs:label "position on the drawn roof, left to right"@en , "rang sur le toit dessiné, de gauche à droite"@fr ;
 	rdfs:range xsd:integer .
+wattslot:roofRank a owl:DatatypeProperty ;
+	rdfs:domain wattslot:SolarPanels ;
+	rdfs:label "position within its group, on the drawn roof"@en , "rang dans son groupe, sur le toit dessiné"@fr ;
+	rdfs:range xsd:integer .
 wattslot:roofRow a owl:DatatypeProperty ;
 	rdfs:domain wattslot:SolarPanels ;
 	rdfs:label "rangée du toit dessiné (haut ou bas)"@fr , "row of the drawn roof (top or bottom)"@en ;

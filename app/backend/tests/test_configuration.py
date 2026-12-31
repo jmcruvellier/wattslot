@@ -244,12 +244,13 @@ def test_the_number_and_location_of_the_panels_are_kept_with_them(tmp_path: Path
         api.put("/api/home", json=HOME.model_dump(mode="json"))
         solar = {"key": "solar", "behavior": "ProductionBehavior", "automation": "InformAutomation"}
         panels = {"arrays": [{"kwp": 1}], "inverter_kw": 1, "count": 2, "location": " Garage "}
-        panels |= {"roof_rows": 1, "roof_row": "bottom", "roof_order": 1}
+        panels |= {"roof_rows": 1, "roof_row": "bottom", "roof_order": 1, "roof_rank": 3}
         body = {"devices": [{**solar, "panels": panels}]}
         assert api.put("/api/configuration", json=body).status_code == 200
         read = api.get("/api/configuration").json()["devices"]
         kept = next(d for d in read if d["key"] == "solar")["panels"]
         assert (kept["count"], kept["location"]) == (2, "Garage")
+        assert kept["roof_rank"] == 3
         assert (kept["roof_rows"], kept["roof_row"], kept["roof_order"]) == (1, "bottom", 1)
         for wrong in (
             {"count": 0},

@@ -2137,6 +2137,64 @@ html[data-design="next"] .nx select.nx-period-select {
   gap: var(--s2) var(--s4);
 }
 
+/* La maison et ses panneaux apparaissent ensemble. Une maison qui tarde à être lue montre quand même
+   l'image habituelle. */
+.nx-roofed[data-ready="false"],
+.nx-roof-preview[data-ready="false"] {
+  opacity: 0;
+}
+
+.nx-moment > img[data-waiting] {
+  animation: nx-late-house 0s 3s both;
+}
+
+@keyframes nx-late-house {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.nx-saved + .nx-roof-tab {
+  margin-top: var(--s2);
+}
+
+/* L'ordre dans un groupe : ses installations, dans l'ordre du toit ; celle choisie se déplace. */
+.nx-roof-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: var(--s2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nx-roof-order > li {
+  flex: 1 1 0;
+  min-width: max-content;
+}
+
+.nx .nx-roof-order button {
+  width: 100%;
+  min-height: var(--field);
+  padding: 0 var(--s2);
+  border: 1px solid var(--nx-line-strong);
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: var(--sm);
+  font-weight: 600;
+  text-align: center;
+}
+
+.nx .nx-roof-order button[aria-pressed="true"] {
+  border-color: var(--nx-accent);
+  background: var(--surface-alt);
+  color: var(--nx-accent);
+}
+
 .nx .nx-switch button[aria-pressed="true"] {
   background: var(--surface-alt);
   color: var(--nx-accent);

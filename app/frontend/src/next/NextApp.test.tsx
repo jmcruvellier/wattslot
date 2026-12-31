@@ -212,7 +212,20 @@ describe("nouveau design", () => {
     const other = screen.getByRole("button", { name: "Cabane : 96 W, 24 %" });
     expect(other.querySelectorAll(".nx-roof-hit")).toHaveLength(2);
     await userEvent.setup().click(other);
-    expect(await screen.findByRole("heading", { name: "Cabane" })).toBeInTheDocument();
+    // Sa fiche s'ouvre à droite, comme celle de « Soleil » : la maison reste affichée.
+    const right = screen.getByRole("region", { name: "Détail" });
+    expect(await within(right).findByRole("heading", { name: "Cabane" })).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(within(right).getByRole("tab", { name: "Sur le toit" }));
+    expect(await within(right).findByRole("img", { name: "Panneaux sur le toit" })).toBeInTheDocument();
+    await user.click(within(right).getByRole("button", { name: /Tout le soleil/ }));
+    await user.click(await within(right).findByRole("tab", { name: /Installations/ }));
+    await user.click(await within(right).findByRole("button", { name: /Panneaux/ }));
+    expect(await within(right).findByRole("heading", { name: "Panneaux" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/today");
+    expect(document.querySelector(".nx-roofed")).not.toBeNull();
+    await user.click(within(right).getByRole("button", { name: "Retour" }));
+    expect(within(right).getByRole("heading", { name: "Le fil de la journée" })).toBeInTheDocument();
   });
 
   it("Sur le toit : la place d'un groupe s'essaie puis s'enregistre ; ses réglages sont dans Votre maison", async () => {
@@ -254,6 +267,30 @@ describe("nouveau design", () => {
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PUT").map(([url]) => String(url))).toEqual(["api/home", "api/configuration"]));
     const home = vi.mocked(fetch).mock.calls.find(([url, init]) => init?.method === "PUT" && String(url) === "api/home")!;
     expect((JSON.parse(String(home[1]!.body)) as { devices: { name: string }[] }).devices.map((item) => item.name)).toContain("Abri");
+  });
+
+  it("Sur le toit : l'ordre dans un groupe s'inverse, ou se change une installation à la fois", async () => {
+    const parts = ["Un", "Deux", "Trois"].map((name) => device(name.toLowerCase(), "SolarInstallation", name));
+    const panels = { arrays: [{ kwp: 1, tilt: 30, azimuth: 180 }], inverter_kw: null, efficiency: 0.9, count: 1, location: "Jardin" };
+    const rules = parts.map(({ key }) => ({ key, behavior: "ProductionBehavior", automation: "InformAutomation", planned: false, default: false, panels }));
+    serve([WASHER, ...parts], { "api/configuration": { version: 1, tariff: null, battery: null, objective: null, devices: rules } });
+    await open("#/home/device/un/roof");
+    const user = userEvent.setup();
+    const order = await screen.findByRole("group", { name: "Ordre dans le groupe" });
+    const names = () => within(order).getAllByRole("listitem").map((item) => item.textContent);
+    const before = names();
+    await user.click(within(order).getByRole("button", { name: "Inverser l'ordre" }));
+    expect(names()).toEqual([...before].reverse());
+    await user.click(within(order).getByRole("button", { name: names()[0]! }));
+    expect(within(order).getByRole("button", { name: "À gauche" })).toBeDisabled();
+    await user.click(within(order).getByRole("button", { name: "À droite" }));
+    const wanted = [before[1], before[2], before[0]];
+    expect(names()).toEqual(wanted);
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await screen.findByText("Réglages enregistrés.");
+    const put = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "PUT")!;
+    const sent = JSON.parse(String(put[1]!.body)) as { devices: { key: string; panels: { roof_rank: number } }[] };
+    expect([...sent.devices].sort((a, b) => a.panels.roof_rank - b.panels.roof_rank).map((item) => item.key)).toEqual(wanted.map((name) => name!.toLowerCase()));
   });
 
   it("Bilan : ce qu'aucun appareil n'explique est dit au-dessus du classement", async () => {

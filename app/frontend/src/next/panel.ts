@@ -4,7 +4,7 @@
 import { createContext, useContext, useLayoutEffect, useState } from "react";
 
 import type { DayReport } from "./data";
-import type { NextRoute } from "./routes";
+import type { DeviceTab, NextRoute } from "./routes";
 
 export type Which = "sun" | "home" | "battery" | "grid";
 
@@ -25,7 +25,8 @@ export interface RequestsFocus {
 }
 
 export type Panel =
-  | { kind: "energy"; which: Which }
+  | { kind: "energy"; which: Which; tab?: DeviceTab }
+  | { kind: "device"; device: string; tab?: DeviceTab | null } // la fiche d'une installation, à côté de l'écran
   | { kind: "run" } // demander un appareil
   | { kind: "edit"; request: number } // modifier une demande
   // Un cycle ou une demande : ``request``, l'uid qui la désigne ; ``times``, ses autres départs ouverts.

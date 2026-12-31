@@ -249,6 +249,8 @@
     rdfs:label "rangée du toit dessiné (haut ou bas)"@fr, "row of the drawn roof (top or bottom)"@en .
 <#roofOrder> a owl:DatatypeProperty ; rdfs:domain <#SolarPanels> ; rdfs:range xsd:integer ;
     rdfs:label "rang sur le toit dessiné, de gauche à droite"@fr, "position on the drawn roof, left to right"@en .
+<#roofRank> a owl:DatatypeProperty ; rdfs:domain <#SolarPanels> ; rdfs:range xsd:integer ;
+    rdfs:label "rang dans son groupe, sur le toit dessiné"@fr, "position within its group, on the drawn roof"@en .
 <#PanelArray> a owl:Class ;
     rdfs:label "Champ de panneaux"@fr, "Panel array"@en .
 <#hasPanelArray> a owl:ObjectProperty ; rdfs:domain <#SolarPanels> ; rdfs:range <#PanelArray> ;

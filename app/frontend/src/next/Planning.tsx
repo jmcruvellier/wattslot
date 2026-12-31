@@ -211,7 +211,10 @@ function Moment({ view, loading: reading }: { view: DayView | undefined; loading
   return (
     <>
     <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={longText(now)}>
-      {roof ? <RoofedHouse groups={roof} /> : <img src={hasSun ? solar : plain} width={1104} height={736} alt="" />}
+      {roof ? <RoofedHouse groups={roof} /> : (
+        // Tant que la maison n'est pas lue, son toit n'est pas connu : pas de panneaux qui changent sous les yeux.
+        <img src={hasSun ? solar : plain} width={1104} height={736} alt="" data-waiting={!house.ready || undefined} />
+      )}
       {items.map((item) => (
         <Plain
           key={item.which}

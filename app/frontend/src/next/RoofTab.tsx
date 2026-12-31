@@ -14,7 +14,7 @@ import { Saved } from "./editors";
 import { useHouse } from "./home";
 import { Glyph } from "./icons";
 import { usePanel } from "./panel";
-import { arrange, countedOf, disposed, drawn, fitting, layout, missing, raised, slid, withRoof, type Group } from "./roof";
+import { arrange, countedOf, disposed, drawn, fitting, layout, missing, raised, ranked, reversed, slid, withRoof, type Group } from "./roof";
 import { RoofPreview } from "./RoofedHouse";
 import { Btn, Message, Plain } from "./ui";
 
@@ -71,6 +71,7 @@ function Placement({ device, saved, configuration, edit, onSaved }: { device: Ho
   const { t } = useI18n();
   const house = useHouse();
   const [groups, setGroups] = useState(saved);
+  const [chosen, setChosen] = useState(device); // l'installation à déplacer dans son groupe
   const [state, setState] = useState<"idle" | "saving" | "failed" | ConfigurationIssue[]>("idle");
   const at = groups.findIndex((group) => group.suns.some((sun) => sun.key === device.key));
   const group = groups[at];
@@ -118,7 +119,7 @@ function Placement({ device, saved, configuration, edit, onSaved }: { device: Ho
   const heights: Choice[] = (["top", "bottom"] as const).map((item) => ({ label: t(`roof.${item}`), chosen: row === item, next: raised(groups, at, item) }));
   const said = [
     t(count === 1 ? "roof.moves_one" : group.suns.length === 1 ? "roof.moves_all" : "roof.moves_group", { count, place }),
-    group.suns.length > 1 && t("roof.ringed", { device: device.name }),
+    group.suns.length > 1 && t("roof.ringed", { device: chosen.name }),
   ].filter(Boolean);
 
   return (
@@ -127,7 +128,7 @@ function Placement({ device, saved, configuration, edit, onSaved }: { device: Ho
         <h3>{place}</h3>
         <p>{said.join(" ")}</p>
       </header>
-      <RoofPreview groups={drawn(arrangeAll(groups), house)} shown={at} ringed={device.key} label={t("roof.title")} />
+      <RoofPreview groups={drawn(arrangeAll(groups), house)} shown={at} ringed={chosen.key} label={t("roof.title")} />
       {shapes.length > 1 && (
         <section role="group" aria-label={t("roof.shape")}>
           <h3>{t("roof.shape")}</h3>
@@ -148,6 +149,31 @@ function Placement({ device, saved, configuration, edit, onSaved }: { device: Ho
       {/* L'ordre ne se choisit que s'il change le dessin. */}
       {(left || right) && <Choices label={t(beside === null ? "roof.move" : "roof.side")} choices={sides} onChange={change} />}
       {rows === 1 && <Choices label={t("roof.height")} choices={heights} onChange={change} />}
+      {group.suns.length > 1 && (
+        <section role="group" aria-label={t("roof.order")}>
+          <div className="nx-roof-choice">
+            <h3>{t("roof.order")}</h3>
+            <Plain className="nx-link" onClick={() => change(reversed(groups, at))}>
+              {t("roof.reverse")}
+            </Plain>
+          </div>
+          {rows === 2 && <p className="nx-note">{t("roof.order_rows")}</p>}
+          <ol className="nx-roof-order">
+            {group.suns.map((sun) => (
+              <li key={sun.key}>
+                <Plain aria-pressed={sun.key === chosen.key} onClick={() => setChosen(house.devices.find((item) => item.key === sun.key) ?? device)}>
+                  {sun.name}
+                </Plain>
+              </li>
+            ))}
+          </ol>
+          <Choices
+            label={t("roof.move_one", { device: chosen.name })}
+            choices={([-1, 1] as const).map((step) => ({ label: t(step < 0 ? "roof.left" : "roof.right"), next: ranked(groups, at, chosen.key, step) }))}
+            onChange={change}
+          />
+        </section>
+      )}
       <div className="nx-roof-actions">
         {state === "failed" && <p role="alert">{t("configuration.save_failed")}</p>}
         {Array.isArray(state) && <ConfigurationIssues issues={state} names={new Map(house.devices.map((item) => [item.key, item.name]))} />}

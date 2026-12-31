@@ -37,6 +37,7 @@ class SolarPanels(BaseModel):
     roof_rows: int | None = Field(default=None, ge=1, le=2)  # en ligne, ou sur deux rangées
     roof_row: Choice["top", "bottom"] | None = None  # en ligne : rangée du haut ou du bas
     roof_order: int | None = Field(default=None, ge=0, le=1000)  # rang, de gauche à droite
+    roof_rank: int | None = Field(default=None, ge=0, le=1000)  # rang dans son groupe
 
 
 def _number(value: float) -> Literal:
@@ -65,6 +66,9 @@ def to_triples(owner: NamedNode, panels: SolarPanels) -> list[Triple]:
     if panels.roof_order is not None:
         order = Literal(str(panels.roof_order), datatype=XSD_INTEGER)
         triples.append(Triple(node, vocab("roofOrder"), order))
+    if panels.roof_rank is not None:
+        rank = Literal(str(panels.roof_rank), datatype=XSD_INTEGER)
+        triples.append(Triple(node, vocab("roofRank"), rank))
     for index, array in enumerate(panels.arrays):
         item = NamedNode(f"{node.value}/{index}")
         triples += [
@@ -83,7 +87,8 @@ def load(graph: GraphStore, graph_iri: str, owner: str, vocab_ns: str) -> SolarP
     for row in graph.select(
         f"""
         PREFIX wattslot: <{vocab_ns}>
-        SELECT ?panels ?efficiency ?inverter ?count ?location ?rows ?row ?order WHERE {{
+        SELECT ?panels ?efficiency ?inverter ?count ?location ?rows ?row ?order ?rank
+        WHERE {{
           GRAPH <{graph_iri}> {{
             <{owner}> wattslot:hasSolarPanels ?panels .
             ?panels wattslot:panelsEfficiency ?efficiency .
@@ -93,6 +98,7 @@ def load(graph: GraphStore, graph_iri: str, owner: str, vocab_ns: str) -> SolarP
             OPTIONAL {{ ?panels wattslot:roofRows ?rows }}
             OPTIONAL {{ ?panels wattslot:roofRow ?row }}
             OPTIONAL {{ ?panels wattslot:roofOrder ?order }}
+            OPTIONAL {{ ?panels wattslot:roofRank ?rank }}
           }}
         }}
         """
@@ -128,4 +134,5 @@ def load(graph: GraphStore, graph_iri: str, owner: str, vocab_ns: str) -> SolarP
         roof_rows=int(found["rows"]) if "rows" in found else None,
         roof_row=cast(Choice["top", "bottom"] | None, found.get("row")),
         roof_order=int(found["order"]) if "order" in found else None,
+        roof_rank=int(found["rank"]) if "rank" in found else None,
     )

@@ -37,6 +37,8 @@ import { periodName, periodStart, shiftPeriod, useFirstPeriod } from "./periods"
 import { Facts, FileFrame, Message, Plain } from "./ui";
 import { energyText } from "./units";
 
+// À la demande : ses formulaires de réglage ne suivent pas tous les volets.
+const DeviceFile = lazy(() => import("./DeviceFile").then((module) => ({ default: module.DeviceFile })));
 const HourPanel = lazy(() => import("./HourPanel"));
 const UnmeteredPanel = lazy(() => import("./UnmeteredForms"));
 const WhyPanel = lazy(() => import("./WhyPanel"));
@@ -45,7 +47,13 @@ export default function PanelView({ panel }: { panel: Panel }) {
   const { t } = useI18n();
   switch (panel.kind) {
     case "energy":
-      return <EnergyFile key={panel.which} which={panel.which} />;
+      return <EnergyFile key={`${panel.which} ${panel.tab ?? ""}`} which={panel.which} first={panel.tab} />;
+    case "device":
+      return (
+        <Suspense fallback={<Message title={t("next.loading")} />}>
+          <DeviceFile key={panel.device} device={panel.device} tab={panel.tab ?? null} row={undefined} state="" aside />
+        </Suspense>
+      );
     case "run":
       return <RunPanel />;
     case "start":
@@ -123,12 +131,19 @@ function ChargePanel({ day }: { day: string }) {
 
 const GLYPHS: Record<Which, GlyphName> = { sun: "sun", home: "house", battery: "battery", grid: "grid" };
 
+/** La fiche d'une installation : dans le volet déjà ouvert à côté de l'écran, sinon sous Appareils. */
+function useOpenPart(aside: boolean) {
+  const { go, open } = usePanel();
+  return (device: string) => (aside ? open({ kind: "device", device }) : go({ view: "devices", device, tab: null }));
+}
+
 /** Soleil, maison, batterie ou réseau, dans leur ensemble : aujourd'hui (mesuré, prévu, écart),
  * jour par jour, et chacune des installations s'il y en a plusieurs. */
-export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: DeviceTab | null; onTab?: (tab: DeviceTab) => void }) {
+export function EnergyFile({ which, tab: given, first = "today", onTab }: { which: Which; first?: DeviceTab; tab?: DeviceTab | null; onTab?: (tab: DeviceTab) => void }) {
   const { language, t } = useI18n();
-  const [own, setOwn] = useState<DeviceTab>("today");
+  const [own, setOwn] = useState<DeviceTab>(first);
   const { go } = usePanel();
+  const openPart = useOpenPart(given === undefined);
   const house = useHouse();
   const parts = which === "home" ? [] : partsOf(house, which);
   const many = parts.length > 1;
@@ -157,7 +172,7 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
         <>
           <ul className="nx-list nx-parts">
             {parts.map((device) => (
-              <Part key={device.key} device={device} />
+              <Part key={device.key} device={device} onOpen={openPart} />
             ))}
           </ul>
           {which === "sun" && !roofOf(house) && (
@@ -175,7 +190,7 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
       )}
       {given === undefined && parts.length === 1 && (
         <p className="nx-links">
-          <Plain className="nx-link" onClick={() => go({ view: "devices", device: parts[0].key, tab: null })}>
+          <Plain className="nx-link" onClick={() => openPart(parts[0].key)}>
             {t("next.open_file")} <Glyph name="chevron-right" size={16} />
           </Plain>
         </p>
@@ -185,9 +200,8 @@ export function EnergyFile({ which, tab: given, onTab }: { which: Which; tab?: D
 }
 
 /** Une installation parmi plusieurs : sa valeur du moment et son énergie du jour, à elle seule. */
-function Part({ device }: { device: HomeDevice }) {
+function Part({ device, onOpen }: { device: HomeDevice; onOpen: (key: string) => void }) {
   const { language, t } = useI18n();
-  const { go } = usePanel();
   const { devices } = useShell();
   const { now } = useNow();
   const house = useHouse();
@@ -198,7 +212,7 @@ function Part({ device }: { device: HomeDevice }) {
   const today = known.length > 0 ? t("next.measured_today", { kwh: kwh(known.reduce((sum, item) => sum + item, 0)) }) : null;
   return (
     <li>
-      <Plain onClick={() => go({ view: "devices", device: device.key, tab: null })}>
+      <Plain onClick={() => onOpen(device.key)}>
         <DeviceGlyph kind={device.kind} size={24} />
         <span>
           <b>{device.name}</b>

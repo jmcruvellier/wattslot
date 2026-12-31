@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Configuration } from "../home/configuration";
 import { EMPTY_HOUSE, type House } from "./home";
 import type { LiveNow } from "./instant";
-import { arrange, countedOf, disposed, gauge, groupsOf, layout, missing, raised, roofOf, shared, shareOf, slid, withRoof, type Group } from "./roof";
+import { arrange, countedOf, disposed, gauge, groupsOf, layout, missing, raised, ranked, reversed, roofOf, shared, shareOf, slid, withRoof, type Group } from "./roof";
 
 type Sun = [name: string, count: number | null, location?: string | null, kwp?: number, inverter?: number | null];
 const configuration = (suns: Sun[]) =>
@@ -91,6 +91,18 @@ describe("toit de Maintenant", () => {
       });
     }
     expect(seen.size).toBeGreaterThan(20);
+  });
+
+  it("dans un groupe, les installations changent de place une à une, ou toutes d'un coup", () => {
+    const names: Sun[] = ["T1", "T2", "T3", "T4"].map((name): Sun => [name, 1, "Terrasse"]);
+    const groups = disposed(groupsOf(countedOf(house([...names, ["Garage", 2, "Garage"]]))!), 0, 1)!;
+    const order = (items: Group[] | null) => items && items[0].suns.map((sun) => sun.name).join(" ");
+    expect(order(ranked(groups, 0, "T1", 1))).toBe("T2 T1 T3 T4");
+    expect([ranked(groups, 0, "T1", -1), ranked(groups, 0, "T4", 1)]).toEqual([null, null]);
+    const turned = reversed(groups, 0);
+    expect(order(turned)).toBe("T4 T3 T2 T1");
+    const saved = { ...house([...names, ["Garage", 2, "Garage"]]), configuration: withRoof(configuration([...names, ["Garage", 2, "Garage"]]), turned) };
+    expect(roofOf(saved)![0].panels.map((panel) => panel.device.name)).toEqual(["T4", "T3", "T2", "T1"]);
   });
 
   it("la place choisie est gardée, et le toit y revient ; devenue trop étroite, il choisit", () => {

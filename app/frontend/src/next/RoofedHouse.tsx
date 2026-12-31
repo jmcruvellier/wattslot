@@ -1,9 +1,9 @@
 // La maison de « Maintenant » quand ses panneaux sont déclarés : le toit nu, les panneaux de
 // l'image à leur place, et sur chacun la part de sa puissance maximale. Un clic sur un panneau ouvre
-// la fiche de son installation ; sur téléphone, trop petits pour être visés, ils ouvrent ensemble la
+// à droite la fiche de son installation ; sur téléphone, trop petits pour être visés, ils ouvrent ensemble la
 // liste des installations.
 
-import { useId, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent } from "react";
 
 import type { HomeDevice } from "../home/types";
 import { useI18n } from "../i18n/I18nProvider";
@@ -11,7 +11,7 @@ import { shareText } from "../plan/format";
 import plain from "./assets/house-plain.webp";
 import solar from "./assets/house-solar.webp";
 import { useHouse } from "./home";
-import { groupKey, ownNow } from "./installation";
+import { ownNow } from "./installation";
 import { useNow } from "./instant";
 import { usePanel } from "./panel";
 import { gauge, HEIGHT, path, shareOf, WIDTH, type RoofGroup, type RoofPanel } from "./roof";
@@ -27,6 +27,29 @@ const press = (run: () => void) => ({
     run();
   },
 });
+
+/** Vrai quand la maison nue et l'image des panneaux sont là toutes les deux : l'une sans l'autre
+ * montrait des panneaux dans le vide (31/12/2026). Une image illisible n'attend pas. */
+function usePictures(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let waiting = 2;
+    let gone = false;
+    const done = () => {
+      waiting -= 1;
+      if (waiting === 0 && !gone) setReady(true);
+    };
+    for (const source of [plain, solar]) {
+      const image = new Image();
+      image.onload = image.onerror = done;
+      image.src = source;
+    }
+    return () => {
+      gone = true;
+    };
+  }, []);
+  return ready;
+}
 
 /** Les panneaux d'un groupe, pris dans l'image de la maison et décalés à leur place. */
 function Laid({ group: { shift: [x, y], outlines } }: { group: RoofGroup }) {
@@ -59,8 +82,9 @@ export function RoofPreview({ groups, shown, ringed, label }: { groups: RoofGrou
   const house = useHouse();
   const { devices } = useShell();
   const { now } = useNow();
+  const ready = usePictures();
   return (
-    <svg className="nx-roof-preview" viewBox="110 85 860 255" role="img" aria-label={label}>
+    <svg className="nx-roof-preview" data-ready={ready} viewBox="110 85 860 255" role="img" aria-label={label}>
       <image href={plain} width={WIDTH} height={HEIGHT} />
       {groups.map((group, index) => (
         <g key={group.location} data-dim={index !== shown}>
@@ -82,16 +106,17 @@ export function RoofedHouse({ groups }: { groups: RoofGroup[] }) {
   const house = useHouse();
   const { devices } = useShell();
   const { now } = useNow();
-  const { go } = usePanel();
+  const { open: show } = usePanel();
+  const ready = usePictures();
   const panels = groups.flatMap((group) => group.panels);
   const owners = [...new Set(panels.map((panel) => panel.device))];
-  const open = (device: HomeDevice) => go({ view: "devices", device: device.key, tab: null });
+  const open = (device: HomeDevice) => show({ kind: "device", device: device.key });
   const said = (device: HomeDevice, share: number | null) => {
     const { value, state } = ownNow(device, house, now, devices, language, t);
     return `${device.name} : ${[value ?? state, share !== null && shareText(share * 100)].filter(Boolean).join(", ")}`;
   };
   return (
-    <svg className="nx-roofed" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width={WIDTH} height={HEIGHT} role="group" aria-label={t("roof.title")}>
+    <svg className="nx-roofed" data-ready={ready} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width={WIDTH} height={HEIGHT} role="group" aria-label={t("roof.title")}>
       <image href={plain} width={WIDTH} height={HEIGHT} />
       {groups.map((group) => (
         <Laid key={group.location} group={group} />
@@ -116,7 +141,7 @@ export function RoofedHouse({ groups }: { groups: RoofGroup[] }) {
       <g
         className="nx-roof-all"
         aria-label={t("roof.open")}
-        {...press(() => (owners.length > 1 ? go({ view: "devices", device: groupKey("sun"), tab: "parts" }) : open(owners[0])))}
+        {...press(() => (owners.length > 1 ? show({ kind: "energy", which: "sun", tab: "parts" }) : open(owners[0])))}
       >
         {groups.flatMap((group) => group.outlines).map((points) => (
           <polygon key={path(points)} className="nx-roof-hit" points={path(points)} />

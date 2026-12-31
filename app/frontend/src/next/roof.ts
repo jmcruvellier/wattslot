@@ -45,12 +45,13 @@ export interface Counted {
   rows?: number | null;
   row?: Row | null;
   order?: number | null;
+  rank?: number | null; // dans son groupe
 }
 
 /** Les installations d'un même emplacement, et leur disposition voulue. */
 export interface Group {
   location: string;
-  suns: Counted[];
+  suns: Counted[]; // dans l'ordre du dessin : rangée du haut d'abord, de gauche à droite
   count: number;
   rows: 1 | 2; // en ligne, ou sur les deux rangées du toit
   row: Row; // en ligne : laquelle
@@ -111,8 +112,9 @@ export function groupsOf(suns: Counted[]): Group[] {
     const line = count === 1 || (count <= COLUMNS && (asked ? asked === 1 : places.length === 1 && count <= 3));
     return {
       location: items[0].location.trim(),
-      // Les plus petites d'abord : les panneaux d'une même installation restent côte à côte.
-      suns: [...items].sort((a, b) => a.count - b.count || a.name.localeCompare(b.name, undefined, { numeric: true })),
+      // Dans l'ordre choisi, sinon les plus petites d'abord : les panneaux d'une même installation
+      // restent côte à côte.
+      suns: [...items].sort((a, b) => (a.rank ?? 1000) - (b.rank ?? 1000) || a.count - b.count || a.name.localeCompare(b.name, undefined, { numeric: true })),
       count,
       rows: line ? 1 : 2,
       row: first(items.map((item) => item.row)) ?? "top",
@@ -162,6 +164,18 @@ export const disposed = (groups: Group[], at: number, rows: 1 | 2): Group[] | nu
 
 export const raised = (groups: Group[], at: number, row: Row): Group[] | null => fit([replaced(groups, at, { row })]);
 
+/** Le toit si l'installation ``key`` prenait la place voisine dans son groupe ; ``null`` : elle est au bout. */
+export function ranked(groups: Group[], at: number, key: string, step: -1 | 1): Group[] | null {
+  const suns = [...groups[at].suns];
+  const from = suns.findIndex((sun) => sun.key === key);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= suns.length) return null;
+  [suns[from], suns[to]] = [suns[to], suns[from]];
+  return replaced(groups, at, { suns });
+}
+
+export const reversed = (groups: Group[], at: number): Group[] => replaced(groups, at, { suns: [...groups[at].suns].reverse() });
+
 /** Le toit si le groupe ``at`` allait à gauche (-1) ou à droite (1) : au premier rang qui change
  * vraiment le dessin ; ``null`` : il ne peut pas. */
 export function slid(groups: Group[], at: number, step: -1 | 1): Group[] | null {
@@ -210,7 +224,7 @@ const moved = <T extends Point[]>(points: T, [x, y]: Point): T => points.map(([a
 export function countedOf(house: House): Counted[] | null {
   const suns = partsOf(house, "sun").map(({ key, name }): Counted => {
     const panels = settingsOf(house, key)?.panels;
-    return { key, name, count: panels?.count ?? 0, location: panels?.location ?? "", rows: panels?.roof_rows, row: panels?.roof_row, order: panels?.roof_order };
+    return { key, name, count: panels?.count ?? 0, location: panels?.location ?? "", rows: panels?.roof_rows, row: panels?.roof_row, order: panels?.roof_order, rank: panels?.roof_rank };
   });
   return suns.length === 0 || suns.some((sun) => sun.count < 1) ? null : suns;
 }
@@ -222,8 +236,8 @@ export function withRoof(configuration: Configuration, groups: Group[]): Configu
     devices: configuration.devices.map((settings) => {
       const order = groups.findIndex((group) => group.suns.some((sun) => sun.key === settings.key));
       if (order < 0 || !settings.panels) return settings;
-      const { count, rows, row } = groups[order];
-      const place = { roof_rows: count > 1 ? rows : null, roof_row: rows === 1 ? row : null, roof_order: order };
+      const { count, rows, row, suns } = groups[order];
+      const place = { roof_rows: count > 1 ? rows : null, roof_row: rows === 1 ? row : null, roof_order: order, roof_rank: suns.findIndex((sun) => sun.key === settings.key) };
       return { ...settings, panels: { ...settings.panels, ...place } };
     }),
   };

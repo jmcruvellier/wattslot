@@ -100,6 +100,7 @@ export interface SolarPanels {
   roof_rows?: number | null; // 1 : en ligne ; 2 : sur deux rangées
   roof_row?: "top" | "bottom" | null; // en ligne : rangée du haut ou du bas
   roof_order?: number | null; // rang, de gauche à droite
+  roof_rank?: number | null; // rang de l'installation dans son groupe
 }
 
 export interface DeviceSettings {
