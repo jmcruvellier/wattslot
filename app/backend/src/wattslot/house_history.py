@@ -49,6 +49,7 @@ from wattslot.day_carbon import Intensity, recorded_carbon
 from wattslot.day_power import PowerPoint, power_points
 from wattslot.day_prices import recorded_prices
 from wattslot.day_weather import CurrentWeather, DayWeather
+from wattslot.daylight import Daylight, daylight_of
 from wattslot.detection import ENERGY_ROLES, DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel
 from wattslot.open_hours import (
@@ -1409,6 +1410,7 @@ class DayReport(BaseModel):
     first_forecast: FirstForecast | None = None
     carbon: bool = False  # une entité donne l'intensité carbone du réseau
     weather: DayWeather | None = None
+    daylight: Daylight | None = None  # aujourd'hui seulement : lever et coucher du soleil
     devices: list[DeviceEnergy]
     # Aujourd'hui, appareils à cycles : énergie depuis minuit jusqu'au dernier relevé. ``devices``
     # s'arrête à la dernière heure close, comme les totaux et les coûts de la maison.
@@ -1999,6 +2001,9 @@ def day_report(
         else None,
         carbon=house.carbon_followed,
         weather=_weather_of(state, day, now, house.zone),
+        daylight=daylight_of(day, house.zone, position(getattr(state, "home_assistant", None)))
+        if when == "today"
+        else None,
         devices=(device_energies(house, flows, measured, counts) if when != "future" else []),
         device_hours=_by_clock_hour(measured, house.zone),
         unmeasured=rest.unmeasured,

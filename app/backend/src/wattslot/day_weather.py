@@ -53,6 +53,9 @@ class CurrentWeather(BaseModel):
     temperature: float | None = None
     at: datetime
     night: bool | None = None
+    wind_kmh: float | None = None  # vent moyen, si l'entité le donne
+    # Pluie ou neige PRÉVUE en ce moment (mm d'eau par heure) : aucune mesure n'en existe.
+    rate_mm_h: float | None = None
 
 
 class DayWeather(BaseModel):
@@ -244,7 +247,11 @@ def weather_of(
     if present is not None:
         night = night_at(present.at, position)
         present = present.model_copy(
-            update={"condition": matched(present.condition, night), "night": night}
+            update={
+                "condition": matched(present.condition, night),
+                "night": night,
+                "rate_mm_h": forecast.rate_at(now) if forecast is not None else None,
+            }
         )
     daily = forecast.day(day) if forecast is not None and day >= today else None
     if daily is None and len(hours) >= MIN_HOURS:

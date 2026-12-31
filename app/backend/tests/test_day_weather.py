@@ -134,3 +134,24 @@ def test_the_weather_pushed_since_the_last_computation_wins(tmp_path: Path) -> N
     assert (now(DAY, live).condition, now(DAY, live).at) == ("rainy", at(10, minute=40))
     # Seulement pour aujourd'hui.
     assert now(date(2026, 6, 9), live) is None
+
+
+def test_the_rain_of_the_moment_is_the_forecast_one_per_hour() -> None:
+    def rate(unit: str, step: int, moment: datetime, amount: float | None = 6.0) -> float | None:
+        hours = [
+            WeatherHour(at=at(9) + timedelta(hours=k * step), precipitation=amount)
+            for k in range(3)
+        ]
+        found = WeatherForecast(
+            entity="weather.home", read_at=at(8), precipitation_unit=unit, hours=hours
+        )
+        return found.rate_at(moment)
+
+    assert rate("mm", 1, at(10, minute=30)) == 6.0
+    assert rate("mm", 3, at(10, minute=30)) == 2.0  # cumul de trois heures
+    assert rate("in", 1, at(10), 0.1) == 2.54
+    # La prévision commence à l'heure suivante : la première vaut pour maintenant, pas avant.
+    assert rate("mm", 1, at(8, minute=20)) == 6.0
+    assert rate("mm", 1, at(7)) is None
+    assert rate("mm", 1, at(20)) is None
+    assert rate("mm", 1, at(10), None) is None

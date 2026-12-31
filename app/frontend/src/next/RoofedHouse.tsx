@@ -101,7 +101,8 @@ export function RoofPreview({ groups, shown, ringed, label }: { groups: RoofGrou
   );
 }
 
-export function RoofedHouse({ groups }: { groups: RoofGroup[] }) {
+/** ``shade`` : le filtre de la lumière du moment (``Shade``) ; ce qui se touche reste hors de lui. */
+export function RoofedHouse({ groups, shade }: { groups: RoofGroup[]; shade?: string }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { devices } = useShell();
@@ -126,10 +127,12 @@ export function RoofedHouse({ groups }: { groups: RoofGroup[] }) {
   return (
     <>
     <svg className="nx-roofed" data-ready={ready} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width={WIDTH} height={HEIGHT} role="group" aria-label={t("roof.title")}>
-      <image href={plain} width={WIDTH} height={HEIGHT} />
-      {groups.map((group) => (
-        <Laid key={group.location} group={group} />
-      ))}
+      <g filter={shade}>
+        <image href={plain} width={WIDTH} height={HEIGHT} />
+        {groups.map((group) => (
+          <Laid key={group.location} group={group} />
+        ))}
+      </g>
       {owners.map((device) => {
         const share = shareOf(device, house, now, devices);
         const name = `${device.name} : ${said(device, share)}`;

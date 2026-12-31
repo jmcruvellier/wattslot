@@ -12,7 +12,9 @@ la position de la maison (celle de Home Assistant), le mot reçu reste tel quel.
 """
 
 import math
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
+
+from pydantic import BaseModel
 
 Position = tuple[float, float]  # latitude, longitude
 
@@ -57,6 +59,44 @@ def night_hour(start: datetime, position: Position | None) -> bool | None:
         sun_elevation(utc + timedelta(minutes=minutes), position) < HORIZON
         for minutes in (0, 30, 60)
     )
+
+
+class Daylight(BaseModel):
+    """Lever et coucher du soleil d'un jour ; ``None`` quand il ne se lève pas, ou ne se couche
+    pas (près des pôles) : ``up`` dit alors s'il est resté levé."""
+
+    sunrise: datetime | None = None
+    sunset: datetime | None = None
+    up: bool = False
+
+
+def daylight_of(day: date, zone: tzinfo, position: Position | None) -> Daylight | None:
+    """Lever et coucher à la minute près ; ``None`` sans la position de la maison."""
+    if position is None:
+        return None
+    where = position
+
+    def up(moment: datetime) -> bool:
+        return sun_elevation(moment, where) >= HORIZON
+
+    start = datetime.combine(day, time(), zone).astimezone(UTC)
+    end = datetime.combine(day + timedelta(days=1), time(), zone).astimezone(UTC)
+    found = Daylight(up=up(start))
+    step = timedelta(minutes=20)
+    before = start
+    while before < end:
+        after = min(before + step, end)
+        if up(before) != up(after):
+            low, high = before, after
+            while high - low > timedelta(seconds=30):
+                middle = low + (high - low) / 2
+                low, high = (middle, high) if up(middle) == up(before) else (low, middle)
+            if up(after):
+                found.sunrise = high.astimezone(zone)
+            else:
+                found.sunset = high.astimezone(zone)
+        before = after
+    return found
 
 
 def matched(condition: str | None, night: bool | None) -> str | None:

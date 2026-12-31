@@ -8,6 +8,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, minuteOfDay } from "../i18n/homeTime";
 import { rereading, RUN_EVENT } from "../plan/planView";
 import type { DayKind, DayView, WeekView } from "../plan/types";
+import type { Daylight } from "./decor";
 
 const cache = new Map<string, unknown>();
 
@@ -296,7 +297,8 @@ export interface DayWeather {
   temperature_unit: string;
   hours: { hour: number; condition: string | null; temperature: number | null; source: "observed" | "forecast"; past: boolean; night?: boolean | null }[];
   midnight?: DayWeather["hours"][number] | null; // fin du jour : 0 h du lendemain
-  now: { condition: string | null; temperature: number | null; at: string; night?: boolean | null } | null;
+  // ``wind_kmh`` : relevé ; ``rate_mm_h`` : pluie ou neige prévue en ce moment.
+  now: { condition: string | null; temperature: number | null; at: string; night?: boolean | null; wind_kmh?: number | null; rate_mm_h?: number | null } | null;
 }
 
 export interface PastRow {
@@ -392,6 +394,7 @@ export interface DayReport {
   carbon?: boolean; // une entité donne l'intensité carbone du réseau
   device_hours?: Record<string, Record<string, number>>; // énergie mesurée de chaque heure
   weather?: DayWeather | null;
+  daylight?: Daylight | null; // aujourd'hui : lever et coucher du soleil
   devices: DeviceEnergy[]; // jusqu'à la dernière heure close
   devices_now?: Record<string, number>; // aujourd'hui, appareils à cycles : jusqu'au dernier relevé
   unmeasured: Unmeasured | null;

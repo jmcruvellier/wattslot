@@ -1992,6 +1992,7 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-moment {
   position: relative;
+  isolation: isolate;
   flex: 1 1 220px;
   min-height: 215px;
   container-type: size;
@@ -2004,6 +2005,29 @@ html[data-design="next"] .nx select.nx-period-select {
   height: 94%;
   object-fit: contain;
   pointer-events: none;
+}
+
+/* Le décor : le ciel derrière la maison, la pluie ou la neige devant elle, sous les mesures. */
+.nx-decor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 600ms ease-out;
+  pointer-events: none;
+}
+
+.nx-decor[data-shown] {
+  opacity: 1;
+}
+
+.nx-decor[data-layer="back"] {
+  z-index: -1;
+}
+
+.nx-shade {
+  position: absolute;
 }
 
 /* Panneaux déclarés : sombres là où ils ne produisent pas, tels quels en dessous. */
