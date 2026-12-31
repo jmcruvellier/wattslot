@@ -15,7 +15,7 @@ import CyclePanel from "./CyclePanel";
 import { askedOn, factsOf, readStep, stepText, toneOf, type Asked, type Reading, type Step } from "./cycleStep";
 import { shiftDay, useDay, useNowMinute, type DayReport } from "./data";
 import { pastMidnight, ranOf, type Ran } from "./doneCycles";
-import { DayUnmetered, focusOf, useDayDevices } from "./DayUnmetered";
+import { DayUnmetered, useDayDevices } from "./DayUnmetered";
 import { DoneCard, DoneSummary } from "./DoneRequests";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
@@ -23,6 +23,7 @@ import { usePanel, type RequestsFocus, type RequestsPanelOf } from "./panel";
 import { KEPT_DAYS, offOf, useRequests, wish } from "./requests";
 import { useShell } from "./shell";
 import { Count, Message, Plain } from "./ui";
+import { focusOf } from "./unmetered";
 import { PREFIX } from "./unmetered";
 
 const DONE_SHOWN = 4; // au-delà, les encarts des terminées se replient sous ce qui reste à faire

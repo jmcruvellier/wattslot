@@ -48,6 +48,24 @@ describe("fin de la nuit", () => {
 });
 
 describe("à venir", () => {
+  it("équipements annoncés à leur heure, jusqu'à leur départ, et ceux de la nuit qui vient seulement", () => {
+    const run = (start_hour: number, end_hour: number) => ({ id: "clim", device: "Climatisation", icon: "AirConditioner", start_hour, end_hour });
+    const view = day({ upcoming: [action("Lave-linge", 900), action("Lave-vaisselle", 1200)], announced: [run(9, 10), run(16, 18)] });
+    const next = { ...night(), hours: hours((h) => h < 6 || h >= 22), announced: [run(1, 3), run(14, 16)] };
+    const items = upcoming(view, next, [], 840);
+    expect(brief(items)).toEqual([
+      ["Lave-linge", 900, "today"],
+      ["Climatisation", 960, "today"],
+      ["Lave-vaisselle", 1200, "today"],
+      ["Climatisation", 1500, "night"],
+    ]);
+    expect(items[3]).toMatchObject({ kind: "announced", day: "2026-10-18", focus: "unmetered:clim" });
+    // Le premier à lancer reste montré d'abord, même après une annonce.
+    expect(priority(upcoming({ ...view, announced: [run(14, 15)] }, undefined, [], 830))?.id).toBe("launch:r-Lave-linge");
+    // Son heure venue, il quitte la liste.
+    expect(brief(upcoming(view, undefined, [], 960)).map(([name]) => name)).not.toContain("Climatisation");
+  });
+
   it("retard d'abord, puis l'heure, la nuit suivante comprise et elle seule", () => {
     const view = day({ upcoming: [action("Lave-linge", 780, { late: true }), action("Lave-vaisselle", 1200)] });
     const rows = night(line("Sèche-linge", "cycle", bar(0, 1, { carried: true }), bar(2, 4)), line("Four", "cycle", bar(7, 8)), line("Batterie", "battery", bar(1, 3, { action: "discharge" })));

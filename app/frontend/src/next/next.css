@@ -4415,10 +4415,19 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-week-key > i,
+.nx-told-icon,
 .nx-week-starts > span[data-told] > i {
   border: 1px dashed var(--nx-rest-recurring);
   border-radius: 4px;
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-rest-recurring) 85%, transparent) 0 1.5px, transparent 1.5px 6px);
+}
+
+.nx-launch-icon.nx-told-icon {
+  padding: 4px;
+}
+
+.nx-up-list .nx-told-icon {
+  padding: 1px;
 }
 
 .nx-week-key > i {

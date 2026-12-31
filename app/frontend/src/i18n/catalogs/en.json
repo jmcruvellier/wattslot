@@ -780,6 +780,9 @@
         "before": "{duration} before",
         "repeat": "Remind",
         "repeat_help": "more often than the lead time, until the start",
+        "announced": "Also notify for devices without a sensor",
+        "announced_help": "Those you announced would run. WattSlot cannot see whether they are already running: the message is sent even if they have been started.",
+        "announced_summary": "with devices without a sensor",
         "never": "never",
         "every": "every {duration}",
         "summary_repeat": "reminder every {duration}"
@@ -2432,6 +2435,8 @@
       "tomorrow_at": "tomorrow at {time}",
       "launch_when": "Start {time}",
       "planned_until": "Planned: {time}, until {end}",
+      "announced": "Announced to run {hours}",
+      "edit_announced": "Edit the announcement",
       "now": "now",
       "late": "Late:",
       "urgent": "{name}: start it now",

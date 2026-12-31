@@ -183,8 +183,15 @@ def signature(state: Mapping[str, Any]) -> str:
     return json.dumps(found, ensure_ascii=False, sort_keys=True, default=str)
 
 
-def recommendation(state: Mapping[str, Any], lang: str = "fr") -> str:
-    """Texte du plan du jour (format de la v1, explications comprises), dans la langue voulue."""
+def recommendation(
+    state: Mapping[str, Any],
+    lang: str = "fr",
+    announced: Sequence[str] = (),
+    tomorrow: bool = False,
+) -> str:
+    """Texte du plan du jour (format de la v1, explications comprises), dans la langue voulue.
+    ``announced`` : marches annoncées par l'utilisateur, déjà en toutes lettres : le planning ne
+    connaît pas ces équipements."""
     raw = list(state.get("planning", []))
     day = DayPlan.from_v1(dict(state))
     lines = []
@@ -199,6 +206,12 @@ def recommendation(state: Mapping[str, Any], lang: str = "fr") -> str:
             "",
             _text(lang, "postponed"),
             *(f"- {warning_text(r, lang)}" for r in reports),
+        ]
+    if announced:
+        lines += [
+            "",
+            _text(lang, "announced_tomorrow" if tomorrow else "announced"),
+            *(f"- {run}" for run in announced),
         ]
     capacity = state.get("capacite_batterie_kwh")
     # Sans batterie (capacité nulle), rien à en dire ; plan ancien sans capacité : comme avant.

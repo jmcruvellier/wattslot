@@ -6,6 +6,7 @@ import { actions } from "../plan/fullCharge";
 import type { DayView, FullChargeAdvice, FullChargeOption, NextAction } from "../plan/types";
 import { shiftDay } from "./data";
 import type { DayRow } from "./model";
+import { focusOf } from "./unmetered";
 
 export type When = "today" | "night" | "tomorrow";
 
@@ -20,6 +21,8 @@ export type Upcoming = Common &
   (
     | { kind: "launch"; device: string; day: string; request: string | null; action: NextAction | null; late: boolean } // sans action : dans le plan de demain
     | { kind: "runtime"; device: string }
+    // Équipement sans capteur dont l'utilisateur a dit qu'il tournera : rien à confirmer.
+    | { kind: "announced"; device: string; icon: string; day: string; focus: string }
     // Une proposition et ses variantes : une seule des options sera suivie.
     | { kind: "charge"; options: FullChargeOption[]; state: "proposed" | "programmed" | "by_hand"; advice: FullChargeAdvice | null }
   );
@@ -92,6 +95,15 @@ export function upcoming(view: DayView, tomorrow: DayView | undefined, rows: Day
         seen.add(id); // durée en plusieurs morceaux : le prochain seulement
         found.push({ id, kind: "runtime", device: row.device, ...common });
       }
+    }
+  }
+
+  // À son heure, rien ne dit s'il tourne : l'annonce quitte la liste.
+  for (const [day, base, runs] of [[view.day, 0, view.announced], [next, DAY_MIN, following?.announced]] as const) {
+    for (const run of runs ?? []) {
+      const at = base + run.start_hour * 60;
+      if (at <= now || (base > 0 && (until === null || at - base >= until))) continue;
+      found.push({ id: `announced:${day}:${run.id ?? run.device}:${run.start_hour}`, kind: "announced", device: run.device, icon: run.icon, day, focus: focusOf(run.id ?? ""), at, end: base + run.end_hour * 60, when: whenOf(at) });
     }
   }
 

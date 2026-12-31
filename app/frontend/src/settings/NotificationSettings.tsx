@@ -74,6 +74,7 @@ export interface WeekRule extends Rule {
 export interface DeviceNowRule extends Rule {
   lead_min?: number;
   repeat_min?: number | null;
+  announced?: boolean; // aussi les équipements sans capteur annoncés, sur demande
 }
 
 const LEADS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 90, 120];
@@ -227,6 +228,7 @@ export default function NotificationSettingsSection({
       const repeat = settings.device_now.repeat_min;
       parts.push(lead === 0 ? t("settings.notification.ahead.at_start") : t("settings.notification.ahead.before", { duration: duration(lead, language) }));
       if (repeat) parts.push(t("settings.notification.ahead.summary_repeat", { duration: duration(repeat, language) }));
+      if (settings.device_now.announced) parts.push(t("settings.notification.ahead.announced_summary"));
     }
     const own = rule.service && choices.find((choice) => choice.id === rule.service);
     parts.push(rule.service ? (own ? label(own) : rule.service) : t("settings.notification.common_service"));
@@ -495,6 +497,14 @@ export default function NotificationSettingsSection({
                             ))}
                           </select>
                         </div>
+                      )}
+                      {settings.device_now.announced !== undefined && (
+                        <Switch
+                          label={t("settings.notification.ahead.announced")}
+                          description={t("settings.notification.ahead.announced_help")}
+                          checked={settings.device_now.announced}
+                          onChange={(announced) => setRule("device_now", { announced })}
+                        />
                       )}
                     </>
                   )}

@@ -9,7 +9,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import { forgetStarts } from "../plan/declared";
 import { RUN_EVENT } from "../plan/planView";
 import { TODAY, WEEK } from "../plan/testViews";
-import type { NextAction } from "../plan/types";
+import type { AnnouncedRun, NextAction } from "../plan/types";
 import { forgetReads } from "./data";
 import NextApp from "./NextApp";
 
@@ -25,7 +25,7 @@ const action = (device: string, request: string, extra: Partial<NextAction> = {}
 });
 const QUEUE = [action("Lave-linge", "app-1"), action("Sèche-linge", "app-2")];
 
-function server({ queue = QUEUE, delay = 0, status = 201, timeline = TODAY.timeline } = {}) {
+function server({ queue = QUEUE, delay = 0, status = 201, timeline = TODAY.timeline, announced = [] as AnnouncedRun[] } = {}) {
   const said: { device: string; request: string }[] = [];
   const sent: string[] = [];
   vi.stubGlobal(
@@ -49,7 +49,7 @@ function server({ queue = QUEUE, delay = 0, status = 201, timeline = TODAY.timel
       if (url.startsWith("api/views/today")) {
         const next_action = queue.find((item) => !said.some((done) => done.request === item.request)) ?? null;
         const confirmed_starts = said.map((item) => ({ ...item, at_min: 602 }));
-        return Response.json({ ...TODAY, next_action, confirmed_starts, timeline });
+        return Response.json({ ...TODAY, next_action, confirmed_starts, timeline, announced });
       }
       if (url.startsWith("api/views/week")) return Response.json(WEEK);
       if (url.startsWith("api/health")) return Response.json({ version: "1.1.0", mode: "standalone", read_only: false, connections: {} });
@@ -111,6 +111,17 @@ describe("« C'est lancé »", () => {
     await waitFor(() => expect(launch(next.closest(".nx-launch") as HTMLElement)).toBeEnabled(), { timeout: 3000 });
     fireEvent.click(next);
     await waitFor(() => expect(sent).toEqual(["POST app-1", "POST app-2"]));
+  });
+
+  it("équipement sans capteur annoncé : son annonce s'ouvre, rien n'est à confirmer", async () => {
+    server({ queue: [], announced: [{ id: "clim", device: "Climatisation", icon: "AirConditioner", start_hour: 16, end_hour: 18 }] });
+    show();
+    const box = await card("Climatisation");
+    expect(box).toHaveTextContent("Marche annoncée de 16h à 18h");
+    expect(box).toHaveTextContent("Sans capteur");
+    expect(within(box).queryByRole("button", { name: "C'est lancé" })).toBeNull();
+    fireEvent.click(within(box).getByRole("button", { name: "Modifier l'annonce" }));
+    expect(await screen.findByRole("heading", { name: /Demandes/ })).toBeInTheDocument();
   });
 
   it("départ confirmé, pas encore détecté : se lit et s'annule depuis le panneau de l'appareil", async () => {

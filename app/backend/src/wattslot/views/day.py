@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from wattslot.planning.forecast_quality import ForecastQuality, assess
 from wattslot.planning.full_charge import FullChargeAdvice, FullChargeOption
 from wattslot.planning.recommendation import recommendation
+from wattslot.unmetered import AnnouncedRun
 from wattslot.views.banners import (
     Departure,
     DeviceExplanation,
@@ -294,6 +295,8 @@ class DayView(BaseModel):
     # revenir dessus. ``declared_launches`` : leurs cycles seulement (ancienne interface).
     confirmed_starts: list[ConfirmedStart] = []
     declared_launches: list[str] = []
+    # Équipements sans capteur annoncés pour aujourd'hui ou demain, ajoutés par les routes.
+    announced: list[AnnouncedRun] = []
 
 
 def _value(values: Mapping[Any, Any] | None, h: int) -> float | None:

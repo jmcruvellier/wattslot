@@ -33,6 +33,7 @@ from wattslot.languages import clock, duration, end_clock, number
 from wattslot.planning.full_charge import FullChargeAdvice
 from wattslot.planning.warning_texts import catalog as warning_catalog
 from wattslot.planning.warning_texts import long_date
+from wattslot.unmetered import AnnouncedRun
 from wattslot.views.day import build_day
 from wattslot.views.display import BATTERY, Context, find_item
 from wattslot.views.week import WeekView
@@ -51,6 +52,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_ahead": (
             "Lancez {device} à {time}, dans {minutes} min : "
             "son cycle est prévu à cette heure ({kwh} kWh)."
+        ),
+        "announced_now": (
+            "Lancez {device} maintenant : vous avez annoncé sa marche de {start} à {end}."
+        ),
+        "announced_ahead": (
+            "Lancez {device} à {start}, dans {minutes} min : "
+            "vous avez annoncé sa marche de {start} à {end}."
         ),
         "plan_gap.title": "Écart au plan",
         "plan_gap.cycle": "{device} n'a pas démarré : son cycle était prévu à {time}.",
@@ -118,6 +126,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} le lendemain",
         "week.nothing": "rien à lancer",
         "week.until": "Pas de prévision au-delà du {date}.",
+        "week.announced": "Annoncé · {runs}",
+        "announced_run": "{device} de {start} à {end}",
     },
     "en": {
         "device_now.title": "Start now",
@@ -125,6 +135,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_soon": "Start the {device} at {time}: its cycle is planned then ({kwh} kWh).",
         "device_ahead": (
             "Start the {device} at {time}, in {minutes} min: its cycle is planned then ({kwh} kWh)."
+        ),
+        "announced_now": (
+            "Start the {device} now: you announced that it would run from {start} to {end}."
+        ),
+        "announced_ahead": (
+            "Start the {device} at {start}, in {minutes} min: "
+            "you announced that it would run from {start} to {end}."
         ),
         "plan_gap.title": "Off plan",
         "plan_gap.cycle": "The {device} has not started: its cycle was planned at {time}.",
@@ -192,6 +209,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} the next day",
         "week.nothing": "nothing to start",
         "week.until": "No forecast beyond {date}.",
+        "week.announced": "Announced · {runs}",
+        "announced_run": "{device} from {start} to {end}",
     },
     # Allemand, néerlandais, espagnol, italien : préparés puis « à relire » (lot 5.7).
     "de": {
@@ -201,6 +220,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_ahead": (
             "Starten Sie {device} um {time}, in {minutes} Min.: "
             "Sein Zyklus ist dann geplant ({kwh} kWh)."
+        ),
+        "announced_now": (
+            "Starten Sie {device} jetzt: Sie haben den Betrieb von {start} bis {end} angekündigt."
+        ),
+        "announced_ahead": (
+            "Starten Sie {device} um {start}, in {minutes} Min.: "
+            "Sie haben den Betrieb von {start} bis {end} angekündigt."
         ),
         "plan_gap.title": "Abweichung vom Plan",
         "plan_gap.cycle": "{device} hat nicht begonnen: Sein Zyklus war um {time} geplant.",
@@ -269,6 +295,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} am Folgetag",
         "week.nothing": "nichts zu starten",
         "week.until": "Keine Prognose über {date} hinaus.",
+        "week.announced": "Angekündigt · {runs}",
+        "announced_run": "{device} von {start} bis {end}",
     },
     "nl": {
         "device_now.title": "Nu starten",
@@ -276,6 +304,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_soon": "Start {device} om {time}: de cyclus is dan gepland ({kwh} kWh).",
         "device_ahead": (
             "Start {device} om {time}, over {minutes} min: de cyclus is dan gepland ({kwh} kWh)."
+        ),
+        "announced_now": (
+            "Start {device} nu: u hebt aangekondigd dat het draait van {start} tot {end}."
+        ),
+        "announced_ahead": (
+            "Start {device} om {start}, over {minutes} min: "
+            "u hebt aangekondigd dat het draait van {start} tot {end}."
         ),
         "plan_gap.title": "Afwijking van het plan",
         "plan_gap.cycle": "{device} is niet gestart: de cyclus was gepland om {time}.",
@@ -343,6 +378,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} de volgende dag",
         "week.nothing": "niets te starten",
         "week.until": "Geen prognose na {date}.",
+        "week.announced": "Aangekondigd · {runs}",
+        "announced_run": "{device} van {start} tot {end}",
     },
     "es": {
         "device_now.title": "Póngalo ahora",
@@ -351,6 +388,11 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_ahead": (
             "Ponga {device} a las {time}, dentro de {minutes} min: "
             "su ciclo está previsto entonces ({kwh} kWh)."
+        ),
+        "announced_now": ("Ponga {device} ahora: anunció que funcionaría de {start} a {end}."),
+        "announced_ahead": (
+            "Ponga {device} a las {start}, dentro de {minutes} min: "
+            "anunció que funcionaría de {start} a {end}."
         ),
         "plan_gap.title": "Desviación del plan",
         "plan_gap.cycle": "{device} no ha empezado: su ciclo estaba previsto a las {time}.",
@@ -418,6 +460,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} del día siguiente",
         "week.nothing": "nada que poner",
         "week.until": "Sin previsión más allá del {date}.",
+        "week.announced": "Anunciado · {runs}",
+        "announced_run": "{device} de {start} a {end}",
     },
     "it": {
         "device_now.title": "Da avviare ora",
@@ -426,6 +470,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "device_ahead": (
             "Avvii {device} alle {time}, tra {minutes} min: "
             "il suo ciclo è previsto allora ({kwh} kWh)."
+        ),
+        "announced_now": (
+            "Avvii {device} ora: ha annunciato che funzionerà dalle {start} alle {end}."
+        ),
+        "announced_ahead": (
+            "Avvii {device} alle {start}, tra {minutes} min: "
+            "ha annunciato che funzionerà dalle {start} alle {end}."
         ),
         "plan_gap.title": "Scostamento dal piano",
         "plan_gap.cycle": "{device} non è partito: il suo ciclo era previsto alle {time}.",
@@ -493,6 +544,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} del giorno dopo",
         "week.nothing": "niente da avviare",
         "week.until": "Nessuna previsione oltre {date}.",
+        "week.announced": "Annunciato · {runs}",
+        "announced_run": "{device} dalle {start} alle {end}",
     },
 }
 
@@ -628,6 +681,61 @@ def ahead_marks(lead_min: int, repeat_min: int | None) -> list[int]:
 AHEAD_LATE_MIN = 5  # annonce encore envoyée si la boucle l'a manquée de si peu (HA reconnecté)
 
 
+def announced_text(run: AnnouncedRun, lang: str) -> str:
+    """« Climatisation de 14h à 16h »."""
+    return text(
+        lang,
+        "announced_run",
+        device=run.device,
+        start=clock(run.start_hour * 60, lang),
+        end=end_clock(run.end_hour * 60, lang),
+    )
+
+
+def announced_message(run: AnnouncedRun, lang: str, minutes: int = 0) -> str:
+    """« Lancez Climatisation … » ; ``minutes`` : d'ici son départ, aucune à l'heure même."""
+    return text(
+        lang,
+        "announced_ahead" if minutes else "announced_now",
+        device=run.device,
+        start=clock(run.start_hour * 60, lang),
+        end=end_clock(run.end_hour * 60, lang),
+        minutes=str(minutes),
+    )
+
+
+def due_mark(start: int, now_min: int, marks: Sequence[int]) -> int | None:
+    """Marque d'avance à annoncer maintenant pour ce départ : la plus proche de son heure."""
+    return min((m for m in marks if 0 <= now_min - (start - m) < AHEAD_LATE_MIN), default=None)
+
+
+def announced_ahead(
+    runs: Sequence[AnnouncedRun],
+    day: date,
+    local: datetime,
+    lang: str,
+    marks: Sequence[int],
+    day_offset_min: int = 0,
+) -> list[Candidate]:
+    """Équipements sans capteur annoncés pour ``day``, aux mêmes marques que les cycles
+    (``device_ahead``). Rien ne dit s'ils tournent déjà : seule l'annonce retirée les arrête."""
+    now_min = local.hour * 60 + local.minute + day_offset_min
+    found: list[Candidate] = []
+    for run in runs:
+        start = run.start_hour * 60
+        mark = due_mark(start, now_min, marks)
+        if mark is None:
+            continue
+        found.append(
+            Candidate(
+                key=f"announced:{run.id}@{start}-{mark}",
+                day=day.isoformat(),
+                message=announced_message(run, lang, start - now_min if mark else 0),
+            )
+        )
+    return found
+
+
 def device_ahead(
     state: Mapping[str, Any],
     local: datetime,
@@ -653,10 +761,9 @@ def device_ahead(
         ):
             continue
         start = status.planned_start_min
-        passed = [m for m in marks if 0 <= now_min - (start - m) < AHEAD_LATE_MIN]
-        if not passed:
+        mark = due_mark(start, now_min, marks)
+        if mark is None:
             continue
-        mark = min(passed)  # la plus proche du départ
         found.append(
             Candidate(
                 key=f"{status.device}@{start}" if mark == 0 else f"{status.device}@{start}-{mark}",
@@ -847,14 +954,18 @@ def week(view: WeekView, local: datetime, lang: str) -> str | None:
     today = local.date()
     now_min = local.hour * 60 + local.minute
     lines: list[str] = []
+    days = 0  # une annonce seule ne fait pas partir de message
     for found in view.days:
         devices = sorted(found.devices, key=lambda d: d.start_min)
+        told = found.announced
         if found.day < today:
             continue
         if found.day == today:
             devices = [d for d in devices if d.start_min > now_min]
-            if not devices:
+            told = [run for run in told if run.start_hour * 60 > now_min]
+            if not devices and not told:
                 continue
+        days += found.day > today or bool(devices)
         listed = ", ".join(
             text(
                 lang,
@@ -873,7 +984,10 @@ def week(view: WeekView, local: datetime, lang: str) -> str | None:
                 devices=listed or text(lang, "week.nothing"),
             )
         )
-    if not lines:
+        if told:
+            runs = ", ".join(announced_text(run, lang) for run in told)
+            lines.append(text(lang, "week.announced", runs=runs))
+    if not days:
         return None
     if view.missing_days:
         last = min(view.missing_days) - timedelta(days=1)
