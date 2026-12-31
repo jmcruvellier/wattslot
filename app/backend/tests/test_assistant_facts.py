@@ -243,12 +243,24 @@ def test_a_device_behind_another_is_counted_once_everywhere(state: Any, api: Tes
     month = api.get(f"/api/history/period/month?start={day.replace(day=1)}")
     assert month.status_code == 200
     # La répartition redonne la consommation non attribuée, sans changer ni total ni coût.
-    for report in (once, month.json()):
+    # Le mois en cours s'arrête à la dernière heure : sa moyenne dépend de l'heure du test, le
+    # ballon ne tournant qu'à partir de 10 h (959 W au lieu de 958 le 31/12/2026 à 9 h 40).
+    now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+
+    def elapsed(first: date, after: date) -> float:
+        start, end = (datetime.combine(d, time(), zone).astimezone(UTC) for d in (first, after))
+        return (min(end, now) - start) / timedelta(hours=1)
+
+    first = day.replace(day=1)
+    in_month = elapsed(first, house_history.month_end(first) + timedelta(days=1))
+    in_day = elapsed(day, day + timedelta(days=1))
+    for report, hours in ((once, in_day), (month.json(), in_month)):
         split = report["unmeasured"]["split"]
         assert sum(part["energy_kwh"] for part in split["parts"]) == pytest.approx(
             report["unmeasured"]["energy_kwh"], abs=0.01
         )
-        assert next(p for p in split["parts"] if p["kind"] == "base")["mean_w"] == 958
+        base = next(p for p in split["parts"] if p["kind"] == "base")
+        assert base["mean_w"] == pytest.approx(1000 * base["energy_kwh"] / hours, abs=1)
     assert {d["key"]: d["parent"] for d in month.json()["devices"]}["dryer"] == "heater"
     listed = {d["key"]: d for d in api.get("/api/history/devices").json()}
     assert (listed["dryer"]["parent"], listed["heater"]["parent"]) == ("heater", None)
