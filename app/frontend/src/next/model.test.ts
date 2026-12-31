@@ -439,10 +439,14 @@ describe("tendances face à la première prévision", () => {
     expect(trend("discharge", 4, 2, t)).toMatchObject({ tone: "same" });
   });
 
-  it("rien de prévu : écart en kWh ; pas d'écart : zéro, jamais un tiret ; inconnu : rien", () => {
+  it("rien de prévu : écart en kWh ; petit écart : minime ; pas d'écart : égal, jamais un tiret ; inconnu : rien", () => {
     expect(trend("grid_import", 0, 1.2, t)?.text).toBe("↑ +1,2 kWh");
-    expect(trend("production", 10, 10.02, t)).toEqual({ text: "0 %", tone: "same" });
-    expect(trend("grid_export", 0, 0.05, t)?.text).toBe("↑ +0,05 kWh");
+    expect(trend("production", 10, 10.02, t)).toEqual({ text: "next.level_same", tone: "same" });
+    expect(trend("consumption", 22.3, 22.41, t)?.text).toBe("next.gap_minor"); // 0,5 % au plus : « +0 % » ne dirait rien
+    expect(trend("grid_import", 4, 4.1, t)?.text).toBe("↑ +2 %");
+    expect(trend("discharge", 2, 2.09, t, false)).toEqual({ text: "next.gap_minor", tone: "same" });
+    expect(trend("grid_import", 0.03, 0.05, t)).toEqual({ text: "next.gap_minor", tone: "same" });
+    expect(trend("grid_export", 0, 0.05, t)?.text).toBe("next.gap_minor");
     expect(trend("charge", 1.8, 2.3, t, false)?.text).toBe("↑ +0,5 kWh"); // petite énergie, dit par le serveur
     expect(trend("production", null, 3, t)).toBeNull();
     expect(trend("production", 3, null, t)).toBeNull();

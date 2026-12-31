@@ -808,12 +808,12 @@ describe("nouveau design", () => {
     expect(within(table).getByRole("columnheader", { name: "Écart estimé fin de journée" })).toBeInTheDocument();
     const cells = (name: RegExp) => within(within(table).getByRole("row", { name })).getAllByRole("cell").map((cell) => cell.textContent);
     expect(cells(/^Production solaire/)[2]).toContain("↓ −15 %");
-    expect(cells(/^Consommation/)[2]).toContain("↑ +1 %");
-    expect(cells(/^Acheté au réseau/)[2]).toContain("↑ +0,04 kWh"); // petite énergie : en kWh, au centième
+    expect(cells(/^Consommation/)[2]).toContain("Égal"); // 5,0 et 5,0 kWh à l'écran
+    expect(cells(/^Acheté au réseau/)[2]).toContain("Minime"); // 0,04 kWh
     expect(cells(/^Batterie en fin de journée/)[2]).toContain("Pas comparé avant la fin de la journée");
     await userEvent.click(within(table).getByRole("button", { name: /15 %/ }));
     expect(within(table).getByText("Jusqu'à 11h : 1,1 kWh au lieu de 1,3 kWh prévus.")).toBeInTheDocument();
-    await userEvent.click(within(table).getByRole("button", { name: /\+1 %/ }));
+    await userEvent.click(within(table).getByRole("button", { name: /Égal/ }));
     expect(within(table).getByText("Jusqu'à 11h : 5,0 kWh, comme prévu.")).toBeInTheDocument();
     expect(within(table).queryByText(/au lieu de/)).toBeNull(); // une bulle à la fois
   });

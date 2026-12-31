@@ -3012,6 +3012,7 @@
     "level_same": "Gelijk",
     "level_higher": "Hoger",
     "level_lower": "Lager",
+    "gap_minor": "Minimaal",
     "confidence": "Vertrouwen in de prognose",
     "confidence_help": "Vooraf: kwaliteit van de gebruikte gegevens.",
     "precision": "Waargenomen nauwkeurigheid",
