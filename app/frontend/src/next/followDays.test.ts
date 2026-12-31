@@ -115,3 +115,12 @@ it("Suivi s'ouvre sur le jour, comme les autres écrans", () => {
   expect(parseNext("#/follow")).toEqual({ view: "follow", period: "day", start: null });
   expect(parseNext("#/follow/month/2026-03-01")).toEqual({ view: "follow", period: "month", start: "2026-03-01" });
 });
+
+it("juste après minuit, la période qui commence n'est pas « sans mesure »", () => {
+  const none = { hours: 0, hours_missing: 0, hours_priced: 0, consumption_kwh: null, own_kwh: null, production_kwh: null, sold_kwh: null, cost_eur: null, saved_eur: null };
+  const rows = [day("2026-12-31"), day("2027-01-01", none)];
+  for (const period of ["day", "month", "year"] as const) expect(groupsOf(rows, period, "2027-01-01").at(-1)).toMatchObject({ state: "full", open: true, saved: null });
+  // Des heures finies sans mesure, ou un jour passé vide, restent hachurés.
+  expect(groupsOf([rows[0], day("2027-01-01", { ...none, hours_missing: 3 })], "day", "2027-01-01")[1].state).toBe("missing");
+  expect(groupsOf(rows, "day", "2027-01-02")[1].state).toBe("missing");
+});

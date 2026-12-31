@@ -147,7 +147,7 @@ function AmountsChart({ shown, own }: { shown: Shown; own: boolean }) {
           return {
             title: axis.title(group),
             rows: [
-              { label: t(own ? "next.follow.saved" : "next.tab.cost"), value: found === null ? t(group.state === "missing" ? "next.gap_missing" : "next.cost_unknown") : amount(found), color: own ? GREEN : "var(--nx-grid)" },
+              { label: t(own ? "next.follow.saved" : "next.tab.cost"), value: found === null ? t(group.state === "missing" ? "next.gap_missing" : group.hours === 0 ? "next.follow.under_way" : "next.cost_unknown") : amount(found), color: own ? GREEN : "var(--nx-grid)" },
               ...(group.state === "partial" ? [{ label: t("next.gap_partial"), value: t("next.follow.hours", { count: group.hours, total: group.hours_all }) }] : []),
               ...(group.unpriced > 0 ? [{ label: t("next.follow.without_price"), value: t("next.follow.hours", { count: group.unpriced, total: group.hours }) }] : []),
             ],
