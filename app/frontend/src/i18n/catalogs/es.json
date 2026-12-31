@@ -780,6 +780,9 @@
         "before": "{duration} antes",
         "repeat": "Recordar",
         "repeat_help": "más a menudo que la antelación, hasta la hora",
+        "announced": "Avisar también para los aparatos sin sensor",
+        "announced_help": "Los que anunció que funcionarían. WattSlot no ve si ya están en marcha: el mensaje se envía aunque estén encendidos.",
+        "announced_summary": "con los aparatos sin sensor",
         "never": "nunca",
         "every": "cada {duration}",
         "summary_repeat": "recordatorio cada {duration}"
@@ -2432,6 +2435,8 @@
       "tomorrow_at": "mañana a las {time}",
       "launch_when": "Iniciar {time}",
       "planned_until": "Previsto: {time}, hasta {end}",
+      "announced": "Funcionamiento anunciado {hours}",
+      "edit_announced": "Modificar lo anunciado",
       "now": "en curso",
       "late": "Con retraso:",
       "urgent": "{name}: iniciar ahora",

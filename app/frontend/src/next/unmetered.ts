@@ -7,6 +7,10 @@ import { useApi, type DayReport, type DeviceEnergy, type Estimate, type Estimate
 import { costOf, span, type DayRow } from "./model";
 
 export const PREFIX = "unmetered:";
+
+/** Ce que ``focus`` d'un panneau désigne : un équipement sans capteur, pas une demande. */
+export const focusOf = (device: string) => `${PREFIX}${device}`;
+
 export const ICONS: EstimateIcon[] = ["AirConditioner", "Heater", "Oven", "Vehicle", "OtherLoad"];
 
 export interface Slot {

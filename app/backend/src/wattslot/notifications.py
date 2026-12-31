@@ -37,7 +37,7 @@ import hashlib
 import json
 import sqlite3
 from collections.abc import Awaitable, Callable, Set
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any, Literal, get_args
 from zoneinfo import ZoneInfo
 
@@ -52,6 +52,7 @@ from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice, FullChar
 from wattslot.planning.recommendation import has_appliances, recommendation, signature, title
 from wattslot.planning.sources import load_settings
 from wattslot.planning.store import PlanStore
+from wattslot.unmetered import AnnouncedRun, announced_runs
 from wattslot.views.week import WeekView
 
 SETTINGS_KEY = "notifications"
@@ -122,6 +123,9 @@ class DeviceNowRule(Rule):
 
     lead_min: int = Field(default=15, ge=0, le=120, multiple_of=5)
     repeat_min: int | None = Field(default=None, ge=5, le=115, multiple_of=5)
+    # Aussi les équipements sans capteur que l'utilisateur a annoncés. Désactivé par défaut : il
+    # connaît déjà l'heure, et rien ne dit s'ils tournent.
+    announced: bool = False
 
     @model_validator(mode="after")
     def _repeat_shorter_than_lead(self) -> "DeviceNowRule":
@@ -411,6 +415,20 @@ def _next_run(database: sqlite3.Connection, local: datetime) -> int | None:
     return (planning.run_minute - local.minute - 1) % 60 + 1
 
 
+def announced_on(
+    database: sqlite3.Connection, day: date, lang: str, after_min: int = -1
+) -> list[str]:
+    """Équipements sans capteur annoncés pour ``day`` et partant après ``after_min``, en toutes
+    lettres."""
+    runs = announced_runs(database, day, day).get(day, [])
+    return [events.announced_text(run, lang) for run in runs if run.start_hour * 60 > after_min]
+
+
+def still_announced(database: sqlite3.Connection, local: datetime, lang: str) -> list[str]:
+    """… pour aujourd'hui, dont l'heure de départ est à venir."""
+    return announced_on(database, local.date(), lang, local.hour * 60 + local.minute)
+
+
 def quiet(rule: Rule, local: datetime) -> bool:
     return rule.quiet_hours is not None and rule.quiet_hours.contains(local.time())
 
@@ -466,7 +484,7 @@ async def dispatch(
     rule = settings.recommendation
     service = settings.service_of("recommendation")
     if rule.enabled and service is not None and today is not None and not _quiet(rule, local):
-        message = recommendation(today, lang)
+        message = recommendation(today, lang, still_announced(database, local, lang))
         # « Quand le plan change » : jugé sur ce qu'il y a à faire, pas sur le texte entier.
         mark = signature(today)
         previous = last_sent(database, "recommendation", "plan")
@@ -486,12 +504,13 @@ async def dispatch(
         and not _quiet(rule, local)
         and evening_due(rule, last_sent(database, "recommendation", "tomorrow"), local)
     ):
+        day = local.date() + timedelta(days=1)
         try:
             await deliver(
                 "recommendation",
                 "tomorrow",
                 local.date().isoformat(),
-                recommendation(evening, lang),
+                recommendation(evening, lang, announced_on(database, day, lang), tomorrow=True),
                 service,
                 tomorrow=True,
             )
@@ -633,6 +652,19 @@ def _sample_cycle(local: datetime) -> events.UnusualCycle:
     )
 
 
+def _announced_example(database: sqlite3.Connection, local: datetime, lang: str) -> str:
+    """Essai de « Lancez X » pour un équipement sans capteur : la prochaine marche annoncée
+    aujourd'hui, sinon un exemple."""
+    day = local.date()
+    now_min = local.hour * 60 + local.minute
+    runs = announced_runs(database, day, day).get(day, [])
+    run = next(
+        (run for run in runs if run.start_hour * 60 > now_min),
+        AnnouncedRun(device="Climatisation", icon="AirConditioner", start_hour=14, end_hour=16),
+    )
+    return events.announced_message(run, lang)
+
+
 def sample(kind: Kind, local: datetime, lang: str) -> str:
     key, params = SAMPLES[kind]
     moment = clock(local.hour * 60 + local.minute, lang)
@@ -678,7 +710,8 @@ async def send_test(
     elif kind == "recommendation":
         if plan is None:
             raise LookupError("no_plan")
-        message = recommendation(plan.content, lang)
+        local = (now or datetime.now(zone)).astimezone(zone)
+        message = recommendation(plan.content, lang, still_announced(database, local, lang))
     elif kind == "full_charge":
         # L'option du moment si l'avis en a une pour demain, sinon un exemple.
         local = (now or datetime.now(zone)).astimezone(zone)
@@ -705,6 +738,8 @@ async def send_test(
             else []
         )
         current = found[0].message if found else sample(kind, local, lang)
+        if kind == "device_now" and settings.device_now.announced:
+            current += "\n" + _announced_example(database, local, lang)
         message = events.text(lang, "test", message=current)
     await send(client, service, kind, message, lang)
     return Sent(kind=kind, service=service, message=message)

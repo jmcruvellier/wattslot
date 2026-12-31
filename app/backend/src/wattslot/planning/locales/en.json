@@ -35,6 +35,8 @@
   "recommendation.appliances": "Appliances to start:",
   "recommendation.none": "- No appliance to schedule.",
   "recommendation.postponed": "Postponed:",
+  "recommendation.announced": "Already announced for today:",
+  "recommendation.announced_tomorrow": "Already announced for tomorrow:",
   "recommendation.battery_still": "Battery: no movement planned.",
   "recommendation.battery": "Battery: {start} kWh at the start, expected maximum {top} kWh around {hour}:00, {end} kWh at the end of the day.",
   "recommendation.battery_unknown": "Battery: no information available.",

@@ -24,7 +24,7 @@ const NOTIFICATIONS: NotificationSettings = {
   service: null,
   language: "fr",
   recommendation: { ...OFF, cadence: "every_run", daily_at: "07:00:00" },
-  device_now: OFF,
+  device_now: { ...OFF, announced: false },
   plan_gap: OFF,
   battery_full: OFF,
   forecast_drop: OFF,
@@ -375,6 +375,25 @@ describe("SettingsScreen", () => {
     await user.click(within(cycle).getByRole("button", { name: "Envoyer un essai : Cycle inhabituel" }));
     const put = calls.find((call) => call.method === "PUT" && call.url === "api/settings/notifications");
     expect((put?.body as NotificationSettings).unusual_cycle).toMatchObject({ enabled: true, long: true });
+  });
+
+  it("« Lancez X » : les appareils sans capteur seulement sur demande", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi();
+    renderScreen();
+
+    await user.selectOptions(await screen.findByLabelText("Appareil commun"), "notify.mobile_app_phone");
+    const launch = screen.getByRole("group", { name: "« Lancez X à 14h00 »" });
+    await user.click(within(launch).getByLabelText("« Lancez X à 14h00 »"));
+    const option = within(launch).getByLabelText("Prévenir aussi pour les appareils sans capteur");
+    expect(option.getAttribute("aria-checked")).toBe("false");
+    expect(within(launch).queryByText(/· avec les appareils sans capteur/)).toBeNull();
+    await user.click(option);
+    expect(within(launch).getByText(/· avec les appareils sans capteur · l'appareil commun/)).toBeTruthy();
+
+    await user.click(within(launch).getByRole("button", { name: "Envoyer un essai : « Lancez X à 14h00 »" }));
+    const put = calls.find((call) => call.method === "PUT" && call.url === "api/settings/notifications");
+    expect((put?.body as NotificationSettings).device_now).toMatchObject({ enabled: true, announced: true });
   });
 
   it("charge complète de la batterie : heure d'envoi la veille et résumé (issue 462)", async () => {

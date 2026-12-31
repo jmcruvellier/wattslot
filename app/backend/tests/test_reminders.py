@@ -310,3 +310,56 @@ def test_the_repeat_is_shorter_than_the_lead() -> None:
     ):
         with pytest.raises(ValidationError):
             DeviceNowRule.model_validate(bad)
+
+
+def test_announced_devices_are_notified_only_on_request(tmp_path: Path, monkeypatch: Any) -> None:
+    """Équipements sans capteur (31/12/2026) : rien sans l'option ; avec elle, aux mêmes minutes
+    que les cycles, une fois par marque, aussi sans plan et la veille pour un départ de nuit."""
+    from wattslot.notifications import DeviceNowRule
+    from wattslot.unmetered import AnnouncedRun
+
+    assert DeviceNowRule().announced is False
+    database = open_database(tmp_path)
+    told = {
+        day: [
+            AnnouncedRun(id="clim", device="Climatisation", icon="AirConditioner", **hours)
+            for hours in those
+        ]
+        for day, those in {
+            DAY: [{"start_hour": 16, "end_hour": 18}],
+            DAY + timedelta(days=1): [{"start_hour": 0, "end_hour": 2}],
+        }.items()
+    }
+    monkeypatch.setattr(
+        reminders, "announced_runs", lambda _db, first, _last: {first: told.get(first, [])}
+    )
+    client = RecordingClient()
+
+    def keep(**options: Any) -> None:
+        rule = DeviceNowRule(enabled=True, lead_min=10, repeat_min=5, **options)
+        notifications.save(
+            database, NotificationSettings(service="notify.mobile_app_phone", device_now=rule)
+        )
+
+    def run(moment: datetime) -> list[str]:
+        ha = cast(HomeAssistantClient, client)
+        return asyncio.run(reminders.send_ahead(ha, database, moment, PARIS))
+
+    keep()
+    assert run(at(15, 50)) == []
+    keep(announced=True)
+    assert run(at(15, 49)) == []
+    assert run(at(15, 50)) == [
+        "Lancez Climatisation à 16h, dans 10 min : vous avez annoncé sa marche de 16h à 18h."
+    ]
+    assert run(at(15, 51)) == []
+    assert len(run(at(15, 55))) == 1
+    assert run(at(16, 0)) == [
+        "Lancez Climatisation maintenant : vous avez annoncé sa marche de 16h à 18h."
+    ]
+    assert run(at(23, 50)) == [
+        "Lancez Climatisation à 0h, dans 10 min : vous avez annoncé sa marche de 0h à 2h."
+    ]
+    # Annonce retirée : plus rien.
+    told[DAY + timedelta(days=1)] = []
+    assert run(at(23, 55)) == []

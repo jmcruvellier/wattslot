@@ -25,6 +25,7 @@ from wattslot.planning.store import PlanStore
 from wattslot.quality import Anomaly
 from wattslot.storage.database import open_database
 from wattslot.tariff import PriceBand, Tariff, TariffKind
+from wattslot.unmetered import AnnouncedRun
 from wattslot.views import display
 from wattslot.views.banners import Indicators
 from wattslot.views.day import build_day, whole_day
@@ -183,6 +184,29 @@ def test_route(tmp_path: Path) -> None:
     assert found["objective"] == "cost" and autonomy == "autonomy"
     assert found["indicators"]["cost_eur"] == 1.23 and found["indicators"]["import_kwh"] == 4.5
     assert found["summary"]["production_kwh"] > 0
+
+
+@pytest.mark.parametrize("kind", ["today", "tomorrow"])
+def test_the_day_gives_its_announced_devices(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """« À venir » : ceux de ce jour-là, et pas d'un autre."""
+    day = date(2026, 10, 12)
+    run = AnnouncedRun(
+        id="clim", device="Climatisation", icon="AirConditioner", start_hour=16, end_hour=18
+    )
+    asked: list[tuple[date, date]] = []
+
+    def runs(_database: object, first: date, last: date) -> dict[date, list[AnnouncedRun]]:
+        asked.append((first, last))
+        return {day: [run]}
+
+    monkeypatch.setattr("wattslot.views.routes.announced_runs", runs)
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        PlanStore(open_database(tmp_path / "data")).save(kind, day, state_of(STATES[0]), 1.0, False)
+        found = api.get(f"/api/views/{kind}").json()
+    assert found["announced"] == [run.model_dump()]
+    assert asked == [(day, day)]
 
 
 def test_route_of_the_following_days(tmp_path: Path) -> None:
