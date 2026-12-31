@@ -1455,6 +1455,9 @@
     "reset": "Bedarf entfernen",
     "hint": "Die Energie wird vor der angegebenen Uhrzeit geliefert, ohne die maximale Leistung (die der Steckdose oder des Ladegeräts) zu überschreiten."
   },
+  "pool": {
+    "off": "aus"
+  },
   "roof": {
     "title": "Module auf dem Dach",
     "location": "Standort",

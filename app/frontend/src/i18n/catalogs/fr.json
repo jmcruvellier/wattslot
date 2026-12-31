@@ -1455,6 +1455,9 @@
     "reset": "Retirer le besoin",
     "hint": "L'énergie est fournie avant l'heure indiquée, sans dépasser la puissance maximale (celle de la prise ou de la borne)."
   },
+  "pool": {
+    "off": "à l'arrêt"
+  },
   "roof": {
     "title": "Panneaux sur le toit",
     "location": "Emplacement",

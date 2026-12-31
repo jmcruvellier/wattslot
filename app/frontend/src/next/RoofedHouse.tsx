@@ -3,7 +3,7 @@
 // à droite la fiche de son installation ; sur téléphone, trop petits pour être visés, ils ouvrent ensemble la
 // liste des installations.
 
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useState } from "react";
 
 import type { HomeDevice } from "../home/types";
 import { useI18n } from "../i18n/I18nProvider";
@@ -15,19 +15,9 @@ import { useHouse } from "./home";
 import { ownNow } from "./installation";
 import { useNow } from "./instant";
 import { usePanel } from "./panel";
+import { press } from "./press";
 import { gauge, HEIGHT, path, shareOf, WIDTH, type RoofGroup, type RoofPanel } from "./roof";
 import { useShell } from "./shell";
-
-const press = (run: () => void) => ({
-  role: "button",
-  tabIndex: 0,
-  onClick: run,
-  onKeyDown: (event: KeyboardEvent) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    run();
-  },
-});
 
 /** Vrai quand la maison nue et l'image des panneaux sont là toutes les deux : l'une sans l'autre
  * montrait des panneaux dans le vide (31/12/2026). Une image illisible n'attend pas. */
@@ -52,17 +42,26 @@ function usePictures(): boolean {
   return ready;
 }
 
-/** Les panneaux d'un groupe, pris dans l'image de la maison et décalés à leur place. */
-function Laid({ group: { shift: [x, y], outlines } }: { group: RoofGroup }) {
+/** Les panneaux d'un groupe, pris dans l'image de la maison et posés à leur place, sur leur ombre et
+ * leur tranche. */
+function Laid({ group: { shadows, outlines, panels } }: { group: RoofGroup }) {
   const clip = useId();
   return (
     <>
-      <clipPath id={clip}>
-        {outlines.map((points) => (
-          <polygon key={path(points)} points={path(points)} />
-        ))}
-      </clipPath>
-      <image href={solar} x={x} y={y} width={WIDTH} height={HEIGHT} clipPath={`url("#${clip}")`} />
+      {shadows.map((points) => (
+        <polygon key={path(points)} className="nx-roof-shadow" points={path(points)} />
+      ))}
+      {outlines.map((points) => (
+        <polygon key={path(points)} className="nx-roof-edge" points={path(points)} />
+      ))}
+      {panels.map(({ corners, place }, index) => (
+        <g key={path(corners)} clipPath={`url("#${clip}-${index}")`}>
+          <clipPath id={`${clip}-${index}`}>
+            <polygon points={path(corners)} />
+          </clipPath>
+          <image href={solar} width={WIDTH} height={HEIGHT} transform={place} />
+        </g>
+      ))}
     </>
   );
 }

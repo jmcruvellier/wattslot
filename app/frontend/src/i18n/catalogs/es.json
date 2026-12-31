@@ -1455,6 +1455,9 @@
     "reset": "Quitar la necesidad",
     "hint": "La energía se entrega antes de la hora indicada, sin superar la potencia máxima (la del enchufe o del cargador)."
   },
+  "pool": {
+    "off": "parada"
+  },
   "roof": {
     "title": "Paneles en el tejado",
     "location": "Ubicación",

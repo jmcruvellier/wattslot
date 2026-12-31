@@ -38,7 +38,7 @@ describe("toit de Maintenant", () => {
     expect(lower[0][1]).toBeGreaterThan(upper[3][1]);
     const together = roofOf(house([["A", 6]]))![0].panels;
     const between = (left: number[], right: number[]) => right[0] - left[0];
-    expect(between(garden.panels[1].corners[1], upper[0])).toBeCloseTo(between(together[1].corners[1], together[2].corners[0]) + 24);
+    expect(between(garden.panels[1].corners[1], upper[0])).toBeGreaterThan(between(together[1].corners[1], together[2].corners[0]) + 20);
   });
 
   it("au-delà de la place du toit, chacun garde sa part, et le reste est compté", () => {
@@ -129,6 +129,19 @@ describe("toit de Maintenant", () => {
     expect(share(0, live({ A: 520 }))).toBe(1);
     const alone = house([["A", 6, null, 3]]);
     expect(shareOf(alone.devices[0], alone, live({}, 1500), none)).toBe(0.5);
+  });
+
+  it("les côtés des panneaux visent le même point que les bords du toit, où que soit le groupe", () => {
+    const vanishing = [1509, -1079]; // où se rejoignent les bords gauche et droit du toit de l'image
+    const lean = (from: number[], to: number[]) => (to[0] - from[0]) / (to[1] - from[1]);
+    const suns: Sun[] = [["Sud", 4, "Jardin"], ["Garage", 2, "Garage"], ["Abri", 1, "Abri"]];
+    for (const group of roofOf(house(suns))!) {
+      const quads = [...group.panels.map((panel) => panel.corners), ...group.outlines, ...group.shadows];
+      for (const [a, b, c, d] of quads) {
+        expect(lean(a, d)).toBeCloseTo(lean(a, vanishing), 2);
+        expect(lean(b, c)).toBeCloseTo(lean(b, vanishing), 2);
+      }
+    }
   });
 
   it("la jauge monte du bas : pleine, plus rien de vide ; à zéro, pas de limite", () => {

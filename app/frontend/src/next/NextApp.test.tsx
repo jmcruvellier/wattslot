@@ -1662,4 +1662,29 @@ describe("nouveau design", () => {
     await open("#/planning/2026-06-02");
     expect(screen.queryByText(/0,00 €/)).toBeNull();
   });
+
+  it("Piscine de Maintenant : seulement avec une filtration, sa vitesse au survol et sa fiche au clic", async () => {
+    serve([WASHER, SOLAR]);
+    await open("#/today");
+    await waitFor(() => expect(document.querySelector(".nx-moment > img")).not.toBeNull());
+    expect(document.querySelector(".nx-pool")).toBeNull();
+    expect(document.querySelector(".nx-moment")).not.toHaveAttribute("data-pool");
+    cleanup();
+
+    const pump = device("pump", "PoolPump", "Filtration");
+    const speeds = [{ name: "Silence", kw: 0.13 }, { name: "Éco", kw: 0.415 }];
+    serve([WASHER, SOLAR, pump], {
+      "api/instant": { moment: "2026-10-14T14:30:00+02:00", devices: { pump: { power_w: 415, reading: { at: "2026-10-14T14:29:58+02:00" } } } },
+      "api/configuration": { version: 1, tariff: null, battery: null, objective: null, devices: [{ key: "pump", behavior: "RuntimeBehavior", automation: "RecommendAutomation", planned: true, default: false, runtime: { speeds, minimum_hours: { summer: 2, mid_season: 1, winter: 0 }, skip_days: { summer: 1, mid_season: 2, winter: 365 }, max_starts: 2 } }] },
+    });
+    await open("#/today");
+    const pool = await screen.findByLabelText("Filtration : 415 W, Éco");
+    expect(document.querySelector(".nx-moment")).toHaveAttribute("data-pool");
+    await userEvent.hover(pool);
+    expect(document.querySelector(".nx-pool-reading")).toHaveTextContent("Filtration415 W, Éco");
+    await userEvent.setup().click(pool);
+    const right = screen.getByRole("region", { name: "Détail" });
+    expect(await within(right).findByRole("heading", { name: "Filtration" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/today");
+  });
 });

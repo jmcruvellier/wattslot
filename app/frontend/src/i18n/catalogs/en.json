@@ -1455,6 +1455,9 @@
     "reset": "Remove the need",
     "hint": "The energy is delivered before the given hour, without exceeding the maximum power (that of the socket or charger)."
   },
+  "pool": {
+    "off": "off"
+  },
   "roof": {
     "title": "Panels on the roof",
     "location": "Location",

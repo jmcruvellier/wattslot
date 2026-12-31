@@ -14,27 +14,43 @@ export const HEIGHT = 736;
 export type Point = [number, number];
 type Quad = [Point, Point, Point, Point]; // haut gauche, haut droite, bas droite, bas gauche
 
-// Coins des dix panneaux de house-solar.webp, en pixels de l'image, de gauche à droite.
-const TOP: Quad[] = [
-  [[303.3, 167], [407.7, 163], [364.3, 217.3], [256.7, 220.7]],
-  [[411, 163], [520, 158], [482.3, 212.7], [368.3, 217.3]],
-  [[526, 157.7], [639, 151.7], [604, 209], [486.7, 213]],
-  [[644, 151.3], [758.3, 145.3], [730, 204], [608.7, 209]],
-  [[764, 145.3], [885.3, 139.3], [859.3, 199.3], [735, 203.7]],
-];
-const BOTTOM: Quad[] = [
-  [[254.3, 225], [360, 222], [316.7, 282.3], [201.7, 285.3]],
-  [[365.7, 221.7], [480, 217.3], [440.7, 280], [320.7, 282.7]],
-  [[485.3, 217.3], [602.3, 214], [566.7, 277], [445.3, 280.3]],
-  [[607.3, 214], [728.7, 209.3], [696, 274.3], [571.7, 277.3]],
-  [[733.3, 209], [857.3, 204.3], [829, 271.7], [701.3, 275]],
-];
+// Le toit est un plan : ses points se donnent par leur place dans le rectangle des dix panneaux, de
+// 0 à 1 vers la droite et vers le bas, puis passent dans l'image. Les côtés des panneaux visent ainsi
+// le même point de fuite que les bords du toit, où que soit le groupe.
+const PLANE: Quad = [[308, 168.5], [891.8, 137.2], [822.5, 273.8], [197.5, 283.3]];
 
-export const PICTURED: Point[][] = [...TOP, ...BOTTOM];
-const COLUMNS = TOP.length;
-const GAP = 24; // écart entre deux emplacements, en pixels de l'image
-const HALF = 30; // une colonne libre en trop : le groupe se rapproche du milieu
-const SLOPE = -0.047; // les rangées montent vers la droite
+/** Du carré unité aux quatre coins d'un quadrilatère, en perspective. */
+function projection([a, b, c, d]: Quad): (u: number, v: number) => Point {
+  const [x1, y1, x2, y2] = [b[0] - c[0], b[1] - c[1], d[0] - c[0], d[1] - c[1]];
+  const [x3, y3] = [a[0] - b[0] + c[0] - d[0], a[1] - b[1] + c[1] - d[1]];
+  const all = x1 * y2 - x2 * y1;
+  const [g, h] = [(x3 * y2 - x2 * y3) / all, (x1 * y3 - x3 * y1) / all];
+  return (u, v) => {
+    const depth = g * u + h * v + 1;
+    return [0, 1].map((axis) => ((b[axis] - a[axis] + g * b[axis]) * u + (d[axis] - a[axis] + h * d[axis]) * v + a[axis]) / depth) as Point;
+  };
+}
+
+const onRoof = projection(PLANE);
+
+type Box = [left: number, top: number, right: number, bottom: number]; // dans le plan du toit
+const drawnBox = ([left, top, right, bottom]: Box): Quad => [onRoof(left, top), onRoof(right, top), onRoof(right, bottom), onRoof(left, bottom)];
+
+const COLUMNS = 5;
+const BETWEEN = { columns: 0.0072, rows: 0.034 }; // entre deux panneaux voisins
+const PANEL = { width: (1 - (COLUMNS - 1) * BETWEEN.columns) / COLUMNS, height: (1 - BETWEEN.rows) / 2 };
+const GAP = 0.04; // écart entre deux emplacements
+const HALF = 0.05; // une colonne libre en trop : le groupe se rapproche du milieu
+const EDGE = { right: 0.0031, bottom: 0.021 }; // tranche noire des panneaux
+
+const boxOf = (row: 0 | 1, column: number, shift = 0): Box => {
+  const left = column * (PANEL.width + BETWEEN.columns) + shift;
+  const top = row * (PANEL.height + BETWEEN.rows);
+  return [left, top, left + PANEL.width, top + PANEL.height];
+};
+
+/** Les dix panneaux de house-solar.webp, posés sur cette même grille. */
+export const PICTURED: Point[][] = [0, 1].flatMap((row) => Array.from({ length: COLUMNS }, (_, column) => drawnBox(boxOf(row as 0 | 1, column))));
 
 export type Row = "top" | "bottom";
 
@@ -68,13 +84,14 @@ export interface Placed extends Group {
 export interface RoofPanel {
   device: HomeDevice;
   corners: Quad;
+  place: string | undefined; // de sa place dans house-solar.webp à la sienne ; aucune : la même
 }
 
-/** Les panneaux d'un même emplacement, et le décalage qui les sépare des autres. */
+/** Les panneaux d'un même emplacement, sur leur tranche et leur ombre. */
 export interface RoofGroup {
   location: string;
-  shift: Point;
-  outlines: Point[][]; // partie de l'image à montrer, décalage compris
+  outlines: Point[][]; // chaque rangée d'un tenant, tranche comprise, et l'entre-deux
+  shadows: Point[][];
   panels: RoofPanel[];
 }
 
@@ -219,8 +236,6 @@ export function arrange(suns: Counted[]): (Placed & { counts: number[] })[] {
     .filter((group) => group.columns > 0);
 }
 
-const moved = <T extends Point[]>(points: T, [x, y]: Point): T => points.map(([a, b]) => [a + x, b + y]) as T;
-
 /** Installations solaires et leurs panneaux, ou ``null`` : l'une n'a pas dit combien elle en a. */
 export function countedOf(house: House): Counted[] | null {
   const suns = partsOf(house, "sun").map(({ key, name }): Counted => {
@@ -255,20 +270,50 @@ export function drawn(groups: (Placed & { counts: number[] })[], house: House): 
   const start = Math.floor(spare / 2);
   const middle = Math.max(...groups.map((group) => group.gaps)) / 2;
   return groups.map((group) => {
-    const x = (group.gaps - middle) * GAP + (spare % 2) * HALF;
-    const shift: Point = [x, x * SLOPE];
+    const shift = (group.gaps - middle) * GAP + (spare % 2) * HALF;
     const owners = group.suns.flatMap((sun, at) => Array.from({ length: group.counts[at] }, () => house.devices.find((device) => device.key === sun.key)!));
     const from = start + group.column;
     const above = group.rows === 2 ? Math.min(group.columns, owners.length) : group.row === "top" ? owners.length : 0;
-    const top = TOP.slice(from, from + above);
-    const bottom = BOTTOM.slice(from, from + owners.length - above);
+    const cells = owners.map((_, at): [0 | 1, number] => (at < above ? [0, from + at] : [1, from + at - above]));
+    const blocks = blocksOf(cells.map(([row, column]) => boxOf(row, column, shift)));
     return {
       location: group.location,
-      shift,
-      outlines: outlines(top, bottom).map((points) => moved(points, shift)),
-      panels: [...top, ...bottom].map((corners, at) => ({ device: owners[at], corners: moved(corners, shift) })),
+      outlines: blocks.map(([left, up, right, down]) => drawnBox([left, up, right + EDGE.right, down + EDGE.bottom])),
+      // Deux passes, l'une plus large : l'ombre s'éclaircit vers son bord.
+      shadows: blocks.flatMap(([left, up, right, down]) => [0.006, 0.01].map((far) => drawnBox([left + 0.002, up + 0.02, right + far, down + far * 4.8]))),
+      panels: cells.map(([row, column], at) => {
+        const corners = drawnBox(boxOf(row, column, shift));
+        return { device: owners[at], corners, place: shift === 0 ? undefined : carried(drawnBox(boxOf(row, column)), corners) };
+      }),
     };
   });
+}
+
+/** Chaque rangée d'un tenant, puis la fente entre les deux là où elles se font face. */
+function blocksOf(boxes: Box[]): Box[] {
+  const rows = [...new Set(boxes.map(([, top]) => top))].map((top): Box => {
+    const row = boxes.filter((box) => box[1] === top);
+    return [Math.min(...row.map((box) => box[0])), top, Math.max(...row.map((box) => box[2])), row[0][3]];
+  });
+  const [upper, lower] = rows;
+  return lower ? [...rows, [Math.max(upper[0], lower[0]), upper[3], Math.min(upper[2], lower[2]), lower[1]]] : rows;
+}
+
+/** Transformation de l'image qui pose un panneau à une autre place. Un si petit quadrilatère se
+ * passe de perspective : son centre et ses deux directions suffisent. */
+function carried(from: Quad, to: Quad): string {
+  const axes = ([a, b, c, d]: Quad) => ({
+    across: [(b[0] - a[0] + c[0] - d[0]) / 2, (b[1] - a[1] + c[1] - d[1]) / 2],
+    down: [(d[0] - a[0] + c[0] - b[0]) / 2, (d[1] - a[1] + c[1] - b[1]) / 2],
+    center: [(a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4],
+  });
+  const [old, now] = [axes(from), axes(to)];
+  const all = old.across[0] * old.down[1] - old.down[0] * old.across[1];
+  const [a, b] = [0, 1].map((axis) => (now.across[axis] * old.down[1] - now.down[axis] * old.across[1]) / all);
+  const [c, d] = [0, 1].map((axis) => (now.down[axis] * old.across[0] - now.across[axis] * old.down[0]) / all);
+  const e = now.center[0] - a * old.center[0] - c * old.center[1];
+  const f = now.center[1] - b * old.center[0] - d * old.center[1];
+  return `matrix(${[a, b, c, d, e, f].map((value) => Number(value.toFixed(5))).join(" ")})`;
 }
 
 /** Panneaux déclarés que le toit n'a pas la place de montrer. */
@@ -300,23 +345,6 @@ export function gauge(corners: Quad, share: number): { empty: Quad | null; line:
   const [a, b, c, d] = inside(corners);
   const [left, right] = [between(d, a, share), between(c, b, share)];
   return { empty: share < 1 ? [a, b, right, left] : null, line: share > 0 && share < 1 ? [left, right] : null };
-}
-
-/** Partie de l'image à montrer : chaque rangée d'un tenant, et la fente entre les deux. */
-function outlines(top: Quad[], bottom: Quad[]): Point[][] {
-  const row = (quads: Quad[], below: number): Point[] => {
-    const [first, last] = [quads[0], quads[quads.length - 1]];
-    return [
-      [first[0][0] - 1, first[0][1] - 1],
-      [last[1][0] + 2, last[1][1] - 1],
-      [last[2][0] + 3, last[2][1] + below],
-      [first[3][0] - 1, first[3][1] + below],
-    ];
-  };
-  if (bottom.length === 0) return [row(top, 3)];
-  if (top.length === 0) return [row(bottom, 5)];
-  const end = bottom.length - 1;
-  return [row(top, 3), row(bottom, 5), [top[0][3], top[end][2], bottom[end][1], bottom[0][0]]];
 }
 
 export const path = (points: Point[]) => points.map(([x, y]) => `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`).join(" ");

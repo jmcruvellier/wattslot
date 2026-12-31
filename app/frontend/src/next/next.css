@@ -2031,7 +2031,107 @@ html[data-design="next"] .nx select.nx-period-select {
   position: absolute;
 }
 
+/* La piscine : devant la maison, calée sur elle (Pool.tsx). */
+.nx-pool {
+  position: absolute;
+  pointer-events: none;
+}
+
+.nx-pool > :is(svg, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.nx-roofed[data-ready="false"] ~ .nx-pool {
+  opacity: 0;
+}
+
+.nx-pool-water {
+  opacity: 0;
+}
+
+.nx-pool-water[data-shown] {
+  opacity: 1;
+}
+
+.nx-pool > svg:has(+ .nx-pool-water[data-shown]) {
+  display: none;
+}
+
+.nx-pool-stone {
+  fill: #d0c1ae;
+}
+
+.nx-pool-edge {
+  fill: #a49380;
+}
+
+.nx-pool-still {
+  fill: #4f9fb4;
+}
+
+.nx-pool-open {
+  outline: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.nx-pool-hit {
+  fill: transparent;
+}
+
+.nx-pool-touch {
+  display: none;
+  fill: transparent;
+}
+
+.nx-pool-open:is(:hover, :focus-visible) .nx-pool-hit {
+  fill: rgb(255 255 255 / 10%);
+}
+
+.nx-pool-open:focus-visible .nx-pool-hit {
+  stroke: var(--nx-accent);
+  stroke-width: 4;
+}
+
+.nx-pool-reading {
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.nx-pool-reading::after {
+  position: absolute;
+  bottom: -6px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border: solid var(--nx-line-strong);
+  border-width: 0 1px 1px 0;
+  background: inherit;
+  content: "";
+  transform: rotate(45deg);
+}
+
+/* Avec une piscine, la maison se fait plus petite et monte : le bassin tient sous elle. Il descend
+ * sous l'image de 0,176 fois la largeur de la maison. */
+.nx-moment[data-pool] > :is(img, .nx-roofed) {
+  inset: 10% 19% 21%;
+  height: 69%;
+}
+
 /* Panneaux déclarés : sombres là où ils ne produisent pas, tels quels en dessous. */
+.nx-roof-edge {
+  fill: #101217;
+}
+
+.nx-roof-shadow {
+  fill: rgb(0 0 0 / 17%);
+}
+
 .nx-roof-empty {
   fill: rgb(9 13 22 / 82%);
 }
@@ -2288,6 +2388,13 @@ html[data-design="next"] .nx select.nx-period-select {
       --roof: max(0px, (var(--sz) * 5.4 - 0.14 * (100cqh - var(--measure))) / 0.86);
       inset: var(--roof) 8% var(--measure);
       width: 84%;
+      height: calc(100% - var(--measure) - var(--roof));
+    }
+
+    .nx-moment[data-pool] > :is(img, .nx-roofed) {
+      --measure: calc(12.1cqw + 6cqh);
+      inset: var(--roof) 15.6% var(--measure);
+      width: 68.8%;
       height: calc(100% - var(--measure) - var(--roof));
     }
 
@@ -6561,6 +6668,17 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     margin-block: -5% -2.5%; /* le vide de l'image, au-dessus du toit et sous la terrasse */
   }
 
+  .nx-moment[data-pool] > :is(img, .nx-roofed) {
+    width: 58%;
+    height: auto;
+    margin-block: -5% 8%; /* la piscine descend entre les deux mesures du bas */
+  }
+
+  /* Au doigt, le bassin est trop plat : ce qui se touche descend plus bas que lui. */
+  .nx-pool-touch {
+    display: inline;
+  }
+
   @media (max-width: 560px) {
     .nx-band-fact svg {
       width: 48px;
@@ -7173,6 +7291,12 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     width: 76%;
     height: 72%;
   }
+
+  .nx:has(> .nx-ask:not([data-large])) .nx-moment[data-pool] > :is(img, .nx-roofed) {
+    inset: 12% 17% 22%;
+    width: 66%;
+    height: 66%;
+  }
 }
 
 /* Cadre court (écran bas, ou carte de l'appareil à lancer au-dessus) : la maison se tient entre
@@ -7183,6 +7307,12 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
       inset: 18% 24%;
       width: 52%;
       height: 64%;
+    }
+
+    .nx:has(> .nx-ask:not([data-large])) .nx-moment[data-pool] > :is(img, .nx-roofed) {
+      inset: 14% 25% 24%;
+      width: 50%;
+      height: 62%;
     }
   }
 }
@@ -7200,6 +7330,12 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     inset: var(--roof) 8% var(--measure);
     width: 84%;
     height: calc(100% - var(--measure) - var(--roof));
+  }
+
+  .nx .nx-now > .nx-moment[data-long="always"][data-pool] > :is(img, .nx-roofed) {
+    --measure: calc(var(--sz) * 6.2 + 11.5cqw);
+    inset: var(--roof) 17.5% var(--measure);
+    width: 65%;
   }
 
   .nx .nx-now > .nx-moment[data-long="always"] > .nx-metric:is([data-which="sun"], [data-which="home"]) {
@@ -7222,6 +7358,12 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     inset: var(--roof) 8% var(--measure);
     width: 84%;
     height: calc(100% - var(--measure) - var(--roof));
+  }
+
+  .nx .nx-now > .nx-moment[data-long="small"][data-pool] > :is(img, .nx-roofed) {
+    --measure: calc(var(--sz) * 6.2 + 11.5cqw);
+    inset: var(--roof) 17.5% var(--measure);
+    width: 65%;
   }
 
   .nx .nx-now > .nx-moment[data-long="small"] > .nx-metric:is([data-which="sun"], [data-which="home"]) {

@@ -164,6 +164,9 @@
 - **Nouveau : le ciel autour de la maison**
   - Dans **Maintenant**, la lumière sur la maison suit le vrai lever et le vrai coucher du soleil, et le ciel suit le dernier relevé de votre entité météo : nuages, brouillard, pluie, neige et vent. Les quatre valeurs et les panneaux restent lisibles, et rien ne bouge si votre appareil demande moins de mouvement.
 
+- **Nouveau : votre piscine devant la maison**
+  - Si une filtration est déclarée parmi vos appareils, **Maintenant** montre une piscine devant la maison. Son eau est immobile à l'arrêt, et va plus vite d'une vitesse de la pompe à la suivante. Survolez-la pour lire la puissance et la vitesse, cliquez dessus pour ouvrir la fiche de la filtration. Sans filtration, rien ne change.
+
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.
   - Quand un jour coûte plus que sans soleil ni batterie, WattSlot ne dit plus que c'est « grâce » à eux. Il précise si le chiffre est mesuré jusqu'ici, attendu ou définitif, et ne cite la charge de la batterie depuis le réseau que si elle l'explique.
