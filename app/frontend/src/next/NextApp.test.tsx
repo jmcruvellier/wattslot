@@ -211,6 +211,12 @@ describe("nouveau design", () => {
     expect(panels.querySelectorAll(".nx-roof-empty")).toHaveLength(4);
     const other = screen.getByRole("button", { name: "Cabane : 96 W, 24 %" });
     expect(other.querySelectorAll(".nx-roof-hit")).toHaveLength(2);
+    // La bulle est celle des graphiques, pas celle du navigateur.
+    expect(document.querySelector(".nx-roofed title")).toBeNull();
+    await userEvent.hover(other);
+    expect(document.querySelector(".nx-reading")).toHaveTextContent("Cabane96 W, 24 %");
+    await userEvent.unhover(other);
+    expect(document.querySelector(".nx-reading")).toBeNull();
     await userEvent.setup().click(other);
     // Sa fiche s'ouvre à droite, comme celle de « Soleil » : la maison reste affichée.
     const right = screen.getByRole("region", { name: "Détail" });

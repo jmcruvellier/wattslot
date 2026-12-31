@@ -2033,6 +2033,11 @@ html[data-design="next"] .nx select.nx-period-select {
   display: none;
 }
 
+.nx-roof-reading {
+  margin-top: var(--s1);
+  transform: translateX(-50%);
+}
+
 :is(.nx-roof-panel, .nx-roof-all):is(:hover, :focus-visible) .nx-roof-hit {
   fill: rgb(255 255 255 / 14%);
 }

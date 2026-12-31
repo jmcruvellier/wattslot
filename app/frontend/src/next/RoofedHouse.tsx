@@ -113,9 +113,18 @@ export function RoofedHouse({ groups }: { groups: RoofGroup[] }) {
   const open = (device: HomeDevice) => show({ kind: "device", device: device.key });
   const said = (device: HomeDevice, share: number | null) => {
     const { value, state } = ownNow(device, house, now, devices, language, t);
-    return `${device.name} : ${[value ?? state, share !== null && shareText(share * 100)].filter(Boolean).join(", ")}`;
+    return [value ?? state, share !== null && shareText(share * 100)].filter(Boolean).join(", ");
   };
+  // La bulle des graphiques, sous les panneaux survolés ou choisis au clavier.
+  const [pointed, setPointed] = useState<{ key: string; left: number; top: number } | null>(null);
+  const point = (key: string, panel: SVGGElement) => {
+    const frame = panel.ownerSVGElement?.parentElement?.getBoundingClientRect();
+    const box = panel.getBoundingClientRect();
+    if (frame) setPointed({ key, left: box.left + box.width / 2 - frame.left, top: box.bottom - frame.top });
+  };
+  const read = owners.find((device) => device.key === pointed?.key);
   return (
+    <>
     <svg className="nx-roofed" data-ready={ready} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width={WIDTH} height={HEIGHT} role="group" aria-label={t("roof.title")}>
       <image href={plain} width={WIDTH} height={HEIGHT} />
       {groups.map((group) => (
@@ -123,10 +132,18 @@ export function RoofedHouse({ groups }: { groups: RoofGroup[] }) {
       ))}
       {owners.map((device) => {
         const share = shareOf(device, house, now, devices);
-        const name = said(device, share);
+        const name = `${device.name} : ${said(device, share)}`;
         return (
-          <g key={device.key} className="nx-roof-panel" aria-label={name} {...press(() => open(device))}>
-            <title>{name}</title>
+          <g
+            key={device.key}
+            className="nx-roof-panel"
+            aria-label={name}
+            onPointerEnter={(event) => point(device.key, event.currentTarget)}
+            onPointerLeave={() => setPointed(null)}
+            onFocus={(event) => point(device.key, event.currentTarget)}
+            onBlur={() => setPointed(null)}
+            {...press(() => open(device))}
+          >
             {panels
               .filter((panel) => panel.device === device)
               .map(({ corners }) => (
@@ -148,5 +165,12 @@ export function RoofedHouse({ groups }: { groups: RoofGroup[] }) {
         ))}
       </g>
     </svg>
+    {read && pointed && (
+      <div className="nx-reading nx-roof-reading" aria-hidden="true" style={{ left: pointed.left, top: pointed.top }}>
+        <strong>{read.name}</strong>
+        <span>{said(read, shareOf(read, house, now, devices))}</span>
+      </div>
+    )}
+    </>
   );
 }
