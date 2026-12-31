@@ -186,6 +186,7 @@ def estimates(
             continue  # suivi maintenant : sa ligne est celle de l'appareil
         covered, priced, partial = house_history.device_coverage(own, shares)
         cost, solar = house_history.device_cost(own, shares)
+        saved = house_history.device_savings(own, shares)
         found.append(
             Estimate(
                 key=f"unmetered:{key}",
@@ -202,6 +203,8 @@ def estimates(
                 covered_kwh=covered,
                 priced_kwh=priced,
                 priced_cost_eur=partial if priced else None,
+                saved_solar_eur=saved[0],
+                saved_battery_eur=saved[1],
                 days=len({moment.astimezone(house.zone).date() for moment in own}),
                 slots=_clock_slots(own, house),
                 reduced=reduced and bool(own),

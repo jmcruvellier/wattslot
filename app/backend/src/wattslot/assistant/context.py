@@ -24,8 +24,8 @@ Screen = Literal["now", "day", "week", "period", "device", "cycle", "battery", "
 
 class ScreenContext(BaseModel):
     screen: Screen
-    day: date | None = None  # le jour regardé, ou le premier du mois ou de l'année
-    period: Literal["month", "year"] | None = None
+    day: date | None = None  # le jour regardé, ou le premier de la semaine, du mois ou de l'année
+    period: house_history.Span | None = None
     device: str | None = Field(default=None, max_length=200)  # clé de l'équipement
     cycle: datetime | None = None  # départ du cycle
 

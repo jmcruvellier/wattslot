@@ -432,6 +432,23 @@ MIGRATIONS: tuple[str, ...] = (
         PRIMARY KEY (day, device)
     )
     """,
+    # Un jour passé, pour l'écran Suivi (``follow.py``) : son bilan reste lisible quand ses heures
+    # sont purgées, sa précision quand sa première prévision l'est. Deux tables, leurs sources ne
+    # durent pas aussi longtemps.
+    """
+    CREATE TABLE day_balances (
+        day TEXT PRIMARY KEY,
+        content TEXT NOT NULL,
+        recorded_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE day_accuracies (
+        day TEXT PRIMARY KEY,
+        content TEXT NOT NULL,
+        recorded_at TEXT NOT NULL
+    )
+    """,
 )
 
 

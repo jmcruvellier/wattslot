@@ -286,6 +286,8 @@ class Estimate(BaseModel):
     covered_kwh: float | None = None  # comme ``DeviceEnergy`` : part dont le prix est connu
     priced_kwh: float | None = None
     priced_cost_eur: float | None = None
+    saved_solar_eur: float | None = None
+    saved_battery_eur: float | None = None
     days: int = 0  # jours où il a quelque chose
     slots: list[tuple[int, int]] = []  # heures d'horloge où il l'a
     reduced: bool = False  # des mesures ont changé depuis : l'estimation gardée n'y tient plus

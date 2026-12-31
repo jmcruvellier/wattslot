@@ -23,6 +23,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 STORED_KEY = "qualite_entrees"
+FIRST_KEY = "confiance"  # dans ``prevision_initiale`` : le niveau annoncé avant la journée
 OPEN_METEO_WARNING = "prevision_open_meteo"
 TARGET_DAYS = 6  # past.SAME_WEEKDAY_OCCURRENCES
 MIN_DAYS = 3  # past.MIN_DAYS_PER_HOUR : en dessous, l'heure n'a pas de consommation habituelle
