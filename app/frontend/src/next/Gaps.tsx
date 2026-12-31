@@ -2,7 +2,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { clock, percentText, wholeHour } from "../plan/format";
 import { LevelMark } from "../plan/QualityBadge";
 import type { Accuracy, AccuracyItem, GapRange, GapReason } from "./data";
-import { energyText, shownGap } from "./units";
+import { energyGap, energyText } from "./units";
 
 const NOTHING = 0.05; // kWh : sous l'arrondi d'affichage
 const TOLD = 0.1; // kWh : en dessous, ni la maison ni le soleil n'expliquent un écart de la batterie
@@ -11,8 +11,7 @@ const BOUGHT_SHARE = 0.1; // … et de cette part de l'achat prévu
 const PEAK_SHARE = 0.4; // part de l'écart du jour, pour dire qu'il s'est surtout creusé là
 const CLOSE = 5; // % de la batterie : fin de journée proche de la prévision
 
-const signed = (value: number) => {
-  const said = energyText(Math.abs(value));
+const signed = (value: number, said = energyText(Math.abs(value))) => {
   return said.startsWith("<") || !/[1-9]/.test(said) ? said : `${value < 0 ? "−" : "+"}${said}`;
 };
 
@@ -109,7 +108,7 @@ function useStory(): (accuracy: Accuracy, today: boolean) => string[] {
     const ranges = item.ranges ?? [];
     const strongest = (found: GapRange[]) => [...found].sort((a, b) => Math.abs(b.gap_kwh) - Math.abs(a.gap_kwh))[0];
     const hours = (range: GapRange) => ({ start: wholeHour(range.start_hour, language), end: wholeHour(range.end_hour, language) });
-    if (item.key === "production") return t(`next.gaps.summary.sun_${item.gap > 0 ? "more" : "less"}`, { kwh: energyText(Math.abs(shownGap(item.measured, item.forecast))) });
+    if (item.key === "production") return t(`next.gaps.summary.sun_${item.gap > 0 ? "more" : "less"}`, { kwh: energyGap(item.measured, item.forecast).text });
     if (item.key === "consumption") {
       const most = strongest(ranges.filter((range) => range.gap_kwh * item.gap > 0));
       if (most && Math.abs(most.gap_kwh) >= PEAK_SHARE * Math.abs(item.gap)) return t("next.gaps.summary.peak", hours(most));
@@ -134,13 +133,13 @@ function notable({ purchase }: Accuracy): boolean {
   return purchase != null && Math.abs(purchase.measured - purchase.forecast) >= Math.max(BOUGHT, BOUGHT_SHARE * purchase.forecast);
 }
 
-function Indicator({ label, gap, percent, detail }: { label: string; gap: number; percent?: number | null; detail: string }) {
+function Indicator({ label, gap, percent, detail }: { label: string; gap: { value: number; text: string }; percent?: number | null; detail: string }) {
   return (
     <div>
       <dt>{label}</dt>
       <dd>
         <span>
-          <b>{joined(signed(gap))}</b>
+          <b>{joined(signed(gap.value, gap.text))}</b>
           {percent != null && ` (${joined(signedPercent(percent))})`}
         </span>
         <small>{joined(detail)}</small>
@@ -214,8 +213,8 @@ export function Gaps({ accuracy, today }: { accuracy: Accuracy; today: boolean }
       <p className="nx-gap-story">{joined(story(accuracy, today).join(" "))}</p>
       {(house || purchase) && (
         <dl className="nx-gap-figures">
-          {house && <Indicator label={t("next.gaps.indicator.house")} gap={shownGap(house.measured, house.forecast)} percent={house.percent} detail={energy({ ...house, percent: null })} />}
-          {purchase && <Indicator label={t("next.gaps.indicator.grid")} gap={shownGap(purchase.measured, purchase.forecast)} detail={energy(purchase)} />}
+          {house && <Indicator label={t("next.gaps.indicator.house")} gap={energyGap(house.measured, house.forecast)} percent={house.percent} detail={energy({ ...house, percent: null })} />}
+          {purchase && <Indicator label={t("next.gaps.indicator.grid")} gap={energyGap(purchase.measured, purchase.forecast)} detail={energy(purchase)} />}
         </dl>
       )}
       {reasons.some((reason) => reason.code.startsWith("announced") || (reason.decision && DECIDED.includes(reason.decision))) && <p>{t("next.gaps.decided")}</p>}

@@ -534,7 +534,7 @@ def test_the_small_exchanges_of_the_charging_hours_reach_every_plan(
         return [today, tomorrow, *horizon["jours"]]
 
     found = computed(tmp_path / "with")
-    monkeypatch.setattr(assemble.grid_slips, "learned", lambda *_: None)
+    monkeypatch.setattr("wattslot.planning.grid_slips.learned", lambda *_: None)
     without = computed(tmp_path / "without")
 
     charged = [day for day in found if any(day[SLIPS]["injecte"].values())]

@@ -85,7 +85,7 @@ describe("la liste", () => {
     expect(row("onduleur")).toHaveTextContent("≥ 2,0 kWh");
     expect(row("onduleur")).toHaveTextContent("mesure absente");
     expect(row("prise")).toHaveTextContent("mesures à vérifier");
-    expect(row("coupé")).toHaveTextContent("il manque au moins 0,5 kWh pendant ses heures sans mesure");
+    expect(row("coupé")).toHaveTextContent("il manque au moins 0,50 kWh pendant ses heures sans mesure");
     expect(row("année")).not.toHaveTextContent("il manque"); // moins d'un demi pour cent : tu
   });
 

@@ -6,7 +6,7 @@ import { clock, duration, endClock, kwh, percent, percentText, power, shareText 
 import type { Language } from "../i18n/translate";
 import { rowLabel } from "../plan/batteryLabel";
 import type { BatteryCurve, Bar, CardLine, ConfirmedStart, DayView, DeviceStatus, LineKey, Now, TimelineRow } from "../plan/types";
-import { shownGap } from "./units";
+import { energyGap, energyNumber, shownGap } from "./units";
 import { shiftDay, type Balance, type CycleRecord, type LatestCycle, type PowerPoint, type DayReport, type DaySum, type ReportHour, type Usual } from "./data";
 import { pastBars } from "./doneCycles";
 import { keyOf, kindOf, type House } from "./home";
@@ -631,7 +631,7 @@ export function segLabel(item: Seg, t: T): string {
   const digits = item.sign === 0 && item.kwh < 0.995 ? 2 : 1;
   const sign = item.sign > 0 ? "+" : item.sign < 0 ? "−" : "";
   if (item.state === "running" && item.total !== null) {
-    return t("next.kwh_of", { done: kwh(item.kwh, digits), total: kwh(item.total, 1) });
+    return t("next.kwh_of", { done: kwh(item.kwh, digits), total: energyNumber(item.total) });
   }
   const energy = `${sign}${kwh(item.kwh, digits)} kWh`;
   if (!isEstimate(item)) return energy;
@@ -748,10 +748,11 @@ export function trend(key: LineKey, forecast: number | null, measured: number | 
   if (forecast === null || measured === null) return null;
   const level = key === "soc" || key === "soc_max";
   const relative = !level && (percent ?? Math.abs(forecast) >= 0.05);
-  const gap = relative ? measured - forecast : shownGap(measured, forecast, level ? 0 : 1);
-  const size = level ? Math.abs(gap) : relative ? Math.round(Math.abs(gap / forecast) * 100) : Math.round(Math.abs(gap) * 10) / 10;
+  const energy = energyGap(measured, forecast);
+  const gap = relative ? measured - forecast : level ? shownGap(measured, forecast, 0) : energy.value;
+  const size = relative ? Math.round(Math.abs(gap / forecast) * 100) : Math.abs(gap);
   if (size === 0) return { text: level ? t("next.level_same") : relative ? percentText(0) : `${kwh(0, 0)} kWh`, tone: "same" };
-  const amount = relative ? percentText(size) : `${kwh(size, 1)} kWh`;
+  const amount = relative ? percentText(size) : energy.text;
   const wished = key === "production" || level ? 1 : key === "consumption" || key === "grid_import" ? -1 : 0;
   const text = level ? `${gap > 0 ? "↑" : "↓"} ${t(gap > 0 ? "next.level_higher" : "next.level_lower")}` : `${gap > 0 ? "↑ +" : "↓ −"}${amount}`;
   return { text, tone: wished === 0 ? "same" : gap * wished > 0 ? "good" : "bad" };
