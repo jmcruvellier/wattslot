@@ -378,8 +378,8 @@ def displayed_soc(
 def grid_exchange(state: Mapping[str, Any]) -> tuple[dict[int, float], dict[int, float]]:
     """(soutirage, injection) prévus par heure, en kWh. Avec un compteur qui compte chaque phase
     à part : ceux de chaque phase additionnés, comme il les facture - une heure peut alors
-    avoir les deux. Sinon, l'échange de la maison. S'y ajoutent les petits échanges appris des
-    heures où la batterie charge (``grid_slips``)."""
+    avoir les deux. Sinon, l'échange de la maison. S'y ajoutent les petits échanges que la
+    simulation ne voit pas, appris des derniers jours (``grid_slips``)."""
     phases = state.get("residu_reseau_par_phase") or {}
     if state.get("compteur_par_phase") and phases:
         series = [phase_hours(hourly) for hourly in phases.values()]

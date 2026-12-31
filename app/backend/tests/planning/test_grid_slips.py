@@ -89,21 +89,46 @@ def test_a_sunny_hour_counts_whatever_the_battery_does() -> None:
     assert found.import_kwh == 0  # cinq heures de charge : trop peu
 
 
+@pytest.mark.parametrize("battery", ["absente", "arrêtée"])
+def test_without_a_working_battery_the_smaller_of_both_is_learned(battery: str) -> None:
+    reader = FakeReader()
+    for back in range(1, 6):
+        day = TODAY - timedelta(days=back)
+        for hour, bought, sent, sun in (
+            (9, 0.3, 0.1, 0.4),  # la maison achète, et injecte un peu
+            (13, 0.02, 0.9, 1.5),  # le contraire
+            (22, 0.5, 0.0, 0.0),  # nuit
+        ):
+            for entity, kwh in (
+                ("sensor.imp_hp", bought),
+                ("sensor.exp", sent),
+                ("sensor.pv", sun),
+            ):
+                reader.add(entity, day, hour, energy_kwh=kwh)
+            if battery == "arrêtée":
+                reader.add("sensor.chg", day, hour, energy_kwh=0.0)
+    found = learned(MODEL, reader, TODAY, PARIS)
+    assert found is not None
+    assert (found.import_kwh, found.export_kwh) == pytest.approx((0.0, 0.06))
+
+
+BATTERY = Battery(
+    capacity_kwh=5.0,
+    stored_kwh=1.0,
+    soc_percent=20.0,
+    charge_max_w=2500,
+    discharge_max_w=2500,
+)
+
+
 def _data(**values: Any) -> PlanningInput:
     return PlanningInput(
         day=TODAY,
         first_hour=10,
         net_kwh={},
         production_kwh={h: 1.0 for h in range(8, 16)},
-        battery=Battery(
-            capacity_kwh=5.0,
-            stored_kwh=1.0,
-            soc_percent=20.0,
-            charge_max_w=2500,
-            discharge_max_w=2500,
-        ),
         tariff=Tariff(kind=TariffKind.SINGLE, base_eur_kwh=0.5, export_eur_kwh=0.1),
-        **{"grid_slips": SLIP, **values},
+        **{"grid_slips": SLIP, "battery": BATTERY, **values},
     )
 
 
@@ -153,6 +178,18 @@ def test_the_sunny_and_charging_hours_of_the_plan_get_them() -> None:
     assert found["planning"] == before["planning"]
     assert found["residu_reseau_horaire"] == RESIDUAL
     assert before == _state(RESIDUAL, CHARGING)
+
+
+def test_without_battery_every_sunny_hour_buys_and_sends_a_little_more() -> None:
+    battery = replace(_data().battery, capacity_kwh=0.0, stored_kwh=0.0)
+    slips = GridSlips(import_kwh=0.0, export_kwh=0.06)
+    residual = {11: -0.2, 12: 0.8, 22: -0.5}
+    found = with_slips(_state(residual, {}), _data(grid_slips=slips, battery=battery))
+    bought, sent = grid_exchange(found)
+    assert bought == pytest.approx({11: 0.26, 12: 0.06, 22: 0.5})
+    assert sent == pytest.approx({11: 0.06, 12: 0.86, 22: 0})
+    assert {h: sent[h] - bought[h] for h in residual} == pytest.approx(residual)
+    assert found["indicateurs"]["cout_eur"] == pytest.approx(1.0 + 0.12 * (0.5 - 0.1))
 
 
 def test_a_day_without_sun_keeps_a_forecast_of_zero() -> None:

@@ -7,6 +7,10 @@ ou non, et la prévision annonçait toujours 0 (0,05 kWh par jour, constaté le 
 une heure de charge, quelques-uns en viennent aussi ; les achats des autres heures sont déjà
 simulés.
 
+Sans batterie, ou quand elle ne sert pas, une heure de soleil a souvent les deux : la maison achète
+un moment et injecte l'autre, alors que la simulation n'en garde que la différence. Le plus petit
+des deux est alors ajouté des deux côtés, et cette différence ne change pas.
+
 Leurs moyennes par heure sont apprises des derniers jours (``learned``), puis ajoutées au plan
 (``with_slips``), à côté de l'échange simulé. Le choix des départs n'en dépend pas : elles sont
 ajoutées une fois le plan fait. La courbe de la batterie non plus : la différence entre les deux,
@@ -38,8 +42,9 @@ def learned(
     model: HomeModel, reader: past.AggregateReader, today: date, zone: ZoneInfo
 ) -> GridSlips | None:
     """Injection moyenne d'une heure de soleil et achat moyen d'une heure où la batterie charge
-    sur le surplus, sur les ``LEARNED_DAYS`` derniers jours ; ``None`` sans batterie mesurée ou
-    avec trop peu d'heures."""
+    sur le surplus, sur les ``LEARNED_DAYS`` derniers jours ; ``None`` avec trop peu d'heures.
+    Batterie absente ou jamais chargée : la part d'une heure de soleil à la fois achetée et
+    injectée."""
     # Fenêtre de la consommation habituelle : ses lectures sont reprises (``past.RunReader``).
     weeks = past.SAME_WEEKDAY_OCCURRENCES + past.SAFETY_WEEKS
     start, end = past.window(today, weeks * 7, zone)
@@ -50,14 +55,18 @@ def learned(
 
     charged, discharged = read(Role.ENERGY_CHARGED), read(Role.ENERGY_DISCHARGED)
     imported, exported = read(Role.ENERGY_IMPORTED), read(Role.ENERGY_EXPORTED)
-    if not charged:
-        return None
-    sent_sunny = [
-        max(0.0, exported[day][hour])
-        for day, hours in read(Role.ENERGY_PRODUCED).items()
-        for hour, produced in hours.items()
-        if produced >= SUNNY_KWH and exported.get(day, {}).get(hour, SENT_KWH + 1) <= SENT_KWH
-    ]
+    used = any(charge > 0 for hours in charged.values() for charge in hours.values())
+    sent_sunny = []
+    for day, hours in read(Role.ENERGY_PRODUCED).items():
+        for hour, produced in hours.items():
+            if produced < SUNNY_KWH or hour not in exported.get(day, {}):
+                continue
+            sent = max(0.0, exported[day][hour])
+            if used:
+                if sent <= SENT_KWH:
+                    sent_sunny.append(sent)
+            elif hour in imported.get(day, {}):
+                sent_sunny.append(min(sent, max(0.0, imported[day][hour])))
     bought_charging = []
     for day, hours in charged.items():
         for hour, charge in hours.items():
@@ -81,8 +90,9 @@ def _mean(values: list[float]) -> float:
 def with_slips(state: Mapping[str, Any], data: PlanningInput) -> dict[str, Any]:
     """Plan (format de la v1) avec les petites injections de ses heures de soleil et les petits
     achats de ses heures de charge, comptés dans ses indicateurs. Seulement les heures où la
-    simulation n'en a pas déjà : ni injection pour les unes, ni échange pour les autres. Un calcul
-    par phase n'en a pas : l'échange y est celui de chaque phase."""
+    simulation n'en a pas déjà : ni injection pour les unes, ni échange pour les autres. Sans
+    batterie, toutes les heures de soleil, des deux côtés. Un calcul par phase n'en a pas :
+    l'échange y est celui de chaque phase."""
     slips = data.grid_slips
     by_phase = data.three_phase and (bool(data.line_batteries) or not data.meter_sums_phases)
     if slips is None or by_phase:
@@ -98,9 +108,13 @@ def with_slips(state: Mapping[str, Any], data: PlanningInput) -> dict[str, Any]:
     }
     bought, sent = dict.fromkeys(residual, 0.0), dict.fromkeys(residual, 0.0)
     for hour, kwh in residual.items():
+        sunny = data.production_kwh.get(hour, 0.0) >= SUNNY_KWH
+        if data.battery.capacity_kwh <= 0:
+            bought[hour] = sent[hour] = round(slips.export_kwh, 4) if sunny else 0.0
+            continue
         if hour in charging and abs(kwh) < 0.001:
             bought[hour] = round(slips.import_kwh, 4)
-        if kwh < 0.001 and data.production_kwh.get(hour, 0.0) >= SUNNY_KWH:
+        if sunny and kwh < 0.001:
             sent[hour] = round(slips.export_kwh, 4)
     found = {**state, SLIPS: {"soutire": bought, "injecte": sent}}
     indicators = state.get("indicateurs")
