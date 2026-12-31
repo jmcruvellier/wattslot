@@ -75,13 +75,19 @@ export default function HouseSky({ light, scene, panels }: { light: Light; scene
       const [around, box] = [frame.getBoundingClientRect(), house.getBoundingClientRect()];
       if (!around.width || !box.width) return;
       const density = Math.min(window.devicePixelRatio || 1, 2);
-      // L'image est contenue dans son cadre, sans le remplir.
+      // L'image est contenue dans son cadre, sans le remplir, et posée en bas.
       const width = Math.min(box.width, (box.height * WIDTH) / HEIGHT);
       const zoom = width / HOUSE.width;
       const left = box.left - around.left + (box.width - width) / 2 - HOUSE.x * zoom;
-      const top = box.top - around.top + (box.height - (width * HEIGHT) / WIDTH) / 2 - HOUSE.y * zoom;
+      const top = box.top - around.top + box.height - (width * HEIGHT) / WIDTH - HOUSE.y * zoom;
       unit = zoom * density;
       bounds = { left: -left / zoom, top: -top / zoom, right: (around.width - left) / zoom, bottom: (around.height - top) / zoom };
+      // Les mesures, que le ciel contourne.
+      const texts = [...frame.querySelectorAll(":scope > .nx-metric")].map((metric) => {
+        const text = metric.getBoundingClientRect();
+        return { x: (text.left - around.left + text.width / 2 - left) / zoom, y: (text.top - around.top + text.height / 2 - top) / zoom, width: text.width / zoom, height: text.height / zoom };
+      });
+      bounds.texts = texts;
       for (const context of contexts) {
         context!.canvas.width = Math.round(around.width * density);
         context!.canvas.height = Math.round(around.height * density);

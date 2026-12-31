@@ -2000,10 +2000,11 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-moment > :is(img, .nx-roofed) {
   position: absolute;
-  inset: 3% 16%;
-  width: 68%;
-  height: 94%;
+  inset: 12% 19% 3%;
+  width: 62%;
+  height: 85%;
   object-fit: contain;
+  object-position: 50% 100%;
   pointer-events: none;
 }
 
@@ -2285,8 +2286,8 @@ html[data-design="next"] .nx select.nx-period-select {
       --measure: calc(var(--sz) * 6.2); /* place d'une mesure ; le toit commence sous celles du haut */
       /* Le faîte est à 14 % du haut de l'image : elle descend juste assez pour laisser voir « ≈ ». */
       --roof: max(0px, (var(--sz) * 5.4 - 0.14 * (100cqh - var(--measure))) / 0.86);
-      inset: var(--roof) 2% var(--measure);
-      width: 96%;
+      inset: var(--roof) 8% var(--measure);
+      width: 84%;
       height: calc(100% - var(--measure) - var(--roof));
     }
 
@@ -7196,8 +7197,8 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   .nx .nx-now > .nx-moment[data-long="always"] > :is(img, .nx-roofed) {
     --measure: calc(var(--sz) * 6.2);
     --roof: max(0px, (var(--sz) * 7 - 0.14 * (100cqh - var(--measure))) / 0.86);
-    inset: var(--roof) 2% var(--measure);
-    width: 96%;
+    inset: var(--roof) 8% var(--measure);
+    width: 84%;
     height: calc(100% - var(--measure) - var(--roof));
   }
 
@@ -7218,8 +7219,8 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   .nx .nx-now > .nx-moment[data-long="small"] > :is(img, .nx-roofed) {
     --measure: calc(var(--sz) * 6.2);
     --roof: max(0px, (var(--sz) * 7 - 0.14 * (100cqh - var(--measure))) / 0.86);
-    inset: var(--roof) 2% var(--measure);
-    width: 96%;
+    inset: var(--roof) 8% var(--measure);
+    width: 84%;
     height: calc(100% - var(--measure) - var(--roof));
   }
 

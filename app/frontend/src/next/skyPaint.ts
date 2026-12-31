@@ -37,7 +37,7 @@ function random(seed: number): () => number {
 // Mêmes gouttes et mêmes étoiles d'un dessin à l'autre : rien ne saute quand la lumière change.
 const DROPS = (() => {
   const next = random(11);
-  return Array.from({ length: 520 }, () => [next() * W * 1.4, next() * H, 0.5 + next() * 0.8, next() * 6]);
+  return Array.from({ length: 520 }, () => [next(), next(), 0.5 + next() * 0.8, next() * 6]);
 })();
 const STARS = (() => {
   const next = random(5);
@@ -126,24 +126,38 @@ export interface Bounds {
   top: number;
   right: number;
   bottom: number;
+  texts?: { x: number; y: number; width: number; height: number }[]; // centre et taille des mesures
 }
 
-/** Efface peu à peu ce qui sort d'une ellipse, tenue dans la toile. */
-function fade(context: CanvasRenderingContext2D, bounds: Bounds, top: number, bottom: number, core: number) {
-  const [high, low] = [Math.max(top, bounds.top), Math.min(bottom, bounds.bottom)];
-  const across = Math.min(W / 2, W / 2 - bounds.left, bounds.right - W / 2);
-  context.save();
-  context.globalCompositeOperation = "destination-in";
-  context.translate(W / 2, (high + low) / 2);
-  context.scale(across, (low - high) / 2);
-  const gradient = context.createRadialGradient(0, 0, core, 0, 0, 1);
+const soft = (gradient: CanvasGradient, alpha: number) => {
   for (let step = 0; step <= 10; step += 1) {
     const kept = 1 - step / 10;
-    gradient.addColorStop(step / 10, `rgb(0 0 0 / ${kept * kept * (3 - 2 * kept)})`);
+    gradient.addColorStop(step / 10, `rgb(0 0 0 / ${alpha * kept * kept * (3 - 2 * kept)})`);
   }
-  context.fillStyle = gradient;
+  return gradient;
+};
+
+/** Efface peu à peu ce qui sort d'une ellipse aussi large que la toile, puis ce qui passe derrière
+ * les mesures : elles se lisent sur le fond de la page. */
+function fade(context: CanvasRenderingContext2D, bounds: Bounds, bottom: number, core: number) {
+  const low = Math.min(bottom, bounds.bottom);
+  const across = Math.min(W / 2 - bounds.left, bounds.right - W / 2);
+  context.save();
+  context.globalCompositeOperation = "destination-in";
+  context.translate(W / 2, (bounds.top + low) / 2);
+  context.scale(across, (low - bounds.top) / 2);
+  context.fillStyle = soft(context.createRadialGradient(0, 0, core, 0, 0, 1), 1);
   context.fillRect(-9, -9, 18, 18);
   context.restore();
+  for (const { x, y, width, height } of bounds.texts ?? []) {
+    context.save();
+    context.globalCompositeOperation = "destination-out";
+    context.translate(x, y);
+    context.scale(width * 0.95, height * 0.95);
+    context.fillStyle = soft(context.createRadialGradient(0, 0, 0.35, 0, 0, 1), 0.85);
+    context.fillRect(-1, -1, 2, 2);
+    context.restore();
+  }
 }
 
 export interface Look {
@@ -168,17 +182,16 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
   const sun = of(SUN);
   const leaf = css(of(LEAVES));
 
-  const drift = (context: CanvasRenderingContext2D, image: HTMLCanvasElement, offset: number, y: number, width: number, height: number) => {
-    const at = offset % width;
-    context.drawImage(image, at, y, width, height);
-    context.drawImage(image, at - width, y, width, height);
+  /** Une image répétée sur toute la largeur de la toile, et qui avance. */
+  const spread = (context: CanvasRenderingContext2D, image: HTMLCanvasElement, offset: number, bounds: Bounds, y: number, height: number, width = 900) => {
+    for (let at = bounds.left + (offset % width) - width; at < bounds.right; at += width) context.drawImage(image, at, y, width, height);
   };
 
   const back = (context: CanvasRenderingContext2D, bounds: Bounds, time: number, unit: number) => {
-    const gradient = context.createLinearGradient(0, 0, 0, H * 0.72);
+    const gradient = context.createLinearGradient(0, bounds.top, 0, H * 0.72);
     gradient.addColorStop(0, css(high));
     gradient.addColorStop(1, css(low));
-    context.globalAlpha = dark ? 0.72 : 0.85;
+    context.globalAlpha = dark ? 0.85 : 0.9;
     context.fillStyle = gradient;
     context.fillRect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
     if (open && night > 0) {
@@ -186,7 +199,7 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
       for (const [x, y, radius, phase] of STARS) {
         context.globalAlpha = night * (0.45 + 0.4 * Math.sin(time * 0.8 + phase));
         context.beginPath();
-        context.arc(x, y, radius, 0, 7);
+        context.arc(mix(bounds.left, bounds.right, x / W), mix(bounds.top, H * 0.45, y / (H * 0.45)), radius, 0, 7);
         context.fill();
       }
       context.globalAlpha = night;
@@ -215,26 +228,34 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
     if (cloudy) {
       const moved = time * 7 * (wind + 0.15);
       context.globalAlpha = covered ? 0.8 : 0.75;
-      drift(context, cloudy, moved, -30, 900, 340);
-      if (covered) drift(context, cloudy, moved * 0.6, 20, 900, 380);
+      spread(context, cloudy, moved, bounds, bounds.top - 20, 400);
+      if (covered) spread(context, cloudy, moved * 0.6, bounds, bounds.top + 40, 460);
     }
     if (veil) {
       context.globalAlpha = 0.35;
-      drift(context, veil, time * 24 * wind, 0, 900, 150);
+      spread(context, veil, time * 24 * wind, bounds, bounds.top, 190);
     }
     context.globalAlpha = 1;
-    fade(context, bounds, 18, 454, 0.38);
+    fade(context, bounds, 560, 0.55);
+    // Le ciel s'arrête à l'horizon : sous la terrasse, la maison flotterait.
+    const horizon = context.createLinearGradient(0, 330, 0, 440);
+    for (let step = 0; step <= 10; step += 1) horizon.addColorStop(step / 10, `rgb(0 0 0 / ${(step / 10) ** 2 * (3 - step / 5)})`);
+    context.globalCompositeOperation = "destination-out";
+    context.fillStyle = horizon;
+    context.fillRect(bounds.left, 330, bounds.right - bounds.left, bounds.bottom);
     // Un bord moins régulier qu'une ellipse.
     context.globalCompositeOperation = "destination-out";
-    context.globalAlpha = mix(0.25, 0.42, night);
-    drift(context, clouds(), time * 3, 0, W, H * 0.8);
+    context.globalAlpha = mix(0.15, 0.3, night);
+    spread(context, clouds(), time * 3, bounds, bounds.top, H - bounds.top);
     context.globalCompositeOperation = "source-over";
     context.globalAlpha = 1;
   };
 
   const front = (context: CanvasRenderingContext2D, bounds: Bounds, time: number, unit: number) => {
-    const wide = W * 1.4;
-    const across = (x: number) => (((x % wide) + wide) % wide) - W * 0.2;
+    // Ce qui tombe occupe toute la toile, avec une marge pour la pente.
+    const [wide, tall] = [bounds.right - bounds.left + 120, bounds.bottom - bounds.top + 20];
+    const across = (x: number) => (((x % wide) + wide) % wide) + bounds.left - 60;
+    const down = (y: number) => (y % tall) + bounds.top;
     if (scene.fall === "rain") {
       const [slope, speed, length] = [0.08 + wind * 0.2, scene.heavy ? 760 : 520, scene.heavy ? 20 : 13];
       context.strokeStyle = night > 0.5 ? "rgb(180 204 240 / 0.6)" : dark ? "rgb(215 230 250 / 0.7)" : "rgb(38 66 108 / 0.85)";
@@ -242,7 +263,7 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
       context.beginPath();
       for (const [x, y, size] of scene.heavy ? DROPS : DROPS.slice(0, 230)) {
         const fallen = time * speed * size;
-        const [left, top] = [across(x + fallen * slope), (y + fallen) % H];
+        const [left, top] = [across(x * wide + fallen * slope), down(y * tall + fallen)];
         context.moveTo(left, top);
         context.lineTo(left - length * size * slope, top - length * size);
       }
@@ -253,8 +274,8 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
       context.strokeStyle = "rgb(92 122 160 / 0.75)";
       context.lineWidth = 0.9;
       for (const [x, y, size, phase] of DROPS.slice(0, scene.heavy ? 460 : 170)) {
-        const top = (y + time * (scene.heavy ? 75 : 38) * size) % H;
-        const left = across(x + time * (12 + wind * 60) * size + Math.sin(time + phase) * 8);
+        const top = down(y * tall + time * (scene.heavy ? 75 : 38) * size);
+        const left = across(x * wide + time * (12 + wind * 60) * size + Math.sin(time + phase) * 8);
         context.beginPath();
         context.arc(left, top, size * (scene.heavy ? 2.5 : 1.9), 0, 7);
         context.fill();
@@ -264,8 +285,8 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
     if (mist) {
       const moved = time * 9 * (wind + 0.3);
       context.globalAlpha = 0.42;
-      drift(context, mist, moved, 120, 1000, 480);
-      drift(context, mist, 1000 - ((moved * 0.6) % 1000), 60, 1000, 560);
+      spread(context, mist, moved, bounds, 120, 480, 1000);
+      spread(context, mist, 1000 - ((moved * 0.6) % 1000), bounds, 60, 560, 1000);
       context.globalAlpha = 1;
       context.save();
       context.globalCompositeOperation = "destination-out";
@@ -287,11 +308,11 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
       for (let index = 0; index < count; index += 1) {
         const along = (time * 0.11 * wind + index / count + 0.13 * (index % 3)) % 1;
         context.beginPath();
-        context.ellipse(along * W * 1.1 - 20, H * (0.5 + 0.1 * (index % 4)) + Math.sin(time * 2 + index * 2) * 18, 4.5, 1.8, time * 3 + index, 0, 7);
+        context.ellipse(mix(bounds.left - 10, bounds.right + 10, along), H * (0.5 + 0.1 * (index % 4)) + Math.sin(time * 2 + index * 2) * 18, 4.5, 1.8, time * 3 + index, 0, 7);
         context.fill();
       }
     }
-    fade(context, bounds, 29, 525, 0.3);
+    fade(context, bounds, 590, 0.5);
     const glow = Math.max(night * 0.5, dusk * 0.25);
     if (warm && glow > 0) {
       // Derrière la pluie et la neige, déjà dessinées.

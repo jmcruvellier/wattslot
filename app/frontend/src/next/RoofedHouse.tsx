@@ -126,7 +126,7 @@ export function RoofedHouse({ groups, shade }: { groups: RoofGroup[]; shade?: st
   const read = owners.find((device) => device.key === pointed?.key);
   return (
     <>
-    <svg className="nx-roofed" data-ready={ready} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width={WIDTH} height={HEIGHT} role="group" aria-label={t("roof.title")}>
+    <svg className="nx-roofed" data-ready={ready} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMax meet" width={WIDTH} height={HEIGHT} role="group" aria-label={t("roof.title")}>
       <g filter={shade}>
         <image href={plain} width={WIDTH} height={HEIGHT} />
         {groups.map((group) => (
