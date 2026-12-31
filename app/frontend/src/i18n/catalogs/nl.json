@@ -2753,6 +2753,8 @@
       "data": "Gegevens",
       "planning": "Planning",
       "last_computed": "Laatste berekening",
+      "computed_auto": "Automatische berekening",
+      "computed_manual": "Handmatige berekening",
       "late": "Te laat",
       "refresh_short": "Vernieuwen",
       "refresh_running": "Lezen…",

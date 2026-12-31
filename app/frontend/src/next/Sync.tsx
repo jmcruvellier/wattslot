@@ -147,16 +147,8 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
           {group(
             "compute",
             t("next.sync.planning"),
-            <Line name={t("next.sync.last_computed")} note={data?.plan.failed ? t("next.sync.last_failed") : data?.plan.late && !unreachable ? t("next.sync.late") : null}>
-              {!data ? (
-                "—"
-              ) : !data.plan.at ? (
-                t("plan.header.never")
-              ) : (
-                <>
-                  {at(data.plan.at)} <small>· {t(data.plan.manual ? "plan.header.manual" : "plan.header.auto")}</small>
-                </>
-              )}
+            <Line name={t(`next.sync.${!data?.plan.at ? "last_computed" : data.plan.manual ? "computed_manual" : "computed_auto"}`)} note={data?.plan.failed ? t("next.sync.last_failed") : data?.plan.late && !unreachable ? t("next.sync.late") : null}>
+              {data && !data.plan.at ? t("plan.header.never") : at(data?.plan.at)}
             </Line>,
           )}
           <p className="nx-sr" role="status">

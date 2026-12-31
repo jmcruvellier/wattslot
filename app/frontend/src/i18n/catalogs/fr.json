@@ -2753,6 +2753,8 @@
       "data": "Données",
       "planning": "Planning",
       "last_computed": "Dernier calcul",
+      "computed_auto": "Calcul automatique",
+      "computed_manual": "Calcul manuel",
       "late": "En retard",
       "refresh_short": "Rafraîchir",
       "refresh_running": "Lecture…",

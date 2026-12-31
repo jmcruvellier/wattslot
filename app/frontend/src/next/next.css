@@ -898,7 +898,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   right: 0;
   z-index: 20;
   display: grid;
-  width: min(340px, 88vw);
+  width: min(max(340px, calc(var(--sz) * 22.7)), 88vw); /* le texte grandit avec l'écran, la fenêtre aussi */
   padding: var(--s1) var(--s3);
   border: 1px solid var(--nx-line-strong);
   border-radius: 8px;
@@ -952,12 +952,6 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-align: right;
-}
-
-.nx-sync-menu dd small {
-  color: var(--text-dim);
-  font-size: inherit;
-  font-weight: 400;
 }
 
 .nx-sync-menu dd em {

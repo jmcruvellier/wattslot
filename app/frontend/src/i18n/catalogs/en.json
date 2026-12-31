@@ -2753,6 +2753,8 @@
       "data": "Data",
       "planning": "Plan",
       "last_computed": "Last computed",
+      "computed_auto": "Automatic run",
+      "computed_manual": "Manual run",
       "late": "Late",
       "refresh_short": "Refresh",
       "refresh_running": "Reading…",
