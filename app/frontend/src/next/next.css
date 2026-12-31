@@ -75,6 +75,7 @@ html[data-design="next"][data-theme="ivory"] {
   --nx-stack-low: #a5adbf;
   --nx-stack-high: #7079a3;
   --nx-stack-charge: #a8607a;
+  --nx-stack-sent: #00647d;
   --nx-sync: #dce8d2;
   --nx-sync-ink: #38693b;
   --nx-alert: #a64a22;
@@ -129,6 +130,7 @@ html[data-design="next"]:is([data-theme="graphite"], [data-theme="dusk"]) {
   --nx-stack-low: #a5b2c8;
   --nx-stack-high: #7b89b6;
   --nx-stack-charge: #d08aa6;
+  --nx-stack-sent: #55dbf5;
   --nx-sync: #224a45;
   --nx-sync-ink: #9be3cb;
   --nx-alert: #f0a17e;
@@ -181,6 +183,7 @@ html[data-design="next"]:is([data-theme="graphite"], [data-theme="dusk"]) {
     --nx-stack-low: #a5b2c8;
     --nx-stack-high: #7b89b6;
     --nx-stack-charge: #d08aa6;
+    --nx-stack-sent: #55dbf5;
     --nx-sync: #224a45;
     --nx-sync-ink: #9be3cb;
     --nx-alert: #f0a17e;
@@ -3981,10 +3984,6 @@ html[data-design="next"] .nx select.nx-period-select {
   display: block;
   height: 100%;
   background: var(--nx-stack-battery);
-}
-
-.nx-keys [data-below] i {
-  border: 1.5px solid;
 }
 
 .nx-day-energy .nx-facts dd {

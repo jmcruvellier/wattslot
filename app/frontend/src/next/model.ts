@@ -669,6 +669,7 @@ export const STACK = {
   low: "var(--nx-stack-low)",
   high: "var(--nx-stack-high)",
   charge: "var(--nx-stack-charge)",
+  sent: "var(--nx-stack-sent)",
 };
 
 interface Floor {

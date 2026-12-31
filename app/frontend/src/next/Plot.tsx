@@ -10,7 +10,7 @@ import { countAxis, curve, envelope, nameMarks, niceStep, placeTip, useSize, typ
 export interface Column {
   from: number;
   to: number;
-  parts: { key: string; color: string; value: number; outline?: boolean; doubt?: boolean }[]; // négative : sous zéro ; contour seul : hors de la maison, ou reconstitué ; ``doubt`` : à vérifier
+  parts: { key: string; color: string; value: number; outline?: boolean; apart?: boolean; doubt?: boolean }[]; // négative : sous zéro ; contour seul : reconstitué ; ``apart`` : détachée de l'axe ; ``doubt`` : à vérifier
   faded?: boolean; // prévu
   open?: boolean; // période en cours
   chosen?: boolean | "near"; // contour autour de la colonne, sa couleur inchangée ; « near » : liée à celle choisie
@@ -318,15 +318,15 @@ export default function Plot({
                   else below += value;
                   const [y0, y1] = [sy(start), sy(start + value)];
                   const tallness = Math.max(0.5, Math.abs(y1 - y0));
-                  // Un contour sous zéro s'écarte de l'axe : petit, il soulignait la colonne du dessus.
-                  const apart = part.outline && value < 0 ? 2 : 0;
+                  // L'envoi au réseau s'écarte de l'axe : petit, il soulignait la colonne du dessus.
+                  const apart = part.apart ? 2 : 0;
                   return (
                     <rect
                       key={part.key}
                       x={sx(column.from) + gap}
                       width={Math.max(1, sx(column.to) - sx(column.from) - 2 * gap)}
                       y={Math.min(y0, y1) + apart}
-                      height={Math.max(Math.min(tallness, 2.5), tallness - apart)}
+                      height={apart ? Math.max(3, tallness - apart) : tallness}
                       {...(part.outline ? { fill: "none", stroke: part.color, strokeWidth: 1.4 } : part.doubt ? { fill: part.color, fillOpacity: 0.5, stroke: part.color, strokeWidth: 1.4, strokeDasharray: "3 2" } : { fill: part.color })}
                     />
                   );

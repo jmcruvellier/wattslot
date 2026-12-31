@@ -46,7 +46,7 @@ const OWN_SIDES: Record<Source, { label: string; color: string }[]> = {
   ],
   grid: [
     { label: "next.bought", color: STACK.high },
-    { label: "next.sold", color: STACK.solar },
+    { label: "next.sold", color: STACK.sent },
   ],
 };
 
@@ -245,7 +245,7 @@ function OwnToday({ history, which }: { history: DeviceHistory; which: Source | 
             to: item.hour + 1,
             parts: [
               { key: "energy", color: sides[0].color, value: item.energy_kwh ?? 0 },
-              ...(back ? [{ key: "returned", color: sides[1].color, value: -(item.returned_kwh ?? 0) }] : []),
+              ...(back ? [{ key: "returned", color: sides[1].color, value: -(item.returned_kwh ?? 0), apart: which === "grid" }] : []),
             ],
           }))}
           stops={stops}
@@ -960,7 +960,7 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
               to: i + 1,
               parts: [
                 { key: "energy", color: sides[0].color, value: sum?.energy_kwh ?? 0 },
-                ...(returned ? [{ key: "returned", color: sides[1].color, value: -(sum?.returned_kwh ?? 0) }] : []),
+                ...(returned ? [{ key: "returned", color: sides[1].color, value: -(sum?.returned_kwh ?? 0), apart: which === "grid" }] : []),
               ],
             }))}
             stops={cells.map((_, i) => i + 0.5)}
