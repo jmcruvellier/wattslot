@@ -1,16 +1,17 @@
 """Équipements sans capteur annoncés, dans la recommandation du jour et le planning de la semaine :
 ajoutés au message, sans jamais en faire partir un."""
 
+import asyncio
 import sqlite3
 from datetime import date, time
 
 import pytest
 
-from tests.test_notification_week import _day, _local, _view
+from tests.test_notification_week import PARIS, PHONE, _day, _local, _view
 from tests.test_notifications import FakeHA, _at, _plan, _run, _with, database  # noqa: F401
 from wattslot import notification_events as events
 from wattslot import notifications
-from wattslot.notifications import save
+from wattslot.notifications import DeviceNowRule, NotificationSettings, save
 from wattslot.planning.recommendation import recommendation
 from wattslot.planning.store import PlanStore
 from wattslot.unmetered import AnnouncedRun
@@ -114,3 +115,26 @@ def test_today_with_an_announcement_only() -> None:
         update={"days": [_day(FRIDAY).model_copy(update={"announced": _runs((22, 24))})]}
     )
     assert events.week(alone, _local(21, 30), "fr") is None
+
+
+@pytest.mark.parametrize("asked", [False, True])
+def test_the_trial_shows_the_message_of_the_option(
+    database: sqlite3.Connection,  # noqa: F811
+    told: dict[date, list[AnnouncedRun]],
+    asked: bool,
+) -> None:
+    """« Envoyer un essai » de « Lancez X » : le message des équipements sans capteur aussi, une
+    fois l'option activée."""
+    rule = DeviceNowRule(enabled=True, announced=asked)
+    save(database, NotificationSettings(service=PHONE, device_now=rule))
+    dated = {**_plan(), "date_cible": FRIDAY.isoformat()}
+    PlanStore(database).save("today", FRIDAY, dated, 1.0, False)
+    told[FRIDAY] = _runs((20, 22))
+    client = FakeHA()
+    asyncio.run(
+        notifications.send_test(client, database, "device_now", _at(12), PARIS)  # type: ignore[arg-type]
+    )
+    (message,) = client.messages()
+    line = "Lancez Climatisation maintenant : vous avez annoncé sa marche de 20h à 22h."
+    assert (line in message) is asked
+    assert message.startswith("[Essai] Lancez ")

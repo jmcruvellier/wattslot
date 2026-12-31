@@ -52,7 +52,7 @@ from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice, FullChar
 from wattslot.planning.recommendation import has_appliances, recommendation, signature, title
 from wattslot.planning.sources import load_settings
 from wattslot.planning.store import PlanStore
-from wattslot.unmetered import announced_runs
+from wattslot.unmetered import AnnouncedRun, announced_runs
 from wattslot.views.week import WeekView
 
 SETTINGS_KEY = "notifications"
@@ -652,6 +652,19 @@ def _sample_cycle(local: datetime) -> events.UnusualCycle:
     )
 
 
+def _announced_example(database: sqlite3.Connection, local: datetime, lang: str) -> str:
+    """Essai de « Lancez X » pour un équipement sans capteur : la prochaine marche annoncée
+    aujourd'hui, sinon un exemple."""
+    day = local.date()
+    now_min = local.hour * 60 + local.minute
+    runs = announced_runs(database, day, day).get(day, [])
+    run = next(
+        (run for run in runs if run.start_hour * 60 > now_min),
+        AnnouncedRun(device="Climatisation", icon="AirConditioner", start_hour=14, end_hour=16),
+    )
+    return events.announced_message(run, lang)
+
+
 def sample(kind: Kind, local: datetime, lang: str) -> str:
     key, params = SAMPLES[kind]
     moment = clock(local.hour * 60 + local.minute, lang)
@@ -725,6 +738,8 @@ async def send_test(
             else []
         )
         current = found[0].message if found else sample(kind, local, lang)
+        if kind == "device_now" and settings.device_now.announced:
+            current += "\n" + _announced_example(database, local, lang)
         message = events.text(lang, "test", message=current)
     await send(client, service, kind, message, lang)
     return Sent(kind=kind, service=service, message=message)

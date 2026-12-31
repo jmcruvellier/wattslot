@@ -692,6 +692,18 @@ def announced_text(run: AnnouncedRun, lang: str) -> str:
     )
 
 
+def announced_message(run: AnnouncedRun, lang: str, minutes: int = 0) -> str:
+    """« Lancez Climatisation … » ; ``minutes`` : d'ici son départ, aucune à l'heure même."""
+    return text(
+        lang,
+        "announced_ahead" if minutes else "announced_now",
+        device=run.device,
+        start=clock(run.start_hour * 60, lang),
+        end=end_clock(run.end_hour * 60, lang),
+        minutes=str(minutes),
+    )
+
+
 def due_mark(start: int, now_min: int, marks: Sequence[int]) -> int | None:
     """Marque d'avance à annoncer maintenant pour ce départ : la plus proche de son heure."""
     return min((m for m in marks if 0 <= now_min - (start - m) < AHEAD_LATE_MIN), default=None)
@@ -718,14 +730,7 @@ def announced_ahead(
             Candidate(
                 key=f"announced:{run.id}@{start}-{mark}",
                 day=day.isoformat(),
-                message=text(
-                    lang,
-                    "announced_now" if mark == 0 else "announced_ahead",
-                    device=run.device,
-                    start=clock(start, lang),
-                    end=end_clock(run.end_hour * 60, lang),
-                    minutes=str(start - now_min),
-                ),
+                message=announced_message(run, lang, start - now_min if mark else 0),
             )
         )
     return found
