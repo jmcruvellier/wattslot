@@ -386,6 +386,9 @@ async def _day_view(state: Any, kind: DayKind, lang: str) -> DayView | None:
         build_day, content, kind, context, language, today_estimate, next_day, previous_day
     )
     view = view.model_copy(update={"discarded_hours": discarded})
+    if kind != "yesterday":
+        told = announced_runs(state.database, plan.day, plan.day).get(plan.day, [])
+        view = view.model_copy(update={"announced": told})
     if kind != "today":
         return _with_sky(state, view)
     # Aujourd'hui (lot 6b.3) : le moment, d'après les agrégats, et le prochain appareil à lancer.

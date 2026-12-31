@@ -2432,6 +2432,8 @@
       "tomorrow_at": "mañana a las {time}",
       "launch_when": "Iniciar {time}",
       "planned_until": "Previsto: {time}, hasta {end}",
+      "announced": "Funcionamiento anunciado {hours}",
+      "edit_announced": "Modificar lo anunciado",
       "now": "en curso",
       "late": "Con retraso:",
       "urgent": "{name}: iniciar ahora",

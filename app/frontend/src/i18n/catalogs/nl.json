@@ -2432,6 +2432,8 @@
       "tomorrow_at": "morgen om {time}",
       "launch_when": "Starten: {time}",
       "planned_until": "Gepland: {time}, tot {end}",
+      "announced": "Aangekondigd {hours}",
+      "edit_announced": "Aankondiging wijzigen",
       "now": "bezig",
       "late": "Te laat:",
       "urgent": "{name}: nu starten",

@@ -52,6 +52,7 @@ from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice, FullChar
 from wattslot.planning.recommendation import has_appliances, recommendation, signature, title
 from wattslot.planning.sources import load_settings
 from wattslot.planning.store import PlanStore
+from wattslot.unmetered import AnnouncedRun, announced_runs
 from wattslot.views.week import WeekView
 
 SETTINGS_KEY = "notifications"
@@ -411,6 +412,12 @@ def _next_run(database: sqlite3.Connection, local: datetime) -> int | None:
     return (planning.run_minute - local.minute - 1) % 60 + 1
 
 
+def still_announced(database: sqlite3.Connection, local: datetime) -> list[AnnouncedRun]:
+    """Équipements sans capteur annoncés pour aujourd'hui, dont l'heure de départ est à venir."""
+    runs = announced_runs(database, local.date(), local.date()).get(local.date(), [])
+    return [run for run in runs if run.start_hour * 60 > local.hour * 60 + local.minute]
+
+
 def quiet(rule: Rule, local: datetime) -> bool:
     return rule.quiet_hours is not None and rule.quiet_hours.contains(local.time())
 
@@ -466,7 +473,7 @@ async def dispatch(
     rule = settings.recommendation
     service = settings.service_of("recommendation")
     if rule.enabled and service is not None and today is not None and not _quiet(rule, local):
-        message = recommendation(today, lang)
+        message = recommendation(today, lang, still_announced(database, local))
         # « Quand le plan change » : jugé sur ce qu'il y a à faire, pas sur le texte entier.
         mark = signature(today)
         previous = last_sent(database, "recommendation", "plan")
@@ -486,12 +493,15 @@ async def dispatch(
         and not _quiet(rule, local)
         and evening_due(rule, last_sent(database, "recommendation", "tomorrow"), local)
     ):
+        day = local.date() + timedelta(days=1)
         try:
             await deliver(
                 "recommendation",
                 "tomorrow",
                 local.date().isoformat(),
-                recommendation(evening, lang),
+                recommendation(
+                    evening, lang, announced_runs(database, day, day).get(day, []), tomorrow=True
+                ),
                 service,
                 tomorrow=True,
             )
@@ -678,7 +688,8 @@ async def send_test(
     elif kind == "recommendation":
         if plan is None:
             raise LookupError("no_plan")
-        message = recommendation(plan.content, lang)
+        local = (now or datetime.now(zone)).astimezone(zone)
+        message = recommendation(plan.content, lang, still_announced(database, local))
     elif kind == "full_charge":
         # L'option du moment si l'avis en a une pour demain, sinon un exemple.
         local = (now or datetime.now(zone)).astimezone(zone)

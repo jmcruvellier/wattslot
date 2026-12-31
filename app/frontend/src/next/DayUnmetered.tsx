@@ -16,7 +16,7 @@ import { usePanel, type RequestsFocus } from "./panel";
 import { useShell } from "./shell";
 import { Btn } from "./ui";
 import { energyText } from "./units";
-import { PREFIX } from "./unmetered";
+import { focusOf } from "./unmetered";
 
 export const LAST_DAY = 6; // dernier jour du plan
 
@@ -53,9 +53,6 @@ export function useDayDevices(day: string): DayDevices | undefined {
   const { data } = useApi<DayDevices>(near ? `api/unmetered/days/${day}` : null, 5 * 60_000);
   return near && data?.day === day && data.devices.length > 0 ? data : undefined;
 }
-
-/** Ce que ``focus`` d'un panneau désigne : un équipement sans capteur, pas une demande. */
-export const focusOf = (device: string) => `${PREFIX}${device}`;
 
 export function DayUnmetered({ data, focus = null }: { data: DayDevices; focus?: RequestsFocus | null }) {
   const { t } = useI18n();

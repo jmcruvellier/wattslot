@@ -49,6 +49,7 @@
   - Past reports only change if you ask for it, after a preview. A sensor added later takes over from its first reading.
   - The timeline shows them too, hatched: at the hours to come, the share that the expected curve already holds; afterwards, the estimate of the day, or nothing if the consumption was not there.
   - For today or one of the next six days, say that such a device will not run, or at what hours it will: **Day**, **Requests** tab, or a tap on its block. The expected consumption follows and the plan is computed again. The usual pattern does not change.
+  - What you announced also has its card in **Coming up**, and is listed in the **Today's recommendation** and **This week's plan** notifications.
   - The planning does not choose their hours.
   - The Assistant gives these estimates too, and says that they are not measured.
 
@@ -165,6 +166,7 @@
   - Les bilans passés ne changent que si vous le demandez, après un aperçu. Un capteur ajouté plus tard prend la suite dès sa première mesure.
   - La frise les montre aussi, hachurés : aux heures à venir, la part que la courbe prévue contient déjà ; ensuite, l'estimation du jour, ou rien si la consommation n'y était pas.
   - Pour aujourd'hui ou l'un des six jours suivants, dites qu'un tel équipement ne tournera pas, ou à quelles heures il tournera : **Journée**, onglet **Demandes**, ou un toucher sur son bloc. La consommation prévue suit et le plan est recalculé. Les habitudes ne changent pas.
+  - Ce que vous avez annoncé a aussi sa carte dans **À venir**, et figure dans les notifications **Recommandation du jour** et **Planning de la semaine**.
   - Le planning ne choisit pas leurs heures.
   - L'Assistant donne aussi ces estimations, et dit qu'elles ne sont pas mesurées.
 

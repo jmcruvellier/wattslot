@@ -7,7 +7,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
 import { forgetReads } from "./data";
-import { DayUnmetered, focusOf, useDayDevices, type DayDevice, type DayDevices } from "./DayUnmetered";
+import { DayUnmetered, useDayDevices, type DayDevice, type DayDevices } from "./DayUnmetered";
+import { focusOf } from "./unmetered";
 import { PanelContext, type Panel } from "./panel";
 import { ShellContext, type Shell } from "./shell";
 

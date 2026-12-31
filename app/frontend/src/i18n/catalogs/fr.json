@@ -2432,6 +2432,8 @@
       "tomorrow_at": "demain à {time}",
       "launch_when": "À lancer {time}",
       "planned_until": "Prévu : {time}, jusqu'à {end}",
+      "announced": "Marche annoncée {hours}",
+      "edit_announced": "Modifier l'annonce",
       "now": "en cours",
       "late": "En retard :",
       "urgent": "{name} : à lancer dès maintenant",

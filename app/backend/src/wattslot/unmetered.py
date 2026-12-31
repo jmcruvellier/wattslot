@@ -86,6 +86,7 @@ class Link(BaseModel):
 class AnnouncedRun(BaseModel):
     """Équipement sans capteur dont l'utilisateur a dit qu'il tournera ce jour-là."""
 
+    id: str = ""  # pour ouvrir son annonce
     device: str
     icon: Icon
     start_hour: int
@@ -547,6 +548,7 @@ def announced_runs(
                 else:
                     runs.append(
                         AnnouncedRun(
+                            id=device.id,
                             device=device.name,
                             icon=device.icon,
                             start_hour=hour,

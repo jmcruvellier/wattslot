@@ -51,7 +51,9 @@ export default function UpNext({ view, tomorrow, rows }: { view: DayView; tomorr
   const more = rest.waiting.length > 0;
   const nameOf = (item: Upcoming) => (item.kind === "charge" ? t("plan.full_charge.title") : item.device);
   const kindOf = (item: Upcoming) =>
-    item.kind === "charge"
+    item.kind === "announced"
+      ? item.icon
+      : item.kind === "charge"
       ? "Battery"
       : (rows.find((row) => row.device === applianceOf(item.device))?.kind ?? tomorrow?.timeline.rows.find((row) => row.device === applianceOf(item.device))?.type ?? null);
 
@@ -91,6 +93,8 @@ export default function UpNext({ view, tomorrow, rows }: { view: DayView; tomorr
       <LaunchEvent item={item} view={view} rows={rows} kind={kindOf(item)} settled={settled} />
     ) : item.kind === "charge" ? (
       <ChargeEvent item={item} today={view.day} settled={settled} />
+    ) : item.kind === "announced" ? (
+      <AnnouncedEvent item={item} />
     ) : (
       <RuntimeEvent item={item} kind={kindOf(item)} />
     );
@@ -213,12 +217,13 @@ function EventList({ items, current, onSelect, nameOf, kindOf, now, rest }: Show
             )}
             <li>
               <Plain aria-current={item.id === current || undefined} data-late={late || undefined} onClick={() => onSelect(item.id)}>
-                <DeviceGlyph kind={kindOf(item)} size={18} />
+                <DeviceGlyph kind={kindOf(item)} size={18} className={item.kind === "announced" ? "nx-told-icon" : undefined} />
                 <b>{nameOf(item)}</b>
                 <small>
                   {late && <span className="nx-sr">{t("next.upcoming.late")} </span>}
                   {item.when !== "today" && <span className="nx-sr">{t(`next.upcoming.${item.when}`)} </span>}
                   {time}
+                  {item.kind === "announced" && <span className="nx-sr">, {t("next.week_told")}</span>}
                   {reminder && <span className="nx-sr">, {t("next.reminder_set")}</span>}
                 </small>
               </Plain>
@@ -442,6 +447,26 @@ function RuntimeEvent({ item, kind }: { item: Upcoming & { kind: "runtime" }; ki
           <Btn onClick={() => go({ view: "devices", device: key, tab: null })}>{t("next.open_file")}</Btn>
         </div>
       )}
+    </>
+  );
+}
+
+/** Équipement sans capteur que l'utilisateur a annoncé : son annonce, qui se modifie. */
+function AnnouncedEvent({ item }: { item: Upcoming & { kind: "announced" } }) {
+  const { language, t } = useI18n();
+  const { open } = usePanel();
+  const hours = t("next.unmetered.day.hours", { from: clock(item.at % 1440, language), to: item.end % 1440 === 0 ? wholeHour(24, language) : clock(item.end % 1440, language) });
+  return (
+    <>
+      <DeviceGlyph kind={item.icon} size={46} className="nx-launch-icon nx-told-icon" />
+      <div className="nx-launch-text">
+        <h2>{item.device}</h2>
+        <p className="nx-launch-time" data-optional>{[t("next.upcoming.announced", { hours }), item.when === "today" ? null : t(`next.upcoming.${item.when}`)].filter(Boolean).join(", ")}</p>
+        <p className="nx-up-facts">{t("next.unmetered.no_sensor")}</p>
+      </div>
+      <div className="nx-launch-actions">
+        <Btn onClick={() => open({ kind: "requests", day: item.day, focus: item.focus })}>{t("next.upcoming.edit_announced")}</Btn>
+      </div>
     </>
   );
 }

@@ -372,6 +372,7 @@ export interface PhaseDay {
 }
 
 export interface DayView {
+  announced?: AnnouncedRun[]; // équipements sans capteur annoncés pour ce jour
   phases?: PhaseDay[]; // triphasé, plan calculé par phase
   kind: DayKind;
   day: string;
@@ -470,6 +471,7 @@ export interface FullChargeAdvice {
 
 /** Équipement sans capteur dont l'utilisateur a dit qu'il tournera ce jour-là. */
 export interface AnnouncedRun {
+  id?: string; // pour ouvrir son annonce
   device: string;
   icon: string;
   start_hour: number;

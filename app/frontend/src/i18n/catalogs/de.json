@@ -2432,6 +2432,8 @@
       "tomorrow_at": "morgen um {time}",
       "launch_when": "Starten: {time}",
       "planned_until": "Geplant: {time}, bis {end}",
+      "announced": "Betrieb angekündigt {hours}",
+      "edit_announced": "Ankündigung ändern",
       "now": "läuft",
       "late": "Verspätet:",
       "urgent": "{name}: jetzt starten",

@@ -22,6 +22,7 @@ from wattslot.planning.explain import catalog, render
 from wattslot.planning.plan import Explanation, Indicators, RuntimePlan, Slot
 from wattslot.planning.plan import Plan as DayPlan
 from wattslot.planning.warning_texts import warning_text
+from wattslot.unmetered import AnnouncedRun
 from wattslot.views.timeline import cycle_bounds
 
 
@@ -183,8 +184,25 @@ def signature(state: Mapping[str, Any]) -> str:
     return json.dumps(found, ensure_ascii=False, sort_keys=True, default=str)
 
 
-def recommendation(state: Mapping[str, Any], lang: str = "fr") -> str:
-    """Texte du plan du jour (format de la v1, explications comprises), dans la langue voulue."""
+def announced_text(run: AnnouncedRun, lang: str) -> str:
+    """« Climatisation de 14h à 16h »."""
+    return _text(
+        lang,
+        "announced_run",
+        device=run.device,
+        start=clock(run.start_hour * 60, lang),
+        end=end_clock(run.end_hour * 60, lang),
+    )
+
+
+def recommendation(
+    state: Mapping[str, Any],
+    lang: str = "fr",
+    announced: Sequence[AnnouncedRun] = (),
+    tomorrow: bool = False,
+) -> str:
+    """Texte du plan du jour (format de la v1, explications comprises), dans la langue voulue.
+    ``announced`` : équipements sans capteur dont l'utilisateur a dit qu'ils tourneront."""
     raw = list(state.get("planning", []))
     day = DayPlan.from_v1(dict(state))
     lines = []
@@ -199,6 +217,12 @@ def recommendation(state: Mapping[str, Any], lang: str = "fr") -> str:
             "",
             _text(lang, "postponed"),
             *(f"- {warning_text(r, lang)}" for r in reports),
+        ]
+    if announced:
+        lines += [
+            "",
+            _text(lang, "announced_tomorrow" if tomorrow else "announced"),
+            *(f"- {announced_text(run, lang)}" for run in announced),
         ]
     capacity = state.get("capacite_batterie_kwh")
     # Sans batterie (capacité nulle), rien à en dire ; plan ancien sans capacité : comme avant.

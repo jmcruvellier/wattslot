@@ -31,6 +31,7 @@ from typing import Any
 from wattslot import currency
 from wattslot.languages import clock, duration, end_clock, number
 from wattslot.planning.full_charge import FullChargeAdvice
+from wattslot.planning.recommendation import announced_text
 from wattslot.planning.warning_texts import catalog as warning_catalog
 from wattslot.planning.warning_texts import long_date
 from wattslot.views.day import build_day
@@ -118,6 +119,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} le lendemain",
         "week.nothing": "rien à lancer",
         "week.until": "Pas de prévision au-delà du {date}.",
+        "week.announced": "Annoncé · {runs}",
     },
     "en": {
         "device_now.title": "Start now",
@@ -192,6 +194,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} the next day",
         "week.nothing": "nothing to start",
         "week.until": "No forecast beyond {date}.",
+        "week.announced": "Announced · {runs}",
     },
     # Allemand, néerlandais, espagnol, italien : préparés puis « à relire » (lot 5.7).
     "de": {
@@ -269,6 +272,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} am Folgetag",
         "week.nothing": "nichts zu starten",
         "week.until": "Keine Prognose über {date} hinaus.",
+        "week.announced": "Angekündigt · {runs}",
     },
     "nl": {
         "device_now.title": "Nu starten",
@@ -343,6 +347,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} de volgende dag",
         "week.nothing": "niets te starten",
         "week.until": "Geen prognose na {date}.",
+        "week.announced": "Aangekondigd · {runs}",
     },
     "es": {
         "device_now.title": "Póngalo ahora",
@@ -418,6 +423,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} del día siguiente",
         "week.nothing": "nada que poner",
         "week.until": "Sin previsión más allá del {date}.",
+        "week.announced": "Anunciado · {runs}",
     },
     "it": {
         "device_now.title": "Da avviare ora",
@@ -493,6 +499,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "week.next_day": "{time} del giorno dopo",
         "week.nothing": "niente da avviare",
         "week.until": "Nessuna previsione oltre {date}.",
+        "week.announced": "Annunciato · {runs}",
     },
 }
 
@@ -847,14 +854,18 @@ def week(view: WeekView, local: datetime, lang: str) -> str | None:
     today = local.date()
     now_min = local.hour * 60 + local.minute
     lines: list[str] = []
+    days = 0  # une annonce seule ne fait pas partir de message
     for found in view.days:
         devices = sorted(found.devices, key=lambda d: d.start_min)
+        told = found.announced
         if found.day < today:
             continue
         if found.day == today:
             devices = [d for d in devices if d.start_min > now_min]
-            if not devices:
+            told = [run for run in told if run.start_hour * 60 > now_min]
+            if not devices and not told:
                 continue
+        days += found.day > today or bool(devices)
         listed = ", ".join(
             text(
                 lang,
@@ -873,7 +884,10 @@ def week(view: WeekView, local: datetime, lang: str) -> str | None:
                 devices=listed or text(lang, "week.nothing"),
             )
         )
-    if not lines:
+        if told:
+            runs = ", ".join(announced_text(run, lang) for run in told)
+            lines.append(text(lang, "week.announced", runs=runs))
+    if not days:
         return None
     if view.missing_days:
         last = min(view.missing_days) - timedelta(days=1)

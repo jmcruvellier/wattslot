@@ -372,7 +372,7 @@ def test_the_week_lists_only_what_will_run(world: World) -> None:
     def told() -> dict[date, list[tuple[str, str, int, int]]]:
         found = unmetered.announced_runs(world.state.database, TODAY, TODAY + timedelta(days=6))
         return {
-            day: [(one.device, one.icon, one.start_hour, one.end_hour) for one in runs]
+            day: [(one.device, one.icon, one.start_hour, one.end_hour) for one in runs if one.id]
             for day, runs in found.items()
         }
 

@@ -2432,6 +2432,8 @@
       "tomorrow_at": "tomorrow at {time}",
       "launch_when": "Start {time}",
       "planned_until": "Planned: {time}, until {end}",
+      "announced": "Announced to run {hours}",
+      "edit_announced": "Edit the announcement",
       "now": "now",
       "late": "Late:",
       "urgent": "{name}: start it now",
