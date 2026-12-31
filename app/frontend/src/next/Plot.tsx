@@ -29,7 +29,7 @@ export interface PlotProps {
   shadeLabel?: string;
   gaps?: { from: number; to: number; partial: boolean }[]; // sans mesure, ou mesuré en partie
   marks?: { x: number; label: string; key?: string }[]; // repères verticaux nommés ; masqués avec leur série
-  live?: { x: number; y: number; label: string; key: string }; // valeur du moment, au bout de la courbe ``key``
+  live?: { x: number; y: number; label: string; key: string }; // valeur du moment, au bout de la courbe ``key`` ; sans nom, le point seul
   bounds?: number[]; // limites de jours
   now?: number | null;
   ticks: { x: number; label: string; short?: string }[]; // axe horizontal ; le nom court quand la place manque
@@ -340,7 +340,7 @@ export default function Plot({
                 {/* Un liseré du fond détache la courbe des colonnes qu'elle traverse. */}
                 {line.dots && <path className="nx-line nx-line-halo" d={paths.solid + paths.dashed} />}
                 <path className="nx-line" d={paths.solid} stroke={line.color} />
-                <path className={`nx-line ${line.dots ? "nx-line-least" : "nx-line-planned"}`} d={paths.dashed} stroke={line.color} />
+                <path className={`nx-line ${line.dots || line.dashes ? "nx-line-least" : "nx-line-planned"}`} d={paths.dashed} stroke={line.color} />
                 {line.dots &&
                   line.points.map((item) =>
                     item.y === null ? null : (
@@ -400,7 +400,7 @@ export default function Plot({
               {mark.label}
             </span>
           ))}
-          {live && lively && (
+          {live && lively && live.label && (
             <span
               className="nx-axis nx-mark-label nx-live-label"
               data-side={beside}

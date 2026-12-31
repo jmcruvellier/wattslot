@@ -2765,6 +2765,10 @@ html[data-design="next"] .nx select.nx-period-select {
   border-top-style: dashed;
 }
 
+.nx-legend [data-dotted] i {
+  border-top-style: dotted;
+}
+
 .nx-legend em {
   color: var(--text-dim);
   font-style: normal;
@@ -3214,6 +3218,11 @@ html[data-design="next"] .nx select.nx-period-select {
 .nx-line-planned {
   stroke-dasharray: 2 4.5;
   stroke-linecap: round;
+}
+
+/* Trait plus épais : les points se touchaient presque. */
+[data-weight="strong"] > .nx-line-planned {
+  stroke-dasharray: 0.1 6;
 }
 
 .nx-line-least {

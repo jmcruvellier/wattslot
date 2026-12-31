@@ -55,7 +55,7 @@ Touchez un cycle sur la frise, ou sa raison sous **À venir** : sa demande est m
 
 ### Journée
 
-La même journée en entier, pour hier, aujourd'hui, demain ou tout jour du calendrier : les courbes d'un côté, le bilan de la journée de l'autre. **Pourquoi ce plan ?** donne l'objectif du calcul et la raison de chaque horaire, dans l'ordre de la journée. L'onglet **Prévu** donne les chiffres et leur fiabilité. La première prévision de chaque jour est gardée 90 jours, pour la comparer aux mesures.
+La même journée en entier, pour hier, aujourd'hui, demain ou tout jour du calendrier : les courbes d'un côté, le bilan de la journée de l'autre. **Pourquoi ce plan ?** donne l'objectif du calcul et la raison de chaque horaire, dans l'ordre de la journée. L'onglet **Prévu** donne les chiffres et leur fiabilité, puis compare la première prévision, en gris, aux mesures, heure par heure ; aujourd'hui, la courbe continue après la dernière mesure avec la prévision actuelle, en pointillé. La première prévision de chaque jour est gardée 90 jours, pour la comparer aux mesures.
 
 **Production solaire favorable de … à …** donne les heures où les panneaux devraient produire au moins la moitié du maximum de ce jour-là. Elle ne dit rien du ciel : ces heures existent aussi un jour nuageux.
 

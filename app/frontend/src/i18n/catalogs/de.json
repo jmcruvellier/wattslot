@@ -2568,6 +2568,7 @@
     "quantity": "Größe",
     "first_forecast": "Erste Prognose",
     "now_expected": "Gemessen, dann geplant",
+    "now_planned": "Jetzt geplant",
     "line": {
       "production": "Solarproduktion",
       "consumption": "Verbrauch",
