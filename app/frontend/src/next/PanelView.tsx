@@ -164,6 +164,7 @@ export function EnergyFile({ which, tab: given, first = "today", onTab }: { whic
       icon={<Glyph name={GLYPHS[which]} size={36} />}
       title={name}
       state={<WithNow>{state}</WithNow>}
+      up={given === undefined && parts.length === 1 ? { label: t("next.open_file"), onClick: () => openPart(parts[0].key) } : undefined}
       tabs={tabs}
       value={tab}
       onChange={onTab ?? setOwn}
@@ -187,13 +188,6 @@ export function EnergyFile({ which, tab: given, first = "today", onTab }: { whic
         <EnergyMonth which={which} />
       ) : (
         <EnergyToday which={which} />
-      )}
-      {given === undefined && parts.length === 1 && (
-        <p className="nx-links">
-          <Plain className="nx-link" onClick={() => openPart(parts[0].key)}>
-            {t("next.open_file")} <Glyph name="chevron-right" size={16} />
-          </Plain>
-        </p>
       )}
     </FileFrame>
   );

@@ -188,6 +188,19 @@ describe("nouveau design", () => {
     expect(await screen.findByRole("heading", { name: "Soleil" })).toBeInTheDocument();
   });
 
+  it("Fenêtre d'une seule installation : sa fiche s'ouvre depuis l'en-tête, jamais par-dessus le graphique", async () => {
+    serve([WASHER, SOLAR, BATTERY]);
+    await open("#/today");
+    const user = userEvent.setup();
+    const [sun] = await screen.findAllByRole("button", { name: /Soleil/ });
+    await waitFor(() => expect(sun).toBeEnabled());
+    await user.click(sun);
+    const link = await screen.findByRole("button", { name: /Ouvrir sa fiche/ });
+    expect(link.closest(".nx-file-head")).not.toBeNull();
+    await user.click(link);
+    expect(await screen.findByRole("heading", { name: "Panneaux" })).toBeInTheDocument();
+  });
+
   it("Toit de Maintenant : les panneaux déclarés, leur jauge, et leur installation au clic", async () => {
     const shed = device("shed", "SolarInstallation", "Cabane");
     const rules = (key: string, roof: object) => ({ key, behavior: "ProductionBehavior", automation: "InformAutomation", planned: false, default: true, ...roof });

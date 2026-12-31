@@ -89,6 +89,7 @@
   - The comparison with yesterday is the difference between the two amounts you read, or "Same cost as yesterday".
 
 - **Fixed: energy, percentages, times and charts**
+  - In the grid, sun and battery windows, *Open its page* no longer covers the scale of the chart: it is now next to the title.
   - Above the curves of the day, the weather of the current part of the day stands out in bold, no longer greyed until its measurement arrives.
   - Below 1 kWh, an energy is written with two decimals: 0.05 kWh sent to the grid read *0.1 kWh*, twice as much. In the forecast table, a gap below 0.1 kWh reads *Minimal*, and no gap at all *Same*.
   - A tiny amount of energy reads *< 0.01 kWh* everywhere, no longer *0.00 kWh*. A tiny or nearly whole share reads *< 1%* or *> 99%*, so *100%* solar means that nothing was bought.
@@ -205,6 +206,7 @@
   - La comparaison avec hier est la différence entre les deux montants que vous lisez, ou « Même coût qu'hier ».
 
 - **Corrigé : énergies, pourcentages, heures et graphiques**
+  - Dans les fenêtres du réseau, du soleil et de la batterie, « Ouvrir sa fiche » ne recouvre plus l'échelle du graphique : le lien est à côté du titre.
   - Au-dessus des courbes du jour, la météo de la tranche horaire en cours ressort en gras, au lieu d'être grisée en attendant son relevé.
   - Sous 1 kWh, une énergie s'écrit avec deux décimales : 0,05 kWh envoyé au réseau se lisait *0,1 kWh*, le double. Dans le tableau de la prévision, un écart de moins de 0,1 kWh se lit *Minime*, et aucun écart *Égal*.
   - Une toute petite énergie se lit *< 0,01 kWh* partout, et non plus *0,00 kWh*. Une part infime ou presque entière se lit *< 1 %* ou *> 99 %* : *100 %* de solaire veut donc dire que rien n'a été acheté.

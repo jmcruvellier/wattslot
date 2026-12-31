@@ -215,7 +215,7 @@ export function FileFrame<K extends string>({
   icon: ReactNode;
   title: string;
   state?: ReactNode;
-  up?: { label: string; onClick: () => void }; // l'ensemble dont la fiche fait partie
+  up?: { label: string; onClick: () => void }; // l'ensemble dont la fiche fait partie, ou la fiche de sa seule installation
   tabs: { key: K; label: string }[];
   value: K;
   onChange: (key: K) => void;
