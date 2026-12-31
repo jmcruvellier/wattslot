@@ -27,7 +27,7 @@ Switch on **Settings › Calculation › Sensors in Home Assistant › Publish t
 | Sensor | State | Attributes |
 |---|---|---|
 | `sensor.wattslot_next_action` | The next cycle to start, as **Schedule › Now** shows it (`Washing machine`, then `Washing machine #2` for a second cycle of the day); unavailable when nothing is left to start today | `appliance`, `rank`, `start` and `end` (date and time), `reason`, `late` (the planned start has passed), `waits_for` (the appliance whose end it waits for) |
-| `sensor.wattslot_plan_today` | The number of cycles left to start today | `cycles`: each cycle of the day in order, with `cycle`, `appliance`, `rank`, `start`, `end` and `status` (`planned`, `started`, `done`, `missed`); `grid_import_kwh` and `cost_eur` of the day: measured so far, then expected, as in **Report** |
+| `sensor.wattslot_plan_today` | The number of cycles left to start today | `cycles`: each cycle of the day in order, with `cycle`, `appliance`, `rank`, `start`, `end` (planned, then measured once the appliance has stopped) and `status` (`planned`, `started`, `done`, `missed`); `grid_import_kwh` and `cost_eur` of the day: measured so far, then expected, as in **Report** |
 
 Both also carry `plan_date` and `computed_at`. Their names stay the same when you rename an appliance: its name is in the attributes. The reason is written in the language of the notifications.
 

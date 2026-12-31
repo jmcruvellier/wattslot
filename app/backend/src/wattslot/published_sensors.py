@@ -203,7 +203,7 @@ class DayCycle:
     cycle: str  # identité du cycle : « Lave-linge », puis « Lave-linge #2 »
     appliance: str
     start_min: int  # départ prévu, ou réel une fois lancé (minutes depuis minuit)
-    end_min: int
+    end_min: int  # fin prévue, ou mesurée une fois arrêté
     status: Literal["planned", "started", "done", "missed"]
 
 
