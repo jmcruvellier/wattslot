@@ -20,6 +20,8 @@ export default function SettingsSheet({
   names,
   onClose,
   onSaved,
+  changed = false,
+  prepare,
   children,
 }: {
   title: string;
@@ -27,7 +29,9 @@ export default function SettingsSheet({
   names: Map<string, string>; // nom des équipements, pour les anomalies
   onClose: () => void;
   onSaved: (saved: Configuration) => void;
-  children: (draft: Configuration, change: (next: Configuration) => void) => ReactNode;
+  changed?: boolean; // l'écran a autre chose à enregistrer que la configuration
+  prepare?: () => Promise<void>; // l'enregistre, avant la configuration
+  children: (draft: Configuration, change: (next: Configuration) => void, save: (next: Configuration, before: () => Promise<void>) => void) => ReactNode;
 }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(configuration);
@@ -38,10 +42,11 @@ export default function SettingsSheet({
     setDraft(next);
   };
 
-  const onSave = async () => {
+  const onSave = async (next = draft, before = prepare) => {
     setSave({ status: "saving" });
     try {
-      onSaved(await putJson<Configuration>("api/configuration", draft));
+      await before?.();
+      onSaved(await putJson<Configuration>("api/configuration", next));
       return true;
     } catch (error) {
       if (error instanceof ApiError && error.status === 422 && Array.isArray(error.detail)) {
@@ -52,15 +57,15 @@ export default function SettingsSheet({
       return false;
     }
   };
-  const dirty = JSON.stringify(draft) !== JSON.stringify(configuration);
+  const dirty = changed || JSON.stringify(draft) !== JSON.stringify(configuration);
 
   return (
     <Sheet open wide title={title} onClose={onClose}>
-      {children(draft, change)}
+      {children(draft, change, (next, before) => void onSave(next, before))}
       <div className="home-sheet-actions">
         {save.status === "failed" && <p role="alert">{t("configuration.save_failed")}</p>}
         {save.status === "invalid" && <ConfigurationIssues issues={save.issues} names={names} />}
-        <Unsaved dirty={dirty} save={onSave} />
+        <Unsaved dirty={dirty} save={() => onSave()} />
         <Button variant="primary" onClick={() => void onSave()} disabled={save.status === "saving"}>
           {t("configuration.save")}
         </Button>

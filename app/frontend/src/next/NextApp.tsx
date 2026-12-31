@@ -72,15 +72,22 @@ function useHouseReads(): House {
   }, [home.data, configuration.data, reload]);
 }
 
+/** Les réglages d'une installation solaire sont avec ceux de la maison, d'où qu'on les demande. */
+const placed = (route: NextRoute, house: House): NextRoute =>
+  route.view === "devices" && route.tab === "settings" && house.devices.some((item) => item.key === route.device && item.kind === "SolarInstallation")
+    ? { view: "settings", page: "solar" }
+    : route;
+
 export default function NextApp() {
   const { language, t } = useI18n();
   // Retour de Home Assistant après « Se connecter avec Home Assistant » : la page de connexion.
   const [returned] = useState(() => returnedFromHomeAssistant());
   const { leave, dialog } = useLeave();
-  const [route, setRoute] = useNextRoute(returned ? { view: "settings", page: "connection" } : { view: "now" }, leave, samePage);
+  const [asked, setRoute] = useNextRoute(returned ? { view: "settings", page: "connection" } : { view: "now" }, leave, samePage);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [anchor, setAnchor] = useState<string | null>(null);
   const house = useHouseReads();
+  const route = placed(asked, house);
   const health = useApi<Health>("api/health", 60_000).data;
   const setup = useApi<Setup>("api/setup", 60_000);
   const update = useUpdate(health?.version ?? null);

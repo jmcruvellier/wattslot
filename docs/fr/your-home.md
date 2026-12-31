@@ -70,6 +70,8 @@ Pour voir vos propres panneaux sur la maison de **Maintenant**, ouvrez **Réglag
 
 Chaque panneau se remplit selon ce que produit son installation, par rapport à sa puissance crête, ou à la puissance maximale de l'onduleur si elle est plus petite. Tant qu'une installation n'a pas de nombre de panneaux, le toit garde son dessin habituel. Le toit a la place de dix panneaux, un peu moins avec plusieurs emplacements : au-delà, chaque emplacement garde sa part. La prévision ne dépend pas de ces deux champs.
 
+Pour choisir la place d'un groupe de panneaux, ouvrez l'une de ses installations (cliquez sur un panneau sur ordinateur, ou **Appareils › Soleil › Installations**), puis son onglet **Sur le toit** : en ligne, en colonne ou sur deux rangées, à gauche ou à droite des autres, en haut ou en bas. L'aperçu suit chaque choix, et **Enregistrer** le garde pour tout l'emplacement. Le toit a deux rangées de cinq panneaux : un choix qui ne tient pas avec les autres groupes est barré. Les capteurs, le nom et le type d'une installation sont dans sa carte, dans **Réglages › Votre maison › Panneaux solaires**.
+
 ## Maisons en triphasé
 
 > **Expérimental.** Le triphasé a été vérifié sur des maisons simulées et commence seulement à tourner sur de vraies installations. Si quelque chose vous semble faux chez vous, [dites-le-nous](https://github.com/jmcruvellier/wattslot/issues) en joignant le rapport de **Réglages › État**.

@@ -379,7 +379,7 @@ type RulesTab = "placed" | "followed" | "installation";
 function RulesPage() {
   const { t } = useI18n();
   const house = useHouse();
-  const { go } = usePanel();
+  const { navigate } = usePanel();
   const [tab, setTab] = useState<RulesTab>("placed");
   if (!house.ready) return <Message title={t("next.loading")} />;
   const found = groups(house);
@@ -407,7 +407,8 @@ function RulesPage() {
                 kind={kindOf(house, device.key)}
                 name={device.name}
                 help={t(`kind.${device.kind}`)}
-                onClick={() => go({ view: "devices", device: device.key, tab: "settings" })}
+                // « device-… » : une installation solaire s'ouvre sur sa carte, dans Votre maison.
+                onClick={() => navigate(`home#device-${device.key}`)}
               />
             ))}
           </ul>

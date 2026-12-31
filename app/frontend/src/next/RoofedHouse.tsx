@@ -14,7 +14,7 @@ import { useHouse } from "./home";
 import { groupKey, ownNow } from "./installation";
 import { useNow } from "./instant";
 import { usePanel } from "./panel";
-import { gauge, HEIGHT, path, shareOf, WIDTH, type RoofGroup } from "./roof";
+import { gauge, HEIGHT, path, shareOf, WIDTH, type RoofGroup, type RoofPanel } from "./roof";
 import { useShell } from "./shell";
 
 const press = (run: () => void) => ({
@@ -28,13 +28,61 @@ const press = (run: () => void) => ({
   },
 });
 
+/** Les panneaux d'un groupe, pris dans l'image de la maison et décalés à leur place. */
+function Laid({ group: { shift: [x, y], outlines } }: { group: RoofGroup }) {
+  const clip = useId();
+  return (
+    <>
+      <clipPath id={clip}>
+        {outlines.map((points) => (
+          <polygon key={path(points)} points={path(points)} />
+        ))}
+      </clipPath>
+      <image href={solar} x={x} y={y} width={WIDTH} height={HEIGHT} clipPath={`url("#${clip}")`} />
+    </>
+  );
+}
+
+function Filled({ corners, share }: { corners: RoofPanel["corners"]; share: number | null }) {
+  if (share === null) return null;
+  const { empty, line } = gauge(corners, share);
+  return (
+    <>
+      {empty && <polygon className="nx-roof-empty" points={path(empty)} />}
+      {line && <polyline className="nx-roof-level" points={path(line)} />}
+    </>
+  );
+}
+
+/** Le toit seul, avec un groupe mis en avant : l'aperçu de sa place. ``ringed`` : l'installation ouverte. */
+export function RoofPreview({ groups, shown, ringed, label }: { groups: RoofGroup[]; shown: number; ringed: string; label: string }) {
+  const house = useHouse();
+  const { devices } = useShell();
+  const { now } = useNow();
+  return (
+    <svg className="nx-roof-preview" viewBox="110 85 860 255" role="img" aria-label={label}>
+      <image href={plain} width={WIDTH} height={HEIGHT} />
+      {groups.map((group, index) => (
+        <g key={group.location} data-dim={index !== shown}>
+          <Laid group={group} />
+          {group.panels.map(({ device, corners }) => (
+            <g key={path(corners)}>
+              <Filled corners={corners} share={shareOf(device, house, now, devices)} />
+              {device.key === ringed && <polygon className="nx-roof-ring" points={path(corners)} />}
+            </g>
+          ))}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 export function RoofedHouse({ groups }: { groups: RoofGroup[] }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { devices } = useShell();
   const { now } = useNow();
   const { go } = usePanel();
-  const clip = useId();
   const panels = groups.flatMap((group) => group.panels);
   const owners = [...new Set(panels.map((panel) => panel.device))];
   const open = (device: HomeDevice) => go({ view: "devices", device: device.key, tab: null });
@@ -45,15 +93,8 @@ export function RoofedHouse({ groups }: { groups: RoofGroup[] }) {
   return (
     <svg className="nx-roofed" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width={WIDTH} height={HEIGHT} role="group" aria-label={t("roof.title")}>
       <image href={plain} width={WIDTH} height={HEIGHT} />
-      {groups.map(({ location, shift: [x, y], outlines }, index) => (
-        <g key={location}>
-          <clipPath id={`${clip}${index}`}>
-            {outlines.map((points) => (
-              <polygon key={path(points)} points={path(points)} />
-            ))}
-          </clipPath>
-          <image href={solar} x={x} y={y} width={WIDTH} height={HEIGHT} clipPath={`url("#${clip}${index}")`} />
-        </g>
+      {groups.map((group) => (
+        <Laid key={group.location} group={group} />
       ))}
       {owners.map((device) => {
         const share = shareOf(device, house, now, devices);
@@ -63,16 +104,12 @@ export function RoofedHouse({ groups }: { groups: RoofGroup[] }) {
             <title>{name}</title>
             {panels
               .filter((panel) => panel.device === device)
-              .map(({ corners }) => {
-                const { empty, line } = share === null ? { empty: null, line: null } : gauge(corners, share);
-                return (
-                  <g key={path(corners)}>
-                    {empty && <polygon className="nx-roof-empty" points={path(empty)} />}
-                    {line && <polyline className="nx-roof-level" points={path(line)} />}
-                    <polygon className="nx-roof-hit" points={path(corners)} />
-                  </g>
-                );
-              })}
+              .map(({ corners }) => (
+                <g key={path(corners)}>
+                  <Filled corners={corners} share={share} />
+                  <polygon className="nx-roof-hit" points={path(corners)} />
+                </g>
+              ))}
           </g>
         );
       })}

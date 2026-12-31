@@ -52,6 +52,7 @@
 
 - **New: your panels on the roof**
   - Give the location and the number of panels of each solar installation (**Settings**, **Your home**, **Solar panels**): the house of **Now** shows your panels, grouped by location, each filled with what it produces. The forecast does not change.
+  - Choose where each group stands in the new **On the roof** tab of a solar installation. Its other settings, sensors, name and type are now in its card, in **Your home**.
 
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
@@ -152,6 +153,7 @@
 
 - **Nouveau : vos panneaux sur le toit**
   - Indiquez l'emplacement et le nombre de panneaux de chaque installation solaire (**Réglages**, **Votre maison**, **Panneaux solaires**) : la maison de **Maintenant** montre vos panneaux, groupés par emplacement, chacun rempli selon sa production. La prévision ne change pas.
+  - Choisissez la place de chaque groupe dans le nouvel onglet **Sur le toit** d'une installation solaire. Ses autres réglages, ses capteurs, son nom et son type sont maintenant dans sa carte, dans **Votre maison**.
 
 - **Des mots plus justes**
   - « Production solaire favorable de 9h à 15h » remplace « plein soleil » : ces heures viennent de la production attendue de vos panneaux, pas de l'état du ciel.

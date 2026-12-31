@@ -7,6 +7,9 @@ température est calculé à part). L'orientation est en degrés de boussole : 1
 270 ouest.
 """
 
+from typing import Literal as Choice
+from typing import cast
+
 from pydantic import BaseModel, Field
 from pyoxigraph import Literal, NamedNode, Triple
 
@@ -29,6 +32,11 @@ class SolarPanels(BaseModel):
     # Pour le toit de l'écran « Maintenant » (note 3) ; la prévision n'en dépend pas.
     count: int | None = Field(default=None, ge=1, le=1000)  # panneaux de l'installation
     location: str | None = Field(default=None, max_length=60)  # emplacement : terrasse, garage…
+    # Place du groupe sur ce toit, la même pour les installations d'un emplacement ; absente, elle
+    # est choisie par l'écran.
+    roof_rows: int | None = Field(default=None, ge=1, le=2)  # en ligne, ou sur deux rangées
+    roof_row: Choice["top", "bottom"] | None = None  # en ligne : rangée du haut ou du bas
+    roof_order: int | None = Field(default=None, ge=0, le=1000)  # rang, de gauche à droite
 
 
 def _number(value: float) -> Literal:
@@ -49,6 +57,14 @@ def to_triples(owner: NamedNode, panels: SolarPanels) -> list[Triple]:
         triples.append(Triple(node, vocab("panelCount"), count))
     if panels.location and panels.location.strip():
         triples.append(Triple(node, vocab("panelsLocation"), Literal(panels.location.strip())))
+    if panels.roof_rows is not None:
+        rows = Literal(str(panels.roof_rows), datatype=XSD_INTEGER)
+        triples.append(Triple(node, vocab("roofRows"), rows))
+    if panels.roof_row is not None:
+        triples.append(Triple(node, vocab("roofRow"), Literal(panels.roof_row)))
+    if panels.roof_order is not None:
+        order = Literal(str(panels.roof_order), datatype=XSD_INTEGER)
+        triples.append(Triple(node, vocab("roofOrder"), order))
     for index, array in enumerate(panels.arrays):
         item = NamedNode(f"{node.value}/{index}")
         triples += [
@@ -67,13 +83,16 @@ def load(graph: GraphStore, graph_iri: str, owner: str, vocab_ns: str) -> SolarP
     for row in graph.select(
         f"""
         PREFIX wattslot: <{vocab_ns}>
-        SELECT ?panels ?efficiency ?inverter ?count ?location WHERE {{
+        SELECT ?panels ?efficiency ?inverter ?count ?location ?rows ?row ?order WHERE {{
           GRAPH <{graph_iri}> {{
             <{owner}> wattslot:hasSolarPanels ?panels .
             ?panels wattslot:panelsEfficiency ?efficiency .
             OPTIONAL {{ ?panels wattslot:inverterKw ?inverter }}
             OPTIONAL {{ ?panels wattslot:panelCount ?count }}
             OPTIONAL {{ ?panels wattslot:panelsLocation ?location }}
+            OPTIONAL {{ ?panels wattslot:roofRows ?rows }}
+            OPTIONAL {{ ?panels wattslot:roofRow ?row }}
+            OPTIONAL {{ ?panels wattslot:roofOrder ?order }}
           }}
         }}
         """
@@ -106,4 +125,7 @@ def load(graph: GraphStore, graph_iri: str, owner: str, vocab_ns: str) -> SolarP
         efficiency=float(found["efficiency"]),
         count=int(found["count"]) if "count" in found else None,
         location=found.get("location"),
+        roof_rows=int(found["rows"]) if "rows" in found else None,
+        roof_row=cast(Choice["top", "bottom"] | None, found.get("row")),
+        roof_order=int(found["order"]) if "order" in found else None,
     )

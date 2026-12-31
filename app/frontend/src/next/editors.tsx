@@ -21,9 +21,10 @@ const SupplySheet = lazy(() => import("../home/SupplySheet"));
 const DataTab = lazy(() => import("../home/DataTab"));
 
 /** Propositions de Home Assistant (capteurs, appareils pas encore suivis), lues une fois. */
-function useFound(): [LoadResult | null, () => Promise<void>] {
+function useFound(wanted = true): [LoadResult | null, (clear?: boolean) => Promise<void>] {
   const [found, setFound] = useState<LoadResult | null>(null);
   useEffect(() => {
+    if (!wanted) return;
     let cancelled = false;
     void loadHome(false).then((result) => {
       if (!cancelled) setFound(result);
@@ -31,8 +32,12 @@ function useFound(): [LoadResult | null, () => Promise<void>] {
     return () => {
       cancelled = true;
     };
-  }, []);
-  return [found, async () => setFound(await loadHome(true))];
+  }, [wanted]);
+  const refresh = async (clear = false) => {
+    if (clear) setFound(null);
+    setFound(await loadHome(true));
+  };
+  return [found, refresh];
 }
 
 function draftOf(house: House, found: LoadResult | null): DraftDevice[] {
@@ -42,7 +47,7 @@ function draftOf(house: House, found: LoadResult | null): DraftDevice[] {
 
 const namesOf = (house: House) => new Map(house.devices.map((device) => [device.key, device.name]));
 
-function Saved({ shown }: { shown: boolean }) {
+export function Saved({ shown }: { shown: boolean }) {
   const { t } = useI18n();
   return shown ? (
     <p role="status" className="nx-saved">
@@ -122,6 +127,7 @@ export function TariffPage() {
 export function EssentialEditor({ kind }: { kind: "objective" | "solar" | "battery" }) {
   const { t } = useI18n();
   const house = useHouse();
+  const [found, refresh] = useFound(kind === "solar");
   const [version, setVersion] = useState(0);
   const data = homeData(house);
   if (!data) return <Message title={t("next.loading")} />;
@@ -134,8 +140,12 @@ export function EssentialEditor({ kind }: { kind: "objective" | "solar" | "batte
           open={{ kind }}
           data={data}
           names={namesOf(house)}
+          // Lus dans Home Assistant : les cartes n'attendent pas.
+          found={kind === "solar" && found ? { draft: draftOf(house, found), types: found.ok ? found.types : [] } : undefined}
           onClose={() => undefined}
           onSaved={() => {
+            // Le nom et les capteurs d'avant ne se modifient plus : relus d'abord.
+            if (kind === "solar") void refresh(true);
             setVersion((count) => count + 1);
             house.reload();
           }}

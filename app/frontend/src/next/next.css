@@ -2058,6 +2058,126 @@ html[data-design="next"] .nx select.nx-period-select {
   }
 }
 
+/* « Sur le toit » : l'aperçu, puis les choix de place d'un groupe de panneaux. */
+.nx-roof-preview {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  background: var(--surface-alt);
+}
+
+.nx-roof-preview > [data-dim="true"] {
+  opacity: 0.45;
+}
+
+.nx-roof-ring {
+  fill: none;
+  stroke: var(--nx-sun);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.nx-roof-tab {
+  display: grid;
+  gap: var(--s4);
+}
+
+.nx .nx-roof-tab :is(h3, p) {
+  margin: 0;
+}
+
+.nx-roof-tab > header > p {
+  margin-top: var(--s1);
+  color: var(--text-dim);
+}
+
+.nx-roof-tab > section {
+  display: grid;
+  gap: var(--s2);
+}
+
+.nx-roof-shapes {
+  display: flex;
+  gap: var(--s2);
+}
+
+.nx .nx-roof-shapes > button {
+  display: grid;
+  flex: 1 1 0;
+  justify-items: center;
+  gap: var(--s1);
+  min-width: 0;
+  padding: var(--s3) var(--s2);
+  border: 1px solid var(--nx-line-strong);
+  border-radius: 10px;
+}
+
+.nx .nx-roof-shapes > button[aria-pressed="true"] {
+  border-color: var(--nx-accent);
+  background: var(--surface-alt);
+  box-shadow: inset 0 0 0 1px var(--nx-accent);
+}
+
+.nx-roof-shapes svg {
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.nx-roof-shapes small {
+  color: var(--text-dim);
+}
+
+.nx-roof-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+}
+
+.nx .nx-switch button[aria-pressed="true"] {
+  background: var(--surface-alt);
+  color: var(--nx-accent);
+}
+
+.nx .nx-roof-tab button:disabled {
+  opacity: 0.4;
+  text-decoration: line-through;
+  cursor: default;
+}
+
+.nx .nx-roof-actions > span > button:disabled {
+  text-decoration: none;
+}
+
+.nx-roof-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+}
+
+.nx-roof-actions > :is([role="alert"]) {
+  flex: 1 1 100%;
+}
+
+.nx-roof-actions > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-left: auto;
+}
+
+.nx-roof-actions .home-sheet-unsaved {
+  color: var(--warning);
+  font-size: var(--sm);
+  font-weight: 600;
+}
+
 .nx .nx-part-link {
   margin: var(--s3) 0 0;
 }

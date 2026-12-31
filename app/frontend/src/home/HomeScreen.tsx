@@ -9,7 +9,8 @@ import StateMessage from "../ui/StateMessage";
 import Button from "../ui/Button";
 import AddDevice from "./AddDevice";
 import type { Configuration, DeviceSettings as DeviceSettingsType, TaskRules } from "./configuration";
-import DeviceSheet from "./DeviceSheet";
+import DeviceIdentity, { useEntityChoices } from "./DeviceIdentity";
+import DeviceSheet, { forKind, IssueList } from "./DeviceSheet";
 import { buildDraft, loadHome, toModel, type DraftDevice, type LoadResult } from "./draft";
 import ExchangeSection from "./ExchangeSection";
 import HomeEditor from "./HomeEditor";
@@ -21,7 +22,7 @@ import SettingsSheet from "./SettingsSheet";
 import TariffEditor from "./TariffEditor";
 import { rememberTab, savedTab, TABS, type Tab } from "./tab";
 import TemplateSection from "./TemplateSection";
-import type { HomeModel } from "./types";
+import type { DeviceType, HomeModel } from "./types";
 
 // Vue en graphe : React Flow n'est chargé que si on la demande (lot 2t.3).
 const HomeGraph = lazy(() => import("./HomeGraph"));
@@ -382,18 +383,29 @@ export function HomeSheet({
   open,
   data,
   names,
+  found,
   onClose,
   onSaved,
 }: {
   open: { kind: Exclude<Essential, "supply"> };
   data: HomeData;
   names: Map<string, string>;
+  // Capteurs, nom et type de chaque installation solaire, réglés dans sa carte ; sans lui, dans sa fiche.
+  found?: { draft: DraftDevice[]; types: DeviceType[] };
   onClose: () => void;
   onSaved: (configuration: Configuration) => void;
 }) {
   const { t } = useI18n();
   const cards = useCards();
   const { devices, configuration } = data;
+  const choices = useEntityChoices(open.kind === "solar" && cards);
+  const [edits, setEdits] = useState<Record<string, DraftDevice>>({});
+  const home = (found?.draft ?? []).map((item) => edits[item.key] ?? item);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const write = async (next: DraftDevice[]) => {
+    await putJson("api/home", toModel(next));
+  };
+  const renamed = found !== undefined && JSON.stringify(toModel(home)) !== JSON.stringify(toModel(found.draft));
   const sheet = (title: string, edit: (draft: Configuration, change: (next: Configuration) => void) => ReactNode) => (
     <SettingsSheet title={title} configuration={configuration} names={names} onClose={onClose} onSaved={onSaved}>
       {edit}
@@ -434,26 +446,75 @@ export function HomeSheet({
       ));
     case "solar":
       // Une installation ou plusieurs : les panneaux de chacune.
-      return sheet(t("home_summary.panels.title"), (draft, change) => (
-        <div className="expert-form panels-list">
-          {cards && (
-            <p>
-              {t("next.set.panels_help")}
-            </p>
+      return (
+        <SettingsSheet
+          title={t("home_summary.panels.title")}
+          configuration={configuration}
+          names={names}
+          onClose={onClose}
+          onSaved={onSaved}
+          changed={renamed}
+          prepare={renamed ? () => write(home) : undefined}
+        >
+          {(draft, change, save) => (
+            <div className="expert-form panels-list">
+              {cards && <p>{t("next.set.panels_help")}</p>}
+              {configuration.devices
+                .filter((saved) => saved.behavior === "ProductionBehavior")
+                .map(({ key }) => {
+                  const settings = draft.devices.find((item) => item.key === key)!;
+                  const device = found?.draft.find((item) => item.key === key);
+                  const edited = home.find((item) => item.key === key);
+                  const name = names.get(key) ?? key;
+                  const identity = found && device && edited && (
+                    <>
+                      <IssueList issues={[...device.issues, ...device.sensors.flatMap((sensor) => sensor.issues)]} />
+                      <DeviceIdentity
+                        device={device}
+                        draft={edited}
+                        edit={(update) => setEdits((current) => ({ ...current, [key]: { ...(current[key] ?? device), ...update } }))}
+                        onKind={(kind) => change({ ...draft, devices: draft.devices.map((item) => (item.key === key ? forKind(item, kind) : item)) })}
+                        home={home}
+                        types={found.types}
+                        choices={choices}
+                        threePhase={data.supply === "ThreePhaseSupply"}
+                        removing={removing === key}
+                        onRemove={() => {
+                          if (removing !== key) return setRemoving(key);
+                          save(
+                            { ...draft, devices: draft.devices.filter((item) => item.key !== key) },
+                            () => write(home.map((item) => (item.key === key ? { ...item, included: false } : item))),
+                          );
+                        }}
+                      />
+                    </>
+                  );
+                  // Type changé : ce ne sont plus des panneaux, mais sa carte reste jusqu'à l'enregistrement.
+                  if (settings.behavior !== "ProductionBehavior") {
+                    return (
+                      <fieldset key={key} id={`device-${key}`} aria-label={name}>
+                        <legend>{name}</legend>
+                        {identity}
+                      </fieldset>
+                    );
+                  }
+                  return (
+                    <PanelsEditor
+                      key={key}
+                      id={`device-${key}`}
+                      panels={settings.panels ?? null}
+                      name={name}
+                      locations={locationsOf(draft)}
+                      onChange={(panels) => change(withDevice(draft, key, { panels }))}
+                    >
+                      {identity}
+                    </PanelsEditor>
+                  );
+                })}
+              {missing(draft) > 0 && <p role="status">{t("roof.limit", { count: missing(draft) })}</p>}
+            </div>
           )}
-          {draft.devices
-            .filter((settings) => settings.behavior === "ProductionBehavior")
-            .map((settings) => (
-              <PanelsEditor
-                key={settings.key}
-                panels={settings.panels ?? null}
-                name={names.get(settings.key) ?? settings.key}
-                locations={locationsOf(draft)}
-                onChange={(panels) => change(withDevice(draft, settings.key, { panels }))}
-              />
-            ))}
-          {missing(draft) > 0 && <p role="status">{t("roof.limit", { count: missing(draft) })}</p>}
-        </div>
-      ));
+        </SettingsSheet>
+      );
   }
 }

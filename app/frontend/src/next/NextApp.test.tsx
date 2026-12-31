@@ -215,6 +215,47 @@ describe("nouveau design", () => {
     expect(await screen.findByRole("heading", { name: "Cabane" })).toBeInTheDocument();
   });
 
+  it("Sur le toit : la place d'un groupe s'essaie puis s'enregistre ; ses réglages sont dans Votre maison", async () => {
+    const shed = device("shed", "SolarInstallation", "Cabane");
+    const rules = (key: string, count: number, location: string) => ({
+      key, behavior: "ProductionBehavior", automation: "InformAutomation", planned: false, default: false,
+      panels: { arrays: [{ kwp: 1, tilt: 30, azimuth: 180 }], inverter_kw: null, efficiency: 0.9, count, location },
+    });
+    const configuration = { version: 1, tariff: null, battery: null, objective: null, devices: [rules("solar", 4, "Jardin"), rules("shed", 2, "Garage")] };
+    serve([WASHER, SOLAR, shed], { "api/configuration": configuration });
+    await open("#/home/device/shed/roof");
+    const user = userEvent.setup();
+    const press = (name: string | RegExp) => screen.findByRole("button", { name });
+    expect(await press(/En colonne/)).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("group", { name: "Hauteur" })).toBeNull(); // deux rangées : toute la hauteur
+    // Jardin prend ses deux rangées : à côté, deux panneaux en ligne tiennent, en haut ou en bas.
+    await user.click(await press(/En ligne/));
+    await user.click(await press("En bas"));
+    expect(screen.getByRole("button", { name: "À droite de Jardin" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(await press("À gauche de Jardin"));
+    expect(screen.getByText("Modifications non enregistrées")).toBeInTheDocument();
+    await user.click(await press("Enregistrer"));
+    await screen.findByText("Réglages enregistrés.");
+    const put = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "PUT")!;
+    const sent = JSON.parse(String(put[1]!.body)) as { devices: { panels: object }[] };
+    expect(sent.devices[0].panels).toMatchObject({ roof_rows: 2, roof_row: null, roof_order: 1 });
+    expect(sent.devices[1].panels).toMatchObject({ roof_rows: 1, roof_row: "bottom", roof_order: 0 });
+    cleanup();
+
+    // L'ancienne adresse de ses réglages, celle des avertissements, mène à sa carte.
+    serve([WASHER, SOLAR, shed], { "api/configuration": configuration });
+    await open("#/home/device/shed/settings");
+    const card = await screen.findByRole("group", { name: /Cabane/ });
+    expect(within(card).getByLabelText("Nombre de panneaux")).toHaveValue("2");
+    await user.click(within(card).getByText("Capteurs, nom et type"));
+    await user.clear(within(card).getByLabelText("Nom"));
+    await user.type(within(card).getByLabelText("Nom"), "Abri");
+    await user.click(screen.getByRole("button", { name: "Enregistrer les réglages" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PUT").map(([url]) => String(url))).toEqual(["api/home", "api/configuration"]));
+    const home = vi.mocked(fetch).mock.calls.find(([url, init]) => init?.method === "PUT" && String(url) === "api/home")!;
+    expect((JSON.parse(String(home[1]!.body)) as { devices: { name: string }[] }).devices.map((item) => item.name)).toContain("Abri");
+  });
+
   it("Bilan : ce qu'aucun appareil n'explique est dit au-dessus du classement", async () => {
     const energy = (key: string, name: string, kwh: number) => ({ key, name, kind: "WashingMachine", energy_kwh: kwh, cost_eur: 0.2, solar_percent: null, cycles: null });
     const report = dayReport({

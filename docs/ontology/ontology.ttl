@@ -677,6 +677,18 @@ wattslot:role a owl:ObjectProperty ;
 	rdfs:domain wattslot:Sensor ;
 	rdfs:label "role"@en , "rôle"@fr ;
 	rdfs:range wattslot:Role .
+wattslot:roofOrder a owl:DatatypeProperty ;
+	rdfs:domain wattslot:SolarPanels ;
+	rdfs:label "position on the drawn roof, left to right"@en , "rang sur le toit dessiné, de gauche à droite"@fr ;
+	rdfs:range xsd:integer .
+wattslot:roofRow a owl:DatatypeProperty ;
+	rdfs:domain wattslot:SolarPanels ;
+	rdfs:label "rangée du toit dessiné (haut ou bas)"@fr , "row of the drawn roof (top or bottom)"@en ;
+	rdfs:range xsd:string .
+wattslot:roofRows a owl:DatatypeProperty ;
+	rdfs:domain wattslot:SolarPanels ;
+	rdfs:label "rangées sur le toit dessiné"@fr , "rows on the drawn roof"@en ;
+	rdfs:range xsd:integer .
 wattslot:season a owl:DatatypeProperty ;
 	rdfs:label "saison"@fr , "season"@en ;
 	rdfs:range xsd:string .

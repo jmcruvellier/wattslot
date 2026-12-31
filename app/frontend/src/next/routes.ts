@@ -29,8 +29,8 @@ export const SETTINGS_PAGES = [
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
 export type Period = "day" | "month" | "year";
-export type DeviceTab = "check" | "cycles" | "today" | "parts" | "months" | "notes" | "settings";
-const DEVICE_TABS: readonly string[] = ["check", "cycles", "today", "parts", "months", "notes", "settings"];
+export type DeviceTab = "check" | "cycles" | "today" | "parts" | "months" | "notes" | "roof" | "settings";
+const DEVICE_TABS: readonly string[] = ["check", "cycles", "today", "parts", "months", "notes", "roof", "settings"];
 
 export type NextRoute =
   | { view: "now" }

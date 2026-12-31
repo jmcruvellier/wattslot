@@ -26,6 +26,7 @@ import { usePanel } from "./panel";
 import { EnergyMonth, EnergyToday } from "./PanelView";
 import Plot from "./Plot";
 import { closedAlone, useRequests } from "./requests";
+import { RoofTab } from "./RoofTab";
 import type { DeviceTab } from "./routes";
 import { useSeries } from "./series";
 import { SeriesKey } from "./SeriesKey";
@@ -70,7 +71,8 @@ export function DeviceFile({ device: key, tab, at, row, state }: { device: strin
       : []),
     { key: "months", label: t("next.period.month") },
     { key: "notes", label: t("next.file.notes") },
-    { key: "settings", label: t("next.nav.settings") },
+    // Panneaux : leur place sur le toit ; leurs réglages sont avec ceux de la maison.
+    which === "sun" ? { key: "roof", label: t("roof.tab") } : { key: "settings", label: t("next.nav.settings") },
   ];
   const shown = tabs.find((item) => item.key === tab)?.key ?? tabs[0].key;
   // Arrêté sans que sa fin soit établie : ni « en cours jusqu'à… », ni terminé.
@@ -92,6 +94,7 @@ export function DeviceFile({ device: key, tab, at, row, state }: { device: strin
   );
   const content = () => {
     if (shown === "settings") return <DeviceEditor key={key} device={key} />;
+    if (shown === "roof") return <RoofTab key={key} device={device} />;
     if (alone && which && shown === "today") return <EnergyToday which={which} />;
     if (alone && which && shown === "months") return <EnergyMonth which={which} />;
     if (!data) return wait;

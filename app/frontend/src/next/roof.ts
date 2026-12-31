@@ -32,13 +32,35 @@ const BOTTOM: Quad[] = [
 
 const COLUMNS = TOP.length;
 const GAP = 24; // écart entre deux emplacements, en pixels de l'image
+const HALF = 30; // une colonne libre en trop : le groupe se rapproche du milieu
 const SLOPE = -0.047; // les rangées montent vers la droite
 
-interface Counted {
+export type Row = "top" | "bottom";
+
+export interface Counted {
   key: string;
   name: string;
   count: number;
   location: string;
+  rows?: number | null;
+  row?: Row | null;
+  order?: number | null;
+}
+
+/** Les installations d'un même emplacement, et leur disposition voulue. */
+export interface Group {
+  location: string;
+  suns: Counted[];
+  count: number;
+  rows: 1 | 2; // en ligne, ou sur les deux rangées du toit
+  row: Row; // en ligne : laquelle
+}
+
+/** Un groupe à sa place : première colonne, colonnes occupées, et écarts qui le précèdent. */
+export interface Placed extends Group {
+  column: number;
+  columns: number;
+  gaps: number;
 }
 
 export interface RoofPanel {
@@ -72,46 +94,159 @@ export function shared(needs: number[], room: number): number[] {
 
 const sum = (values: number[]) => values.reduce((all, value) => all + value, 0);
 
-/** Installations rangées par emplacement, le plus grand d'abord, avec les colonnes de chacun et les
- * panneaux dessinés de chaque installation. */
-export function arrange(suns: Counted[]): { location: string; columns: number; suns: Counted[]; counts: number[] }[] {
+const lower = (text: string) => text.trim().toLocaleLowerCase();
+const first = <T>(values: (T | null | undefined)[]) => values.find((value) => value != null);
+
+/** Installations rangées par emplacement : dans l'ordre choisi, sinon le plus grand d'abord. */
+export function groupsOf(suns: Counted[]): Group[] {
   const byPlace = new Map<string, Counted[]>();
-  for (const sun of suns) {
-    const place = sun.location.trim().toLocaleLowerCase();
-    byPlace.set(place, [...(byPlace.get(place) ?? []), sun]);
-  }
+  for (const sun of suns) byPlace.set(lower(sun.location), [...(byPlace.get(lower(sun.location)) ?? []), sun]);
   const total = (items: Counted[]) => sum(items.map((item) => item.count));
-  const groups = [...byPlace.values()].sort((a, b) => total(b) - total(a) || a[0].location.localeCompare(b[0].location));
-  // Un seul emplacement de trois panneaux au plus tient sur une rangée ; sinon, deux rangées.
-  const needs = groups.map((items) => (groups.length === 1 && total(items) <= 3 ? total(items) : Math.ceil(total(items) / 2)));
-  const columns = shared(needs, COLUMNS);
-  return groups.map((items, index) => {
-    // Les plus petites d'abord : les panneaux d'une même installation restent côte à côte.
-    const sorted = [...items].sort((a, b) => a.count - b.count || a.name.localeCompare(b.name, undefined, { numeric: true }));
-    return { location: items[0].location.trim(), columns: columns[index], suns: sorted, counts: shared(sorted.map((item) => item.count), columns[index] * 2) };
+  const rank = (items: Counted[]) => first(items.map((item) => item.order)) ?? 1000;
+  const places = [...byPlace.values()].sort((a, b) => rank(a) - rank(b) || total(b) - total(a) || a[0].location.localeCompare(b[0].location));
+  return places.map((items) => {
+    const count = total(items);
+    const asked = first(items.map((item) => item.rows));
+    // Un seul emplacement de trois panneaux au plus tient sur une rangée ; sinon, deux rangées.
+    const line = count === 1 || (count <= COLUMNS && (asked ? asked === 1 : places.length === 1 && count <= 3));
+    return {
+      location: items[0].location.trim(),
+      // Les plus petites d'abord : les panneaux d'une même installation restent côte à côte.
+      suns: [...items].sort((a, b) => a.count - b.count || a.name.localeCompare(b.name, undefined, { numeric: true })),
+      count,
+      rows: line ? 1 : 2,
+      row: first(items.map((item) => item.row)) ?? "top",
+    };
   });
+}
+
+const rowsOf = (group: Group): Row[] => (group.rows === 2 ? ["top", "bottom"] : [group.row]);
+
+/** Chaque groupe à sa place, serrés de gauche à droite, ou ``null`` : ils ne tiennent pas ensemble.
+ * Deux groupes en ligne sur des rangées différentes se superposent, le second calé à droite. */
+export function layout(groups: Group[]): Placed[] | null {
+  const end = { top: 0, bottom: 0 };
+  const gaps = { top: 0, bottom: 0 };
+  const placed = groups.map((group): Placed => {
+    const rows = rowsOf(group);
+    const columns = group.rows === 2 ? Math.ceil(group.count / 2) : group.count;
+    const column = Math.max(...rows.map((row) => end[row]));
+    const before = Math.max(...rows.filter((row) => end[row] === column).map((row) => gaps[row]));
+    for (const row of rows) {
+      end[row] = column + columns;
+      gaps[row] = before + 1;
+    }
+    return { ...group, column, columns, gaps: before };
+  });
+  const width = Math.max(end.top, end.bottom);
+  if (width > COLUMNS) return null;
+  for (let at = placed.length - 1; at > 0; at -= 1) {
+    const group = placed[at];
+    if (group.rows === 2) continue;
+    const over = placed.slice(0, at).some((other) => other.rows === 1 && other.row !== group.row && other.column < group.column + group.columns && group.column < other.column + other.columns);
+    if (!over) continue;
+    const next = placed.slice(at + 1).filter((other) => rowsOf(other).includes(group.row));
+    group.column = Math.min(width, ...next.map((other) => other.column)) - group.columns;
+  }
+  return placed;
+}
+
+const replaced = (groups: Group[], at: number, change: Partial<Group>) => groups.map((group, index) => (index === at ? { ...group, ...change } : group));
+const fit = (candidates: Group[][]) => candidates.find((groups) => layout(groups)) ?? null;
+const other = (row: Row): Row => (row === "top" ? "bottom" : "top");
+
+/** Le toit si le groupe ``at`` passait en ligne, ou sur deux rangées ; ``null`` : il ne tient pas. */
+export const disposed = (groups: Group[], at: number, rows: 1 | 2): Group[] | null =>
+  // En ligne sur sa rangée ou, si elle est prise, sur l'autre.
+  fit(rows === 2 ? [replaced(groups, at, { rows })] : [groups[at].row, other(groups[at].row)].map((row) => replaced(groups, at, { rows, row })));
+
+export const raised = (groups: Group[], at: number, row: Row): Group[] | null => fit([replaced(groups, at, { row })]);
+
+/** Le toit si le groupe ``at`` allait à gauche (-1) ou à droite (1) : au premier rang qui change
+ * vraiment le dessin ; ``null`` : il ne peut pas. */
+export function slid(groups: Group[], at: number, step: -1 | 1): Group[] | null {
+  const drawing = (items: Group[]) => {
+    const placed = layout(items);
+    return placed && JSON.stringify(placed.map(({ location, column, gaps }) => [location, column, gaps]).sort());
+  };
+  const before = drawing(groups);
+  for (let to = at + step; to >= 0 && to < groups.length; to += step) {
+    const next = groups.filter((_, index) => index !== at);
+    next.splice(to, 0, groups[at]);
+    const after = drawing(next);
+    if (after && after !== before) return next;
+  }
+  return null;
+}
+
+const free = (suns: Counted[]) => groupsOf(suns.map((sun) => ({ ...sun, rows: null, row: null, order: null })));
+
+/** Groupes dessinés en entier : comme demandé, sinon à leur place d'office ; ``null`` : trop de panneaux. */
+export function fitting(suns: Counted[]): Group[] | null {
+  return [groupsOf(suns), free(suns)].find((groups) => layout(groups)) ?? null;
+}
+
+/** Les groupes à leur place, et les panneaux dessinés de chaque installation. */
+export function arrange(suns: Counted[]): (Placed & { counts: number[] })[] {
+  const whole = fitting(suns);
+  if (whole) return layout(whole)!.map((group) => ({ ...group, counts: group.suns.map((sun) => sun.count) }));
+  // Trop de panneaux pour le toit : chaque emplacement garde sa part de colonnes.
+  const groups = free(suns);
+  const columns = shared(groups.map((group) => (group.rows === 2 ? Math.ceil(group.count / 2) : group.count)), COLUMNS);
+  return groups
+    .map((group, index) => ({
+      ...group,
+      column: sum(columns.slice(0, index)),
+      columns: columns[index],
+      gaps: index,
+      counts: shared(group.suns.map((sun) => sun.count), columns[index] * group.rows),
+    }))
+    .filter((group) => group.columns > 0);
 }
 
 const moved = <T extends Point[]>(points: T, [x, y]: Point): T => points.map(([a, b]) => [a + x, b + y]) as T;
 
+/** Installations solaires et leurs panneaux, ou ``null`` : l'une n'a pas dit combien elle en a. */
+export function countedOf(house: House): Counted[] | null {
+  const suns = partsOf(house, "sun").map(({ key, name }): Counted => {
+    const panels = settingsOf(house, key)?.panels;
+    return { key, name, count: panels?.count ?? 0, location: panels?.location ?? "", rows: panels?.roof_rows, row: panels?.roof_row, order: panels?.roof_order };
+  });
+  return suns.length === 0 || suns.some((sun) => sun.count < 1) ? null : suns;
+}
+
+/** Les groupes d'un toit, écrits dans la configuration de leurs installations. */
+export function withRoof(configuration: Configuration, groups: Group[]): Configuration {
+  return {
+    ...configuration,
+    devices: configuration.devices.map((settings) => {
+      const order = groups.findIndex((group) => group.suns.some((sun) => sun.key === settings.key));
+      if (order < 0 || !settings.panels) return settings;
+      const { count, rows, row } = groups[order];
+      const place = { roof_rows: count > 1 ? rows : null, roof_row: rows === 1 ? row : null, roof_order: order };
+      return { ...settings, panels: { ...settings.panels, ...place } };
+    }),
+  };
+}
+
 /** Le toit à dessiner, ou ``null`` : une installation n'a pas dit combien elle a de panneaux. */
 export function roofOf(house: House): RoofGroup[] | null {
-  const devices = partsOf(house, "sun");
-  const suns = devices.map(({ key, name }) => {
-    const panels = settingsOf(house, key)?.panels;
-    return { key, name, count: panels?.count ?? 0, location: panels?.location ?? "" };
-  });
-  if (suns.length === 0 || suns.some((sun) => sun.count < 1)) return null;
-  const groups = arrange(suns).filter((group) => group.columns > 0);
-  let column = Math.floor((COLUMNS - sum(groups.map((group) => group.columns))) / 2);
-  return groups.map((group, index) => {
-    const x = (index - (groups.length - 1) / 2) * GAP;
+  const suns = countedOf(house);
+  return suns && drawn(arrange(suns), house);
+}
+
+export function drawn(groups: (Placed & { counts: number[] })[], house: House): RoofGroup[] {
+  const spare = COLUMNS - Math.max(...groups.map((group) => group.column + group.columns));
+  const start = Math.floor(spare / 2);
+  const middle = Math.max(...groups.map((group) => group.gaps)) / 2;
+  return groups.map((group) => {
+    const x = (group.gaps - middle) * GAP + (spare % 2) * HALF;
     const shift: Point = [x, x * SLOPE];
-    const owners = group.suns.flatMap((sun, at) => Array.from({ length: group.counts[at] }, () => devices.find((device) => device.key === sun.key)!));
-    const wide = Math.min(group.columns, owners.length);
-    const top = TOP.slice(column, column + wide);
-    const bottom = BOTTOM.slice(column, column + owners.length - wide);
-    column += group.columns;
+    const owners = group.suns.flatMap((sun, at) => Array.from({ length: group.counts[at] }, () => house.devices.find((device) => device.key === sun.key)!));
+    const from = start + group.column;
+    const above = group.rows === 2 ? Math.min(group.columns, owners.length) : group.row === "top" ? owners.length : 0;
+    const top = TOP.slice(from, from + above);
+    const bottom = BOTTOM.slice(from, from + owners.length - above);
     return {
       location: group.location,
       shift,
@@ -124,7 +259,7 @@ export function roofOf(house: House): RoofGroup[] | null {
 /** Panneaux déclarés que le toit n'a pas la place de montrer. */
 export function missing(configuration: Configuration): number {
   const suns = configuration.devices.flatMap(({ key, panels }) => (panels?.count ? [{ key, name: key, count: panels.count, location: panels.location ?? "" }] : []));
-  return sum(suns.map((sun) => sun.count)) - sum(arrange(suns).flatMap((group) => (group.columns > 0 ? group.counts : [])));
+  return sum(suns.map((sun) => sun.count)) - sum(arrange(suns).flatMap((group) => group.counts));
 }
 
 /** Part de sa puissance maximale que produit une installation, de 0 à 1 ; ``null`` : inconnue.
@@ -164,6 +299,7 @@ function outlines(top: Quad[], bottom: Quad[]): Point[][] {
     ];
   };
   if (bottom.length === 0) return [row(top, 3)];
+  if (top.length === 0) return [row(bottom, 5)];
   const end = bottom.length - 1;
   return [row(top, 3), row(bottom, 5), [top[0][3], top[end][2], bottom[end][1], bottom[0][0]]];
 }
