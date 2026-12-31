@@ -109,7 +109,8 @@ export function groupOf(period: Period, start: string, days: FollowDay[], today:
     end,
     days,
     open: end >= today,
-    state: hours === 0 ? "missing" : all - hours > all / 100 ? "partial" : "full",
+    // Juste après minuit, aucune heure n'est finie : la période commence, rien ne manque.
+    state: hours === 0 && all === 0 && end >= today ? "full" : hours === 0 ? "missing" : all - hours > all / 100 ? "partial" : "full",
     hours,
     hours_all: all,
     unpriced: unpricedOf(days),
