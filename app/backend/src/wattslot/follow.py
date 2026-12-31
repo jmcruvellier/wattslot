@@ -326,8 +326,8 @@ async def record(state: Any, now: datetime, full: bool) -> None:
         settled = today - house_history.month_end(month) > timedelta(days=SETTLING_DAYS)
         if settled and recorded.get(month) == mark:
             continue
-        recorded[month] = mark if settled else None
         changed |= set(await anyio.to_thread.run_sync(record_month, state, house, month, now))
+        recorded[month] = mark if settled else None  # après : un mois en échec sera repris
         await asyncio.sleep(PAUSE_S)
     judged = _load(state.database, "day_accuracies")
     recent = {today - timedelta(days=n + 1) for n in range(SETTLING_DAYS)}
