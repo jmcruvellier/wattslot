@@ -28,6 +28,8 @@ const SUN = shades("#ffdca8", "#fff3c4", "#ffc681", "#ffc681");
 const LEAVES = shades("#8b9a55", "#8b9a55", "#8b9a55", "#53684a");
 
 const WIND = [0.25, 1, 2.2];
+const LOW = { full: 0.55, none: 1 }; // les nuages se perdent vers le bas
+const HIGH = { full: 0.3, none: 0 }; // la brume, vers le haut
 
 function random(seed: number): () => number {
   let value = seed;
@@ -81,7 +83,9 @@ function clouds(): HTMLCanvasElement {
   return (noise = canvas);
 }
 
-function tinted(colour: Colour): HTMLCanvasElement {
+/** Les nuages d'une couleur. ``edge`` : le bord estompé, du plein au vide, en part de la hauteur ;
+ * coupé net, il traçait une ligne droite dans le ciel. */
+function tinted(colour: Colour, edge: { full: number; none: number }): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 256;
@@ -89,6 +93,11 @@ function tinted(colour: Colour): HTMLCanvasElement {
   context.drawImage(clouds(), 0, 0);
   context.globalCompositeOperation = "source-in";
   context.fillStyle = css(colour);
+  context.fillRect(0, 0, 512, 256);
+  context.globalCompositeOperation = "destination-in";
+  const kept = context.createLinearGradient(0, 256 * edge.full, 0, 256 * edge.none);
+  for (let step = 0; step <= 10; step += 1) kept.addColorStop(step / 10, `rgb(0 0 0 / ${1 - (step / 10) ** 2 * (3 - step / 5)})`);
+  context.fillStyle = kept;
   context.fillRect(0, 0, 512, 256);
   return canvas;
 }
@@ -175,9 +184,9 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
   const covered = scene.sky === "covered";
   const open = scene.sky === "clear" || scene.sky === "broken";
   const [high, low] = (covered ? (dark ? GREY : GREY_LIGHT) : CLEAR).map(of);
-  const cloudy = scene.sky === "broken" || covered ? tinted(of(covered ? GREY_CLOUDS : CLOUDS)) : null;
-  const veil = scene.sky === "clear" && scene.wind > 0 ? tinted(of(CLOUDS)) : null;
-  const mist = scene.fog ? tinted(of(FOG)) : null;
+  const cloudy = scene.sky === "broken" || covered ? tinted(of(covered ? GREY_CLOUDS : CLOUDS), LOW) : null;
+  const veil = scene.sky === "clear" && scene.wind > 0 ? tinted(of(CLOUDS), LOW) : null;
+  const mist = scene.fog ? tinted(of(FOG), HIGH) : null;
   const wind = WIND[scene.wind];
   const sun = of(SUN);
   const leaf = css(of(LEAVES));
