@@ -4,7 +4,7 @@ import { withLevels } from "./Compare";
 import type { DayReport, OpenHour } from "./data";
 import { dayReport, reportHour } from "./testData";
 import { dayLines, hourReading } from "./model";
-import { openNet } from "./openHours";
+import { compareOpen, openNet } from "./openHours";
 import { curve, type LinePoint } from "./plotMath";
 
 const t = (key: string, values?: Record<string, string | number>) => (values ? `${key}(${Object.values(values).join()})` : key);
@@ -163,5 +163,29 @@ describe("niveau de chaque batterie", () => {
     const report = day([], { battery_levels: [{ key: "one", phase: null, hours: {}, now: { percent: 42, until: 14.3 } }] });
     expect(withLevels(plan, report).actual[14]).toBeNull();
     expect(withLevels(plan, undefined).actual[14]).toBe(40);
+  });
+});
+
+describe("première prévision face à l'heure entamée", () => {
+  const text = (value: number) => value.toFixed(2);
+  const gap = (before: number | null, after: number | null) => (before === null || after === null ? "—" : (Number(after.toFixed(2)) - Number(before.toFixed(2))).toFixed(2));
+  const read = (own: Parameters<typeof compareOpen>[1], planned: number | null) => {
+    const found = compareOpen(open(1.85, 1), own, planned, text, gap, "fr", t);
+    return found && [found.title, ...found.rows.map((row) => row.value)];
+  };
+
+  it("porte sur les mêmes minutes : l'écart est celui que montre la courbe", () => {
+    // 51 minutes à 1,33 kW face à 1,12 kWh prévus pour l'heure : 1,13 et 1,12 semblaient égaux.
+    expect(read({ ...mean(1.33, 1.85, 1), kwh: 1.13 }, 1.12)).toEqual(["1h – 1h51", "≈ 0.95", "1.13", "≈ 0.18"]);
+  });
+
+  it("n'arrondit rien pour une heure mesurée jusqu'au bout", () => {
+    expect(read({ ...mean(1.3, 1.99, 1), kwh: 1.3 }, 1.12)).toEqual(["1h – 2h", "1.12", "1.30", "0.18"]);
+  });
+
+  it("ne chiffre pas l'écart d'un niveau ni sans prévision", () => {
+    expect(read({ percent: 53, until: 1.85 }, 60)?.at(-1)).toBe("—");
+    expect(read(mean(1, 1.85, 1), null)?.slice(1)).toEqual(["—", "0.85", "—"]);
+    expect(read(undefined, 1)).toBeNull();
   });
 });
