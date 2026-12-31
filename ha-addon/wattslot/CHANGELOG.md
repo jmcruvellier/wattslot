@@ -110,6 +110,9 @@
   - The other starts proposed for an appliance never come before the end of the one it follows.
   - While it charges, a battery lets a little energy through to and from the grid. The forecast learns it from your measurements of the last 28 days: it always announced 0 sent to the grid until the battery was full.
 
+- **Fixed: speed**
+  - A page opened while WattSlot is reading your history, above all in the minutes after a restart, waits much less. It could stay on *Loading…* for several seconds.
+
 - **Also**: the *What's new* window no longer shows a needless scroll bar, and the server's libraries are up to date.
 
 ### Français
@@ -222,6 +225,9 @@
   - La charge de la batterie depuis le réseau n'est plus comptée dans la consommation prévue de la maison. L'économie estimée baisse un peu en conséquence.
   - Les autres départs proposés pour un appareil ne tombent jamais avant la fin de celui qu'il suit.
   - Pendant qu'elle charge, une batterie laisse passer un peu d'énergie vers le réseau et en prend un peu. La prévision l'apprend de vos mesures des 28 derniers jours : elle annonçait toujours 0 envoyé au réseau tant que la batterie n'était pas pleine.
+
+- **Corrigé : rapidité**
+  - Une page ouverte pendant que WattSlot relit votre historique, surtout dans les minutes qui suivent un redémarrage, attend beaucoup moins. Elle pouvait rester plusieurs secondes sur *Lecture en cours…*.
 
 - **Aussi** : la fenêtre *Quoi de neuf ?* n'affiche plus de barre de défilement inutile, et les bibliothèques du serveur sont à jour.
 
