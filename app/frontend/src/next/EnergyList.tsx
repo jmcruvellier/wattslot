@@ -28,6 +28,60 @@ function Rails({ levels }: { levels: boolean[] }) {
   });
 }
 
+/** Ce qu'une ligne dit de son énergie, sous elle : cycles, estimation, manques. ``guess`` : « ≈ »
+ * devant ce qui n'est pas tout mesuré. ``every`` : tous les équipements, pour en nommer un autre. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useDetails(every: Row[]) {
+  const { language, t } = useI18n();
+  const house = useHouse();
+  const nameOf = (key: string) => house.devices.find((item) => item.key === key)?.name ?? every.find((item) => item.key === key)?.name ?? key;
+  // Équipement sans capteur : ce que son énergie estimée recouvre, à dire sous elle.
+  const estimatedText = ({ estimate, measured_kwh: measured }: Row) => {
+    if (!estimate) return [];
+    const lacking = estimate.missing_hours ? t("next.unmetered.missing_hours", { count: estimate.missing_hours }) : null;
+    if (estimate.energy_kwh <= 0) return [lacking];
+    const about = `≈\u00a0${energyText(estimate.energy_kwh)}`;
+    return [
+      estimate.linked
+        ? measured == null
+          ? t("next.unmetered.estimated")
+          : t("next.unmetered.mixed", { measured: energyText(measured), estimated: about })
+        : estimate.days === 1
+          ? t("next.unmetered.estimated_at", { hours: estimate.slots.map(([from, to]) => t("next.unattributed.slot", { from: wholeHour(from, language), to: wholeHour(to, language) })).join(", ") })
+          : t("next.unmetered.estimated_days", { count: estimate.days }),
+      estimate.devices.length > 1 && t("next.unmetered.unknown_split"),
+      estimate.reduced && t("next.unmetered.reduced"),
+      lacking,
+    ];
+  };
+  return (item: Row, apart: string | null) => {
+    // Sans sa mesure : ce que ses équipements ont consommé est un minimum, pas une mesure.
+    const lacks = item.partial_kwh ?? 0; // un manque infime ne se dit pas, comme pour les coûts
+    const least = lacks >= 0.05 && lacks >= 0.005 * (item.energy_kwh ?? 0) ? lacks : null;
+    // Le compteur du jour compte aussi la veille de l'appareil ; la frise, ses seuls cycles.
+    // Cycles connus en partie : le reste de l'énergie en contient peut-être d'autres.
+    const outside = item.cycles && item.cycles_kwh != null && !item.cycles_since ? (item.energy_kwh ?? 0) - item.cycles_kwh : 0;
+    // Deux décimales quand la ligne détaille son total : les arrondis s'y additionnent.
+    const digits = item.cycles && outside >= 0.05 ? 2 : 1;
+    const count = item.cycles_at_least ? `≥\u00a0${item.cycles}` : (item.cycles ?? 0);
+    // Une part estimée suffit : le total n'est plus une mesure.
+    const guess = (item.estimate?.energy_kwh ?? 0) > 0 ? "≈\u00a0" : "";
+    const inside = item.estimate?.parent && item.energy_kwh === null ? nameOf(item.estimate.parent) : null;
+    const texts = [
+      ...estimatedText(item),
+      least !== null && (item.energy_kwh === null ? t("next.upstream.partial") : t("next.upstream.incomplete", { energy: energyText(least) })),
+      apart !== null && inside === null && t("next.upstream.included", { device: nameOf(apart) }),
+      item.cycles && outside >= 0.05 && t(item.cycles === 1 ? "next.cycles_energy_one" : "next.cycles_energy_other", { count, energy: energyText(item.cycles_kwh ?? null, 2) }),
+      outside >= 0.05 && t("next.outside_cycles", { energy: energyText(outside, 2) }),
+      item.cycles && outside < 0.05 ? t(item.cycles === 1 ? "next.cycles_one" : "next.cycles_other", { count }) : null,
+      item.cycles === 0 && t("next.cycles_none"),
+      item.cycles_since && t("next.cycles_since", { date: shortDay(item.cycles_since, language) }),
+      item.cycles === null && item.energy_kwh !== null && settingsOf(house, item.key)?.behavior === "CycleBehavior" && t("next.cycles_unknown"),
+    ].filter((text): text is string => Boolean(text));
+    return { guess, least, digits, inside, texts };
+  };
+}
+
 export function EnergyList({
   devices,
   note,
@@ -53,7 +107,7 @@ export function EnergyList({
   const costs = devices.map(costOf);
   const priced = costs.some((item) => item.cost !== null);
   const partial = costs.some((item) => item.cost !== null && item.share < 1);
-  const nameOf = (key: string) => house.devices.find((item) => item.key === key)?.name ?? every.find((item) => item.key === key)?.name ?? key;
+  const details = useDetails(every);
   const holds = (branch: Branch<Row>): boolean => branch.item.key === chosen || branch.children.some(holds);
   // Une ligne, puis celles des équipements branchés derrière elle. ``rails`` : les niveaux dont le
   // trait continue plus bas ; ``end`` : la dernière ligne de son groupe, qui en porte le filet.
@@ -81,55 +135,14 @@ export function EnergyList({
         ),
       ];
     });
-  // Équipement sans capteur : ce que son énergie estimée recouvre, à dire sous elle.
-  const estimatedText = ({ estimate, measured_kwh: measured }: Row) => {
-    if (!estimate) return [];
-    const lacking = estimate.missing_hours ? t("next.unmetered.missing_hours", { count: estimate.missing_hours }) : null;
-    if (estimate.energy_kwh <= 0) return [lacking];
-    const about = `≈\u00a0${energyText(estimate.energy_kwh)}`;
-    return [
-      estimate.linked
-        ? measured == null
-          ? t("next.unmetered.estimated")
-          : t("next.unmetered.mixed", { measured: energyText(measured), estimated: about })
-        : estimate.days === 1
-          ? t("next.unmetered.estimated_at", { hours: estimate.slots.map(([from, to]) => t("next.unattributed.slot", { from: wholeHour(from, language), to: wholeHour(to, language) })).join(", ") })
-          : t("next.unmetered.estimated_days", { count: estimate.days }),
-      estimate.devices.length > 1 && t("next.unmetered.unknown_split"),
-      estimate.reduced && t("next.unmetered.reduced"),
-      lacking,
-    ];
-  };
   const row = ({ item, apart }: Branch<Row>, rails: boolean[], end: boolean) => {
     const depth = rails.length;
     const { cost, share } = costOf(item);
     const still = item.energy_kwh === 0 ? unchanged?.(item.key) : null;
-    // Sans sa mesure : ce que ses équipements ont consommé est un minimum, pas une mesure.
-    const lacks = item.partial_kwh ?? 0; // un manque infime ne se dit pas, comme pour les coûts
-    const least = lacks >= 0.05 && lacks >= 0.005 * (item.energy_kwh ?? 0) ? lacks : null;
     const alert = marked?.(item.key);
-    // Le compteur du jour compte aussi la veille de l'appareil ; la frise, ses seuls cycles.
-    // Cycles connus en partie : le reste de l'énergie en contient peut-être d'autres.
-    const outside = item.cycles && item.cycles_kwh != null && !item.cycles_since ? (item.energy_kwh ?? 0) - item.cycles_kwh : 0;
-    // Deux décimales quand la ligne détaille son total : les arrondis s'y additionnent.
-    const digits = item.cycles && outside >= 0.05 ? 2 : 1;
-    const count = item.cycles_at_least ? `≥\u00a0${item.cycles}` : (item.cycles ?? 0);
-    // Une part estimée suffit : le total n'est plus une mesure.
-    const guess = (item.estimate?.energy_kwh ?? 0) > 0 ? "≈\u00a0" : "";
+    const { guess, least, digits, inside, texts } = details(item, apart);
     const almost = (said: string) => (said.startsWith("<") || said.startsWith(">") ? said : guess + said); // « < 0,01 € » dit déjà l'à-peu-près
-    const inside = item.estimate?.parent && item.energy_kwh === null ? nameOf(item.estimate.parent) : null;
-    const more = [
-      ...estimatedText(item),
-      least !== null && (item.energy_kwh === null ? t("next.upstream.partial") : t("next.upstream.incomplete", { energy: energyText(least) })),
-      apart !== null && inside === null && t("next.upstream.included", { device: nameOf(apart) }),
-      item.cycles && outside >= 0.05 && t(item.cycles === 1 ? "next.cycles_energy_one" : "next.cycles_energy_other", { count, energy: energyText(item.cycles_kwh ?? null, 2) }),
-      outside >= 0.05 && t("next.outside_cycles", { energy: energyText(outside, 2) }),
-      item.cycles && outside < 0.05 ? t(item.cycles === 1 ? "next.cycles_one" : "next.cycles_other", { count }) : null,
-      item.cycles === 0 && t("next.cycles_none"),
-      item.cycles_since && t("next.cycles_since", { date: shortDay(item.cycles_since, language) }),
-      item.cycles === null && item.energy_kwh !== null && settingsOf(house, item.key)?.behavior === "CycleBehavior" && t("next.cycles_unknown"),
-      item.solar_percent !== null && house.solar && !still ? almost(solarText(item.solar_percent, house.battery, t)) : null,
-    ].filter(Boolean);
+    const more = [...texts, item.solar_percent !== null && house.solar && !still ? almost(solarText(item.solar_percent, house.battery, t)) : null].filter(Boolean);
     return (
       <li key={item.key} data-alert={alert ? true : undefined} data-inside={depth > 0} data-end={end} style={depth > 0 ? ({ "--depth": depth } as CSSProperties) : undefined}>
         <Rails levels={rails} />

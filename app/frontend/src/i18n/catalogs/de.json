@@ -2360,7 +2360,9 @@
       "report": "Bilanz",
       "devices": "Geräte",
       "settings": "Einstellungen",
-      "run": "Gerät starten"
+      "run": "Gerät starten",
+      "follow": "Verlauf",
+      "planning_short": "Planung"
     },
     "tabs": {
       "now": "Jetzt",
@@ -2503,7 +2505,8 @@
     "period": {
       "day": "Tag",
       "month": "Monat",
-      "year": "Jahr"
+      "year": "Jahr",
+      "week": "Woche"
     },
     "tab": {
       "cost": "Kosten",
@@ -2801,7 +2804,8 @@
         "backup": "Sicherung",
         "tools": "Erweiterte Werkzeuge",
         "help": "Hilfe und Unterstützung",
-        "news": "Neuheiten"
+        "news": "Neuheiten",
+        "cost": "Preis der Anlage"
       },
       "words": {
         "tariff": "Tarif Preis Nebenzeit Grundgebühr",
@@ -2821,7 +2825,8 @@
         "connection": "Verbindung Adresse Token",
         "backup": "exportieren importieren teilen",
         "tools": "Vorlage Graph Bibliothek Ontologie",
-        "help": "Rückmeldung Fehler Spende Glossar Neuheiten"
+        "help": "Rückmeldung Fehler Spende Glossar Neuheiten",
+        "cost": "Kauf Zuschuss Amortisation Ersparnis Module Batterie"
       },
       "with_both": "Mit Modulen und Batterie",
       "with_solar": "Mit Solarmodulen",
@@ -3723,7 +3728,165 @@
     },
     "check_count_one": "{count} Gerät zu prüfen",
     "check_count_other": "{count} Geräte zu prüfen",
-    "unusual_power": "Ungewöhnliche Leistung"
+    "unusual_power": "Ungewöhnliche Leistung",
+    "savings": {
+      "paid": "Netz",
+      "solar": "Sonne",
+      "battery": "Batterie",
+      "key": {
+        "paid": "Ans Netz bezahlt",
+        "solar": "Gespart, direkte Sonne",
+        "battery": "Gespart, Batterie"
+      },
+      "bar": "Ganzer Balken: was das Gerät ohne Sonne und Batterie gekostet hätte.",
+      "device": "Gerät",
+      "saved": "Gespart",
+      "amount": "{amount} gespart",
+      "of_which": "Davon {device}",
+      "estimated": "Davon {device} (Schätzung)",
+      "others": "{count} weitere Geräte",
+      "rest": "Übriges Haus",
+      "rest_help": "Nicht einzeln gemessener Verbrauch.",
+      "devices": "Gemessene Geräte",
+      "sold": "Verkauf ans Netz",
+      "recharge": "Laden der Batterie aus dem Netz",
+      "house": "Ersparnis des Hauses",
+      "how": "So wird aufgeteilt",
+      "how_text": "In jeder Stunde erhält ein Gerät denselben Anteil an Sonne und Batterie wie das ganze Haus. Gespart hat es für diesen Anteil den Netzpreis dieser Stunde. Der zum Laden der Batterie gekaufte Strom wird am Ende in einer eigenen Zeile abgezogen. Die Summe ist der Unterschied zwischen den Kosten des Hauses und dem, was es ohne Sonne und Batterie bezahlt hätte."
+    },
+    "follow": {
+      "profit": "Wirtschaftlichkeit",
+      "saved": "Gespart",
+      "when": {
+        "day": "am {date}",
+        "week": "vom {from} bis {to}",
+        "month": "im {date}",
+        "year": "im Jahr {date}"
+      },
+      "saved_when": "gespart {when}",
+      "extra_when": "zusätzlich bezahlt {when}",
+      "cost_when": "bezahlt {when}",
+      "good_when": "gut vorhergesagt {when}",
+      "accuracy_when": "gemessene Genauigkeit {when}",
+      "nothing_when": "{when}",
+      "under_way": "läuft noch",
+      "partial": "{count} Std. ohne Messung fehlen in diesem Betrag.",
+      "hours": "{count} von {total} Std.",
+      "no_price": "Geben Sie an, was die Anlage gekostet hat, um zu sehen, welcher Teil schon gedeckt ist.",
+      "set_price": "Preis eingeben",
+      "covered": "{percent} des Preises gedeckt",
+      "covered_at": {
+        "day": "Am {date}: {percent} des Preises gedeckt",
+        "month": "Ende {date}: {percent} des Preises gedeckt"
+      },
+      "of_price": "{saved} von {price}",
+      "before": "Schon vorher gespart",
+      "this": {
+        "month": "Dieser Monat",
+        "year": "Dieses Jahr"
+      },
+      "bought_later": "Die Anlage wurde nach diesem Zeitraum gekauft.",
+      "to_date": "Bis heute: {saved} gespart seit {since} ({percent}).",
+      "to_date_only": "Bis heute: {saved} gespart seit {since}.",
+      "payback": {
+        "year": "Im Tempo der letzten 12 Monate ist der Preis gedeckt",
+        "about": "um {year}",
+        "wait": "Das Jahr, in dem der Preis gedeckt ist, erscheint ab {date}, nach zwölf Monaten Messung.",
+        "gaps": "In den letzten zwölf Monaten fehlen zu viele Stunden, um das Jahr zu schätzen, in dem er gedeckt ist.",
+        "done": "Der Preis ist gedeckt.",
+        "never": "Im Tempo der letzten 12 Monate würde er nicht gedeckt."
+      },
+      "how": "Ersparnis: was das Haus zu denselben Stunden ans Netz bezahlt hätte, abzüglich dessen, was es bezahlt hat, Verkauf inbegriffen. Es ist der Betrag aus der Bilanz. Die Summe beginnt mit der ersten Messung: Was die Anlage vorher eingebracht hat, ist nicht bekannt und zählt nicht. Der gedeckte Preis vergleicht diese Summe mit den Käufen und Zuschüssen in den Einstellungen.",
+      "savings_by": {
+        "day": "Ersparnis pro Tag",
+        "week": "Ersparnis pro Woche",
+        "month": "Ersparnis pro Monat",
+        "year": "Ersparnis pro Jahr"
+      },
+      "cost_by": {
+        "day": "Kosten pro Tag",
+        "week": "Kosten pro Woche",
+        "month": "Kosten pro Monat",
+        "year": "Kosten pro Jahr"
+      },
+      "reliability_by": {
+        "day": "Zuverlässigkeit pro Tag",
+        "week": "Zuverlässigkeit pro Woche",
+        "month": "Zuverlässigkeit pro Monat",
+        "year": "Zuverlässigkeit pro Jahr"
+      },
+      "open": {
+        "day": "Diesen Tag öffnen",
+        "week": "Diese Woche öffnen",
+        "month": "Diesen Monat öffnen",
+        "year": "Dieses Jahr öffnen"
+      },
+      "last": {
+        "day": "Letzte 30 Tage",
+        "week": "Letzte 13 Wochen",
+        "month": "Letzte 12 Monate"
+      },
+      "since_month": "Seit {date}",
+      "pick": "Eingabe wählt diesen Zeitraum.",
+      "autonomy": "Autarkie und Eigenverbrauch",
+      "reliability": "Zuverlässigkeit der Prognosen",
+      "days_one": "{count} von {total} Tag",
+      "days_other": "{count} von {total} Tagen",
+      "count_one": "{count} Tag",
+      "count_other": "{count} Tage",
+      "unjudged": "Nicht bewertet",
+      "told": "Vor dem Tag angegebene Sicherheit:",
+      "told_level": {
+        "good": "hoch",
+        "fair": "mittel",
+        "poor": "gering"
+      },
+      "judged_how": "So wird bewertet",
+      "judged_text": "Nach jedem Tag wird seine erste Prognose mit den Messungen verglichen: Sonne, Verbrauch des Hauses und Batteriestand. Der Tag erhält die Stufe des schwächsten der drei Werte. Er wird nicht bewertet, wenn zu viele Messungen fehlen oder die erste Prognose nicht gespeichert wurde.",
+      "starts": "Noch kein Tag ist bewertet. Der erste folgt nach Mitternacht, wenn der Tag gemessen ist.",
+      "since": "Tage werden seit dem {date} bewertet.",
+      "by_confidence": "Genauigkeit nach angegebener Sicherheit",
+      "no_confidence": "Kein bewerteter Tag dieses Zeitraums hat seine Sicherheit. WattSlot speichert sie seit Version 1.1.1.",
+      "confidence": {
+        "good": "Hohe Sicherheit",
+        "fair": "Mittlere Sicherheit",
+        "poor": "Geringe Sicherheit"
+      },
+      "good_of_one": "{count} von {total} Tagen gut vorhergesagt",
+      "good_of_other": "{count} von {total} Tagen gut vorhergesagt",
+      "too_few": "zu wenige Tage für ein Urteil",
+      "gap": {
+        "usual": "Übliche Abweichung",
+        "day": "Abweichung des Tages",
+        "none": "Kein bewerteter Tag in diesem Zeitraum.",
+        "sun": "Sonne",
+        "house": "Haus",
+        "capacity": "{percent} ihrer Kapazität"
+      },
+      "day_before": "am Vortag",
+      "week_before": "in der Woche davor",
+      "detail": "Zuverlässigkeit im Detail",
+      "cost": {
+        "help": "Dieser Preis dient der Anzeige im Verlauf: dem Teil, den Ihre Ersparnis schon deckt. An der Planung ändert er nichts.",
+        "none": "Noch nicht angegeben",
+        "purchase": "Kauf",
+        "aid": "Zuschuss",
+        "date": "Datum",
+        "amount": "Betrag",
+        "label": "Name",
+        "purchase_example": "Module, Batterie…",
+        "aid_example": "Förderung, Erstattung…",
+        "remove": "Entfernen",
+        "add_purchase": "Kauf hinzufügen",
+        "add_aid": "Zuschuss hinzufügen",
+        "net": "Preis abzüglich Zuschüsse",
+        "before": "Die Ersparnis zählt ab der ersten Messung. Ist die Anlage älter, fehlt, was sie vorher eingebracht hat.",
+        "empty": "Geben Sie für jede Zeile Datum und Betrag an oder entfernen Sie sie.",
+        "failed": "Der Preis konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+        "saved": "Preis gespeichert."
+      },
+      "pair": "{name}: {value}"
+    }
   },
   "news": {
     "close": "Schließen",

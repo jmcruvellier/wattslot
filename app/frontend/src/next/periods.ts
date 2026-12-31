@@ -1,25 +1,31 @@
-// Mois et années : un seul choix de période pour le Bilan et les fiches de Soleil, Batterie et
+// Semaines, mois et années : un seul choix de période pour le Bilan et les fiches de Soleil, Batterie et
 // Réseau. La liste va de la période en cours à la première dont des heures sont gardées.
 
 import type { Language } from "../i18n/translate";
 import { longDate } from "../plan/format";
 import { capitalized } from "../plan/sky";
-import { useApi } from "./data";
+import { shiftDay, useApi } from "./data";
 
-export type Period = "month" | "year";
+export type Period = "week" | "month" | "year";
 
-/** Mois ou année du calendrier autour de ``day``. */
+/** Semaine (du lundi au dimanche), mois ou année du calendrier autour de ``day``. */
 export function periodStart(period: Period, day: string): string {
+  if (period === "week") return shiftDay(day, -((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7));
   return period === "month" ? `${day.slice(0, 7)}-01` : `${day.slice(0, 4)}-01-01`;
 }
 
 export function shiftPeriod(period: Period, start: string, count: number): string {
+  if (period === "week") return shiftDay(start, 7 * count);
   const [year, month] = start.split("-").map(Number);
   return new Date(period === "month" ? Date.UTC(year, month - 1 + count, 1) : Date.UTC(year + count, 0, 1)).toISOString().slice(0, 10);
 }
 
 export function periodName(period: Period, start: string, language: Language): string {
   if (period === "year") return start.slice(0, 4);
+  if (period === "week") {
+    const [from, to] = [start, shiftDay(start, 6)].map((day) => new Date(`${day}T12:00:00`));
+    return new Intl.DateTimeFormat(language, { day: "numeric", month: "short", year: "numeric" }).formatRange(from, to);
+  }
   return capitalized(new Date(`${start}T12:00:00`).toLocaleDateString(language, { month: "long", year: "numeric" }));
 }
 

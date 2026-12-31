@@ -304,8 +304,12 @@ def test_a_gap_says_what_was_announced(hour: int, gap: float, code: str, kwh: fl
     assert consumption_reasons(facts)(range(hour, hour + 1), -gap) == []
 
 
-def test_the_migration_comes_last() -> None:
-    assert "announced_days" in MIGRATIONS[-1]
+def test_the_last_migrations_stay_in_order() -> None:
+    """Une migration insérée avant une autre bloque les bases déjà à jour : on ajoute à la fin."""
+    for statement, table in zip(
+        MIGRATIONS[-3:], ("announced_days", "day_balances", "day_accuracies"), strict=True
+    ):
+        assert table in statement
 
 
 def test_only_the_hours_of_its_own_are_removed(world: World) -> None:

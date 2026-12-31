@@ -2360,7 +2360,9 @@
       "report": "Bilan",
       "devices": "Appareils",
       "settings": "Réglages",
-      "run": "Faire tourner"
+      "run": "Faire tourner",
+      "follow": "Suivi",
+      "planning_short": "Planning"
     },
     "tabs": {
       "now": "Maintenant",
@@ -2503,7 +2505,8 @@
     "period": {
       "day": "Jour",
       "month": "Mois",
-      "year": "Année"
+      "year": "Année",
+      "week": "Semaine"
     },
     "tab": {
       "cost": "Coût",
@@ -2801,7 +2804,8 @@
         "backup": "Sauvegarde",
         "tools": "Outils avancés",
         "help": "Aide et soutien",
-        "news": "Nouveautés"
+        "news": "Nouveautés",
+        "cost": "Prix de l'installation"
       },
       "words": {
         "tariff": "tarif prix heures creuses Tempo EJP abonnement",
@@ -2821,7 +2825,8 @@
         "connection": "connexion adresse jeton",
         "backup": "exporter importer partager",
         "tools": "modèle graphe bibliothèque ontologie",
-        "help": "avis bug don lexique nouveautés"
+        "help": "avis bug don lexique nouveautés",
+        "cost": "achat aide prime rentabilité économies panneaux batterie"
       },
       "with_both": "Avec panneaux et batterie",
       "with_solar": "Avec panneaux photovoltaïques",
@@ -3723,7 +3728,165 @@
     },
     "check_count_one": "{count} appareil à vérifier",
     "check_count_other": "{count} appareils à vérifier",
-    "unusual_power": "Puissance inhabituelle"
+    "unusual_power": "Puissance inhabituelle",
+    "savings": {
+      "paid": "Réseau",
+      "solar": "Soleil",
+      "battery": "Batterie",
+      "key": {
+        "paid": "Payé au réseau",
+        "solar": "Économisé, soleil direct",
+        "battery": "Économisé, batterie"
+      },
+      "bar": "Barre entière : ce que l'appareil aurait coûté sans soleil ni batterie.",
+      "device": "Appareil",
+      "saved": "Économisé",
+      "amount": "{amount} économisés",
+      "of_which": "Dont {device}",
+      "estimated": "Dont {device} (estimation)",
+      "others": "{count} autres appareils",
+      "rest": "Reste de la maison",
+      "rest_help": "Consommation non mesurée séparément.",
+      "devices": "Appareils mesurés",
+      "sold": "Vente au réseau",
+      "recharge": "Recharge de la batterie sur le réseau",
+      "house": "Économie de la maison",
+      "how": "Comment c'est réparti",
+      "how_text": "À chaque heure, un appareil reçoit la même part de soleil et de batterie que toute la maison. Ce qu'il a économisé est le prix du réseau à cette heure, pour cette part. L'électricité achetée pour recharger la batterie est retirée à la fin, sur une ligne à part. Le total est l'écart entre le coût de la maison et ce qu'elle aurait payé sans soleil ni batterie."
+    },
+    "follow": {
+      "profit": "Rentabilité",
+      "saved": "Économisé",
+      "when": {
+        "day": "le {date}",
+        "week": "du {from} au {to}",
+        "month": "en {date}",
+        "year": "en {date}"
+      },
+      "saved_when": "économisés {when}",
+      "extra_when": "payés en plus {when}",
+      "cost_when": "payés {when}",
+      "good_when": "bien prévus {when}",
+      "accuracy_when": "précision constatée {when}",
+      "nothing_when": "{when}",
+      "under_way": "en cours",
+      "partial": "{count} h sans mesure, absentes de ce montant.",
+      "hours": "{count} h sur {total}",
+      "no_price": "Indiquez ce que l'installation a coûté pour savoir quelle part est déjà couverte.",
+      "set_price": "Saisir le prix",
+      "covered": "{percent} du prix couvert",
+      "covered_at": {
+        "day": "Le {date} : {percent} du prix couvert",
+        "month": "Fin {date} : {percent} du prix couvert"
+      },
+      "of_price": "{saved} sur {price}",
+      "before": "Déjà économisé avant",
+      "this": {
+        "month": "Ce mois",
+        "year": "Cette année"
+      },
+      "bought_later": "L'installation a été achetée après cette période.",
+      "to_date": "À ce jour : {saved} économisés depuis {since} ({percent}).",
+      "to_date_only": "À ce jour : {saved} économisés depuis {since}.",
+      "payback": {
+        "year": "Au rythme des 12 derniers mois, prix couvert",
+        "about": "vers {year}",
+        "wait": "L'année où le prix sera couvert s'affichera à partir de {date}, après douze mois de mesures.",
+        "gaps": "Trop d'heures manquent dans les douze derniers mois pour estimer l'année où il sera couvert.",
+        "done": "Le prix est couvert.",
+        "never": "Au rythme des 12 derniers mois, il ne serait pas couvert."
+      },
+      "how": "Économie : ce que la maison aurait payé au réseau aux mêmes heures, moins ce qu'elle a payé, vente comprise. C'est le montant de Bilan. Le cumul commence à la première mesure : ce que l'installation a rapporté avant n'est pas connu et n'est pas compté. Le prix couvert compare ce cumul aux achats et aux aides saisis dans les réglages.",
+      "savings_by": {
+        "day": "Économies par jour",
+        "week": "Économies par semaine",
+        "month": "Économies par mois",
+        "year": "Économies par année"
+      },
+      "cost_by": {
+        "day": "Coût par jour",
+        "week": "Coût par semaine",
+        "month": "Coût par mois",
+        "year": "Coût par année"
+      },
+      "reliability_by": {
+        "day": "Fiabilité par jour",
+        "week": "Fiabilité par semaine",
+        "month": "Fiabilité par mois",
+        "year": "Fiabilité par année"
+      },
+      "open": {
+        "day": "Ouvrir ce jour",
+        "week": "Ouvrir cette semaine",
+        "month": "Ouvrir ce mois",
+        "year": "Ouvrir cette année"
+      },
+      "last": {
+        "day": "30 derniers jours",
+        "week": "13 dernières semaines",
+        "month": "12 derniers mois"
+      },
+      "since_month": "Depuis {date}",
+      "pick": "Entrée choisit cette période.",
+      "autonomy": "Autonomie et autoconsommation",
+      "reliability": "Fiabilité des prévisions",
+      "days_one": "{count} jour sur {total}",
+      "days_other": "{count} jours sur {total}",
+      "count_one": "{count} jour",
+      "count_other": "{count} jours",
+      "unjudged": "Pas jugé",
+      "told": "Confiance annoncée avant la journée :",
+      "told_level": {
+        "good": "élevée",
+        "fair": "moyenne",
+        "poor": "faible"
+      },
+      "judged_how": "Comment c'est jugé",
+      "judged_text": "Chaque jour fini, la première prévision de la journée est comparée aux mesures : soleil, consommation de la maison et niveau de la batterie. Le jour prend le niveau de la moins bonne des trois. Il n'est pas jugé si trop de mesures manquent, ou si la première prévision n'a pas été gardée.",
+      "starts": "Aucun jour n'est encore jugé. Le premier le sera après minuit, une fois la journée mesurée.",
+      "since": "Les jours sont jugés depuis le {date}.",
+      "by_confidence": "Précision selon la confiance annoncée",
+      "no_confidence": "Aucun jour jugé de cette période n'a sa confiance annoncée. WattSlot la garde depuis la version 1.1.1.",
+      "confidence": {
+        "good": "Confiance élevée",
+        "fair": "Confiance moyenne",
+        "poor": "Confiance faible"
+      },
+      "good_of_one": "{count} jour bien prévu sur {total}",
+      "good_of_other": "{count} jours bien prévus sur {total}",
+      "too_few": "peu de jours pour juger",
+      "gap": {
+        "usual": "Écart habituel",
+        "day": "Écart du jour",
+        "none": "Aucun jour jugé dans cette période.",
+        "sun": "Soleil",
+        "house": "Maison",
+        "capacity": "{percent} de sa capacité"
+      },
+      "day_before": "la veille",
+      "week_before": "la semaine d'avant",
+      "detail": "Détail de la fiabilité",
+      "cost": {
+        "help": "Ce prix sert à la jauge de Suivi : la part déjà couverte par vos économies. Il ne change rien au planning.",
+        "none": "Pas encore indiqué",
+        "purchase": "Achat",
+        "aid": "Aide",
+        "date": "Date",
+        "amount": "Montant",
+        "label": "Nom",
+        "purchase_example": "Panneaux, batterie…",
+        "aid_example": "Prime, remboursement…",
+        "remove": "Retirer",
+        "add_purchase": "Ajouter un achat",
+        "add_aid": "Ajouter une aide",
+        "net": "Prix, aides déduites",
+        "before": "Les économies sont comptées depuis la première mesure. Si l'installation est plus ancienne, ce qu'elle a rapporté avant n'y est pas.",
+        "empty": "Indiquez la date et le montant de chaque ligne, ou retirez-la.",
+        "failed": "Le prix n'a pas pu être enregistré. Réessayez.",
+        "saved": "Prix enregistré."
+      },
+      "pair": "{name} : {value}"
+    }
   },
   "news": {
     "close": "Fermer",

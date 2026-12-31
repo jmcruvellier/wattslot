@@ -2360,7 +2360,9 @@
       "report": "Overzicht",
       "devices": "Apparaten",
       "settings": "Instellingen",
-      "run": "Apparaat draaien"
+      "run": "Apparaat draaien",
+      "follow": "Verloop",
+      "planning_short": "Planning"
     },
     "tabs": {
       "now": "Nu",
@@ -2503,7 +2505,8 @@
     "period": {
       "day": "Dag",
       "month": "Maand",
-      "year": "Jaar"
+      "year": "Jaar",
+      "week": "Week"
     },
     "tab": {
       "cost": "Kosten",
@@ -2801,7 +2804,8 @@
         "backup": "Back-up",
         "tools": "Geavanceerde hulpmiddelen",
         "help": "Hulp en steun",
-        "news": "Nieuw"
+        "news": "Nieuw",
+        "cost": "Prijs van de installatie"
       },
       "words": {
         "tariff": "tarief prijs daluren",
@@ -2821,7 +2825,8 @@
         "connection": "verbinding adres token",
         "backup": "exporteren importeren delen",
         "tools": "sjabloon graaf bibliotheek ontologie",
-        "help": "feedback fout gift woordenlijst nieuw"
+        "help": "feedback fout gift woordenlijst nieuw",
+        "cost": "aankoop subsidie terugverdientijd besparing panelen batterij"
       },
       "with_both": "Met panelen en batterij",
       "with_solar": "Met zonnepanelen",
@@ -3723,7 +3728,165 @@
     },
     "check_count_one": "{count} apparaat te controleren",
     "check_count_other": "{count} apparaten te controleren",
-    "unusual_power": "Ongewoon vermogen"
+    "unusual_power": "Ongewoon vermogen",
+    "savings": {
+      "paid": "Net",
+      "solar": "Zon",
+      "battery": "Batterij",
+      "key": {
+        "paid": "Betaald aan het net",
+        "solar": "Bespaard, directe zon",
+        "battery": "Bespaard, batterij"
+      },
+      "bar": "Hele balk: wat het apparaat zonder zon of batterij had gekost.",
+      "device": "Apparaat",
+      "saved": "Bespaard",
+      "amount": "{amount} bespaard",
+      "of_which": "Waarvan {device}",
+      "estimated": "Waarvan {device} (schatting)",
+      "others": "{count} andere apparaten",
+      "rest": "Rest van het huis",
+      "rest_help": "Verbruik dat niet apart wordt gemeten.",
+      "devices": "Gemeten apparaten",
+      "sold": "Verkoop aan het net",
+      "recharge": "Batterij laden vanaf het net",
+      "house": "Besparing van het huis",
+      "how": "Zo is het verdeeld",
+      "how_text": "Elk uur krijgt een apparaat hetzelfde aandeel zon en batterij als het hele huis. Bespaard is de netprijs van dat uur, voor dat aandeel. De stroom die is gekocht om de batterij te laden, gaat er aan het einde af, op een eigen regel. Het totaal is het verschil tussen de kosten van het huis en wat het zonder zon of batterij had betaald."
+    },
+    "follow": {
+      "profit": "Rendement",
+      "saved": "Bespaard",
+      "when": {
+        "day": "op {date}",
+        "week": "van {from} tot {to}",
+        "month": "in {date}",
+        "year": "in {date}"
+      },
+      "saved_when": "bespaard {when}",
+      "extra_when": "extra betaald {when}",
+      "cost_when": "betaald {when}",
+      "good_when": "goed voorspeld {when}",
+      "accuracy_when": "gemeten nauwkeurigheid {when}",
+      "nothing_when": "{when}",
+      "under_way": "nog bezig",
+      "partial": "{count} u zonder meting, niet in dit bedrag.",
+      "hours": "{count} van {total} u",
+      "no_price": "Geef op wat de installatie heeft gekost om te zien welk deel al is terugverdiend.",
+      "set_price": "Prijs invoeren",
+      "covered": "{percent} van de prijs terugverdiend",
+      "covered_at": {
+        "day": "Op {date}: {percent} van de prijs terugverdiend",
+        "month": "Eind {date}: {percent} van de prijs terugverdiend"
+      },
+      "of_price": "{saved} van {price}",
+      "before": "Eerder al bespaard",
+      "this": {
+        "month": "Deze maand",
+        "year": "Dit jaar"
+      },
+      "bought_later": "De installatie is na deze periode gekocht.",
+      "to_date": "Tot nu toe: {saved} bespaard sinds {since} ({percent}).",
+      "to_date_only": "Tot nu toe: {saved} bespaard sinds {since}.",
+      "payback": {
+        "year": "In het tempo van de laatste 12 maanden is de prijs terugverdiend",
+        "about": "rond {year}",
+        "wait": "Het jaar waarin de prijs is terugverdiend, verschijnt vanaf {date}, na twaalf maanden meten.",
+        "gaps": "In de laatste twaalf maanden ontbreken te veel uren om te schatten in welk jaar hij is terugverdiend.",
+        "done": "De prijs is terugverdiend.",
+        "never": "In het tempo van de laatste 12 maanden wordt hij niet terugverdiend."
+      },
+      "how": "Besparing: wat het huis op dezelfde uren aan het net had betaald, min wat het heeft betaald, verkoop inbegrepen. Het is het bedrag uit Overzicht. Het totaal begint bij de eerste meting: wat de installatie daarvoor opbracht, is niet bekend en telt niet mee. De terugverdiende prijs vergelijkt dit totaal met de aankopen en subsidies in de instellingen.",
+      "savings_by": {
+        "day": "Besparing per dag",
+        "week": "Besparing per week",
+        "month": "Besparing per maand",
+        "year": "Besparing per jaar"
+      },
+      "cost_by": {
+        "day": "Kosten per dag",
+        "week": "Kosten per week",
+        "month": "Kosten per maand",
+        "year": "Kosten per jaar"
+      },
+      "reliability_by": {
+        "day": "Betrouwbaarheid per dag",
+        "week": "Betrouwbaarheid per week",
+        "month": "Betrouwbaarheid per maand",
+        "year": "Betrouwbaarheid per jaar"
+      },
+      "open": {
+        "day": "Deze dag openen",
+        "week": "Deze week openen",
+        "month": "Deze maand openen",
+        "year": "Dit jaar openen"
+      },
+      "last": {
+        "day": "Laatste 30 dagen",
+        "week": "Laatste 13 weken",
+        "month": "Laatste 12 maanden"
+      },
+      "since_month": "Sinds {date}",
+      "pick": "Enter kiest deze periode.",
+      "autonomy": "Zelfvoorziening en eigen verbruik",
+      "reliability": "Betrouwbaarheid van de voorspellingen",
+      "days_one": "{count} van {total} dag",
+      "days_other": "{count} van {total} dagen",
+      "count_one": "{count} dag",
+      "count_other": "{count} dagen",
+      "unjudged": "Niet beoordeeld",
+      "told": "Vooraf opgegeven vertrouwen:",
+      "told_level": {
+        "good": "hoog",
+        "fair": "gemiddeld",
+        "poor": "laag"
+      },
+      "judged_how": "Zo wordt beoordeeld",
+      "judged_text": "Na afloop van een dag wordt de eerste voorspelling vergeleken met de metingen: zon, verbruik van het huis en batterijniveau. De dag krijgt het niveau van de zwakste van de drie. Hij wordt niet beoordeeld als er te veel metingen ontbreken of als de eerste voorspelling niet is bewaard.",
+      "starts": "Er is nog geen dag beoordeeld. De eerste volgt na middernacht, zodra de dag is gemeten.",
+      "since": "Dagen worden beoordeeld sinds {date}.",
+      "by_confidence": "Nauwkeurigheid per opgegeven vertrouwen",
+      "no_confidence": "Geen beoordeelde dag in deze periode heeft zijn vertrouwen. WattSlot bewaart het sinds versie 1.1.1.",
+      "confidence": {
+        "good": "Hoog vertrouwen",
+        "fair": "Gemiddeld vertrouwen",
+        "poor": "Laag vertrouwen"
+      },
+      "good_of_one": "{count} van {total} dagen goed voorspeld",
+      "good_of_other": "{count} van {total} dagen goed voorspeld",
+      "too_few": "te weinig dagen om te oordelen",
+      "gap": {
+        "usual": "Gebruikelijke afwijking",
+        "day": "Afwijking van de dag",
+        "none": "Geen beoordeelde dag in deze periode.",
+        "sun": "Zon",
+        "house": "Huis",
+        "capacity": "{percent} van de capaciteit"
+      },
+      "day_before": "de dag ervoor",
+      "week_before": "de week ervoor",
+      "detail": "Betrouwbaarheid in detail",
+      "cost": {
+        "help": "Deze prijs dient voor de meter in Verloop: het deel dat uw besparing al dekt. Aan de planning verandert niets.",
+        "none": "Nog niet opgegeven",
+        "purchase": "Aankoop",
+        "aid": "Subsidie",
+        "date": "Datum",
+        "amount": "Bedrag",
+        "label": "Naam",
+        "purchase_example": "Panelen, batterij…",
+        "aid_example": "Premie, terugbetaling…",
+        "remove": "Verwijderen",
+        "add_purchase": "Aankoop toevoegen",
+        "add_aid": "Subsidie toevoegen",
+        "net": "Prijs, na aftrek van subsidies",
+        "before": "De besparing telt vanaf de eerste meting. Is de installatie ouder, dan zit de opbrengst van daarvoor er niet bij.",
+        "empty": "Geef van elke regel datum en bedrag op, of verwijder hem.",
+        "failed": "De prijs kon niet worden opgeslagen. Probeer het opnieuw.",
+        "saved": "Prijs opgeslagen."
+      },
+      "pair": "{name}: {value}"
+    }
   },
   "news": {
     "close": "Sluiten",

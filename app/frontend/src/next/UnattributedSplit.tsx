@@ -9,6 +9,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { kwh as number, shareText, slotEnd, wholeHour } from "../plan/format";
 import type { Unattributed, UnattributedKind, UnattributedPart } from "./data";
 import Plot from "./Plot";
+import type { Period } from "./routes";
 import { energyText, roundedParts } from "./units";
 
 /** Part déjà arrondie avec les autres (``roundedParts``) : écrite telle quelle, sans centième inventé. */
@@ -20,7 +21,7 @@ const color = (kind: UnattributedKind) => `var(--nx-rest-${kind})`;
 /** Puissance arrondie : c'est une moyenne estimée. */
 const about = (watts: number) => (watts >= 50 ? Math.round(watts / 10) * 10 : watts);
 
-export function UnattributedSplit({ split, energy, period }: { split: Unattributed; energy: number; period: "day" | "month" | "year" }) {
+export function UnattributedSplit({ split, energy, period }: { split: Unattributed; energy: number; period: Period }) {
   const { language, t } = useI18n();
   const name = t("next.unattributed.name");
   if (split.parts.length === 0) return <p className="nx-note">{t("next.unattributed.short")}</p>;
@@ -46,7 +47,7 @@ export function UnattributedSplit({ split, energy, period }: { split: Unattribut
   const size = period === "year" ? 12 : 24;
   const bars = new Map(split.bars.map((bar) => [bar.start - by, bar.parts]));
   const [first, last] = [Math.min(...bars.keys()), Math.max(...bars.keys())];
-  const caption = t(`next.unattributed.chart_${period}`);
+  const caption = t(`next.unattributed.chart_${period === "week" ? "month" : period}`);
   return (
     <div className="nx-unattributed">
       <small className="nx-unattributed-title">{caption}</small>
@@ -81,7 +82,7 @@ export function UnattributedSplit({ split, energy, period }: { split: Unattribut
           const digits = period === "year" ? 1 : 2;
           const values = roundedParts(kinds.map((kind) => parts[kind] ?? 0), total, digits);
           return {
-            title: period === "month" ? `${title} · ${t("next.unattributed.mean")}` : title,
+            title: period === "week" || period === "month" ? `${title} · ${t("next.unattributed.mean")}` : title,
             rows: [
               { label: t("next.unattributed.total"), value: energyText(total, digits) },
               ...kinds.map((kind, index) => ({ label: t(`next.unattributed.${kind}`), value: rounded(values[index], digits), color: color(kind) })),

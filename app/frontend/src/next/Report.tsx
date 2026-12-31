@@ -13,6 +13,7 @@ import { endClock, percentText, sharePart, shareText, time, wholeHour } from "..
 import { LevelPill, QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
+import DeviceSavings from "./DeviceSavings";
 import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type Estimate, type PeriodReport, type Unmeasured } from "./data";
 import { chargeBehind, complete, dayCostState, gapText, shownSaving, type CostState } from "./cost";
 import { GapKeys } from "./coverage";
@@ -22,6 +23,7 @@ import { EnergyList } from "./EnergyList";
 import { countedOnce, leastOf } from "./upstream";
 import { DayRequests, RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
+import { savingsOf } from "./savings";
 import { Glyph } from "./icons";
 import { COLORS, coverageOf, dayTotals, floors, floorShares, namePlaces, NAME_LINES, gapsOf, partText, STACK, sum, trend, type Coverage, keptLines, steadyDay } from "./model";
 import { useHourPick, usePanel, useRequestsTab, type RequestsFocus } from "./panel";
@@ -37,7 +39,7 @@ import { DayCurves } from "./Timeline";
 import { co2Fact, co2Text } from "./co2";
 import { BatteryPhases, CompareChart } from "./Compare";
 import { CoverageNote, DayNav, lastMeasure, PeriodPicker } from "./PeriodPicker";
-import { dayName, periodName, periodStart, useFirstPeriod } from "./periods";
+import { dayName, periodName, periodStart, useFirstPeriod, type Period as LongPeriod } from "./periods";
 import { Btn, Facts, Message, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
 import { UnattributedSplit } from "./UnattributedSplit";
@@ -621,14 +623,55 @@ function DevicesShare({ devices, estimates, unmeasured, total, period, last, end
   );
 }
 
+/** Après le compte des économies : à quelles heures tombe la consommation que rien n'explique, et ce
+ * que les listes ne disent pas. */
+function RestOfHouse({ devices, estimates, unmeasured, total, period, last, ended }: { devices: DeviceEnergy[]; estimates: Estimate[]; unmeasured: Unmeasured | null; total: number | null; period: Period; last: string; ended: boolean }) {
+  const { language, t } = useI18n();
+  const { today } = useShell();
+  const once = countedOnce(devices);
+  const covered = once.reduce((all, item) => all + (item.covered_kwh ?? 0), 0);
+  const outside = once.reduce((all, item) => all + (item.energy_kwh ?? 0), 0) - covered;
+  const unseen = ended ? estimates.filter((item) => item.energy_kwh <= 0 && !item.parent && !item.linked) : [];
+  const known = devices.some((item) => item.covered_kwh != null);
+  return (
+    <div className="nx-savings-rest">
+      {unmeasured && total !== null && (
+        <>
+          <h3>{t("next.unattributed.name")}</h3>
+          <p className="nx-note">
+            {energyText(unmeasured.energy_kwh)} · {t("next.unattributed.of_house", { percent: sharePart((100 * unmeasured.energy_kwh) / total) })}
+          </p>
+          {unmeasured.split && <UnattributedSplit split={unmeasured.split} energy={unmeasured.energy_kwh} period={period} />}
+        </>
+      )}
+      {unseen.length > 0 && <p className="nx-note">{t(period === "day" ? "next.unmetered.unseen_day" : "next.unmetered.unseen", { devices: new Intl.ListFormat(language).format(unseen.map((item) => namesOf(item.names))) })}</p>}
+      {last >= shiftDay(today, -28) && <Suggestion />}
+      {known && outside > 0.5 && <p className="nx-note">{t("next.share_outside", { energy: energyText(outside) })}</p>}
+      {known && total !== null && covered > total * 1.02 && covered - total > 0.1 && <p className="nx-note">{t("next.share_over")}</p>}
+    </div>
+  );
+}
+
 /** Équipements de la période, du plus gros au plus petit, à la même échelle ; ce qu'aucun
  * n'explique est dit au-dessus, hors du classement. */
-export function DevicesPane({ devices, estimates = [], unmeasured, total, period, last, ended = true, note }: { devices: DeviceEnergy[]; estimates?: Estimate[]; last: string; ended?: boolean; unmeasured: Unmeasured | null; total: number | null; period: Period; note?: string }) {
+export function DevicesPane({ devices, estimates = [], unmeasured, balance, period, last, ended = true, note }: { devices: DeviceEnergy[]; estimates?: Estimate[]; last: string; ended?: boolean; unmeasured: Unmeasured | null; balance: Balance; period: Period; note?: string }) {
   const { t } = useI18n();
   const { go } = usePanel();
+  const total = balance.consumption_kwh;
   const every = withEstimates(devices, estimates);
   const shown = every.filter((item) => (item.energy_kwh ?? 0) >= 0.005 || (item.partial_kwh ?? 0) >= 0.05 || item.estimate?.parent || item.estimate?.missing_hours).sort((a, b) => (leastOf(b) ?? 0) - (leastOf(a) ?? 0));
+  // Une ligne commune à plusieurs équipements ouvre le premier.
+  const open = (key: string) => go({ view: "devices", device: key.startsWith(PREFIX) ? key.split("+")[0] : key, tab: null });
   if (shown.length === 0 && !unmeasured) return <Message title={t("next.no_device_energy")} />;
+  const savings = savingsOf(devices, estimates, balance);
+  if (savings) {
+    return (
+      <div className="nx-devices-pane nx-devices-savings">
+        <DeviceSavings savings={savings} every={every} note={note} onOpen={open} />
+        <RestOfHouse devices={devices} estimates={estimates} unmeasured={unmeasured} total={total} period={period} last={last} ended={ended} />
+      </div>
+    );
+  }
   return (
     <div className="nx-devices-pane">
       <DevicesShare devices={devices} estimates={estimates} unmeasured={unmeasured} total={total} period={period} last={last} ended={ended} />
@@ -636,8 +679,7 @@ export function DevicesPane({ devices, estimates = [], unmeasured, total, period
         devices={shown}
         every={every}
         note={note}
-        // Une ligne commune à plusieurs équipements ouvre le premier.
-        onOpen={(key) => go({ view: "devices", device: key.startsWith(PREFIX) ? key.split("+")[0] : key, tab: null })}
+        onOpen={open}
       />
     </div>
   );
@@ -952,7 +994,7 @@ function DayTabContent({ tab, whole, report, view, footnote }: { tab: DayTab; wh
   if (tab === "cost") return <CostPane balance={report.balance} state={dayCostState(report)} costs={report.costs} solar={report.solar} battery={report.battery} footnote={footnote} day={report} head={<DayCostHead report={whole} measured={report.basis === "measured"} />} />;
   if (tab === "consumption") return <ConsumptionPane report={report} />;
   if (tab === "devices") {
-    return <DevicesPane devices={report.devices} estimates={report.estimates} last={report.day} ended={report.when === "past"} unmeasured={report.unmeasured} total={(report.measured ?? report).balance.consumption_kwh} period="day" note={report.when === "today" ? t("next.devices_so_far") : report.when === "future" ? t("next.devices_planned") : undefined} />;
+    return <DevicesPane devices={report.devices} estimates={report.estimates} last={report.day} ended={report.when === "past"} unmeasured={report.unmeasured} balance={(report.measured ?? report).balance} period="day" note={report.when === "today" ? t("next.devices_so_far") : report.when === "future" ? t("next.devices_planned") : undefined} />;
   }
   // Une prévision porte sur le jour entier : elle ne se compare pas à une partie du jour.
   return <ForecastPane report={whole} view={view} />;
@@ -1026,6 +1068,7 @@ export function ReportScreen({ period, start }: { period: Period; start: string 
       onChange={(key) => go({ view: "report", period: key, start: null })}
       tabs={[
         { key: "day", label: t("next.period.day") },
+        { key: "week", label: t("next.period.week") },
         { key: "month", label: t("next.period.month") },
         { key: "year", label: t("next.period.year") },
       ]}
@@ -1130,7 +1173,7 @@ function DayReportScreen({ tabs, start }: { tabs: React.ReactNode; start: string
   );
 }
 
-function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs: React.ReactNode; start: string | null }) {
+function PeriodScreen({ period, tabs, start }: { period: LongPeriod; tabs: React.ReactNode; start: string | null }) {
   const { language, t } = useI18n();
   const { axis, code, money, symbol } = useCurrency();
   const { go } = usePanel();
@@ -1145,20 +1188,20 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
   const open = (next: string) => go({ view: "report", period, start: next === current ? null : next });
   const buckets = report?.buckets ?? [];
   const bucketName = (value: string) =>
-    new Date(`${value}T12:00:00`).toLocaleDateString(language, period === "month" ? { weekday: "short", day: "numeric", month: "short" } : { month: "long" });
-  // Jours du mois ou mois de l'année : une place par case, même sans donnée.
-  const size = period === "month" ? new Date(Date.UTC(Number(shown.slice(0, 4)), Number(shown.slice(5, 7)), 0)).getUTCDate() : 12;
-  const ticks = (period === "month" ? [1, 5, 10, 15, 20, 25, 30].filter((day) => day <= size) : [1, 3, 5, 7, 9, 11]).map((value) => ({
+    new Date(`${value}T12:00:00`).toLocaleDateString(language, period === "year" ? { month: "long" } : { weekday: "short", day: "numeric", month: "short" });
+  // Jours de la semaine ou du mois, mois de l'année : une place par case, même sans donnée.
+  const size = period === "week" ? 7 : period === "month" ? new Date(Date.UTC(Number(shown.slice(0, 4)), Number(shown.slice(5, 7)), 0)).getUTCDate() : 12;
+  const ticks = (period === "week" ? [1, 2, 3, 4, 5, 6, 7] : period === "month" ? [1, 5, 10, 15, 20, 25, 30].filter((day) => day <= size) : [1, 3, 5, 7, 9, 11]).map((value) => ({
     x: value - 0.5,
-    label: period === "month" ? String(value) : new Date(Date.UTC(2026, value - 1, 15)).toLocaleDateString(language, { month: "short" }),
+    label: period === "week" ? new Date(`${shiftDay(shown, value - 1)}T12:00:00`).toLocaleDateString(language, { weekday: "short", day: "numeric" }) : period === "month" ? String(value) : new Date(Date.UTC(2026, value - 1, 15)).toLocaleDateString(language, { month: "short" }),
   }));
   // Chaque jour ou mois de la période, avec ou sans données.
   const cells = Array.from({ length: size }, (_, index) => {
-    const value = period === "month" ? `${shown.slice(0, 8)}${String(index + 1).padStart(2, "0")}` : `${shown.slice(0, 4)}-${String(index + 1).padStart(2, "0")}-01`;
+    const value = period !== "year" ? shiftDay(shown, index) : `${shown.slice(0, 4)}-${String(index + 1).padStart(2, "0")}-01`;
     const balance = buckets.find((bucket) => bucket.start === value)?.balance;
     // Jour ou mois en cours : pas fini, ce qui n'est pas « mesuré en partie ». Avant sa première
     // heure close, il n'a encore rien, et rien ne lui manque.
-    const now = value === (period === "month" ? today : periodStart("month", today));
+    const now = value === (period === "year" ? periodStart("month", today) : today);
     const begun = balance !== undefined && balance.hours + balance.hours_missing > 0;
     const state = now && !begun ? "future" : coverageOf(value, balance, today, report?.measured_from);
     const open = !now || !report ? undefined : begun && report.measured_to ? t("next.open.until", lastMeasure(report.measured_to, language)) : "";
@@ -1168,14 +1211,14 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
   const states = new Set(cells.map((cell) => cell.state));
   const coverage = report && <CoverageNote report={report} />;
   const footnote = () => {
-    // Deux mois se comparent seulement s'ils sont mesurés et chiffrés en entier.
+    // Deux semaines ou deux mois se comparent seulement s'ils sont mesurés et chiffrés en entier.
     if (!report || period === "year" || shown === current || shown === first || report.balance.cost_eur === null) return "";
     const { cost_eur: cost, hours, hours_missing, hours_priced } = report.balance;
     const former = hours_missing === 0 && hours_priced === hours ? report.previous_cost_eur : null;
     if (former === null) return t("next.not_compared");
     return gapText(cost, former, "before", { code, money }, t);
   };
-  const open_ = (value: string) => go(period === "month" ? { view: "report", period: "day", start: value } : { view: "report", period: "month", start: value });
+  const open_ = (value: string) => go({ view: "report", period: period === "year" ? "month" : "day", start: value });
   return (
     <Split
       name="report"
@@ -1234,14 +1277,14 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
               )}
               {tab === "cost" && (
                 <div className="nx-consumption nx-day-energy nx-costs">
-                  <h3>{t(period === "month" ? "next.cost_by_day" : "next.cost_by_month")}</h3>
+                  <h3>{t(period === "year" ? "next.cost_by_month" : "next.cost_by_day")}</h3>
                   {(states.has("missing") || states.has("partial") || cells.some((cell) => cell.open)) && (
                     <div className="nx-keys">
                       <GapKeys states={states} open={cells.some((cell) => cell.open)} />
                     </div>
                   )}
                   <Plot
-                    label={t(period === "month" ? "next.cost_by_day" : "next.cost_by_month")}
+                    label={t(period === "year" ? "next.cost_by_month" : "next.cost_by_day")}
                     unit={symbol}
         money={axis}
                     domain={[0, size]}
@@ -1297,7 +1340,7 @@ function PeriodScreen({ period, tabs, start }: { period: "month" | "year"; tabs:
                   </ul>
                 </div>
               )}
-              {tab === "devices" && <DevicesPane devices={report.devices} estimates={report.estimates} last={report.end} unmeasured={report.unmeasured} total={report.balance.consumption_kwh} period={period} note={t("next.devices_cost")} />}
+              {tab === "devices" && <DevicesPane devices={report.devices} estimates={report.estimates} last={report.end} unmeasured={report.unmeasured} balance={report.balance} period={period} note={t("next.devices_cost")} />}
             </div>
           )}
           {!report && !read.loading && (

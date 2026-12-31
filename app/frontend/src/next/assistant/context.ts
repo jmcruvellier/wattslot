@@ -4,14 +4,17 @@
 import { createContext, useContext, useEffect } from "react";
 
 import { zoned } from "../../i18n/homeTime";
+import type { Language } from "../../i18n/translate";
+import { shiftDay } from "../data";
 import type { House } from "../home";
 import type { Panel } from "../panel";
+import { periodName, periodStart } from "../periods";
 import type { NextRoute } from "../routes";
 
 export interface ScreenContext {
   screen: "now" | "day" | "week" | "period" | "device" | "cycle" | "battery" | "home" | "settings";
   day?: string;
-  period?: "month" | "year";
+  period?: "week" | "month" | "year";
   device?: string;
   cycle?: string;
 }
@@ -72,8 +75,14 @@ export function screenOf(route: NextRoute, panel: Panel | null, focus: Focus | n
       return onDay(route.date ?? today);
     case "week":
       return make({ screen: "week" }, t("next.ask.on.week"));
+    // Suivi : la même période que dans Bilan, dont l'Assistant connaît les chiffres.
+    case "follow":
     case "report": {
-      if (route.period === "day") return onDay(route.start ?? today);
+      if (route.period === "day") return onDay(route.start ?? (route.view === "follow" ? shiftDay(today, -1) : today));
+      if (route.period === "week") {
+        const week = periodStart("week", route.start ?? (route.view === "follow" ? shiftDay(today, -7) : today));
+        return make({ screen: "period", day: week, period: "week" }, t("next.ask.on.report", { period: periodName("week", week, language as Language) }));
+      }
       const month = route.period === "month";
       const start = `${(route.start ?? today).slice(0, month ? 7 : 4)}${month ? "-01" : "-01-01"}`;
       return make({ screen: "period", day: start, period: route.period }, t("next.ask.on.report", { period: date(start, month ? { month: "long", year: "numeric" } : { year: "numeric" }) }));

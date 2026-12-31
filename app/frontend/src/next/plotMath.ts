@@ -32,6 +32,7 @@ export interface Line {
   dots?: boolean; // nombres entiers sur leur propre axe de droite : un point par valeur, creux s'il n'est qu'un minimum
   area?: boolean;
   dashes?: boolean; // tirets longs : une prévision à côté de la courbe du jour, dont la suite est en points
+  marked?: boolean; // un point sur chaque valeur : deux ou trois ne font pas une courbe
   weight?: "strong" | "light"; // courbe choisie parmi plusieurs, ou une des autres
 }
 

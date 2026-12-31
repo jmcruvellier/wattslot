@@ -95,6 +95,10 @@ export interface Balance {
   subscription_eur: number | null;
   export_income_eur: number | null;
   reference_cost_eur: number | null;
+  // Achat évité par le soleil direct et par la batterie ; acheté pour la recharger, sans être consommé.
+  saved_solar_eur?: number | null;
+  saved_battery_eur?: number | null;
+  recharge_eur?: number | null;
   // CO₂ des achats, sur les seules heures dont l'intensité du réseau est connue.
   co2_kg?: number | null;
   co2_import_kwh?: number | null;
@@ -129,10 +133,12 @@ export interface DeviceEnergy {
   covered_kwh?: number | null;
   priced_kwh?: number | null;
   priced_cost_eur?: number | null;
+  saved_solar_eur?: number | null; // achat évité sur cette même part
+  saved_battery_eur?: number | null;
   // Branché derrière un autre, dont la mesure le compte déjà ; ``outside`` : les seules heures où
   // celle-ci manque.
   parent?: string | null;
-  outside?: { energy_kwh: number | null; cost_eur: number | null; covered_kwh: number | null; priced_kwh: number | null; priced_cost_eur: number | null } | null;
+  outside?: { energy_kwh: number | null; cost_eur: number | null; covered_kwh: number | null; priced_kwh: number | null; priced_cost_eur: number | null; saved_solar_eur?: number | null; saved_battery_eur?: number | null } | null;
   // En amont d'autres : ce qu'ils ont consommé pendant qu'il n'était pas mesuré, ce qu'aucun d'eux
   // n'explique, et s'ils comptent plus que lui.
   partial_kwh?: number | null;
@@ -359,6 +365,8 @@ export interface Estimate {
   covered_kwh?: number | null;
   priced_kwh?: number | null;
   priced_cost_eur?: number | null;
+  saved_solar_eur?: number | null;
+  saved_battery_eur?: number | null;
   days: number;
   slots: [number, number][];
   reduced?: boolean; // des mesures ont changé depuis
@@ -417,7 +425,7 @@ export interface DayReport {
 }
 
 export interface PeriodReport {
-  period: "month" | "year";
+  period: "week" | "month" | "year";
   start: string;
   end: string;
   since: string | null;
