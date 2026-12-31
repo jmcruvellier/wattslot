@@ -46,8 +46,8 @@ export function countedOnce<T extends DeviceEnergy>(devices: T[], every: Linked[
   const keys = new Set(devices.map((item) => item.key));
   return devices.map((item) => {
     if (!ancestors(item.key, parents).some((key) => keys.has(key))) return item;
-    const { energy_kwh = null, cost_eur = null, covered_kwh = null, priced_kwh = null, priced_cost_eur = null } = item.outside ?? {};
-    return { ...item, energy_kwh, cost_eur, covered_kwh, priced_kwh, priced_cost_eur };
+    const { energy_kwh = null, cost_eur = null, covered_kwh = null, priced_kwh = null, priced_cost_eur = null, saved_solar_eur = null, saved_battery_eur = null } = item.outside ?? {};
+    return { ...item, energy_kwh, cost_eur, covered_kwh, priced_kwh, priced_cost_eur, saved_solar_eur, saved_battery_eur };
   });
 }
 

@@ -2363,7 +2363,9 @@
       "report": "Balance",
       "devices": "Aparatos",
       "settings": "Ajustes",
-      "run": "Poner en marcha"
+      "run": "Poner en marcha",
+      "follow": "Seguimiento",
+      "planning_short": "Plan"
     },
     "tabs": {
       "now": "Ahora",
@@ -2508,7 +2510,8 @@
     "period": {
       "day": "Día",
       "month": "Mes",
-      "year": "Año"
+      "year": "Año",
+      "week": "Semana"
     },
     "tab": {
       "cost": "Coste",
@@ -2806,7 +2809,8 @@
         "backup": "Copia de seguridad",
         "tools": "Herramientas avanzadas",
         "help": "Ayuda y apoyo",
-        "news": "Novedades"
+        "news": "Novedades",
+        "cost": "Precio de la instalación"
       },
       "words": {
         "tariff": "tarifa precio valle cuota",
@@ -2826,7 +2830,8 @@
         "connection": "conexión dirección token",
         "backup": "exportar importar compartir",
         "tools": "modelo grafo biblioteca ontología",
-        "help": "opinión error donación glosario novedades"
+        "help": "opinión error donación glosario novedades",
+        "cost": "compra ayuda rentabilidad ahorro paneles batería"
       },
       "with_both": "Con paneles y batería",
       "with_solar": "Con paneles fotovoltaicos",
@@ -3728,7 +3733,168 @@
     },
     "check_count_one": "{count} aparato por comprobar",
     "check_count_other": "{count} aparatos por comprobar",
-    "unusual_power": "Potencia inusual"
+    "unusual_power": "Potencia inusual",
+    "savings": {
+      "paid": "Red",
+      "solar": "Sol",
+      "battery": "Batería",
+      "key": {
+        "paid": "Pagado a la red",
+        "solar": "Ahorrado, sol directo",
+        "battery": "Ahorrado, batería"
+      },
+      "bar": "Barra completa: lo que habría costado el aparato sin sol ni batería.",
+      "device": "Aparato",
+      "saved": "Ahorrado",
+      "amount": "{amount} ahorrados",
+      "of_which": "De ello, {device}",
+      "estimated": "De ello, {device} (estimación)",
+      "others": "{count} aparatos más",
+      "rest": "Resto de la casa",
+      "rest_help": "Consumo no medido por separado.",
+      "devices": "Aparatos medidos",
+      "sold": "Venta a la red",
+      "recharge": "Carga de la batería desde la red",
+      "house": "Ahorro de la casa",
+      "how": "Cómo se reparte",
+      "how_text": "En cada hora, un aparato recibe la misma parte de sol y de batería que toda la casa. Lo que ha ahorrado es el precio de la red a esa hora, para esa parte. La electricidad comprada para cargar la batería se descuenta al final, en una línea aparte. El total es la diferencia entre el coste de la casa y lo que habría pagado sin sol ni batería."
+    },
+    "follow": {
+      "profit": "Rentabilidad",
+      "saved": "Ahorrado",
+      "when": {
+        "day": "el {date}",
+        "week": "del {from} al {to}",
+        "month": "en {date}",
+        "year": "en {date}"
+      },
+      "saved_when": "ahorrados {when}",
+      "extra_when": "pagados de más {when}",
+      "cost_when": "pagados {when}",
+      "good_when": "bien previstos {when}",
+      "accuracy_when": "precisión comprobada {when}",
+      "nothing_when": "{when}",
+      "under_way": "en curso",
+      "partial": "{count} h sin medición, ausentes de este importe.",
+      "hours": "{count} h de {total}",
+      "no_price": "Indique lo que costó la instalación para saber qué parte ya está cubierta.",
+      "set_price": "Introducir el precio",
+      "covered": "{percent} del precio cubierto",
+      "covered_at": {
+        "day": "El {date}: {percent} del precio cubierto",
+        "month": "Fin de {date}: {percent} del precio cubierto"
+      },
+      "of_price": "{saved} de {price}",
+      "before": "Ya ahorrado antes",
+      "this": {
+        "month": "Este mes",
+        "year": "Este año"
+      },
+      "bought_later": "La instalación se compró después de este periodo.",
+      "to_date": "Hasta hoy: {saved} ahorrados desde {since} ({percent}).",
+      "to_date_only": "Hasta hoy: {saved} ahorrados desde {since}.",
+      "payback": {
+        "year": "Al ritmo de los últimos 12 meses, precio cubierto",
+        "about": "hacia {year}",
+        "wait": "El año en que se cubrirá el precio aparecerá a partir de {date}, tras doce meses de mediciones.",
+        "gaps": "Faltan demasiadas horas en los últimos doce meses para estimar el año en que se cubrirá.",
+        "done": "El precio está cubierto.",
+        "never": "Al ritmo de los últimos 12 meses, no se cubriría."
+      },
+      "how": "Ahorro: lo que la casa habría pagado a la red a las mismas horas, menos lo que ha pagado, venta incluida. Es el importe de Balance. El acumulado empieza con la primera medición: lo que la instalación aportó antes no se conoce y no se cuenta. El precio cubierto compara este acumulado con las compras y ayudas indicadas en los ajustes.",
+      "savings_by": {
+        "day": "Ahorro por día",
+        "week": "Ahorro por semana",
+        "month": "Ahorro por mes",
+        "year": "Ahorro por año"
+      },
+      "cost_by": {
+        "day": "Coste por día",
+        "week": "Coste por semana",
+        "month": "Coste por mes",
+        "year": "Coste por año"
+      },
+      "reliability_by": {
+        "day": "Fiabilidad por día",
+        "week": "Fiabilidad por semana",
+        "month": "Fiabilidad por mes",
+        "year": "Fiabilidad por año"
+      },
+      "open": {
+        "day": "Abrir este día",
+        "week": "Abrir esta semana",
+        "month": "Abrir este mes",
+        "year": "Abrir este año"
+      },
+      "last": {
+        "day": "Últimos 30 días",
+        "week": "Últimas 13 semanas",
+        "month": "Últimos 12 meses"
+      },
+      "since_month": "Desde {date}",
+      "pick": "Intro elige este periodo.",
+      "autonomy": "Autonomía y autoconsumo",
+      "reliability": "Fiabilidad de las previsiones",
+      "days_one": "{count} día de {total}",
+      "days_other": "{count} días de {total}",
+      "count_one": "{count} día",
+      "count_other": "{count} días",
+      "unjudged": "Sin evaluar",
+      "told": "Confianza anunciada antes del día:",
+      "told_level": {
+        "good": "alta",
+        "fair": "media",
+        "poor": "baja"
+      },
+      "judged_how": "Cómo se evalúa",
+      "judged_text": "Al terminar cada día, su primera previsión se compara con las mediciones: sol, consumo de la casa y nivel de la batería. El día recibe el nivel de la peor de las tres. No se evalúa si faltan demasiadas mediciones o si no se guardó la primera previsión.",
+      "starts": "Aún no se ha evaluado ningún día. El primero lo será después de medianoche, una vez medido el día.",
+      "since": "Los días se evalúan desde el {date}.",
+      "by_confidence": "Precisión según la confianza anunciada",
+      "no_confidence": "Ningún día evaluado de este periodo tiene su confianza anunciada. WattSlot la guarda desde la versión 1.1.1.",
+      "confidence": {
+        "good": "Confianza alta",
+        "fair": "Confianza media",
+        "poor": "Confianza baja"
+      },
+      "good_of_one": "{count} día bien previsto de {total}",
+      "good_of_other": "{count} días bien previstos de {total}",
+      "too_few": "pocos días para juzgar",
+      "gap": {
+        "usual": "Diferencia habitual",
+        "day": "Diferencia del día",
+        "none": "Ningún día evaluado en este periodo.",
+        "sun": "Sol",
+        "house": "Casa",
+        "capacity": "{percent} de su capacidad"
+      },
+      "day_before": "el día anterior",
+      "week_before": "la semana anterior",
+      "detail": "Detalle de la fiabilidad",
+      "cost": {
+        "help": "Este precio sirve para el indicador de Seguimiento: la parte ya cubierta por su ahorro. No cambia nada en la planificación.",
+        "none": "Aún sin indicar",
+        "purchase": "Compra",
+        "aid": "Ayuda",
+        "date": "Fecha",
+        "amount": "Importe",
+        "label": "Nombre",
+        "purchase_example": "Paneles, batería…",
+        "aid_example": "Subvención, reembolso…",
+        "remove": "Quitar",
+        "add_purchase": "Añadir una compra",
+        "add_aid": "Añadir una ayuda",
+        "net": "Precio, ayudas deducidas",
+        "before": "El ahorro se cuenta desde la primera medición. Si la instalación es más antigua, no incluye lo que aportó antes.",
+        "empty": "Indique la fecha y el importe de cada línea, o quítela.",
+        "failed": "No se pudo guardar el precio. Vuelva a intentarlo.",
+        "saved": "Precio guardado."
+      },
+      "pair": "{name}: {value}",
+      "without_price": "Sin precio conocido",
+      "unpriced": "{count} h sin precio conocido, ausentes de este importe.",
+      "uncounted": "{count} h sin precio conocido no están incluidas."
+    }
   },
   "news": {
     "close": "Cerrar",

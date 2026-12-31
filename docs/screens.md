@@ -2,7 +2,7 @@
 
 *[Version française](fr/screens.md) · [User guide](README.md)*
 
-WattSlot 1.1.0 has a new interface: three screens, **Schedule**, **Report** and **Devices**, plus **Settings** and an **Assistant** panel. The menu is at the top on a computer, at the bottom on a phone. Your data, your settings and your plan are the same as before.
+WattSlot 1.1.0 has a new interface: four screens, **Schedule**, **Report**, **Devices** and **Tracking**, plus **Settings** and an **Assistant** panel. The menu is at the top on a computer, at the bottom on a phone. Your data, your settings and your plan are the same as before.
 
 The previous interface is still there for a while: **Settings › Display › Interface › Previous interface**. Its screens are described in [The previous interface](classic-screens.md), with [where each thing has moved](classic-screens.md#where-to-find-it-in-the-new-interface).
 
@@ -75,7 +75,7 @@ Tap the name of a curve or of a colour, above a chart, to hide it; tap again to 
 
 ## Report
 
-What a **day**, a **month** or a **year** cost, against what it would have cost without the sun and the battery, and where the energy of the home came from.
+What a **day**, a **week**, a **month** or a **year** cost, against what it would have cost without the sun and the battery, and where the energy of the home came from.
 
 ![Report of a day](images/en/report-desktop-light.png)
 
@@ -83,10 +83,11 @@ What a **day**, a **month** or a **year** cost, against what it would have cost 
 - An amount under one cent reads *< €0.01*; *€0.00* means that nothing was paid. Each amount is rounded on its own, so the lines may differ from their total by a cent.
 - Under the house, **Solar production** says how much the panels produced and where it went: used directly, to the battery, to the grid. The house itself shows what the home consumed, so *Direct solar* is only part of the production.
 - Today's report counts the measured hours, then the forecast until midnight: this is the **Estimated end of day**. **Measured** keeps the measured hours only, in every tab except the forecast; it then gives the same figures as today's bar in the month.
-- A month and a year count measurements only. The day or month **in progress** has a dashed outline, and says until when it is measured; hatching is for missing measurements.
+- A week, a month and a year count measurements only. The day or month **in progress** has a dashed outline, and says until when it is measured; hatching is for missing measurements.
 - When the cost is above what it would have been without the sun and the battery, the sentence says what the figure is worth: *so far*, *expected over the day*, *over the day*, or *over the measured hours* when some are missing. The charge of the battery from the grid is given as the cause only when it explains the difference by itself, with no hour missing.
 - **How it is calculated** gives the prices and the hours behind the figures.
 - What is not measured is written as such: hours without measurements are left out of the totals and counted, never estimated in silence.
+- **Devices** gives, for each measured device, what it paid to the grid and what the sun and the battery saved it. The whole bar is what it would have cost without them. *Rest of the home* is what is not measured separately. The selling of electricity and the grid charge of the battery have their own lines, so the total is the saving shown on the left.
 - **Unattributed consumption**, in the devices tab, is what the home used without any tracked device explaining it. A chart shows the hours it falls in (the months, for a year), and WattSlot breaks it down from the habits of the home:
   - *Background consumption*: the level of the quiet hours, day and night, with its average power;
   - *Recurring consumption*: what comes back at the same hours, at least one day in four or almost every week on the same day;
@@ -95,6 +96,18 @@ What a **day**, a **month** or a **year** cost, against what it would have cost 
 
   This is an estimate, made from the 28 closest measured days, before and after: that of the last two weeks may still move a little, never the total. WattSlot does not guess which appliance is running. It takes 14 measured days; below that, only the total is given.
 - A day keeps its measurements for as long as the hourly history (15 months by default).
+
+## Tracking
+
+What the sun and the battery bring in, and how reliable the forecasts are, over time. Everything on the screen follows the **day**, **week**, **month** or **year** you choose; touching a bar chooses its period too.
+
+- **Payback**: what was saved over the period, then the part of the price of the installation covered at its end. Enter that price, and the grants, in **Settings › Price of the installation**. The line *To date* does not follow the period.
+- The saving is the one of **Report**: what the home would have paid to the grid at the same hours, minus what it paid. It counts from the first measurement of WattSlot: what the installation earned before is not known.
+- The year when the price will be covered comes from the last twelve months. It is given only once they are measured almost entirely, and it is an order of magnitude: prices and habits change.
+- **Reliability of the forecasts**: each finished day, its first forecast is compared with the measurements for the sun, the home and the battery. The day takes the level of the worst of the three.
+- **Accuracy by confidence given** says whether a high confidence was worth more than a low one. No percentage is given below 14 days.
+- The report and the reliability of each day are kept for good, even once the hourly history is deleted. Days without a first forecast stay *not judged*: nothing is rebuilt.
+- Without panels or battery, the screen shows the cost of each period instead of the savings.
 
 ## Devices
 
@@ -143,7 +156,7 @@ Everything is on one page, with a search field.
 
 ![Settings](images/en/preferences-desktop-light.png)
 
-- **Electricity**: your [contract](tariffs.md), your **priority** (lowest cost, self-sufficiency…), your grid connection.
+- **Electricity**: your [contract](tariffs.md), your **priority** (lowest cost, self-sufficiency…), your grid connection, the **price of the installation** for **Tracking**.
 - **Installation**: **your home** (solar panels, [batteries](battery.md)), **rules of a device**, **add a device**.
 - **Preferences**
   - **Notifications**: which messages, on which device, quiet hours ([Notifications](notifications.md)).

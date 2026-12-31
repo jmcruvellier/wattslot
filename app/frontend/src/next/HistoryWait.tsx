@@ -5,16 +5,17 @@ import { useEffect, useState } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
 import { useApi } from "./data";
+import type { Period } from "./periods";
 import { Message } from "./ui";
 
 const PATIENCE_MS = 3000;
 
-export default function HistoryWait({ period, start, loading }: { period: "month" | "year"; start: string; loading: boolean }) {
+export default function HistoryWait({ period, start, loading }: { period: Period; start: string; loading: boolean }) {
   const { t } = useI18n();
   return loading ? <Waiting key={`${period}-${start}`} period={period} start={start} /> : <Message title={t("next.unavailable")} />;
 }
 
-function Waiting({ period, start }: { period: "month" | "year"; start: string }) {
+function Waiting({ period, start }: { period: Period; start: string }) {
   const { t } = useI18n();
   const [long, setLong] = useState(false);
   useEffect(() => {

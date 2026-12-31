@@ -347,6 +347,7 @@ export default function Plot({
                 {line.dots && <path className="nx-line nx-line-halo" d={paths.solid + paths.dashed} />}
                 <path className="nx-line" d={paths.solid} stroke={line.color} />
                 <path className={`nx-line ${line.dots || line.dashes ? "nx-line-least" : "nx-line-planned"}`} d={paths.dashed} stroke={line.color} />
+                {line.marked && line.points.map((item) => item.y !== null && <circle key={item.x} className="nx-dot" cx={sx(item.x)} cy={scale(line)(item.y)} r={3.5 * zoom} style={{ color: line.color }} />)}
                 {line.dots &&
                   line.points.map((item) =>
                     item.y === null ? null : (

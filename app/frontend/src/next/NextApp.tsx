@@ -21,6 +21,7 @@ import { FocusContext, screenOf, type Focus } from "./assistant/context";
 import { AssistantProvider, useAssistantState } from "./assistant/useAssistant";
 import { useApi, useTodayView, type DeviceSummary } from "./data";
 import { DevicesScreen } from "./Devices";
+import { FollowScreen } from "./Follow";
 import { useFreshness } from "./freshness";
 import { HouseContext, type House } from "./home";
 import { BrandMark, Glyph, Opening, type Glyph as GlyphName } from "./icons";
@@ -38,7 +39,7 @@ import { useSuggested } from "./unmetered";
 
 const AssistantPanel = lazy(() => import("./assistant/AssistantPanel"));
 
-type Section = "planning" | "report" | "devices" | "settings";
+type Section = "planning" | "report" | "devices" | "follow" | "settings";
 
 const SECTION: Record<NextRoute["view"], Section> = {
   now: "planning",
@@ -46,6 +47,7 @@ const SECTION: Record<NextRoute["view"], Section> = {
   week: "planning",
   report: "report",
   devices: "devices",
+  follow: "follow",
   settings: "settings",
 };
 
@@ -175,6 +177,7 @@ export default function NextApp() {
     { section: "planning", icon: "calendar", route: { view: "now" } },
     { section: "report", icon: "report", route: { view: "report", period: "day", start: null } },
     { section: "devices", icon: "devices", route: { view: "devices", device: null, tab: null } },
+    { section: "follow", icon: "trend", route: { view: "follow", period: "day", start: null } },
     { section: "settings", icon: "sliders", route: { view: "settings", page: null } },
   ];
   const running = panel?.kind === "run";
@@ -203,7 +206,7 @@ export default function NextApp() {
                       onClick={() => setPanel(null)}
                     >
                       <Glyph name={link.icon} size={22} />
-                      <span>{t(`next.nav.${link.section}`)}</span>
+                      <NavName section={link.section} />
                       {link.section === "devices" && <Count value={unusual + (suggested ? 1 : 0)} title={waiting} level={unusual > 0 ? "alert" : undefined} />}
                       {link.section === "settings" && problems.length > 0 && (
                         <b data-level={status?.level} title={problemsText(problems, t)}>{problems.length}</b>
@@ -260,6 +263,22 @@ export default function NextApp() {
   );
 }
 
+/** Nom d'un bouton ; son nom court sur téléphone, dans les langues où six noms ne tiennent pas. */
+function NavName({ section }: { section: Section }) {
+  const { t } = useI18n();
+  const name = t(`next.nav.${section}`);
+  const short = section === "planning" ? t("next.nav.planning_short") : name;
+  if (short === name) return <span>{name}</span>;
+  return (
+    <span>
+      <span className="nx-nav-long">{name}</span>
+      <span className="nx-nav-short" aria-hidden="true">
+        {short}
+      </span>
+    </span>
+  );
+}
+
 function Screen({ route, health, returned }: { route: NextRoute; health: Health | undefined; returned: string | null }) {
   switch (route.view) {
     case "now":
@@ -270,6 +289,8 @@ function Screen({ route, health, returned }: { route: NextRoute; health: Health 
       return <WeekScreen />;
     case "report":
       return <ReportScreen period={route.period} start={route.start} />;
+    case "follow":
+      return <FollowScreen key={route.period} period={route.period} start={route.start} />;
     case "devices":
       return <DevicesScreen device={route.device} tab={route.tab} at={route.at} />;
     case "settings":

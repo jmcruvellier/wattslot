@@ -9,6 +9,7 @@ export const SETTINGS_PAGES = [
   "tariff",
   "objective",
   "supply",
+  "cost",
   "home",
   "solar",
   "battery",
@@ -28,7 +29,8 @@ export const SETTINGS_PAGES = [
 ] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
-export type Period = "day" | "month" | "year";
+export type Period = "day" | "week" | "month" | "year";
+const PERIODS: readonly string[] = ["day", "week", "month", "year"];
 export type DeviceTab = "check" | "cycles" | "today" | "parts" | "months" | "notes" | "roof" | "settings";
 const DEVICE_TABS: readonly string[] = ["check", "cycles", "today", "parts", "months", "notes", "roof", "settings"];
 
@@ -37,6 +39,8 @@ export type NextRoute =
   | { view: "day"; date: string | null } // aucune date : aujourd'hui
   | { view: "week" }
   | { view: "report"; period: Period; start: string | null }
+  // Aucune date : la dernière période finie (jour, semaine) ou celle en cours.
+  | { view: "follow"; period: Period; start: string | null }
   // ``at`` : départ, à l'heure de la maison, du cycle à montrer dans l'onglet des cycles.
   | { view: "devices"; device: string | null; tab: DeviceTab | null; at?: { day: string; minute: number } }
   | { view: "settings"; page: SettingsPage | null };
@@ -53,6 +57,8 @@ export function hashOf(route: NextRoute): string {
       return "#/week";
     case "report":
       return `#/report/${route.period}${route.start ? `/${route.start}` : ""}`;
+    case "follow":
+      return `#/follow/${route.period}${route.start ? `/${route.start}` : ""}`;
     case "devices":
       return route.device
         ? `#/home/device/${encodeURIComponent(route.device)}${route.tab ? `/${route.tab}` : ""}${route.tab && route.at ? `/${route.at.day}/${Math.round(route.at.minute)}` : ""}`
@@ -82,9 +88,9 @@ export function parseNext(hash: string): NextRoute | null {
   const [section, first, second, third, fourth, fifth] = parts;
   if (section === "week") return { view: "week" };
   if (section === "planning") return { view: "day", date: first && DATE.test(first) ? first : null };
-  if (section === "report") {
-    const period: Period = first === "month" || first === "year" ? first : "day";
-    return { view: "report", period, start: second && DATE.test(second) ? second : null };
+  if (section === "report" || section === "follow") {
+    const period = PERIODS.includes(first ?? "") ? (first as Period) : "day";
+    return { view: section, period, start: second && DATE.test(second) ? second : null };
   }
   if (section === "home" && first === "device" && second) {
     const tab = third && DEVICE_TABS.includes(third) ? (third as DeviceTab) : null;

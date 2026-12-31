@@ -4,7 +4,7 @@
 import { reread } from "../plan/planView";
 import type { Language } from "../i18n/translate";
 import { useApi, type DayReport, type DeviceEnergy, type Estimate, type EstimateIcon } from "./data";
-import { costOf, span, type DayRow } from "./model";
+import { costOf, span, sum, type DayRow } from "./model";
 
 export const PREFIX = "unmetered:";
 
@@ -161,6 +161,9 @@ export function withEstimates(devices: DeviceEnergy[], estimates: Estimate[] = [
         measured_kwh: own.energy_kwh,
         energy_kwh: energy,
         cost_eur: whole ? (own.cost_eur ?? 0) + one.cost_eur! : null,
+        covered_kwh: sum(own.covered_kwh ?? null, one.covered_kwh ?? null),
+        saved_solar_eur: sum(own.saved_solar_eur ?? null, one.saved_solar_eur ?? null),
+        saved_battery_eur: sum(own.saved_battery_eur ?? null, one.saved_battery_eur ?? null),
         priced_kwh: priced,
         priced_cost_eur: a.cost === null && b.cost === null ? null : (a.cost ?? 0) + (b.cost ?? 0),
         solar_percent: solar ? ((own.energy_kwh ?? 0) * own.solar_percent! + one.energy_kwh * one.solar_percent!) / energy : null,
@@ -177,6 +180,8 @@ export function withEstimates(devices: DeviceEnergy[], estimates: Estimate[] = [
       covered_kwh: one.covered_kwh,
       priced_kwh: one.priced_kwh,
       priced_cost_eur: one.priced_cost_eur,
+      saved_solar_eur: one.saved_solar_eur,
+      saved_battery_eur: one.saved_battery_eur,
       cycles: null,
       parent: one.parent,
       estimate: one,

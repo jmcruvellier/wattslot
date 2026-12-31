@@ -21,7 +21,7 @@ WattSlot finds the right slot to run your household appliances: when your own so
 
 1. [Installation](installation.md): as a Home Assistant app or with Docker, updates, backups.
 2. [Getting started](getting-started.md): the guided first steps, the history import.
-3. [The screens](screens.md): Schedule, Report, Devices, Settings; the [previous interface](classic-screens.md) stays available for a while.
+3. [The screens](screens.md): Schedule, Report, Devices, Tracking, Settings; the [previous interface](classic-screens.md) stays available for a while.
 4. [Your home and its rules](your-home.md): appliances, time windows, recurrences, requests, templates, objective.
 5. [Tariffs](tariffs.md): single price, off-peak hours, colour days, dynamic prices, surplus resale.
 6. [Battery](battery.md): floor, power, full charge, how the plan uses it.

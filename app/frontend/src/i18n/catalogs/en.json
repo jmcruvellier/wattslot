@@ -2363,7 +2363,9 @@
       "report": "Report",
       "devices": "Devices",
       "settings": "Settings",
-      "run": "Run a device"
+      "run": "Run a device",
+      "follow": "Tracking",
+      "planning_short": "Schedule"
     },
     "tabs": {
       "now": "Now",
@@ -2508,7 +2510,8 @@
     "period": {
       "day": "Day",
       "month": "Month",
-      "year": "Year"
+      "year": "Year",
+      "week": "Week"
     },
     "tab": {
       "cost": "Cost",
@@ -2806,7 +2809,8 @@
         "backup": "Backup",
         "tools": "Advanced tools",
         "help": "Help and support",
-        "news": "What's new"
+        "news": "What's new",
+        "cost": "Price of the installation"
       },
       "words": {
         "tariff": "tariff price off-peak standing charge",
@@ -2826,7 +2830,8 @@
         "connection": "connection address token",
         "backup": "export import share",
         "tools": "template graph library ontology",
-        "help": "feedback bug donation glossary news"
+        "help": "feedback bug donation glossary news",
+        "cost": "purchase grant payback savings panels battery"
       },
       "with_both": "With panels and battery",
       "with_solar": "With solar panels",
@@ -3728,7 +3733,168 @@
     },
     "check_count_one": "{count} device to check",
     "check_count_other": "{count} devices to check",
-    "unusual_power": "Unusual power"
+    "unusual_power": "Unusual power",
+    "savings": {
+      "paid": "Grid",
+      "solar": "Sun",
+      "battery": "Battery",
+      "key": {
+        "paid": "Paid to the grid",
+        "solar": "Saved, direct sun",
+        "battery": "Saved, battery"
+      },
+      "bar": "Whole bar: what the device would have cost without sun or battery.",
+      "device": "Device",
+      "saved": "Saved",
+      "amount": "{amount} saved",
+      "of_which": "Including {device}",
+      "estimated": "Including {device} (estimate)",
+      "others": "{count} other devices",
+      "rest": "Rest of the home",
+      "rest_help": "Consumption not measured separately.",
+      "devices": "Measured devices",
+      "sold": "Sold to the grid",
+      "recharge": "Charging the battery from the grid",
+      "house": "Savings of the home",
+      "how": "How it is shared out",
+      "how_text": "At each hour, a device gets the same share of sun and battery as the whole home. What it saved is the grid price at that hour, for that share. The electricity bought to charge the battery is taken off at the end, on its own line. The total is the difference between the cost of the home and what it would have paid without sun or battery."
+    },
+    "follow": {
+      "profit": "Payback",
+      "saved": "Saved",
+      "when": {
+        "day": "on {date}",
+        "week": "from {from} to {to}",
+        "month": "in {date}",
+        "year": "in {date}"
+      },
+      "saved_when": "saved {when}",
+      "extra_when": "paid in extra {when}",
+      "cost_when": "paid {when}",
+      "good_when": "well forecast {when}",
+      "accuracy_when": "measured accuracy {when}",
+      "nothing_when": "{when}",
+      "under_way": "under way",
+      "partial": "{count} h without measurement, not in this amount.",
+      "hours": "{count} h of {total}",
+      "no_price": "Enter what the installation cost to see how much of it is already covered.",
+      "set_price": "Enter the price",
+      "covered": "{percent} of the price covered",
+      "covered_at": {
+        "day": "On {date}: {percent} of the price covered",
+        "month": "End of {date}: {percent} of the price covered"
+      },
+      "of_price": "{saved} of {price}",
+      "before": "Already saved before",
+      "this": {
+        "month": "This month",
+        "year": "This year"
+      },
+      "bought_later": "The installation was bought after this period.",
+      "to_date": "To date: {saved} saved since {since} ({percent}).",
+      "to_date_only": "To date: {saved} saved since {since}.",
+      "payback": {
+        "year": "At the pace of the last 12 months, price covered",
+        "about": "around {year}",
+        "wait": "The year when the price will be covered will appear from {date}, after twelve months of measurements.",
+        "gaps": "Too many hours are missing in the last twelve months to estimate the year when it will be covered.",
+        "done": "The price is covered.",
+        "never": "At the pace of the last 12 months, it would not be covered."
+      },
+      "how": "Savings: what the home would have paid to the grid at the same hours, minus what it paid, sales included. It is the amount shown in Report. The running total starts with the first measurement: what the installation earned before is not known and not counted. The covered price compares this total with the purchases and grants entered in the settings.",
+      "savings_by": {
+        "day": "Savings per day",
+        "week": "Savings per week",
+        "month": "Savings per month",
+        "year": "Savings per year"
+      },
+      "cost_by": {
+        "day": "Cost per day",
+        "week": "Cost per week",
+        "month": "Cost per month",
+        "year": "Cost per year"
+      },
+      "reliability_by": {
+        "day": "Reliability per day",
+        "week": "Reliability per week",
+        "month": "Reliability per month",
+        "year": "Reliability per year"
+      },
+      "open": {
+        "day": "Open this day",
+        "week": "Open this week",
+        "month": "Open this month",
+        "year": "Open this year"
+      },
+      "last": {
+        "day": "Last 30 days",
+        "week": "Last 13 weeks",
+        "month": "Last 12 months"
+      },
+      "since_month": "Since {date}",
+      "pick": "Enter selects this period.",
+      "autonomy": "Self-sufficiency and self-consumption",
+      "reliability": "Reliability of the forecasts",
+      "days_one": "{count} day out of {total}",
+      "days_other": "{count} days out of {total}",
+      "count_one": "{count} day",
+      "count_other": "{count} days",
+      "unjudged": "Not judged",
+      "told": "Confidence given before the day:",
+      "told_level": {
+        "good": "high",
+        "fair": "medium",
+        "poor": "low"
+      },
+      "judged_how": "How it is judged",
+      "judged_text": "Once a day is over, its first forecast is compared with the measurements: sun, consumption of the home and battery level. The day takes the level of the worst of the three. It is not judged if too many measurements are missing, or if the first forecast was not kept.",
+      "starts": "No day has been judged yet. The first one will be after midnight, once the day has been measured.",
+      "since": "Days have been judged since {date}.",
+      "by_confidence": "Accuracy by confidence given",
+      "no_confidence": "No judged day of this period has its confidence. WattSlot has kept it since version 1.1.1.",
+      "confidence": {
+        "good": "High confidence",
+        "fair": "Medium confidence",
+        "poor": "Low confidence"
+      },
+      "good_of_one": "{count} day well forecast out of {total}",
+      "good_of_other": "{count} days well forecast out of {total}",
+      "too_few": "too few days to judge",
+      "gap": {
+        "usual": "Usual gap",
+        "day": "Gap of the day",
+        "none": "No judged day in this period.",
+        "sun": "Sun",
+        "house": "Home",
+        "capacity": "{percent} of its capacity"
+      },
+      "day_before": "the day before",
+      "week_before": "the week before",
+      "detail": "Reliability in detail",
+      "cost": {
+        "help": "This price is used by the gauge in Tracking: the part already covered by your savings. It changes nothing in the schedule.",
+        "none": "Not entered yet",
+        "purchase": "Purchase",
+        "aid": "Grant",
+        "date": "Date",
+        "amount": "Amount",
+        "label": "Name",
+        "purchase_example": "Panels, battery…",
+        "aid_example": "Grant, refund…",
+        "remove": "Remove",
+        "add_purchase": "Add a purchase",
+        "add_aid": "Add a grant",
+        "net": "Price, grants deducted",
+        "before": "Savings are counted from the first measurement. If the installation is older, what it earned before is not included.",
+        "empty": "Enter the date and amount of each line, or remove it.",
+        "failed": "The price could not be saved. Try again.",
+        "saved": "Price saved."
+      },
+      "pair": "{name}: {value}",
+      "without_price": "Without a known price",
+      "unpriced": "{count} h without a known price, not in this amount.",
+      "uncounted": "{count} h without a known price are not counted in it."
+    }
   },
   "news": {
     "close": "Close",

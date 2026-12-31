@@ -949,6 +949,15 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             ),
             "heure_iso": now.astimezone(zone).isoformat(),
         }
+        # Confiance annoncée avec elle : les calculs suivants la remplacent dans le plan, et elle se
+        # compare plus tard à la précision constatée (``follow.py``).
+        first_quality = forecast_quality.assess(
+            {**merged, "historique_en_reprise": _history_pending(ctx)},
+            0,
+            has_production(ctx.model),
+        )
+        if first_quality is not None:
+            merged[forecast_archive.INITIAL_KEY][forecast_quality.FIRST_KEY] = first_quality.level
     elif old.get("prevision_initiale"):
         merged["prevision_initiale"] = old["prevision_initiale"]
     # Calculé pendant la reprise de l'historique de HA : consommation habituelle et mesures du

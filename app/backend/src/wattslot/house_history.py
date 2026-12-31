@@ -506,6 +506,12 @@ class Balance(BaseModel):
     export_income_eur: float | None = None
     # Même consommation, tout achetée au réseau : sans panneaux ni batterie.
     reference_cost_eur: float | None = None
+    # D'où vient l'écart entre les deux coûts, sur les mêmes heures : ce que le soleil direct et la
+    # batterie ont évité d'acheter, moins ce qui a été acheté sans être consommé (la recharge de la
+    # batterie). Avec ``export_income_eur``, leur somme est l'économie de la maison.
+    saved_solar_eur: float | None = None
+    saved_battery_eur: float | None = None
+    recharge_eur: float | None = None
     # CO₂ des achats au réseau, sur les seules heures dont l'intensité est connue : ``None`` sans
     # aucune, jamais zéro. ``co2_import_kwh`` : l'achat que ces heures représentent.
     co2_kg: float | None = None
@@ -571,6 +577,9 @@ def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) 
         totals["cost"] += _plus(flow.imported) * price
         totals["income"] += _plus(flow.exported) * exported
         totals["reference"] += flow.consumption * price
+        totals["saved_solar"] += flow.solar * price
+        totals["saved_battery"] += flow.battery * price
+        totals["recharge"] += (_plus(flow.imported) - flow.grid) * price
     if not known:
         return Balance(hours_missing=missing)
     consumption, production = totals["consumption"], totals["production"]
@@ -620,6 +629,9 @@ def balance(flows: Sequence[Flow], house: House, until: datetime | None = None) 
         found.export_income_eur = _money(totals["income"])
         if house.solar or house.batteries:
             found.reference_cost_eur = _money(totals["reference"] + subscription)
+            found.saved_solar_eur = _money(totals["saved_solar"])
+            found.saved_battery_eur = _money(totals["saved_battery"])
+            found.recharge_eur = _money(totals["recharge"])
     if carbon:
         found.co2_kg = _round(totals["co2"])
         found.co2_import_kwh = _round(totals["co2_import"])
@@ -638,6 +650,8 @@ class OutsideEnergy(BaseModel):
     covered_kwh: float | None = None
     priced_kwh: float | None = None
     priced_cost_eur: float | None = None
+    saved_solar_eur: float | None = None
+    saved_battery_eur: float | None = None
 
 
 class DeviceEnergy(BaseModel):
@@ -663,6 +677,10 @@ class DeviceEnergy(BaseModel):
     covered_kwh: float | None = None
     priced_kwh: float | None = None
     priced_cost_eur: float | None = None
+    # Achat évité par le soleil direct et par la batterie, sur cette même énergie chiffrée. Avec son
+    # coût, leur somme est ce qu'elle aurait coûté tout achetée. ``None`` sans panneaux ni batterie.
+    saved_solar_eur: float | None = None
+    saved_battery_eur: float | None = None
     # Équipement en amont, dont la mesure compte déjà celui-ci (``upstream.py``).
     parent: str | None = None
     outside: OutsideEnergy | None = None  # seulement avec ``parent``
@@ -681,6 +699,9 @@ class Share(NamedTuple):
     solar: float | None  # part venue du soleil ; ``None`` : maison sans consommation connue
     price: float | None  # coût d'un kWh, part achetée seulement ; ``None`` : prix inconnu
     battery: float | None = None  # dont passée par la batterie ; ``None`` : pas de batterie
+    # Achat évité pour un kWh, par le soleil direct puis par la batterie, quelle que soit l'origine
+    # de ce qu'elle rend : sa recharge au réseau est comptée à part (``Balance.recharge_eur``).
+    saved: tuple[float, float] | None = None
 
 
 def shares_of(flows: Iterable[Flow], house: House) -> dict[datetime, Share]:
@@ -688,15 +709,22 @@ def shares_of(flows: Iterable[Flow], house: House) -> dict[datetime, Share]:
     found = {}
     for flow in flows:
         solar = price = battery = None
+        saved = None
         if flow.consumption:
             solar = (flow.solar + flow.battery - flow.battery_grid) / flow.consumption
             if house.solar and house.batteries:
                 battery = (flow.battery - flow.battery_grid) / flow.consumption
             prices = house.prices_of(flow.start.date())
             if prices is not None:
-                price = flow.grid_share * prices[0][flow.start.hour]
+                each = prices[0][flow.start.hour]
+                price = flow.grid_share * each
+                if house.solar or house.batteries:
+                    saved = (
+                        flow.solar / flow.consumption * each,
+                        flow.battery / flow.consumption * each,
+                    )
         measured = flow.measured and flow.consumption is not None
-        found[flow.start.astimezone(UTC)] = Share(measured, solar, price, battery)
+        found[flow.start.astimezone(UTC)] = Share(measured, solar, price, battery, saved)
     return found
 
 
@@ -715,6 +743,23 @@ def device_coverage(
             priced += kwh
             cost += kwh * share.price
     return _round(covered), _round(priced), _money(cost)
+
+
+def device_savings(
+    hours: Mapping[datetime, float], shares: Mapping[datetime, Share]
+) -> tuple[float | None, float | None]:
+    """(achat évité par le soleil direct, par la batterie), sur les heures chiffrées de
+    ``device_coverage``."""
+    solar = battery = 0.0
+    known = False
+    for moment, kwh in hours.items():
+        share = shares.get(moment)
+        if share is None or not share.measured or share.saved is None:
+            continue
+        known = True
+        solar += kwh * share.saved[0]
+        battery += kwh * share.saved[1]
+    return (_money(solar), _money(battery)) if known else (None, None)
 
 
 def exact_cost(
@@ -1019,12 +1064,15 @@ def _outside(hours: Mapping[datetime, float], shares: Mapping[datetime, Share]) 
     if not hours:
         return OutsideEnergy()
     covered, priced, partial = device_coverage(hours, shares)
+    saved = device_savings(hours, shares)
     return OutsideEnergy(
         energy_kwh=_round(sum(hours.values())),
         cost_eur=device_cost(hours, shares)[0],
         covered_kwh=covered,
         priced_kwh=priced,
         priced_cost_eur=partial if priced else None,
+        saved_solar_eur=saved[0],
+        saved_battery_eur=saved[1],
     )
 
 
@@ -1070,6 +1118,7 @@ def device_energies(
         hours = measured[device.key]
         cost, solar = device_cost(hours, shares) if hours else (None, None)
         covered, priced, partial = device_coverage(hours, shares) if hours else (None, None, None)
+        saved = device_savings(hours, shares)
         found.append(
             DeviceEnergy(
                 key=device.key,
@@ -1088,6 +1137,8 @@ def device_energies(
                 covered_kwh=covered,
                 priced_kwh=priced,
                 priced_cost_eur=partial if priced else None,
+                saved_solar_eur=saved[0],
+                saved_battery_eur=saved[1],
                 parent=above.get(device.key),
                 outside=_outside(alone[device.key], shares) if device.key in above else None,
                 **_behind(device.key, measured, above),
@@ -2124,13 +2175,16 @@ async def day_route(request: Request, day: date, lang: str = "fr") -> DayReport:
 # --- Bilan d'un mois, d'une année -------------------------------------------------------------
 
 
+Span = Literal["week", "month", "year"]
+
+
 class Bucket(BaseModel):
     start: date
     balance: Balance
 
 
 class PeriodReport(BaseModel):
-    period: Literal["month", "year"]
+    period: Span
     start: date
     end: date  # dernier jour compris
     since: date | None = None  # premier mois dont des heures sont gardées
@@ -2141,7 +2195,7 @@ class PeriodReport(BaseModel):
     battery: bool
     carbon: bool = False  # une entité donne l'intensité carbone du réseau
     balance: Balance
-    previous_cost_eur: float | None = None  # mois ou année d'avant, entièrement mesuré
+    previous_cost_eur: float | None = None  # semaine ou mois d'avant, entièrement mesuré
     buckets: list[Bucket]
     devices: list[DeviceEnergy]
     unmeasured: Unmeasured | None = None
@@ -2150,6 +2204,17 @@ class PeriodReport(BaseModel):
 
 def month_end(first: date) -> date:
     return (first.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+
+
+def span_of(period: Span, day: date) -> tuple[date, date]:
+    """Premier et dernier jours de la semaine (du lundi au dimanche), du mois ou de l'année de
+    ``day``."""
+    if period == "week":
+        monday = day - timedelta(days=day.weekday())
+        return monday, monday + timedelta(days=6)
+    if period == "month":
+        return day.replace(day=1), month_end(day)
+    return day.replace(month=1, day=1), day.replace(month=12, day=31)
 
 
 def previous_month(first: date) -> date:
@@ -2162,11 +2227,10 @@ def first_month(state: Any) -> date | None:
 
 
 def period_report(
-    state: Any, house: House, period: Literal["month", "year"], first: date, now: datetime
+    state: Any, house: House, period: Span, first: date, now: datetime
 ) -> PeriodReport:
     today = now.astimezone(house.zone).date()
-    first = first.replace(day=1) if period == "month" else first.replace(month=1, day=1)
-    last = month_end(first) if period == "month" else first.replace(month=12, day=31)
+    first, last = span_of(period, first)
     since = first_month(state)
     shown = min(last, today)
     begin = max(first, since) if since is not None else first
@@ -2181,16 +2245,16 @@ def period_report(
     groups: dict[date, list[Flow]] = defaultdict(list)
     for flow in flows:
         day = flow.start.date()
-        groups[day if period == "month" else day.replace(day=1)].append(flow)
+        groups[day.replace(day=1) if period == "year" else day].append(flow)
     previous = None
-    if period == "month" and since is not None and previous_month(first) >= since:
-        before = previous_month(first)
-        found = balance(house.flows(*day_bounds(before, month_end(before), house.zone)), house)
+    before, before_end = span_of(period, first - timedelta(days=1))
+    if period != "year" and since is not None and before >= since:
+        found = balance(house.flows(*day_bounds(before, before_end, house.zone)), house)
         if not found.hours_missing and found.hours_priced == found.hours:
             previous = found.cost_eur
     measured = device_hours(house, start, end) if flows else {}
     known = [f.start for f in flows if f.consumption is not None]
-    by: Literal["hour", "month"] = "hour" if period == "month" else "month"
+    by: Literal["hour", "month"] = "month" if period == "year" else "hour"
     rest = _rest(state, house, begin, shown, flows, measured, now, by)
     return PeriodReport(
         period=period,
@@ -2363,9 +2427,7 @@ class HistoryProgress(BaseModel):
 
 
 @router.get("/api/history/progress")
-async def progress_route(
-    request: Request, period: Literal["month", "year"], start: date
-) -> HistoryProgress:
+async def progress_route(request: Request, period: Span, start: date) -> HistoryProgress:
     """Où en est la première lecture des mois terminés d'une période : demandé par l'écran
     seulement quand elle se fait attendre."""
     state = request.app.state
@@ -2380,7 +2442,7 @@ async def progress_route(
             for s in home_model.counted_sensors(d)
             if s.role in ENERGY_ROLES
         ]
-        last = month_end(start) if period == "month" else start.replace(month=12, day=31)
+        last = span_of(period, start)[1]
         since = first_month(state)
         first = max(start, since) if since is not None else start
         done, total = state.aggregator.energy_progress(entities, first, last)
@@ -2390,10 +2452,9 @@ async def progress_route(
 
 
 @router.get("/api/history/period/{period}")
-async def period_route(
-    request: Request, period: Literal["month", "year"], start: date
-) -> PeriodReport:
-    """Bilan d'un mois (jour par jour) ou d'une année (mois par mois), mesures seulement."""
+async def period_route(request: Request, period: Span, start: date) -> PeriodReport:
+    """Bilan d'une semaine ou d'un mois (jour par jour), ou d'une année (mois par mois) ; mesures
+    seulement."""
     state = request.app.state
     house = await house_of(state)
     now = datetime.now(UTC)

@@ -94,6 +94,7 @@ const OWN = {
   copy: <path d="M9 9h11v11H9zM5 15H4V4h11v1" />,
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5" />,
   run: <path d="m8 4 12 8-12 8z" />,
+  trend: <path d="m4 17 5-6 4 3 7-9M15 5h5v5" />,
   report: <path d="M4 20v-6m5 6V10m5 10V6m5 14V3" />,
   devices: <path d="M8 3v5m8-5v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" />,
   sliders: (
@@ -110,6 +111,7 @@ const OWN = {
     </>
   ),
   down: <path d="m6 9 6 6 6-6" />,
+  up: <path d="m6 15 6-6 6 6" />,
   screen: (
     <>
       <rect x="3" y="4" width="18" height="13" rx="2" />

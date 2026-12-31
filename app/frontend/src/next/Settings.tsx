@@ -15,6 +15,8 @@ import { problemsText, toLookAt } from "../nav/status";
 import { useUpdateState } from "../nav/updates";
 import { time as clockTime } from "../plan/format";
 import { SETTINGS_EVENT } from "../settings/changed";
+import InstallationCost from "./InstallationCost";
+import { netPrice, type Installation } from "./followDays";
 import type { NotificationSettings } from "../settings/NotificationSettings";
 import type { PlanningSettings } from "../settings/SettingsScreen";
 import StartScreen from "../start/StartScreen";
@@ -42,7 +44,7 @@ const TemplateSection = lazy(() => import("../home/TemplateSection"));
 // Deux colonnes de même longueur sur ordinateur (next.css) : la première prend Électricité,
 // Préférences et Autres, la seconde Installation et Système.
 const FAMILIES: { key: string; pages: SettingsPage[] }[] = [
-  { key: "electricity", pages: ["tariff", "objective", "supply"] },
+  { key: "electricity", pages: ["tariff", "objective", "supply", "cost"] },
   { key: "installation", pages: ["home", "rules", "add"] },
   { key: "preferences", pages: ["notifications", "assistant", "display"] },
   { key: "system", pages: ["status", "data", "calculation", "connection", "backup"] },
@@ -54,6 +56,7 @@ const ICONS: Record<SettingsPage, GlyphName> = {
   tariff: "coins",
   objective: "target",
   supply: "grid",
+  cost: "trend",
   home: "house",
   solar: "solar",
   battery: "battery",
@@ -92,7 +95,7 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** Résumé de chaque page : la valeur en cours, jamais une valeur supposée. */
 function useSummaries(health: Health | undefined): Partial<Record<SettingsPage, string>> {
   const { language, t } = useI18n();
-  const { code: currency } = useCurrency();
+  const { code: currency, money } = useCurrency();
   const [, refresh] = useState(0);
   const house = useHouse();
   const { status } = useShell();
@@ -101,6 +104,7 @@ function useSummaries(health: Health | undefined): Partial<Record<SettingsPage, 
   const { data: notifications, reload: readNotifications } = useApi<NotificationSettings>("api/settings/notifications", 0);
   const { data: planning, reload: readPlanning } = useApi<PlanningSettings>("api/settings/planning", 0);
   const { data: quality, reload: readQuality } = useApi<{ last_run_at: string | null }>("api/quality/status", 0);
+  const { data: installation, reload: readInstallation } = useApi<Installation>("api/settings/installation", 0);
   // Un réglage enregistré à droite se lit aussitôt à gauche.
   useEffect(() => {
     const read = () => {
@@ -108,10 +112,11 @@ function useSummaries(health: Health | undefined): Partial<Record<SettingsPage, 
       readNotifications();
       readPlanning();
       readQuality();
+      readInstallation();
     };
     window.addEventListener(SETTINGS_EVENT, read);
     return () => window.removeEventListener(SETTINGS_EVENT, read);
-  }, [readNotifications, readPlanning, readQuality]);
+  }, [readNotifications, readPlanning, readQuality, readInstallation]);
   const active = notifications ? KINDS.filter((kind) => notifications[kind]?.enabled).length : null;
   const connection = health?.connections.home_assistant.state;
   const configuration = house.configuration;
@@ -125,6 +130,7 @@ function useSummaries(health: Health | undefined): Partial<Record<SettingsPage, 
     tools: t("next.set.tools_help"),
     help: t("next.set.help_help"),
   };
+  if (installation) found.cost = installation.purchases.length > 0 ? money(netPrice(installation.purchases, null)) : t("next.follow.cost.none");
   if (house.ready) {
     const { placed, followed } = groups(house);
     found.rules = t("next.set.rules_count", { placed: placed.length, followed: followed.length });
@@ -224,6 +230,8 @@ function Page({ page, health, returned }: { page: SettingsPage; health: Health |
       return <EssentialEditor kind="objective" />;
     case "supply":
       return <SupplyEditor />;
+    case "cost":
+      return <InstallationCost />;
     case "home":
     case "solar":
     case "battery":
