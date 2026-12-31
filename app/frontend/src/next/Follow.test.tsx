@@ -1,6 +1,6 @@
 // Suivi à l'écran : chaque période, sans soleil ni batterie, sans prix, et ce qui n'est pas jugé.
 
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
@@ -62,6 +62,16 @@ describe("Suivi", () => {
   it("une période qui a coûté plus que le réseau seul le dit", async () => {
     const text = (await show("day", "2026-06-02", { rows: DATA.rows.map((one) => ({ ...one, saved_eur: -0.5 })) }))();
     expect(text).toContain("0,50 €payés en plus le 2 juin 2026");
+  });
+
+  it("des heures sans prix : le montant dit qu'elles n'y sont pas, et rien n'est mis à zéro", async () => {
+    const mute = { hours_priced: 0, cost_eur: null, saved_eur: null };
+    const some = (await show("month", null, { rows: [DATA.rows[0], { ...DATA.rows[1], ...mute }] }))();
+    expect(some).toContain("24 h sans prix connu, absentes de ce montant.");
+    cleanup();
+    const none = (await show("day", "2026-06-02", { rows: DATA.rows.map((one) => ({ ...one, ...mute })), installation: { purchases: [{ day: "2026-01-01", amount_eur: 100, label: "", aid: false }] } }))();
+    expect(none).toContain("—économisés le 2 juin 2026");
+    expect(none).not.toContain("du prix couvert");
   });
 
   it("sans soleil ni batterie : le coût, ni jauge ni autonomie", async () => {

@@ -16,7 +16,7 @@ from wattslot import follow, house_history
 from wattslot.aggregation import HOUR, Aggregate, AggregationStatus
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeSensor
-from wattslot.house_history import House, day_bounds
+from wattslot.house_history import Balance, House, day_bounds
 from wattslot.main import create_app
 from wattslot.runtime import RunMode, Settings
 from wattslot.storage.database import open_database
@@ -166,6 +166,72 @@ def test_devices_are_kept_with_their_day(state: Any) -> None:
     follow.record_month(state, lived(), FIRST.replace(day=1), NOW)
     kept = follow._load(state.database, "day_balances")[FIRST]["devices"]
     assert kept == {"washer": {"kwh": 2.0, "cost": 0.0, "solar": 0.45, "battery": 0.15}}
+
+
+def test_a_partial_reading_does_not_erase_what_was_kept(
+    state: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Tarif ou appareil pas encore relus, sans une heure de moins : le jour gardé reste."""
+    month = FIRST.replace(day=1)
+    follow.record_month(state, lived(), month, NOW)
+    kept = follow._load(state.database, "day_balances")
+    real = house_history.balance
+
+    def without_price(*args: Any) -> Balance:
+        lost = {"hours_priced": 0, "cost_eur": None, "reference_cost_eur": None}
+        return real(*args).model_copy(update=lost)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(house_history, "balance", without_price)
+        assert follow.record_month(state, lived(), month, NOW) == []
+    without_washer = [a for a in readings(FIRST, TODAY) if a.entity_id != "sensor.washer"]
+    home = _measured(house(SOLAR, SOLD, BATTERY, WASHER), *without_washer)
+    follow.record_month(state, home, month, NOW)
+    after = follow._load(state.database, "day_balances")
+    assert [one["devices"] for one in after.values()] == [one["devices"] for one in kept.values()]
+
+
+def test_a_gap_on_the_first_day_is_still_missing(state: Any) -> None:
+    """Avant 8 h, l'application n'était pas là ; de 14 h à 18 h, des mesures manquent."""
+    found = [
+        a
+        for a in readings(FIRST, TODAY)
+        if (hour := a.start.astimezone(ZONE)).date() != FIRST
+        or (hour.hour >= 8 and not 14 <= hour.hour < 18)
+    ]
+    home = _measured(house(SOLAR, SOLD, BATTERY, WASHER), *found)
+    row = follow.follow_report(state, home, NOW).rows[0]
+    assert (row.day, row.hours, row.hours_missing) == (FIRST, 12, 4)
+
+
+def test_a_day_judged_before_its_correction_is_judged_again(
+    state: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Arrêt entre le bilan corrigé et sa précision : le passage suivant la refait."""
+    home, day = lived(), TODAY - timedelta(days=9)
+
+    async def house_of(_: Any) -> House:
+        return home
+
+    asked: list[date] = []
+
+    def judge(state: Any, _: House, day: date, now: datetime) -> bool:
+        asked.append(day)
+        follow._save(state.database, "day_accuracies", {day: {"status": "ok"}}, now)
+        return True
+
+    monkeypatch.setattr(house_history, "house_of", house_of)
+    monkeypatch.setattr(follow, "record_accuracy", judge)
+    monkeypatch.setattr(follow, "PAUSE_S", 0.0)
+    with state.database:
+        state.database.execute(
+            "INSERT INTO first_forecasts VALUES (?, '{}', '{}')", (day.isoformat(),)
+        )
+    follow._save(state.database, "day_accuracies", {day: {"status": "ok"}}, NOW)
+    follow.record_month(state, home, day.replace(day=1), NOW + timedelta(minutes=1))
+    asyncio.run(follow.record(state, NOW + timedelta(hours=1), full=False))
+    asyncio.run(follow.record(state, NOW + timedelta(hours=2), full=False))
+    assert asked == [day]
 
 
 def test_only_days_with_their_first_forecast_are_judged(

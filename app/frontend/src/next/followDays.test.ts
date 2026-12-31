@@ -46,6 +46,8 @@ describe("suivi", () => {
     const [one] = groupsOf([day("2026-06-01", none)], "day", "2026-07-01");
     expect(one).toMatchObject({ state: "missing", saved: null, autonomy: null, self_consumption: null });
     expect(groupsOf([day("2026-06-01"), day("2026-06-02", none)], "month", "2026-07-01")[0]).toMatchObject({ state: "partial", saved: 1 });
+    const mute = { hours_priced: 0, cost_eur: null, saved_eur: null };
+    expect(groupsOf([day("2026-06-01"), day("2026-06-02", mute)], "month", "2026-07-01")[0]).toMatchObject({ state: "full", unpriced: 24, saved: 1 });
   });
 
   it("montre d'abord la dernière période jugée", () => {

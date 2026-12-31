@@ -3885,7 +3885,10 @@
         "failed": "Non è stato possibile salvare il prezzo. Riprovate.",
         "saved": "Prezzo salvato."
       },
-      "pair": "{name}: {value}"
+      "pair": "{name}: {value}",
+      "without_price": "Senza prezzo noto",
+      "unpriced": "{count} h senza prezzo noto, assenti da questo importo.",
+      "uncounted": "{count} h senza prezzo noto non sono comprese."
     }
   },
   "news": {

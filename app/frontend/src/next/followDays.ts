@@ -67,6 +67,7 @@ export interface Group {
   state: "full" | "partial" | "missing";
   hours: number;
   hours_all: number;
+  unpriced: number; // heures mesurées sans prix connu : absentes des montants
   saved: number | null;
   cost: number | null;
   autonomy: number | null; // %
@@ -90,6 +91,13 @@ function share(days: FollowDay[], part: (day: FollowDay) => number | null, all: 
 
 const sold = (day: FollowDay) => (day.production_kwh === null || day.sold_kwh === null ? null : day.production_kwh - day.sold_kwh);
 
+/** Heures mesurées dont le prix n'est pas connu ; quelques-unes sur cent ne changent rien. */
+export function unpricedOf(days: FollowDay[]): number {
+  const hours = days.reduce((sum, day) => sum + day.hours, 0);
+  const count = days.reduce((sum, day) => sum + Math.max(0, day.hours - day.hours_priced), 0);
+  return count > hours / 100 ? count : 0;
+}
+
 export function groupOf(period: Period, start: string, days: FollowDay[], today: string): Group {
   const end = endOf(period, start);
   const hours = days.reduce((sum, day) => sum + day.hours, 0);
@@ -104,6 +112,7 @@ export function groupOf(period: Period, start: string, days: FollowDay[], today:
     state: hours === 0 ? "missing" : all - hours > all / 100 ? "partial" : "full",
     hours,
     hours_all: all,
+    unpriced: unpricedOf(days),
     saved: total(days.map((day) => day.saved_eur)),
     cost: total(days.map((day) => day.cost_eur)),
     autonomy: share(days, (day) => day.own_kwh, (day) => day.consumption_kwh),

@@ -3885,7 +3885,10 @@
         "failed": "No se pudo guardar el precio. Vuelva a intentarlo.",
         "saved": "Precio guardado."
       },
-      "pair": "{name}: {value}"
+      "pair": "{name}: {value}",
+      "without_price": "Sin precio conocido",
+      "unpriced": "{count} h sin precio conocido, ausentes de este importe.",
+      "uncounted": "{count} h sin precio conocido no están incluidas."
     }
   },
   "news": {

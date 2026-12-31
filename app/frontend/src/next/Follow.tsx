@@ -11,7 +11,7 @@ import { percentText } from "../plan/format";
 import { capitalized } from "../plan/sky";
 import { GapKeys } from "./coverage";
 import { shiftDay, useApi } from "./data";
-import { byConfidence, defaultIndex, endOf, ENOUGH, groupsOf, LEVELS, netPrice, paybackOf, savedUntil, slide, startOf, usualGap, WINDOW, type FollowData, type GapKey, type Group, type Level } from "./followDays";
+import { byConfidence, defaultIndex, endOf, ENOUGH, groupsOf, LEVELS, netPrice, paybackOf, savedUntil, slide, startOf, unpricedOf, usualGap, WINDOW, type FollowData, type GapKey, type Group, type Level } from "./followDays";
 import { Glyph } from "./icons";
 import { gapsOf } from "./model";
 import { usePanel } from "./panel";
@@ -116,7 +116,9 @@ function AmountsChart({ shown, own }: { shown: Shown; own: boolean }) {
   const axis = useAxis(shown);
   const value = (group: Group) => (own ? group.saved : group.cost);
   const title = t(`next.follow.${own ? "savings_by" : "cost_by"}.${period}`);
-  const states = new Set(groups.map((group) => group.state));
+  // Un montant est aussi partiel quand le prix d'une partie de ses heures n'est pas connu.
+  const stateOf = (group: Group) => (group.state === "full" && group.unpriced > 0 ? "partial" : group.state);
+  const states = new Set(groups.map(stateOf));
   return (
     <section>
       <ChartHead title={title} span={span} />
@@ -136,7 +138,7 @@ function AmountsChart({ shown, own }: { shown: Shown; own: boolean }) {
         onPick={axis.pick}
         pickHint={t("next.follow.pick")}
         min={0.01}
-        gaps={gapsOf(groups.map((group, index) => ({ from: index, to: index + 1, state: group.state })))}
+        gaps={gapsOf(groups.map((group, index) => ({ from: index, to: index + 1, state: stateOf(group) })))}
         columns={groups.map((group, index) => ({ ...axis.place(index), open: group.open, parts: [{ key: "amount", color: own ? GREEN : "var(--nx-grid)", value: value(group) ?? 0 }] }))}
         read={(x) => {
           const group = axis.at(x);
@@ -147,6 +149,7 @@ function AmountsChart({ shown, own }: { shown: Shown; own: boolean }) {
             rows: [
               { label: t(own ? "next.follow.saved" : "next.tab.cost"), value: found === null ? t(group.state === "missing" ? "next.gap_missing" : "next.cost_unknown") : amount(found), color: own ? GREEN : "var(--nx-grid)" },
               ...(group.state === "partial" ? [{ label: t("next.gap_partial"), value: t("next.follow.hours", { count: group.hours, total: group.hours_all }) }] : []),
+              ...(group.unpriced > 0 ? [{ label: t("next.follow.without_price"), value: t("next.follow.hours", { count: group.unpriced, total: group.hours }) }] : []),
             ],
           };
         }}
@@ -268,6 +271,7 @@ function Gauge({ data, group, period }: { data: FollowData; group: Group; period
           </>
         )}
         {payback && payback.kind !== "year" && <>{t(`next.follow.payback.${payback.kind}`, { date: payback.kind === "wait" ? dates.month(payback.from) : "" })} </>}
+        {unpricedOf(rows) > 0 && <>{t("next.follow.uncounted", { count: unpricedOf(rows) })} </>}
         <Help label={t("next.how")} about={t("next.follow.profit")} text={t("next.follow.how")} />
       </p>
     </>
@@ -293,7 +297,8 @@ function Profit({ data, group, period, own }: { data: FollowData; group: Group; 
         </small>
       </p>
       {group.state === "partial" && <p className="nx-note">{t("next.follow.partial", { count: group.hours_all - group.hours })}</p>}
-      {own && <Gauge data={data} group={group} period={period} />}
+      {group.unpriced > 0 && <p className="nx-note">{t("next.follow.unpriced", { count: group.unpriced })}</p>}
+      {own && data.rows.some((row) => row.saved_eur !== null) && <Gauge data={data} group={group} period={period} />}
     </section>
   );
 }

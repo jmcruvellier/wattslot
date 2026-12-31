@@ -3885,7 +3885,10 @@
         "failed": "Der Preis konnte nicht gespeichert werden. Versuchen Sie es erneut.",
         "saved": "Preis gespeichert."
       },
-      "pair": "{name}: {value}"
+      "pair": "{name}: {value}",
+      "without_price": "Ohne bekannten Preis",
+      "unpriced": "{count} Std. ohne bekannten Preis fehlen in diesem Betrag.",
+      "uncounted": "{count} Std. ohne bekannten Preis sind nicht enthalten."
     }
   },
   "news": {

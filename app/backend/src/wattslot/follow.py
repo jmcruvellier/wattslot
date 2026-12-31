@@ -181,7 +181,10 @@ def live_balances(state: Any, house: House, now: datetime) -> dict[date, Balance
         return {}
     first = min(measured)
     found = {day: one for day, one in found.items() if day >= first}
-    found[first] = found[first].model_copy(update={"hours_missing": 0})
+    flows = house.flows(*house_history.day_bounds(first, first, house.zone))
+    before = next((i for i, flow in enumerate(flows) if flow.consumption is not None), 0)
+    missing = max(0, found[first].hours_missing - before)
+    found[first] = found[first].model_copy(update={"hours_missing": missing})
     return found
 
 
@@ -236,6 +239,14 @@ def _amounts(
     return found
 
 
+def _poorer(found: Balance, before: dict[str, Any]) -> bool:
+    """Moins d'heures (purge entamée), ou moins de prix sans une heure de plus (tarif pas encore
+    relu) : ce qui a été gardé vaut mieux."""
+    if found.hours != before["hours"]:
+        return bool(found.hours < before["hours"])
+    return bool(found.hours_priced < before["hours_priced"])
+
+
 def record_month(state: Any, house: House, month: date, now: datetime) -> list[date]:
     """Garde les jours passés du mois ; rend ceux qui ont changé."""
     today = now.astimezone(house.zone).date()
@@ -244,19 +255,25 @@ def record_month(state: Any, house: House, month: date, now: datetime) -> list[d
         return []
     former = _load(state.database, "day_balances")
     amounts = _amounts(house, month, last, state)
+    seen = {key for one in amounts.values() for key in one}
     changed = {}
     for day, found in month_balances(state, house, month, today, now).items():
         if day > last or not found.hours:
             continue
         before = former.get(day)
-        # Heures purgées en partie : ce qui a été gardé vaut mieux que ce qui reste.
-        if before is not None and found.hours < before["balance"]["hours"]:
+        if before is not None and _poorer(found, before["balance"]):
             continue
+        # Un appareil sans aucune énergie du mois : retiré, ou ses relevés ne sont pas revenus.
+        lost = {
+            key: one
+            for key, one in (before["devices"] if before is not None else {}).items()
+            if key not in seen
+        }
         content = json.loads(
             json.dumps(
                 {
                     "balance": found.model_dump(exclude_none=True),
-                    "devices": amounts.get(day, {}),
+                    "devices": lost | amounts.get(day, {}),
                 }
             )
         )
@@ -315,7 +332,6 @@ async def record(state: Any, now: datetime, full: bool) -> None:
     since = await anyio.to_thread.run_sync(house_history.first_month, state)
     if since is None:
         return
-    changed: set[date] = set()
     recorded: dict[date, Any] | None = getattr(state, "follow_recorded", None)
     if recorded is None:
         recorded = state.follow_recorded = {}
@@ -326,14 +342,22 @@ async def record(state: Any, now: datetime, full: bool) -> None:
         settled = today - house_history.month_end(month) > timedelta(days=SETTLING_DAYS)
         if settled and recorded.get(month) == mark:
             continue
-        changed |= set(await anyio.to_thread.run_sync(record_month, state, house, month, now))
+        await anyio.to_thread.run_sync(record_month, state, house, month, now)
         recorded[month] = mark if settled else None  # après : un mois en échec sera repris
         await asyncio.sleep(PAUSE_S)
     judged = _load(state.database, "day_accuracies")
+    # Bilan refait après sa précision, même par un passage interrompu : à juger de nouveau.
+    stale = {
+        date.fromisoformat(row[0])
+        for row in state.database.execute(
+            "SELECT day FROM day_balances JOIN day_accuracies USING (day) "
+            "WHERE day_balances.recorded_at > day_accuracies.recorded_at"
+        )
+    }
     recent = {today - timedelta(days=n + 1) for n in range(SETTLING_DAYS)}
     # Juste après minuit, les dernières heures de la veille manquent encore : jugée de nouveau.
     waiting = {d for d in recent if d in judged and judged[d]["status"] != "ok"}
-    again = changed | (recent if full else waiting)
+    again = stale | (recent if full else waiting)
     for day in sorted(_forecast_days(state.database), reverse=True):
         if day < today and (day not in judged or day in again):
             await anyio.to_thread.run_sync(record_accuracy, state, house, day, now)

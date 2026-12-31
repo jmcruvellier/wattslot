@@ -3885,7 +3885,10 @@
         "failed": "De prijs kon niet worden opgeslagen. Probeer het opnieuw.",
         "saved": "Prijs opgeslagen."
       },
-      "pair": "{name}: {value}"
+      "pair": "{name}: {value}",
+      "without_price": "Zonder bekende prijs",
+      "unpriced": "{count} u zonder bekende prijs, niet in dit bedrag.",
+      "uncounted": "{count} u zonder bekende prijs tellen niet mee."
     }
   },
   "news": {

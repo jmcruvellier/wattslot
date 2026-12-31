@@ -3885,7 +3885,10 @@
         "failed": "Le prix n'a pas pu être enregistré. Réessayez.",
         "saved": "Prix enregistré."
       },
-      "pair": "{name} : {value}"
+      "pair": "{name} : {value}",
+      "without_price": "Sans prix connu",
+      "unpriced": "{count} h sans prix connu, absentes de ce montant.",
+      "uncounted": "{count} h sans prix connu n'y sont pas comptées."
     }
   },
   "news": {

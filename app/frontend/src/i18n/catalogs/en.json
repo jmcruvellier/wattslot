@@ -3885,7 +3885,10 @@
         "failed": "The price could not be saved. Try again.",
         "saved": "Price saved."
       },
-      "pair": "{name}: {value}"
+      "pair": "{name}: {value}",
+      "without_price": "Without a known price",
+      "unpriced": "{count} h without a known price, not in this amount.",
+      "uncounted": "{count} h without a known price are not counted in it."
     }
   },
   "news": {
