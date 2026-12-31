@@ -52,6 +52,11 @@ describe("Suivi", () => {
     expect(text).toContain("Les jours sont jugés depuis le 2 juin.");
   });
 
+  it("un seul jour bien prévu sur deux : « 1 jour sur 2 »", async () => {
+    const text = (await show("month", null, { rows: [row("2026-06-01", { level: "poor" }), ...DATA.rows.slice(1)] }))();
+    expect(text).toContain("1 jour sur 2bien prévus en juin 2026");
+  });
+
   it("sans prix saisi, la jauge laisse la place au réglage", async () => {
     const text = (await show("month", null))();
     expect(text).toContain("Saisir le prix");

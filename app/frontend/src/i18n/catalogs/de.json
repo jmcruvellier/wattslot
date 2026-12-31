@@ -3830,7 +3830,7 @@
       "pick": "Eingabe wählt diesen Zeitraum.",
       "autonomy": "Autarkie und Eigenverbrauch",
       "reliability": "Zuverlässigkeit der Prognosen",
-      "days_one": "{count} von {total} Tag",
+      "days_one": "{count} von {total} Tagen",
       "days_other": "{count} von {total} Tagen",
       "count_one": "{count} Tag",
       "count_other": "{count} Tage",

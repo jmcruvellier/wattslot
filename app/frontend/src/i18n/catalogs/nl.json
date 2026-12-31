@@ -3830,7 +3830,7 @@
       "pick": "Enter kiest deze periode.",
       "autonomy": "Zelfvoorziening en eigen verbruik",
       "reliability": "Betrouwbaarheid van de voorspellingen",
-      "days_one": "{count} van {total} dag",
+      "days_one": "{count} van {total} dagen",
       "days_other": "{count} van {total} dagen",
       "count_one": "{count} dag",
       "count_other": "{count} dagen",

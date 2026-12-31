@@ -340,7 +340,7 @@ function Reliability({ shown, since, title = true }: { shown: Shown; since: stri
         {judged === 0 ? (
           <strong className="nx-follow-none">{t("next.follow.unjudged")}</strong>
         ) : (
-          <strong>{day?.level ? name(day.level) : t(`next.follow.days_${number(language, judged)}`, { count: levels.good, total: judged })}</strong>
+          <strong>{day?.level ? name(day.level) : t(`next.follow.days_${number(language, levels.good)}`, { count: levels.good, total: judged })}</strong>
         )}
         <small>{t(judged === 0 ? "next.follow.nothing_when" : period === "day" ? "next.follow.accuracy_when" : "next.follow.good_when", { when: dates.when(group) })}</small>
       </p>
