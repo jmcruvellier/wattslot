@@ -12,6 +12,7 @@ import logging
 import os
 import signal
 import sqlite3
+import sys
 import threading
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -171,6 +172,12 @@ from wattslot.views import routes as views_routes
 from wattslot.water_heater import HeaterType
 
 logger = logging.getLogger(__name__)
+
+# Attente d'un fil avant de demander le verrou de Python à celui qui calcule (5 ms par défaut).
+# Chaque accès à la base rend ce verrou, puis le redemande : une page en fait plus de cent, et
+# attendait des secondes derrière quelques calculs (6 s sans réponse après un démarrage, pendant la
+# lecture anticipée des bilans, 31/12/2026). À 0,5 ms, les calculs ne sont pas ralentis.
+SWITCH_INTERVAL_S = 0.0005
 
 
 class ConfigurationCheck(BaseModel):
@@ -580,6 +587,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+        sys.setswitchinterval(SWITCH_INTERVAL_S)
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         backup.restore_snapshot(settings.data_dir)  # après une restauration de HA
         new = installation.is_new(settings.data_dir)

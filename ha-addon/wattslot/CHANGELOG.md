@@ -108,6 +108,9 @@
   - The charge of the battery from the grid is no longer counted in the expected consumption of the house. The estimated savings go down a little as a result.
   - The other starts proposed for an appliance never come before the end of the one it follows.
 
+- **Fixed: speed**
+  - A page opened while WattSlot is reading your history, above all in the minutes after a restart, waits much less. It could stay on *Loading…* for several seconds.
+
 - **Also**: the *What's new* window no longer shows a needless scroll bar, and the server's libraries are up to date.
 
 ### Français
@@ -218,6 +221,9 @@
   - La consommation prévue suit une nouvelle habitude, comme un chauffage qui commence, en une à deux semaines au lieu de six. Le rythme de la semaine est gardé, et il faut six semaines d'historique.
   - La charge de la batterie depuis le réseau n'est plus comptée dans la consommation prévue de la maison. L'économie estimée baisse un peu en conséquence.
   - Les autres départs proposés pour un appareil ne tombent jamais avant la fin de celui qu'il suit.
+
+- **Corrigé : rapidité**
+  - Une page ouverte pendant que WattSlot relit votre historique, surtout dans les minutes qui suivent un redémarrage, attend beaucoup moins. Elle pouvait rester plusieurs secondes sur *Lecture en cours…*.
 
 - **Aussi** : la fenêtre *Quoi de neuf ?* n'affiche plus de barre de défilement inutile, et les bibliothèques du serveur sont à jour.
 
