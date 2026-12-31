@@ -51,7 +51,7 @@
   - The Assistant gives these estimates too, and says that they are not measured.
 
 - **New: your panels on the roof**
-  - Give the location and the number of panels of each solar installation (**Settings**, **Your home**, **Solar panels**): the house of **Now** shows your panels, grouped by location, each filled with what it produces. The forecast does not change.
+  - Give the location and the number of panels of each solar installation (**Settings**, **Your home**, **Solar panels**): the house of **Now** shows your panels, grouped by location, each filled with what it produces, moving smoothly from one reading to the next. The forecast does not change.
   - Choose where each group stands, and the order of its panels, in the new **On the roof** tab of a solar installation. Its other settings, sensors, name and type are now in its card, in **Your home**.
 
 - **New: the sky around the house**
@@ -158,7 +158,7 @@
   - L'Assistant donne aussi ces estimations, et dit qu'elles ne sont pas mesurées.
 
 - **Nouveau : vos panneaux sur le toit**
-  - Indiquez l'emplacement et le nombre de panneaux de chaque installation solaire (**Réglages**, **Votre maison**, **Panneaux solaires**) : la maison de **Maintenant** montre vos panneaux, groupés par emplacement, chacun rempli selon sa production. La prévision ne change pas.
+  - Indiquez l'emplacement et le nombre de panneaux de chaque installation solaire (**Réglages**, **Votre maison**, **Panneaux solaires**) : la maison de **Maintenant** montre vos panneaux, groupés par emplacement, chacun rempli selon sa production, en glissant d'un relevé au suivant. La prévision ne change pas.
   - Choisissez la place de chaque groupe, et l'ordre de ses panneaux, dans le nouvel onglet **Sur le toit** d'une installation solaire. Ses autres réglages, ses capteurs, son nom et son type sont maintenant dans sa carte, dans **Votre maison**.
 
 - **Nouveau : le ciel autour de la maison**

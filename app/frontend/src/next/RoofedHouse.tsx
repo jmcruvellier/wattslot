@@ -10,6 +10,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { shareText } from "../plan/format";
 import plain from "./assets/house-plain.webp";
 import solar from "./assets/house-solar.webp";
+import { useGlide } from "./glide";
 import { useHouse } from "./home";
 import { ownNow } from "./installation";
 import { useNow } from "./instant";
@@ -67,8 +68,9 @@ function Laid({ group: { shift: [x, y], outlines } }: { group: RoofGroup }) {
 }
 
 function Filled({ corners, share }: { corners: RoofPanel["corners"]; share: number | null }) {
-  if (share === null) return null;
-  const { empty, line } = gauge(corners, share);
+  const level = useGlide(share);
+  if (level === null) return null;
+  const { empty, line } = gauge(corners, level);
   return (
     <>
       {empty && <polygon className="nx-roof-empty" points={path(empty)} />}
