@@ -363,3 +363,24 @@ def test_a_device_counted_in_full_is_confirmed_too(world: World) -> None:
     assert (row.runs, row.bars[0].start_hour, row.bars[0].end_hour) == (True, 4, 6)
     assert shown(world)["can_cancel"] and not shown(world)["can_run"]
     tell(world, key, code=409, runs=True)
+
+
+def test_the_week_lists_only_what_will_run(world: World) -> None:
+    """Semaine, départs : « tournera » y est, avec ses heures ; ni l'habitude, ni « ne tournera
+    pas », ni une annonce retirée."""
+
+    def told() -> dict[date, list[tuple[str, str, int, int]]]:
+        found = unmetered.announced_runs(world.state.database, TODAY, TODAY + timedelta(days=6))
+        return {
+            day: [(one.device, one.icon, one.start_hour, one.end_hour) for one in runs]
+            for day, runs in found.items()
+        }
+
+    key = world.declare()
+    assert told() == {}
+    tell(world, key, runs=True, start=14, end=16)
+    assert told() == {TOMORROW: [("Climatisation", "OtherLoad", 14, 16)]}
+    withdraw(world, key)
+    assert told() == {}
+    tell(world, key, runs=False)
+    assert told() == {}

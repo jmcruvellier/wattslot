@@ -15,8 +15,9 @@ import { capitalized } from "../plan/sky";
 import { usePanel } from "./panel";
 import { Plain } from "./ui";
 
-/** Avertissements d'un jour : le premier en entier, les autres au clic. */
-export function DayNotices({ notices }: { notices: PlanAlert[] }) {
+/** Avertissements d'un jour : le premier en entier, les autres au clic. ``brief`` : le premier en
+ * une ligne sur un écran large, en entier sur un téléphone. */
+export function DayNotices({ notices, brief = false }: { notices: PlanAlert[]; brief?: boolean }) {
   const { t } = useI18n();
   const { go } = usePanel();
   if (notices.length === 0) return null;
@@ -30,7 +31,14 @@ export function DayNotices({ notices }: { notices: PlanAlert[] }) {
   const line = (notice: PlanAlert) => (
     <>
       <Glyph name={notice.info ? "info" : "alert"} size={18} />
-      <span>{notice.text}</span>
+      {brief && notice.short ? (
+        <>
+          <span className="nx-on-wide" title={notice.text}>{notice.short}</span>
+          <span className="nx-on-phone">{notice.text}</span>
+        </>
+      ) : (
+        <span>{notice.text}</span>
+      )}
     </>
   );
   if (ordered.length === 1) {
@@ -63,12 +71,14 @@ export function DayNotices({ notices }: { notices: PlanAlert[] }) {
 
 /** Les heures où le soleil produit le plus, et le soleil de demain face à celui d'aujourd'hui.
  * Ces heures viennent de la production prévue, comparée au maximum du jour même : elles ne disent
- * pas que le ciel est dégagé. Rien pour un jour où les panneaux donneront peu. */
-export function SunText({ view }: { view: DayView | undefined }) {
+ * pas que le ciel est dégagé. Rien pour un jour où les panneaux donneront peu. ``brief`` : les
+ * heures seulement. */
+export function SunText({ view, brief = false }: { view: DayView | undefined; brief?: boolean }) {
   const { language, t } = useI18n();
   if (!view || view.solar === false || view.kind === "yesterday") return null;
   const { quality, today_gap_percent: gap } = view.weather;
   const best = quality === "sunny" || quality === "mixed" ? sunWindow(view) : null;
+  if (brief) return best && <span className="nx-sun-text">{t("next.week_sun", { start: wholeHour(best[0], language), end: wholeHour(best[1], language) })}</span>;
   // La production vient d'être nommée : « de moins qu'aujourd'hui » suffit à la suite.
   const than = best ? "next.sun_than" : "next.sun";
   const texts = [

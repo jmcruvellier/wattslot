@@ -58,6 +58,16 @@ export function temperatureRange(t: Translate, sky: Pick<SkyDay, "temperature_mi
   return temperature(low ?? high, unit);
 }
 
+/** « 13–23 °C », où la place manque. Sous zéro, le tiret se lirait comme un signe : « -5 à 2 °C ».
+ * ``bare`` : « 13–23° », sous un titre qui dit déjà la température. */
+export function temperatureSpan(t: Translate, sky: Pick<SkyDay, "temperature_min" | "temperature_max" | "temperature_unit">, bare = false): string {
+  const { temperature_min: low, temperature_max: high, temperature_unit } = sky;
+  const unit = bare ? "°" : ` ${temperature_unit}`;
+  if (low === null || high === null) return low === null && high === null ? "" : `${degrees((low ?? high)!)}${unit}`;
+  if (low < 0) return bare ? `${degrees(low)}/${degrees(high)}°` : temperatureRange(t, sky);
+  return `${degrees(low)}–${degrees(high)}${unit}`;
+}
+
 /** « 38,7 mm » ; vide sans pluie annoncée. */
 export function precipitation(sky: SkyDay): string {
   return sky.precipitation ? `${kwh(sky.precipitation, 1)} ${sky.precipitation_unit}` : "";

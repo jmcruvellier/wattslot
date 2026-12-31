@@ -5,10 +5,12 @@ import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, longDate, percent, percentText, power, time } from "../plan/format";
+import type { Language } from "../i18n/translate";
+import { sunWindow } from "../plan/agendaEntries";
+import { clock, longDate, percent, percentText, power, time, wholeHour } from "../plan/format";
 import { PlanFullChargePanel } from "../plan/fullCharge";
-import { capitalized, skyIcon, skyLabel, temperature, temperatureRange } from "../plan/sky";
-import type { DayView, Notice, WeekDay } from "../plan/types";
+import { capitalized, skyIcon, skyLabel, temperature, temperatureRange, temperatureSpan } from "../plan/sky";
+import type { DayView, Notice, SkyDay, WeekDay, WeekView } from "../plan/types";
 import plain from "./assets/house-plain.webp";
 import solar from "./assets/house-solar.webp";
 import { planAlerts } from "./alerts";
@@ -33,7 +35,7 @@ import { Btn, Message, Plain, Split, Tabs } from "./ui";
 import { energyText } from "./units";
 import { DayNav } from "./PeriodPicker";
 import { dayName } from "./periods";
-import { asReported, weekDays, WeekCurves, WeekTable } from "./WeekMore";
+import { asReported, GoodSun, weekDays, WeekCurves, WeekTable } from "./WeekMore";
 
 function Head({ tab, day, title }: { tab: "now" | "day" | "week"; day: string; title?: string }) {
   const { language, t } = useI18n();
@@ -433,14 +435,43 @@ function DayIntro({ day, report, view }: { day: string; report: DayReport; view:
 
 // ------------------------------------------------------------------- Semaine
 
+type DaySky = Pick<SkyDay, "condition" | "temperature_min" | "temperature_max" | "temperature_unit">;
+
+/** ``told`` : équipement sans capteur, annoncé par l'utilisateur ; jamais un départ calculé. */
+interface WeekStart {
+  name: string;
+  start: number;
+  state: RowState | null;
+  told?: { icon: string; end: number };
+}
+
+type WeekShape = "days" | "curves" | "table";
+
+/** Heures favorables d'un jour de la semaine, comme sa vue les dit ; rien pour un jour où les
+ * panneaux donneront peu. */
+function goodSun(week: WeekView, day: WeekDay, view: DayView | undefined): [number, number] | null {
+  if (day.weather !== "sunny" && day.weather !== "mixed") return null;
+  return sunWindow({ hours: view?.day === day.day ? view.hours : week.points.filter((point) => point.day === day.day) });
+}
+
+/** Départ d'aujourd'hui : l'état de son propre cycle, pas celui d'un autre du même appareil, et
+ * l'heure confirmée tant que rien n'est mesuré. */
+function todayStart(item: WeekDay["devices"][number], view: DayView | undefined, rows: DayRow[]): WeekStart {
+  const own = view?.timeline.statuses.filter((status) => (status.appliance ?? status.device) === item.device) ?? [];
+  const cycle = own.find((status) => status.actual_start_min === item.start_min || status.planned_start_min === item.start_min)?.device ?? item.device;
+  const said = view?.confirmed_starts?.find((start) => start.device === cycle);
+  return { name: item.device, start: said?.at_min ?? item.start_min, state: cycleState(rows, cycle) };
+}
+
 interface WeekLine {
   day: string;
   name: string;
   production: number | null;
-  sky: { condition: string | null } | null;
+  sky: DaySky | null;
   quality: WeekDay["weather"];
+  good?: [number, number] | null; // heures où le soleil produit le plus
   soc: number | null;
-  devices: { name: string; start: number; state: RowState | null }[] | null; // null : pas encore lus
+  devices: WeekStart[] | null; // null : pas encore lus
   noPlan?: boolean; // le calcul n'a pas atteint ce jour : ni plan, ni départ à y chercher
   notices?: Notice[];
   charge?: "proposed" | "programmed" | null; // charge complète ce jour-là
@@ -457,7 +488,7 @@ export function WeekScreen() {
   const past = useDay(yesterday);
   const today = useDay(shell.today);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [shape, setShape] = useState<"days" | "curves" | "table">("days");
+  const [shape, setShape] = useState<WeekShape>("days");
   const [phone, setPhone] = useState(false); // téléphone : le détail prend l'écran
   const hasSun = week.data?.solar !== false && house.solar;
   const name = (day: string) =>
@@ -495,15 +526,19 @@ export function WeekScreen() {
       day: day.day,
       name: name(day.day),
       production: day.production_kwh,
-      sky: day.sky ?? null,
+      // Aujourd'hui, le temps de son bilan : le même que dans Journée.
+      sky: (current && today.report.data?.weather) || day.sky || null,
       quality: day.weather,
+      good: hasSun && week.data ? goodSun(week.data, day, current ? today.view.data : undefined) : null,
       // Le niveau de minuit compte : une batterie pleine la veille au soir l'est encore à 0 h.
       soc: day.soc_max_percent === null ? null : Math.max(day.soc_max_percent, day.soc_start_percent ?? 0),
-      devices: day.devices.map((item) => ({
-        name: item.device,
-        start: item.start_min,
-        state: current ? cycleState(todayRows, item.device) : null,
-      })),
+      devices: [
+        ...day.devices.map((item) => (current ? todayStart(item, today.view.data, todayRows) : { name: item.device, start: item.start_min, state: null })),
+        // Ses heures passées, rien ne dit s'il a tourné : il quitte la ligne, comme la frise.
+        ...(day.announced ?? [])
+          .filter((item) => !current || item.end_hour * 60 > minute)
+          .map((item) => ({ name: item.device, start: item.start_hour * 60, state: null, told: { icon: item.icon, end: item.end_hour } })),
+      ].sort((a, b) => a.start - b.start),
       notices: day.notices,
       charge: options.length === 0 ? null : options[0].programmed ? "programmed" : "proposed",
       chargeTo: options[0]?.option.max_percent ?? null,
@@ -546,23 +581,32 @@ export function WeekScreen() {
             </Message>
           )}
           {week.data && (
-            <Tabs
-              compact
-              label={t("next.week_views")}
-              value={shape}
-              onChange={setShape}
-              tabs={[
-                { key: "days", label: t("next.week_days") },
-                { key: "curves", label: t("next.week_curves") },
-                { key: "table", label: t("next.week_table") },
-              ]}
-            />
+            <div className="nx-week-shapes">
+              <Tabs
+                compact
+                label={t("next.week_views")}
+                value={shape}
+                onChange={setShape}
+                tabs={[
+                  { key: "days", label: t("next.week_days") },
+                  { key: "curves", label: t("next.week_curves") },
+                  { key: "table", label: t("next.week_table") },
+                ]}
+              />
+              {shape === "days" && lines.some((line) => line.devices?.some((item) => item.told)) && (
+                <span className="nx-week-key" aria-hidden="true">
+                  <i />
+                  <span className="nx-on-wide">{t("next.week_told")}</span>
+                  <span className="nx-on-phone">{t("next.week_told_short")}</span>
+                </span>
+              )}
+            </div>
           )}
           {week.data && shape === "curves" && (
             <WeekCurves week={week.data} today={today.report.data} now={weekDays(week.data).includes(shell.today) ? minute / 60 : null} solar={hasSun} battery={house.battery} />
           )}
           {week.data && shape === "table" && (
-            <WeekTable week={week.data} today={shell.today} report={today.report.data} solar={hasSun} battery={house.battery} chosen={selected?.day ?? null} onChoose={choose} />
+            <WeekTable week={week.data} today={shell.today} report={today.report.data} solar={hasSun} battery={house.battery} good={(day) => lines.find((line) => line.day === day)?.good ?? null} chosen={selected?.day ?? null} onChoose={choose} />
           )}
           {week.data && shape === "days" && (
             <>
@@ -571,7 +615,7 @@ export function WeekScreen() {
                 <span>{t("next.starts")}</span>
                 {house.battery && <span>{t("next.battery_max")}</span>}
               </div>
-              <ul className="nx-week-rows" style={{ "--count": lines.length } as CSSProperties}>
+              <ul className="nx-week-rows" data-sun={hasSun} style={{ "--count": lines.length } as CSSProperties}>
                 {lines.map((line) => (
                   <li key={line.day} data-empty={!line.devices?.length} data-no-plan={line.noPlan}>
                     <Plain
@@ -582,44 +626,55 @@ export function WeekScreen() {
                       <span className="nx-week-sun">
                         <b>
                           {line.name} <SkyMark sky={line.sky} quality={hasSun ? line.quality : null} />
+                          {line.sky && <span className="nx-week-temp"> {temperatureSpan(t, line.sky)}</span>}
+                          {line.good && <GoodSun hours={line.good} where="phone" />}
                         </b>
                         {hasSun && !line.noPlan && (
-                          <>
-                            <small>{energyText(line.production)}</small>
+                          <span className="nx-week-made">
+                            <small>
+                              {energyText(line.production)}
+                              {line.good && <GoodSun hours={line.good} where="wide" />}
+                            </small>
                             <i style={{ width: `${((line.production ?? 0) / most) * 100}%` }} />
-                          </>
+                          </span>
                         )}
                       </span>
                       <span className="nx-week-devices">
-                        {line.devices === null && <small>{t("next.loading")}</small>}
-                        {line.noPlan && <small>{t("next.no_plan")}</small>}
-                        {line.devices?.length === 0 && !line.noPlan && (
-                          <small title={t("next.no_start")}>
-                            <em className="nx-sr">{t("next.no_start")}</em>
-                            <span aria-hidden="true">—</span>
-                          </small>
-                        )}
-                        {line.devices?.map((item) => (
-                          <span
-                            key={`${item.name}-${item.start}`}
-                            data-state={item.state ?? undefined}
-                            title={item.state ? `${item.name}, ${t(`next.row.${item.state}`)}` : item.name}
-                          >
-                            <DeviceGlyph kind={kindByName(house, item.name)} size={24} />
-                            <small>
-                              <em className="nx-sr">
-                                {item.name} {item.state && `${t(`next.row.${item.state}`)} `}
-                              </em>
-                              {clock(item.start, language)}
+                        <span className="nx-week-starts">
+                          {line.devices === null && <small>{t("next.loading")}</small>}
+                          {line.noPlan && <small>{t("next.no_plan")}</small>}
+                          {line.devices?.length === 0 && !line.noPlan && (
+                            <small title={t("next.no_start")}>
+                              <em className="nx-sr">{t("next.no_start")}</em>
+                              <span aria-hidden="true">—</span>
                             </small>
-                          </span>
-                        ))}
+                          )}
+                          {line.devices?.map((item) => (
+                            <span
+                              key={`${item.name}-${item.start}`}
+                              data-state={item.state ?? undefined}
+                              data-told={item.told && ""}
+                              title={item.told ? toldText(item, item.told.end, language, t) : item.state ? `${item.name}, ${t(`next.row.${item.state}`)}` : item.name}
+                            >
+                              {item.told ? <i><DeviceGlyph kind={item.told.icon} size={22} /></i> : <DeviceGlyph kind={kindByName(house, item.name)} size={24} />}
+                              <small>
+                                <em className="nx-sr">
+                                  {item.told ? `${toldText(item, item.told.end, language, t)} ` : <>{item.name} {item.state && `${t(`next.row.${item.state}`)} `}</>}
+                                </em>
+                                {clock(item.start, language)}
+                              </small>
+                            </span>
+                          ))}
+                        </span>
                         <WeekMarks line={line} />
                       </span>
                       {house.battery && !line.noPlan && (
                         <span className="nx-week-battery">
                           <BatteryLevel value={line.soc} />
-                          <small>{line.soc === null ? "—" : percentText(line.soc)}</small>
+                          <small>
+                            <span className="nx-on-phone">{t("next.week_max")}</span>
+                            <span>{line.soc === null ? "—" : percentText(line.soc)}</span>
+                          </small>
                         </span>
                       )}
                     </Plain>
@@ -630,10 +685,13 @@ export function WeekScreen() {
           )}
         </div>
       }
-      right={selected ? <WeekDetail key={selected.day} day={selected.day} /> : <Message title={t("next.loading")} />}
+      right={selected ? <WeekDetail key={selected.day} day={selected.day} shape={shape} listed={selected.notices ?? []} /> : <Message title={t("next.loading")} />}
     />
   );
 }
+
+const toldText = (item: { name: string; start: number }, end: number, language: Language, t: ReturnType<typeof useI18n>["t"]) =>
+  t("next.week_told_at", { device: item.name, start: wholeHour(item.start / 60, language), end: wholeHour(end, language) });
 
 /** Sur la ligne d'un jour : une charge complète, puis le premier avertissement ; le reste, et le
  * détail, dans le volet du jour. */
@@ -656,7 +714,7 @@ function WeekMarks({ line }: { line: WeekLine }) {
       {notices.length > 0 && (
         <span className="nx-week-mark" data-tone={notices[0].info ? "info" : "warning"} title={notices.map((notice) => notice.text).join("\n")}>
           <Glyph name={notices[0].info ? "info" : "alert"} size={16} />
-          <em>{notices[0].text}</em>
+          <em>{notices[0].short ?? notices[0].text}</em>
           {notices.length > 1 && <b>+{notices.length - 1}</b>}
         </span>
       )}
@@ -716,7 +774,10 @@ export function WeatherStrip({ report }: { report: DayReport | undefined }) {
   );
 }
 
-function WeekDetail({ day }: { day: string }) {
+/** Le jour choisi. Sur un écran large, ce que la liste dit déjà n'y est pas répété : son temps, ses
+ * heures de soleil et, dans Jours, son seul avertissement. Un téléphone montre le détail seul : il
+ * garde tout. */
+function WeekDetail({ day, shape, listed }: { day: string; shape: WeekShape; listed: Notice[] }) {
   const { language, t } = useI18n();
   const { money } = useCurrency();
   const house = useHouse();
@@ -730,6 +791,8 @@ function WeekDetail({ day }: { day: string }) {
   // Proposée, son énergie et son coût sont écrits juste dessous, avec ses boutons.
   const lines = useFullChargeOn(rows, shown, now, !shown?.full_charge_programmed);
   const empty = report.data?.when === "future" && !report.loading && !view.loading && !shown;
+  const alerts = planAlerts(shown, language, t);
+  const said = shape === "days" && alerts.length === 1 && listed.some((notice) => notice.code === alerts[0].code);
   const costs = report.data?.planned_costs ?? {};
   const spent = new Map(report.data?.devices.map((item) => [item.key, item.cost_eur]));
   const cost = (row: DayRow) => {
@@ -742,7 +805,7 @@ function WeekDetail({ day }: { day: string }) {
     return over ? t("next.before_midnight", { cost: money(known) }) : money(known);
   };
   return (
-    <div className="nx-week-detail">
+    <div className="nx-week-detail" data-shape={shape}>
       <header className="nx-pane-head">
         <h2>{capitalized(longDate(day, language))}</h2>
         <Plain className="nx-link" onClick={() => go({ view: "day", date: day === today ? null : day })}>
@@ -751,9 +814,13 @@ function WeekDetail({ day }: { day: string }) {
       </header>
       <div className="nx-day-facts">
         <WeatherStrip report={report.data} />
-        <SunText view={shown} />
+        <SunText view={shown} brief />
       </div>
-      {shown && <DayNotices notices={planAlerts(shown, language, t)} />}
+      {alerts.length > 0 && (
+        <div className={said ? "nx-on-phone" : undefined}>
+          <DayNotices notices={alerts} brief={shape !== "days"} />
+        </div>
+      )}
       {empty && <Message title={t("next.no_plan")} />}
       {report.loading && <Message title={t("next.loading")} />}
       {report.data && !empty && <Timeline report={report.data} view={shown} rows={lines} now={now} cost={cost} />}

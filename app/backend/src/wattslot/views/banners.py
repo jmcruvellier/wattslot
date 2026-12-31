@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from wattslot.planning.explain import render
 from wattslot.planning.plan import Explanation, Plan, Slot
-from wattslot.planning.warning_texts import warning_text
+from wattslot.planning.warning_texts import short_warning, warning_text
 from wattslot.views.display import Context, recalculated_production
 from wattslot.views.sky import SkyDay
 
@@ -72,6 +72,7 @@ class Notice(BaseModel):
     params: dict[str, Any] = {}
     info: bool = False  # tâche reportée : information plutôt qu'avertissement
     text: str = ""  # rédigé dans la langue demandée (noms, heures, durées, dates mis en forme)
+    short: str | None = None  # la même chose en une ligne, pour la liste de la semaine
 
 
 class Freshness(BaseModel):
@@ -251,6 +252,7 @@ def notices(state: Mapping[str, Any], kind: str, lang: str = "fr") -> list[Notic
                     code=warning["code"],
                     params=warning.get("params") or {},
                     text=warning_text(warning, lang),
+                    short=short_warning(warning, lang),
                 )
             )
         else:

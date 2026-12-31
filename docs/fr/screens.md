@@ -63,7 +63,7 @@ La même journée en entier, pour hier, aujourd'hui, demain ou tout jour du cale
 
 ### Semaine
 
-Les jours à venir : le temps, le soleil attendu, les appareils à lancer et le plus haut niveau de la batterie. **Courbes** et **Tableau** montrent la même semaine autrement. Le jour touché s'ouvre à côté de la liste.
+Une ligne par jour : le temps et les températures, le soleil attendu et ses heures favorables, les appareils à lancer et le plus haut niveau de la batterie. Un appareil sans capteur dont vous avez annoncé la marche y figure sur des hachures violettes : c'est vous qui l'avez dit, WattSlot ne le place pas. **Courbes** et **Tableau** montrent la même semaine autrement. Le jour touché s'ouvre à côté de la liste.
 
 ![Semaine](../images/fr/week-desktop-light.png)
 

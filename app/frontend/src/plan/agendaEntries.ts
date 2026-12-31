@@ -214,7 +214,7 @@ export function otherExplanations(view: DayView, entries: AgendaEntry[]) {
 }
 
 /** Plage [début, fin[ en heures où le soleil produit au moins la moitié de son maximum. */
-export function sunWindow(view: DayView): [number, number] | null {
+export function sunWindow(view: { hours: { hour: number; production_kwh: number }[] }): [number, number] | null {
   const production = view.hours.map((h) => h.production_kwh);
   const peak = Math.max(0, ...production);
   if (peak <= 0) return null;

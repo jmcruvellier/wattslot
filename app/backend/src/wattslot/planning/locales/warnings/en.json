@@ -31,6 +31,9 @@
     "donnees_impossibles": "Forecasts stopped before {jour}: the consumption expected at {heure} ({kwh} kWh) is more than your home can draw in an hour ({limite} kWh). It comes from a jump of the sensor \"{capteur}\" ({entite}) on {jour_source} at {heure_source}: {kwh_source} kWh counted in one hour, probably a sensor outage. Forecasts for this weekday will stay wrong until {jour_fin}.",
     "donnees_impossibles_sans_origine": "Forecasts stopped before {jour}: the consumption expected at {heure} ({kwh} kWh) is more than your home can draw in an hour ({limite} kWh). A meter jump probably distorts the base consumption: check the history of your energy meters in Home Assistant."
   },
+  "avertissement_court": {
+    "heure_limite_depassee": "{equipement}: expected to end at {fin_min}, after the {heure_limite} limit."
+  },
   "date": {
     "format": "{jour}, {mois} {num}, {annee}",
     "jour_0": "Monday",

@@ -94,6 +94,18 @@ def _param(name: str, value: Any, lang: str) -> str:
     return str(value)
 
 
+def _filled(template: str, warning: Mapping[str, Any], lang: str) -> str:
+    params = {name: _param(name, value, lang) for name, value in warning.get("params", {}).items()}
+    return template.format(**params) if params else template
+
+
+def short_warning(warning: Mapping[str, Any], lang: str = DEFAULT) -> str | None:
+    """L'avertissement en une ligne ; rien pour ceux qui n'ont pas de version courte."""
+    language = language_of(lang)
+    template = _text(language, "avertissement_court", str(warning.get("code", "")))
+    return None if template is None else _filled(template, warning, language)
+
+
 def warning_text(warning: Mapping[str, Any] | str, lang: str = DEFAULT) -> str:
     """Texte d'un avertissement dans la langue demandée ; une chaîne (cache antérieur aux
     avertissements structurés) s'affiche telle quelle, un code inconnu aussi."""
@@ -107,7 +119,4 @@ def warning_text(warning: Mapping[str, Any] | str, lang: str = DEFAULT) -> str:
     template = _text(language, "avertissement", code) or _text(DEFAULT, "avertissement", code)
     if template is None:
         return code
-    params = {
-        name: _param(name, value, language) for name, value in warning.get("params", {}).items()
-    }
-    return template.format(**params) if params else template
+    return _filled(template, warning, language)

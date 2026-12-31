@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from wattslot.planning.full_charge import FullChargeAdvice, FullChargeOption
 from wattslot.planning.horizon import HORIZON_DAYS
+from wattslot.unmetered import AnnouncedRun
 from wattslot.views.banners import Notice, notices, weather_quality
 from wattslot.views.display import (
     BATTERY,
@@ -52,6 +53,7 @@ class WeekDay(BaseModel):
     grid_import_peak_kwh: float  # en heures pleines
     grid_export_kwh: float
     devices: list[PlannedDevice]
+    announced: list[AnnouncedRun] = []
     notices: list[Notice] = []
 
 

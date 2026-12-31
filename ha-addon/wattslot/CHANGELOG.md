@@ -10,6 +10,7 @@
 
 - **Lighter screens**
   - **Now**, **Day** and **Week**: quieter curves, more room for the timeline, and **Measured** and **Planned** on the right of every chart.
+  - **Week**: temperatures, best hours of sun and warnings are on the line of each day, and an appliance without a sensor that you announced appears among the starts. Two cycles of the same appliance each keep their own state.
   - **Coming up** keeps the next actions only. A postponed appliance is put back from the **Requests** of the day, and a confirmed start is undone from its line or by tapping its cycle.
   - No more messages under the house on **Now**: a problem is counted on **Settings** and listed in **Settings › Status**, and the warnings of the plan are in **Day**.
   - The timeline shows the full charge of the battery on the battery's own line, and draws again the links between two appliances that follow each other.
@@ -125,6 +126,7 @@
 
 - **Des écrans plus légers**
   - **Maintenant**, **Journée** et **Semaine** : des courbes plus discrètes, plus de place pour la frise, et **Mesuré** et **Prévu** à droite de chaque graphique.
+  - **Semaine** : températures, heures de soleil favorables et avertissements sont sur la ligne de chaque jour, et un appareil sans capteur dont vous avez annoncé la marche figure parmi les départs. Deux cycles du même appareil gardent chacun leur état.
   - **À venir** ne garde que les prochaines actions. Un appareil reporté se remet depuis les **Demandes** du jour, et un départ confirmé s'annule depuis sa ligne ou en touchant son cycle.
   - Plus de message sous la maison dans **Maintenant** : un problème est compté sur **Réglages** et détaillé dans **Réglages › État**, et les avertissements du plan sont dans **Journée**.
   - La frise montre la charge complète de la batterie sur la ligne de celle-ci, et dessine de nouveau les liens entre deux appareils qui se suivent.

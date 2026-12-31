@@ -31,6 +31,7 @@ export interface PlotProps {
   marks?: { x: number; label: string; key?: string }[]; // repères verticaux nommés ; masqués avec leur série
   live?: { x: number; y: number; label: string; key: string }; // valeur du moment, au bout de la courbe ``key`` ; sans nom, le point seul
   bounds?: number[]; // limites de jours
+  heads?: { x: number; title?: string; node: ReactNode }[]; // au-dessus de chaque tranche
   now?: number | null;
   ticks: { x: number; label: string; short?: string }[]; // axe horizontal ; le nom court quand la place manque
   hideTicks?: boolean; // l'axe est écrit par la frise au-dessus
@@ -48,6 +49,7 @@ export interface PlotProps {
 
 const AXIS = 38; // place des graduations hors du cadre, au moins
 const FOOT = 24;
+const TOP = 36; // en-tête de chaque tranche : son temps, au-dessus du cadre
 const HEAD = 26; // au-dessus de la plus haute graduation : unités et heures creuses, jamais une courbe
 const SHADE_CHAR = 6.6; // largeur d'un caractère, au plus grand des petits textes
 const BADGE = 34; // demi-largeur de l'heure courante, écrite là par la frise
@@ -111,6 +113,7 @@ export default function Plot({
   marks: noted = [],
   live,
   bounds = [],
+  heads = [],
   now = null,
   ticks,
   hideTicks = false,
@@ -139,7 +142,7 @@ export default function Plot({
   const counted = every.find((line) => line.dots);
   const named = shadeLabel !== undefined && shades.length > 0;
   const { zoom } = size;
-  const padT = (gutters || named ? HEAD : noted.length > 0 ? 24 : 14) * zoom;
+  const padT = ((gutters || named ? HEAD : noted.length > 0 ? 24 : 14) + (heads.length > 0 ? TOP : 0)) * zoom;
   const padB = hideTicks ? 1 : FOOT * zoom;
   const height = Math.max(0, size.height - padT - padB);
   const left = every.filter((line) => !line.right).flatMap((line) => line.points.map((point) => point.y ?? 0));
@@ -412,6 +415,11 @@ export default function Plot({
               {live.label}
             </span>
           )}
+          {heads.map((item) => (
+            <span key={item.x} className="nx-axis nx-plot-head" title={item.title} style={{ top: 0, left: sx(item.x) }}>
+              {item.node}
+            </span>
+          ))}
           {!hideTicks &&
             ticks.map((tick) => (
               <span key={tick.x} className="nx-axis nx-tick" style={{ top: padT + height + 13 * zoom, left: sx(tick.x) }}>
