@@ -73,6 +73,7 @@ from wattslot.planning.engine import (
 )
 from wattslot.planning.forecast_gaps import DEVICES_KEY
 from wattslot.planning.full_charge import ADVICE_KEY, FullChargeAdvice, FullChargeOption
+from wattslot.planning.grid_slips import with_slips
 from wattslot.planning.heater_scale import heater_scales
 from wattslot.planning.horizon import HORIZON_DAYS, DayForecast, compute_horizon, end_soc_kwh
 from wattslot.planning.inputs import (
@@ -554,8 +555,9 @@ async def with_assignments(
 def plan_state(
     data: PlanningInput, result: Result, extra: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
-    """Plan au format de la v1 : entrée, sortie du moteur, horodatage."""
-    return {
+    """Plan au format de la v1 : entrée, sortie du moteur, horodatage ; avec les petits échanges
+    du réseau pendant la charge de la batterie."""
+    state = {
         **to_v1(numbered(data)),  # les tâches avec leur rang, comme dans le calcul
         **result.output,
         "date_cible": data.day.isoformat(),
@@ -566,6 +568,7 @@ def plan_state(
         ),
         **(extra or {}),
     }
+    return with_slips(state, data)
 
 
 async def next_day_of(

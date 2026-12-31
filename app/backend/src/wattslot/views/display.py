@@ -26,7 +26,7 @@ from wattslot.planning.cycles import (
     remaining_hourly,
 )
 from wattslot.planning.inputs import V1_POOL
-from wattslot.planning.merge import GRID_CHARGE
+from wattslot.planning.merge import GRID_CHARGE, SLIPS
 from wattslot.planning.occurrences import Wanted, attribute
 from wattslot.planning.reference import task_key
 from wattslot.planning.simulation import simulate
@@ -378,16 +378,19 @@ def displayed_soc(
 def grid_exchange(state: Mapping[str, Any]) -> tuple[dict[int, float], dict[int, float]]:
     """(soutirage, injection) prévus par heure, en kWh. Avec un compteur qui compte chaque phase
     à part : ceux de chaque phase additionnés, comme il les facture - une heure peut alors
-    avoir les deux. Sinon, l'échange de la maison."""
+    avoir les deux. Sinon, l'échange de la maison. S'y ajoutent les petits échanges appris des
+    heures où la batterie charge (``grid_slips``)."""
     phases = state.get("residu_reseau_par_phase") or {}
     if state.get("compteur_par_phase") and phases:
         series = [phase_hours(hourly) for hourly in phases.values()]
     else:
         series = [phase_hours(state.get("residu_reseau_horaire") or {})]
     hours = sorted({h for hourly in series for h in hourly})
+    slips = state.get(SLIPS) or {}
+    bought, sent = (phase_hours(slips.get(side) or {}) for side in ("soutire", "injecte"))
     return (
-        {h: sum(max(0.0, -hourly.get(h, 0.0)) for hourly in series) for h in hours},
-        {h: sum(max(0.0, hourly.get(h, 0.0)) for hourly in series) for h in hours},
+        {h: sum(max(0.0, -one.get(h, 0.0)) for one in series) + bought.get(h, 0.0) for h in hours},
+        {h: sum(max(0.0, one.get(h, 0.0)) for one in series) + sent.get(h, 0.0) for h in hours},
     )
 
 
