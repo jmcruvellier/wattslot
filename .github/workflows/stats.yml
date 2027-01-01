@@ -1,5 +1,6 @@
 # Statistiques de téléchargement de WattSlot, relevées chaque nuit et à la demande (lot
-# statistiques de diffusion). Le script `dev/tools/download_stats.py` relève les téléchargements de l'image
+# statistiques de diffusion). Le script `dev/tools/download_stats.py` relève les
+# téléchargements de l'image
 # `ghcr.io/jmcruvellier/wattslot` (total et par version, lus sur la page publique du paquet :
 # c'est elle que tirent l'extension Home Assistant et Docker), ceux des assets des releases
 # (l'API GitHub, aucun asset pour l'instant) et, avec un jeton, les clones du dépôt sur 14
