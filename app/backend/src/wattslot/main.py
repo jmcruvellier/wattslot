@@ -15,7 +15,7 @@ import sqlite3
 import sys
 import threading
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
@@ -54,6 +54,7 @@ from wattslot import (
     instant,
     memory,
     notifications,
+    plan_changes,
     profiles,
     published_sensors,
     report,
@@ -593,11 +594,46 @@ async def _calculated(state: Any, now: datetime | None = None) -> RunReport:
     return report
 
 
+def _listed_requests(state: Any, now: datetime) -> list[user_requests.UserRequest]:
+    """Demandes ouvertes, puis closes depuis 7 jours, avec leur jour, leur départ et leur cycle."""
+    database = state.database
+    today = now.astimezone(state.raw.zone).date()
+    tomorrow = today + timedelta(days=1)
+    store = PlanStore(database)
+    plan = store.load("today")
+    planning = plan.content.get("planning", []) if plan and plan.day == today else []
+    later = store.load("tomorrow")
+    next_planning = later.content.get("planning", []) if later and later.day == tomorrow else []
+    assigned = {uid: previous.day for uid, previous in store.assignments(today).items()}
+    dated = user_requests.with_days(user_requests.recent(database, now), assigned, today)
+    launches = {launch.device: launch.at for launch in declared.launches(database, today)}
+    found = user_requests.with_cycles(
+        user_requests.with_starts_of(dated, tomorrow, next_planning), planning, set(launches)
+    )
+    return [
+        asked.model_copy(update={"declared_at": launches[asked.cycle]})
+        if asked.declared and asked.cycle
+        else asked
+        for asked in found
+    ]
+
+
+def _outcome(state: Any, requests: Collection[int]) -> user_requests.Outcome:
+    """Ce que le dernier calcul a fait de ces demandes."""
+    now = datetime.now(UTC)
+    today = now.astimezone(state.raw.zone).date()
+    return user_requests.outcome(_listed_requests(state, now), requests, today)
+
+
 async def _catch_up(state: Any) -> None:
     """Calcul demandé par une action ; rien si un autre, parti depuis, l'a prise en compte."""
     async with state.planning_lock:
-        if state.recalculation.done < state.recalculation.wanted:
+        if state.recalculation.done < state.recalculation.urgent:
             await _calculated(state)
+
+
+class SeenRequests(BaseModel):
+    requests: list[int]
 
 
 class LibraryType(BaseModel):
@@ -742,7 +778,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.planning_lock = asyncio.Lock()
         app.state.data_dir = settings.data_dir
         # Calculs demandés par une action, et avancement de tous (note 46).
-        recalculation = app.state.recalculation = Recalculation(database)
+        recalculation = app.state.recalculation = Recalculation(
+            database, lambda ids: _outcome(app.state, ids)
+        )
         app.state.maintenance = maintenance
         # Capteurs publiés dans HA (expérimental) : réécrits à chaque connexion, après chaque
         # calcul et tous les quarts d'heure ; sans effet tant que le réglage est désactivé.
@@ -1623,10 +1661,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         recalculation: Recalculation = request.app.state.recalculation
         return recalculation.progress()
 
+    @app.post("/api/planning/pending/compute")
+    async def planning_compute_pending(request: Request) -> Progress:
+        """« Calculer maintenant », « Réessayer », ou l'écran des demandes quitté : les changements
+        regroupés se calculent sans attendre."""
+        recalculation: Recalculation = request.app.state.recalculation
+        recalculation.release()
+        return recalculation.progress()
+
+    @app.post("/api/planning/pending/keep")
+    async def planning_keep_pending(request: Request) -> Progress:
+        """L'utilisateur planifie encore : le calcul regroupé attend une nouvelle pause."""
+        recalculation: Recalculation = request.app.state.recalculation
+        recalculation.keep()
+        return recalculation.progress()
+
+    @app.post("/api/planning/outcome/seen")
+    async def planning_outcome_seen(request: Request, seen: SeenRequests) -> Progress:
+        """Le résultat de ces demandes a été ouvert."""
+        recalculation: Recalculation = request.app.state.recalculation
+        await recalculation.seen(seen.requests)
+        return recalculation.progress()
+
     @app.get("/api/planning/settled")
     async def planning_settled(request: Request) -> Progress:
-        """Répond quand le planning tient compte de tout ce qui est enregistré. Échec : 503 sans
-        Home Assistant, 409 sans prévision solaire, 500 sinon ; le calcul de l'heure rattrape."""
+        """Répond quand le planning tient compte de ce qui se calcule sans attendre. Échec : 503
+        sans Home Assistant, 409 sans prévision solaire, 500 sinon."""
         recalculation: Recalculation = request.app.state.recalculation
         error = await recalculation.settled()
         if error is not None:
@@ -1953,27 +2013,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Demandes ouvertes, puis celles closes depuis 7 jours ; une demande ouverte dit le
         jour où elle tourne, et, placée dans le plan du jour, son cycle et s'il a été déclaré
         lancé ; placée demain, son départ dans le plan de demain."""
-        database = request.app.state.database
-        now = datetime.now(UTC)
-        today = now.astimezone(request.app.state.raw.zone).date()
-        tomorrow = today + timedelta(days=1)
-        store = PlanStore(database)
-        plan = store.load("today")
-        planning = plan.content.get("planning", []) if plan and plan.day == today else []
-        later = store.load("tomorrow")
-        next_planning = later.content.get("planning", []) if later and later.day == tomorrow else []
-        assigned = {uid: previous.day for uid, previous in store.assignments(today).items()}
-        dated = user_requests.with_days(user_requests.recent(database, now), assigned, today)
-        launches = {launch.device: launch.at for launch in declared.launches(database, today)}
-        found = user_requests.with_cycles(
-            user_requests.with_starts_of(dated, tomorrow, next_planning), planning, set(launches)
-        )
-        return [
-            asked.model_copy(update={"declared_at": launches[asked.cycle]})
-            if asked.declared and asked.cycle
-            else asked
-            for asked in found
-        ]
+        return _listed_requests(request.app.state, datetime.now(UTC))
 
     @app.post("/api/requests")
     def post_request(request: Request, asked: NewRequest) -> user_requests.UserRequest:
@@ -1986,7 +2026,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=422, detail="device_not_requestable")
         if not devices[asked.device].placeable:
             raise HTTPException(status_code=422, detail="device_cycle_unknown")
-        return user_requests.ask(
+        found = user_requests.ask(
             request.app.state.database,
             asked.device,
             asked.latest,
@@ -1995,6 +2035,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             asked.finish_hour,
             asked.flexible,
         )
+        plan_changes.asks(request.scope, found.id)
+        return found
 
     @app.put("/api/requests/{request_id}")
     def change_request(
@@ -2010,6 +2052,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if user_requests.get(database, request_id) is None:
                 raise HTTPException(status_code=404, detail="Demande inconnue")
             raise HTTPException(status_code=409, detail="request_not_changeable")
+        plan_changes.asks(request.scope, found.id)
         return found
 
     def close_request(
@@ -2029,6 +2072,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         choices.forget_request(request.app.state.database, uid)
         if found is None:
             raise HTTPException(status_code=404, detail="Demande inconnue")
+        plan_changes.drops(request.scope, request_id)
         if status is not user_requests.Status.DONE or before is None:
             return found
         # « Fait » : l'appareil a fini, sans attendre la fin de la pause. Répété, le premier

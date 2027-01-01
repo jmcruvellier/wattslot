@@ -13,7 +13,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, deleteRequest, postJson } from "../api";
 import { REQUESTS_EVENT } from "../start/pendingLatest";
 import { reread } from "./planView";
-import { planSettled } from "./recalculation";
+import { planSettled, requested } from "./recalculation";
 import type { DeviceStatus } from "./types";
 
 /** Le cycle confirmé : son identité, sa demande si l'écran la connaît, et son nom affiché. */
@@ -99,11 +99,11 @@ function whenPlanned() {
   void planSettled().then(refresh, () => undefined);
 }
 
-/** Une demande vient d'être déposée, modifiée ou retirée : les écrans la relisent, puis
- * relisent sa place une fois le planning recalculé. */
-export function planAgain(): void {
+/** Une demande vient d'être déposée, modifiée (`request`) ou retirée, ou un équipement annoncé : les
+ * écrans la relisent. Son calcul attend les suivantes, et sa fin les fera relire. */
+export function planAgain(request?: number): void {
   void refresh();
-  whenPlanned();
+  requested(request);
 }
 
 function answered<T>(promise: Promise<T>): Promise<T> {

@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { RUN_EVENT } from "./planView";
-import { planSettled, restProgress, useComputing, type Progress } from "./recalculation";
+import { planSettled, restProgress, useProgress, type Progress } from "./recalculation";
 
 let progress: Progress;
 let calls: string[];
@@ -12,7 +12,8 @@ const count = () => void (rereads += 1);
 const after = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 function Shown() {
-  return <p>{useComputing() ? "calcul" : "rien"}</p>;
+  const { state } = useProgress();
+  return <p>{state === "waiting" || state === "running" ? "calcul" : "rien"}</p>;
 }
 
 beforeEach(() => {

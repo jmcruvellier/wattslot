@@ -23,6 +23,7 @@ import { minuteOfDay } from "../i18n/homeTime";
 import { cycleLabels } from "../plan/cycleLabel";
 import { confirmEnd, confirmStart, endKey, useSettled, useStarts, withdrawStart } from "../plan/declared";
 import { clock, hour, power } from "../plan/format";
+import { computeNow } from "../plan/recalculation";
 import Panel from "../ui/Panel";
 import type { RequestDevice } from "./RequestForm";
 import { REQUESTS_EVENT } from "./pendingLatest";
@@ -353,6 +354,7 @@ export default function RequestsSection({
                       void act(async () => {
                         const response = await fetch(`api/requests/${request.id}`, { method: "DELETE" });
                         if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        computeNow();
                       })
                     }
                   >
@@ -401,6 +403,7 @@ export default function RequestsSection({
                       void act(async () => {
                         const response = await fetch(`api/requests/${request.id}`, { method: "DELETE" });
                         if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        computeNow();
                       })
                     }
                   >

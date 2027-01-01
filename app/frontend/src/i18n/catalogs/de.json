@@ -2833,7 +2833,13 @@
       "refresh_done": "Aktualisiert",
       "compute_short": "Neu berechnen",
       "compute_running": "Berechnung…",
-      "compute_done": "Neu berechnet"
+      "compute_done": "Neu berechnet",
+      "planned": "Neuberechnung geplant",
+      "recomputed": "Plan neu berechnet",
+      "placed_one": "{count} Anfrage eingeplant",
+      "placed_other": "{count} Anfragen eingeplant",
+      "unplaced_one": "{count} Anfrage ohne Termin",
+      "unplaced_other": "{count} Anfragen ohne Termin"
     },
     "set": {
       "search": "Einstellung suchen",
@@ -3567,7 +3573,20 @@
         "power_low": "Weniger Leistung als üblich: {value} statt {usual}"
       },
       "next_day": "{time} am Folgetag",
-      "crossed": "Ein Zyklus über Mitternacht zählt hier vollständig; die Tagesbilanz endet um Mitternacht."
+      "crossed": "Ein Zyklus über Mitternacht zählt hier vollständig; die Tagesbilanz endet um Mitternacht.",
+      "saved_one": "{count} Anfrage gespeichert",
+      "saved_other": "{count} Anfragen gespeichert",
+      "saved_changes": "Änderungen gespeichert",
+      "when_computed": "Berechnung beim Verlassen oder nach 2 Min. Pause. Bereits geplante Zeiten können sich ändern.",
+      "compute": "Jetzt berechnen",
+      "see_all": "Anfragen ansehen",
+      "compute_failed": "Der Plan konnte nicht neu berechnet werden.",
+      "retry": "Erneut versuchen",
+      "set_at": "geplant {day} um {time}",
+      "set_day": "geplant {day}",
+      "set_none": "kein Termin gefunden",
+      "to_come": "Uhrzeit folgt",
+      "no_slot": "kein Termin gefunden"
     },
     "unmetered": {
       "name": "Geräte ohne Sensor",
@@ -3771,7 +3790,6 @@
         "only": "Nur für diesen Tag. ≈ {energy} für {length}, mit üblicher Leistung.",
         "from": "Von",
         "to": "bis",
-        "later": "Ihre Wahl ist gespeichert, der Plan konnte aber nicht neu berechnet werden. Das geschieht bei der nächsten Berechnung.",
         "row_off": "läuft nicht",
         "row_on": "läuft, {hours}",
         "told": "angekündigt",

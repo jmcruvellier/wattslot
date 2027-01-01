@@ -12,17 +12,17 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 class Effect(StrEnum):
     NOW = "now"  # change le planning : calcul aussitôt
-    HOURLY = "hourly"  # le change aussi, mais attend encore le calcul de l'heure
+    GROUPED = "grouped"  # le change, mais on en fait souvent plusieurs : un calcul pour toutes
     NONE = "none"  # ne le change pas, ou calcule lui-même
 
 
-NOW, HOURLY, NONE = Effect.NOW, Effect.HOURLY, Effect.NONE
+NOW, GROUPED, NONE = Effect.NOW, Effect.GROUPED, Effect.NONE
 
 EFFECTS: dict[tuple[str, str], Effect] = {
     # Demandes, départs et annonces.
-    ("POST", "/api/requests"): NOW,
-    ("PUT", "/api/requests/{request_id}"): NOW,
-    ("DELETE", "/api/requests/{request_id}"): NOW,
+    ("POST", "/api/requests"): GROUPED,
+    ("PUT", "/api/requests/{request_id}"): GROUPED,
+    ("DELETE", "/api/requests/{request_id}"): GROUPED,
     ("POST", "/api/requests/{request_id}/done"): NOW,
     ("POST", "/api/planning/cancelled"): NOW,
     ("DELETE", "/api/planning/cancelled/{device}"): NOW,
@@ -31,23 +31,23 @@ EFFECTS: dict[tuple[str, str], Effect] = {
     # Seulement à partir du deuxième cycle du jour (``unchanged``).
     ("POST", "/api/planning/launched"): NOW,
     ("DELETE", "/api/planning/launched/{device}"): NOW,
-    ("PUT", "/api/unmetered/days/{day}/{key}"): NOW,
-    ("DELETE", "/api/unmetered/days/{day}/{key}"): NOW,
+    ("PUT", "/api/unmetered/days/{day}/{key}"): GROUPED,
+    ("DELETE", "/api/unmetered/days/{day}/{key}"): GROUPED,
     ("POST", "/api/battery-control/program"): NOW,
     ("DELETE", "/api/battery-control/program"): NOW,
     # Maison, réglages et mesures.
-    ("PUT", "/api/home"): HOURLY,
-    ("PUT", "/api/configuration"): HOURLY,
-    ("POST", "/api/configuration/import"): HOURLY,
-    ("POST", "/api/templates/{key}/apply"): HOURLY,
-    ("PUT", "/api/settings/planning"): HOURLY,
-    ("POST", "/api/quality/corrections"): HOURLY,
-    ("DELETE", "/api/quality/corrections/{correction_id}"): HOURLY,
-    ("POST", "/api/quality/scan"): HOURLY,  # peut écarter des relevés
-    ("POST", "/api/unmetered"): HOURLY,
-    ("PUT", "/api/unmetered/{key}"): HOURLY,
-    ("DELETE", "/api/unmetered/{key}"): HOURLY,
-    ("POST", "/api/unmetered/{key}/link"): HOURLY,
+    ("PUT", "/api/home"): NOW,
+    ("PUT", "/api/configuration"): NOW,
+    ("POST", "/api/configuration/import"): NOW,
+    ("POST", "/api/templates/{key}/apply"): NOW,
+    ("PUT", "/api/settings/planning"): NOW,
+    ("POST", "/api/quality/corrections"): NOW,
+    ("DELETE", "/api/quality/corrections/{correction_id}"): NOW,
+    ("POST", "/api/quality/scan"): NOW,  # s'il écarte des relevés (``unchanged``)
+    ("POST", "/api/unmetered"): NOW,
+    ("PUT", "/api/unmetered/{key}"): NOW,
+    ("DELETE", "/api/unmetered/{key}"): NOW,
+    ("POST", "/api/unmetered/{key}/link"): NOW,
     # Calculent ou relisent eux-mêmes.
     ("POST", "/api/planning/run"): NONE,
     ("POST", "/api/planning/actual"): NONE,
@@ -92,17 +92,33 @@ EFFECTS: dict[tuple[str, str], Effect] = {
     ("PUT", "/api/assistant/connection"): NONE,
     ("PUT", "/api/assistant/home"): NONE,
     ("PUT", "/api/assistant/open-webui"): NONE,
-    # Une demande faite à l'assistant attend encore le calcul de l'heure.
-    ("POST", "/api/assistant/chat"): HOURLY,
-    ("POST", "/api/assistant/chat/stream"): HOURLY,
+    # Une demande faite à l'assistant le dit elle-même (``Recalculation.changed_from``).
+    ("POST", "/api/assistant/chat"): NONE,
+    ("POST", "/api/assistant/chat/stream"): NONE,
+    # Fin de la planification, geste de plus, résultat ouvert.
+    ("POST", "/api/planning/pending/compute"): NONE,
+    ("POST", "/api/planning/pending/keep"): NONE,
+    ("POST", "/api/planning/outcome/seen"): NONE,
 }
 
 _UNCHANGED = "plan_unchanged"
+_ASKED = "plan_asked"
+_DROPPED = "plan_dropped"
 
 
 def unchanged(scope: Scope) -> None:
     """Cette fois, l'action n'a rien changé au planning."""
     scope.setdefault("state", {})[_UNCHANGED] = True
+
+
+def asks(scope: Scope, request: int) -> None:
+    """Cette demande vient d'être faite ou modifiée : on dira si elle a trouvé une place."""
+    scope.setdefault("state", {})[_ASKED] = request
+
+
+def drops(scope: Scope, request: int) -> None:
+    """Cette demande est close : il n'y a plus de place à annoncer."""
+    scope.setdefault("state", {})[_DROPPED] = request
 
 
 class PlanChangesMiddleware:
@@ -117,9 +133,14 @@ class PlanChangesMiddleware:
         async def told(message: Message) -> None:
             if message["type"] == "http.response.start" and message["status"] < 300:
                 path = getattr(scope.get("route"), "path", "")
-                skipped = scope.get("state", {}).get(_UNCHANGED, False)
-                if EFFECTS.get((scope["method"], path)) is NOW and not skipped:
-                    await scope["app"].state.recalculation.changed()
+                state = scope.get("state", {})
+                effect = EFFECTS.get((scope["method"], path), NONE)
+                if effect is not NONE and not state.get(_UNCHANGED, False):
+                    await scope["app"].state.recalculation.changed(
+                        grouped=effect is GROUPED,
+                        asked=[state[_ASKED]] if _ASKED in state else [],
+                        dropped=[state[_DROPPED]] if _DROPPED in state else [],
+                    )
             await send(message)
 
         await self._app(scope, receive, told)

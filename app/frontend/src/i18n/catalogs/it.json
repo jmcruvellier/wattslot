@@ -2833,7 +2833,13 @@
       "refresh_done": "Aggiornati",
       "compute_short": "Ricalcola",
       "compute_running": "Calcolo…",
-      "compute_done": "Ricalcolato"
+      "compute_done": "Ricalcolato",
+      "planned": "Ricalcolo previsto",
+      "recomputed": "Piano ricalcolato",
+      "placed_one": "{count} richiesta collocata",
+      "placed_other": "{count} richieste collocate",
+      "unplaced_one": "{count} richiesta senza orario",
+      "unplaced_other": "{count} richieste senza orario"
     },
     "set": {
       "search": "Cerca un'impostazione",
@@ -3567,7 +3573,20 @@
         "power_low": "Meno potenza del solito: {value} invece di {usual}"
       },
       "next_day": "{time} del giorno dopo",
-      "crossed": "Un ciclo che supera la mezzanotte conta qui per intero; il bilancio del giorno si ferma a mezzanotte."
+      "crossed": "Un ciclo che supera la mezzanotte conta qui per intero; il bilancio del giorno si ferma a mezzanotte.",
+      "saved_one": "{count} richiesta salvata",
+      "saved_other": "{count} richieste salvate",
+      "saved_changes": "Modifiche salvate",
+      "when_computed": "Calcolo all'uscita o dopo 2 min di pausa. Gli orari già previsti possono cambiare.",
+      "compute": "Calcola ora",
+      "see_all": "Vedi le richieste",
+      "compute_failed": "Non è stato possibile ricalcolare il piano.",
+      "retry": "Riprova",
+      "set_at": "previsto {day} alle {time}",
+      "set_day": "previsto {day}",
+      "set_none": "nessun orario trovato",
+      "to_come": "orario in arrivo",
+      "no_slot": "nessun orario trovato"
     },
     "unmetered": {
       "name": "Apparecchi senza sensore",
@@ -3771,7 +3790,6 @@
         "only": "Solo per quel giorno. ≈ {energy} per {length}, alla sua potenza abituale.",
         "from": "Dalle",
         "to": "alle",
-        "later": "La scelta è salvata, ma il piano non è stato ricalcolato. Lo sarà al prossimo calcolo.",
         "row_off": "non funzionerà",
         "row_on": "funzionerà, {hours}",
         "told": "annunciato",

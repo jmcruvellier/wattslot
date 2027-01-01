@@ -43,6 +43,7 @@ from wattslot.configuration import Configuration, battery_of
 from wattslot.corrections import Correction, CorrectionStore, Kind, Method
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeModel
+from wattslot.plan_changes import unchanged
 from wattslot.storage.graph import GraphStore
 
 logger = logging.getLogger(__name__)
@@ -622,6 +623,8 @@ def scan_route(request: Request, body: ScanRequest) -> ScanResult:
         body.entity_ids,
         recompute=_recompute(request),
     )
+    if not found.corrected:
+        unchanged(request.scope)
     return ScanResult(anomalies=found.anomalies, corrected=found.corrected)
 
 

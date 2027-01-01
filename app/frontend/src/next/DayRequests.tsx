@@ -8,11 +8,12 @@ import { useI18n } from "../i18n/I18nProvider";
 import { zoned } from "../i18n/homeTime";
 import { cycleLabels } from "../plan/cycleLabel";
 import { longDate, time as timeOf } from "../plan/format";
+import { isFramed, isPlaced, usePlanning, useProgress } from "../plan/recalculation";
 import { capitalized } from "../plan/sky";
 import type { DayView } from "../plan/types";
 import { CycleActs } from "./CycleActs";
 import CyclePanel from "./CyclePanel";
-import { askedOn, factsOf, readStep, stepText, toneOf, type Asked, type Reading, type Step } from "./cycleStep";
+import { askedOn, factsOf, isMissing, readStep, stepText, toneOf, type Asked, type Reading, type Step } from "./cycleStep";
 import { shiftDay, useDay, useNowMinute, type DayReport } from "./data";
 import { pastMidnight, ranOf, type Ran } from "./doneCycles";
 import { DayUnmetered, useDayDevices } from "./DayUnmetered";
@@ -20,7 +21,8 @@ import { DoneCard, DoneSummary } from "./DoneRequests";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel, type RequestsFocus, type RequestsPanelOf } from "./panel";
-import { KEPT_DAYS, offOf, useRequests, wish } from "./requests";
+import { PlanBand } from "./PlanBand";
+import { KEPT_DAYS, offOf, uidOf, useRequests, wish } from "./requests";
 import { useShell } from "./shell";
 import { Count, Message, Plain } from "./ui";
 import { focusOf } from "./unmetered";
@@ -138,14 +140,23 @@ const isCancelled = ({ reading }: DayRequest) => reading.step === "gone" || (rea
 export function DayRequests({ day, plan, report, list, focus = null }: { day: string; plan: DayView | undefined; report: DayReport | undefined; list: DayRequestList; focus?: RequestsFocus | null }) {
   const { t } = useI18n();
   const { today } = useShell();
+  const planning = useProgress();
+  usePlanning();
   if (list.loading || list.failed) return <Message title={t(list.loading ? "next.loading" : "requests.error")} />;
   const told = list.unmetered && <DayUnmetered data={list.unmetered} focus={focus} />;
-  if (list.rows.length === 0) return told ? <div className="nx-requests">{told}</div> : <Message title={t("requests.none_day")} />;
+  if (list.rows.length === 0) return (
+      <div className="nx-requests">
+        <PlanBand day={day} />
+        {told || <Message title={t("requests.none_day")} />}
+      </div>
+    );
+  // Le résultat qu'on vient d'ouvrir porte souvent sur plusieurs demandes.
+  const framed = (row: DayRequest) => row.reading.request !== undefined && isFramed(row.reading.request.id);
   const cards = (rows: DayRequest[]) => (
     <ul className="nx-asks">
       {rows.map((row) => (
         // Visée de nouveau, la demande rouvre ce qu'on vient y chercher.
-        <Card key={row.id === focus?.id ? `${row.id} ${focus.at}` : row.id} row={row} day={day} plan={plan} focus={row.id === focus?.id ? focus : null} />
+        <Card key={row.id === focus?.id ? `${row.id} ${focus.at}` : row.id} row={row} day={day} plan={plan} focus={row.id === focus?.id ? focus : null} framed={framed(row)} pending={planning.asked.some((id) => uidOf({ id }) === row.uid) || (row.reading.request !== undefined && isPlaced(planning, row.reading.request.id))} />
       ))}
     </ul>
   );
@@ -172,6 +183,7 @@ export function DayRequests({ day, plan, report, list, focus = null }: { day: st
   const stored = [...ran.values()].some((item) => typeof item === "object" && item.battery_percent != null);
   return (
     <div className="nx-requests">
+      <PlanBand day={day} />
       {over && <DoneSummary title={title} ran={[...ran.values()]} />}
       {active.length > 0 && <section aria-label={t("next.asked.group_open")}>{cards(active)}</section>}
       {off.length > 0 && (
@@ -218,7 +230,8 @@ function useBrought(focused: boolean) {
   return box;
 }
 
-function Card({ row, day, plan, focus }: { row: DayRequest; day: string; plan: DayView | undefined; focus: RequestsFocus | null }) {
+/** ``pending`` : pas encore calculée, ou placée par un calcul que la liste n'a pas encore relu. */
+function Card({ row, day, plan, focus, framed, pending }: { row: DayRequest; day: string; plan: DayView | undefined; focus: RequestsFocus | null; framed: boolean; pending: boolean }) {
   const { language, t } = useI18n();
   const { today, view: current } = useShell();
   const minute = useNowMinute();
@@ -227,12 +240,16 @@ function Card({ row, day, plan, focus }: { row: DayRequest; day: string; plan: D
   const { reading, name } = row;
   const where = { cycle: row.cycle, uid: row.uid, day, today, minute, plan, current, requests, off: row.off };
   const facts = factsOf(reading, where, language, t);
+  const missing = !pending && isMissing(reading, current);
   return (
-    <li ref={box} data-focus={focus !== null || undefined}>
+    <li ref={box} data-focus={focus !== null || framed || undefined}>
       <DeviceGlyph kind={row.kind} size={26} />
       <div>
         <b>{name}</b>
-        <span data-tone={toneOf(reading.step)}>{capitalized(stepText(reading, where, language, t, true))}</span>
+        <span data-tone={missing ? "missing" : toneOf(reading.step)}>
+          {missing && <Glyph name="alert" size={15} />}
+          {capitalized(reading.step === "unplaced" && pending && reading.request?.start_min == null ? t("next.asked.to_come") : stepText(reading, where, language, t, true))}
+        </span>
         {facts && <small>{facts}</small>}
       </div>
       <CycleActs where={where} reading={reading} label={name} file={row.file} times={focus?.times} card />

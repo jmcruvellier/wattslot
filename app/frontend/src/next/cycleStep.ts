@@ -98,7 +98,9 @@ export function stepText(reading: Reading, { day, today, minute, current }: Pick
     case "dated":
       return dated ? t("next.asked.unplaced") : t("requests.planned_on", { day: dayText(day, today, language, t) });
     case "unplaced":
-      return t(request && notComputed(request, current) ? "requests.not_computed" : "next.asked.unplaced");
+      // Placée par un calcul que le plan affiché n'a pas encore relu : la demande le sait déjà.
+      if (request?.planned_day && request.start_min != null) return t("next.asked.set_at", { day: dayText(request.planned_day, today, language, t), time: clock(request.start_min, language) });
+      return t(isMissing(reading, current) ? "next.asked.no_slot" : "next.asked.to_come");
     case "closed":
       if (request?.status === "done") return done();
       return request?.closed_at && homeDay(new Date(request.closed_at)) === day ? t("next.asked.cancelled_at", { time: timeOf(request.closed_at, language) }) : t("next.asked.cancelled");
@@ -106,6 +108,10 @@ export function stepText(reading: Reading, { day, today, minute, current }: Pick
       return t("next.asked.gone");
   }
 }
+
+/** Calculée, et aucun créneau trouvé. */
+export const isMissing = ({ step, request }: Pick<Reading, "step" | "request">, current: DayView | undefined): boolean =>
+  step === "unplaced" && request !== undefined && request.start_min == null && !notComputed(request, current);
 
 export const toneOf = (step: Step): "late" | "ok" | "dim" | undefined =>
   step === "late" ? "late" : step === "running" || step === "done" ? "ok" : ["off", "unplaced", "dated", "closed", "gone"].includes(step) ? "dim" : undefined;

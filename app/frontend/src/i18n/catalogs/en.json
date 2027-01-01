@@ -2833,7 +2833,13 @@
       "refresh_done": "Refreshed",
       "compute_short": "Recompute",
       "compute_running": "Computing…",
-      "compute_done": "Recomputed"
+      "compute_done": "Recomputed",
+      "planned": "Plan update scheduled",
+      "recomputed": "Plan updated",
+      "placed_one": "{count} request placed",
+      "placed_other": "{count} requests placed",
+      "unplaced_one": "{count} request without a slot",
+      "unplaced_other": "{count} requests without a slot"
     },
     "set": {
       "search": "Search for a setting",
@@ -3567,7 +3573,20 @@
         "power_low": "Less power than usual: {value} instead of {usual}"
       },
       "next_day": "{time} the next day",
-      "crossed": "A cycle that runs past midnight counts in full here; the report of the day stops at midnight."
+      "crossed": "A cycle that runs past midnight counts in full here; the report of the day stops at midnight.",
+      "saved_one": "{count} request saved",
+      "saved_other": "{count} requests saved",
+      "saved_changes": "Changes saved",
+      "when_computed": "Calculated when you leave, or after a 2 min pause. Times already planned may change.",
+      "compute": "Calculate now",
+      "see_all": "View requests",
+      "compute_failed": "The plan could not be updated.",
+      "retry": "Try again",
+      "set_at": "planned {day} at {time}",
+      "set_day": "planned {day}",
+      "set_none": "no slot found",
+      "to_come": "time to come",
+      "no_slot": "no slot found"
     },
     "unmetered": {
       "name": "Devices without a sensor",
@@ -3771,7 +3790,6 @@
         "only": "For this day only. ≈ {energy} for {length}, at its usual power.",
         "from": "From",
         "to": "to",
-        "later": "Your choice is kept, but the plan could not be computed again. It will be at the next calculation.",
         "row_off": "will not run",
         "row_on": "will run, {hours}",
         "told": "announced",

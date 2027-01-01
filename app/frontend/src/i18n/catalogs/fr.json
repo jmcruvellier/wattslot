@@ -2833,7 +2833,13 @@
       "refresh_done": "Rafraîchies",
       "compute_short": "Recalculer",
       "compute_running": "Calcul…",
-      "compute_done": "Recalculé"
+      "compute_done": "Recalculé",
+      "planned": "Recalcul automatique prévu",
+      "recomputed": "Planning recalculé",
+      "placed_one": "{count} demande placée",
+      "placed_other": "{count} demandes placées",
+      "unplaced_one": "{count} demande sans créneau",
+      "unplaced_other": "{count} demandes sans créneau"
     },
     "set": {
       "search": "Chercher un réglage",
@@ -3567,7 +3573,20 @@
         "power_low": "Moins puissant que d'habitude : {value} au lieu de {usual}"
       },
       "next_day": "{time} le lendemain",
-      "crossed": "Un cycle qui passe minuit compte ici en entier ; le bilan du jour s'arrête à minuit."
+      "crossed": "Un cycle qui passe minuit compte ici en entier ; le bilan du jour s'arrête à minuit.",
+      "saved_one": "{count} demande enregistrée",
+      "saved_other": "{count} demandes enregistrées",
+      "saved_changes": "Changements enregistrés",
+      "when_computed": "Calcul à la sortie ou après 2 min de pause. Les heures déjà prévues peuvent changer.",
+      "compute": "Calculer maintenant",
+      "see_all": "Voir les demandes",
+      "compute_failed": "Le planning n'a pas pu être recalculé.",
+      "retry": "Réessayer",
+      "set_at": "prévu {day} à {time}",
+      "set_day": "prévu {day}",
+      "set_none": "sans créneau",
+      "to_come": "horaire à venir",
+      "no_slot": "pas de créneau trouvé"
     },
     "unmetered": {
       "name": "Équipements sans capteur",
@@ -3771,7 +3790,6 @@
         "only": "Pour ce jour seulement. ≈ {energy} pour {length}, à sa puissance habituelle.",
         "from": "De",
         "to": "à",
-        "later": "Votre choix est gardé, mais le plan n'a pas pu être recalculé. Il le sera au prochain calcul.",
         "row_off": "ne tournera pas",
         "row_on": "tournera, {hours}",
         "told": "annoncé",
