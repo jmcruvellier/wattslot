@@ -20,6 +20,11 @@ export default function DaySquares({ groups, chosen, label, onPick }: { groups: 
   const [place, setPlace] = useState<{ x: number; width: number; height: number; above: number } | null>(null);
   const index = read && read.index < groups.length ? read.index : null;
   const close = () => setRead(null);
+  // La souris partie, la bulle revient au carré que le clavier tient encore.
+  const leave = () => {
+    const held = [...(frame.current?.querySelectorAll("button") ?? [])].findIndex((one) => one.matches(":focus-visible"));
+    setRead(held < 0 ? null : { index: held, by: "keys" });
+  };
   useTipClosing(frame, { open: index !== null, touch: read?.by === "touch" }, close);
   // Mesurée après le rendu : choisir un jour peut changer la hauteur du verdict, au-dessus.
   useLayoutEffect(() => {
@@ -40,7 +45,7 @@ export default function DaySquares({ groups, chosen, label, onPick }: { groups: 
     return { level, name: dates.name(one.start), value: t(level ? `next.precision_level.${level}` : "next.follow.unjudged") };
   });
   return (
-    <div ref={frame} className="nx-follow-days" role="group" aria-label={label} style={{ "--days": groups.length } as CSSProperties} onPointerLeave={() => read?.by === "mouse" && close()}>
+    <div ref={frame} className="nx-follow-days" role="group" aria-label={label} style={{ "--days": groups.length } as CSSProperties} onPointerLeave={() => read?.by === "mouse" && leave()}>
       {groups.map((one, at) => {
         const { level, name, value } = said[at];
         return (

@@ -248,6 +248,10 @@ describe("Suivi", () => {
     vi.spyOn(good, "matches").mockReturnValue(true);
     fireEvent.focus(good);
     expect(bubble()).toContain("Mar. 2 juinBonne");
+    fireEvent.pointerEnter(other, { pointerType: "mouse" });
+    expect(bubble()).toContain("Lun. 1er juinPas jugé");
+    fireEvent.pointerLeave(document.querySelector(".nx-follow-days")!, { pointerType: "mouse" });
+    expect(bubble()).toContain("Mar. 2 juinBonne");
     fireEvent.blur(good);
     expect(bubble()).toBeUndefined();
   });
