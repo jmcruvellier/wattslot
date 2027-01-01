@@ -1,7 +1,7 @@
 // Équipements sans capteur : leur liste et leur fiche dans Appareils, et la consommation qui
 // revient proposée dans Bilan. Une énergie estimée est toujours précédée de « ≈ » et hachurée.
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
@@ -15,6 +15,7 @@ import { Tip } from "./Plot";
 import type { Reading } from "./plotMath";
 import { useShell } from "./shell";
 import { shiftDay } from "./data";
+import { roomAbove, useTipClosing } from "./tip";
 import { Btn, Facts, Message, Plain } from "./ui";
 import { energyText, shortDay } from "./units";
 import { changed, PREFIX, useUnmetered, type DayValue, type Declared, type Habit, type Pattern, type Slot } from "./unmetered";
@@ -29,13 +30,6 @@ export function useSlotText() {
   const slot = (one: Slot) =>
     one.first_month == null || one.last_month == null ? hours(one.start, one.end) : t("next.unmetered.slot_season", { slot: hours(one.start, one.end), from: month(one.first_month), to: month(one.last_month) });
   return { month, hours, habit: (habit: Habit) => habit.slots.map(slot).join(" · ") };
-}
-
-/** Place libre au-dessus, dans ce qui défile ou dans l'écran. */
-function roomAbove(node: HTMLElement): number {
-  let pane = node.parentElement;
-  while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
-  return node.getBoundingClientRect().top - Math.max(0, pane?.getBoundingClientRect().top ?? 0);
 }
 
 /** Jour lu dans les barres : à la souris, au doigt (un toucher ailleurs ferme la bulle) ou au clavier. */
@@ -53,20 +47,7 @@ function useDayRead(count: number) {
     show(Math.floor(((event.clientX - box.left) / (box.width || 1)) * count), event.pointerType !== "mouse");
   };
   const close = () => setAt(null);
-  const shown = at !== null;
-  useEffect(() => {
-    if (!shown) return;
-    const resized = () => setAt(null); // téléphone tourné : la place lue n'est plus la bonne
-    window.addEventListener("resize", resized);
-    return () => window.removeEventListener("resize", resized);
-  }, [shown]);
-  const touched = at?.touch === true;
-  useEffect(() => {
-    if (!touched) return;
-    const away = (event: globalThis.PointerEvent) => !frame.current?.contains(event.target as Node) && setAt(null);
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [touched]);
+  useTipClosing(frame, { open: at !== null, touch: at?.touch === true }, close);
   return {
     at: at && at.index < count ? at : null,
     frame: {

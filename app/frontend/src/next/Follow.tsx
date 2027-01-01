@@ -15,6 +15,7 @@ import { criteriaOf, LEVEL_COLOR, type Criterion } from "./criteriaOf";
 import { readAhead, shiftDay, useApi, type DayReport, type Read } from "./data";
 import { DayBox, PeriodBox } from "./FollowBox";
 import { noon, number, useDates } from "./followDates";
+import DaySquares from "./FollowDaySquares";
 import { byConfidence, carry, dayIn, endOf, ENOUGH, groupsOf, LEVELS, netPrice, paybackOf, savedUntil, slide, startOf, unpricedOf, WINDOW, type FollowData, type Group, type Level } from "./followDays";
 import { ChartHead, LevelKeys } from "./FollowParts";
 import { gapsOf } from "./model";
@@ -298,7 +299,6 @@ function Verdict({ group, period, since, today, criteria, report }: { group: Gro
 function Others({ shown }: { shown: Shown }) {
   const { language, t } = useI18n();
   const { period, groups, chosen, span, onPick } = shown;
-  const dates = useDates(period);
   const axis = useAxis(shown);
   const name = (level: Level) => t(`next.precision_level.${level}`);
   const by = t(`next.follow.reliability_by.${period}`);
@@ -307,13 +307,7 @@ function Others({ shown }: { shown: Shown }) {
       <section>
         <h3>{capitalized(span)}</h3>
         <LevelKeys />
-        <div className="nx-follow-days" role="group" aria-label={by} style={{ "--days": groups.length } as CSSProperties}>
-          {groups.map((one, index) => {
-            const level = one.days[0]?.level ?? null;
-            const label = t("next.follow.pair", { name: dates.name(one.start), value: level ? name(level) : t("next.follow.unjudged") });
-            return <Plain key={one.start} aria-pressed={index === chosen} aria-label={label} title={label} data-level={level ?? "none"} style={level ? { background: LEVEL_COLOR[level] } : undefined} onClick={() => onPick(one)} />;
-          })}
-        </div>
+        <DaySquares groups={groups} chosen={chosen} label={by} onPick={onPick} />
       </section>
     );
   return (

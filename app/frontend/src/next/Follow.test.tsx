@@ -221,6 +221,37 @@ describe("Suivi", () => {
     await screen.findAllByText(/^Aussi : Soleil .25 %, Maison \+50 %\.$/);
   });
 
+  it("chaque carré se lit dans la bulle de l'application, à la souris, au doigt et au clavier", async () => {
+    const go = vi.fn();
+    await show("day", "2026-06-02", {}, null, go);
+    const bubble = () => document.querySelector(".nx-follow-days .nx-reading")?.textContent;
+    const square = (name: string) => document.querySelector<HTMLButtonElement>(`.nx-follow-days button[aria-label="${name}"]`)!;
+    const good = square("Mar. 2 juin : Bonne");
+    expect(document.querySelectorAll(".nx-follow-days [title]")).toHaveLength(0);
+
+    fireEvent.pointerEnter(good, { pointerType: "mouse" });
+    expect(bubble()).toContain("Mar. 2 juinBonne");
+    expect(document.querySelector(".nx-follow-days .nx-reading")?.getAttribute("aria-hidden")).toBe("true");
+    expect(go).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(bubble()).toBeUndefined();
+
+    const other = square("Lun. 1er juin : Pas jugé");
+    fireEvent.pointerDown(other, { pointerType: "touch" });
+    expect(bubble()).toBeUndefined();
+    fireEvent.click(other, { detail: 1 });
+    expect(bubble()).toContain("Lun. 1er juinPas jugé");
+    expect(go).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(document.body, { pointerType: "touch" });
+    expect(bubble()).toBeUndefined();
+
+    vi.spyOn(good, "matches").mockReturnValue(true);
+    fireEvent.focus(good);
+    expect(bubble()).toContain("Mar. 2 juinBonne");
+    fireEvent.blur(good);
+    expect(bubble()).toBeUndefined();
+  });
+
   it("aides au-delà des achats : aucun pourcentage", async () => {
     const text = (await show("month", null, { installation: { purchases: [{ day: "2026-01-01", amount_eur: 100, label: "", aid: true }] } }))();
     expect(text).not.toContain("du prix couvert");

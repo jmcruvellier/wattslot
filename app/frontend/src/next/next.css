@@ -10610,7 +10610,15 @@ html:has(.nx-ask[data-large]) {
   display: grid;
   grid-template-columns: repeat(var(--days), minmax(0, 1fr));
   gap: 3px;
+  position: relative;
   max-width: calc(var(--days) * 2.4 * var(--sz));
+  --level-none: repeating-linear-gradient(45deg, var(--nx-line-strong) 0 1.5px, transparent 1.5px 4px);
+}
+
+/* Le jour lu, quand ce n'est pas le jour choisi. */
+.nx .nx-follow-days > .nx-b[data-read]:not([aria-pressed="true"]) {
+  outline: 1.5px solid var(--text);
+  outline-offset: 1px;
 }
 
 .nx .nx-follow-days > .nx-b {
@@ -10621,8 +10629,13 @@ html:has(.nx-ask[data-large]) {
   border-radius: 3px;
 }
 
+/* Hachures seules : le contour de la légende les rend lisibles en pastille. */
+.nx-follow-days .nx-reading i[style*="level-none"] {
+  border: 1px solid var(--nx-line-strong);
+}
+
 .nx .nx-follow-days > .nx-b[data-level="none"] {
-  background: repeating-linear-gradient(45deg, var(--nx-line-strong) 0 1.5px, transparent 1.5px 4px);
+  background: var(--level-none);
 }
 
 .nx .nx-follow-days > .nx-b[aria-pressed="true"] {
