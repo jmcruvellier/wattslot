@@ -70,6 +70,8 @@ EFFECTS: dict[tuple[str, str], Effect] = {
     ("PUT", "/api/history/devices/{key}/notes/{note_id}"): NONE,
     ("DELETE", "/api/history/devices/{key}/notes/{note_id}"): NONE,
     ("POST", "/api/home/types"): NONE,
+    ("POST", "/api/home/natures"): NONE,
+    ("POST", "/api/home/natures/off"): NONE,
     ("PATCH", "/api/home/types/{key}"): NONE,
     ("DELETE", "/api/home/types/{key}"): NONE,
     ("PUT", "/api/settings/currency"): NONE,

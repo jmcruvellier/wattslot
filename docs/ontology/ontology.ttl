@@ -18,6 +18,9 @@ wattslot:Aggregate a owl:Class ;
 	rdfs:comment "Synthèse des relevés d'un capteur sur une période (quart d'heure, heure)."@fr ;
 	rdfs:label "Aggregate"@en , "Agrégat"@fr ;
 	rdfs:subClassOf sosa:Observation .
+wattslot:AirConditioner a owl:Class ;
+	rdfs:label "Air conditioning"@en , "Climatisation"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:AirSource a owl:Class ;
 	rdfs:label "Air aspiré"@fr , "Air drawn"@en .
 wattslot:Appliance a owl:Class ;
@@ -35,8 +38,14 @@ wattslot:Behavior a owl:Class ;
 wattslot:ChargeLevel a owl:Class ;
 	rdfs:label "Charge level"@en , "Niveau de charge"@fr ;
 	rdfs:subClassOf wattslot:Quantity .
+wattslot:CoffeeMaker a owl:Class ;
+	rdfs:label "Cafetière"@fr , "Coffee maker"@en ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:ColorPrices a owl:Class ;
 	rdfs:label "Prices of a day color"@en , "Prix d'une couleur de jour"@fr .
+wattslot:Computer a owl:Class ;
+	rdfs:label "Computer"@en , "Ordinateur"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:Configuration a owl:Class ;
 	rdfs:label "Configuration de la maison"@fr , "Home configuration"@en .
 wattslot:ConfirmAutomation a wattslot:AutomationLevel ;
@@ -60,6 +69,9 @@ wattslot:DailyEnergy a owl:Class ;
 wattslot:DayColorTariff a owl:Class ;
 	rdfs:label "Day-color prices"@en , "Prix par couleur de jour"@fr ;
 	rdfs:subClassOf wattslot:Tariff .
+wattslot:Dehumidifier a owl:Class ;
+	rdfs:label "Dehumidifier"@en , "Déshumidificateur"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:Device a owl:Class ;
 	rdfs:label "Device"@en , "Équipement"@fr ;
 	rdfs:subClassOf sosa:Platform , saref:Device .
@@ -77,6 +89,9 @@ wattslot:DynamicTariff a owl:Class ;
 wattslot:Efficiency a owl:Class ;
 	rdfs:label "Efficiency"@en , "Rendement"@fr ;
 	rdfs:subClassOf wattslot:Quantity .
+wattslot:ElectricBike a owl:Class ;
+	rdfs:label "Electric bike"@en , "Vélo électrique"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:ElectricCurrent a owl:Class ;
 	rdfs:label "Electric current"@en , "Intensité"@fr ;
 	rdfs:subClassOf wattslot:Quantity .
@@ -117,15 +132,30 @@ wattslot:FloorRange a owl:Class ;
 wattslot:ForecastEnergy a owl:Class ;
 	rdfs:label "Forecast energy"@en , "Énergie prévue"@fr ;
 	rdfs:subClassOf wattslot:Energy .
+wattslot:Freezer a owl:Class ;
+	rdfs:label "Congélateur"@fr , "Freezer"@en ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:GridBehavior a wattslot:Behavior ;
 	rdfs:label "Grid exchange"@en , "Échanges avec le réseau"@fr .
 wattslot:GridConnection a owl:Class ;
 	rdfs:label "Grid connection"@en , "Raccordement au réseau"@fr ;
 	rdfs:subClassOf wattslot:Device .
+wattslot:HeatPump a owl:Class ;
+	rdfs:label "Heat pump"@en , "Pompe à chaleur"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:HeatPumpWaterHeater a wattslot:WaterHeaterType ;
 	rdfs:label "heat pump"@en , "thermodynamique (pompe à chaleur)"@fr .
+wattslot:Heater a owl:Class ;
+	rdfs:label "Chauffage"@fr , "Heating"@en ;
+	rdfs:subClassOf wattslot:OtherLoad .
+wattslot:Hob a owl:Class ;
+	rdfs:label "Hob"@en , "Table de cuisson"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:Home a owl:Class ;
 	rdfs:label "Home"@en , "Maison"@fr .
+wattslot:HotTub a owl:Class ;
+	rdfs:label "Hot tub"@en , "Spa"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:IndoorAir a wattslot:AirSource ;
 	rdfs:label "indoor room"@en , "pièce intérieure"@fr .
 wattslot:InformAutomation a wattslot:AutomationLevel ;
@@ -133,10 +163,22 @@ wattslot:InformAutomation a wattslot:AutomationLevel ;
 wattslot:Irradiance a owl:Class ;
 	rdfs:label "Irradiance"@en , "Irradiance"@fr ;
 	rdfs:subClassOf wattslot:Quantity .
+wattslot:Irrigation a owl:Class ;
+	rdfs:label "Arrosage"@fr , "Irrigation"@en ;
+	rdfs:subClassOf wattslot:OtherLoad .
+wattslot:Lighting a owl:Class ;
+	rdfs:label "Lighting"@en , "Éclairage"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:Microinverter a owl:Class ;
 	rdfs:comment "Un par panneau ou groupe de panneaux d'une production solaire"@fr ;
 	rdfs:label "Micro-onduleur"@fr , "Microinverter"@en ;
 	rdfs:subClassOf wattslot:Device .
+wattslot:Microwave a owl:Class ;
+	rdfs:label "Micro-ondes"@fr , "Microwave"@en ;
+	rdfs:subClassOf wattslot:OtherLoad .
+wattslot:NetworkEquipment a owl:Class ;
+	rdfs:label "Box et réseau"@fr , "Router and network"@en ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:Objective a owl:Class ;
 	rdfs:label "Objectif du calcul"@fr , "Planning objective"@en .
 wattslot:OtherLoad a owl:Class ;
@@ -144,6 +186,9 @@ wattslot:OtherLoad a owl:Class ;
 	rdfs:subClassOf wattslot:Appliance .
 wattslot:OutdoorAir a wattslot:AirSource ;
 	rdfs:label "extérieur"@fr , "outdoors"@en .
+wattslot:Oven a owl:Class ;
+	rdfs:label "Four"@fr , "Oven"@en ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:PanelArray a owl:Class ;
 	rdfs:label "Champ de panneaux"@fr , "Panel array"@en .
 wattslot:PhaseConnection a owl:Class ;
@@ -175,10 +220,16 @@ wattslot:ProductionBehavior a wattslot:Behavior ;
 wattslot:Quantity a owl:Class ;
 	rdfs:label "Grandeur"@fr , "Quantity"@en ;
 	rdfs:subClassOf sosa:ObservableProperty .
+wattslot:RangeHood a owl:Class ;
+	rdfs:label "Hotte"@fr , "Range hood"@en ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:RecommendAutomation a wattslot:AutomationLevel ;
 	rdfs:label "Recommandation"@fr , "Recommend"@en .
 wattslot:Recurrence a owl:Class ;
 	rdfs:label "Cycle recurrence"@en , "Récurrence d'un cycle"@fr .
+wattslot:Refrigerator a owl:Class ;
+	rdfs:label "Refrigerator"@en , "Réfrigérateur"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:ResistiveWaterHeater a wattslot:WaterHeaterType ;
 	rdfs:label "electric resistance"@en , "à résistance"@fr .
 wattslot:Role a owl:Class ;
@@ -206,6 +257,9 @@ wattslot:SolarInstallation a owl:Class ;
 	rdfs:subClassOf wattslot:Device .
 wattslot:SolarPanels a owl:Class ;
 	rdfs:label "Panneaux solaires"@fr , "Solar panels"@en .
+wattslot:Speaker a owl:Class ;
+	rdfs:label "Enceinte"@fr , "Speaker"@en ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:StateOfCharge a wattslot:Role ;
 	rdfs:label "State of charge"@en , "État de charge"@fr ;
 	wattslot:quantity wattslot:ChargeLevel .
@@ -215,6 +269,9 @@ wattslot:Supply a owl:Class ;
 	rdfs:label "Alimentation par le réseau"@fr , "Grid supply"@en .
 wattslot:Tariff a owl:Class ;
 	rdfs:label "Electricity tariff"@en , "Tarif de l'électricité"@fr .
+wattslot:Television a owl:Class ;
+	rdfs:label "Television"@en , "Télévision"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:Temperature a owl:Class ;
 	rdfs:label "Temperature"@en , "Température"@fr ;
 	rdfs:subClassOf wattslot:Quantity .
@@ -232,6 +289,12 @@ wattslot:UncontrolledBehavior a wattslot:Behavior ;
 wattslot:UninterruptiblePowerSupply a owl:Class ;
 	rdfs:label "Onduleur (alimentation sans interruption)"@fr , "Uninterruptible power supply"@en ;
 	rdfs:subClassOf wattslot:Device .
+wattslot:Vehicle a owl:Class ;
+	rdfs:label "Electric vehicle"@en , "Véhicule électrique"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
+wattslot:Ventilation a owl:Class ;
+	rdfs:label "Ventilation"@en , "Ventilation"@fr ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:Voltage a owl:Class ;
 	rdfs:label "Tension"@fr , "Voltage"@en ;
 	rdfs:subClassOf wattslot:Quantity .
@@ -245,6 +308,12 @@ wattslot:WaterHeaterSettings a owl:Class ;
 	rdfs:label "Réglages du chauffe-eau"@fr , "Water heater settings"@en .
 wattslot:WaterHeaterType a owl:Class ;
 	rdfs:label "Type de chauffe-eau"@fr , "Water heater type"@en .
+wattslot:WaterSoftener a owl:Class ;
+	rdfs:label "Adoucisseur"@fr , "Water softener"@en ;
+	rdfs:subClassOf wattslot:OtherLoad .
+wattslot:WineCooler a owl:Class ;
+	rdfs:label "Cave à vin"@fr , "Wine cooler"@en ;
+	rdfs:subClassOf wattslot:OtherLoad .
 wattslot:activeFromHour a owl:DatatypeProperty ;
 	rdfs:domain wattslot:BatterySettings ;
 	rdfs:label "active range start"@en , "début de la plage active"@fr ;
@@ -753,7 +822,7 @@ wattslot:weekday a owl:DatatypeProperty ;
 <https://w3id.org/wattslot/ontology/library/home-energy> a owl:Ontology ;
 	rdfs:label "Home energy"@en , "Énergie domestique"@fr ;
 	owl:imports sosa: , ssn: , saref: , s4ener: ;
-	owl:versionInfo "0.3" .
+	owl:versionInfo "0.4" .
 <https://w3id.org/wattslot/ontology/schema> a owl:Ontology ;
 	rdfs:label "Schéma de WattSlot"@fr , "WattSlot schema"@en ;
 	owl:imports <https://w3id.org/wattslot/ontology/library/home-energy> ;

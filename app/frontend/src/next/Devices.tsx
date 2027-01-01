@@ -13,6 +13,7 @@ import { DeviceFile } from "./DeviceFile";
 import { EnergyList } from "./EnergyList";
 import { groups, kindOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph, type Glyph as GlyphName } from "./icons";
+import { GenericLink, TypeBanner } from "./TypeProposals";
 import { checkText, toCheck, Unusual } from "./toCheck";
 import { ownPower, useNow } from "./instant";
 import { groupKey, groupOf, partsOf, SOURCES, wholeNow, type Source } from "./installation";
@@ -128,6 +129,8 @@ export function DevicesScreen({ device, tab, at }: { device: string | null; tab:
               <Glyph name="plus" size={16} /> {t("next.add_device")}
             </Btn>
           </div>}
+          {side !== "unmetered" && house.ready && <TypeBanner />}
+          {side === "followed" && house.ready && <GenericLink />}
           {!house.ready ? (
             <Message title={t("next.loading")} />
           ) : side === "unmetered" ? (

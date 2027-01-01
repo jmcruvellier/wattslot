@@ -345,6 +345,8 @@
   "assistant.facts.estimated_cost": "kosten ≈ {value}",
   "assistant.facts.estimated_inside": "al inbegrepen in {device}, niet uitgesplitst",
   "assistant.facts.cost": "totale kosten van de daarvoor gekochte stroom over de hele periode: {value}",
+  "assistant.facts.whole": "deze apparaten samen",
+  "assistant.facts.whole_cost": "kosten van de gekochte stroom {value}",
   "assistant.facts.cost_partial": "kosten alleen bekend voor {energy}: {value}",
   "assistant.facts.cost_unknown": "kosten onbekend",
   "assistant.facts.energy_unknown": "energie onbekend voor deze periode (geen meting, dit is niet nul)",

@@ -84,6 +84,7 @@ def _home(home: HomeModel, names: Anonymizer) -> dict[str, Any]:
                 "custom_type": names.aliases.get(device.custom_type)
                 if device.custom_type
                 else None,
+                "nature": device.nature.value if device.nature else None,
                 "capacity_kwh": device.capacity_kwh,
                 "phase": device.phase.value if device.phase else None,
                 "sensors": [

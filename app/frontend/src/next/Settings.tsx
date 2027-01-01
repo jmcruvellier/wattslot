@@ -10,6 +10,7 @@ import Glossary from "../common/Glossary";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatNumber, LANGUAGE_NAMES } from "../i18n/translate";
+import { typeOf } from "../home/natures";
 import { tariffText } from "../home/summaryText";
 import { problemsText, toLookAt } from "../nav/status";
 import { useUpdateState } from "../nav/updates";
@@ -423,7 +424,7 @@ function RulesPage() {
                 key={device.key}
                 kind={kindOf(house, device.key)}
                 name={device.name}
-                help={t(`kind.${device.kind}`)}
+                help={t(`kind.${typeOf(device)}`)}
                 // « device-… » : une installation solaire s'ouvre sur sa carte, dans Votre maison.
                 onClick={() => navigate(`home#device-${device.key}`)}
               />

@@ -34,6 +34,7 @@ import { SettingsScreenNext } from "./Settings";
 import { ShellContext, type Shell } from "./shell";
 import Sync from "./Sync";
 import { checkText, toCheck } from "./toCheck";
+import { useTypesProposed } from "./TypeProposals";
 import { Count, Plain } from "./ui";
 import { useSuggested } from "./unmetered";
 
@@ -173,7 +174,10 @@ export default function NextApp() {
   // La somme des pastilles des onglets d'Appareils, dans la couleur de la plus grave.
   const unusual = devices.data?.filter(toCheck).length ?? 0;
   const suggested = useSuggested();
-  const waiting = [unusual > 0 && checkText(unusual, t), suggested && t("next.unmetered.waiting")].filter(Boolean).join(", ");
+  // Les types proposés n'attendent rien : un appareil à vérifier passe devant, seul.
+  const types = useTypesProposed();
+  const typed = unusual > 0 ? 0 : types.count;
+  const waiting = [unusual > 0 && checkText(unusual, t), suggested && t("next.unmetered.waiting"), typed > 0 && types.text].filter(Boolean).join(", ");
   const links: { section: Section; icon: GlyphName; route: NextRoute }[] = [
     { section: "planning", icon: "calendar", route: { view: "now" } },
     { section: "report", icon: "report", route: { view: "report", period: "day", start: null } },
@@ -208,7 +212,7 @@ export default function NextApp() {
                     >
                       <Glyph name={link.icon} size={22} />
                       <NavName section={link.section} />
-                      {link.section === "devices" && <Count value={unusual + (suggested ? 1 : 0)} title={waiting} level={unusual > 0 ? "alert" : undefined} />}
+                      {link.section === "devices" && <Count value={unusual + (suggested ? 1 : 0) + typed} title={waiting} level={unusual > 0 ? "alert" : undefined} />}
                       {link.section === "settings" && problems.length > 0 && (
                         <b data-level={status?.level} title={problemsText(problems, t)}>{problems.length}</b>
                       )}

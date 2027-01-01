@@ -18,7 +18,7 @@ import { planAlerts } from "./alerts";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type DayReport } from "./data";
 import { RequestsLink, useDayRequests } from "./DayRequests";
 import { useFullScreen } from "./fullScreen";
-import { useHouse } from "./home";
+import { kindOf, useHouse } from "./home";
 import { HouseBatteries } from "./HouseBatteries";
 import { Pool } from "./Pool";
 import { useStill } from "./motion";
@@ -798,9 +798,7 @@ function WeekMarks({ line }: { line: WeekLine }) {
 function kindByName(house: ReturnType<typeof useHouse>, name: string): string | null {
   const bare = name.replace(/ #\d+$/, "");
   const device = house.devices.find((item) => item.name === bare);
-  if (!device) return null;
-  const settings = house.configuration?.devices.find((item) => item.key === device.key);
-  return device.kind === "OtherLoad" && settings?.behavior === "EnergyByDeadlineBehavior" ? "Vehicle" : device.kind;
+  return device ? kindOf(house, device.key) : null;
 }
 
 export function SkyMark({ sky, quality }: { sky: { condition: string | null } | null | undefined; quality?: WeekDay["weather"] }) {

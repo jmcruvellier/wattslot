@@ -10,8 +10,9 @@ import NumberInput from "../common/NumberInput";
 import { useI18n } from "../i18n/I18nProvider";
 import Button from "../ui/Button";
 import Select from "../ui/Select";
-import { kindChoice, type DraftDevice, type DraftSensor } from "./draft";
-import { DEVICE_KINDS, PHASES, type DeviceKind, type DeviceType, type EntityChoice, type Phase, type Role } from "./types";
+import { choiceOf, kindChoice, type DraftDevice, type DraftSensor } from "./draft";
+import TypeSelect from "./TypeSelect";
+import { PHASES, type DeviceKind, type DeviceType, type EntityChoice, type Phase, type Role } from "./types";
 
 // Phases que mesure un capteur du réseau (pas « les trois phases » : c'est le total).
 const LINES = PHASES.filter((phase) => phase !== "ThreePhases");
@@ -130,28 +131,19 @@ export default function DeviceIdentity({
           {t("home.name")} <input value={draft.name} onChange={(event) => edit({ name: event.target.value })} />
         </label>
         <label>
-          {t("home.kind")}{" "}
-          <select
-            value={draft.customType ? `custom:${draft.customType}` : draft.kind}
-            onChange={(event) => {
-              const choice = kindChoice(event.target.value, types);
+          {t("home.types.label")}{" "}
+          <TypeSelect
+            value={choiceOf(draft)}
+            types={types}
+            onChange={(value) => {
+              const choice = kindChoice(value, types);
               edit(choice);
               onKind(choice.kind);
             }}
-          >
-            {DEVICE_KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {t(`kind.${kind}`)}
-              </option>
-            ))}
-            {types.map((own) => (
-              <option key={own.key} value={`custom:${own.key}`}>
-                {t("home.custom_kind", { name: own.name, parent: t(`kind.${own.parent}`) })}
-              </option>
-            ))}
-          </select>
+          />
         </label>
-        <Hint text={t("home.kind_hint")} />
+        {/* D'une « Autre consommation » à une autre, rien d'autre ne change. */}
+        <Hint text={t(included && device.kind === "OtherLoad" && draft.kind === "OtherLoad" ? "home.types.hint_precise" : "home.kind_hint")} />
         {draft.kind === "Battery" && (
           <label>
             {t("home.capacity")}{" "}

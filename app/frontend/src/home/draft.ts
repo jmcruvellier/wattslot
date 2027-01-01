@@ -2,6 +2,7 @@
 // l'utilisateur a déjà validé, puis modifiées dans l'écran avant enregistrement.
 
 import { ApiError, getJson } from "../api";
+import { isNature, type Nature } from "./natures";
 import type {
   DeviceKind,
   DeviceProposal,
@@ -39,6 +40,7 @@ export interface DraftDevice {
   included: boolean;
   kind: DeviceKind;
   customType: string | null; // type propre (lot 2t.1), sous-type de kind
+  nature?: Nature | null; // type précis d'une « Autre consommation »
   name: string;
   capacityKwh: number | null;
   capacitySource: string | null; // entité HA dont la capacité proposée a été lue
@@ -86,6 +88,7 @@ export function buildDraft(proposals: DeviceProposal[], saved: HomeModel): Draft
       included: firstValidation || existing !== undefined,
       kind: existing?.kind ?? proposal.kind,
       customType: existing?.custom_type ?? null,
+      nature: existing ? (existing.nature ?? null) : (proposal.nature ?? null),
       name: existing?.name ?? proposal.name,
       capacityKwh: existing?.capacity_kwh ?? proposal.capacity_kwh,
       capacitySource: proposal.capacity_source ?? null,
@@ -104,6 +107,7 @@ export function buildDraft(proposals: DeviceProposal[], saved: HomeModel): Draft
       included: true,
       kind: device.kind,
       customType: device.custom_type ?? null,
+      nature: device.nature ?? null,
       name: device.name,
       capacityKwh: device.capacity_kwh,
       capacitySource: null,
@@ -136,6 +140,7 @@ export function mergeDraft(previous: DraftDevice[], next: DraftDevice[]): DraftD
       included: old.included,
       kind: old.kind,
       customType: old.customType,
+      nature: old.nature,
       name: old.name,
       capacityKwh: old.capacityKwh,
       phase: old.phase,
@@ -156,6 +161,7 @@ export function toModel(draft: DraftDevice[]): HomeModel {
         key: device.key,
         kind: device.kind,
         custom_type: device.customType,
+        nature: device.nature ?? null,
         name: device.name.trim() || device.key,
         capacity_kwh: device.kind === "Battery" ? device.capacityKwh : null,
         // Le raccordement au réseau porte les trois phases : il n'en a pas une à lui.
@@ -181,11 +187,24 @@ export function firstModel(draft: DraftDevice[], supply: Supply | null | undefin
   return supply ? { ...toModel(draft), supply } : toModel(draft);
 }
 
-// Choix du type : un type de la bibliothèque, ou un type propre (et alors son parent).
-export function kindChoice(value: string, types: DeviceType[]): { kind: DeviceKind; customType: string | null } {
-  const own = value.startsWith("custom:") ? types.find((t) => t.key === value.slice(7)) : undefined;
-  return own ? { kind: own.parent, customType: own.key } : { kind: value as DeviceKind, customType: null };
+/** Ce qu'un choix de type change à un appareil. */
+export interface KindChoice {
+  kind: DeviceKind;
+  customType: string | null;
+  nature: Nature | null;
 }
+
+// Choix du type : un type de la bibliothèque, un type précis d'une « Autre consommation », ou un
+// type propre (et alors son parent).
+export function kindChoice(value: string, types: DeviceType[]): KindChoice {
+  if (isNature(value)) return { kind: "OtherLoad", customType: null, nature: value };
+  const own = value.startsWith("custom:") ? types.find((t) => t.key === value.slice(7)) : undefined;
+  return own ? { kind: own.parent, customType: own.key, nature: null } : { kind: value as DeviceKind, customType: null, nature: null };
+}
+
+/** L'inverse : la valeur à montrer dans la liste des types. */
+export const choiceOf = (device: Pick<DraftDevice, "kind" | "customType" | "nature">): string =>
+  device.customType ? `custom:${device.customType}` : (device.nature ?? device.kind);
 
 // Propositions de HA fusionnées avec la maison enregistrée, et types d'appareils.
 export type LoadResult =

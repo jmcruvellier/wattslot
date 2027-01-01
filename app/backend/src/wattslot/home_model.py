@@ -8,10 +8,10 @@ vivent que dans le magasin de l'installation, jamais dans le dépôt (décision 
 from collections.abc import Sequence
 from importlib import resources
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from pyoxigraph import Literal, NamedNode, Triple
 
-from wattslot.detection import DeviceKind, Role, slug
+from wattslot.detection import DeviceKind, Nature, Role, slug
 from wattslot.detection import Phase as Phase
 from wattslot.detection import Supply as Supply
 from wattslot.ontology import (
@@ -68,9 +68,18 @@ class HomeDevice(BaseModel):
     # Type propre (clé d'un ``HomeModel.types``), sous-type de ``kind`` ; ``kind`` reste le type
     # de la bibliothèque, celui que lit le calcul.
     custom_type: str | None = None
+    # Type précis d'une « Autre consommation » (réfrigérateur, télévision…) : son libellé et son
+    # icône, rien d'autre. Sans objet pour un autre type ou un type propre.
+    nature: Nature | None = None
     # Branchement en triphasé ; ``None`` : inconnu. Sans objet pour le raccordement au réseau
     # (jamais enregistré) et dans une maison en monophasé, où il est gardé sans être lu.
     phase: Phase | None = None
+
+    @model_validator(mode="after")
+    def _only_other_loads(self) -> "HomeDevice":
+        if self.nature and (self.kind is not DeviceKind.OTHER_LOAD or self.custom_type):
+            self.nature = None
+        return self
 
 
 class DeviceType(BaseModel):
@@ -239,6 +248,8 @@ def to_triples(model: HomeModel) -> list[Triple]:
         ]
         if device.custom_type is not None:
             triples.append(Triple(device_iri, RDF_TYPE, _type_iri(device.custom_type)))
+        if device.nature is not None:
+            triples.append(Triple(device_iri, RDF_TYPE, vocab(device.nature)))
         if device.phase is not None and device.kind is not DeviceKind.GRID:
             triples.append(Triple(device_iri, vocab("phase"), vocab(device.phase)))
         if device.capacity_kwh is not None:
@@ -275,17 +286,23 @@ def load(graph: GraphStore) -> HomeModel:
     return graph.model(GRAPH_HOME, lambda: _load(graph))
 
 
+def _among(values: type[DeviceKind] | type[Nature]) -> str:
+    return ", ".join(f"<{VOCAB}{value}>" for value in values)
+
+
 def _load(graph: GraphStore) -> HomeModel:
     rows = graph.select(
         f"""
         PREFIX wattslot: <{VOCAB}>
         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
         SELECT ?device ?key ?kind ?name ?capacity ?phase ?entity ?role ?daily ?measured ?own
+          ?nature
         WHERE {{
           GRAPH <{GRAPH_HOME}> {{
             <{HOME}> wattslot:hasDevice ?device .
             ?device a ?kind ; rdfs:label ?name ; wattslot:key ?key .
-            FILTER (STRSTARTS(STR(?kind), "{VOCAB}"))
+            FILTER (?kind IN ({_among(DeviceKind)}))
+            OPTIONAL {{ ?device a ?nature . FILTER (?nature IN ({_among(Nature)})) }}
             OPTIONAL {{ ?device a ?type . ?type wattslot:typeKey ?own }}
             OPTIONAL {{ ?device wattslot:capacityKwh ?capacity }}
             OPTIONAL {{ ?device wattslot:phase ?phase }}
@@ -311,6 +328,7 @@ def _load(graph: GraphStore) -> HomeModel:
                 sensors=[],
                 capacity_kwh=float(capacity) if capacity else None,
                 custom_type=row.get("own"),
+                nature=Nature(row["nature"].removeprefix(VOCAB)) if "nature" in row else None,
                 phase=Phase(row["phase"].removeprefix(VOCAB)) if "phase" in row else None,
             )
         if "entity" in row:

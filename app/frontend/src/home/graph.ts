@@ -3,6 +3,7 @@
 // l'affichage : la vue (React Flow) et la liste (téléphone) en partent toutes deux.
 
 import type { ConfigurationIssue } from "./configuration";
+import { typeOf } from "./natures";
 import type { DeviceType, HomeModel } from "./types";
 
 export type NodeKind = "library" | "type" | "device" | "sensor";
@@ -74,7 +75,7 @@ export function buildGraph(
       column: 2,
       details: [
         [t("graph.key"), device.key],
-        [t("graph.type"), own ? own.name : t(`kind.${device.kind}`)],
+        [t("graph.type"), own ? own.name : t(`kind.${typeOf(device)}`)],
         [t("graph.sensors"), String(device.sensors.length)],
         ...(device.capacity_kwh !== null ? [[t("graph.capacity"), `${device.capacity_kwh} kWh`] as [string, string]] : []),
       ],

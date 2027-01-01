@@ -5,20 +5,21 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { ApiError, deleteRequest, postJson, putJson } from "../api";
+import TypeSelect from "../home/TypeSelect";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, hourOfDay, zoned } from "../i18n/homeTime";
 import { power, wholeHour } from "../plan/format";
 import Select from "../ui/Select";
 import Unsaved from "../ui/UnsavedForm";
 import { shiftDay, useApi, type EstimateIcon } from "./data";
-import { useHouse } from "./home";
+import { kindOf, useHouse } from "./home";
 import { DeviceGlyph } from "./icons";
 import { usePanel, type Panel } from "./panel";
 import { useShell } from "./shell";
 import { Btn, Facts, Message, Plain } from "./ui";
 import { about, DayBars, useSlotText } from "./UnmeteredViews";
 import { energyText, shownGap } from "./units";
-import { changed, ICONS, useUnmetered, withSlot, type DayValue, type Declared, type Habit, type Slot } from "./unmetered";
+import { changed, useUnmetered, withSlot, type DayValue, type Declared, type Habit, type Slot } from "./unmetered";
 
 const KNOWN = ["name_missing", "name_used", "slot_missing", "slot_empty", "season_incomplete", "parent_unknown", "since_future", "sensor_used", "already_linked"];
 const SHOWN_DAYS = 28;
@@ -196,6 +197,7 @@ function Editor({ device, pattern }: { device?: Declared; pattern?: { start: num
   const { t } = useI18n();
   const { open } = usePanel();
   const { today, devices } = useShell();
+  const house = useHouse();
   const text = useSlotText();
   const first: Habit = device?.habit ?? { slots: pattern ? [] : [{ start: 18, end: 20 }] };
   const from = pattern ? withSlot(first, pattern) : first;
@@ -264,14 +266,8 @@ function Editor({ device, pattern }: { device?: Declared; pattern?: { start: num
         <span>{t("next.unmetered.form.name")}</span>
         <input value={name} maxLength={60} autoComplete="off" onChange={(event) => touch(setName)(event.target.value)} />
       </label>
-      <Field label={t("next.unmetered.form.icon")}>
-        <div className="nx-icons">
-          {ICONS.map((kind) => (
-            <Plain key={kind} className="nx-ask-device" aria-pressed={kind === icon} aria-label={t(`next.unmetered.icon.${kind}`)} title={t(`next.unmetered.icon.${kind}`)} onClick={() => touch(setIcon)(kind)}>
-              <DeviceGlyph kind={kind} size={24} />
-            </Plain>
-          ))}
-        </div>
+      <Field label={t("home.types.label")}>
+        <TypeSelect loads label={t("home.types.label")} value={icon} onChange={(value) => touch(setIcon)(value as EstimateIcon)} />
       </Field>
       {!measured && (
         <>
@@ -352,7 +348,7 @@ function Editor({ device, pattern }: { device?: Declared; pattern?: { start: num
             <p>{t("next.unmetered.parent_result", { device: above })}</p>
             <ul className="nx-parent-tree">
               <li>
-                <DeviceGlyph kind={devices.data?.find((item) => item.key === parent)?.kind} size={22} />
+                <DeviceGlyph kind={kindOf(house, parent)} size={22} />
                 <span>{above}</span>
               </li>
               <li>

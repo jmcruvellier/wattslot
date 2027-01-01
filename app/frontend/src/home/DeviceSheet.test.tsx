@@ -245,7 +245,7 @@ describe("fiche d'un appareil", () => {
     await userEvent.click(await screen.findByRole("button", { name: /^Lave-linge/ }));
     const sheet = screen.getByRole("dialog", { name: "Lave-linge" });
     await userEvent.click(within(sheet).getByText("Capteurs, nom et type"));
-    await userEvent.selectOptions(within(sheet).getByLabelText("Type"), "PoolPump");
+    await userEvent.selectOptions(within(sheet).getByLabelText("Type d'appareil"), "PoolPump");
     expect(within(sheet).getByLabelText("Comportement")).toHaveValue("RuntimeBehavior");
     await userEvent.click(within(sheet).getByRole("button", { name: "Enregistrer les réglages" }));
 
