@@ -972,9 +972,8 @@
       "waits": "Het bericht wacht tot het einde van de stilte",
       "summary": "Van {start} tot {end}",
       "summary_off": "Uit",
-      "device": "Op dit apparaat",
-      "dark": "Huis uitzetten in volledig scherm",
-      "dark_help": "Tijdens deze uren wordt het scherm zwart na een minuut zonder aanraking. Raak het aan om het huis een minuut te tonen."
+      "dark": "Licht in het huis uitdoen",
+      "dark_help": "Tijdens deze uren is de kamer achter de schuifpui donker in de tekening van het huis. Uw echte lampen veranderen niet."
     }
   },
   "connection_page": {
@@ -4112,8 +4111,7 @@
         "most": "Vooral van {start} tot {end}",
         "grows": "Het verschil groeit van {start} tot {end}"
       }
-    },
-    "wake_house": "Huis weer aanzetten"
+    }
   },
   "news": {
     "close": "Sluiten",

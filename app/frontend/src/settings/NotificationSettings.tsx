@@ -63,6 +63,7 @@ export interface Rule {
 export interface SleepHours extends QuietHours {
   enabled: boolean;
   configured: boolean; // déjà activées une fois
+  lights_out: boolean; // lumière éteinte dans la maison dessinée, sur tous les écrans
 }
 
 export interface RecommendationRule extends Rule {

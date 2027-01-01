@@ -972,9 +972,8 @@
       "waits": "The message waits until the silence ends",
       "summary": "From {start} to {end}",
       "summary_off": "Off",
-      "device": "On this device",
-      "dark": "Turn off the house in full screen",
-      "dark_help": "During these hours, the screen goes black after a minute without a touch. Touch it to light the house for a minute."
+      "dark": "Turn off the light in the house",
+      "dark_help": "During these hours, the room behind the patio door is dark in the picture of the house. Your real lights are not affected."
     }
   },
   "connection_page": {
@@ -4112,8 +4111,7 @@
         "most": "Mostly from {start} to {end}",
         "grows": "The gap grows from {start} to {end}"
       }
-    },
-    "wake_house": "Light the house again"
+    }
   },
   "news": {
     "close": "Close",
