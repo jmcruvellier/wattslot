@@ -1,21 +1,21 @@
-// « Éteindre la maison en plein écran » pendant les heures de sommeil : gardé dans le navigateur,
-// comme le thème ; non par défaut.
+// « Éteindre la lumière de la maison » pendant les heures de sommeil, dans le dessin de la maison :
+// gardé dans le navigateur, comme le thème ; oui par défaut.
 
 const KEY = "wattslot.house_sleeps";
 
 export function readHouseSleeps(): boolean {
   try {
-    return window.localStorage.getItem(KEY) === "true";
+    return window.localStorage.getItem(KEY) !== "false";
   } catch {
-    return false;
+    return true;
   }
 }
 
 export function storeHouseSleeps(on: boolean): void {
   try {
-    if (on) window.localStorage.setItem(KEY, "true");
-    else window.localStorage.removeItem(KEY);
+    if (on) window.localStorage.removeItem(KEY);
+    else window.localStorage.setItem(KEY, "false");
   } catch {
-    // Stockage indisponible (navigation privée) : la maison reste allumée.
+    // Stockage indisponible (navigation privée) : la lumière s'éteint.
   }
 }

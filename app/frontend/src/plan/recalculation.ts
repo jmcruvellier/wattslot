@@ -46,7 +46,6 @@ let driven = false; // le calcul attendu suit un changement : sa fin se dit
 let timer: number | undefined;
 let hiding: number | undefined;
 let controller: AbortController | null = null;
-let resting = false;
 const listeners = new Set<() => void>();
 
 let screens = 0; // écrans des demandes ouverts
@@ -118,7 +117,7 @@ function seen(requests: number[]) {
 
 function read() {
   window.clearTimeout(timer);
-  if (listeners.size === 0 || document.hidden || resting) return;
+  if (listeners.size === 0 || document.hidden) return;
   if (controller) return; // la précédente court encore, et prévoit la suivante
   const mine = new AbortController();
   controller = mine;
@@ -165,12 +164,6 @@ function subscribe(listener: () => void) {
 /** Où en est le planning : ce qui attend, ce qui se calcule, ce que les demandes sont devenues. */
 export function useProgress(): Planning {
   return useSyncExternalStore(subscribe, () => planning);
-}
-
-/** Écran noir (heures de sommeil) : personne ne lit l'en-tête. */
-export function restProgress(on: boolean): void {
-  resting = on;
-  if (!on) read();
 }
 
 /** Attend un calcul dont cet écran se relira lui-même ; `seen` dit, s'il le sait, lequel. */

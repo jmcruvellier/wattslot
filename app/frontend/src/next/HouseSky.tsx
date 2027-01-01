@@ -9,7 +9,7 @@ import { useStill } from "./motion";
 import { cancelFrame, fineOf, nextDue, nextFrame, usePace } from "./pace";
 import { houseIn, placeOf } from "./place";
 import { PICTURED, WIDTH, type Point } from "./roof";
-import { HOUSE, LEAF_REACH, leafBoxes, painter, warmBay, type Bounds, type Look } from "./skyPaint";
+import { HOUSE, LEAF_REACH, leafBoxes, painter, type Bounds, type Look } from "./skyPaint";
 import { Leaves, leavesOf } from "./wind";
 
 const lighter = (element: Element) => {
@@ -45,7 +45,6 @@ export default function HouseSky({ light, scene, wind, panels }: { light: Light;
   const behind = useRef<HTMLCanvasElement>(null);
   const ahead = useRef<HTMLCanvasElement>(null);
   const dark = useDark(behind);
-  const [warm, setWarm] = useState<HTMLCanvasElement | null>(null);
   const still = useStill();
   // Les feuilles gardent leur place quand le temps ou la lumière change, et finissent de s'effacer.
   const [leaves] = useState(() => new Leaves());
@@ -56,14 +55,6 @@ export default function HouseSky({ light, scene, wind, panels }: { light: Light;
   const blown = leavesOf(breeze) > 0;
   if (blown && !flying) setFlying(true);
   const roofed = panels !== null;
-
-  useEffect(() => {
-    let gone = false;
-    void warmBay().then((image) => !gone && setWarm(image));
-    return () => {
-      gone = true;
-    };
-  }, []);
 
   useEffect(() => {
     speed.current = breeze;
@@ -77,7 +68,7 @@ export default function HouseSky({ light, scene, wind, panels }: { light: Light;
     const house = frame && houseIn(frame);
     const contexts = layers.map((canvas) => canvas?.getContext("2d") ?? null);
     if (dark === null || !frame || !house || contexts.includes(null)) return;
-    const { back, front, backRate, frontRate } = painter({ ...(JSON.parse(look) as Pick<Look, "light" | "scene" | "panels">), dark }, warm);
+    const { back, front, backRate, frontRate } = painter({ ...(JSON.parse(look) as Pick<Look, "light" | "scene" | "panels">), dark });
     let bounds: Bounds | null = null;
     let unit = 1;
     let boxes: Point[] = [];
@@ -174,7 +165,7 @@ export default function HouseSky({ light, scene, wind, panels }: { light: Light;
       resized.disconnect();
       view.disconnect();
     };
-  }, [look, dark, warm, still, roofed, flying, leaves, pace]);
+  }, [look, dark, still, roofed, flying, leaves, pace]);
 
   return (
     <>

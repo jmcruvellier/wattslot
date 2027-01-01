@@ -973,8 +973,8 @@
       "summary": "De {start} a {end}",
       "summary_off": "Desactivadas",
       "device": "En este dispositivo",
-      "dark": "Apagar la casa en pantalla completa",
-      "dark_help": "Durante estas horas, la pantalla se queda en negro tras un minuto sin tocarla. Tóquela para encender la casa un minuto."
+      "dark": "Apagar la luz de la casa",
+      "dark_help": "Durante estas horas, la habitación tras el ventanal aparece a oscuras en el dibujo de la casa. Sus lámparas reales no cambian."
     }
   },
   "connection_page": {
@@ -4112,8 +4112,7 @@
         "most": "Sobre todo de {start} a {end}",
         "grows": "La diferencia crece de {start} a {end}"
       }
-    },
-    "wake_house": "Encender de nuevo la casa"
+    }
   },
   "news": {
     "close": "Cerrar",

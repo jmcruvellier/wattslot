@@ -88,15 +88,15 @@ describe("SleepSettings", () => {
     ]);
   });
 
-  it("éteint la maison sur cet appareil seulement, une fois enregistré", async () => {
+  it("éteint la lumière de la maison par défaut ; refusée, sur cet appareil seulement et une fois enregistré", async () => {
     const user = userEvent.setup();
     sleep = { ...NIGHT, enabled: true, configured: true };
     renderPage();
-    await user.click(await screen.findByRole("switch", { name: "Éteindre la maison en plein écran" }));
-    expect(readHouseSleeps()).toBe(false);
+    await user.click(await screen.findByRole("switch", { name: "Éteindre la lumière de la maison" }));
+    expect(readHouseSleeps()).toBe(true);
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(await screen.findByText("Réglages enregistrés.")).toBeTruthy();
-    expect(readHouseSleeps()).toBe(true);
+    expect(readHouseSleeps()).toBe(false);
     expect(JSON.stringify(puts[0]?.body)).not.toContain("dark"); // rien pour les autres appareils
   });
 

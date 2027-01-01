@@ -973,8 +973,8 @@
       "summary": "Von {start} bis {end}",
       "summary_off": "Aus",
       "device": "Auf diesem Gerät",
-      "dark": "Haus im Vollbild ausschalten",
-      "dark_help": "In dieser Zeit wird der Bildschirm nach einer Minute ohne Berührung schwarz. Berühren Sie ihn, um das Haus eine Minute lang zu zeigen."
+      "dark": "Licht im Haus ausschalten",
+      "dark_help": "In dieser Zeit ist der Raum hinter der Terrassentür in der Zeichnung des Hauses dunkel. Ihre echten Lampen bleiben unverändert."
     }
   },
   "connection_page": {
@@ -4112,8 +4112,7 @@
         "most": "Vor allem {start} bis {end}",
         "grows": "Abweichung wächst {start} bis {end}"
       }
-    },
-    "wake_house": "Haus wieder einschalten"
+    }
   },
   "news": {
     "close": "Schließen",

@@ -116,6 +116,12 @@ export function toneOf(light: Light, scene: Scene): Tone | null {
   return tone.every((value) => value === 1) ? null : tone;
 }
 
+/** La chaleur de la pièce derrière la baie, le soir et la nuit. */
+export function glowOf(light: Light): number {
+  const share = (moment: Moment) => mix(light.from === moment ? 1 : 0, light.to === moment ? 1 : 0, light.part);
+  return Math.max(share("night") * 0.5, share("dusk") * 0.25);
+}
+
 const KEY = "wattslot-daylight";
 
 /** Le lever et le coucher déjà connus de ce navigateur : la nuit, la maison ne s'affiche pas en

@@ -973,8 +973,8 @@
       "summary": "Dalle {start} alle {end}",
       "summary_off": "Disattivate",
       "device": "Su questo dispositivo",
-      "dark": "Spegni la casa a schermo intero",
-      "dark_help": "In queste ore, lo schermo diventa nero dopo un minuto senza tocchi. Lo tocchi per riaccendere la casa per un minuto."
+      "dark": "Spegni la luce della casa",
+      "dark_help": "In queste ore, la stanza dietro la vetrata è buia nel disegno della casa. Le sue lampade reali non cambiano."
     }
   },
   "connection_page": {
@@ -4112,8 +4112,7 @@
         "most": "Soprattutto dalle {start} alle {end}",
         "grows": "Lo scarto cresce dalle {start} alle {end}"
       }
-    },
-    "wake_house": "Riaccendi la casa"
+    }
   },
   "news": {
     "close": "Chiudere",

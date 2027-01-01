@@ -973,8 +973,8 @@
       "summary": "De {start} à {end}",
       "summary_off": "Désactivées",
       "device": "Sur cet appareil",
-      "dark": "Éteindre la maison en plein écran",
-      "dark_help": "Pendant ces heures, l'écran devient noir après une minute sans geste. Touchez-le pour rallumer la maison une minute."
+      "dark": "Éteindre la lumière de la maison",
+      "dark_help": "Pendant ces heures, la pièce derrière la baie vitrée est éteinte dans le dessin de la maison. Vos vraies lampes ne changent pas."
     }
   },
   "connection_page": {
@@ -4112,8 +4112,7 @@
         "most": "Surtout de {start} à {end}",
         "grows": "L'écart se creuse de {start} à {end}"
       }
-    },
-    "wake_house": "Rallumer la maison"
+    }
   },
   "news": {
     "close": "Fermer",

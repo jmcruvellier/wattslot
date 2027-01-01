@@ -1,7 +1,7 @@
 // Heures de sommeil de la maison (note 44, 01/01/2027) : un début et une fin communs, et les
 // notifications qui les suivent (/api/settings/sleep). Un message qui ne les suit pas garde ses
-// propres heures de silence, ou aucune ; le même choix se fait depuis chaque notification. La maison
-// en plein écran s'éteint aussi, au choix de chaque appareil (gardé dans le navigateur).
+// propres heures de silence, ou aucune ; le même choix se fait depuis chaque notification. La lumière
+// de la maison dessinée s'éteint aussi, au choix de chaque appareil (gardé dans le navigateur).
 
 import { useEffect, useState } from "react";
 
@@ -24,7 +24,7 @@ const SPARED: readonly NotificationKind[] = ["device_now", "resources"];
 interface Form {
   sleep: SleepHours;
   followers: NotificationKind[];
-  dark: boolean; // maison éteinte en plein écran, sur cet appareil
+  dark: boolean; // lumière de la maison dessinée éteinte, sur cet appareil
 }
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; form: Form; saved: Form; notifications: NotificationSettings };
