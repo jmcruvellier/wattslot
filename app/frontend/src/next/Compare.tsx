@@ -95,10 +95,12 @@ export function CompareChart({ report }: { report: DayReport }) {
     const size = energyText(Math.abs(value), 2);
     return `${value > 0 ? "+" : value < 0 ? "−" : ""}${size}`;
   };
+  const counted = (own: ReturnType<typeof openNet> | OpenLevel | null): string =>
+    t(which === "sun" ? "next.produced_so_far" : which === "grid" ? (own && "kwh" in own && own.kwh < 0 ? "next.sold" : "next.bought") : "next.consumed_so_far");
   const readOpen = (hour: number) => {
     const open = openAt(hour);
     const own = level ? open?.soc : which === "grid" ? openNet(open) : openMean(open, which === "sun" ? "production" : "consumption");
-    return measured.get(hour) == null ? compareOpen(open, own, forecastAt(first, which, hour), text, gap, language, t) : null;
+    return measured.get(hour) == null ? compareOpen(open, own, forecastAt(first, which, hour), text, gap, counted(own), language, t) : null;
   };
   return (
     <section className="nx-compare">
@@ -122,11 +124,12 @@ export function CompareChart({ report }: { report: DayReport }) {
           </div>
           <Plot
             label={`${t("next.compare.title")} : ${t(which === "home" ? "next.house" : `next.${which}`)}`}
-            unit={level ? "%" : "kWh"}
+            unit={level ? "%" : "kW"}
             domain={[0, 24]}
             lines={lines}
             live={continued && reached ? { x: reached.x, y: reached.y ?? 0, label: "", key: "measured" } : undefined}
             min={level ? 100 : 0.5}
+            faint
             ticks={TICKS.map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
             stops={HOURS.map((hour) => hour + 0.5)}
             read={(x) => {

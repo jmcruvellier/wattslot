@@ -3517,9 +3517,23 @@ html[data-design="next"] .nx select.nx-period-select {
   padding-left: var(--s3);
 }
 
-/* Heure entamée : mesuré et prévu en colonnes, sur les mêmes minutes. */
+/* Heure entamée : mesuré, dernier quart d'heure et prévu en colonnes. */
 .nx-reading[data-pair] {
   grid-template-columns: repeat(3, auto);
+}
+
+.nx-reading[data-pair="3"] {
+  grid-template-columns: repeat(4, auto);
+}
+
+.nx-reading[data-pair="3"] strong + span {
+  align-items: end;
+}
+
+.nx-reading[data-pair="3"] strong + span small {
+  width: min-content;
+  margin-left: auto;
+  white-space: normal;
 }
 
 .nx-reading[data-pair] strong {

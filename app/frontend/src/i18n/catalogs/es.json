@@ -2628,6 +2628,8 @@
     "gap": "{percent} % respecto a la primera previsión",
     "produced_so_far": "Producido hasta ahora",
     "consumed_so_far": "Consumido hasta ahora",
+    "last_quarter": "Último cuarto de hora",
+    "last_minutes": "Últ. 15 min",
     "expected_today": "Esperado en el día",
     "expected_percent": "{percent} % previstos",
     "last_full": "Última carga completa",
