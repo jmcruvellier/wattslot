@@ -6,6 +6,8 @@ export default defineConfig({
   // Chemins relatifs : l'interface est servie derrière l'ingress de Home Assistant
   // (préfixe d'URL variable) comme en mode autonome.
   base: "./",
+  // « essai-micro » : page provisoire (note 55), à retirer avant la PR.
+  build: { rollupOptions: { input: ["index.html", "essai-micro.html"] } },
   server: {
     proxy: {
       "/api": "http://localhost:8100",
