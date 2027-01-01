@@ -85,6 +85,7 @@ class Recalculation:
         # Demandes à calculer, et la révision de leur dernier changement.
         self._asked = {int(key): int(seen) for key, seen in kept.get("asked", {}).items()}
         self._outcome = Outcome(**kept.get("outcome", {}))
+        self._since: dict[int, int] = {}  # calcul (``runs``) qui a donné à chacune ce résultat
         self._due: float | None = None  # échéance du calcul regroupé (``time.monotonic``)
         self._limit = 0.0
         self.error: str | None = None  # dernier calcul échoué ; aucun après une réussite
@@ -172,10 +173,12 @@ class Recalculation:
                 self.failed = min(self.failed, self.done)
             self._wake.set()
 
-    async def seen(self, requests: Iterable[int]) -> None:
-        """Ce résultat a été ouvert : plus aucun écran ne l'annonce."""
+    async def seen(self, requests: Iterable[int], runs: int | None = None) -> None:
+        """Ce résultat a été ouvert : plus aucun écran ne l'annonce. ``runs`` : le calcul que
+        montrait l'écran ; un résultat changé depuis reste à annoncer."""
         for request in requests:
-            self._forget(request)
+            if runs is None or runs >= self._since.get(request, 0):
+                self._forget(request)
         await self._save()
 
     @contextlib.asynccontextmanager
@@ -217,16 +220,23 @@ class Recalculation:
             return
         try:
             found = await asyncio.to_thread(self._judge, ready) if self._judge else Outcome()
-        except Exception:
+        except Exception:  # le calcul suivant les relira
             logger.exception("Résultat des demandes illisible")
-            found = Outcome()
-        # Changée ou annulée pendant ce calcul : son résultat ne vaut plus.
-        late = {request for request, revision in self._asked.items() if revision > seen}
-        self._asked = {request: self._asked[request] for request in late}
+            return
+        # Changée, annulée ou regardée pendant cette lecture : ce résultat-là ne vaut plus.
+        before = self._outcome
+        known = {*before.placed, *before.unplaced}
+        known |= {request for request, revision in self._asked.items() if revision <= seen}
+        self._asked = {one: revision for one, revision in self._asked.items() if revision > seen}
         self._outcome = Outcome(
-            placed=[one for one in found.placed if one not in late],
-            unplaced=[one for one in found.unplaced if one not in late],
+            placed=[one for one in found.placed if one in known],
+            unplaced=[one for one in found.unplaced if one in known],
         )
+        for now, then in (
+            (self._outcome.placed, before.placed),
+            (self._outcome.unplaced, before.unplaced),
+        ):
+            self._since.update(dict.fromkeys(set(now) - set(then), self._runs + 1))
 
     async def settled(self) -> str | None:
         """Attend que tout ce qui se calcule sans attendre soit pris en compte ; le code de

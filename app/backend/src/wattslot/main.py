@@ -622,7 +622,8 @@ def _outcome(state: Any, requests: Collection[int]) -> user_requests.Outcome:
     """Ce que le dernier calcul a fait de ces demandes."""
     now = datetime.now(UTC)
     today = now.astimezone(state.raw.zone).date()
-    return user_requests.outcome(_listed_requests(state, now), requests, today)
+    assigned = {uid: a.day for uid, a in PlanStore(state.database).assignments(today).items()}
+    return user_requests.outcome(_listed_requests(state, now), requests, assigned, today)
 
 
 async def _catch_up(state: Any) -> None:
@@ -634,6 +635,7 @@ async def _catch_up(state: Any) -> None:
 
 class SeenRequests(BaseModel):
     requests: list[int]
+    runs: int | None = None  # ``Progress.runs`` de l'annonce ouverte
 
 
 class LibraryType(BaseModel):
@@ -1680,7 +1682,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def planning_outcome_seen(request: Request, seen: SeenRequests) -> Progress:
         """Le résultat de ces demandes a été ouvert."""
         recalculation: Recalculation = request.app.state.recalculation
-        await recalculation.seen(seen.requests)
+        await recalculation.seen(seen.requests, seen.runs)
         return recalculation.progress()
 
     @app.get("/api/planning/settled")

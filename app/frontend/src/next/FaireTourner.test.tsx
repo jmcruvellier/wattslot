@@ -572,6 +572,33 @@ describe("planification : un seul calcul pour plusieurs demandes", () => {
     expect(head()).not.toHaveTextContent("placées");
   });
 
+  it("le résultat d'une autre demande reste annoncé pendant qu'on en fait une nouvelle", async () => {
+    progress = { state: "idle", runs: 2, placed: [1] };
+    server(twice(), [...PLACED, placed]);
+    show();
+    await press("Faire tourner");
+    progress = { state: "planned", runs: 2, asked: [9], placed: [1] };
+    await ask("Sèche-linge");
+    await waitFor(() => expect(head()).toHaveTextContent("Recalcul automatique prévu"));
+    expect(told.filter((one) => one.startsWith("outcome"))).toEqual([]);
+    await press("Calculer maintenant");
+    progress = { state: "idle", runs: 3, placed: [1, 9] };
+    await waitFor(() => expect(band()).toHaveTextContent("Sèche-linge prévu aujourd'hui à 18h"), { timeout: 3000 });
+    expect(told).toContain("outcome/seen 9");
+    expect(head()).toHaveTextContent("1 demande placée");
+  });
+
+  it("quitter pendant un calcul fait suivre aussitôt la demande qu'il ne couvre pas", async () => {
+    progress = { state: "running", runs: 1 };
+    server(twice(), [request(9, { device: "dryer" })]);
+    show();
+    await press("Faire tourner");
+    progress = { state: "running", runs: 1, asked: [9] };
+    await ask("Sèche-linge");
+    window.location.hash = "#/report/day";
+    await waitFor(() => expect(told).toContain("pending/compute"), { timeout: 3000 });
+  });
+
   it("une demande sans créneau passe devant celles qui sont placées", async () => {
     progress = { state: "idle", runs: 2, placed: [1], unplaced: [4] };
     server(twice(), [...PLACED, request(4, { device: "dryer" })]);

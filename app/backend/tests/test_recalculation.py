@@ -1,7 +1,8 @@
 """Calcul demandé par une action, garanti par le serveur (note 46)."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+import threading
+from collections.abc import Awaitable, Callable, Collection
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -405,6 +406,66 @@ def test_the_outcome_of_each_request() -> None:
         asked(6, planned_day=today, start_min=600, launched_on=today),
         asked(7, status="cancelled"),
         asked(8, planned_day=today, start_min=700),  # pas demandée
+        # Datée, sans jour affecté : sa date n'est pas un créneau. Trop loin, elle attend.
+        asked(9, planned_day=today + timedelta(days=3), latest=today + timedelta(days=3)),
+        asked(10, planned_day=today + timedelta(days=12), latest=today + timedelta(days=12)),
     ]
-    found = outcome(requests, range(1, 8), today)
-    assert (found.placed, found.unplaced) == ([1, 4, 5], [2, 3])
+    assigned = {"app-4": today + timedelta(days=3), "app-9": None}
+    found = outcome(requests, {*range(1, 8), 9, 10}, assigned, today)
+    assert (found.placed, found.unplaced) == ([1, 4, 5], [2, 3, 9])
+
+
+def test_an_old_announcement_does_not_hide_a_newer_outcome(tmp_path: Path) -> None:
+    async def play(tracked: Recalculation, work: Work) -> None:
+        verdict = Outcome(placed=[12])
+        tracked._judge = lambda ids: verdict
+        await tracked.changed(asked=[12])
+        await tracked.settled()
+        old = tracked.progress().runs
+        verdict = Outcome(unplaced=[12])  # modifiée depuis un autre appareil
+        await tracked.changed(asked=[12])
+        await tracked.settled()
+        await tracked.seen([12], old)
+        assert tracked.progress().unplaced == [12]
+        await tracked.seen([12], tracked.progress().runs)
+        assert tracked.progress().unplaced == []
+
+    scene(tmp_path, play)
+
+
+def test_cancelled_while_its_outcome_is_read(tmp_path: Path) -> None:
+    async def play(tracked: Recalculation, work: Work) -> None:
+        reading, go = threading.Event(), threading.Event()
+
+        def judge(ids: Collection[int]) -> Outcome:
+            reading.set()
+            go.wait(5)
+            return Outcome(placed=sorted(ids))
+
+        tracked._judge = judge
+        await tracked.changed(asked=[2, 4])
+        await asyncio.to_thread(reading.wait, 5)
+        await tracked.changed(grouped=True, dropped=[2])
+        go.set()
+        await tracked.settled()
+        assert tracked.progress().placed == [4]
+
+    scene(tmp_path, play)
+
+
+def test_an_unreadable_outcome_is_read_by_the_next_run(tmp_path: Path) -> None:
+    async def play(tracked: Recalculation, work: Work) -> None:
+        good = tracked._judge
+
+        def broken(ids: Collection[int]) -> Outcome:
+            raise OSError
+
+        tracked._judge = broken
+        await tracked.changed(asked=[2])
+        await tracked.settled()
+        assert (tracked.progress().state, tracked.progress().asked) == ("idle", [2])
+        tracked._judge = good
+        await work()
+        assert tracked.progress().placed == [2]
+
+    scene(tmp_path, play)

@@ -51,7 +51,8 @@ const listeners = new Set<() => void>();
 
 let screens = 0; // écrans des demandes ouverts
 let leaving: number | undefined;
-let mine = false; // des demandes ont été faites ici depuis que l'écran est ouvert
+let made = new Set<number>(); // demandes faites ici depuis que l'écran est ouvert
+let waiting = false; // un changement fait ici attend peut-être encore, derrière un calcul en cours
 let told = -Infinity;
 let framed: readonly number[] = [];
 let known = { runs: 0, requests: [] as number[] }; // résultat déjà lu, que le serveur peut redire une fois
@@ -72,14 +73,22 @@ function take({ state, runs: count, asked = [], ...found }: Progress) {
   runs = count;
   if (state === "planned" || state === "waiting") driven = true;
   const next: Partial<Planning> = { state, runs: count, asked, placed, unplaced };
+  if (state === "idle" || state === "failed") waiting = false;
   const results = [...placed, ...unplaced];
-  if (mine && screens > 0 && results.length > 0 && !isComputing(next as Progress)) {
-    // Resté sur l'écran où il les a faites, l'utilisateur lit les heures sur place.
-    next.here = framed = results;
-    next.missing = unplaced;
-    next.placed = next.unplaced = [];
-    mine = asked.length > 0;
-    seen(results);
+  // Redemandée ou recalculée depuis, ce qui était dit ici d'une demande ne vaut plus.
+  const same = (one: number) => !results.includes(one) && !asked.includes(one);
+  next.here = planning.here.filter(same);
+  next.missing = planning.missing.filter(same);
+  const ours = results.filter((one) => made.has(one));
+  if (screens > 0 && ours.length > 0 && state === "idle") {
+    // Resté sur l'écran où il les a faites, l'utilisateur lit les heures sur place ; les autres
+    // restent annoncées dans l'en-tête.
+    next.here = framed = ours;
+    next.missing = unplaced.filter((one) => made.has(one));
+    next.placed = placed.filter((one) => !made.has(one));
+    next.unplaced = unplaced.filter((one) => !made.has(one));
+    made = new Set();
+    seen(ours);
   }
   if (finished && !isComputing(next as Progress)) {
     if (driven && state === "idle" && results.length === 0) {
@@ -101,8 +110,9 @@ const post = (url: string, body: unknown = {}) => postJson<Progress>(`api/planni
 
 /** Dit au serveur que ce résultat a été lu ; un échec le laisse annoncé, sans rien perdre. */
 function seen(requests: number[]) {
-  known = { runs: runs ?? 0, requests };
-  void post("outcome/seen", { requests }).catch(() => undefined);
+  const count = runs ?? 0;
+  known = { runs: count, requests: known.runs === count ? [...known.requests, ...requests] : requests };
+  void post("outcome/seen", { requests, runs: count }).catch(() => undefined);
 }
 
 function read() {
@@ -208,7 +218,8 @@ export function requested(request?: number): void {
     computeNow();
     return;
   }
-  mine = true;
+  waiting = true;
+  if (request !== undefined) made.add(request);
   const asked = request === undefined || planning.asked.includes(request) ? planning.asked : [...planning.asked, request];
   set({ state: isComputing(planning) ? planning.state : "planned", asked, here: [], missing: [], recomputed: false });
   readAgain();
@@ -222,8 +233,9 @@ function gesture() {
 
 function left() {
   if (screens > 0) return;
-  if (planning.state === "planned") computeNow();
-  mine = false;
+  if (planning.state === "planned" || waiting) computeNow();
+  waiting = false;
+  made = new Set();
   framed = [];
   set({ here: [], missing: [] });
 }
@@ -268,7 +280,8 @@ export function forgetPlanning(): void {
   for (const one of [timer, hiding, leaving]) window.clearTimeout(one);
   planning = NOTHING;
   runs = null;
-  driven = mine = false;
+  driven = waiting = false;
+  made = new Set();
   told = -Infinity;
   framed = [];
   known = { runs: 0, requests: [] };
