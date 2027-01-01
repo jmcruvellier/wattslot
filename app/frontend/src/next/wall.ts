@@ -22,8 +22,11 @@ export function boxesOf(count: number): Box[] {
   return [...column(LEFT, Math.min(shown, 2)), ...column(RIGHT, Math.max(0, shown - 2))];
 }
 
-/** La fenêtre de la jauge dans son boîtier. */
-export const gaugeOf = ({ x, y, width, height }: Box): Box => ({ x: x + 6, y: y + 7, width: width - 12, height: height - 14 });
+/** L'écran et sa jauge, depuis le coin du boîtier. La jauge fait encore 5 px de large sur un petit téléphone. */
+export const SCREEN: Box = { x: 6.5, y: 7, width: 33, height: 59 };
+export const GAUGE: Box = { x: 9.5, y: 21, width: 27, height: 42 };
+/** Milieu du signe qui dit ce que fait la batterie, au-dessus de la jauge. */
+export const SIGN = { x: 23, y: 13.8 };
 
 /** La couleur d'une charge, aux seuils de Home Assistant : rouge jusqu'à 20 %, verte dès 70 %. Jugée sur
  * le nombre écrit : « 20 % » est toujours rouge. */

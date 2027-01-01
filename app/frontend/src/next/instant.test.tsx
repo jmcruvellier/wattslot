@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TODAY } from "../plan/testViews";
 import type { Now } from "../plan/types";
 import { wholeNow } from "./installation";
-import { ageText, EVERY, forgetInstant, merged, ownPower, useNow, type Instant } from "./instant";
+import { ageText, allOld, EVERY, forgetInstant, merged, ownPower, useNow, type Instant } from "./instant";
 import { ShellContext, type Shell } from "./shell";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
@@ -23,6 +23,15 @@ const INSTANT: Instant = {
 const shown = (instant: Instant, lost = false) => merged(TODAY.now as Now, instant, lost);
 
 describe("ce qui se dit du moment", () => {
+  it("toute la maison n'est ancienne que si tous ses relevés le sont", () => {
+    const reading = { at: "2026-10-14T14:29:00+02:00" };
+    const of = (battery: object, sun: object): Instant => ({ moment: "2026-10-14T14:30:00+02:00", readings: { sun: { ...reading, ...sun } }, batteries: [{ key: "b1", power_w: 500, reading: { ...reading, ...battery } }] });
+    expect(allOld(shown(of({ old: true }, {})))).toBe(false); // la puissance d'une batterie, pas le reste
+    expect(allOld(shown(of({ old: true }, { old: true })))).toBe(true);
+    expect(allOld(shown(of({}, {}), true))).toBe(true); // liaison perdue
+    expect(allOld(shown({ moment: "2026-10-14T14:30:00+02:00" }))).toBe(false);
+  });
+
   it("la valeur d'un capteur telle quelle, une moyenne avec « ≈ »", () => {
     expect(wholeNow("sun", shown(INSTANT), "fr", t).value).toMatch(/^2[.,]4 kW$/);
     expect(wholeNow("grid", shown(INSTANT), "fr", t).value).toBe("≈ 300 W");

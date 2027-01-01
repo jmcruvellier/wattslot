@@ -2207,6 +2207,7 @@ html[data-design="next"] .nx select.nx-period-select {
 /* Les batteries : sur la façade, calées sur la maison (HouseBatteries.tsx). */
 .nx-batteries {
   position: absolute;
+  container-type: inline-size;
   pointer-events: none;
 }
 
@@ -2218,21 +2219,82 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-battery-shadow {
-  fill: rgb(58 44 28 / 30%);
+  fill: rgb(58 44 28 / 34%);
   filter: blur(3px);
 }
 
-.nx-battery-side {
-  fill: #b9b5aa;
+/* Lumière de la gauche : la face, le flanc, l'écran, puis le reflet posé sur la jauge. */
+.nx-battery-face > :nth-child(1) {
+  stop-color: #f6f3ec;
 }
 
-.nx-battery-box {
-  fill: #dddad1;
-  stroke: #aaa69c;
+.nx-battery-face > :nth-child(2) {
+  stop-color: #e9e6de;
+}
+
+.nx-battery-face > :nth-child(3) {
+  stop-color: #d6d3ca;
+}
+
+.nx-battery-side > :nth-child(1) {
+  stop-color: #b3afa5;
+}
+
+.nx-battery-side > :nth-child(2) {
+  stop-color: #96928a;
+}
+
+.nx-battery-glass > :nth-child(1) {
+  stop-color: #3a4449;
+}
+
+.nx-battery-glass > :nth-child(2) {
+  stop-color: #232b2f;
+}
+
+.nx-battery-glass > :nth-child(3) {
+  stop-color: #1b2226;
+}
+
+.nx-battery-gloss > :nth-child(1) {
+  stop-color: rgb(255 255 255 / 22%);
+}
+
+.nx-battery-gloss > :nth-child(2) {
+  stop-color: rgb(255 255 255 / 5%);
+}
+
+.nx-battery-gloss > :nth-child(3) {
+  stop-color: rgb(0 0 0 / 16%);
+}
+
+.nx-battery-hatch {
+  stroke: #11171a;
+  stroke-width: 3;
+}
+
+.nx-battery-edge {
+  fill: none;
+  stroke: rgb(255 255 255 / 75%);
+}
+
+.nx-battery-seam {
+  stroke: #a9a69c;
+  stroke-width: 0.9;
+}
+
+.nx-battery-seam + .nx-battery-seam {
+  stroke: rgb(255 255 255 / 70%);
+  stroke-width: 0.7;
+}
+
+.nx-battery-screen {
+  stroke: #8d897f;
+  stroke-width: 0.8;
 }
 
 .nx-battery-window {
-  fill: #303b40;
+  fill: #11171a;
 }
 
 .nx-battery-level {
@@ -2247,9 +2309,53 @@ html[data-design="next"] .nx select.nx-period-select {
   fill: #e46a57;
 }
 
+.nx-battery-level[data-charge="old"] {
+  fill: #8b9794;
+}
+
+.nx-battery-tick {
+  stroke: rgb(92 104 109 / 70%);
+  stroke-width: 1.1;
+}
+
+.nx-battery-tick[data-full] {
+  stroke: rgb(17 23 26 / 70%);
+}
+
 .nx-battery-unread {
   stroke: #b4babc;
-  stroke-width: 5;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+/* En marche : une plaque claire, et son sens. Au repos : un trait. Puissance ancienne : une horloge. */
+.nx-battery-lamp {
+  fill: #dcd8ca;
+}
+
+.nx-battery-way {
+  fill: none;
+  stroke: #232b2f;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nx-battery-idle {
+  fill: #8f989b;
+}
+
+.nx-battery-clock {
+  fill: none;
+  stroke: #c9c6bb;
+  stroke-width: 1.4;
+}
+
+/* Boîtiers de moins de 20 px de large : la plaque reste, son sens et l'horloge ne seraient que des taches. */
+@container (max-width: 184px) {
+  :is(.nx-battery-way, .nx-battery-clock) {
+    display: none;
+  }
 }
 
 .nx-batteries-open {

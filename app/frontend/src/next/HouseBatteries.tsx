@@ -1,21 +1,104 @@
-// Les batteries sur la façade de la maison de « Maintenant » : un boîtier et une jauge par batterie,
-// dont la couleur suit la charge, sans mouvement. La charge et la décharge se lisent dans l'angle « Batterie », dont elles ouvrent la fiche.
+// Les batteries sur la façade de la maison de « Maintenant » : un coffret mural par batterie, sa jauge, dont la
+// couleur suit la charge, et au-dessus ce qu'elle fait. Sans mouvement. Elles ouvrent la fiche « Batterie ».
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import type { HomeDevice } from "../home/types";
 import { useI18n } from "../i18n/I18nProvider";
 import { percentText } from "../plan/format";
 import type { Tone } from "./decor";
-import { unread } from "./installation";
-import { readingNote, useNow } from "./instant";
+import { activityOf, flowState, unread } from "./installation";
+import { allOld, readingNote, useNow } from "./instant";
 import { usePanel } from "./panel";
 import { useOnHouse } from "./place";
 import { press } from "./press";
-import { boxesOf, chargeOf, fillOf, gaugeOf, touchOf, WALL } from "./wall";
+import { boxesOf, chargeOf, fillOf, GAUGE, SCREEN, SIGN, touchOf, WALL } from "./wall";
 
 /** Le niveau reste lisible la nuit : il s'assombrit moins que la maison, sans briller. */
 const dimmed = (tone: Tone | null) => (tone ? 1 - 0.3 * (1 - tone[1]) : 1);
+
+const ROUND = 1.5;
+const FOOT = GAUGE.y + GAUGE.height;
+const SIDE = GAUGE.x + GAUGE.width;
+
+const SHADES: { name: string; x2: number; y2: number; stops: number[] }[] = [
+  { name: "face", x2: 1, y2: 0.35, stops: [0, 0.55, 1] },
+  { name: "side", x2: 1, y2: 0, stops: [0, 1] },
+  { name: "glass", x2: 1, y2: 1, stops: [0, 0.5, 1] },
+  { name: "gloss", x2: 1, y2: 0, stops: [0, 0.35, 1] },
+];
+
+/** Les dégradés du coffret et de son écran, les mêmes pour toutes les batteries ; leurs couleurs sont dans next.css. */
+function Paints({ id }: { id: string }) {
+  return (
+    <defs>
+      {SHADES.map(({ name, x2, y2, stops }) => (
+        <linearGradient key={name} id={`${id}-${name}`} className={`nx-battery-${name}`} x1="0" y1="0" x2={x2} y2={y2}>
+          {stops.map((at) => (
+            <stop key={at} offset={at} />
+          ))}
+        </linearGradient>
+      ))}
+      <pattern id={`${id}-old`} patternUnits="userSpaceOnUse" x={GAUGE.x} y={GAUGE.y} width={GAUGE.width} height={10.5}>
+        <path className="nx-battery-hatch" d={`M0 8.25L${GAUGE.width} 2.25`} />
+      </pattern>
+    </defs>
+  );
+}
+
+/** Le coffret : sa face, son flanc droit, son capot du bas. ``lit`` : avec son écran. */
+function Case({ id, lit }: { id: string; lit: boolean }) {
+  return (
+    <>
+      <rect className="nx-battery-shadow" x={6} y={7} width={47} height={80} rx={6} />
+      <path d="M44 2.5q2 0 3 1l2 2.2q1 1 1 2.6V78q0 1.6-1 2.6l-2 2q-1 1-3 1H6q-2 0-3-1l-1.5-1.6H44z" fill={`url(#${id}-side)`} />
+      <rect className="nx-battery-box" x={0} y={1} width={46} height={81} rx={5} fill={`url(#${id}-face)`} />
+      <path className="nx-battery-edge" d="M1 76V6q0-4 4-4h36" />
+      <path className="nx-battery-seam" d="M.5 70.5h45" />
+      <path className="nx-battery-seam" d="M.5 71.4h45" />
+      {/* Pas encore lue : sans son écran, qui vide dirait 0 %. */}
+      {lit && (
+        <>
+          <rect className="nx-battery-screen" {...SCREEN} rx={3.5} fill={`url(#${id}-glass)`} />
+          <rect className="nx-battery-window" {...GAUGE} rx={ROUND} />
+        </>
+      )}
+    </>
+  );
+}
+
+/** ``stale`` : plus rien de récent dans la maison ; le dernier niveau connu, sans sa couleur. */
+function Level({ id, level, stale }: { id: string; level: number | null; stale: boolean }) {
+  // Sans relevé, une jauge barrée : vide, elle dirait 0 %.
+  if (level === null) return <path className="nx-battery-unread" d={`M${GAUGE.x + 2} ${FOOT - 3}L${SIDE - 2} ${GAUGE.y + 3}`} />;
+  const full = fillOf(level, GAUGE.height);
+  const own = { x: GAUGE.x, y: FOOT - full, width: GAUGE.width, height: full, rx: Math.min(ROUND, full / 2) };
+  return (
+    <>
+      <rect className="nx-battery-level" data-charge={stale ? "old" : chargeOf(level)} {...own} />
+      <rect {...own} fill={`url(#${id}-gloss)`} />
+      {[25, 50, 75].map((mark) => (
+        <path key={mark} className="nx-battery-tick" data-full={mark < level || undefined} d={`M${SIDE} ${FOOT - (GAUGE.height * mark) / 100}h-6`} />
+      ))}
+      {stale && <rect {...own} fill={`url(#${id}-old)`} />}
+    </>
+  );
+}
+
+/** Ce que fait la batterie ; rien quand personne ne le mesure. */
+function Sign({ activity, old }: { activity: ReturnType<typeof activityOf>; old: boolean }) {
+  const { x, y } = SIGN;
+  if (old) return <path className="nx-battery-clock" d={`M${x - 4} ${y}a4 4 0 1 1 8 0a4 4 0 1 1-8 0M${x} ${y - 2.2}V${y}h2`} />;
+  if (activity === null) return null;
+  if (activity === "idle") return <rect className="nx-battery-idle" x={x - 6} y={y - 1} width={12} height={2} rx={1} />;
+  const tip = activity === "charging" ? -1.75 : 1.75;
+  return (
+    <>
+      <rect className="nx-battery-lamp" x={x - 10.5} y={y - 4} width={21} height={8} rx={2.5} />
+      <path className="nx-battery-way" data-way={activity} d={`M${x - 5} ${y - tip}L${x} ${y + tip}L${x + 5} ${y - tip}`} />
+    </>
+  );
+}
 
 /** ``roofed`` : la maison a changé d'image, sa place est à relire. */
 export function HouseBatteries({ devices, tone, shade, roofed }: { devices: HomeDevice[]; tone: Tone | null; shade?: string; roofed: boolean }) {
@@ -24,39 +107,48 @@ export function HouseBatteries({ devices, tone, shade, roofed }: { devices: Home
   const { open } = usePanel();
   const [own, style] = useOnHouse<HTMLDivElement>(WALL, roofed);
   const [pointed, setPointed] = useState(false);
+  const id = useId();
 
   const instant = now?.instant;
+  const stale = allOld(now);
   const read = devices.map((device) => {
-    const level = now?.batteries?.find((item) => item.key === device.key)?.soc_percent ?? null;
-    // Ancien, le sien ou celui de toutes : la liaison perdue vieillit l'ensemble.
-    const old = [instant?.batteries?.find((item) => item.key === device.key)?.reading, instant?.readings?.battery].find((item) => item?.old);
-    return { device, level, said: level !== null ? [percentText(level), readingNote(old, language, t)].filter(Boolean).join(", ") : loading ? t("next.loading") : unread(now, language, t) };
+    const found = now?.batteries?.find((item) => item.key === device.key);
+    const level = found?.soc_percent ?? null;
+    const flow = found?.power_w ?? null;
+    const reading = instant?.batteries?.find((item) => item.key === device.key)?.reading;
+    // Tout est ancien : l'heure de son relevé ou de celui de l'ensemble, jamais ce qu'elle faisait alors.
+    const state = stale ? (readingNote(reading ?? instant?.readings?.battery, language, t) ?? unread(now, language, t)) : flowState(flow, level, now, reading, language, t);
+    const said = level !== null ? `${percentText(level)}, ${state}` : flow !== null ? state : loading ? t("next.loading") : unread(now, language, t);
+    return { device, level, said, activity: activityOf(flow), old: stale || reading?.old === true };
   });
   const boxes = boxesOf(devices.length);
+  const touch = touchOf(devices.length);
   return (
     <div ref={own} className="nx-batteries" style={style}>
       <svg viewBox={`${WALL.x} ${WALL.y} ${WALL.width} ${WALL.height}`}>
+        <Paints id={id} />
         <g filter={shade}>
-          {boxes.map((box) => (
-            <g key={`${box.x} ${box.y}`}>
-              <rect className="nx-battery-shadow" {...box} x={box.x + 3} y={box.y + 4} rx={5} />
-              <rect className="nx-battery-side" {...box} x={box.x + 2} y={box.y + 1} rx={4} />
-              <rect className="nx-battery-box" {...box} rx={4} />
-              {/* Pas encore lue : sans sa fenêtre, qui vide dirait 0 %. */}
-              {!loading && <rect className="nx-battery-window" {...gaugeOf(box)} rx={2} />}
+          {/* Donne au filtre de la nuit de quoi garder les ombres entières. */}
+          <rect {...touch} fill="none" />
+          {boxes.map(({ x, y }) => (
+            <g key={`${x} ${y}`} transform={`translate(${x} ${y})`}>
+              <Case id={id} lit={!loading} />
             </g>
           ))}
         </g>
-        <g opacity={dimmed(tone)}>
-          {boxes.map((box, index) => {
-            const { x, y, width, height } = gaugeOf(box);
-            const { device, level } = read[index];
-            const full = fillOf(level ?? 0, height - 2);
-            if (level !== null) return <rect key={device.key} className="nx-battery-level" data-charge={chargeOf(level)} x={x + 1} y={y + height - 1 - full} width={width - 2} height={full} rx={Math.min(2, full / 2)} />;
-            // Sans relevé, une jauge barrée : vide, elle dirait 0 %.
-            return loading ? null : <path key={device.key} className="nx-battery-unread" d={`M${x + 4} ${y + height - 5}L${x + width - 4} ${y + 5}`} />;
-          })}
-        </g>
+        {!loading && (
+          <g opacity={dimmed(tone)}>
+            {boxes.map(({ x, y }, index) => {
+              const { device, level, activity, old } = read[index];
+              return (
+                <g key={device.key} transform={`translate(${x} ${y})`}>
+                  <Level id={id} level={level} stale={stale} />
+                  {(level !== null || activity !== null) && <Sign activity={activity} old={old} />}
+                </g>
+              );
+            })}
+          </g>
+        )}
         <g
           className="nx-batteries-open"
           aria-label={read.map(({ device, said }) => `${device.name} : ${said}`).join(", ")}
@@ -66,9 +158,9 @@ export function HouseBatteries({ devices, tone, shade, roofed }: { devices: Home
           onBlur={() => setPointed(false)}
           {...press(() => open({ kind: "energy", which: "battery" }))}
         >
-          <rect className="nx-battery-touch" {...touchOf(devices.length)} />
+          <rect className="nx-battery-touch" {...touch} />
           {boxes.map((box) => (
-            <rect key={`${box.x} ${box.y}`} className="nx-battery-hit" {...box} rx={4} />
+            <rect key={`${box.x} ${box.y}`} className="nx-battery-hit" {...box} rx={5} />
           ))}
         </g>
       </svg>

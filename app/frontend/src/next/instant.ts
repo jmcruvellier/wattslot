@@ -160,7 +160,13 @@ export function merged(now: Now | null | undefined, instant: Instant | null, los
     grid_w: instant.grid_w ?? null,
     soc_percent: instant.soc_percent ?? null,
     batteries,
-    instant: lost ? { ...instant, readings: Object.fromEntries(Object.entries(readings).map(([key, item]) => [key, aged(item)])) } : instant,
+    instant: lost
+      ? {
+          ...instant,
+          readings: Object.fromEntries(Object.entries(readings).map(([key, item]) => [key, aged(item)])),
+          batteries: instant.batteries?.map((item) => (item.reading ? { ...item, reading: aged(item.reading) } : item)),
+        }
+      : instant,
   };
 }
 
@@ -177,6 +183,14 @@ export function useNow(): { now: LiveNow | null; loading: boolean } {
 export function ownPower(now: LiveNow | null, key: string | null): number | null {
   const own = key === null ? undefined : now?.instant?.devices?.[key];
   return own && !own.reading.old ? own.power_w : null;
+}
+
+/** Plus rien de récent dans toute la maison : maison muette ou liaison perdue. Une seule puissance ancienne
+ * ne dit rien de l'âge des autres mesures. */
+export function allOld(now: LiveNow | null): boolean {
+  if (now?.last_at) return true;
+  const readings = [...Object.values(now?.instant?.readings ?? {}), ...(now?.instant?.batteries ?? []).flatMap((item) => item.reading ?? [])];
+  return readings.length > 0 && readings.every((reading) => reading.old);
 }
 
 /** « ≈ 640 W » pour une moyenne, « 640 W » pour un capteur de puissance. */
