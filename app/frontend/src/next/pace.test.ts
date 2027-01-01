@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LAST, Pace } from "./pace";
+import { LAST, nextDue, Pace } from "./pace";
 
 /** ``seconds`` d'images toutes les ``gap`` millisecondes. */
 function play(pace: Pace, from: number, seconds: number, gap: number): number {
@@ -46,15 +46,20 @@ describe("cadence de la maison", () => {
     expect(pace.level).toBe(0);
   });
 
-  it("page cachée : le temps passé ne compte pas ; dix minutes après, une étape de mieux", () => {
+  it("page cachée : le temps passé ne compte pas ; rouverte dix minutes après, une étape de mieux", () => {
     const pace = new Pace();
     const now = play(pace, 0, 10, 55);
     pace.pause();
     play(pace, now + 60_000, 5, 16.7);
+    expect(pace.reopen(now + 65_000)).toBe(false);
     expect(pace.level).toBe(1);
-    pace.pause();
-    play(pace, now + 700_000, 5, 16.7);
+    expect(pace.reopen(now + 700_000)).toBe(true);
     expect(pace.level).toBe(0);
+  });
+
+  it("un dessin en retard n'est pas rattrapé", () => {
+    expect(nextDue(100, 125, 110)).toBe(225);
+    expect(nextDue(100, 125, 400)).toBe(525);
   });
 
   it("au retour du plein écran, l'étape d'avant revient, jamais une plus basse", () => {

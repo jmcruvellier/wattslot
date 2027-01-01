@@ -4,10 +4,13 @@
 //   0 : tout, comme prévu
 //   1 : ciel moins fin et moins souvent redessiné, feuilles et pluie aussi
 //   2 : ciel immobile, plus de feuilles, plantes et piscine deux fois moins souvent
-//   3 : plantes immobiles
+//   3 : plantes, pluie, neige et brouillard immobiles
 //   4 : piscine immobile, en dernier : son courant dit que la pompe tourne
 
 import { useSyncExternalStore } from "react";
+
+/** Quand redessiner après ``now`` : au rythme prévu, sans rattraper ce qui a été manqué. */
+export const nextDue = (due: number, gap: number, now: number) => (due + gap > now ? due + gap : now + gap);
 
 export const LAST = 4;
 const SETTLE_MS = 2000; // à l'ouverture, la page a autre chose à faire
@@ -41,8 +44,7 @@ export class Pace {
       this.quiet = now + SETTLE_MS;
       this.poor = 0;
       this.clear();
-      // Une lenteur passagère ne condamne pas l'appareil : une étape de mieux, dix minutes après.
-      return this.level > 0 && now - this.changed > RETRY_MS && this.move(this.level - 1, now, SETTLE_MS);
+      return false;
     }
     const gap = now - this.before;
     this.before = now;
@@ -59,6 +61,13 @@ export class Pace {
     this.poor = rate < 24 || this.long > this.frames / 4 ? this.poor + 1 : 0;
     this.clear();
     return this.poor >= 2 && this.move(this.level + 1, now, CHANGED_MS);
+  }
+
+  /** L'écran s'ouvre de nouveau : une étape de mieux, dix minutes au moins après la dernière. Une
+   * lenteur passagère ne condamne pas l'appareil, et un écran laissé ouvert ne saccade pas pour rien. */
+  reopen(now: number): boolean {
+    this.pause();
+    return this.level > 0 && now - this.changed > RETRY_MS && this.move(this.level - 1, now, SETTLE_MS);
   }
 
   /** ``level`` : l'étape d'avant le plein écran, où tout était plus petit. */
@@ -104,7 +113,7 @@ function tick(now: number) {
   if (changed) tell();
 }
 
-if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => pace.pause());
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => (document.hidden ? pace.pause() : reopenPace()));
 
 /** ``requestAnimationFrame`` pour ce qui bouge autour de la maison : c'est là que la cadence se lit. */
 export function nextFrame(draw: Draw): number {
@@ -122,6 +131,10 @@ export function cancelFrame(id: number) {
 }
 
 export const paceNow = () => pace.level;
+
+export function reopenPace() {
+  if (pace.reopen(performance.now())) tell();
+}
 
 export function restorePace(level: number) {
   if (pace.restore(level)) tell();

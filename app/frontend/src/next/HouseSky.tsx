@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Light, Scene } from "./decor";
 import { useStill } from "./motion";
-import { cancelFrame, nextFrame, usePace } from "./pace";
+import { cancelFrame, nextDue, nextFrame, usePace } from "./pace";
 import { houseIn, placeOf } from "./place";
 import { PICTURED, WIDTH, type Point } from "./roof";
 import { HOUSE, LEAF_REACH, leafBoxes, painter, warmBay, type Bounds, type Look } from "./skyPaint";
@@ -160,7 +160,7 @@ export default function HouseSky({ light, scene, wind, panels }: { light: Light;
       frameId = nextFrame(step);
       every.forEach((gap, index) => {
         if (gap === Infinity || now < due[index] - 2) return; // l'écran bat rarement juste
-        due[index] = Math.max(due[index] + gap, now);
+        due[index] = nextDue(due[index], gap, now);
         paint(index, falling);
       });
     };
