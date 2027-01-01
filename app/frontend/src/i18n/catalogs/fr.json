@@ -971,7 +971,10 @@
       "night_start": "En silence, un départ de nuit ne serait pas annoncé",
       "waits": "Le message attend la fin du silence",
       "summary": "De {start} à {end}",
-      "summary_off": "Désactivées"
+      "summary_off": "Désactivées",
+      "device": "Sur cet appareil",
+      "dark": "Éteindre la maison en plein écran",
+      "dark_help": "Pendant ces heures, l'écran devient noir après une minute sans geste. Touchez-le pour rallumer la maison une minute."
     }
   },
   "connection_page": {
@@ -3917,7 +3920,8 @@
       "without_price": "Sans prix connu",
       "unpriced": "{count} h sans prix connu, absentes de ce montant.",
       "uncounted": "{count} h sans prix connu n'y sont pas comptées."
-    }
+    },
+    "wake_house": "Rallumer la maison"
   },
   "news": {
     "close": "Fermer",

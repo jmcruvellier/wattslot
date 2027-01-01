@@ -971,7 +971,10 @@
       "night_start": "En silencio, un inicio nocturno no se anunciaría",
       "waits": "El mensaje espera al final del silencio",
       "summary": "De {start} a {end}",
-      "summary_off": "Desactivadas"
+      "summary_off": "Desactivadas",
+      "device": "En este dispositivo",
+      "dark": "Apagar la casa en pantalla completa",
+      "dark_help": "Durante estas horas, la pantalla se queda en negro tras un minuto sin tocarla. Tóquela para encender la casa un minuto."
     }
   },
   "connection_page": {
@@ -3917,7 +3920,8 @@
       "without_price": "Sin precio conocido",
       "unpriced": "{count} h sin precio conocido, ausentes de este importe.",
       "uncounted": "{count} h sin precio conocido no están incluidas."
-    }
+    },
+    "wake_house": "Encender de nuevo la casa"
   },
   "news": {
     "close": "Cerrar",

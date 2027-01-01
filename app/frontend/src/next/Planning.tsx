@@ -34,6 +34,7 @@ import { cycleState, dayRows, elapsed, type DayRow, type RowState } from "./mode
 import { usePanel, useRequestsTab, type Which } from "./panel";
 import { DaySummary, type SummaryTab } from "./Report";
 import { useShell } from "./shell";
+import { DarkScreen, useHouseSleep } from "./sleep";
 import Timeline from "./Timeline";
 import UpNext from "./UpNext";
 import { Btn, Message, Plain, Split, Tabs } from "./ui";
@@ -196,14 +197,44 @@ function useDaylight(report: DayReport | undefined): Daylight | null {
   return daylight ?? known;
 }
 
-/** La maison et ses quatre mesures du moment ; chacune ouvre son détail. */
-function Moment({ view, loading: reading, report }: { view: DayView | undefined; loading: boolean; report: DayReport | undefined }) {
-  const { language, t } = useI18n();
-  const house = useHouse();
+interface MomentProps {
+  view: DayView | undefined;
+  loading: boolean;
+  report: DayReport | undefined;
+}
+
+/** La place de la maison, dans la page ou en plein écran. Éteinte la nuit, rien n'est dessiné. */
+function Moment(props: MomentProps) {
   const { panel, open } = usePanel();
   const frame = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
   const { full, onClick } = useFullScreen(panel ? () => open(null) : null);
+  const { dark, wake } = useHouseSleep(full);
+  return (
+    <>
+      {/* Sa place dans la page, gardée : au retour, rien n'a bougé. */}
+      {full && <div className="nx-scene-place" style={{ height }} />}
+      <div
+        ref={frame}
+        className="nx-scene"
+        data-full={full || undefined}
+        onClick={(event) => {
+          if (!full) setHeight([...(frame.current?.children ?? [])].reduce((sum, child) => sum + child.getBoundingClientRect().height, 0));
+          onClick(event);
+        }}
+      >
+        {dark !== "asleep" && <House {...props} full={full} />}
+      </div>
+      {dark !== "lit" && <DarkScreen dark={dark} wake={wake} />}
+    </>
+  );
+}
+
+/** La maison et ses quatre mesures du moment ; chacune ouvre son détail. */
+function House({ view, loading: reading, report, full }: MomentProps & { full: boolean }) {
+  const { language, t } = useI18n();
+  const house = useHouse();
+  const { open } = usePanel();
   const { now, loading: waiting } = useNow();
   const loading = reading || waiting;
   const hasSun = view ? view.solar !== false : house.solar;
@@ -274,17 +305,6 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
   });
   return (
     <>
-    {/* Sa place dans la page, gardée : au retour, rien n'a bougé. */}
-    {full && <div className="nx-scene-place" style={{ height }} />}
-    <div
-      ref={frame}
-      className="nx-scene"
-      data-full={full || undefined}
-      onClick={(event) => {
-        if (!full) setHeight([...(frame.current?.children ?? [])].reduce((sum, child) => sum + child.getBoundingClientRect().height, 0));
-        onClick(event);
-      }}
-    >
     <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={full ? undefined : longText(now)} data-pool={pool !== undefined || undefined} data-pace={pace || undefined}>
       {tone && <Shade tone={tone} />}
       {roof ? <RoofedHouse groups={roof} bare={bare} shade={shade} /> : (
@@ -320,7 +340,6 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
       ))}
     </div>
     <Age now={now} />
-    </div>
     </>
   );
 }

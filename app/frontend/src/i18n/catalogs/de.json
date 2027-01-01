@@ -971,7 +971,10 @@
       "night_start": "Bei Ruhe würde ein Start in der Nacht nicht angekündigt",
       "waits": "Die Nachricht wartet bis zum Ende der Ruhe",
       "summary": "Von {start} bis {end}",
-      "summary_off": "Aus"
+      "summary_off": "Aus",
+      "device": "Auf diesem Gerät",
+      "dark": "Haus im Vollbild ausschalten",
+      "dark_help": "In dieser Zeit wird der Bildschirm nach einer Minute ohne Berührung schwarz. Berühren Sie ihn, um das Haus eine Minute lang zu zeigen."
     }
   },
   "connection_page": {
@@ -3917,7 +3920,8 @@
       "without_price": "Ohne bekannten Preis",
       "unpriced": "{count} Std. ohne bekannten Preis fehlen in diesem Betrag.",
       "uncounted": "{count} Std. ohne bekannten Preis sind nicht enthalten."
-    }
+    },
+    "wake_house": "Haus wieder einschalten"
   },
   "news": {
     "close": "Schließen",

@@ -971,7 +971,10 @@
       "night_start": "When silenced, a start at night would not be announced",
       "waits": "The message waits until the silence ends",
       "summary": "From {start} to {end}",
-      "summary_off": "Off"
+      "summary_off": "Off",
+      "device": "On this device",
+      "dark": "Turn off the house in full screen",
+      "dark_help": "During these hours, the screen goes black after a minute without a touch. Touch it to light the house for a minute."
     }
   },
   "connection_page": {
@@ -3917,7 +3920,8 @@
       "without_price": "Without a known price",
       "unpriced": "{count} h without a known price, not in this amount.",
       "uncounted": "{count} h without a known price are not counted in it."
-    }
+    },
+    "wake_house": "Light the house again"
   },
   "news": {
     "close": "Close",
