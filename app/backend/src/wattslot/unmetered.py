@@ -24,14 +24,12 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from itertools import combinations
 from statistics import median
-from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from wattslot.natures import Icon as Icon
 from wattslot.planning import announced
 from wattslot.unattributed import Habits
-
-Icon = Literal["AirConditioner", "Heater", "Oven", "Vehicle", "OtherLoad"]
 
 LEAST_SHARE = 0.25  # en dessous de cette part de son énergie habituelle, ce n'est pas lui
 # Vraies bornes d'un fonctionnement, au quart d'heure (``seen_between``).

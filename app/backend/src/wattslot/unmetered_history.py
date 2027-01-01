@@ -28,7 +28,7 @@ from wattslot import (
     upstream,
 )
 from wattslot.aggregation import HOUR, QUARTER
-from wattslot.detection import DeviceKind, EntityChoice, Role, sensor_choices
+from wattslot.detection import DeviceKind, EntityChoice, Nature, Role, sensor_choices
 from wattslot.home_model import HomeDevice, HomeSensor
 from wattslot.house_history import Flow, House, Share
 from wattslot.planning import announced, past
@@ -1346,6 +1346,7 @@ async def link_route(request: Request, key: str, form: LinkForm) -> Unmetered:
         added = HomeDevice(
             key=f"unmetered-{device.id}",
             kind=DeviceKind.OTHER_LOAD,
+            nature=None if device.icon == "OtherLoad" else Nature(device.icon),
             name=device.name,
             sensors=[
                 HomeSensor(
