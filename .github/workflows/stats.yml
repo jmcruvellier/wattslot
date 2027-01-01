@@ -1,4 +1,4 @@
-# Statistiques de téléchargement de WattSlot, relevées chaque nuit (lot statistiques de
+# Statistiques de téléchargement de WattSlot, relevées toutes les heures (lot statistiques de
 # diffusion). Le script `dev/tools/download_stats.py` relève les téléchargements de l'image
 # `ghcr.io/jmcruvellier/wattslot` (total et par version, lus sur la page publique du paquet :
 # c'est elle que tirent l'extension Home Assistant et Docker), ceux des assets des releases
@@ -7,8 +7,9 @@
 #
 # Le résultat est déposé sur la branche `stats` (jamais sur `main`, protégée) :
 # - `dev/stats/downloads.json` : snapshot de la dernière exécution ;
-# - `dev/stats/history.jsonl` : une ligne par jour, pour garder l'historique au-delà des 14
-#   jours de l'API traffic.
+# - `dev/stats/history.jsonl` : une ligne par nuit et par lancement à la main, pour garder
+#   l'historique au-delà des 14 jours de l'API traffic. Les relevés horaires n'y écrivent pas,
+#   pour ne pas le faire grossir 24 fois plus vite.
 #
 # Le `GITHUB_TOKEN` de la CI suffit pour les releases (API publique) ; pour les clones, si
 # l'API traffic le refuse, poser un PAT avec scope `repo` (ou permission « Traffic ») dans le
@@ -17,19 +18,25 @@ name: Stats de téléchargement
 
 on:
   schedule:
-    # Tous les jours vers 04:17 UTC. GitHub décale volontiers les tâches planifiées (jusqu'à
-    # plusieurs heures à l'heure pile, quand tous les dépôts lancent les leurs) : une minute
-    # moins demandée limite le retard.
-    - cron: "17 4 * * *"
+    # Toutes les heures, à la minute 17 (UTC). GitHub décale volontiers les tâches planifiées
+    # (jusqu'à plusieurs heures à l'heure pile, quand tous les dépôts lancent les leurs) : une
+    # minute moins demandée limite le retard.
+    - cron: "17 4 * * *" # relevé de nuit, gardé dans l'historique
+    - cron: "17 0-3,5-23 * * *" # relevés horaires, snapshot seulement
   workflow_dispatch:
 
 permissions:
   contents: write # branche stats
 
+# Un seul relevé à la fois : deux publications simultanées sur la branche stats se gêneraient.
+concurrency:
+  group: stats
+
 jobs:
   stats:
-    name: Relevé quotidien
+    name: Relevé
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -46,9 +53,16 @@ jobs:
       - name: Collecte
         env:
           GITHUB_TOKEN: ${{ secrets.STATS_PAT || secrets.GITHUB_TOKEN }}
+          PLANIFICATION: ${{ github.event.schedule }}
+        # `--history` est toujours passé : c'est lui qui fait échouer le relevé quand l'image est
+        # illisible, au lieu de publier des zéros. Le fichier d'un relevé horaire est jeté.
         run: |
           mkdir -p dev/stats
-          python "$RUNNER_TEMP/download_stats.py" --json --clones --history dev/stats/history.jsonl \
+          history=dev/stats/history.jsonl
+          if [ "$PLANIFICATION" = "17 0-3,5-23 * * *" ]; then
+            history="$RUNNER_TEMP/history.jsonl"
+          fi
+          python "$RUNNER_TEMP/download_stats.py" --json --clones --history "$history" \
             > dev/stats/downloads.json
 
       - name: Publication
