@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { RUN_EVENT } from "./planView";
-import { planSettled, restProgress, useProgress, type Progress } from "./recalculation";
+import { forgetPlanning, planSettled, requested, restProgress, usePlanning, useProgress, type Progress } from "./recalculation";
 
 let progress: Progress;
 let calls: string[];
@@ -99,4 +99,35 @@ it("serveur qui ne répond plus : l'en-tête ne garde pas un calcul sans fin", a
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError()));
   await after(1_000);
   expect(screen.getByText("rien")).toBeInTheDocument();
+});
+
+it("un formulaire qui ne montre pas les résultats les laisse annoncés dans l'en-tête", async () => {
+  forgetPlanning();
+  const posted: string[] = [];
+  let progress: Progress = { state: "planned", runs: 1, asked: [9] };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") posted.push(url);
+      return Response.json(progress);
+    }),
+  );
+  function Form({ shows }: { shows: boolean }) {
+    usePlanning(shows);
+    const { placed, here } = useProgress();
+    return <p>{`annoncées ${placed.length}, dites ici ${here.length}`}</p>;
+  }
+  const { rerender, unmount } = render(<Form shows={false} />);
+  act(() => requested(9));
+  progress = { state: "idle", runs: 2, placed: [9] };
+  await after(3_100);
+  expect(screen.getByText("annoncées 1, dites ici 0")).toBeInTheDocument();
+  expect(posted).toEqual([]);
+  // De retour sur un écran qui les montre, il est lu sur place.
+  rerender(<Form shows />);
+  await after(3_100);
+  expect(screen.getByText("annoncées 0, dites ici 1")).toBeInTheDocument();
+  expect(posted).toEqual(["api/planning/outcome/seen"]);
+  unmount();
+  vi.unstubAllGlobals();
 });

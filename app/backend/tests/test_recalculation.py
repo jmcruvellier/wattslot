@@ -433,6 +433,25 @@ def test_an_old_announcement_does_not_hide_a_newer_outcome(tmp_path: Path) -> No
     scene(tmp_path, play)
 
 
+def test_a_restart_still_refuses_an_old_announcement(tmp_path: Path) -> None:
+    old = 0
+
+    async def before(tracked: Recalculation, work: Work) -> None:
+        nonlocal old
+        old = tracked.progress().runs - 1
+        await tracked.changed(asked=[2])
+        await tracked.settled()
+
+    async def after(tracked: Recalculation, work: Work) -> None:
+        await tracked.seen([2], old)
+        assert tracked.progress().placed == [2]
+        await tracked.seen([2], tracked.progress().runs)
+        assert tracked.progress().placed == []
+
+    for play in (before, after):
+        scene(tmp_path, play)
+
+
 def test_cancelled_while_its_outcome_is_read(tmp_path: Path) -> None:
     async def play(tracked: Recalculation, work: Work) -> None:
         reading, go = threading.Event(), threading.Event()

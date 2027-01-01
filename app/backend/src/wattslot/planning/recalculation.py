@@ -85,12 +85,14 @@ class Recalculation:
         # Demandes à calculer, et la révision de leur dernier changement.
         self._asked = {int(key): int(seen) for key, seen in kept.get("asked", {}).items()}
         self._outcome = Outcome(**kept.get("outcome", {}))
-        self._since: dict[int, int] = {}  # calcul (``runs``) qui a donné à chacune ce résultat
         self._due: float | None = None  # échéance du calcul regroupé (``time.monotonic``)
         self._limit = 0.0
         self.error: str | None = None  # dernier calcul échoué ; aucun après une réussite
         self._running = False
         self._runs = int(time.time())
+        # Calcul (``runs``) qui a donné à chacune ce résultat ; au démarrage, aucun écran ne l'a lu.
+        known = (*self._outcome.placed, *self._outcome.unplaced)
+        self._since = dict.fromkeys(known, self._runs)
         self._saving = asyncio.Lock()
         self._wake = asyncio.Event()
         self._finished = asyncio.Event()

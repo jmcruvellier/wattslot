@@ -50,6 +50,7 @@ let resting = false;
 const listeners = new Set<() => void>();
 
 let screens = 0; // écrans des demandes ouverts
+let showing = 0; // … dont ceux qui disent ce que les demandes sont devenues
 let leaving: number | undefined;
 let made = new Set<number>(); // demandes faites ici depuis que l'écran est ouvert
 let waiting = false; // un changement fait ici attend peut-être encore, derrière un calcul en cours
@@ -80,7 +81,7 @@ function take({ state, runs: count, asked = [], ...found }: Progress) {
   next.here = planning.here.filter(same);
   next.missing = planning.missing.filter(same);
   const ours = results.filter((one) => made.has(one));
-  if (screens > 0 && ours.length > 0 && state === "idle") {
+  if (showing > 0 && ours.length > 0 && state === "idle") {
     // Resté sur l'écran où il les a faites, l'utilisateur lit les heures sur place ; les autres
     // restent annoncées dans l'en-tête.
     next.here = framed = ours;
@@ -240,23 +241,26 @@ function left() {
   set({ here: [], missing: [] });
 }
 
-/** À poser dans chaque écran où l'on fait des demandes : le quitter lance le calcul. */
-export function usePlanning(): void {
+/** À poser dans chaque écran où l'on fait des demandes : le quitter lance le calcul. ``shows`` :
+ * il en montre aussi le résultat, qui n'est alors plus à annoncer. */
+export function usePlanning(shows = true): void {
   useEffect(() => {
     window.clearTimeout(leaving);
     screens += 1;
+    if (shows) showing += 1;
     if (screens === 1) {
       document.addEventListener("pointerdown", gesture);
       document.addEventListener("keydown", gesture);
     }
     return () => {
       screens -= 1;
+      if (shows) showing -= 1;
       if (screens > 0) return;
       document.removeEventListener("pointerdown", gesture);
       document.removeEventListener("keydown", gesture);
       leaving = window.setTimeout(left, LEFT_MS);
     };
-  }, []);
+  }, [shows]);
 }
 
 /** L'utilisateur ouvre le résultat : ses demandes sont encadrées dans la liste, et l'en-tête

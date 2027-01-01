@@ -148,7 +148,7 @@ export function RunPanel() {
 export function EditPanel({ request: id }: { request: number }) {
   const { t } = useI18n();
   const { requests, devices, failed } = useRequests();
-  usePlanning();
+  usePlanning(false); // le résultat reste annoncé dans l'en-tête
   const found = requests?.find((item) => item.id === id);
   if (!requests || !devices) return <Message title={t(failed ? "requests.error" : "next.loading")} />;
   if (!found || found.status !== "open") return <Message title={t("next.asked.gone")} />;
