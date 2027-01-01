@@ -4406,25 +4406,44 @@ html[data-design="next"] .nx select.nx-period-select {
   text-wrap: pretty;
 }
 
-.nx-gap-figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.75rem 1.25rem;
-  margin: 0 0 0.85rem;
+.nx-gaps .nx-gap-values {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  color: inherit;
 }
 
-.nx-gap-figures dd {
-  display: grid;
-  margin: 0;
-}
-
-.nx-gap-figures b {
-  font-size: 1.35rem;
+.nx-gap-values > span {
   font-variant-numeric: tabular-nums;
 }
 
-.nx-gap-figures small {
+.nx-gap-values > :last-child {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.nx-gap-values small {
   color: var(--text-dim);
+}
+
+.nx-gap-values small:not(:first-child) {
+  margin-inline-start: 0.35rem;
+}
+
+.nx-gap-values b {
+  font-weight: 600;
+}
+
+/* Sans explication : les heures et l'écart sur une seule ligne. */
+.nx-gaps li[data-alone] {
+  display: block;
+}
+
+.nx-gaps li[data-alone] div {
+  display: flex;
+  column-gap: 1rem;
 }
 
 .nx-trend[data-tone="good"] {

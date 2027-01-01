@@ -39,7 +39,7 @@
   - **Run a device** asks for an appliance in one tap, and tapping a cycle on the timeline shows what you can do with it.
 
 - **New: why the forecast was off**
-  - **Observed accuracy** explains before it counts: what happened in a few sentences, then the consumption and the grid purchase compared with the forecast. Below, up to three ranges of hours for each quantity that was badly forecast, with what the battery and the appliances did. A well forecast day simply says so.
+  - **Observed accuracy** explains before it counts: what strayed from the forecast in a few sentences, then the grid purchase and each quantity, with **Measured** and **Planned** side by side. For each quantity that was badly forecast, up to three ranges of hours say what the battery and the appliances did. A well forecast day simply says so.
   - A charge of the battery from the grid, a cycle moved or requested during the day, an appliance that did not run and a consumption that no tracked device explains are told apart. Nothing is presented as a cause without a measurement or a decision behind it.
   - The first forecast of the day now keeps the planned hours of each appliance. Days that started before the update do not have them, and the window says so.
   - The first forecast of each day is kept 90 days, with what was decided afterwards, so a past day can still be compared with it. It starts with the day before the update: older days are not rebuilt.
@@ -174,7 +174,7 @@
   - **Faire tourner** demande un appareil d'un toucher, et toucher un cycle sur la frise montre ce que vous pouvez en faire.
 
 - **Nouveau : pourquoi la prévision s'est écartée**
-  - **Précision constatée** explique avant de chiffrer : ce qui s'est passé en quelques phrases, puis la consommation et l'achat au réseau face à la prévision. Dessous, trois plages d'heures au plus pour chaque grandeur mal prévue, avec ce qu'ont fait la batterie et les appareils. Une journée bien prévue le dit simplement.
+  - **Précision constatée** explique avant de chiffrer : ce qui s'est écarté de la prévision en quelques phrases, puis l'achat au réseau et chaque grandeur, **Mesuré** et **Prévu** côte à côte. Pour chaque grandeur mal prévue, trois plages d'heures au plus disent ce qu'ont fait la batterie et les appareils. Une journée bien prévue le dit simplement.
   - Une charge de la batterie depuis le réseau, un cycle déplacé ou demandé dans la journée, un appareil qui n'a pas tourné et une consommation qu'aucun appareil suivi n'explique sont distingués. Rien n'est présenté comme une cause sans mesure ni décision derrière.
   - La première prévision du jour garde désormais les heures prévues de chaque appareil. Les jours commencés avant la mise à jour ne les ont pas, et la fenêtre le dit.
   - La première prévision de chaque jour est gardée 90 jours, avec ce qui a été décidé ensuite : un jour passé peut encore lui être comparé. L'historique commence à la veille de la mise à jour, les jours d'avant ne sont pas reconstitués.
