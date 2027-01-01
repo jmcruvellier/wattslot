@@ -20,7 +20,7 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 pixel; out vec4 colour;
 uniform sampler2D image;
-uniform float time, sway;
+uniform float time, sway, gone; // « gone » : le chemin des rafales
 uniform vec4 tone;
 
 float chance(vec2 q) { q = fract(q * vec2(123.34, 456.21)); q += dot(q, q + 45.32); return fract(q.x * q.y); }
@@ -37,7 +37,7 @@ void main() {
   float up = clamp((606. - pixel.y) / 250., 0., 1.);
   float low = clamp(((pixel.x > 600. ? 640. : 628.) - pixel.y) / 90., 0., 1.);
   // Une rafale passe de gauche à droite.
-  float gust = noise(vec2(pixel.x * .0035 - time * (.35 + sway * .35), 3.));
+  float gust = noise(vec2(pixel.x * .0035 - gone, 3.));
   float lean = sway * (.35 + .95 * gust + .22 * sin(time * 1.6 - pixel.x * .012));
   vec2 moved = mix(pow(low, 1.5) * vec2(8., 1.4), pow(up, 1.6) * vec2(9., 1.6), tree) * lean;
   // Le feuillage frémit, chaque touffe pour elle-même.
@@ -91,7 +91,7 @@ function bareOf(source: string): Promise<string | null> {
 }
 
 type Tone = [number, number, number, number];
-type Paint = (time: number, sway: number, tone: Tone) => void;
+type Paint = (time: number, gusts: number, sway: number, tone: Tone) => void;
 
 /** ``null`` : pas de carte graphique utilisable, l'image d'origine reste. */
 function painter(gl: WebGL2RenderingContext, image: HTMLImageElement): Paint | null {
@@ -118,10 +118,11 @@ function painter(gl: WebGL2RenderingContext, image: HTMLImageElement): Paint | n
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  const [time, sway, tone] = ["time", "sway", "tone"].map((name) => gl.getUniformLocation(program, name));
-  return (seconds, force, lit) => {
+  const [time, gone, sway, tone] = ["time", "gone", "sway", "tone"].map((name) => gl.getUniformLocation(program, name));
+  return (seconds, gusts, force, lit) => {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.uniform1f(time, seconds);
+    gl.uniform1f(gone, gusts);
     gl.uniform1f(sway, force);
     gl.uniform4fv(tone, lit);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -154,6 +155,7 @@ export default function Plants({ wind, tone, source, roofed, onBare }: { wind: n
     let gone = false;
     let shown = 0;
     let time = 20;
+    let gusts = 7;
     let before = 0;
     let frame = 0;
     let seen = true;
@@ -172,10 +174,11 @@ export default function Plants({ wind, tone, source, roofed, onBare }: { wind: n
       const goal = swayOf(aim.current.wind);
       shown = toward(shown, goal, seconds);
       time = (time + seconds) % LOOP_S;
+      gusts = (gusts + seconds * (0.35 + shown * 0.35)) % LOOP_S;
       const moving = shown > 0 || goal > 0;
       before = moving ? now : 0;
       if (!moving) return rest();
-      paint(time, shown, aim.current.tone ?? [1, 1, 1, 1]);
+      paint(time, gusts, shown, aim.current.tone ?? [1, 1, 1, 1]);
       if (element.dataset.shown === undefined) {
         // Dessinées d'abord par-dessus l'image, au repos : rien ne saute quand elle change.
         element.dataset.shown = "";

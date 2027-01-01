@@ -19,7 +19,7 @@ describe("Le vent autour de la maison", () => {
   });
 
   it("n'emporte des feuilles que dès 20 km/h, douze au plus", () => {
-    expect([0, 12, 19.9, 20, 25, 45, 60, 130].map(leavesOf)).toEqual([0, 0, 0, 2, 3, 8, 12, 12]);
+    expect([0, 12, 19.9, 20, 23.9, 24, 25, 45, 59.9, 60, 130].map(leavesOf)).toEqual([0, 0, 0, 2, 2, 3, 3, 8, 11, 12, 12]);
   });
 
   it("passe d'une force à l'autre peu à peu, et l'atteint", () => {

@@ -22,7 +22,7 @@ export function windOf(now: DayWeather["now"] | undefined): number {
 export const swayOf = (kmh: number) => (kmh < CALM_KMH ? 0 : 0.18 + 1.42 * Math.min(1, (kmh - CALM_KMH) / 55) ** 0.85);
 
 /** Deux feuilles dès 20 km/h, puis une de plus tous les 4 km/h. */
-export const leavesOf = (kmh: number) => (kmh < LEAVES_KMH ? 0 : Math.min(MOST, Math.round(2 + (kmh - LEAVES_KMH) / 4)));
+export const leavesOf = (kmh: number) => (kmh < LEAVES_KMH ? 0 : Math.min(MOST, Math.floor(2 + (kmh - LEAVES_KMH) / 4)));
 
 /** D'une force à l'autre, en deux secondes environ. */
 export function toward(from: number, to: number, seconds: number): number {
