@@ -15,6 +15,7 @@ import { useHouse } from "./home";
 import { ownNow } from "./installation";
 import { useNow } from "./instant";
 import { usePanel } from "./panel";
+import { Pictured } from "./Pictured";
 import { press } from "./press";
 import { gauge, HEIGHT, path, shareOf, WIDTH, type RoofGroup, type RoofPanel } from "./roof";
 import { useShell } from "./shell";
@@ -102,8 +103,8 @@ export function RoofPreview({ groups, shown, ringed, label }: { groups: RoofGrou
   );
 }
 
-/** ``shade`` : le filtre de la lumière du moment (``Shade``) ; ce qui se touche reste hors de lui. */
-export function RoofedHouse({ groups, shade }: { groups: RoofGroup[]; shade?: string }) {
+/** ``bare`` : la maison sans ses plantes, quand elles bougent devant. ``shade`` : le filtre de la lumière du moment (``Shade``) ; ce qui se touche reste hors de lui. */
+export function RoofedHouse({ groups, bare, shade }: { groups: RoofGroup[]; bare: string | null; shade?: string }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { devices } = useShell();
@@ -129,7 +130,7 @@ export function RoofedHouse({ groups, shade }: { groups: RoofGroup[]; shade?: st
     <>
     <svg className="nx-roofed" data-ready={ready} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMax meet" width={WIDTH} height={HEIGHT} role="group" aria-label={t("roof.title")}>
       <g filter={shade}>
-        <image href={plain} width={WIDTH} height={HEIGHT} />
+        <Pictured as="image" source={plain} bare={bare} />
         {groups.map((group) => (
           <Laid key={group.location} group={group} />
         ))}

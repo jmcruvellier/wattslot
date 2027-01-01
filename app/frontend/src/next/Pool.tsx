@@ -1,7 +1,7 @@
-// La piscine devant la maison de « Maintenant », quand une filtration est déclarée : son eau bouge
-// selon la vitesse de la pompe. Un clic ouvre à droite la fiche de la filtration.
+// La piscine devant la maison de « Maintenant », quand une filtration est déclarée : son eau avance
+// selon la vitesse de la pompe, et le vent la ride en travers. Un clic ouvre à droite la fiche de la filtration.
 
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import type { HomeDevice } from "../home/types";
 import { useI18n } from "../i18n/I18nProvider";
@@ -10,7 +10,7 @@ import { useHouse } from "./home";
 import { readingNote, useNow, watts } from "./instant";
 import { unread } from "./installation";
 import { usePanel } from "./panel";
-import { houseIn, placeOf } from "./place";
+import { useOnHouse } from "./place";
 import { paceOf, POOL, POOL_BOX, waterOf, type Water } from "./basin";
 import { press } from "./press";
 import { path, type Point } from "./roof";
@@ -22,31 +22,13 @@ const TOUCH: Point[] = [POOL[0], POOL[1], [POOL[2][0] + 60, POOL_BOX.y + POOL_BO
 const WATER: Point[] = [[530, 767], [871, 783], [645, 890], [205, 862]];
 
 /** ``roofed`` : la maison a changé d'image, sa place est à relire. */
-export function Pool({ device, light, scene, tone, shade, roofed }: { device: HomeDevice; light: Light | null; scene: Scene; tone: Water["tone"] | null; shade?: string; roofed: boolean }) {
+export function Pool({ device, light, scene, wind, tone, shade, roofed }: { device: HomeDevice; light: Light | null; scene: Scene; wind: number; tone: Water["tone"] | null; shade?: string; roofed: boolean }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { now } = useNow();
   const { open } = usePanel();
-  const own = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState<CSSProperties | null>(null);
+  const [own, style] = useOnHouse<HTMLDivElement>(POOL_BOX, roofed);
   const [pointed, setPointed] = useState(false);
-
-  useEffect(() => {
-    const frame = own.current?.parentElement;
-    const image = frame && houseIn(frame);
-    if (!frame || !image || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      const place = placeOf(frame, image);
-      if (!place) return;
-      const { left, top, zoom } = place;
-      setBox({ left: left + POOL_BOX.x * zoom, top: top + POOL_BOX.y * zoom, width: POOL_BOX.width * zoom, height: POOL_BOX.height * zoom });
-    };
-    measure();
-    const resized = new ResizeObserver(measure);
-    resized.observe(frame);
-    resized.observe(image);
-    return () => resized.disconnect();
-  }, [roofed]);
 
   const pace = paceOf(device, house, now);
   const reading = now?.instant?.devices?.[device.key]?.reading;
@@ -55,7 +37,7 @@ export function Pool({ device, light, scene, tone, shade, roofed }: { device: Ho
       ? unread(now, language, t)
       : [pace.level === 0 ? t("pool.off") : [watts(pace.watts, reading), pace.speed].filter(Boolean).join(", "), reading?.old && readingNote(reading, language, t)].filter(Boolean).join(", ");
   return (
-    <div ref={own} className="nx-pool" style={box ?? { visibility: "hidden" }}>
+    <div ref={own} className="nx-pool" style={style}>
       <svg viewBox={`${POOL_BOX.x} ${POOL_BOX.y} ${POOL_BOX.width} ${POOL_BOX.height}`} aria-hidden="true">
         {/* En attendant l'eau animée, ou sans elle. */}
         <g filter={shade}>
@@ -65,7 +47,7 @@ export function Pool({ device, light, scene, tone, shade, roofed }: { device: Ho
         </g>
       </svg>
       <Suspense fallback={null}>
-        <PoolWater level={pace.level} water={waterOf(light, scene, tone)} />
+        <PoolWater level={pace.level} water={waterOf(light, scene, tone)} wind={wind} />
       </Suspense>
       <svg viewBox={`${POOL_BOX.x} ${POOL_BOX.y} ${POOL_BOX.width} ${POOL_BOX.height}`}>
         <g

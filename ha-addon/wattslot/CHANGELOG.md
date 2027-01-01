@@ -66,6 +66,7 @@
 
 - **New: the sky around the house**
   - On **Now**, the light on the house follows the real sunrise and sunset, and the sky follows the last reading of your weather entity: clouds, fog, rain, snow and wind. The four values and the panels stay readable, and nothing moves if your device asks for reduced motion.
+  - The olive tree and the plants sway with the wind, which also ruffles the pool and carries leaves from 20 km/h, more and more as it gets stronger. It is the current wind of your weather entity: without a speed, none of this moves.
 
 - **Clearer words**
   - "Favourable solar production from 9:00 to 15:00" replaces "best sun": these hours come from the expected output of your panels, not from the state of the sky.
@@ -190,6 +191,7 @@
 
 - **Nouveau : le ciel autour de la maison**
   - Dans **Maintenant**, la lumière sur la maison suit le vrai lever et le vrai coucher du soleil, et le ciel suit le dernier relevé de votre entité météo : nuages, brouillard, pluie, neige et vent. Les quatre valeurs et les panneaux restent lisibles, et rien ne bouge si votre appareil demande moins de mouvement.
+  - L'olivier et les plantes bougent avec le vent, qui ride aussi la piscine et emporte des feuilles dès 20 km/h, de plus en plus quand il forcit. C'est le vent du moment de votre entité météo : sans vitesse, rien de tout cela ne bouge.
 
 - **Nouveau : votre piscine devant la maison**
   - Si une filtration est déclarée parmi vos appareils, **Maintenant** montre une piscine devant la maison. Son eau est immobile à l'arrêt, et va plus vite d'une vitesse de la pompe à la suivante. Survolez-la pour lire la puissance et la vitesse, cliquez dessus pour ouvrir la fiche de la filtration. Sans filtration, rien ne change.
