@@ -2486,7 +2486,7 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-battery-halo[data-way="idle"] {
-  animation: nx-battery-breath 6s ease-in-out infinite;
+  animation: nx-battery-breath 4s ease-in-out infinite;
 }
 
 .nx-battery-halo > rect {
@@ -2520,11 +2520,11 @@ html[data-design="next"] .nx select.nx-period-select {
 @keyframes nx-battery-breath {
   0%,
   100% {
-    opacity: 0.4;
+    opacity: 0.2;
   }
 
   50% {
-    opacity: 0.75;
+    opacity: 0.95;
   }
 }
 
