@@ -99,14 +99,13 @@ def test_proposals_are_accepted_kept_or_stopped(tmp_path: Path) -> None:
             "fridge": "Refrigerator",
             "tv": "Television",
         }
-        assert found["others"] == 1
         saved = client.get("/api/home").json()
         assert all(d["nature"] is None for d in saved["devices"])  # rien sans accord
 
         # Un type accepté, l'autre laissé tel quel : plus rien à proposer.
         choices = {"fridge": "Refrigerator", "tv": None}
         left = client.post("/api/home/natures", json={"choices": choices}).json()
-        assert left == {"proposals": [], "others": 1}
+        assert left == {"proposals": []}
         saved = {d["key"]: d for d in client.get("/api/home").json()["devices"]}
         assert (saved["fridge"]["kind"], saved["fridge"]["nature"]) == ("OtherLoad", "Refrigerator")
 
@@ -123,7 +122,7 @@ def test_proposals_are_accepted_kept_or_stopped(tmp_path: Path) -> None:
         client.put("/api/home", json=home)
         assert len(client.get("/api/home/natures").json()["proposals"]) == 1
         client.post("/api/home/natures/off")
-        assert client.get("/api/home/natures").json() == {"proposals": [], "others": 0}
+        assert client.get("/api/home/natures").json() == {"proposals": []}
 
 
 def test_a_type_alone_does_not_change_the_plan(

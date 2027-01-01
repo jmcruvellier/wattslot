@@ -1,11 +1,11 @@
-// « Types proposés » : d'après leur nom, ce que sont les appareils restés en « Autre
-// consommation ». Un bandeau dans Appareils, puis une revue à droite ; rien n'est enregistré
-// avant « Appliquer ».
+// « Types d'appareils » : d'après leur nom, ce que sont les appareils restés en « Autre
+// consommation ». Un bandeau dans Appareils, puis une revue à droite ; les autres s'y choisissent à
+// la main, et plus tard depuis un lien dans Suivis. Rien n'est enregistré avant « Appliquer ».
 
 import { useState, useSyncExternalStore } from "react";
 
 import { postJson } from "../api";
-import { rankOf, type Nature } from "../home/natures";
+import { isGeneric, rankOf, type Nature } from "../home/natures";
 import TypeSelect from "../home/TypeSelect";
 import { useI18n } from "../i18n/I18nProvider";
 import { reread } from "../plan/planView";
@@ -15,11 +15,12 @@ import { useApi } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel } from "./panel";
+import { useShell } from "./shell";
 import { Btn, Message, Plain } from "./ui";
+import { energyText } from "./units";
 
 interface Proposals {
   proposals: { key: string; nature: Nature }[];
-  others: number; // appareils dont le nom ne dit pas ce qu'ils sont
 }
 
 const URL = "api/home/natures";
@@ -94,7 +95,24 @@ export function TypeBanner() {
   );
 }
 
-export function TypesPanel() {
+/** Accès durable aux appareils sans type précis, refusés compris ; le bandeau, tant qu'il est là,
+ * y mène déjà. */
+export function GenericLink() {
+  const { t } = useI18n();
+  const house = useHouse();
+  const { panel, open } = usePanel();
+  const proposed = useTypesProposed().count;
+  const count = house.devices.filter(isGeneric).length;
+  if (count === 0 || proposed > 0) return null;
+  return (
+    <Plain className="nx-types-link nx-types-generic" aria-expanded={panel?.kind === "types"} onClick={() => open({ kind: "types", manual: true })}>
+      {count === 1 ? t("home.types.generic_one") : t("home.types.generic", { count })}
+    </Plain>
+  );
+}
+
+/** ``manual`` : tous les appareils sans type précis, aucun choisi d'avance. */
+export function TypesPanel({ manual = false }: { manual?: boolean }) {
   const { language, t } = useI18n();
   const house = useHouse();
   const { open } = usePanel();
@@ -103,11 +121,18 @@ export function TypesPanel() {
   const [fixed, setFixed] = useState<Record<string, string>>({}); // types corrigés
   const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
   const typeOf = (row: { key: string; nature: Nature }) => fixed[row.key] ?? row.nature;
-  const rows = (data?.proposals ?? [])
+  const rows = (manual ? [] : (data?.proposals ?? []))
     .map((row) => ({ ...row, name: house.devices.find((item) => item.key === row.key)?.name ?? row.key }))
     // Rangés d'après la proposition : une ligne corrigée ne change pas de place.
     .sort((a, b) => rankOf(a.nature) - rankOf(b.nature) || a.name.localeCompare(b.name, language, { numeric: true }));
   const kept = rows.filter((row) => !off.has(row.key));
+  const rest = house.devices
+    .filter((item) => isGeneric(item) && !rows.some((row) => row.key === item.key))
+    .sort((a, b) => a.name.localeCompare(b.name, language, { numeric: true }));
+  const chosen = rest.filter((item) => item.key in fixed);
+  const count = kept.length + chosen.length;
+  const [unfolded, setUnfolded] = useState(false);
+  const month = useShell().devices.data; // 30 jours
   const send = async (url: string, body: unknown): Promise<boolean> => {
     setState("saving");
     try {
@@ -118,17 +143,65 @@ export function TypesPanel() {
     }
     setOff(new Set());
     setFixed({});
-    setState("idle");
     house.reload();
     await reread();
+    setState("idle"); // à la fin : pas de second envoi entre-temps
     return true;
   };
   const choices = () =>
-    Object.fromEntries(rows.map((row) => [row.key, off.has(row.key) ? null : typeOf(row)]));
+    Object.fromEntries([
+      ...rows.map((row) => [row.key, off.has(row.key) ? null : typeOf(row)]),
+      // Laissé tel quel, un autre appareil n'est pas envoyé : ce n'est pas un refus.
+      ...chosen.map((item) => [item.key, fixed[item.key]]),
+    ]);
   const apply = () => send(URL, { choices: choices() });
   const [stopping, setStopping] = useState(false); // « Ne plus proposer » à confirmer
   const same = (a: string, b: string) => a.localeCompare(b, language, { sensitivity: "base" }) === 0;
-  const others = data?.others ?? 0;
+  const forget = (key: string) => setFixed(Object.fromEntries(Object.entries(fixed).filter(([other]) => other !== key)));
+  const restList = (
+    <ul>
+      {rest.map((item) => {
+        const value = fixed[item.key];
+        const type = t(`kind.${value ?? "OtherLoad"}`);
+        const energy = month?.find((one) => one.key === item.key)?.energy_kwh ?? null;
+        return (
+          <li key={item.key}>
+            {value && (
+              <label>
+                <input
+                  type="checkbox"
+                  aria-label={`${item.name} : ${type}`}
+                  checked
+                  onChange={(event) => {
+                    // La case part avec le choix : le clavier reste sur la ligne.
+                    event.currentTarget.closest("li")?.querySelector("button")?.focus();
+                    forget(item.key);
+                  }}
+                />
+              </label>
+            )}
+            <TypeSelect
+              loads
+              label={value ? t("home.types.change", { device: item.name, type }) : t("home.types.pick_for", { device: item.name })}
+              value={value ?? "OtherLoad"}
+              onChange={(next) => (next === "OtherLoad" ? forget(item.key) : setFixed({ ...fixed, [item.key]: next }))}
+              face={
+                <>
+                  <DeviceGlyph kind={value ?? "OtherLoad"} size={24} />
+                  <span>
+                    <b>{item.name}</b>
+                    {value ? !same(item.name, type) && <small>{type}</small> : energy !== null && <small>{t("home.types.month", { energy: energyText(energy) })}</small>}
+                  </span>
+                  {!value && <em>{t("home.types.pick")}</em>}
+                  <Glyph name="chevron-right" size={18} />
+                </>
+              }
+            />
+          </li>
+        );
+      })}
+    </ul>
+  );
   return (
     <div className="nx-types">
       <header>
@@ -137,72 +210,106 @@ export function TypesPanel() {
           <Glyph name="close" size={22} />
         </Plain>
       </header>
-      {!data ? (
+      {!data && !manual ? (
         <Message title={t(loading ? "next.loading" : "next.unavailable")}>{error !== null && <Btn onClick={reload}>{t("next.retry")}</Btn>}</Message>
-      ) : rows.length === 0 ? (
+      ) : rows.length + rest.length === 0 ? (
         <Message title={t("home.types.empty")} />
       ) : (
         <>
-          <p>{t("home.types.intro")}</p>
-          <div className="nx-types-body">
-            <Plain className="nx-types-link" onClick={() => setOff(kept.length > 0 ? new Set(rows.map((row) => row.key)) : new Set())}>
-              {t(kept.length > 0 ? "home.types.none_checked" : "home.types.all_checked")}
-            </Plain>
-            <ul>
-              {rows.map((row) => {
-                const type = t(`kind.${typeOf(row)}`);
-                return (
-                  <li key={row.key} data-off={off.has(row.key) || undefined}>
-                    <label>
-                      <input
-                        type="checkbox"
-                        aria-label={`${row.name} : ${type}`}
-                        checked={!off.has(row.key)}
-                        onChange={() => {
-                          const next = new Set(off);
-                          if (!next.delete(row.key)) next.add(row.key);
-                          setOff(next);
-                        }}
-                      />
-                    </label>
-                    <TypeSelect
-                      loads
-                      label={t("home.types.change", { device: row.name, type })}
-                      value={typeOf(row)}
-                      onChange={(value) => {
-                        const next = new Set([...off].filter((key) => key !== row.key)); // corriger, c'est choisir
-                        // « Autre consommation » : le laisser tel quel.
-                        if (value === "OtherLoad") next.add(row.key);
-                        else setFixed({ ...fixed, [row.key]: value });
-                        setOff(next);
-                      }}
-                      face={
-                        <>
-                          <DeviceGlyph kind={typeOf(row)} size={24} />
-                          <span>
-                            <b>{row.name}</b>
-                            {!same(row.name, type) && <small>{type}</small>}
-                          </span>
-                          <Glyph name="chevron-right" size={18} />
-                        </>
-                      }
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-            <p>{others === 0 ? t("home.types.others_none") : others === 1 ? t("home.types.others_one") : t("home.types.others", { count: others })}</p>
+          <p>{t(rows.length === 0 ? "home.types.manual" : "home.types.intro")}</p>
+          {/* Figé pendant l'enregistrement : un choix fait entre-temps serait perdu. */}
+          <div className="nx-types-body" inert={state === "saving"}>
+            {rows.length > 0 && (
+              <>
+                <div className="nx-types-head">
+                  <h3>{t("home.types.proposed", { count: rows.length })}</h3>
+                  <Plain className="nx-types-link" onClick={() => setOff(kept.length > 0 ? new Set(rows.map((row) => row.key)) : new Set())}>
+                    {t(kept.length > 0 ? "home.types.none_checked" : "home.types.all_checked")}
+                  </Plain>
+                </div>
+                <ul>
+                  {rows.map((row) => {
+                    const type = t(`kind.${typeOf(row)}`);
+                    return (
+                      <li key={row.key} data-off={off.has(row.key) || undefined}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            aria-label={`${row.name} : ${type}`}
+                            checked={!off.has(row.key)}
+                            onChange={() => {
+                              const next = new Set(off);
+                              if (!next.delete(row.key)) next.add(row.key);
+                              setOff(next);
+                            }}
+                          />
+                        </label>
+                        <TypeSelect
+                          loads
+                          label={t("home.types.change", { device: row.name, type })}
+                          value={typeOf(row)}
+                          onChange={(value) => {
+                            const next = new Set([...off].filter((key) => key !== row.key)); // corriger, c'est choisir
+                            // « Autre consommation » : le laisser tel quel.
+                            if (value === "OtherLoad") next.add(row.key);
+                            else if (value === row.nature) forget(row.key);
+                            else setFixed({ ...fixed, [row.key]: value });
+                            setOff(next);
+                          }}
+                          face={
+                            <>
+                              <DeviceGlyph kind={typeOf(row)} size={24} />
+                              <span>
+                                <b>{row.name}</b>
+                                {!same(row.name, type) && <small>{type}</small>}
+                              </span>
+                              <Glyph name="chevron-right" size={18} />
+                            </>
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+            {rows.length === 0 ? (
+              <section className="nx-types-rest">{restList}</section>
+            ) : (
+              rest.length > 0 && (
+                <section className="nx-types-rest" data-below>
+                  <h3>
+                    <Plain aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
+                      <span>
+                        {t("home.types.rest", { count: rest.length })}
+                        {!unfolded && chosen.length > 0 && " "}
+                        {!unfolded && chosen.length > 0 && <small>· {chosen.length === 1 ? t("home.types.chosen_one") : t("home.types.chosen", { count: chosen.length })}</small>}
+                      </span>
+                      <Glyph name="chevron-right" size={18} />
+                    </Plain>
+                  </h3>
+                  {unfolded && (
+                    <>
+                      <p>{t("home.types.rest_text")}</p>
+                      {restList}
+                    </>
+                  )}
+                </section>
+              )
+            )}
           </div>
           <footer>
+            <Unsaved dirty={off.size > 0 || Object.keys(fixed).length > 0} save={apply} />
             {state === "failed" && <p role="alert">{t("home.types.failed")}</p>}
-            <Plain className="nx-types-link" disabled={state === "saving"} onClick={() => setStopping(true)}>
-              {t("home.types.off")}
-            </Plain>
-            <Btn primary disabled={state === "saving"} onClick={() => void apply().then((done) => done && open(null))}>
-              {kept.length === 0 ? t("home.types.apply_none") : kept.length === 1 ? t("home.types.apply_one") : t("home.types.apply", { count: kept.length })}
+            {rows.length > 0 && (
+              <Plain className="nx-types-link" disabled={state === "saving"} onClick={() => setStopping(true)}>
+                {t("home.types.off")}
+              </Plain>
+            )}
+            <Btn primary disabled={state === "saving" || (rows.length === 0 && count === 0)} onClick={() => void apply().then((done) => done && open(null))}>
+              {count === 0 ? t(rows.length === 0 ? "home.types.apply_idle" : "home.types.apply_none") : count === 1 ? t("home.types.apply_one") : t("home.types.apply", { count })}
             </Btn>
           </footer>
-          <Unsaved dirty={off.size > 0 || Object.keys(fixed).length > 0} save={apply} />
           {stopping && (
             <ConfirmDialog
               title={t("home.types.off_title")}

@@ -183,7 +183,6 @@ class Proposal(BaseModel):
 
 class Proposals(BaseModel):
     proposals: list[Proposal] = []
-    others: int = 0  # équipements dont le nom ne dit pas ce qu'ils sont
 
 
 class Choices(BaseModel):
@@ -231,9 +230,7 @@ def propose(home: HomeModel, refused: Refusals) -> Proposals:
         if not unspecified(device):
             continue
         nature = recognize(device.name)
-        if nature is None:
-            found.others += 1
-        elif device.key not in refused.kept:
+        if nature is not None and device.key not in refused.kept:
             found.proposals.append(Proposal(key=device.key, nature=nature))
     return found
 

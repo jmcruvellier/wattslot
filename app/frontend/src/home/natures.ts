@@ -50,3 +50,6 @@ export const rankOf = (type: string): number => FAMILIES.flatMap((family) => fam
 
 /** Type qu'on dit d'un équipement : le précis, sinon celui de la bibliothèque. */
 export const typeOf = (device: Pick<HomeDevice, "kind" | "nature">): Nature | DeviceKind => device.nature ?? device.kind;
+
+/** « Autre consommation » sans type précis ni type propre (backend : natures.unspecified). */
+export const isGeneric = (device: HomeDevice): boolean => device.kind === "OtherLoad" && !device.nature && !device.custom_type;

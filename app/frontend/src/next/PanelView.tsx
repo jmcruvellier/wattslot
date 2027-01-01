@@ -60,7 +60,7 @@ export default function PanelView({ panel }: { panel: Panel }) {
     case "types":
       return (
         <Suspense fallback={<Message title={t("next.loading")} />}>
-          <TypesPanel />
+          <TypesPanel key={String(panel.manual)} manual={panel.manual} />
         </Suspense>
       );
     case "start":
