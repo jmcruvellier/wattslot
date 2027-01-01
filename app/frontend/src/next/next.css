@@ -9446,25 +9446,57 @@ html:has(.nx-ask[data-large]) {
 }
 
 /* ---- Types proposés ---- */
+/* Teinté de la couleur principale : une aide, ni une alerte ni la carte choisie. */
 .nx-types-banner {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--s3);
   margin-top: var(--s3);
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--border);
+  padding: var(--s3);
+  border: 1px solid color-mix(in srgb, var(--nx-primary) 55%, transparent);
   border-radius: 8px;
-  background: var(--surface-alt);
+  background: color-mix(in srgb, var(--nx-primary) 11%, var(--bg));
 }
 
 .nx-types-banner > svg {
-  flex: none;
+  color: var(--nx-primary);
 }
 
-.nx-types-banner > b {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
+.nx-types-banner > p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.nx-types-banner b {
+  font-weight: 650;
+}
+
+.nx-types-banner p span {
+  font-size: var(--sm);
+}
+
+.nx .nx-types-open {
+  border-color: var(--nx-primary);
+  background: transparent;
+  color: var(--link);
+}
+
+@media (max-width: 767px) {
+  .nx-types-banner {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .nx .nx-types-open {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .nx .nx-types-banner .nx-types-close {
+    margin: -5px -7px 0 0;
+  }
 }
 
 .nx .nx-types-link {

@@ -8,7 +8,7 @@ import { CardsContext } from "../ui/cards";
 import { forgetReads } from "./data";
 import { EMPTY_HOUSE, HouseContext, kindOf, type House } from "./home";
 import { PanelContext, type Panel } from "./panel";
-import { TypeBanner, TypesPanel } from "./TypeProposals";
+import { TypeBanner, TypesPanel, useTypesProposed } from "./TypeProposals";
 
 const device = (key: string, name: string, nature: HomeDevice["nature"] = null): HomeDevice => ({ key, kind: "OtherLoad", name, nature, sensors: [], capacity_kwh: null });
 const open = vi.fn<(panel: Panel | null) => void>();
@@ -62,12 +62,22 @@ afterEach(() => {
 
 describe("le bandeau", () => {
   it("dit combien d'appareils préciser, ouvre la revue, et se ferme jusqu'à la prochaine visite", async () => {
-    show(<TypeBanner />);
-    expect(await screen.findByText("3 appareils à préciser")).toBeInTheDocument();
+    function Menu() {
+      return <output>{useTypesProposed().count}</output>;
+    }
+    show(
+      <>
+        <Menu />
+        <TypeBanner />
+      </>,
+    );
+    expect(await screen.findByText("Types proposés pour 3 appareils")).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Voir les propositions" }));
     expect(open).toHaveBeenCalledWith({ kind: "types" });
     await userEvent.click(screen.getByRole("button", { name: "Plus tard" }));
-    expect(screen.queryByText("3 appareils à préciser")).not.toBeInTheDocument();
+    expect(screen.queryByText("Types proposés pour 3 appareils")).not.toBeInTheDocument();
+    expect(screen.getByText("0")).toBeInTheDocument(); // la pastille du menu part avec lui
   });
 
   it("rien à proposer : pas de bandeau", async () => {

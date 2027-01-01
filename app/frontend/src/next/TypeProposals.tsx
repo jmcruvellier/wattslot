@@ -2,7 +2,7 @@
 // consommation ». Un bandeau dans Appareils, puis une revue à droite ; rien n'est enregistré
 // avant « Appliquer ».
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { postJson } from "../api";
 import { rankOf, type Nature } from "../home/natures";
@@ -25,37 +25,69 @@ interface Proposals {
 const URL = "api/home/natures";
 const CLOSED = "wattslot.types.later"; // bandeau fermé jusqu'à la prochaine visite
 
+// Le menu et le bandeau suivent la même croix : l'un ne signale pas ce que l'autre cache.
+let closed: boolean | null = null; // ``null`` : pas encore relu
+const listeners = new Set<() => void>();
+
 function wasClosed(): boolean {
-  try {
-    return window.sessionStorage.getItem(CLOSED) !== null;
-  } catch {
-    return false;
+  if (closed === null) {
+    try {
+      closed = window.sessionStorage.getItem(CLOSED) !== null;
+    } catch {
+      closed = false;
+    }
   }
+  return closed;
+}
+
+function close() {
+  closed = true;
+  try {
+    window.sessionStorage.setItem(CLOSED, "1");
+  } catch {
+    // stockage refusé : fermé pour cet affichage seulement
+  }
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/** Appareils dont un type est proposé, et ce que dit le bandeau ; 0 une fois celui-ci fermé. */
+export function useTypesProposed(): { count: number; text: string } {
+  const { t } = useI18n();
+  const hidden = useSyncExternalStore(subscribe, wasClosed);
+  const found = useApi<Proposals>(URL, 0).data?.proposals?.length ?? 0;
+  const count = hidden ? 0 : found;
+  return { count, text: count === 1 ? t("home.types.banner_one") : t("home.types.banner", { count }) };
 }
 
 export function TypeBanner() {
   const { t } = useI18n();
   const { panel, open } = usePanel();
-  const count = useApi<Proposals>(URL, 0).data?.proposals?.length ?? 0;
-  const [closed, setClosed] = useState(wasClosed);
-  if (closed || count === 0) return null;
-  const close = () => {
-    try {
-      window.sessionStorage.setItem(CLOSED, "1");
-    } catch {
-      // stockage refusé : fermé pour cet affichage seulement
-    }
-    setClosed(true);
-    if (panel?.kind === "types") open(null);
-  };
+  const { count, text } = useTypesProposed();
+  if (count === 0) return null;
   return (
     <section className="nx-types-banner" aria-label={t("home.types.title")}>
       <Glyph name="devices" size={22} />
-      <b>{count === 1 ? t("home.types.banner_one") : t("home.types.banner", { count })}</b>
-      <Plain className="nx-types-link" aria-expanded={panel?.kind === "types"} onClick={() => open({ kind: "types" })}>
+      <p>
+        <b>{text}</b>
+        <span>{t("home.types.banner_text")}</span>
+      </p>
+      <Btn className="nx-types-open" aria-expanded={panel?.kind === "types"} onClick={() => open({ kind: "types" })}>
         {t("home.types.see")}
-      </Plain>
-      <Plain className="nx-types-close" aria-label={t("home.types.later")} title={t("home.types.later")} onClick={close}>
+      </Btn>
+      <Plain
+        className="nx-types-close"
+        aria-label={t("home.types.later")}
+        title={t("home.types.later")}
+        onClick={() => {
+          close();
+          if (panel?.kind === "types") open(null);
+        }}
+      >
         <Glyph name="close" size={18} />
       </Plain>
     </section>

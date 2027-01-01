@@ -1985,6 +1985,24 @@ describe("nouveau design", () => {
     const strong = { cycle: { start: "2026-06-02T10:00:00+02:00", unusual: "power_high" }, usual: {}, seen: null };
     const listed = (key: string, alert: object | null) => energy(key, key === "tv" ? "Télévision" : "Lave-linge", 1, { alert: alert as never });
 
+    const types = { "api/home/natures": { proposals: [{ key: "tv", nature: "Television" }, { key: "fridge", nature: "Refrigerator" }], others: 0 } };
+
+    it("types proposés : leur nombre, dans la couleur normale", async () => {
+      serve([WASHER], types);
+      await open();
+      await waitFor(() => expect(link().querySelector("b")).toHaveTextContent("2"));
+      expect(link().querySelector("b")).not.toHaveAttribute("data-level");
+      expect(link().querySelector("b")).toHaveAttribute("title", "Types proposés pour 2 appareils");
+    });
+
+    it("types proposés et appareil à vérifier : lui seul est compté", async () => {
+      serve([WASHER], { ...types, "api/history/devices": [listed("washer", strong)] });
+      await open();
+      await waitFor(() => expect(link().querySelector("b")).toHaveAttribute("data-level", "alert"));
+      expect(link().querySelector("b")).toHaveTextContent("1");
+      expect(link().querySelector("b")).toHaveAttribute("title", "1 appareil à vérifier");
+    });
+
     it("la pastille additionne celles des onglets, dans la couleur de la plus grave", async () => {
       serve([WASHER, device("tv", "OtherLoad", "Télévision")], { ...waiting, "api/history/devices": [listed("washer", strong), listed("tv", strong)] });
       await open();
