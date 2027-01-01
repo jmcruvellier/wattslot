@@ -18,7 +18,10 @@ import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type D
 import { RequestsLink, useDayRequests } from "./DayRequests";
 import { useHouse } from "./home";
 import { Pool } from "./Pool";
+import { useStill } from "./motion";
+import { Pictured } from "./Pictured";
 import { RoofedHouse } from "./RoofedHouse";
+import { windOf } from "./wind";
 import { lightAt, rememberDaylight, rememberedDaylight, sceneOf, toneOf, type Daylight } from "./decor";
 import { roofOf } from "./roof";
 import { DeviceGlyph, Glyph } from "./icons";
@@ -152,6 +155,7 @@ function DayCost({ cost }: { cost: number | null }) {
 
 // Chargé à part : le ciel vient après la maison et ses mesures.
 const HouseSky = lazy(() => import("./HouseSky"));
+const Plants = lazy(() => import("./Plants"));
 
 const ICONS: Record<Which, Glyph> = { sun: "sun", home: "house", battery: "battery", grid: "grid" };
 
@@ -205,6 +209,10 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
   const minute = useNowMinute();
   const daylight = useDaylight(report);
   const scene = sceneOf(report?.weather?.now);
+  const wind = windOf(report?.weather?.now);
+  const still = useStill();
+  const picture = roof || !hasSun ? plain : solar;
+  const [bare, setBare] = useState<string | null>(null);
   const light = daylight && lightAt(daylight, minute);
   const tone = light && toneOf(light, scene);
   const shade = tone ? `url("#${SHADE}")` : undefined;
@@ -255,14 +263,19 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
     <>
     <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={longText(now)} data-pool={pool !== undefined || undefined}>
       {tone && <Shade tone={tone} />}
-      {roof ? <RoofedHouse groups={roof} shade={shade} /> : (
+      {roof ? <RoofedHouse groups={roof} bare={bare} shade={shade} /> : (
         // Tant que la maison n'est pas lue, son toit n'est pas connu : pas de panneaux qui changent sous les yeux.
-        <img src={hasSun ? solar : plain} width={1104} height={736} alt="" data-waiting={!house.ready || undefined} style={{ filter: shade }} />
+        <Pictured as="img" source={picture} bare={bare} waiting={!house.ready} style={{ filter: shade }} />
       )}
-      {pool && <Pool device={pool} light={light} scene={scene} tone={tone} shade={shade} roofed={roof !== null} />}
+      {house.ready && !still && (wind > 0 || bare !== null) && (
+        <Suspense fallback={null}>
+          <Plants wind={wind} tone={tone} source={picture} roofed={roof !== null} onBare={setBare} />
+        </Suspense>
+      )}
+      {pool && <Pool device={pool} light={light} scene={scene} wind={wind} tone={tone} shade={shade} roofed={roof !== null} />}
       {light && house.ready && (
         <Suspense fallback={null}>
-          <HouseSky light={light} scene={scene} panels={roof && roof.flatMap((group) => group.panels.map((panel) => panel.corners))} />
+          <HouseSky light={light} scene={scene} wind={wind} panels={roof && roof.flatMap((group) => group.panels.map((panel) => panel.corners))} />
         </Suspense>
       )}
       {items.map((item) => (

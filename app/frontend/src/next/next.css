@@ -2155,6 +2155,17 @@ html[data-design="next"] .nx select.nx-period-select {
   position: absolute;
 }
 
+/* L'olivier et les plantes, quand le vent les fait bouger (Plants.tsx). */
+.nx-plants {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nx-plants[data-shown] {
+  opacity: 1;
+}
+
 /* La piscine : devant la maison, calée sur elle (Pool.tsx). */
 .nx-pool {
   position: absolute;

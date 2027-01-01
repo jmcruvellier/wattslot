@@ -3,8 +3,10 @@
 // elles ne viennent pas du thème, seul l'écart entre clair et sombre compte.
 
 import plain from "./assets/house-plain.webp";
+import plants from "./assets/house-plants.webp";
 import { mix, type Light, type Moment, type Scene } from "./decor";
 import { HEIGHT, WIDTH, type Point } from "./roof";
+import { PLANTS, type Leaf } from "./wind";
 
 const W = 632;
 const H = 590;
@@ -107,26 +109,31 @@ let bay: Promise<HTMLCanvasElement | null> | null = null;
 /** La baie vitrée à peine réchauffée, pour la nuit. Pas une lampe allumée : WattSlot ne sait rien
  * des lumières de la maison. */
 export function warmBay(): Promise<HTMLCanvasElement | null> {
-  return (bay ??= new Promise((resolve) => {
-    const image = new Image();
-    image.onerror = () => resolve(null);
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = WIDTH;
-      canvas.height = HEIGHT;
-      const context = canvas.getContext("2d");
-      if (!context) return resolve(null);
-      context.clip(new Path2D("M322 378L446 377V540H404L372 556 322 548zM458 376H580V587H494L458 592z"));
-      context.drawImage(image, 0, 0, WIDTH, HEIGHT);
-      context.globalCompositeOperation = "multiply";
-      context.fillStyle = "#ffd08a";
-      context.fillRect(0, 0, WIDTH, HEIGHT);
-      context.globalCompositeOperation = "lighter";
-      context.fillStyle = "rgb(40 22 4)";
-      context.fillRect(0, 0, WIDTH, HEIGHT);
-      resolve(canvas);
-    };
-    image.src = plain;
+  const read = (source: string) =>
+    new Promise<HTMLImageElement | null>((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => resolve(null);
+      image.src = source;
+    });
+  return (bay ??= Promise.all([read(plain), read(plants)]).then(([house, before]) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    const context = canvas.getContext("2d");
+    if (!house || !context) return null;
+    context.clip(new Path2D("M322 378L446 377V540H404L372 556 322 548zM458 376H580V587H494L458 592z"));
+    context.drawImage(house, 0, 0, WIDTH, HEIGHT);
+    context.globalCompositeOperation = "multiply";
+    context.fillStyle = "#ffd08a";
+    context.fillRect(0, 0, WIDTH, HEIGHT);
+    context.globalCompositeOperation = "lighter";
+    context.fillStyle = "rgb(40 22 4)";
+    context.fillRect(0, 0, WIDTH, HEIGHT);
+    // Pas sur les plantes, qui peuvent bouger devant.
+    context.globalCompositeOperation = "destination-out";
+    if (before) context.drawImage(before, PLANTS.x, PLANTS.y, PLANTS.width, PLANTS.height);
+    return canvas;
   }));
 }
 
@@ -260,7 +267,7 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
     context.globalAlpha = 1;
   };
 
-  const front = (context: CanvasRenderingContext2D, bounds: Bounds, time: number, unit: number) => {
+  const front = (context: CanvasRenderingContext2D, bounds: Bounds, time: number, unit: number, leaves: readonly Leaf[]) => {
     // Ce qui tombe occupe toute la toile, avec une marge pour la pente.
     const [wide, tall] = [bounds.right - bounds.left + 120, bounds.bottom - bounds.top + 20];
     const across = (x: number) => (((x % wide) + wide) % wide) + bounds.left - 60;
@@ -311,16 +318,15 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
       }
       context.restore();
     }
-    if (scene.wind > 0) {
-      const count = scene.wind === 2 ? 9 : 4;
-      context.fillStyle = leaf;
-      for (let index = 0; index < count; index += 1) {
-        const along = (time * 0.11 * wind + index / count + 0.13 * (index % 3)) % 1;
-        context.beginPath();
-        context.ellipse(mix(bounds.left - 10, bounds.right + 10, along), H * (0.5 + 0.1 * (index % 4)) + Math.sin(time * 2 + index * 2) * 18, 4.5, 1.8, time * 3 + index, 0, 7);
-        context.fill();
-      }
-    }
+    context.fillStyle = leaf;
+    leaves.forEach(({ along, row, seen }, index) => {
+      if (seen === 0) return;
+      context.globalAlpha = seen * Math.min(1, along * 8, (1 - along) * 8);
+      context.beginPath();
+      context.ellipse(mix(bounds.left - 10, bounds.right + 10, along), H * (0.42 + 0.13 * row) + Math.sin(time * 1.6 + index * 2) * 20, 4.6, 1.8, time * 2.4 + index, 0, 7);
+      context.fill();
+    });
+    context.globalAlpha = 1;
     fade(context, bounds, 590, 0.5);
     const glow = Math.max(night * 0.5, dusk * 0.25);
     if (warm && glow > 0) {
@@ -335,5 +341,5 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
 
   // Images par seconde : rien pour un ciel vide et calme, peu pour des nuages, plus pour ce qui tombe.
   const slow = cloudy || veil || mist || (open && night > 0) ? 12 : 0;
-  return { back, front, backRate: slow, frontRate: scene.fall || scene.wind > 0 ? 30 : mist ? 12 : 0 };
+  return { back, front, backRate: slow, frontRate: scene.fall ? 30 : mist ? 12 : 0 };
 }
