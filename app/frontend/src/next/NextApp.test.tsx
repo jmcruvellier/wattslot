@@ -1017,7 +1017,7 @@ describe("nouveau design", () => {
     expect(dialog).not.toHaveTextContent(/pts|44/);
     const [battery, consumption, production] = [...dialog.querySelectorAll<HTMLElement>(".nx-gaps section")];
     expect(battery).toHaveTextContent(/À 22h : 38 % au lieu de 12 % prévus\./);
-    expect(battery).toHaveTextContent(/2h – 6hécart de 4,0 kWhChargée depuis le réseau, ce qui n'était pas prévu\. Charge réglée après la prévision\./);
+    expect(battery).toHaveTextContent(/2h – 6hécart de 4,0 kWhChargée depuis le réseau, ce qui n'était pas prévu\. Cette charge était confirmée\./);
     expect(battery).toHaveTextContent(/6h – 9hécart de 0,89 kWhElle s'est déchargée, ce qui n'était pas prévu\./);
     // Déjà dans les indicateurs ; l'écart d'une plage est celui de la maison, pas d'un appareil.
     expect(consumption).not.toHaveTextContent(/16,1 kWh/);

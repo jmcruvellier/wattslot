@@ -18,6 +18,7 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeSensor
 from wattslot.house_history import Balance, House, day_bounds
 from wattslot.main import create_app
+from wattslot.planning import forecast_accuracy
 from wattslot.runtime import RunMode, Settings
 from wattslot.storage.database import open_database
 
@@ -215,9 +216,9 @@ def test_a_day_judged_before_its_correction_is_judged_again(
 
     asked: list[date] = []
 
-    def judge(state: Any, _: House, day: date, now: datetime) -> bool:
+    def judge(state: Any, _: House, day: date, now: datetime, told: Any = None) -> bool:
         asked.append(day)
-        follow._save(state.database, "day_accuracies", {day: {"status": "ok"}}, now)
+        follow._save(state.database, "day_accuracies", {day: {"status": "ok", "worst": None}}, now)
         return True
 
     monkeypatch.setattr(house_history, "house_of", house_of)
@@ -247,11 +248,11 @@ def test_only_days_with_their_first_forecast_are_judged(
 
     asked: list[date] = []
 
-    def judge(state: Any, _: House, day: date, now: datetime) -> bool:
+    def judge(state: Any, _: House, day: date, now: datetime, told: Any = None) -> bool:
         asked.append(day)
         status = "incomplete" if day == TODAY - timedelta(days=1) else "ok"
         content = {"status": status, "level": "good" if status == "ok" else None}
-        content |= dict.fromkeys(("confidence", "production", "consumption", "battery"))
+        content |= dict.fromkeys(("worst", "confidence", "production", "consumption", "battery"))
         follow._save(state.database, "day_accuracies", {day: content}, now)
         return True
 
@@ -313,7 +314,62 @@ def test_the_accuracy_keeps_the_confidence_told_before(
     kept = follow._load(state.database, "day_accuracies")[day]
     assert kept["status"] == "ok" and kept["confidence"] == "fair"
     assert kept["level"] == "poor" and kept["production"] < -60
+    assert kept["worst"] in ("production", "consumption", "battery")
     assert not follow.record_accuracy(state, lived(), day - timedelta(days=1), NOW)
+
+
+def test_a_day_judged_before_learns_what_gave_its_level(
+    state: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seule la grandeur en cause s'ajoute : un jugement déjà montré ne change pas."""
+    home, day = lived(), TODAY - timedelta(days=9)
+
+    async def house_of(_: Any) -> House:
+        return home
+
+    monkeypatch.setattr(house_history, "house_of", house_of)
+    monkeypatch.setattr(house_history, "cycle_logs", lambda *_: {})
+    monkeypatch.setattr(follow, "PAUSE_S", 0.0)
+    flat = [0.5] * 24
+    initial = {
+        "heure_iso": f"{day}T00:01:00+02:00",
+        "horaire": {"production": flat, "consommation": flat, "soc_pct": flat},
+    }
+    with state.database:
+        state.database.execute(
+            "INSERT INTO first_forecasts VALUES (?, ?, '{}')",
+            (day.isoformat(), json.dumps(initial)),
+        )
+    asyncio.run(follow.record(state, NOW, full=True))
+    made = follow._load(state.database, "day_accuracies")[day]
+    assert made["level"] == "poor" and made["worst"]
+
+    told = {"level": made["level"], "production": made["production"]}
+    cases: list[tuple[dict[str, Any], str | None]] = [
+        ({}, made["worst"]),
+        ({"level": "fair"}, None),
+        ({"production": made["production"] + 0.3}, None),
+    ]
+    for changed, worst in cases:
+        before = {key: value for key, value in made.items() if key != "worst"}
+        before |= told | changed
+        follow._save(state.database, "day_accuracies", {day: before}, NOW)
+        assert (
+            next(row for row in follow.follow_report(state, home, NOW).rows if row.day == day).worst
+            is None
+        )
+        asyncio.run(follow.record(state, NOW, full=False))
+        kept = follow._load(state.database, "day_accuracies")[day]
+        assert kept == before | {"worst": worst}
+
+
+def test_the_battery_gap_keeps_its_level_once_rounded() -> None:
+    """5,46 est bon, et se lit 5 ; gardé 5,5, il se lisait 6 et prenait la couleur de moyen."""
+    found = [forecast_accuracy._battery(50, 50, [gap] * 3, 12) for gap in (5.46, 12.46)]
+    assert [(one.gap, one.level) for one in found] == [(5.46, "good"), (12.46, "fair")]
+    now = {"level": "good", "production": 1.0, "consumption": 2.0, "battery": 5.46}
+    assert follow._unchanged(now, now | {"battery": 5.5})  # gardé au dixième avant la 1.1.1
+    assert not follow._unchanged(now, now | {"battery": 5.6})
 
 
 def test_the_price_of_the_installation(tmp_path: Path) -> None:

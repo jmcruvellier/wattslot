@@ -200,6 +200,12 @@ describe("vue d'un jour", () => {
     expect(within(tile).queryByText("Dernière prévision")).toBeNull();
   });
 
+  it("une journée finie n'est jamais « trop tôt pour juger »", () => {
+    const weather = { ...TODAY.cards!.weather!, mode: "day_last" as const, badge: "too_early" as const, measured_kwh: 0.4, estimated_kwh: 0.3 };
+    renderDay({ ...TODAY, cards: { ...TODAY.cards!, weather } });
+    expect(within(screen.getByLabelText("Météo")).queryByText(/trop tôt/)).toBeNull();
+  });
+
   it("sans météo connue : pas de ligne « Météo » (elle disait « Production »)", () => {
     const weather = { ...TOMORROW.weather!, quality: null, share_percent: null, best_kwh: null, best_days: null };
     renderDay({ ...TOMORROW, weather });

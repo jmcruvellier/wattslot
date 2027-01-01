@@ -11,7 +11,8 @@ d'un jour (90 jours). ``record_loop`` garde donc chaque jour passé dans deux ta
 - ``day_balances`` : son bilan et les montants de chaque appareil ; refait tant que ses heures
   existent, laissé tel quel ensuite ;
 - ``day_accuracies`` : la précision constatée et la confiance annoncée ; refaite les premiers
-  jours, ou quand son bilan change, tant que la première prévision existe.
+  jours, ou quand son bilan change, tant que la première prévision existe. Elle dit aussi
+  laquelle des trois grandeurs a donné la note (``worst``).
 
 Rien n'est inventé : un jour sans première prévision n'est pas jugé, et la confiance d'un jour
 d'avant ce suivi reste inconnue.
@@ -70,6 +71,7 @@ class DayRow(BaseModel):
     saved_eur: float | None = None  # coût tout acheté au réseau, moins le coût
     # Précision constatée ; aucun niveau : jour pas jugé.
     level: Level | None = None
+    worst: Key | None = None  # grandeur qui a donné ce niveau ; aucune : elle n'a pas été gardée
     confidence: Confidence | None = None  # annoncée avec la première prévision
     # Écarts avec cette prévision : en % du prévu, et pour la batterie en % de sa capacité.
     production_gap: float | None = None
@@ -294,8 +296,21 @@ def _gap(found: ForecastAccuracy, key: Key) -> float | None:
     return item.gap if key == "battery" else item.percent
 
 
-def record_accuracy(state: Any, house: House, day: date, now: datetime) -> bool:
-    """Garde la précision constatée de ``day``, si sa première prévision existe encore."""
+def _unchanged(now: dict[str, Any], told: dict[str, Any]) -> bool:
+    """Même niveau et mêmes écarts ; celui de la batterie était gardé au dixième."""
+    level = now["battery"]
+    return all(now[key] == told[key] for key in ("level", "production", "consumption")) and (
+        told["battery"] in (level, None if level is None else round(level, 1))
+    )
+
+
+def record_accuracy(
+    state: Any, house: House, day: date, now: datetime, told: dict[str, Any] | None = None
+) -> bool:
+    """Garde la précision constatée de ``day``, si sa première prévision existe encore.
+
+    ``told`` : jugement déjà montré, auquel il ne manque que la grandeur qui l'a donné. Son niveau
+    et ses écarts restent ; s'ils seraient différents aujourd'hui, elle reste inconnue."""
     local = now.astimezone(house.zone)
     kind = house_history.view_kind(day, local.date())
     plan = house_history._kept_plan(state, kind, day)
@@ -308,14 +323,17 @@ def record_accuracy(state: Any, house: House, day: date, now: datetime) -> bool:
     found = report.accuracy
     if found is None:
         return False
-    content = {
+    content: dict[str, Any] = {
         "status": found.status,
         "level": found.level if found.status == "ok" else None,
+        "worst": found.worst if found.status == "ok" else None,
         "confidence": kept.initial.get(FIRST_KEY),
         "production": _gap(found, "production"),
         "consumption": _gap(found, "consumption"),
         "battery": _gap(found, "battery"),
     }
+    if told is not None:
+        content = told | {"worst": content["worst"] if _unchanged(content, told) else None}
     _save(state.database, "day_accuracies", {day: content}, now)
     return True
 
@@ -361,9 +379,12 @@ async def record(state: Any, now: datetime, full: bool) -> None:
     # Juste après minuit, les dernières heures de la veille manquent encore : jugée de nouveau.
     waiting = {d for d in recent if d in judged and judged[d]["status"] != "ok"}
     again = stale | (recent if full else waiting)
+    # Jugés avant que la grandeur en cause soit gardée.
+    unnamed = {d for d, one in judged.items() if one["status"] == "ok" and "worst" not in one}
     for day in sorted(_forecast_days(state.database), reverse=True):
-        if day < today and (day not in judged or day in again):
-            await anyio.to_thread.run_sync(record_accuracy, state, house, day, now)
+        if day < today and (day not in judged or day in again or day in unnamed):
+            told = judged[day] if day in unnamed and day not in again else None
+            await anyio.to_thread.run_sync(record_accuracy, state, house, day, now, told)
             await asyncio.sleep(PAUSE_S)
 
 
@@ -456,6 +477,7 @@ def follow_report(state: Any, house: House, now: datetime) -> FollowReport:
             row = row_of(day, balances.get(day, Balance(hours_missing=24 if day < today else 0)))
             if (result := judged.get(day)) is not None:
                 row.level = result["level"]
+                row.worst = result.get("worst")
                 row.confidence = result["confidence"]
                 row.production_gap = result["production"]
                 row.consumption_gap = result["consumption"]

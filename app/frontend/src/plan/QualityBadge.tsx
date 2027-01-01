@@ -68,23 +68,39 @@ export function LevelMark({ level }: { level: QualityLevel | null }) {
   );
 }
 
-/** Un niveau en pastille à contour ; un clic ouvre son détail, qui le redit en tête. */
-export function LevelPill({ level, badge, title, name, aside, children }: { level: QualityLevel; badge: string; title: string; name: string; aside?: ReactNode; children: ReactNode }) {
+interface Leveled {
+  level: QualityLevel;
+  badge: string;
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}
+
+/** Le détail d'un niveau, redit en tête. */
+export function LevelSheet({ level, badge, title, aside, children, open, onClose }: Leveled & { open: boolean; onClose: () => void }) {
+  return (
+    <Sheet open={open} title={title} onClose={onClose}>
+      <p>
+        <span className={`trend trend-pill ${TONE[level]}`}>
+          {MARK[level]} {badge}
+        </span>{" "}
+        {aside}
+      </p>
+      {children}
+    </Sheet>
+  );
+}
+
+/** Un niveau en pastille à contour ; un clic ouvre son détail. */
+export function LevelPill({ name, ...own }: Leveled & { name: string }) {
+  const { level, badge } = own;
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className={`quality-pill ${TONE[level]}`} aria-haspopup="dialog" aria-label={name} onClick={() => setOpen(true)}>
         {MARK[level]} {badge}
       </button>
-      <Sheet open={open} title={title} onClose={() => setOpen(false)}>
-        <p>
-          <span className={`trend trend-pill ${TONE[level]}`}>
-            {MARK[level]} {badge}
-          </span>{" "}
-          {aside}
-        </p>
-        {children}
-      </Sheet>
+      <LevelSheet {...own} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }

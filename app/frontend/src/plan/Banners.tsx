@@ -216,7 +216,8 @@ function WeatherPill({
       title={t(weather.measured ? "plan.banner.weather_tile_measured" : "plan.banner.weather_tile_forecast")}
       value={energy(weather.production_kwh)}
       badge={
-        reading?.badge && (
+        // Une journée finie n'est plus « trop tôt pour juger » : sans soleil prévu, rien à qualifier.
+        reading?.badge && (reading.badge !== "too_early" || reading.mode === "reading") && (
           <Badge tone={tone[reading.badge]}>
             {`${t(`plan.banner.weather.badge.${reading.badge}`)}${trend ? ` · ${trend}` : ""}`}
           </Badge>

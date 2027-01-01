@@ -1,6 +1,6 @@
 import { useI18n } from "../i18n/I18nProvider";
-import { clock, percentText, wholeHour } from "../plan/format";
-import { LevelMark } from "../plan/QualityBadge";
+import { clock, percentText, time, wholeHour } from "../plan/format";
+import { LevelMark, LevelSheet } from "../plan/QualityBadge";
 import type { Accuracy, AccuracyItem, GapRange, GapReason } from "./data";
 import { energyGap, energyText } from "./units";
 
@@ -195,12 +195,13 @@ function Quantity({ item, until, today, shown, note }: { item: AccuracyItem; unt
   );
 }
 
-/** Décisions de la maison, pas d'un calcul : la prévision ne pouvait pas les connaître. */
-const DECIDED: GapReason["decision"][] = ["chosen", "asked", "cancelled", "programmed", "set"];
+/** Décisions de la maison, pas d'un calcul, prises après la prévision : elle ne pouvait pas les
+ * connaître. Une charge confirmée n'en est pas : son heure de confirmation n'est pas gardée. */
+const DECIDED: GapReason["decision"][] = ["chosen", "asked", "cancelled"];
 
 /** Pourquoi la première prévision s'écarte des mesures : ce qui s'est passé, ce que cela a changé,
  * puis chaque grandeur, la plus mal prévue d'abord (ordre du serveur). */
-export function Gaps({ accuracy, today }: { accuracy: Accuracy; today: boolean }) {
+function Gaps({ accuracy, today }: { accuracy: Accuracy; today: boolean }) {
   const { t } = useI18n();
   const story = useStory();
   const energy = useEnergy();
@@ -225,4 +226,37 @@ export function Gaps({ accuracy, today }: { accuracy: Accuracy; today: boolean }
       </div>
     </>
   );
+}
+
+/** La fenêtre d'un jour jugé : son niveau, ce qui est comparé, puis les causes. */
+export function usePrecision(accuracy: Accuracy, today: boolean) {
+  const { language, t } = useI18n();
+  const missing = accuracy.missing ?? [];
+  const partial = today || (accuracy.until ?? 24) < 24;
+  const until = wholeHour(accuracy.until ?? 24, language);
+  const compared = accuracy.made_at
+    ? t(partial ? "next.gaps.compared_so_far" : "next.gaps.compared", { hours: accuracy.hours, time: time(accuracy.made_at, language), until })
+    : t(today ? "next.precision_so_far" : "next.precision_day", { hours: accuracy.hours, time: until });
+  const said = [
+    accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percentText(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) }),
+    missing.length > 0 && t("next.precision_missing", { items: missing.map((key) => t(key === "battery" ? "next.battery" : `next.line.${key}`)).join(", ") }),
+  ];
+  return {
+    level: accuracy.level!,
+    badge: t(`next.precision_level.${accuracy.level}`),
+    title: t(accuracy.level !== "good" ? "next.gaps.title" : partial ? "next.gaps.title_good_so_far" : "next.gaps.title_good", { until }),
+    aside: <small>{compared}</small>,
+    children: (
+      <>
+        <Gaps accuracy={accuracy} today={partial} />
+        {said.filter(Boolean).map((line) => (
+          <p key={String(line)}>{line}</p>
+        ))}
+      </>
+    ),
+  };
+}
+
+export function PrecisionSheet({ accuracy, today, ...own }: { accuracy: Accuracy; today: boolean; open: boolean; onClose: () => void }) {
+  return <LevelSheet {...usePrecision(accuracy, today)} {...own} />;
 }

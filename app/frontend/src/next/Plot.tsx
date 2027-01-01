@@ -10,7 +10,7 @@ import { countAxis, curve, envelope, nameMarks, niceStep, placeTip, useSize, typ
 export interface Column {
   from: number;
   to: number;
-  parts: { key: string; color: string; value: number; outline?: boolean; apart?: boolean; doubt?: boolean }[]; // négative : sous zéro ; contour seul : reconstitué ; ``apart`` : détachée de l'axe ; ``doubt`` : à vérifier
+  parts: { key: string; color: string; value: number; outline?: boolean; apart?: boolean; doubt?: boolean; hatched?: boolean }[]; // ``hatched`` : part sans valeur, hachurée ; négative : sous zéro ; contour seul : reconstitué ; ``apart`` : détachée de l'axe ; ``doubt`` : à vérifier
   faded?: boolean; // prévu
   open?: boolean; // période en cours
   chosen?: boolean | "near"; // contour autour de la colonne, sa couleur inchangée ; « near » : liée à celle choisie
@@ -44,6 +44,12 @@ export interface PlotProps {
   stops: number[]; // positions lues au doigt et au clavier
   min?: number; // plafond minimal de l'axe
   faint?: boolean; // un négatif infime n'ajoute pas de graduation sous zéro
+  rules?: number[]; // graduations choisies, des seuils par exemple, à la place des rondes ; zéro s'y ajoute
+  range?: [number, number]; // étendue minimale de l'axe, avec ``rules``
+  edge?: number; // place des graduations de gauche, au moins : la même pour des graphiques l'un sous l'autre
+  signed?: boolean; // « +10 » : des écarts
+  flags?: number[]; // un petit triangle au-dessus de ces positions
+  span?: { from: number; to: number; text: string; short: string; color: string } | null; // heures marquées d'un trait, dites à côté ; sans rien, sa place reste
   tight?: boolean; // l'axe s'arrête aux valeurs, sans aller à la graduation ronde suivante
   children?: ReactNode;
 }
@@ -131,6 +137,12 @@ export default function Plot({
   min = 1,
   faint = false,
   tight = false,
+  rules,
+  range = [0, 0],
+  edge = AXIS,
+  signed = false,
+  flags = [],
+  span,
   children,
 }: PlotProps) {
   const id = useId();
@@ -147,7 +159,7 @@ export default function Plot({
   const counted = every.find((line) => line.dots);
   const named = shadeLabel !== undefined && shades.length > 0;
   const { zoom } = size;
-  const padT = ((gutters || named ? HEAD : noted.length > 0 ? 24 : 14) + (heads.length > 0 ? TOP : 0)) * zoom;
+  const padT = ((gutters || named ? HEAD : noted.length > 0 || span !== undefined ? 24 : 14) + (heads.length > 0 ? TOP : 0)) * zoom;
   const padB = hideTicks ? 1 : FOOT * zoom;
   const height = Math.max(0, size.height - padT - padB);
   const left = every.filter((line) => !line.right).flatMap((line) => line.points.map((point) => point.y ?? 0));
@@ -160,17 +172,18 @@ export default function Plot({
   // 0,004 kWh vendu ajoutait une graduation entière : −0,5 pour le réseau, rien pour la maison.
   const hint = faint && low < 0 && -low < niceStep(high, most) * 0.1;
   const step = niceStep(hint ? high : high - low, most, money ? 0.01 : 0);
-  const top = tight ? high * 1.04 : Math.ceil(high / step - 1e-6) * step;
-  const bottom = tight ? low * 1.04 : hint ? low : Math.floor(low / step + 1e-6) * step;
+  const top = rules ? Math.max(high, range[1]) : tight ? high * 1.04 : Math.ceil(high / step - 1e-6) * step;
+  const bottom = rules ? Math.min(low, range[0]) : tight ? low * 1.04 : hint ? low : Math.floor(low / step + 1e-6) * step;
   // Un montant a ses centimes, ou aucune décimale : « 0,4 € » se lisait à côté de « 0,20 € ».
-  const fine = step % 1 === 0 ? 0 : (step * 10) % 1 === 0 ? 1 : Math.abs(step * 100 - Math.round(step * 100)) < 1e-6 ? 2 : 3;
+  const fine = rules ? (rules.some((value) => value % 1 !== 0) ? 1 : 0) : step % 1 === 0 ? 0 : (step * 10) % 1 === 0 ? 1 : Math.abs(step * 100 - Math.round(step * 100)) < 1e-6 ? 2 : 3;
   const digits = money && fine > 0 ? 2 : fine;
   // La dernière graduation porte l'unité, à la place qu'elle a dans la langue : « €0.40 ».
-  const topLabel = (value: number) => (money ? money(value, digits) : `${kwh(value, digits)}${unit === "%" ? percentSign() : ` ${unit}`}`);
+  const plus = (value: number) => (signed && value > 0 ? "+" : "");
+  const topLabel = (value: number) => plus(value) + (money ? money(value, digits) : `${kwh(value, digits)}${unit === "%" ? percentSign() : ` ${unit}`}`);
   const longest = topLabel(Math.max(top, -bottom)).length;
   const rows = Math.max(1, Math.round((top - bottom) / step));
   const counts = counted && countAxis(Math.max(0, ...counted.points.map((point) => point.y ?? 0)), rows);
-  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 6.8 + 8) * zoom, right ? 50 * zoom : counts ? (String(counts.top).length * 6.8 + 14) * zoom : 8];
+  const [padL, padR] = gutters ?? [Math.max(edge, longest * 6.8 + 8) * zoom, right ? 50 * zoom : counts ? (String(counts.top).length * 6.8 + 14) * zoom : 8];
   const width = Math.max(0, size.width - padL - padR);
   const sx = (x: number) => padL + ((x - domain[0]) / (domain[1] - domain[0] || 1)) * width;
   const sy = (y: number) => padT + (1 - (y - bottom) / (top - bottom || 1)) * height;
@@ -192,14 +205,20 @@ export default function Plot({
     [padL, size.width],
     10 * zoom,
   );
+  // Texte du trait : à droite, à gauche, ou court quand la place manque des deux côtés.
+  const spanned = span && { ...span, x0: sx(span.from) + 1, x1: sx(span.to) - 1 };
+  const spanName = spanned && [spanned.text, spanned.short].flatMap((text) => {
+    const wide = text.length * SHADE_CHAR * zoom + 8;
+    return spanned.x1 + wide <= size.width ? [{ text, left: spanned.x1 + 7 * zoom, side: "after" }] : spanned.x0 - wide >= 0 ? [{ text, left: spanned.x0 - 7 * zoom, side: "before" }] : [];
+  })[0];
   // Point du moment : sa valeur à droite. Au bord du cadre, à gauche, mais au-dessus de la courbe,
   // ou au-dessous si elle vient de plus haut : elle ne la cache pas.
   const lively = live && lines.find((line) => line.key === live.key);
   const beside = live && sx(live.x) + (live.label.length * 8 + 14) * zoom > padL + width ? "before" : "after";
   const drawn = lively?.points.at(-2)?.y ?? 0;
   const aside = !live || beside === "after" ? 0 : (drawn > live.y ? 20 : -20) * zoom;
-  const levels: number[] = [];
-  for (let value = Math.ceil(bottom / step - 1e-6) * step; value <= top + step / 1000; value += step) levels.push(Math.abs(value) < 1e-9 ? 0 : value);
+  const levels: number[] = rules ? [...rules, 0].sort((a, b) => a - b) : [];
+  if (!rules) for (let value = Math.ceil(bottom / step - 1e-6) * step; value <= top + step / 1000; value += step) levels.push(Math.abs(value) < 1e-9 ? 0 : value);
 
   const nearest = (x: number) => stops.reduce((best, stop) => (Math.abs(stop - x) < Math.abs(best - x) ? stop : best), stops[0]);
   const point = (event: PointerEvent<HTMLDivElement>) => {
@@ -338,13 +357,17 @@ export default function Plot({
                       width={Math.max(1, sx(column.to) - sx(column.from) - 2 * gap)}
                       y={Math.min(y0, y1) + apart}
                       height={apart ? Math.max(3, tallness - apart) : tallness}
-                      {...(part.outline ? { fill: "none", stroke: part.color, strokeWidth: 1.4 } : part.doubt ? { fill: part.color, fillOpacity: 0.5, stroke: part.color, strokeWidth: 1.4, strokeDasharray: "3 2" } : { fill: part.color })}
+                      {...(part.outline ? { fill: "none", stroke: part.color, strokeWidth: 1.4 } : part.hatched ? { fill: `url(#${id}-gap)` } : part.doubt ? { fill: part.color, fillOpacity: 0.5, stroke: part.color, strokeWidth: 1.4, strokeDasharray: "3 2" } : { fill: part.color })}
                     />
                   );
                 })}
               </g>
             );
           })}
+          {flags.map((x) => (
+            <path key={x} className="nx-flag" d={`M${sx(x) - 4.5 * zoom} ${padT - 11 * zoom}h${9 * zoom}l${-4.5 * zoom} ${7 * zoom}z`} />
+          ))}
+          {spanned && <path className="nx-span" d={`M${spanned.x0} ${padT - 7 * zoom}v${-6 * zoom}H${spanned.x1}v${6 * zoom}`} stroke={spanned.color} />}
           {lines.map((line) => {
             const paths = curve(line.points, sx, scale(line), line.right ? padT + height : zero, line.dots);
             const dot = Math.max(2, Math.min(4 * zoom, (sx(1) - sx(0)) * 0.24));
@@ -379,7 +402,7 @@ export default function Plot({
             const last = i === levels.length - 1;
             return (
               <span key={value} className="nx-axis" style={{ top: sy(value) - (gutters && value === bottom ? 6 * zoom : 0), right: size.width - padL + 6 }}>
-                {last && !gutters ? topLabel(value) : kwh(value, digits)}
+                {last && !gutters ? topLabel(value) : plus(value) + kwh(value, digits)}
               </span>
             );
           })}
@@ -415,6 +438,11 @@ export default function Plot({
               {mark.label}
             </span>
           ))}
+          {spanned && spanName && (
+            <span className="nx-axis nx-mark-label nx-span-label" data-side={spanName.side} style={{ top: padT - 13 * zoom, left: spanName.left, color: spanned.color }}>
+              {spanName.text}
+            </span>
+          )}
           {live && lively && live.label && (
             <span
               className="nx-axis nx-mark-label nx-live-label"

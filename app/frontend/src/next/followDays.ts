@@ -22,6 +22,7 @@ export interface FollowDay {
   cost_eur: number | null;
   saved_eur: number | null; // aucun : maison sans panneaux ni batterie, ou jour sans prix
   level: Level | null; // précision constatée
+  worst: GapKey | null; // critère qui a donné ce niveau ; aucun : il n'a pas été gardé
   confidence: Level | null; // annoncée avant la journée
   production_gap: number | null; // en % du prévu
   consumption_gap: number | null;
@@ -136,11 +137,22 @@ export function groupsOf(rows: FollowDay[], period: Period, today: string): Grou
   return [...by].map(([start, days]) => groupOf(period, start, days, today));
 }
 
-/** Période montrée sans choix : la dernière finie pour un jour ou une semaine, dont la précision est
- * connue ; le mois et l'année en cours. Une maison toute neuve n'a que celle en cours. */
-export function defaultIndex(groups: Group[], period: Period): number {
-  const last = groups.length - 1;
-  return last > 0 && (period === "day" || period === "week") && groups[last].open ? last - 1 : last;
+/** Le jour suivi d'une vue à l'autre : celui de l'adresse, sinon hier, le dernier jour fini. Chaque
+ * vue montre la période qui le contient. */
+export const dayIn = (rows: FollowDay[], day: string | null, today: string): string => {
+  const [first, last] = [rows[0].day, rows[rows.length - 1].day];
+  const wanted = day ?? shiftDay(today, -1);
+  return wanted < first ? first : wanted > last ? last : wanted;
+};
+
+/** Ce jour dans une autre période : même jour de la semaine, même quantième, même mois. */
+export function carry(period: Period, start: string, day: string): string {
+  if (period === "day") return start;
+  if (period === "week") return shiftDay(start, Math.round((Date.parse(day) - Date.parse(startOf("week", day))) / 86_400_000));
+  const month = period === "month" ? start.slice(0, 7) : `${start.slice(0, 4)}${day.slice(4, 7)}`;
+  const end = endOf("month", `${month}-01`);
+  const same = `${month}${day.slice(7)}`;
+  return same > end ? end : same;
 }
 
 /** Première période de la fenêtre. Elle reste en place tant que la période choisie s'y voit ; sinon
@@ -203,11 +215,57 @@ export interface ByConfidence {
 }
 
 /** Précision constatée des jours annoncés avec chaque confiance. Un jour d'avant ce suivi, dont la
- * confiance n'a pas été gardée, n'y est pas. */
+ * confiance n'a pas été gardée, n'y est pas. Toujours trois lignes : rien ne bouge. */
 export function byConfidence(days: FollowDay[]): ByConfidence[] {
   return LEVELS.map((confidence) => {
     const levels = { good: 0, fair: 0, poor: 0 };
     for (const day of days) if (day.confidence === confidence && day.level) levels[day.level] += 1;
     return { confidence, levels, judged: levels.good + levels.fair + levels.poor };
-  }).filter((one) => one.judged > 0);
+  });
+}
+
+/** Niveau d'un écart, avec les seuils du serveur (forecast_accuracy.py), comparés à l'écart tel
+ * qu'on le lit : arrondi à l'unité. */
+export const THRESHOLDS: Record<GapKey, [number, number]> = { production: [10, 20], consumption: [10, 20], battery: [5, 12] };
+export function gapLevel(key: GapKey, gap: number): Level {
+  const size = Math.floor(Math.round(Math.abs(gap) * 1000) / 1000 + 0.5);
+  const [good, fair] = THRESHOLDS[key];
+  return size <= good ? "good" : size <= fair ? "fair" : "poor";
+}
+
+/** Graduations et étendue de l'axe d'un critère : ses deux seuils. Un écart qui les dépasse de
+ * beaucoup ajoute la sienne, à la place du premier seuil, trop près de zéro à cette échelle. */
+export function gapAxis(key: GapKey, gaps: number[]): { rules: number[]; range: [number, number] } {
+  const [good, fair] = THRESHOLDS[key];
+  const [usual, signed] = [key === "battery" ? 15 : 30, key !== "battery"];
+  const sized = signed ? gaps : gaps.map(Math.abs);
+  const end = (size: number) => (size > usual ? Math.ceil(size / 10) * 10 : null);
+  const [up, down] = [end(Math.max(0, ...sized)), end(Math.max(0, ...sized.map((gap) => -gap)))];
+  const inner = up === null && down === null ? [good, fair] : [fair];
+  return {
+    rules: [...(down === null ? [] : [-down]), ...(signed ? inner.map((value) => -value).reverse() : []), ...inner, ...(up === null ? [] : [up])],
+    range: [signed ? -(down ?? usual) : 0, up ?? usual],
+  };
+}
+
+export interface Weighed {
+  bad: number; // jours moyens ou faibles
+  counts: Record<GapKey, number>; // leur critère principal
+  unknown: number; // jours dont il n'a pas été gardé
+  first: GapKey | null; // nettement en tête
+}
+
+/** En dessous, aucun critère n'est mis en avant : un ou deux jours ne font pas une tendance. */
+export const TREND = 4;
+
+/** Combien de fois chaque critère a donné la note d'un jour moyen ou faible. Le premier n'est nommé
+ * que si les jours inconnus ne peuvent pas changer l'ordre. */
+export function weigh(days: FollowDay[], keys: GapKey[]): Weighed {
+  const bad = days.filter((day) => day.level !== null && day.level !== "good");
+  const counts = { production: 0, consumption: 0, battery: 0 };
+  for (const day of bad) if (day.worst && keys.includes(day.worst)) counts[day.worst] += 1;
+  const unknown = bad.length - keys.reduce((sum, key) => sum + counts[key], 0);
+  const [one, two] = [...keys].sort((a, b) => counts[b] - counts[a]);
+  const leads = bad.length >= TREND && two !== undefined && counts[one] - counts[two] > unknown;
+  return { bad: bad.length, counts, unknown, first: leads ? one : null };
 }
