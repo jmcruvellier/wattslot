@@ -3180,8 +3180,8 @@
         "asked": "U vroeg het om {time} aan, na deze prognose.",
         "cancelled": "U hebt het geannuleerd.",
         "replanned": "Een latere berekening heeft het verplaatst.",
-        "programmed": "Volledige lading na de prognose gepland.",
-        "set": "Lading na de prognose ingesteld."
+        "programmed": "Er was een volledige lading gepland.",
+        "set": "Deze lading was bevestigd."
       },
       "title_good": "Een goed voorspelde dag",
       "title_good_so_far": "Goed voorspeld tot {until}",
@@ -3889,7 +3889,7 @@
       "count_one": "{count} dag",
       "count_other": "{count} dagen",
       "unjudged": "Niet beoordeeld",
-      "told": "Vooraf opgegeven vertrouwen:",
+      "told": "Opgegeven vertrouwen:",
       "told_level": {
         "good": "hoog",
         "fair": "gemiddeld",
@@ -3911,7 +3911,6 @@
       "too_few": "te weinig dagen om te oordelen",
       "gap": {
         "usual": "Gebruikelijke afwijking",
-        "day": "Afwijking van de dag",
         "none": "Geen beoordeelde dag in deze periode.",
         "sun": "Zon",
         "house": "Huis",
@@ -3949,12 +3948,10 @@
       "uncounted": "{count} u zonder bekende prijs tellen niet mee.",
       "weight": {
         "title": "Wat het zwaarst woog",
-        "day": "Wat het zwaarst woog voor de beoordeling:",
-        "among_one": "van {count} matige of zwakke dag",
-        "among_other": "van {count} matige of zwakke dagen",
         "none": "Alle beoordeelde dagen zijn goed voorspeld.",
-        "few": "Te weinig dagen om een trend te zien.",
-        "unknown": "Niet bekend"
+        "unknown": "Niet bekend",
+        "by": "Matige of zwakke dagen, per criterium",
+        "total": "{count} in totaal"
       },
       "by_hour": "Afwijking per uur",
       "by_hour_text": "Gemeten min voorspeld. Boven nul: meer dan voorspeld; eronder: minder. Tegengestelde afwijkingen heffen elkaar over de dag op.",
@@ -3976,7 +3973,50 @@
       "open_report": "Openen in Overzicht",
       "pick_hour": "Enter kiest dit uur.",
       "pick_day": "Enter kiest deze dag.",
-      "pick_month": "Enter kiest deze maand."
+      "pick_month": "Enter kiest deze maand.",
+      "box": {
+        "day": "Prognoses van de dag",
+        "detail": "Details",
+        "good": "Betrouwbaar",
+        "good_text": "Geen enkel criterium overschrijdt zijn drempel.",
+        "not_yet": "Nog niet beoordeeld",
+        "not": "Niet beoordeeld",
+        "today": "Vandaag wordt morgen beoordeeld, als de dag voorbij is.",
+        "soon": "Deze dag wordt over enkele minuten beoordeeld.",
+        "not_kept": "Het belangrijkste criterium van deze dag is niet bewaard.",
+        "nothing": "Niets te melden",
+        "bad_one": "Slechts {count} matige of zwakke dag",
+        "bad_other": "{count} matige of zwakke dagen",
+        "early": "Nog te vroeg",
+        "early_text": "Er zijn er minstens {count} nodig om een criterium aan te wijzen.",
+        "tie": "Geen springt eruit",
+        "of_bad": "{count} van de {total} matige of zwakke dagen",
+        "signs": "Daarvan {more} boven de voorspelling en {less} eronder."
+      },
+      "cause": {
+        "unknown": "Oorzaak onbekend.",
+        "unknown_at": "Vooral van {start} tot {end}. Oorzaak onbekend.",
+        "gone": "De oorzaak is niet meer beschikbaar: de prognose van een dag wordt 90 dagen bewaard.",
+        "sun_more": "Meer productie dan voorspeld, vooral van {start} tot {end}.",
+        "sun_less": "Minder productie dan voorspeld, vooral van {start} tot {end}.",
+        "unplanned": "Van {start} tot {end} draaide {device} zonder dat het gepland was.",
+        "moved": "Van {start} tot {end} draaide {device} op een ander moment dan gepland.",
+        "more": "Van {start} tot {end} verbruikte {device} meer dan gepland.",
+        "less": "Van {start} tot {end} verbruikte {device} minder dan gepland.",
+        "absent": "Van {start} tot {end} moest {device} draaien en draaide niet.",
+        "elsewhere": "Van {start} tot {end} moest {device} draaien en deed dat op een ander moment.",
+        "running": "Van {start} tot {end} stond {device} aan; de rol ervan is onzeker.",
+        "announced": "Van {start} tot {end} kondigde u {device} aan na de prognose.",
+        "announced_off": "Van {start} tot {end} meldde u {device} uit na de prognose.",
+        "unattributed": "Van {start} tot {end} is een deel van het verbruik aan geen gevolgd apparaat toegewezen.",
+        "long": "{start} – {end}: {device}",
+        "battery": "Van {start} tot {end}: {fact}",
+        "charge": "Van het net geladen van {start} tot {end} ({kwh}), niet in de prognose van {time}.",
+        "charge_first": "Van het net geladen van {start} tot {end} ({kwh}), niet in de eerste prognose.",
+        "charge_confirmed": "Bevestigde netlading van {start} tot {end} ({kwh}), niet in de prognose van {time}.",
+        "charge_confirmed_first": "Bevestigde netlading van {start} tot {end} ({kwh}), niet in de eerste prognose.",
+        "charge_more": "Meer van het net geladen dan gepland van {start} tot {end}: {kwh} in plaats van {planned}."
+      }
     },
     "wake_house": "Huis weer aanzetten"
   },

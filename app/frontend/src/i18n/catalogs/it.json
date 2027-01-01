@@ -3180,8 +3180,8 @@
         "asked": "L'hai richiesto alle {time}, dopo questa previsione.",
         "cancelled": "L'hai annullato.",
         "replanned": "Un calcolo successivo l'ha spostato.",
-        "programmed": "Carica completa programmata dopo la previsione.",
-        "set": "Carica impostata dopo la previsione."
+        "programmed": "Era programmata una carica completa.",
+        "set": "Questa carica era confermata."
       },
       "title_good": "Una giornata ben prevista",
       "title_good_so_far": "Ben prevista fino alle {until}",
@@ -3889,7 +3889,7 @@
       "count_one": "{count} giorno",
       "count_other": "{count} giorni",
       "unjudged": "Non valutato",
-      "told": "Fiducia indicata prima della giornata:",
+      "told": "Fiducia indicata:",
       "told_level": {
         "good": "alta",
         "fair": "media",
@@ -3911,7 +3911,6 @@
       "too_few": "troppo pochi giorni per giudicare",
       "gap": {
         "usual": "Scarto abituale",
-        "day": "Scarto del giorno",
         "none": "Nessun giorno valutato in questo periodo.",
         "sun": "Sole",
         "house": "Casa",
@@ -3949,12 +3948,10 @@
       "uncounted": "{count} h senza prezzo noto non sono comprese.",
       "weight": {
         "title": "Ciò che ha pesato di più",
-        "day": "Ciò che ha pesato di più sul voto:",
-        "among_one": "su {count} giorno medio o basso",
-        "among_other": "su {count} giorni medi o bassi",
         "none": "Tutti i giorni valutati sono stati ben previsti.",
-        "few": "Troppo pochi giorni per vedere una tendenza.",
-        "unknown": "Non determinato"
+        "unknown": "Non determinato",
+        "by": "Giorni medi o bassi, per criterio",
+        "total": "{count} in totale"
       },
       "by_hour": "Scarto per ora",
       "by_hour_text": "Misurato meno previsto. Sopra lo zero: più del previsto; sotto: meno. Gli scarti opposti si compensano nella giornata.",
@@ -3976,7 +3973,50 @@
       "open_report": "Apri in Bilancio",
       "pick_hour": "Invio sceglie quest'ora.",
       "pick_day": "Invio sceglie questo giorno.",
-      "pick_month": "Invio sceglie questo mese."
+      "pick_month": "Invio sceglie questo mese.",
+      "box": {
+        "day": "Previsioni del giorno",
+        "detail": "Dettagli",
+        "good": "Affidabili",
+        "good_text": "Nessun criterio supera la sua soglia.",
+        "not_yet": "Non ancora valutate",
+        "not": "Non valutate",
+        "today": "Oggi sarà valutato domani, a giornata conclusa.",
+        "soon": "Questo giorno sarà valutato tra pochi minuti.",
+        "not_kept": "Il criterio principale di questo giorno non è stato conservato.",
+        "nothing": "Niente da segnalare",
+        "bad_one": "Solo {count} giorno medio o basso",
+        "bad_other": "{count} giorni medi o bassi",
+        "early": "Troppo presto",
+        "early_text": "Ne servono almeno {count} per indicare un criterio.",
+        "tie": "Nessuno spicca",
+        "of_bad": "{count} dei {total} giorni medi o bassi",
+        "signs": "Di questi, {more} sopra il previsto e {less} sotto."
+      },
+      "cause": {
+        "unknown": "Causa sconosciuta.",
+        "unknown_at": "Soprattutto dalle {start} alle {end}. Causa sconosciuta.",
+        "gone": "La causa non è più disponibile: la previsione di un giorno è conservata 90 giorni.",
+        "sun_more": "Più produzione del previsto, soprattutto dalle {start} alle {end}.",
+        "sun_less": "Meno produzione del previsto, soprattutto dalle {start} alle {end}.",
+        "unplanned": "Dalle {start} alle {end}, {device} ha funzionato senza che fosse previsto.",
+        "moved": "Dalle {start} alle {end}, {device} ha funzionato a un'ora diversa dal previsto.",
+        "more": "Dalle {start} alle {end}, {device} ha consumato più del previsto.",
+        "less": "Dalle {start} alle {end}, {device} ha consumato meno del previsto.",
+        "absent": "Dalle {start} alle {end}, {device} doveva funzionare e non l'ha fatto.",
+        "elsewhere": "Dalle {start} alle {end}, {device} doveva funzionare e l'ha fatto in un altro momento.",
+        "running": "Dalle {start} alle {end}, {device} era in funzione; il suo ruolo è incerto.",
+        "announced": "Dalle {start} alle {end}, avete annunciato {device} dopo la previsione.",
+        "announced_off": "Dalle {start} alle {end}, avete annunciato {device} fermo dopo la previsione.",
+        "unattributed": "Dalle {start} alle {end}, parte del consumo non è attribuita a nessun apparecchio seguito.",
+        "long": "{start} – {end}: {device}",
+        "battery": "Dalle {start} alle {end}: {fact}",
+        "charge": "Carica dalla rete dalle {start} alle {end} ({kwh}), assente dalla previsione delle {time}.",
+        "charge_first": "Carica dalla rete dalle {start} alle {end} ({kwh}), assente dalla prima previsione.",
+        "charge_confirmed": "Carica dalla rete confermata dalle {start} alle {end} ({kwh}), assente dalla previsione delle {time}.",
+        "charge_confirmed_first": "Carica dalla rete confermata dalle {start} alle {end} ({kwh}), assente dalla prima previsione.",
+        "charge_more": "Caricata dalla rete più del previsto dalle {start} alle {end}: {kwh} invece di {planned}."
+      }
     },
     "wake_house": "Riaccendi la casa"
   },

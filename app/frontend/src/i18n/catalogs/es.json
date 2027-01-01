@@ -3180,8 +3180,8 @@
         "asked": "Usted lo pidió a las {time}, después de esta previsión.",
         "cancelled": "Usted lo canceló.",
         "replanned": "Un cálculo posterior lo desplazó.",
-        "programmed": "Carga completa programada después de la previsión.",
-        "set": "Carga configurada después de la previsión."
+        "programmed": "Había una carga completa programada.",
+        "set": "Esta carga estaba confirmada."
       },
       "title_good": "Un día bien previsto",
       "title_good_so_far": "Bien previsto hasta las {until}",
@@ -3889,7 +3889,7 @@
       "count_one": "{count} día",
       "count_other": "{count} días",
       "unjudged": "Sin evaluar",
-      "told": "Confianza anunciada antes del día:",
+      "told": "Confianza anunciada:",
       "told_level": {
         "good": "alta",
         "fair": "media",
@@ -3911,7 +3911,6 @@
       "too_few": "pocos días para juzgar",
       "gap": {
         "usual": "Diferencia habitual",
-        "day": "Diferencia del día",
         "none": "Ningún día evaluado en este periodo.",
         "sun": "Sol",
         "house": "Casa",
@@ -3949,12 +3948,10 @@
       "uncounted": "{count} h sin precio conocido no están incluidas.",
       "weight": {
         "title": "Lo que más pesó",
-        "day": "Lo que más pesó en la nota:",
-        "among_one": "de {count} día medio o bajo",
-        "among_other": "de {count} días medios o bajos",
         "none": "Todos los días evaluados se previeron bien.",
-        "few": "Pocos días para ver una tendencia.",
-        "unknown": "Sin determinar"
+        "unknown": "Sin determinar",
+        "by": "Días medios o bajos, por criterio",
+        "total": "{count} en total"
       },
       "by_hour": "Diferencia por hora",
       "by_hour_text": "Medido menos previsto. Por encima de cero: más de lo previsto; por debajo: menos. Las diferencias opuestas se compensan en el día.",
@@ -3976,7 +3973,50 @@
       "open_report": "Abrir en Balance",
       "pick_hour": "Intro elige esta hora.",
       "pick_day": "Intro elige este día.",
-      "pick_month": "Intro elige este mes."
+      "pick_month": "Intro elige este mes.",
+      "box": {
+        "day": "Previsiones del día",
+        "detail": "Detalle",
+        "good": "Fiables",
+        "good_text": "Ningún criterio supera su umbral.",
+        "not_yet": "Aún sin evaluar",
+        "not": "Sin evaluar",
+        "today": "Hoy se evaluará mañana, una vez terminado el día.",
+        "soon": "Este día se evaluará en unos minutos.",
+        "not_kept": "El criterio principal de este día no se guardó.",
+        "nothing": "Nada que señalar",
+        "bad_one": "Solo {count} día medio o bajo",
+        "bad_other": "{count} días medios o bajos",
+        "early": "Demasiado pronto",
+        "early_text": "Hacen falta al menos {count} para señalar un criterio.",
+        "tie": "Ninguno destaca",
+        "of_bad": "{count} de los {total} días medios o bajos",
+        "signs": "De ellos, {more} por encima de lo previsto y {less} por debajo."
+      },
+      "cause": {
+        "unknown": "Causa desconocida.",
+        "unknown_at": "Sobre todo de {start} a {end}. Causa desconocida.",
+        "gone": "La causa ya no está disponible: la previsión de un día se guarda 90 días.",
+        "sun_more": "Más producción de la prevista, sobre todo de {start} a {end}.",
+        "sun_less": "Menos producción de la prevista, sobre todo de {start} a {end}.",
+        "unplanned": "De {start} a {end}, {device} funcionó sin estar previsto.",
+        "moved": "De {start} a {end}, {device} funcionó a otra hora de la prevista.",
+        "more": "De {start} a {end}, {device} consumió más de lo previsto.",
+        "less": "De {start} a {end}, {device} consumió menos de lo previsto.",
+        "absent": "De {start} a {end}, {device} debía funcionar y no lo hizo.",
+        "elsewhere": "De {start} a {end}, {device} debía funcionar y lo hizo en otro momento.",
+        "running": "De {start} a {end}, {device} estaba en marcha; su papel es incierto.",
+        "announced": "De {start} a {end}, anunció {device} después de la previsión.",
+        "announced_off": "De {start} a {end}, anunció {device} en parada después de la previsión.",
+        "unattributed": "De {start} a {end}, una parte del consumo no se atribuye a ningún aparato seguido.",
+        "long": "{start} – {end}: {device}",
+        "battery": "De {start} a {end}: {fact}",
+        "charge": "Carga desde la red de {start} a {end} ({kwh}), ausente de la previsión de las {time}.",
+        "charge_first": "Carga desde la red de {start} a {end} ({kwh}), ausente de la primera previsión.",
+        "charge_confirmed": "Carga de red confirmada de {start} a {end} ({kwh}), ausente de la previsión de las {time}.",
+        "charge_confirmed_first": "Carga de red confirmada de {start} a {end} ({kwh}), ausente de la primera previsión.",
+        "charge_more": "Más cargada desde la red de lo previsto de {start} a {end}: {kwh} en vez de {planned}."
+      }
     },
     "wake_house": "Encender de nuevo la casa"
   },

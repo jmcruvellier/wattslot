@@ -3180,8 +3180,8 @@
         "asked": "You requested it at {time}, after this forecast.",
         "cancelled": "You cancelled it.",
         "replanned": "A later calculation moved it.",
-        "programmed": "Full charge scheduled after the forecast.",
-        "set": "Charge set after the forecast."
+        "programmed": "A full charge was scheduled.",
+        "set": "This charge was confirmed."
       },
       "title_good": "A well forecast day",
       "title_good_so_far": "Well forecast up to {until}",
@@ -3889,7 +3889,7 @@
       "count_one": "{count} day",
       "count_other": "{count} days",
       "unjudged": "Not judged",
-      "told": "Confidence given before the day:",
+      "told": "Confidence given:",
       "told_level": {
         "good": "high",
         "fair": "medium",
@@ -3911,7 +3911,6 @@
       "too_few": "too few days to judge",
       "gap": {
         "usual": "Usual gap",
-        "day": "Gap of the day",
         "none": "No judged day in this period.",
         "sun": "Sun",
         "house": "Home",
@@ -3949,12 +3948,10 @@
       "uncounted": "{count} h without a known price are not counted in it.",
       "weight": {
         "title": "What weighed most",
-        "day": "What weighed most on the rating:",
-        "among_one": "out of {count} fair or poor day",
-        "among_other": "out of {count} fair or poor days",
         "none": "Every judged day was well forecast.",
-        "few": "Too few days to show a trend.",
-        "unknown": "Not known"
+        "unknown": "Not known",
+        "by": "Fair or poor days, by criterion",
+        "total": "{count} in total"
       },
       "by_hour": "Gap per hour",
       "by_hour_text": "Measured minus forecast. Above zero: more than forecast; below: less. Opposite gaps cancel out over the day.",
@@ -3976,7 +3973,50 @@
       "open_report": "Open in Report",
       "pick_hour": "Enter selects this hour.",
       "pick_day": "Enter selects this day.",
-      "pick_month": "Enter selects this month."
+      "pick_month": "Enter selects this month.",
+      "box": {
+        "day": "Forecasts of the day",
+        "detail": "Details",
+        "good": "Reliable",
+        "good_text": "No criterion is beyond its threshold.",
+        "not_yet": "Not judged yet",
+        "not": "Not judged",
+        "today": "Today will be judged tomorrow, once the day is over.",
+        "soon": "This day will be judged in a few minutes.",
+        "not_kept": "The main criterion of this day was not kept.",
+        "nothing": "Nothing to report",
+        "bad_one": "Only {count} fair or poor day",
+        "bad_other": "{count} fair or poor days",
+        "early": "Too early to say",
+        "early_text": "At least {count} are needed to name a criterion.",
+        "tie": "None stands out",
+        "of_bad": "{count} of the {total} fair or poor days",
+        "signs": "Of those days, {more} above the forecast and {less} below."
+      },
+      "cause": {
+        "unknown": "Cause unknown.",
+        "unknown_at": "Mostly from {start} to {end}. Cause unknown.",
+        "gone": "The cause is no longer available: the forecast of a day is kept for 90 days.",
+        "sun_more": "More production than forecast, mostly from {start} to {end}.",
+        "sun_less": "Less production than forecast, mostly from {start} to {end}.",
+        "unplanned": "From {start} to {end}, {device} ran without being planned.",
+        "moved": "From {start} to {end}, {device} ran at another time than planned.",
+        "more": "From {start} to {end}, {device} used more than planned.",
+        "less": "From {start} to {end}, {device} used less than planned.",
+        "absent": "From {start} to {end}, {device} was due to run and did not.",
+        "elsewhere": "From {start} to {end}, {device} was due to run and did so at another time.",
+        "running": "From {start} to {end}, {device} was running; its role is uncertain.",
+        "announced": "From {start} to {end}, you announced {device} after the forecast.",
+        "announced_off": "From {start} to {end}, you announced {device} off after the forecast.",
+        "unattributed": "From {start} to {end}, part of the consumption is not attributed to any tracked appliance.",
+        "long": "{start} – {end}: {device}",
+        "battery": "From {start} to {end}: {fact}",
+        "charge": "Charged from the grid from {start} to {end} ({kwh}), absent from the {time} forecast.",
+        "charge_first": "Charged from the grid from {start} to {end} ({kwh}), absent from the first forecast.",
+        "charge_confirmed": "Confirmed grid charge from {start} to {end} ({kwh}), absent from the {time} forecast.",
+        "charge_confirmed_first": "Confirmed grid charge from {start} to {end} ({kwh}), absent from the first forecast.",
+        "charge_more": "Charged more from the grid than planned from {start} to {end}: {kwh} instead of {planned}."
+      }
     },
     "wake_house": "Light the house again"
   },

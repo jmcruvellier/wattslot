@@ -11,7 +11,7 @@ import { forecastAt } from "./Compare";
 import { LEVEL_COLOR, type Criterion } from "./criteriaOf";
 import { shiftDay, type DayReport, type Read } from "./data";
 import { number, useDates } from "./followDates";
-import { gapAxis, gapLevel, LEVELS, TREND, usualGap, weigh, type FollowDay, type GapKey, type Group } from "./followDays";
+import { gapAxis, gapLevel, LEVELS, usualGap, weigh, type FollowDay, type GapKey, type Group } from "./followDays";
 import { ChartHead, LevelKeys } from "./FollowParts";
 import { COLORS } from "./model";
 import { usePanel } from "./panel";
@@ -23,6 +23,7 @@ import { energyText } from "./units";
 const OWN = { production: COLORS.sun, consumption: COLORS.home, battery: COLORS.battery };
 const GREY = "var(--nx-follow-grey)";
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+const EDGE = 63; // place de « +0,5 kWh » : les trois graphiques gardent le même axe des heures
 const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100];
 
 const signed = (value: number, text: string) => (value > 0 ? `+${text}` : text);
@@ -30,24 +31,16 @@ const signed = (value: number, text: string) => (value > 0 ? `+${text}` : text);
 const lastOf = <T,>(items: T[], test: (item: T) => boolean) => items.reduce((found, item, index) => (test(item) ? index : found), -1);
 const isBad = (day: FollowDay | undefined) => day?.level === "fair" || day?.level === "poor";
 
-/** Ce qui a le plus pesé : en Jour son nom, sinon le nombre de jours de chaque critère. */
-export function Weight({ group, period, criteria }: { group: Group; period: Period; criteria: Criterion[] }) {
+/** Le nombre de jours moyens ou faibles de chaque critère. */
+export function Weight({ group, criteria }: { group: Group; criteria: Criterion[] }) {
   const { language, t } = useI18n();
-  if (period === "day") {
-    const name = criteria.find((one) => one.key === group.days[0]?.worst)?.label;
-    return isBad(group.days[0]) && name ? (
-      <p>
-        {t("next.follow.weight.day")} <b>{name}</b>
-      </p>
-    ) : null;
-  }
   const { bad, counts, unknown, first } = weigh(group.days, criteria.map((one) => one.key));
-  if (bad === 0) return <p>{t("next.follow.weight.none")}</p>;
+  if (bad === 0) return null;
   const days = (count: number) => t(`next.follow.count_${number(language, count)}`, { count });
   const rows = [...criteria.map(({ key, label }) => ({ key: key as string, label, count: counts[key] })), ...(unknown > 0 ? [{ key: "unknown", label: t("next.follow.weight.unknown"), count: unknown }] : [])];
   return (
     <div className="nx-follow-weight">
-      <ChartHead title={t("next.follow.weight.title")} span={t(`next.follow.weight.among_${number(language, bad)}`, { count: bad })} />
+      <ChartHead title={t("next.follow.weight.by")} span={t("next.follow.weight.total", { count: bad })} />
       <dl>
         {rows.map(({ key, label, count }) => (
           <div key={key} data-first={key === first || undefined}>
@@ -59,7 +52,6 @@ export function Weight({ group, period, criteria }: { group: Group; period: Peri
           </div>
         ))}
       </dl>
-      {bad < TREND && <p className="nx-note">{t("next.follow.weight.few")}</p>}
     </div>
   );
 }
@@ -125,7 +117,7 @@ function Row({ criterion: { key, label }, group, before, period, note, children 
         <div>
           <dt>{label}</dt>
           <dd>
-            {former !== null && before && <small>{t("next.follow.pair", { name: dates.before(before.start), value: percentText(former) })}</small>}
+            {value !== null && former !== null && before && <small>{t("next.follow.pair", { name: dates.before(before.start), value: percentText(former) })}</small>}
             <span>{said()}</span>
           </dd>
         </div>
@@ -141,9 +133,11 @@ function Hours({ criteria, report: { data: report, error }, ...own }: CriteriaPr
   const { language, t } = useI18n();
   const { go } = usePanel();
   const { group } = own;
-  const [at, setAt] = useState<number | null>(null);
-  const first = report?.first_forecast;
-  const gone = error !== null || (report !== undefined && !first);
+  const judged = group.judged > 0;
+  const [picked, setPicked] = useState<{ day: string; hour: number } | null>(null);
+  // Un jour pas jugé garde ses cadres, vides : la page ne bouge pas en passant par lui.
+  const first = judged ? report?.first_forecast : undefined;
+  const gone = judged && (error !== null || (report !== undefined && !first));
   const gapOf = (key: GapKey, hour: number): number | null => {
     const item = report?.hours.find((one) => one.hour === hour);
     if (!first || !item?.measured) return null;
@@ -152,7 +146,7 @@ function Hours({ criteria, report: { data: report, error }, ...own }: CriteriaPr
   };
   const gaps = Object.fromEntries(criteria.map(({ key }) => [key, HOURS.map((hour) => gapOf(key, hour))])) as Record<GapKey, (number | null)[]>;
   const most = (keys: GapKey[]) => Math.max(0, ...keys.flatMap((key) => (gaps[key] ?? []).map((gap) => Math.abs(gap ?? 0))));
-  const ruleOf = (size: number, least: number) => STEPS.find((step) => step >= least && 2 * step >= size) ?? Math.ceil(size / 2);
+  const ruleOf = (size: number, least: number) => STEPS.find((step) => step >= (first ? least : 0.5) && 2 * step >= size) ?? Math.ceil(size / 2);
   // Soleil et maison à la même échelle : leurs écarts se comparent d'un graphique à l'autre.
   const energy = ruleOf(most(["production", "consumption"]), 0.1);
   const text = (key: GapKey, gap: number | null) => (gap === null ? "—" : signed(gap, key === "battery" ? percentText(gap) : energyText(gap, 2)));
@@ -161,48 +155,43 @@ function Hours({ criteria, report: { data: report, error }, ...own }: CriteriaPr
   const known = [main, ...criteria.map((one) => one.key)].find((key) => gaps[key].some((gap) => gap !== null)) ?? main;
   const size = (hour: number) => Math.abs(gaps[known][hour] ?? 0);
   const largest = HOURS.reduce((best, hour) => (gaps[known][hour] !== null && (gaps[known][best] === null || size(hour) > size(best)) ? hour : best), 12);
-  const shown = at ?? largest;
+  const shown = picked?.day === group.start ? picked.hour : largest;
   const range = (hour: number) => `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)}`;
   return (
     <>
       <h3>{t("next.follow.by_hour")}</h3>
       <p className="nx-note">{t(gone ? "next.follow.hours_gone" : "next.follow.by_hour_text")}</p>
-      {!gone && (
-        <Picked
-          title={first ? range(shown) : t("next.loading")}
-          values={!first ? "" : criteria.map(({ key, label }) => ({ key, label, value: text(key, gaps[key][shown]) }))}
-          open={{ label: t("next.follow.open_report"), go: () => go({ view: "report", period: "day", start: group.start }) }}
-        />
-      )}
+      <Picked
+        title={criteria.some(({ key }) => gaps[key][shown] !== null) ? range(shown) : "—"}
+        values={criteria.map(({ key, label }) => ({ key, label, value: text(key, gaps[key][shown]) }))}
+        open={{ label: t("next.follow.open_report"), go: () => go({ view: "report", period: "day", start: group.start }) }}
+      />
       {criteria.map((criterion) => {
         const { key, label } = criterion;
-        const rule = key === "battery" ? ruleOf(most(["battery"]), 5) : energy;
+        const rule = key === "battery" ? Math.max(5, ruleOf(most(["battery"]), 5)) : energy;
         return (
           <Row key={key} criterion={criterion} {...own}>
-            {gone ? null : !report ? (
-              <div className="nx-plot" aria-busy="true" />
-            ) : (
-              <Plot
-                label={`${t("next.follow.by_hour")} : ${label}`}
-                unit={key === "battery" ? "%" : "kWh"}
-                domain={[0, 24]}
-                ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
-                stops={HOURS.map((hour) => hour + 0.5)}
-                min={0}
-                rules={[-rule, rule]}
-                range={[-2 * rule, 2 * rule]}
-                signed
-                picked={first ? shown + 0.5 : null}
-                onPick={(x) => setAt(Math.floor(x))}
-                pickHint={t("next.follow.pick_hour")}
-                gaps={first ? HOURS.flatMap((hour) => (gaps[key][hour] === null && hour >= first.first_hour ? [{ from: hour, to: hour + 1, partial: false }] : [])) : []}
-                columns={HOURS.map((hour) => ({ from: hour, to: hour + 1, parts: [{ key, color: OWN[key], value: gaps[key][hour] ?? 0 }] }))}
-                read={(x) => {
-                  const hour = Math.min(23, Math.floor(x));
-                  return first ? { title: range(hour), rows: [{ label, value: text(key, gaps[key][hour]), color: OWN[key] }] } : null;
-                }}
-              />
-            )}
+            <Plot
+              label={`${t("next.follow.by_hour")} : ${label}`}
+              unit={key === "battery" ? "%" : "kWh"}
+              domain={[0, 24]}
+              ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
+              stops={first ? HOURS.map((hour) => hour + 0.5) : []}
+              min={0}
+              rules={[-rule, rule]}
+              range={[-2 * rule, 2 * rule]}
+              edge={EDGE}
+              signed
+              picked={first ? shown + 0.5 : null}
+              onPick={first ? (x) => setPicked({ day: group.start, hour: Math.floor(x) }) : undefined}
+              pickHint={t("next.follow.pick_hour")}
+              gaps={first ? HOURS.flatMap((hour) => (gaps[key][hour] === null && hour >= first.first_hour ? [{ from: hour, to: hour + 1, partial: false }] : [])) : []}
+              columns={HOURS.map((hour) => ({ from: hour, to: hour + 1, parts: [{ key, color: OWN[key], value: gaps[key][hour] ?? 0 }] }))}
+              read={(x) => {
+                const hour = Math.min(23, Math.floor(x));
+                return first ? { title: range(hour), rows: [{ label, value: text(key, gaps[key][hour]), color: OWN[key] }] } : null;
+              }}
+            />
           </Row>
         );
       })}
@@ -362,10 +351,10 @@ function Months({ criteria, ...own }: CriteriaProps) {
 export function Criteria(props: CriteriaProps) {
   const { t } = useI18n();
   const { group, period } = props;
-  if (group.judged === 0)
+  if (group.judged === 0 && period !== "day")
     return (
       <section>
-        <h3>{t(period === "day" ? "next.follow.gap.day" : "next.follow.gap.usual")}</h3>
+        <h3>{t("next.follow.gap.usual")}</h3>
         <p className="nx-note">{t("next.follow.gap.none")}</p>
       </section>
     );

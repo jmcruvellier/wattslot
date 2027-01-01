@@ -46,6 +46,7 @@ export interface PlotProps {
   faint?: boolean; // un négatif infime n'ajoute pas de graduation sous zéro
   rules?: number[]; // graduations choisies, des seuils par exemple, à la place des rondes ; zéro s'y ajoute
   range?: [number, number]; // étendue minimale de l'axe, avec ``rules``
+  edge?: number; // place des graduations de gauche, au moins : la même pour des graphiques l'un sous l'autre
   signed?: boolean; // « +10 » : des écarts
   flags?: number[]; // un petit triangle au-dessus de ces positions
   tight?: boolean; // l'axe s'arrête aux valeurs, sans aller à la graduation ronde suivante
@@ -137,6 +138,7 @@ export default function Plot({
   tight = false,
   rules,
   range = [0, 0],
+  edge = AXIS,
   signed = false,
   flags = [],
   children,
@@ -179,7 +181,7 @@ export default function Plot({
   const longest = topLabel(Math.max(top, -bottom)).length;
   const rows = Math.max(1, Math.round((top - bottom) / step));
   const counts = counted && countAxis(Math.max(0, ...counted.points.map((point) => point.y ?? 0)), rows);
-  const [padL, padR] = gutters ?? [Math.max(AXIS, longest * 6.8 + 8) * zoom, right ? 50 * zoom : counts ? (String(counts.top).length * 6.8 + 14) * zoom : 8];
+  const [padL, padR] = gutters ?? [Math.max(edge, longest * 6.8 + 8) * zoom, right ? 50 * zoom : counts ? (String(counts.top).length * 6.8 + 14) * zoom : 8];
   const width = Math.max(0, size.width - padL - padR);
   const sx = (x: number) => padL + ((x - domain[0]) / (domain[1] - domain[0] || 1)) * width;
   const sy = (y: number) => padT + (1 - (y - bottom) / (top - bottom || 1)) * height;

@@ -9,7 +9,7 @@ import Help from "../common/Help";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import PhasesCard from "../plan/PhasesCard";
-import { endClock, percentText, sharePart, shareText, time, wholeHour } from "../plan/format";
+import { endClock, percentText, sharePart, shareText, wholeHour } from "../plan/format";
 import { LevelPill, QualityBadge } from "../plan/QualityBadge";
 import { capitalized } from "../plan/sky";
 import type { CardLine, DayView, LineKey } from "../plan/types";
@@ -17,7 +17,7 @@ import DeviceSavings from "./DeviceSavings";
 import { measuredOnly, shiftDay, useApi, useDay, useNowMinute, type Accuracy, type Balance, type DayReport, type DeviceEnergy, type Estimate, type PeriodReport, type Unmeasured } from "./data";
 import { chargeBehind, complete, dayCostState, gapText, shownSaving, type CostState } from "./cost";
 import { GapKeys } from "./coverage";
-import { Gaps } from "./Gaps";
+import { usePrecision } from "./Gaps";
 import HistoryWait from "./HistoryWait";
 import { EnergyList } from "./EnergyList";
 import { countedOnce, leastOf } from "./upstream";
@@ -703,19 +703,9 @@ function Trend({ line, capacity, percent }: { line: Pick<CardLine, "key" | "esti
 /** Ce que valait la première prévision, d'après les seules heures mesurées. Rien n'est conclu
  * quand elles manquent. */
 function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) {
-  const { language, t } = useI18n();
+  const { t } = useI18n();
   const ok = accuracy.status === "ok" && accuracy.level !== null;
-  const missing = accuracy.missing ?? [];
-  const badge = t(`next.precision_level.${accuracy.level}`);
-  const partial = today || (accuracy.until ?? 24) < 24;
-  const compared = accuracy.made_at
-    ? t(partial ? "next.gaps.compared_so_far" : "next.gaps.compared", { hours: accuracy.hours, time: time(accuracy.made_at, language), until: wholeHour(accuracy.until ?? 24, language) })
-    : t(today ? "next.precision_so_far" : "next.precision_day", { hours: accuracy.hours, time: wholeHour(accuracy.until ?? 24, language) });
-  const title = t(accuracy.level !== "good" ? "next.gaps.title" : partial ? "next.gaps.title_good_so_far" : "next.gaps.title_good", { until: wholeHour(accuracy.until ?? 24, language) });
-  const said = [
-    accuracy.recalibrated_points !== null && t("next.recalibrated", { points: percentText(Math.abs(accuracy.recalibrated_points)), time: wholeHour(accuracy.recalibrated_hour ?? 0, language) }),
-    missing.length > 0 && t("next.precision_missing", { items: missing.map((key) => t(key === "battery" ? "next.battery" : `next.line.${key}`)).join(", ") }),
-  ];
+  const detail = usePrecision(accuracy, today);
   return (
     <div>
       <dt>
@@ -724,12 +714,7 @@ function Precision({ accuracy, today }: { accuracy: Accuracy; today: boolean }) 
       </dt>
       <dd>
         {ok ? (
-          <LevelPill level={accuracy.level!} badge={badge} title={title} name={`${t("next.precision")} : ${badge}`} aside={<small>{compared}</small>}>
-            <Gaps accuracy={accuracy} today={partial} />
-            {said.filter(Boolean).map((line) => (
-              <p key={String(line)}>{line}</p>
-            ))}
-          </LevelPill>
+          <LevelPill {...detail} name={`${t("next.precision")} : ${detail.badge}`} />
         ) : (
           <small>{t(`next.precision_none.${accuracy.status === "ok" ? "incomplete" : accuracy.status}`)}</small>
         )}

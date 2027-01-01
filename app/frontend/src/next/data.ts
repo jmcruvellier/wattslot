@@ -17,6 +17,12 @@ export function forgetReads(): void {
   cache.clear();
 }
 
+/** Lit d'avance une page voisine, pour l'afficher sans attente. Un échec ne dit rien : elle sera
+ * lue pour de bon en l'ouvrant. */
+export function readAhead(url: string): void {
+  if (!cache.has(url)) void getJson<unknown>(url).then((data) => cache.set(url, data)).catch(() => undefined);
+}
+
 export interface Read<T> {
   data: T | undefined;
   error: number | null; // code HTTP ; 0 : serveur injoignable
