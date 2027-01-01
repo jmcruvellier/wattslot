@@ -723,10 +723,14 @@
         "at": "from"
       },
       "quiet": {
-        "label": "Quiet hours",
+        "label": "Silence",
         "from": "from",
         "to": "to",
-        "summary": "quiet from {start} to {end}"
+        "summary": "quiet from {start} to {end}",
+        "none": "None",
+        "own": "Custom hours",
+        "sleep": "sleep hours ({start} – {end})",
+        "sleep_off": "sleep hours (off)"
       },
       "kinds": {
         "recommendation": {
@@ -953,6 +957,21 @@
       "tools_standalone": "Open WebUI must be able to reach the app's address on your local network.",
       "optional": "optional",
       "tools_help": "To chat in Open WebUI itself"
+    },
+    "sleep": {
+      "title": "Sleep hours",
+      "hours": "Hours",
+      "enabled": "Use sleep hours",
+      "enabled_help": "In the home's time zone",
+      "empty": "Choose two different times.",
+      "messages": "Silence notifications",
+      "messages_help": "The chosen messages are not sent during these hours. This choice does not turn them on.",
+      "disabled": "Off",
+      "own": "Custom hours, from {start} to {end}",
+      "night_start": "When silenced, a start at night would not be announced",
+      "waits": "The message waits until the silence ends",
+      "summary": "From {start} to {end}",
+      "summary_off": "Off"
     }
   },
   "connection_page": {
@@ -2810,7 +2829,8 @@
         "tools": "Advanced tools",
         "help": "Help and support",
         "news": "What's new",
-        "cost": "Price of the installation"
+        "cost": "Price of the installation",
+        "sleep": "Sleep hours"
       },
       "words": {
         "tariff": "tariff price off-peak standing charge",
@@ -2831,7 +2851,8 @@
         "backup": "export import share",
         "tools": "template graph library ontology",
         "help": "feedback bug donation glossary news",
-        "cost": "purchase grant payback savings panels battery"
+        "cost": "purchase grant payback savings panels battery",
+        "sleep": "sleep night quiet silence do not disturb"
       },
       "with_both": "With panels and battery",
       "with_solar": "With solar panels",

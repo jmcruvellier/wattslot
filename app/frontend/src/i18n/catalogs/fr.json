@@ -723,10 +723,14 @@
         "at": "à partir de"
       },
       "quiet": {
-        "label": "Heures de silence",
+        "label": "Silence",
         "from": "de",
         "to": "à",
-        "summary": "silence de {start} à {end}"
+        "summary": "silence de {start} à {end}",
+        "none": "Aucun",
+        "own": "Horaires personnalisés",
+        "sleep": "heures de sommeil ({start} – {end})",
+        "sleep_off": "heures de sommeil (désactivées)"
       },
       "kinds": {
         "recommendation": {
@@ -953,6 +957,21 @@
       "tools_standalone": "Open WebUI doit pouvoir joindre l'adresse de l'application sur votre réseau local.",
       "optional": "facultatif",
       "tools_help": "Pour discuter dans Open WebUI lui-même"
+    },
+    "sleep": {
+      "title": "Heures de sommeil",
+      "hours": "Horaires",
+      "enabled": "Utiliser des heures de sommeil",
+      "enabled_help": "À l'heure de la maison",
+      "empty": "Choisissez deux heures différentes.",
+      "messages": "Silence des notifications",
+      "messages_help": "Les messages choisis ne partent pas pendant ces heures. Ce choix ne les active pas.",
+      "disabled": "Désactivée",
+      "own": "Horaires personnalisés, de {start} à {end}",
+      "night_start": "En silence, un départ de nuit ne serait pas annoncé",
+      "waits": "Le message attend la fin du silence",
+      "summary": "De {start} à {end}",
+      "summary_off": "Désactivées"
     }
   },
   "connection_page": {
@@ -2810,7 +2829,8 @@
         "tools": "Outils avancés",
         "help": "Aide et soutien",
         "news": "Nouveautés",
-        "cost": "Prix de l'installation"
+        "cost": "Prix de l'installation",
+        "sleep": "Heures de sommeil"
       },
       "words": {
         "tariff": "tarif prix heures creuses Tempo EJP abonnement",
@@ -2831,7 +2851,8 @@
         "backup": "exporter importer partager",
         "tools": "modèle graphe bibliothèque ontologie",
         "help": "avis bug don lexique nouveautés",
-        "cost": "achat aide prime rentabilité économies panneaux batterie"
+        "cost": "achat aide prime rentabilité économies panneaux batterie",
+        "sleep": "sommeil nuit silence dormir déranger calme"
       },
       "with_both": "Avec panneaux et batterie",
       "with_solar": "Avec panneaux photovoltaïques",

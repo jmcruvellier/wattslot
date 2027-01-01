@@ -5933,7 +5933,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 /* Calcul, notifications et assistant : deux colonnes, un groupe jamais coupé en deux. */
-.nx-set-page:is([data-page="calculation"], [data-page="notifications"], [data-page="assistant"]) .settings-page {
+.nx-set-page:is([data-page="calculation"], [data-page="notifications"], [data-page="sleep"], [data-page="assistant"]) .settings-page {
   columns: 2 26em;
   column-gap: var(--s6);
 }

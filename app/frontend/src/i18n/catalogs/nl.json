@@ -723,10 +723,14 @@
         "at": "vanaf"
       },
       "quiet": {
-        "label": "Stille uren",
+        "label": "Stilte",
         "from": "van",
         "to": "tot",
-        "summary": "stilte van {start} tot {end}"
+        "summary": "stilte van {start} tot {end}",
+        "none": "Geen",
+        "own": "Eigen tijden",
+        "sleep": "slaaptijden ({start} – {end})",
+        "sleep_off": "slaaptijden (uit)"
       },
       "kinds": {
         "recommendation": {
@@ -953,6 +957,21 @@
       "tools_standalone": "Open WebUI moet het adres van de app op uw lokale netwerk kunnen bereiken.",
       "optional": "optioneel",
       "tools_help": "Om in Open WebUI zelf te chatten"
+    },
+    "sleep": {
+      "title": "Slaaptijden",
+      "hours": "Tijden",
+      "enabled": "Slaaptijden gebruiken",
+      "enabled_help": "In de tijd van het huis",
+      "empty": "Kies twee verschillende tijden.",
+      "messages": "Stilte voor meldingen",
+      "messages_help": "De gekozen berichten worden in deze uren niet verstuurd. Deze keuze zet ze niet aan.",
+      "disabled": "Uit",
+      "own": "Eigen tijden, van {start} tot {end}",
+      "night_start": "Bij stilte wordt een start in de nacht niet aangekondigd",
+      "waits": "Het bericht wacht tot het einde van de stilte",
+      "summary": "Van {start} tot {end}",
+      "summary_off": "Uit"
     }
   },
   "connection_page": {
@@ -2810,7 +2829,8 @@
         "tools": "Geavanceerde hulpmiddelen",
         "help": "Hulp en steun",
         "news": "Nieuw",
-        "cost": "Prijs van de installatie"
+        "cost": "Prijs van de installatie",
+        "sleep": "Slaaptijden"
       },
       "words": {
         "tariff": "tarief prijs daluren",
@@ -2831,7 +2851,8 @@
         "backup": "exporteren importeren delen",
         "tools": "sjabloon graaf bibliotheek ontologie",
         "help": "feedback fout gift woordenlijst nieuw",
-        "cost": "aankoop subsidie terugverdientijd besparing panelen batterij"
+        "cost": "aankoop subsidie terugverdientijd besparing panelen batterij",
+        "sleep": "slaap nacht stil rust storen"
       },
       "with_both": "Met panelen en batterij",
       "with_solar": "Met zonnepanelen",

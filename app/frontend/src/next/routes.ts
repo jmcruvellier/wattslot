@@ -16,6 +16,7 @@ export const SETTINGS_PAGES = [
   "rules",
   "add",
   "notifications",
+  "sleep",
   "assistant",
   "display",
   "status",
