@@ -61,8 +61,9 @@ const HEAD = 26; // au-dessus de la plus haute graduation : unités et heures cr
 const SHADE_CHAR = 6.6; // largeur d'un caractère, au plus grand des petits textes
 const BADGE = 34; // demi-largeur de l'heure courante, écrite là par la frise
 
-/** Infobulle de tous les graphiques : à côté du point lu, à la hauteur du pointeur, dans le cadre. */
-export function Tip({ reading, ...place }: { reading: Reading; x: number; y: number; lift: number; width: number; height: number; avoid: number[]; above?: number }) {
+/** Infobulle de tous les graphiques : à côté du point lu, à la hauteur du pointeur, dans le cadre.
+ * ``quiet`` : ce qu'elle lit a déjà son nom pour un lecteur d'écran. */
+export function Tip({ reading, quiet, ...place }: { reading: Reading; quiet?: boolean; x: number; y: number; lift: number; width: number; height: number; avoid: number[]; above?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [own, setOwn] = useState<{ width: number; height: number; text: string } | null>(null);
   const text = reading.title + reading.rows.map((row) => row.label + (row.until ?? "") + row.value + (row.last ?? "") + (row.planned ?? "")).join();
@@ -75,7 +76,7 @@ export function Tip({ reading, ...place }: { reading: Reading; x: number; y: num
   const size = own?.text === text ? own : null;
   const { left, top } = size ? placeTip(place, size) : { left: 0, top: 0 };
   return (
-    <div ref={box} className="nx-reading" role="status" data-pair={reading.columns?.length} style={{ left, top, visibility: size ? undefined : "hidden" }}>
+    <div ref={box} className="nx-reading" role={quiet ? undefined : "status"} aria-hidden={quiet} data-pair={reading.columns?.length} style={{ left, top, visibility: size ? undefined : "hidden" }}>
       <strong>{reading.title}</strong>
       {reading.columns && (
         <span>
