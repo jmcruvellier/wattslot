@@ -97,6 +97,7 @@ EFFECTS: dict[tuple[str, str], Effect] = {
     # Une demande faite à l'assistant le dit elle-même (``Recalculation.changed_from``).
     ("POST", "/api/assistant/chat"): NONE,
     ("POST", "/api/assistant/chat/stream"): NONE,
+    ("POST", "/api/assistant/dictation"): NONE,  # rend un texte, que l'utilisateur envoie
     # Fin de la planification, geste de plus, résultat ouvert.
     ("POST", "/api/planning/pending/compute"): NONE,
     ("POST", "/api/planning/pending/keep"): NONE,

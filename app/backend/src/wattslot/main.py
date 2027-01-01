@@ -67,6 +67,7 @@ from wattslot import (
 from wattslot.aggregation import PERIODS, Aggregate, AggregationStatus, Aggregator
 from wattslot.assistant import chat as assistant_chat
 from wattslot.assistant import context as assistant_context
+from wattslot.assistant import dictation as assistant_dictation
 from wattslot.assistant import facts as assistant_facts
 from wattslot.assistant import home_config as assistant_home_config
 from wattslot.assistant import open_webui
@@ -1009,6 +1010,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=502, detail=str(error)) from error
         found = await assistant_home_config.home_config(client)
         return found.model_copy(update={"chat": settings.home_assistant_chat})
+
+    @app.get("/api/assistant/dictation")
+    async def get_dictation(request: Request) -> assistant_dictation.Dictation:
+        """Dictée d'une question : le moteur vocal de l'assistant préféré de HA, ou pourquoi elle
+        n'est pas possible."""
+        return await assistant_dictation.state_of(request.app.state.home_assistant)
+
+    @app.post("/api/assistant/dictation")
+    async def post_dictation(request: Request) -> assistant_dictation.Transcript:
+        """Transcrit le son du corps (WAV 16 kHz, mono) ; rien n'en est gardé. 422 pour un son
+        refusé, 503 sans HA connecté, 502 si son moteur vocal n'a pas répondu."""
+        client = connected_client(request)
+        target = settings.home_assistant
+        if target is None:
+            raise HTTPException(status_code=503, detail="Home Assistant non connecté")
+        try:
+            audio = await assistant_dictation.read_audio(request.stream())
+            return await assistant_dictation.transcribe(client, target, audio)
+        except assistant_dictation.AudioError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        except assistant_dictation.DictationError as error:
+            raise HTTPException(status_code=502, detail=error.code) from error
 
     @app.get("/api/assistant/open-webui")
     def get_open_webui(request: Request) -> open_webui.OpenWebUIState:

@@ -1,0 +1,159 @@
+"""Dictée : le son part au moteur vocal de l'assistant préféré de Home Assistant."""
+
+import asyncio
+import io
+import json
+import threading
+import wave
+from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.fake_home_assistant import default_responses, fake_home_assistant, running_client
+from tests.test_health import _settings
+from wattslot.assistant import dictation
+from wattslot.main import create_app
+from wattslot.runtime import HomeAssistantTarget
+
+ENGINE = "stt.voix"
+
+
+def _pipelines(**fields: Any) -> dict[str, Any]:
+    preferred = {"id": "p1", "language": "fr", "stt_engine": ENGINE, "stt_language": "fr-FR"}
+    return {
+        "pipelines": [{"id": "p0", "stt_engine": "stt.autre"}, preferred | fields],
+        "preferred_pipeline": "p1",
+    }
+
+
+def _responses(**fields: Any) -> dict[str, Any]:
+    state = {"entity_id": ENGINE, "state": "unknown", "attributes": {"friendly_name": "Voix"}}
+    return default_responses() | {
+        "assist_pipeline/pipeline/list": _pipelines(**fields),
+        "get_states": [state],
+    }
+
+
+def _sound(seconds: float = 0.1, rate: int = 16_000, channels: int = 1) -> bytes:
+    out = io.BytesIO()
+    with wave.open(out, "wb") as sound:
+        sound.setnchannels(channels)
+        sound.setsampwidth(2)
+        sound.setframerate(rate)
+        sound.writeframes(bytes(int(seconds * rate) * 2 * channels))
+    return out.getvalue()
+
+
+async def _chunks(audio: bytes) -> AsyncIterator[bytes]:
+    for at in range(0, len(audio), 65_536):
+        yield audio[at : at + 65_536]
+
+
+@contextmanager
+def _rest(status: int, reply: object) -> Iterator[tuple[str, list[dict[str, Any]]]]:
+    """API REST de HA : adresse du WebSocket correspondante, et requêtes reçues."""
+    received: list[dict[str, Any]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            received.append({"path": self.path, "headers": dict(self.headers), "body": body})
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(json.dumps(reply).encode())
+
+        def log_message(self, format: str, *args: Any) -> None: ...
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"ws://127.0.0.1:{server.server_port}/api/websocket", received
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+async def _transcribe(url: str, responses: dict[str, Any]) -> str:
+    async with running_client(fake_home_assistant(responses)) as client:
+        target = HomeAssistantTarget(url, "jeton")
+        return (await dictation.transcribe(client, target, _sound())).text
+
+
+async def _state(responses: dict[str, Any]) -> dictation.Dictation:
+    async with running_client(fake_home_assistant(responses)) as client:
+        return await dictation.state_of(client)
+
+
+def test_the_sound_goes_to_the_engine_of_the_preferred_assistant() -> None:
+    with _rest(200, {"text": " Combien hier ? ", "result": "success"}) as (url, received):
+        text = asyncio.run(_transcribe(url, _responses()))
+
+    assert text == "Combien hier ?"
+    (request,) = received
+    assert request["path"] == "/api/stt/stt.voix"
+    assert request["headers"]["Authorization"] == "Bearer jeton"
+    assert "language=fr-FR" in request["headers"]["X-Speech-Content"]
+    assert request["body"] == _sound()
+
+
+def test_silence_gives_an_empty_text() -> None:
+    with _rest(200, {"text": "", "result": "success"}) as (url, _):
+        assert asyncio.run(_transcribe(url, _responses())) == ""
+
+
+@pytest.mark.parametrize(
+    ("status", "reply", "code"),
+    [
+        (200, {"text": None, "result": "error"}, "engine_failed"),
+        (401, {}, "token_refused"),
+        (404, {}, "no_engine"),
+        (415, {}, "unsupported"),
+        (500, {}, "engine_failed"),
+    ],
+)
+def test_a_failure_is_named(status: int, reply: object, code: str) -> None:
+    with (
+        _rest(status, reply) as (url, _),
+        pytest.raises(dictation.DictationError) as failure,
+    ):
+        asyncio.run(_transcribe(url, _responses()))
+
+    assert failure.value.code == code
+
+
+def test_the_page_knows_whether_dictation_is_possible() -> None:
+    ready = asyncio.run(_state(_responses()))
+    assert (ready.state, ready.engine, ready.language) == ("ready", "Voix", "fr-FR")
+    # Sans langue propre à la voix, celle de l'assistant.
+    assert asyncio.run(_state(_responses(stt_language=None))).language == "fr"
+    assert asyncio.run(_state(_responses(stt_engine=None))).state == "no_engine"
+    # Liste illisible : ce n'est pas la même chose qu'un moteur absent.
+    assert asyncio.run(_state(default_responses())).state == "unavailable"
+
+
+@pytest.mark.parametrize(
+    "audio",
+    [
+        b"",
+        b"pas du son",
+        _sound(rate=48_000),
+        _sound(channels=2),
+        _sound(seconds=0),
+        _sound(seconds=dictation.LONGEST_S + 1),
+    ],
+    ids=["vide", "texte", "48 kHz", "stéréo", "sans échantillon", "trop long"],
+)
+def test_another_sound_is_refused(audio: bytes) -> None:
+    with pytest.raises(dictation.AudioError):
+        asyncio.run(dictation.read_audio(_chunks(audio)))
+
+
+def test_without_home_assistant(tmp_path: Path) -> None:
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        assert api.get("/api/assistant/dictation").json()["state"] == "disconnected"
+        assert api.post("/api/assistant/dictation", content=_sound()).status_code == 503
