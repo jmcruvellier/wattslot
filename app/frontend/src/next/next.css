@@ -7678,11 +7678,11 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
 /* Textes rares et longs (`longText`) : le toit commence sous les mesures du haut, la terrasse finit au-dessus de celles
  * du bas. Les autres gardent la maison à sa place. */
 @media (min-width: 900px) {
-  .nx .nx-now > .nx-moment[data-long="always"] {
+  .nx .nx-now .nx-moment[data-long="always"] {
     min-height: 380px;
   }
 
-  .nx .nx-now > .nx-moment[data-long="always"] > :is(img, .nx-roofed) {
+  .nx .nx-now .nx-moment[data-long="always"] > :is(img, .nx-roofed) {
     --measure: calc(var(--sz) * 6.2);
     --roof: max(0px, (var(--sz) * 7 - 0.14 * (100cqh - var(--measure))) / 0.86);
     inset: var(--roof) 8% var(--measure);
@@ -7690,27 +7690,27 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     height: calc(100% - var(--measure) - var(--roof));
   }
 
-  .nx .nx-now > .nx-moment[data-long="always"][data-pool] > :is(img, .nx-roofed) {
+  .nx .nx-now .nx-moment[data-long="always"][data-pool] > :is(img, .nx-roofed) {
     --measure: calc(var(--sz) * 6.2 + 11.5cqw);
     inset: var(--roof) 17.5% var(--measure);
     width: 65%;
   }
 
-  .nx .nx-now > .nx-moment[data-long="always"] > .nx-metric:is([data-which="sun"], [data-which="home"]) {
+  .nx .nx-now .nx-moment[data-long="always"] > .nx-metric:is([data-which="sun"], [data-which="home"]) {
     top: var(--s2);
   }
 
-  .nx .nx-now > .nx-moment[data-long="always"] > .nx-metric:is([data-which="battery"], [data-which="grid"]) {
+  .nx .nx-now .nx-moment[data-long="always"] > .nx-metric:is([data-which="battery"], [data-which="grid"]) {
     bottom: var(--s2);
   }
 }
 
 @media (min-width: 900px) and (max-width: 1300px), (min-width: 900px) and (max-height: 870px) {
-  .nx .nx-now > .nx-moment[data-long="small"] {
+  .nx .nx-now .nx-moment[data-long="small"] {
     min-height: 380px;
   }
 
-  .nx .nx-now > .nx-moment[data-long="small"] > :is(img, .nx-roofed) {
+  .nx .nx-now .nx-moment[data-long="small"] > :is(img, .nx-roofed) {
     --measure: calc(var(--sz) * 6.2);
     --roof: max(0px, (var(--sz) * 7 - 0.14 * (100cqh - var(--measure))) / 0.86);
     inset: var(--roof) 8% var(--measure);
@@ -7718,17 +7718,17 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
     height: calc(100% - var(--measure) - var(--roof));
   }
 
-  .nx .nx-now > .nx-moment[data-long="small"][data-pool] > :is(img, .nx-roofed) {
+  .nx .nx-now .nx-moment[data-long="small"][data-pool] > :is(img, .nx-roofed) {
     --measure: calc(var(--sz) * 6.2 + 11.5cqw);
     inset: var(--roof) 17.5% var(--measure);
     width: 65%;
   }
 
-  .nx .nx-now > .nx-moment[data-long="small"] > .nx-metric:is([data-which="sun"], [data-which="home"]) {
+  .nx .nx-now .nx-moment[data-long="small"] > .nx-metric:is([data-which="sun"], [data-which="home"]) {
     top: var(--s2);
   }
 
-  .nx .nx-now > .nx-moment[data-long="small"] > .nx-metric:is([data-which="battery"], [data-which="grid"]) {
+  .nx .nx-now .nx-moment[data-long="small"] > .nx-metric:is([data-which="battery"], [data-which="grid"]) {
     bottom: var(--s2);
   }
 }
@@ -10346,4 +10346,128 @@ html:has(.nx-ask[data-large]) {
   gap: var(--s3);
   padding-top: var(--s3);
   border-top: 1px solid var(--nx-line-strong);
+}
+
+/* ---- La maison en plein écran ----
+ * Hors du plein écran, l'enveloppe ne compte pas : la maison et l'âge des relevés se placent comme
+ * sans elle. En plein écran, elle couvre tout, et les fiches passent au-dessus. */
+.nx-scene {
+  display: contents;
+}
+
+.nx-moment {
+  touch-action: manipulation; /* au doigt, deux touches n'agrandissent pas la page */
+  user-select: none;
+}
+
+.nx-scene-place {
+  flex: none;
+}
+
+.nx-scene[data-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: block;
+  overflow: hidden;
+  background: var(--bg);
+  touch-action: pinch-zoom; /* la page dessous ne défile pas */
+  --full-size: clamp(14px, 2vmin, 26px);
+  --full-num: clamp(26px, 5.4vmin, 76px);
+}
+
+.nx .nx-scene[data-full] > .nx-moment {
+  --sz: var(--full-size);
+  --tall: 625; /* hauteur de la maison dans son image, du faîte à la terrasse */
+  position: absolute;
+  inset: 0;
+  display: block;
+  min-height: 0;
+  padding: 0;
+  container-type: size;
+  font-size: var(--sz);
+  touch-action: inherit;
+}
+
+.nx .nx-scene[data-full] > .nx-moment[data-pool] {
+  --tall: 815; /* jusqu'au bord de la piscine */
+}
+
+/* Entre les mesures, agrandie une fois et demie au plus : au-delà, l'image serait floue. */
+.nx .nx-scene[data-full] > .nx-moment > :is(img, .nx-roofed) {
+  --zoom: min((100cqw - 2 * clamp(96px, 15cqw, 230px)) / 900, (100cqh - max(18cqh, 84px)) / var(--tall), 1.5px);
+  position: absolute;
+  inset: calc(50cqh - (98 + var(--tall) / 2) * var(--zoom)) auto auto calc(50cqw - 562 * var(--zoom));
+  width: calc(1104 * var(--zoom));
+  max-width: none;
+  height: calc(736 * var(--zoom));
+  margin: 0;
+}
+
+/* En hauteur : la maison prend la largeur, deux mesures au-dessus, deux au-dessous. */
+@container (max-aspect-ratio: 1.15) {
+  .nx .nx-scene[data-full] > .nx-moment > :is(img, .nx-roofed) {
+    --zoom: min(88cqw / 985, (100cqh - 2 * (var(--full-num) * 3 + 40px)) / var(--tall), 1.5px);
+  }
+}
+
+.nx .nx-scene[data-full] > .nx-moment > .nx-metric {
+  position: absolute;
+  inset: auto;
+  gap: 4px;
+  margin: 0;
+  padding: 8px;
+}
+
+.nx .nx-scene[data-full] > .nx-moment > .nx-metric:is([data-which="sun"], [data-which="home"]) {
+  top: max(2.5cqmin, 10px);
+}
+
+.nx .nx-scene[data-full] > .nx-moment > .nx-metric:is([data-which="battery"], [data-which="grid"]) {
+  bottom: max(4.5cqmin, 26px);
+}
+
+.nx .nx-scene[data-full] > .nx-moment > .nx-metric:is([data-which="sun"], [data-which="battery"]) {
+  left: max(3cqmin, 10px);
+}
+
+.nx .nx-scene[data-full] > .nx-moment > .nx-metric:is([data-which="home"], [data-which="grid"]) {
+  right: max(3cqmin, 10px);
+}
+
+.nx .nx-scene[data-full] > .nx-moment > .nx-metric :is(span, small) {
+  font-size: var(--full-size);
+}
+
+.nx .nx-scene[data-full] > .nx-moment > .nx-metric b {
+  font-size: var(--full-num);
+}
+
+.nx .nx-scene[data-full] > .nx-age {
+  position: absolute;
+  inset: auto 0 8px;
+  padding: 0;
+  pointer-events: none;
+}
+
+/* Le reste de la page attend dessous, hors de portée du clavier. */
+.nx:has(.nx-scene[data-full]) :is(.nx-top, .nx-phone-bar, .nx-now > :not(.nx-scene), .nx-split[data-detail="false"] > .nx-right),
+.nx:has(.nx-scene[data-full]) > .nx-ask {
+  visibility: hidden;
+}
+
+/* Une fiche ouverte depuis la maison : par-dessus, à droite ; sur téléphone, toute la place. */
+.nx:has(.nx-scene[data-full]) .nx-split[data-detail="true"] > .nx-right {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 26;
+  width: min(100%, max(420px, 42vw));
+  overflow: hidden auto;
+  background: var(--bg);
+}
+
+@media (max-width: 899px) {
+  .nx:has(.nx-scene[data-full]) .nx-split[data-detail="true"] > .nx-right {
+    width: 100%;
+  }
 }
