@@ -2,17 +2,19 @@
 // d'abord un cycle de plus ; modifier vise une demande précise, choisie dans la liste. Suivre et
 // annuler une demande se fait là où on la voit : Planning.
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { postJson, putJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { cycleLabels } from "../plan/cycleLabel";
 import { planAgain } from "../plan/declared";
 import { clock, hour } from "../plan/format";
+import { usePlanning } from "../plan/recalculation";
 import { shiftDay, useNowMinute } from "./data";
 import { useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel } from "./panel";
+import { PlanBand } from "./PlanBand";
 import { dayText, pending, uidOf, useRequests, type UserRequest, wish } from "./requests";
 import { useShell } from "./shell";
 import { Btn, Message, Plain } from "./ui";
@@ -25,7 +27,6 @@ interface Wanted {
 }
 
 const MODES: Mode[] = ["asap", "on", "by"];
-const SHOWN_MS = 10_000;
 const NOON = 12;
 // « avant 24 h » ne limiterait rien.
 const FINISH_HOURS = Array.from({ length: 23 }, (_, index) => index + 1);
@@ -55,12 +56,8 @@ export function RunPanel() {
   const [picked, setPicked] = useState<string | null>(null);
   const [wanted, setWanted] = useState(fresh);
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
-  const [asked, setAsked] = useState<UserRequest | null>(null);
-  useEffect(() => {
-    if (!asked) return;
-    const timer = window.setTimeout(() => setAsked(null), SHOWN_MS);
-    return () => window.clearTimeout(timer);
-  }, [asked]);
+  const [asked, setAsked] = useState(false); // l'appareil seul de la maison ne se rouvre pas aussitôt
+  usePlanning();
 
   const title = <h2>{t("next.nav.run")}</h2>;
   if (!devices) return <div className="nx-ask-run">{title}<Message title={t(failed ? "requests.error" : "next.loading")} /></div>;
@@ -74,7 +71,7 @@ export function RunPanel() {
     setPicked(key);
     setWanted(fresh);
     setState("idle");
-    setAsked(null);
+    setAsked(false);
   };
   const ask = async () => {
     if (!chosen) return;
@@ -85,13 +82,12 @@ export function RunPanel() {
       setState("idle");
       setPicked(null);
       setWanted(fresh);
-      setAsked(found);
-      planAgain();
+      setAsked(true);
+      planAgain(found.id);
     } catch {
       setState("failed");
     }
   };
-  const name = (key: string) => devices.find((item) => item.key === key)?.name ?? key;
   const labels = cycleLabels(own.flatMap((item) => (item.cycle ? [item.cycle] : [])));
   const placed = (item: UserRequest) =>
     item.planned_day && item.start_min != null
@@ -100,15 +96,7 @@ export function RunPanel() {
 
   return (
     <div className="nx-ask-run">
-      {asked && (
-        <p className="nx-asked" role="status">
-          <Glyph name="check" size={18} />
-          <span>
-            <b>{name(asked.device)}</b> {wish(asked, today, language, t)}
-          </span>
-          <Btn onClick={() => open({ kind: "requests", day: today, focus: uidOf(asked) })}>{t("next.asked.see")}</Btn>
-        </p>
-      )}
+      <PlanBand />
       {title}
       <div className="nx-ask-devices" role="group" aria-label={t("requests.device")}>
         {devices.map((item) => {
@@ -160,6 +148,7 @@ export function RunPanel() {
 export function EditPanel({ request: id }: { request: number }) {
   const { t } = useI18n();
   const { requests, devices, failed } = useRequests();
+  usePlanning(false); // le résultat reste annoncé dans l'en-tête
   const found = requests?.find((item) => item.id === id);
   if (!requests || !devices) return <Message title={t(failed ? "requests.error" : "next.loading")} />;
   if (!found || found.status !== "open") return <Message title={t("next.asked.gone")} />;
@@ -202,7 +191,7 @@ export function RequestEdit({ request, onClose }: { request: UserRequest; onClos
     setState("busy");
     try {
       await putJson(`api/requests/${request.id}`, datesOf(wanted));
-      planAgain();
+      planAgain(request.id);
       onClose();
     } catch {
       setState("failed");

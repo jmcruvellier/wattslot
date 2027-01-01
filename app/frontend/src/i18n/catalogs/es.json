@@ -2833,7 +2833,13 @@
       "refresh_done": "Actualizados",
       "compute_short": "Recalcular",
       "compute_running": "Cálculo…",
-      "compute_done": "Recalculado"
+      "compute_done": "Recalculado",
+      "planned": "Recálculo previsto",
+      "recomputed": "Plan recalculado",
+      "placed_one": "{count} solicitud colocada",
+      "placed_other": "{count} solicitudes colocadas",
+      "unplaced_one": "{count} solicitud sin hueco",
+      "unplaced_other": "{count} solicitudes sin hueco"
     },
     "set": {
       "search": "Buscar un ajuste",
@@ -3567,7 +3573,20 @@
         "power_low": "Menos potencia de lo habitual: {value} en lugar de {usual}"
       },
       "next_day": "{time} del día siguiente",
-      "crossed": "Un ciclo que pasa de medianoche cuenta aquí entero; el balance del día se detiene a medianoche."
+      "crossed": "Un ciclo que pasa de medianoche cuenta aquí entero; el balance del día se detiene a medianoche.",
+      "saved_one": "{count} solicitud guardada",
+      "saved_other": "{count} solicitudes guardadas",
+      "saved_changes": "Cambios guardados",
+      "when_computed": "Se calcula al salir o tras 2 min de pausa. Las horas ya previstas pueden cambiar.",
+      "compute": "Calcular ahora",
+      "see_all": "Ver las solicitudes",
+      "compute_failed": "No se ha podido recalcular el plan.",
+      "retry": "Reintentar",
+      "set_at": "previsto {day} a las {time}",
+      "set_day": "previsto {day}",
+      "set_none": "sin hueco",
+      "to_come": "hora por confirmar",
+      "no_slot": "no se ha encontrado hueco"
     },
     "unmetered": {
       "name": "Aparatos sin sensor",
@@ -3771,7 +3790,6 @@
         "only": "Solo para ese día. ≈ {energy} para {length}, a su potencia habitual.",
         "from": "De",
         "to": "a",
-        "later": "Su elección se ha guardado, pero no se ha podido recalcular el plan. Se hará en el próximo cálculo.",
         "row_off": "no funcionará",
         "row_on": "funcionará, {hours}",
         "told": "anunciado",

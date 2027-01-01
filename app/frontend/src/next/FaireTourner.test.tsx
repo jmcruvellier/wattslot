@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setHomeTimeZone } from "../i18n/homeTime";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { forgetStarts } from "../plan/declared";
+import { forgetPlanning, requested, type Progress } from "../plan/recalculation";
 import { TODAY, WEEK } from "../plan/testViews";
 import type { DayView } from "../plan/types";
 import { forgetReads, type DayCycle } from "./data";
@@ -66,6 +67,10 @@ function twice(statuses = [status("Lave-linge", 14), status("Lave-linge #2", 18)
   };
 }
 
+// Calcul du planning, tel que le serveur le dit, et ce qu'on lui a demandé.
+let progress: Progress;
+let told: string[];
+
 /** ``report`` : le bilan du jour est lu, et la frise de Journée se dessine. */
 function server(view: DayView, requests: UserRequest[], report: boolean | DayCycle[] = false) {
   const sent: string[] = [];
@@ -76,11 +81,20 @@ function server(view: DayView, requests: UserRequest[], report: boolean | DayCyc
       const method = init?.method ?? "GET";
       if (method !== "GET") {
         const body = init?.body ? JSON.parse(String(init.body)) : null;
+        if (/planning\/(pending|outcome)/.test(url)) {
+          told.push(`${url.slice("api/planning/".length)}${body?.requests ? ` ${body.requests}` : ""}`);
+          return Response.json(progress);
+        }
         sent.push(`${method} ${decodeURIComponent(url)}${body ? ` ${JSON.stringify(body)}` : ""}`);
         if (method === "DELETE") return new Response(null, { status: 204 });
         if (url === "api/requests") return Response.json(request(9, body), { status: 201 });
         return Response.json({ errors: [], ...body });
       }
+      if (url === "api/freshness") {
+        const source = { at: "2026-10-17T09:00:00Z", late: false };
+        return Response.json({ moment: "2026-10-17T09:05:00Z", connected: true, instant: source, history: source, weather: { ...source, configured: true }, plan: { ...source, manual: false, failed: false } });
+      }
+      if (url === "api/planning/progress") return Response.json(progress);
       if (url.startsWith("api/history/day/")) return report ? Response.json(dayReport({ day: DAY, cycles: Array.isArray(report) ? report : [] })) : new Response("{}", { status: 404 });
       if (url.startsWith("api/views/today")) return Response.json(view);
       if (url.startsWith("api/views/week")) return Response.json(WEEK);
@@ -134,6 +148,9 @@ afterEach(() => {
   vi.useRealTimers();
   forgetStarts();
   forgetReads();
+  forgetPlanning();
+  progress = { state: "idle", runs: 1 };
+  told = [];
   setHomeTimeZone(undefined);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -153,7 +170,7 @@ describe("« Faire tourner »", () => {
     await press("Ajouter une heure limite");
     await press("Demander");
     await waitFor(() => expect(sent).toEqual(['POST api/requests {"device":"dryer","latest":"2026-10-20","flexible":true,"finish_hour":12,"another":false}']));
-    expect(await screen.findByText(/demandé au plus tard mardi 20 octobre/)).toBeInTheDocument();
+    expect(await screen.findByText("1 demande enregistrée")).toBeInTheDocument();
   });
 
   it("heure limite : jamais proposée passée, ni gardée passée pour aujourd'hui", async () => {
@@ -285,7 +302,7 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     show();
     await openTab();
     expect(await button("Modifier la demande, Lave-linge")).toBeInTheDocument();
-    expect(card("Lave-linge")).toHaveTextContent("Pas encore placé");
+    expect(card("Lave-linge")).toHaveTextContent("Pas de créneau trouvé");
   });
 
   it("l'onglet : ouvertes et terminées en encarts, annulées en lignes ; la pastille compte les ouvertes", async () => {
@@ -300,7 +317,7 @@ describe("un cycle, parmi deux demandes du même appareil", () => {
     show();
     await openTab();
     const read = (part: string) => [...document.querySelectorAll(part)].map((item) => item.textContent);
-    await waitFor(() => expect(read(".nx-asks > li:not(.nx-done) > div:first-of-type > span")).toEqual(["Prévu de 18h à 19h30", "Pas encore placé"]));
+    await waitFor(() => expect(read(".nx-asks > li:not(.nx-done) > div:first-of-type > span")).toEqual(["Prévu de 18h à 19h30", "Pas de créneau trouvé"]));
     expect(read(".nx-asks-ended button > span")).toEqual(["Annulée à 10h54"]);
     expect(card("Lave-linge #1")).toHaveTextContent("Terminé, de 8h à 9h30");
     expect(document.querySelector(".nx-asks-sum")).toBeNull(); // il reste à lancer
@@ -497,5 +514,113 @@ describe("demandes sans bloc, ou closes", () => {
     const day = (moment: Date) => moment.toISOString().slice(0, 10);
     expect(closedAlone(all, "washer", ["2026-10-17T08:00:00Z"], day).map((item) => item.id)).toEqual([2]);
     expect(closedAlone(all, "washer", [], day).map((item) => item.id)).toEqual([1, 2]);
+  });
+});
+
+describe("planification : un seul calcul pour plusieurs demandes", () => {
+  const head = () => document.querySelector(".nx-top .nx-sync-button");
+  const band = () => document.querySelector(".nx-asked");
+  const ask = async (device: string) => {
+    await press(new RegExp(`^${device} ?1 en attente`));
+    await press(/^(Demander|Ajouter un cycle)/);
+    await waitFor(() => expect(band()).not.toBeNull());
+  };
+  const placed = request(9, { device: "dryer", planned_day: DAY, start_min: 1080, cycle: "Sèche-linge" });
+
+  it("rien ne part tant qu'on reste ; quitter « Faire tourner » lance le calcul", async () => {
+    server(twice(), [request(9, { device: "dryer" })]);
+    show();
+    await press("Faire tourner");
+    progress = { state: "planned", runs: 1, asked: [9] };
+    await ask("Sèche-linge");
+    await waitFor(() => expect(head()).toHaveTextContent("Recalcul automatique prévu"));
+    expect(band()).toHaveTextContent("1 demande enregistrée");
+    expect(band()).toHaveTextContent("Sèche-linge");
+    expect(told).not.toContain("pending/compute");
+    // Voir la liste n'est pas quitter : la planification continue.
+    await press("Voir les demandes");
+    await waitFor(() => expect(band()).toHaveTextContent("Calcul à la sortie ou après 2 min de pause"));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(told).not.toContain("pending/compute");
+    window.location.hash = "#/report/day";
+    await waitFor(() => expect(told).toContain("pending/compute"), { timeout: 3000 });
+  });
+
+  it("« Calculer maintenant », puis les heures sur place, sans rien dans l'en-tête", async () => {
+    server(twice(), [placed]);
+    show();
+    await press("Faire tourner");
+    progress = { state: "planned", runs: 1, asked: [9] };
+    await ask("Sèche-linge");
+    await press("Calculer maintenant");
+    expect(told).toContain("pending/compute");
+    progress = { state: "idle", runs: 2, placed: [9] };
+    await waitFor(() => expect(band()).toHaveTextContent("Sèche-linge prévu aujourd'hui à 18h"), { timeout: 3000 });
+    expect(told).toContain("outcome/seen 9");
+    expect(head()).toHaveTextContent("Données à jour");
+  });
+
+  it("le résultat s'annonce dans l'en-tête jusqu'à ce qu'on l'ouvre ; ses demandes sont encadrées", async () => {
+    progress = { state: "idle", runs: 2, placed: [1, 2] };
+    server(twice(), PLACED);
+    show();
+    await waitFor(() => expect(head()).toHaveTextContent("2 demandes placées"));
+    fireEvent.click(head()!);
+    progress = { state: "idle", runs: 2 };
+    await waitFor(() => expect(document.querySelectorAll(".nx-asks li[data-focus]")).toHaveLength(2));
+    expect(told).toEqual(["outcome/seen 1,2"]);
+    expect(head()).not.toHaveTextContent("placées");
+  });
+
+  it("le résultat d'une autre demande reste annoncé pendant qu'on en fait une nouvelle", async () => {
+    progress = { state: "idle", runs: 2, placed: [1] };
+    server(twice(), [...PLACED, placed]);
+    show();
+    await press("Faire tourner");
+    progress = { state: "planned", runs: 2, asked: [9], placed: [1] };
+    await ask("Sèche-linge");
+    await waitFor(() => expect(head()).toHaveTextContent("Recalcul automatique prévu"));
+    expect(told.filter((one) => one.startsWith("outcome"))).toEqual([]);
+    await press("Calculer maintenant");
+    progress = { state: "idle", runs: 3, placed: [1, 9] };
+    await waitFor(() => expect(band()).toHaveTextContent("Sèche-linge prévu aujourd'hui à 18h"), { timeout: 3000 });
+    expect(told).toContain("outcome/seen 9");
+    expect(head()).toHaveTextContent("1 demande placée");
+  });
+
+  it("quitter pendant un calcul fait suivre aussitôt la demande qu'il ne couvre pas", async () => {
+    progress = { state: "running", runs: 1 };
+    server(twice(), [request(9, { device: "dryer" })]);
+    show();
+    await press("Faire tourner");
+    progress = { state: "running", runs: 1, asked: [9] };
+    await ask("Sèche-linge");
+    window.location.hash = "#/report/day";
+    await waitFor(() => expect(told).toContain("pending/compute"), { timeout: 3000 });
+  });
+
+  it("une demande sans créneau passe devant celles qui sont placées", async () => {
+    progress = { state: "idle", runs: 2, placed: [1], unplaced: [4] };
+    server(twice(), [...PLACED, request(4, { device: "dryer" })]);
+    show();
+    await waitFor(() => expect(head()).toHaveTextContent("1 demande sans créneau"));
+    expect(head()).toHaveAttribute("data-problem", "true");
+  });
+
+  it("calcul échoué : la demande est dite gardée, et se recalcule", async () => {
+    progress = { state: "failed", runs: 2, asked: [9] };
+    server(twice(), [request(9, { device: "dryer" })]);
+    show();
+    await waitFor(() => expect(head()).toHaveTextContent("Planning non recalculé"));
+    await press("Faire tourner");
+    expect(await screen.findByRole("alert")).toHaveTextContent("1 demande enregistrée");
+    await press("Réessayer");
+    await waitFor(() => expect(told).toContain("pending/compute"));
+  });
+
+  it("annulée hors de l'écran des demandes, elle se calcule aussitôt", async () => {
+    server(twice(), PLACED);
+    requested();
+    await waitFor(() => expect(told).toEqual(["pending/compute"]));
   });
 });

@@ -37,14 +37,14 @@ const open = vi.fn<(panel: Panel | null) => void>();
 const text = () => document.body.textContent?.replace(/[\u00a0\u202f]/g, " ") ?? "";
 const button = (name: string) => screen.queryByRole("button", { name });
 
-function show(devices: DayDevice[], { day = DAY, first_hour = 0, run = 200, put = 200, focus = "" } = {}) {
+function show(devices: DayDevice[], { day = DAY, first_hour = 0, put = 200, focus = "" } = {}) {
   const sent: { method: string; url: string; body: unknown }[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const [url, method] = [String(input), init?.method ?? "GET"];
-      if (method !== "GET" || url === "api/planning/settled") sent.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null });
-      const status = url === "api/planning/settled" ? run : method === "PUT" ? put : 200;
+      if (method !== "GET" && !url.startsWith("api/planning/")) sent.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null });
+      const status = method === "PUT" ? put : 200;
       return Response.json({ day, first_hour, devices } satisfies DayDevices, { status });
     }),
   );
@@ -77,11 +77,10 @@ it("prévu d'habitude : ne tournera pas, gardé puis recalculé", async () => {
   expect(text()).toContain("≈ 3,1 kWh comptés dans la prévision");
   expect(button("Tournera, Climatisation")).toBeVisible(); // les mêmes choix pour tous
   await userEvent.click(button("Ne tournera pas, Climatisation")!);
-  await waitFor(() => expect(sent).toHaveLength(2));
+  await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent).toEqual([
     { method: "PUT", url: `api/unmetered/days/${DAY}/clim`, body: { runs: false } },
-    { method: "GET", url: "api/planning/settled", body: null },
-  ]);
+      ]);
 });
 
 it("rarement utilisé : tournera à ses heures, ou à d'autres, avec l'énergie de la durée choisie", async () => {
@@ -138,12 +137,6 @@ it("partage ou puissance inconnus : dit pourquoi, et où le préciser", async ()
   expect(text()).toContain("Puissance inconnue");
   await userEvent.click(button("Modifier, Four")!);
   expect(open).toHaveBeenCalledWith({ kind: "unmetered", act: "edit", id: "four" });
-});
-
-it("calcul impossible : le choix est dit gardé ; refusé : l'échec est dit", async () => {
-  show([clim()], { run: 503 });
-  await userEvent.click(await screen.findByRole("button", { name: "Ne tournera pas, Climatisation" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Votre choix est gardé");
 });
 
 it("choix refusé : rien n'est recalculé", async () => {

@@ -1,7 +1,9 @@
 """Calcul demandé par une action, garanti par le serveur (note 46)."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+import threading
+from collections.abc import Awaitable, Callable, Collection
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,7 @@ from wattslot.planning import recalculation
 from wattslot.planning.recalculation import Recalculation
 from wattslot.planning.sources import ForecastUnavailable
 from wattslot.storage.database import open_database
+from wattslot.user_requests import Outcome, UserRequest, outcome
 
 WRITES = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -69,7 +72,14 @@ def scene(
     database = open_database(tmp_path)
 
     async def played() -> None:
-        tracked = Recalculation(database)
+        # Demande paire : placée ; impaire : sans créneau ; à partir de 90 : plus en attente.
+        tracked = Recalculation(
+            database,
+            lambda ids: Outcome(
+                placed=[one for one in sorted(ids) if one < 90 and one % 2 == 0],
+                unplaced=[one for one in sorted(ids) if one < 90 and one % 2],
+            ),
+        )
         work = Work(tracked)
         if start:
             tracked.start(work, lambda: True)
@@ -138,12 +148,13 @@ def test_a_failure_is_told_and_the_next_run_repairs_it(
         await tracked.changed()
         assert await tracked.settled() == code
         assert tracked.error == code
-        assert tracked.progress().state == "idle"  # il attend le calcul de l'heure
+        assert tracked.progress().state == "failed"  # il attend « Réessayer », ou l'heure
         await asyncio.sleep(0.02)
         assert work.calls == 1
         await work()
         assert tracked.error is None
         assert await tracked.settled() is None
+        assert tracked.progress().state == "idle"
 
     scene(tmp_path, play)
 
@@ -234,3 +245,246 @@ def test_confirming_the_first_cycle_changes_nothing(tmp_path: Path) -> None:
         assert tracked.wanted == 0
         assert api.post("/api/planning/launched", json={"device": "Lave-linge #2"}).is_success
         assert tracked.wanted == 1
+
+
+# ---- Demandes regroupées
+
+
+def test_grouped_requests_wait_for_the_end_of_the_planning(tmp_path: Path) -> None:
+    async def play(tracked: Recalculation, work: Work) -> None:
+        await tracked.changed(grouped=True, asked=[2])
+        await tracked.changed(grouped=True, asked=[4])
+        await asyncio.sleep(0.03)
+        assert work.calls == 0
+        assert tracked.progress().state == "planned"
+        assert tracked.progress().asked == [2, 4]
+        assert await tracked.settled() is None  # elles ne retiennent personne
+        tracked.release()
+        assert tracked.progress().state == "waiting"
+        assert await tracked.settled() is None
+        assert work.calls == 1
+        told = tracked.progress()
+        assert (told.state, told.asked, told.placed) == ("idle", [], [2, 4])
+        tracked.release()  # plus rien à calculer
+        await asyncio.sleep(0.02)
+        assert work.calls == 1
+
+    scene(tmp_path, play)
+
+
+def test_the_pause_starts_the_run_and_a_gesture_delays_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recalculation, "PAUSE_S", 0.4)
+    monkeypatch.setattr(recalculation, "LIMIT_S", 1.0)
+
+    async def play(tracked: Recalculation, work: Work) -> None:
+        clock = asyncio.get_running_loop().time
+        tracked.keep()  # sans changement en attente, un geste ne prévoit rien
+        assert tracked.progress().state == "idle"
+        start = clock()
+        await tracked.changed(grouped=True)
+        while not work.calls:  # des gestes sans fin : la limite l'emporte
+            tracked.keep()
+            await asyncio.sleep(0.05)
+        assert 0.9 < clock() - start < 3
+        await tracked.settled()
+        start = clock()
+        await tracked.changed(grouped=True)
+        while work.calls < 2:
+            await asyncio.sleep(0.02)
+        assert 0.35 < clock() - start < 0.95  # une seule pause, sans geste
+
+    scene(tmp_path, play)
+
+
+def test_another_run_takes_the_grouped_requests_along(tmp_path: Path) -> None:
+    """« Fait » ou le calcul de l'heure : rien ne reste à calculer ensuite."""
+
+    async def play(tracked: Recalculation, work: Work) -> None:
+        await tracked.changed(grouped=True, asked=[2])
+        await tracked.changed()
+        assert await tracked.settled() is None
+        assert (work.calls, tracked.progress().state) == (1, "idle")
+        await tracked.changed(grouped=True, asked=[6])
+        await work()
+        assert tracked.progress().state == "idle"
+        assert tracked.progress().placed == [2, 6]
+        await asyncio.sleep(0.02)
+        assert work.calls == 2
+
+    scene(tmp_path, play)
+
+
+def test_a_request_made_during_a_run_keeps_waiting(tmp_path: Path) -> None:
+    async def play(tracked: Recalculation, work: Work) -> None:
+        work.hold = asyncio.Event()
+        await tracked.changed(grouped=True, asked=[2, 4])
+        tracked.release()
+        while not work.calls:
+            await asyncio.sleep(0)
+        await tracked.changed(grouped=True, asked=[4])  # modifiée pendant le calcul
+        work.hold.set()
+        assert await tracked.settled() is None
+        told = tracked.progress()
+        assert (told.state, told.asked, told.placed) == ("planned", [4], [2])
+        assert work.calls == 1
+
+    scene(tmp_path, play)
+
+
+def test_what_became_of_the_requests_is_kept_until_seen(tmp_path: Path) -> None:
+    async def asked(tracked: Recalculation, work: Work) -> None:
+        await tracked.changed(asked=[2, 3, 4, 90])
+        await tracked.settled()
+        await tracked.changed(dropped=[4])  # annulée
+        await tracked.settled()
+
+    async def after_a_restart(tracked: Recalculation, work: Work) -> None:
+        told = tracked.progress()
+        assert (told.placed, told.unplaced) == ([2], [3])
+        await tracked.seen([2, 3])
+
+    async def seen(tracked: Recalculation, work: Work) -> None:
+        assert tracked.progress().placed == tracked.progress().unplaced == []
+
+    for play in (asked, after_a_restart, seen):
+        scene(tmp_path, play)
+
+
+def test_grouped_requests_survive_a_restart(tmp_path: Path) -> None:
+    async def asked(tracked: Recalculation, work: Work) -> None:
+        await tracked.changed(grouped=True, asked=[2])
+        assert work.calls == 0
+
+    async def restarted(tracked: Recalculation, work: Work) -> None:
+        assert await tracked.settled() is None
+        assert (work.calls, tracked.progress().placed) == (1, [2])
+
+    scene(tmp_path, asked)
+    scene(tmp_path, restarted)
+
+
+def test_trying_again_after_a_failure(tmp_path: Path) -> None:
+    async def play(tracked: Recalculation, work: Work) -> None:
+        work.errors = [ValueError("x")]
+        await tracked.changed(grouped=True, asked=[2])
+        tracked.release()
+        assert await tracked.settled() == "internal"
+        assert (tracked.progress().state, tracked.progress().asked) == ("failed", [2])
+        tracked.release()
+        assert await tracked.settled() is None
+        assert (tracked.progress().state, tracked.progress().placed) == ("idle", [2])
+
+    scene(tmp_path, play)
+
+
+def test_a_request_filed_outside_a_route_is_computed(tmp_path: Path) -> None:
+    async def play(tracked: Recalculation, work: Work) -> None:
+        await asyncio.to_thread(tracked.changed_from, 2)
+        while not tracked.progress().placed:
+            await asyncio.sleep(0)
+        assert work.calls == 1
+
+    scene(tmp_path, play)
+
+
+def test_the_outcome_of_each_request() -> None:
+    today = date(2026, 6, 10)
+
+    def asked(number: int, **extra: Any) -> UserRequest:
+        return UserRequest(
+            id=number, device="washer", created_at=datetime(2026, 6, 10, tzinfo=UTC), **extra
+        )
+
+    requests = [
+        asked(1, planned_day=today, start_min=900),
+        asked(2, planned_day=today),  # prévue aujourd'hui, absente du plan
+        asked(3),  # aucun jour
+        asked(4, planned_day=today + timedelta(days=3)),
+        asked(5, planned_day=today + timedelta(days=1), start_min=540),
+        asked(6, planned_day=today, start_min=600, launched_on=today),
+        asked(7, status="cancelled"),
+        asked(8, planned_day=today, start_min=700),  # pas demandée
+        # Datée, sans jour affecté : sa date n'est pas un créneau. Trop loin, elle attend.
+        asked(9, planned_day=today + timedelta(days=3), latest=today + timedelta(days=3)),
+        asked(10, planned_day=today + timedelta(days=12), latest=today + timedelta(days=12)),
+    ]
+    assigned = {"app-4": today + timedelta(days=3), "app-9": None}
+    found = outcome(requests, {*range(1, 8), 9, 10}, assigned, today)
+    assert (found.placed, found.unplaced) == ([1, 4, 5], [2, 3, 9])
+
+
+def test_an_old_announcement_does_not_hide_a_newer_outcome(tmp_path: Path) -> None:
+    async def play(tracked: Recalculation, work: Work) -> None:
+        verdict = Outcome(placed=[12])
+        tracked._judge = lambda ids: verdict
+        await tracked.changed(asked=[12])
+        await tracked.settled()
+        old = tracked.progress().runs
+        verdict = Outcome(unplaced=[12])  # modifiée depuis un autre appareil
+        await tracked.changed(asked=[12])
+        await tracked.settled()
+        await tracked.seen([12], old)
+        assert tracked.progress().unplaced == [12]
+        await tracked.seen([12], tracked.progress().runs)
+        assert tracked.progress().unplaced == []
+
+    scene(tmp_path, play)
+
+
+def test_a_restart_still_refuses_an_old_announcement(tmp_path: Path) -> None:
+    old = 0
+
+    async def before(tracked: Recalculation, work: Work) -> None:
+        nonlocal old
+        old = tracked.progress().runs - 1
+        await tracked.changed(asked=[2])
+        await tracked.settled()
+
+    async def after(tracked: Recalculation, work: Work) -> None:
+        await tracked.seen([2], old)
+        assert tracked.progress().placed == [2]
+        await tracked.seen([2], tracked.progress().runs)
+        assert tracked.progress().placed == []
+
+    for play in (before, after):
+        scene(tmp_path, play)
+
+
+def test_cancelled_while_its_outcome_is_read(tmp_path: Path) -> None:
+    async def play(tracked: Recalculation, work: Work) -> None:
+        reading, go = threading.Event(), threading.Event()
+
+        def judge(ids: Collection[int]) -> Outcome:
+            reading.set()
+            go.wait(5)
+            return Outcome(placed=sorted(ids))
+
+        tracked._judge = judge
+        await tracked.changed(asked=[2, 4])
+        await asyncio.to_thread(reading.wait, 5)
+        await tracked.changed(grouped=True, dropped=[2])
+        go.set()
+        await tracked.settled()
+        assert tracked.progress().placed == [4]
+
+    scene(tmp_path, play)
+
+
+def test_an_unreadable_outcome_is_read_by_the_next_run(tmp_path: Path) -> None:
+    async def play(tracked: Recalculation, work: Work) -> None:
+        good = tracked._judge
+
+        def broken(ids: Collection[int]) -> Outcome:
+            raise OSError
+
+        tracked._judge = broken
+        await tracked.changed(asked=[2])
+        await tracked.settled()
+        assert (tracked.progress().state, tracked.progress().asked) == ("idle", [2])
+        tracked._judge = good
+        await work()
+        assert tracked.progress().placed == [2]
+
+    scene(tmp_path, play)

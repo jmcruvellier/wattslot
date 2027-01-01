@@ -6,9 +6,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { deleteRequest, putJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
-import { refresh } from "../plan/declared";
+import { planAgain } from "../plan/declared";
 import { duration, wholeHour } from "../plan/format";
-import { planSettled } from "../plan/recalculation";
 import { capitalized } from "../plan/sky";
 import Button from "../ui/Button";
 import { shiftDay, useApi, type EstimateIcon } from "./data";
@@ -74,7 +73,7 @@ function Card({ device, data, focused }: { device: DayDevice; data: DayDevices; 
   const { language, t } = useI18n();
   const { open } = usePanel();
   const [other, setOther] = useState(false);
-  const [state, setState] = useState<"idle" | "saving" | "failed" | "later">("idle");
+  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
   const box = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (focused) box.current?.scrollIntoView?.({ block: "nearest" });
@@ -85,7 +84,7 @@ function Card({ device, data, focused }: { device: DayDevice; data: DayDevices; 
   const energy = { energy: energyText(device.told_kwh) };
   const busy = state === "saving";
 
-  /** Le choix d'abord, puis le nouveau plan : un calcul qui échoue ne perd pas le choix. */
+  /** Le choix est gardé aussitôt ; son calcul attend les suivants. */
   const save = async (change: () => Promise<unknown>) => {
     setState("saving");
     try {
@@ -95,14 +94,8 @@ function Card({ device, data, focused }: { device: DayDevice; data: DayDevices; 
       return;
     }
     setOther(false);
-    void refresh();
-    try {
-      await planSettled();
-      await refresh();
-      setState("idle");
-    } catch {
-      setState("later");
-    }
+    setState("idle");
+    planAgain();
   };
   const url = `api/unmetered/days/${data.day}/${device.id}`;
   const tell = (body: { runs: boolean; start?: number; end?: number }) => void save(() => putJson(url, body));
@@ -163,7 +156,6 @@ function Card({ device, data, focused }: { device: DayDevice; data: DayDevices; 
       {other && device.can_move && <OtherHours device={device} first={data.first_hour} busy={busy} onChoose={(start, end) => tell({ runs: true, start, end })} />}
       {busy && <p role="status">{t("next.asked.saving")}</p>}
       {state === "failed" && <p role="alert">{t("next.failed")}</p>}
-      {state === "later" && <p role="alert">{t("next.unmetered.day.later")}</p>}
     </li>
   );
 }

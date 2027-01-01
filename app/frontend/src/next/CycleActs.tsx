@@ -173,7 +173,7 @@ export function CycleActs({ where, reading, label, file = null, times = false, c
                 if (asking === "launch") {
                   setFold(null);
                   void confirmStart(target);
-                } else if (request) void run(() => deleteRequest(`api/requests/${request.id}`), planAgain);
+                } else if (request) void run(() => deleteRequest(`api/requests/${request.id}`), () => planAgain());
               }}
             >
               {t(asking === "launch" ? "starts.waits_yes" : asking === "remove" ? "next.asked.remove_yes" : "starts.cancel_request")}

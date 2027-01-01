@@ -10,6 +10,7 @@ import { homeDay } from "../i18n/homeTime";
 import { useI18n } from "../i18n/I18nProvider";
 import { hour } from "../plan/format";
 import Button from "../ui/Button";
+import { computeNow } from "../plan/recalculation";
 import { REQUESTS_EVENT } from "./pendingLatest";
 
 export interface RequestDevice {
@@ -102,6 +103,7 @@ export default function RequestForm({
       setFlexible(false);
       setFinish("");
       window.dispatchEvent(new Event(REQUESTS_EVENT));
+      computeNow();
       onAsked();
     } catch {
       setFailed(true);

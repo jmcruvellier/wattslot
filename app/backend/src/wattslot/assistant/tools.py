@@ -1546,6 +1546,7 @@ def request_device(
     found = user_requests.ask(
         state.database, key, latest, now, another=another, finish_hour=finish_hour, flexible=True
     )
+    state.recalculation.changed_from(found.id)
     return {
         "device": name,
         "latest_date": found.latest.isoformat() if found.latest else None,

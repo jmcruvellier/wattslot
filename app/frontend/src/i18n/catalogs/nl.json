@@ -2833,7 +2833,13 @@
       "refresh_done": "Vernieuwd",
       "compute_short": "Herberekenen",
       "compute_running": "Berekening…",
-      "compute_done": "Herberekend"
+      "compute_done": "Herberekend",
+      "planned": "Herberekening gepland",
+      "recomputed": "Planning herberekend",
+      "placed_one": "{count} aanvraag ingepland",
+      "placed_other": "{count} aanvragen ingepland",
+      "unplaced_one": "{count} aanvraag zonder tijdslot",
+      "unplaced_other": "{count} aanvragen zonder tijdslot"
     },
     "set": {
       "search": "Zoek een instelling",
@@ -3567,7 +3573,20 @@
         "power_low": "Minder vermogen dan gewoonlijk: {value} in plaats van {usual}"
       },
       "next_day": "{time} de volgende dag",
-      "crossed": "Een cyclus die middernacht passeert telt hier volledig; het dagoverzicht stopt om middernacht."
+      "crossed": "Een cyclus die middernacht passeert telt hier volledig; het dagoverzicht stopt om middernacht.",
+      "saved_one": "{count} aanvraag opgeslagen",
+      "saved_other": "{count} aanvragen opgeslagen",
+      "saved_changes": "Wijzigingen opgeslagen",
+      "when_computed": "Berekening bij het verlaten of na 2 min pauze. Al geplande tijden kunnen veranderen.",
+      "compute": "Nu berekenen",
+      "see_all": "Aanvragen bekijken",
+      "compute_failed": "De planning kon niet worden herberekend.",
+      "retry": "Opnieuw proberen",
+      "set_at": "gepland {day} om {time}",
+      "set_day": "gepland {day}",
+      "set_none": "geen tijdslot gevonden",
+      "to_come": "tijd volgt",
+      "no_slot": "geen tijdslot gevonden"
     },
     "unmetered": {
       "name": "Apparaten zonder sensor",
@@ -3771,7 +3790,6 @@
         "only": "Alleen voor die dag. ≈ {energy} voor {length}, op het gebruikelijke vermogen.",
         "from": "Van",
         "to": "tot",
-        "later": "Uw keuze is bewaard, maar het plan kon niet opnieuw worden berekend. Dat gebeurt bij de volgende berekening.",
         "row_off": "draait niet",
         "row_on": "draait, {hours}",
         "told": "aangekondigd",

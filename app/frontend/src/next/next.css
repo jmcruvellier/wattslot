@@ -858,7 +858,7 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 @media (min-width: 1400px) {
   /* Largeur du plus long état : « Faire tourner » ne bouge pas quand un calcul commence. */
   .nx-top .nx-sync-button {
-    min-width: 14.7em;
+    min-width: 15.8em;
   }
 }
 
@@ -895,14 +895,25 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   color: var(--nx-alert-ink);
 }
 
-/* Un calcul en cours n'est ni une réussite ni un problème. */
-.nx-sync-button i[data-running="true"] {
+/* Un calcul prévu ou en cours n'est ni une réussite ni un problème. */
+.nx-sync-button i:is([data-running="true"], [data-planned]) {
   background: var(--surface-alt);
   color: var(--text);
 }
 
 .nx-sync-button i[data-running="true"] svg {
   animation: nx-turn 1s linear infinite;
+}
+
+/* Un résultat à ouvrir se lit comme un lien. */
+.nx .nx-sync-button[data-outcome] {
+  color: var(--text);
+}
+
+.nx-sync-button[data-outcome] > span {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
 @keyframes nx-turn {
@@ -9627,8 +9638,57 @@ html:has(.nx-ask[data-large]) {
   font-size: var(--sm);
 }
 
+.nx-asked > svg {
+  flex: none;
+}
+
 .nx-asked > span {
+  display: grid;
   flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nx-asked small {
+  font-size: inherit;
+}
+
+.nx .nx-asked .nx-btn {
+  border-color: color-mix(in srgb, currentcolor 35%, transparent);
+  background: none;
+  color: inherit;
+}
+
+.nx-asked[data-level="alert"] {
+  background: var(--nx-alert-soft);
+  color: var(--nx-alert-ink);
+}
+
+/* Les gestes sous le texte : deux boutons n'y tiendraient pas à côté. */
+.nx-asked[data-stacked] {
+  flex-wrap: wrap;
+}
+
+.nx-asked[data-stacked] > span {
+  flex: 1 1 calc(100% - 18px - var(--s2));
+  max-width: calc(100% - 18px - var(--s2));
+}
+
+.nx-asked[data-stacked] > div {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.nx .nx-asked .nx-link {
+  justify-content: center;
+  color: inherit;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
 .nx-ask-devices {
@@ -9878,6 +9938,13 @@ html:has(.nx-ask[data-large]) {
 
 .nx-asks span[data-tone="late"] {
   color: var(--nx-alert);
+}
+
+.nx-asks span[data-tone="missing"] {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--nx-alert-ink);
 }
 
 .nx-asks span[data-tone="ok"] {

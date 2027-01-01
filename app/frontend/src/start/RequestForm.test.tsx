@@ -14,8 +14,8 @@ const DEVICES: RequestDevice[] = [
 
 function mockApi(): unknown[] {
   const posted: unknown[] = [];
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
-    if (init?.method === "POST") posted.push(JSON.parse(String(init.body)));
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (init?.method === "POST" && input === "api/requests") posted.push(JSON.parse(String(init.body)));
     return Response.json({});
   });
   return posted;

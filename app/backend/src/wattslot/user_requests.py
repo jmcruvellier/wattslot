@@ -73,6 +73,16 @@ class UserRequest(BaseModel):
     planned_day: date | None = None
 
 
+PLANNED_DAYS = 7  # jours que le calcul place, aujourd'hui compris
+
+
+class Outcome(BaseModel):
+    """Ce qu'un calcul a fait de quelques demandes ; celles qui n'attendent plus n'y sont pas."""
+
+    placed: list[int] = []
+    unplaced: list[int] = []
+
+
 def _row(row: Sequence[object]) -> UserRequest:
     return UserRequest(
         id=int(str(row[0])),
@@ -134,6 +144,30 @@ def with_days(
                 day = max(request.latest, today)
             request = request.model_copy(update={"planned_day": day})
         found.append(request)
+    return found
+
+
+def outcome(
+    requests: Iterable[UserRequest],
+    wanted: Collection[int],
+    assigned: Mapping[str, date | None],
+    today: date,
+) -> Outcome:
+    """Ce qu'un calcul a fait des demandes ``wanted`` : placées, ou sans créneau. Close ou déjà
+    lancée, il n'y a plus rien à en dire. Aujourd'hui et demain, le plan donne un départ ;
+    ensuite, le jour affecté suffit — pas ``planned_day``, qui est la date voulue faute de mieux.
+    Voulue plus tard que les jours planifiés, elle attend son tour : rien à en dire non plus."""
+    found = Outcome()
+    for request in requests:
+        done = request.status is not Status.OPEN or request.launched_on or request.declared
+        if request.id not in wanted or done:
+            continue
+        given = assigned.get(f"{UID_PREFIX}{request.id}")
+        near = request.planned_day is not None and request.planned_day <= today + timedelta(days=1)
+        if request.start_min is not None if near else given is not None:
+            found.placed.append(request.id)
+        elif request.latest is None or request.latest < today + timedelta(days=PLANNED_DAYS):
+            found.unplaced.append(request.id)
     return found
 
 

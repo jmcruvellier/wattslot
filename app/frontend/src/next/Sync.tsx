@@ -8,11 +8,14 @@ import { useI18n } from "../i18n/I18nProvider";
 import { problemsText, refreshStatus } from "../nav/status";
 import { time } from "../plan/format";
 import { RUN_EVENT } from "../plan/planView";
-import { awaited, useComputing } from "../plan/recalculation";
+import { awaited, openOutcome, useProgress } from "../plan/recalculation";
+import { dayOfRequest } from "./cycleStep";
 import { freshnessKey } from "./freshness";
 import { Glyph } from "./icons";
 import { agoText } from "./instant";
 import { usePanel } from "./panel";
+import { inOrder } from "./PlanBand";
+import { uidOf, useRequests } from "./requests";
 import { useShell } from "./shell";
 import { Btn, Plain } from "./ui";
 
@@ -26,7 +29,8 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
   const { go } = usePanel();
   const [open, setOpen] = useState(false);
   const [asked, setRunning] = useState<Action | null>(null);
-  const computing = useComputing(); // d'où qu'il vienne : action, heure, autre appareil
+  const planning = useProgress(); // d'où que vienne le calcul : action, heure, autre appareil
+  const computing = planning.state === "waiting" || planning.state === "running";
   const running = asked ?? (computing ? "compute" : null);
   const [result, setResult] = useState<{ action: Action; ok: boolean; key: string } | null>(null);
   const id = useId();
@@ -79,7 +83,8 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
 
   const { data, unreachable, stale } = freshness;
   const state = freshnessKey(freshness);
-  const late = unreachable || stale || (data !== undefined && state !== "next.sync.fresh");
+  const failed = planning.state === "failed"; // su avant la prochaine lecture de l'âge des données
+  const late = unreachable || stale || failed || (data !== undefined && state !== "next.sync.fresh");
   const at = (value: string | null | undefined) => (value ? time(value, language) : "—");
   const rows = [
     { key: "instant", value: data?.instant.at ? agoText(data.moment, data.instant.at, language, t) : "—", late: data?.instant.late },
@@ -88,6 +93,10 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
   ];
   // Fenêtre ouverte, l'avancement se lit dans son bouton : l'en-tête ne le répète pas.
   const told = open ? null : running;
+  const quiet = told === null && !unreachable && !stale && !failed;
+  const planned = quiet && planning.state === "planned";
+  const outcome = quiet && !planned && !open && planning.placed.length + planning.unplaced.length > 0;
+  const recomputed = quiet && planning.recomputed && state === "next.sync.fresh";
   const old = result?.key === "refreshed" && data?.instant.late; // relu, mais rien de récent
   const said = result ? t(`next.sync.${old ? "refreshed_old" : result.key}`) : "";
   const group = (action: Action, title: string, lines: ReactNode) => {
@@ -121,20 +130,26 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
   };
   return (
     <div ref={box} className={phone ? "nx-sync nx-sync-phone" : "nx-sync"}>
-      <Plain
-        className="nx-sync-button"
-        aria-expanded={open}
-        data-problem={late}
-        onClick={() => {
-          setResult(null);
-          setOpen(!open);
-        }}
-      >
-        <i data-running={told !== null}>
-          <Glyph name={told ? "refresh" : late ? "alert" : "check"} size={15} />
-        </i>
-        {told ? t(`next.sync.${told === "compute" ? "computing" : "running"}`) : t(state)}
-      </Plain>
+      {outcome ? (
+        <Outcome placed={planning.placed} unplaced={planning.unplaced} />
+      ) : (
+        <Plain
+          className="nx-sync-button"
+          aria-expanded={open}
+          data-problem={late}
+          onClick={() => {
+            setResult(null);
+            setOpen(!open);
+          }}
+        >
+          <i data-running={told !== null} data-planned={planned || undefined}>
+            <Glyph name={told ? "refresh" : planned ? "clock" : late ? "alert" : "check"} size={15} />
+          </i>
+          {told
+            ? t(`next.sync.${told === "compute" ? "computing" : "running"}`)
+            : t(planned ? "next.sync.planned" : recomputed ? "next.sync.recomputed" : failed && !unreachable && !stale ? "next.sync.not_computed" : state)}
+        </Plain>
+      )}
       {open && (
         <div className="nx-sync-menu">
           {stale && !unreachable && <p className="nx-note">{t("today.stale")}</p>}
@@ -170,6 +185,30 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Ce que les demandes sont devenues, annoncé jusqu'à ce qu'on l'ouvre : la liste, où elles sont
+ * encadrées. Celles sans créneau passent devant. */
+function Outcome({ placed, unplaced }: { placed: number[]; unplaced: number[] }) {
+  const { t } = useI18n();
+  const { today } = useShell();
+  const { open } = usePanel();
+  const { requests } = useRequests();
+  const missing = unplaced.length > 0;
+  const count = missing ? unplaced.length : placed.length;
+  const show = () => {
+    const results = openOutcome();
+    const [first] = inOrder((requests ?? []).filter((item) => results.includes(item.id)), unplaced, today);
+    open({ kind: "requests", day: first ? dayOfRequest(first, today) : today, focus: first ? uidOf(first) : null });
+  };
+  return (
+    <Plain className="nx-sync-button" data-problem={missing} data-outcome onClick={show}>
+      <i>
+        <Glyph name={missing ? "alert" : "check"} size={15} />
+      </i>
+      <span>{t(`next.sync.${missing ? "unplaced" : "placed"}_${count === 1 ? "one" : "other"}`, { count })}</span>
+    </Plain>
   );
 }
 
