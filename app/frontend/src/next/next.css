@@ -5387,8 +5387,19 @@ html[data-design="next"] .nx select.nx-period-select {
   flex: 1 1 11rem;
 }
 
-.nx-notes form > .nx-wide {
-  flex: 1 1 60%;
+.nx-notes form > :is(.nx-note-entry, .nx-wide) {
+  flex: 1 1 100%;
+}
+
+.nx-note-entry {
+  display: flex;
+  align-items: end;
+  gap: var(--s2);
+}
+
+.nx-note-entry > label {
+  flex: 1;
+  min-width: 0;
 }
 
 .nx-note-actions {
@@ -5436,8 +5447,13 @@ html[data-design="next"] .nx select.nx-period-select {
   }
 
   .nx-note-day[data-period],
-  .nx-notes form > :is(.nx-note-cycle, .nx-wide, .nx-note-actions) {
+  .nx-notes form > .nx-note-cycle {
     flex-basis: 100%;
+  }
+
+  .nx-note-entry {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .nx-note-actions > * {
