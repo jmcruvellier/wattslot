@@ -232,15 +232,18 @@ export function NotesTab({ history, language, at, onChanged }: { history: Device
             </select>
           </label>
         )}
-        <label className="nx-wide">
-          {t("next.notes.text")}
-          <input ref={field} value={text} maxLength={500} autoFocus={at !== undefined} placeholder={t("next.notes.example")} onChange={(event) => change({ text: event.target.value })} />
-        </label>
-        <div className="nx-note-actions">
-          {note && <Btn onClick={() => setDraft(empty(day))}>{t("next.cancel")}</Btn>}
-          <Btn type="submit" primary disabled={state === "busy" || !ready || (note !== null && !dirty)}>
-            {t(note ? "next.judge.save" : "next.notes.add")}
-          </Btn>
+        {/* Le bouton reste à côté du texte, quoi que prennent les champs du dessus. */}
+        <div className="nx-note-entry">
+          <label>
+            {t("next.notes.text")}
+            <input ref={field} value={text} maxLength={500} autoFocus={at !== undefined} placeholder={t("next.notes.example")} onChange={(event) => change({ text: event.target.value })} />
+          </label>
+          <div className="nx-note-actions">
+            {note && <Btn onClick={() => setDraft(empty(day))}>{t("next.cancel")}</Btn>}
+            <Btn type="submit" primary disabled={state === "busy" || !ready || (note !== null && !dirty)}>
+              {t(note ? "next.judge.save" : "next.notes.add")}
+            </Btn>
+          </div>
         </div>
         {replaced && <p className="nx-note nx-wide">{t("next.notes.replaces", { value: replaced })}</p>}
         <Unsaved quiet dirty={dirty} save={ready ? save : null} />
