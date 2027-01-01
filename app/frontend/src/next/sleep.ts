@@ -1,14 +1,11 @@
 // La lumière intérieure de la maison dessinée s'éteint pendant les heures de sommeil (note 44,
-// 01/01/2027), dans la page comme en plein écran, au choix de chaque appareil. C'est un décor :
+// 01/01/2027), dans la page comme en plein écran, sur tous les écrans. C'est un décor :
 // WattSlot ne sait rien des vraies lampes de la maison.
 
 import { useEffect, useState } from "react";
 
 import type { QuietHours, SleepHours } from "../settings/NotificationSettings";
-import { readHouseSleeps } from "../settings/houseSleeps";
 import { useApi, useNowMinute } from "./data";
-
-const REREAD_MS = 5 * 60_000;
 
 const minuteOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
@@ -32,11 +29,10 @@ function remembered(): SleepHours | null {
 
 /** La pièce est-elle éteinte ? ``null`` : les heures de sommeil ne sont pas encore connues. */
 export function useLightsOut(): boolean | null {
-  const chosen = readHouseSleeps();
   const minute = useNowMinute();
   const [known] = useState(remembered);
   // Serveur injoignable : les dernières heures lues valent encore.
-  const { data, error } = useApi<SleepHours>(chosen ? "api/settings/sleep" : null, REREAD_MS);
+  const { data, error } = useApi<SleepHours>("api/settings/sleep");
   useEffect(() => {
     if (!data) return;
     try {
@@ -45,8 +41,7 @@ export function useLightsOut(): boolean | null {
       // Stockage refusé : les heures viendront du serveur.
     }
   }, [data]);
-  if (!chosen) return false;
   const hours = data ?? known;
   if (!hours) return error === null ? null : false;
-  return hours.enabled && inHours(hours, minute);
+  return hours.enabled && hours.lights_out !== false && inHours(hours, minute);
 }

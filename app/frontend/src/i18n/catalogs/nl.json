@@ -972,7 +972,6 @@
       "waits": "Het bericht wacht tot het einde van de stilte",
       "summary": "Van {start} tot {end}",
       "summary_off": "Uit",
-      "device": "Op dit apparaat",
       "dark": "Licht in het huis uitdoen",
       "dark_help": "Tijdens deze uren is de kamer achter de schuifpui donker in de tekening van het huis. Uw echte lampen veranderen niet."
     }

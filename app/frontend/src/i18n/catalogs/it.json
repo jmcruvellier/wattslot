@@ -972,7 +972,6 @@
       "waits": "Il messaggio attende la fine del silenzio",
       "summary": "Dalle {start} alle {end}",
       "summary_off": "Disattivate",
-      "device": "Su questo dispositivo",
       "dark": "Spegni la luce della casa",
       "dark_help": "In queste ore, la stanza dietro la vetrata è buia nel disegno della casa. Le sue lampade reali non cambiano."
     }

@@ -972,7 +972,6 @@
       "waits": "Die Nachricht wartet bis zum Ende der Ruhe",
       "summary": "Von {start} bis {end}",
       "summary_off": "Aus",
-      "device": "Auf diesem Gerät",
       "dark": "Licht im Haus ausschalten",
       "dark_help": "In dieser Zeit ist der Raum hinter der Terrassentür in der Zeichnung des Hauses dunkel. Ihre echten Lampen bleiben unverändert."
     }

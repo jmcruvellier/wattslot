@@ -972,7 +972,6 @@
       "waits": "Le message attend la fin du silence",
       "summary": "De {start} à {end}",
       "summary_off": "Désactivées",
-      "device": "Sur cet appareil",
       "dark": "Éteindre la lumière de la maison",
       "dark_help": "Pendant ces heures, la pièce derrière la baie vitrée est éteinte dans le dessin de la maison. Vos vraies lampes ne changent pas."
     }

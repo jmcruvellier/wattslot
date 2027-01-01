@@ -2,15 +2,13 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setHomeTimeZone } from "../i18n/homeTime";
-import { storeHouseSleeps } from "../settings/houseSleeps";
 import { forgetReads } from "./data";
 import { glowOf } from "./decor";
 import { unlit } from "./roomPaint";
 import { inHours, useLightsOut } from "./sleep";
 
-const NIGHT = { start: "22:00:00", end: "07:00:00", enabled: true, configured: true };
+const NIGHT = { start: "22:00:00", end: "07:00:00", enabled: true, configured: true, lights_out: true };
 let answer: object | null;
-let reads: number;
 
 const wait = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
 
@@ -21,9 +19,7 @@ describe("lumière de la maison pendant les heures de sommeil", () => {
     forgetReads();
     window.localStorage.clear();
     answer = NIGHT;
-    reads = 0;
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
-      reads += 1;
       return answer ? Response.json(answer) : new Response(null, { status: 500 });
     });
   });
@@ -39,7 +35,7 @@ describe("lumière de la maison pendant les heures de sommeil", () => {
     expect([779, 780, 839, 840].map((minute) => inHours({ start: "13:00", end: "14:00" }, minute))).toEqual([false, true, true, false]);
   });
 
-  it("s'éteint à l'heure, sans rien régler sur l'appareil, et se rallume à la fin", async () => {
+  it("s'éteint à l'heure et se rallume à la fin", async () => {
     const { result } = renderHook(() => useLightsOut());
     expect(result.current).toBeNull(); // pas encore lues : ni allumée, ni éteinte
     await wait(1);
@@ -51,7 +47,7 @@ describe("lumière de la maison pendant les heures de sommeil", () => {
     expect(result.current).toBe(false);
   });
 
-  it("reste allumée sans heures de sommeil, ou si cet appareil ne le veut pas", async () => {
+  it("reste allumée sans heures de sommeil ; un choix fait ailleurs arrive en une minute", async () => {
     vi.setSystemTime(new Date("2027-01-01T23:00:00Z"));
     answer = { ...NIGHT, enabled: false };
     const off = renderHook(() => useLightsOut());
@@ -60,13 +56,13 @@ describe("lumière de la maison pendant les heures de sommeil", () => {
     off.unmount();
 
     forgetReads();
-    storeHouseSleeps(false);
     answer = NIGHT;
-    reads = 0;
-    const refused = renderHook(() => useLightsOut());
+    const open = renderHook(() => useLightsOut());
     await wait(1);
-    expect(refused.result.current).toBe(false);
-    expect(reads).toBe(0);
+    expect(open.result.current).toBe(true);
+    answer = { ...NIGHT, lights_out: false };
+    await wait(61);
+    expect(open.result.current).toBe(false);
   });
 
   it("serveur muet : allumée, ou comme aux dernières heures lues", async () => {

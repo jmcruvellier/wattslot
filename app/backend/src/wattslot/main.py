@@ -1824,7 +1824,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/settings/sleep")
     def get_sleep_hours(request: Request) -> notifications.SleepHours:
         """Heures de sommeil, à l'heure de la maison (note 44) : le silence des notifications qui
-        les suivent (``follows_sleep`` de chacune)."""
+        les suivent (``follows_sleep`` de chacune) et la lumière de la maison dessinée."""
         return notifications.load_sleep(request.app.state.database)
 
     @app.put("/api/settings/sleep")
