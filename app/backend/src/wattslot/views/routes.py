@@ -42,6 +42,7 @@ from wattslot.tariff import off_peak_ranges
 from wattslot.unmetered import announced_runs
 from wattslot.views.day import LATER_KINDS, DayView, Kind, LaterKind, build_day
 from wattslot.views.display import Context, recalculated_production
+from wattslot.views.night import night_end
 from wattslot.views.now import (
     confirmed_starts,
     idle_reason,
@@ -390,7 +391,10 @@ async def _day_view(state: Any, kind: DayKind, lang: str) -> DayView | None:
         told = announced_runs(state.database, plan.day, plan.day).get(plan.day, [])
         view = view.model_copy(update={"announced": told})
     if kind != "today":
-        return _with_sky(state, view)
+        view = _with_sky(state, view)
+        if kind == "tomorrow":  # avec le lever du soleil
+            view = view.model_copy(update={"night_end_hour": night_end(view)})
+        return view
     # Aujourd'hui (lot 6b.3) : le moment, d'après les agrégats, et le prochain appareil à lancer.
     view = _with_sky(state, view, moment)  # avec le temps de l'heure en cours
     explanations = {e.device: e.text for e in view.explanations}

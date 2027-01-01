@@ -7,10 +7,11 @@ habituelle plus équipements placés). La journée d'aujourd'hui est celle de l'
 jusqu'au relevé, prévue ensuite.
 
 Deuxième lot (issue 437), réglé à part : le plan du jour, pour un widget, une carte ou une
-automatisation. ``sensor.wattslot_next_action`` dit le prochain cycle à lancer, comme la carte
-« Prochaine action » ; ``sensor.wattslot_plan_today``, le nombre de cycles restant à lancer, avec
-les cycles de la journée en attribut. Identifiants fixes : renommer un appareil ne change aucune
-entité, son nom est dans les attributs. Réécrits aussi après « C'est lancé » et « Annuler ».
+automatisation. ``sensor.wattslot_next_action`` dit le prochain cycle à lancer, comme « À venir »
+dans Maintenant : celui du jour, sinon le premier de la nuit qui vient (``views/night.py``) ;
+``sensor.wattslot_plan_today``, le nombre de cycles restant à lancer aujourd'hui, avec les cycles
+de la journée en attribut. Identifiants fixes : renommer un appareil ne change aucune entité, son
+nom est dans les attributs. Réécrits aussi après « C'est lancé » et « Annuler ».
 
 Les états sont écrits par l'API REST de HA (``POST /api/states/<entité>``), avec la connexion que
 l'application a déjà : rien à installer chez l'utilisateur, dans les deux modes. HA réserve cet
@@ -209,7 +210,7 @@ class DayCycle:
 
 @dataclass(frozen=True)
 class NextStart:
-    """Prochaine action : comme la carte « Prochaine action » d'Aujourd'hui."""
+    """Prochaine action : le premier cycle à lancer parmi ceux d'« À venir » (Maintenant)."""
 
     cycle: str
     appliance: str
@@ -218,6 +219,9 @@ class NextStart:
     reason: str | None = None
     late: bool = False
     waits_for: str | None = None
+    # Cycle de la nuit qui vient : son jour et le calcul dont il vient. ``None`` : ceux du plan.
+    day: date | None = None
+    computed_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -243,6 +247,11 @@ def _moment(day: date, minutes: int, zone: ZoneInfo) -> str:
     return (midnight + timedelta(minutes=minutes)).isoformat()
 
 
+def _stamp(day: date, computed_at: datetime | None) -> dict[str, str]:
+    found = {"plan_date": day.isoformat()}
+    return found | {"computed_at": computed_at.isoformat()} if computed_at else found
+
+
 def plan_states(plan: DayPlan | None, local: datetime) -> dict[str, SensorState]:
     """États de la prochaine action et du plan du jour. Un plan d'un autre jour (juste après
     minuit, avant le premier calcul) donne « indisponible », comme la prévision."""
@@ -262,22 +271,21 @@ def plan_states(plan: DayPlan | None, local: datetime) -> dict[str, SensorState]
             NEXT_ACTION: SensorState(UNAVAILABLE, next_attributes),
             PLAN_TODAY: SensorState(UNAVAILABLE, today_attributes),
         }
-    stamp = {"plan_date": plan.day.isoformat()}
-    if plan.computed_at is not None:
-        stamp["computed_at"] = plan.computed_at.isoformat()
+    stamp = _stamp(plan.day, plan.computed_at)
     action = plan.next_action
     if action is None:
         next_state = SensorState(UNAVAILABLE, next_attributes | stamp)
     else:
+        day = action.day or plan.day
         next_state = SensorState(
             action.cycle,
             next_attributes
-            | stamp
+            | (_stamp(day, action.computed_at) if action.day else stamp)
             | {
                 "appliance": action.appliance,
                 "rank": _rank(action.cycle),
-                "start": _moment(plan.day, action.start_min, zone),
-                "end": _moment(plan.day, action.end_min, zone),
+                "start": _moment(day, action.start_min, zone),
+                "end": _moment(day, action.end_min, zone),
                 "reason": action.reason,
                 "late": action.late,
                 "waits_for": action.waits_for,

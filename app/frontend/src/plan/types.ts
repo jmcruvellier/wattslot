@@ -372,6 +372,7 @@ export interface PhaseDay {
 }
 
 export interface DayView {
+  night_end_hour?: number | null; // demain : heure où finit la nuit qui y mène
   announced?: AnnouncedRun[]; // équipements sans capteur annoncés pour ce jour
   phases?: PhaseDay[]; // triphasé, plan calculé par phase
   kind: DayKind;

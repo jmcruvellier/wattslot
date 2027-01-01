@@ -32,30 +32,11 @@ const NOON_MIN = 720;
 
 export const applianceOf = (cycle: string): string => cycle.replace(/ #\d+$/, "");
 
-/** Fin de la nuit qui vient, en minutes depuis minuit : celle des heures creuses du matin, sinon le
- * lever du soleil (temps de la maison, ou début de la production). Rien ne la dit : null. */
-export function nightEnd(tomorrow: DayView | undefined): number | null {
-  if (!tomorrow) return null;
-  const { hours } = tomorrow;
-  const sky = (tomorrow.weather.sky?.hours ?? []).filter((item) => item.night != null);
-  const lit = sky.length > 0 && sky[0].night ? sky.find((item) => item.night === false)?.hour : undefined;
-  const produced = tomorrow.solar === false ? undefined : hours.find((item) => item.production_kwh > 0)?.hour;
-  const sunrise = lit ?? produced ?? null;
-  // Un tarif sans heures creuses, ou un jour entier en heures creuses, ne dit rien de la nuit.
-  if (hours.some((item) => item.off_peak) && hours.some((item) => !item.off_peak)) {
-    const first = hours.find((item) => item.off_peak && (sunrise === null ? item.hour === 0 : item.hour < sunrise));
-    if (first) {
-      const over = hours.find((item) => item.hour > first.hour && !item.off_peak);
-      if (over) return over.hour * 60;
-    }
-  }
-  return sunrise === null ? null : sunrise * 60;
-}
-
 export function upcoming(view: DayView, tomorrow: DayView | undefined, rows: DayRow[], now: number): Upcoming[] {
   const next = shiftDay(view.day, 1);
   const following = tomorrow?.day === next ? tomorrow : undefined;
-  const until = nightEnd(following);
+  // Fin de la nuit qui vient, dite par le serveur : le capteur « Prochaine action » s'y tient aussi.
+  const until = following?.night_end_hour == null ? null : following.night_end_hour * 60;
   // Le matin, « cette nuit » serait la nuit passée.
   const whenOf = (minute: number): When => (minute < DAY_MIN ? "today" : until !== null && minute - DAY_MIN < until && now >= NOON_MIN ? "night" : "tomorrow");
   const found: Upcoming[] = [];

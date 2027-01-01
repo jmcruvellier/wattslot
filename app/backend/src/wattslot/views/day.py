@@ -295,6 +295,8 @@ class DayView(BaseModel):
     # revenir dessus. ``declared_launches`` : leurs cycles seulement (ancienne interface).
     confirmed_starts: list[ConfirmedStart] = []
     declared_launches: list[str] = []
+    # Demain : heure où finit la nuit qui y mène (``night.night_end``), ajoutée par les routes.
+    night_end_hour: int | None = None
     # Équipements sans capteur annoncés pour aujourd'hui ou demain, ajoutés par les routes.
     announced: list[AnnouncedRun] = []
 

@@ -2,10 +2,10 @@
 
 import { describe, expect, it } from "vitest";
 
-import { HOURS, TODAY } from "../plan/testViews";
-import type { Bar, DayView, FullChargeOption, HourPoint, NextAction, TimelineRow } from "../plan/types";
+import { TODAY } from "../plan/testViews";
+import type { Bar, DayView, FullChargeOption, NextAction, TimelineRow } from "../plan/types";
 import type { DayRow } from "./model";
-import { followed, nightEnd, NO_CHOICE, optionWhen, priority, upcoming } from "./upcoming";
+import { followed, NO_CHOICE, optionWhen, priority, upcoming } from "./upcoming";
 
 const action = (device: string, start_min: number, extra: Partial<NextAction> = {}): NextAction => ({
   device,
@@ -21,37 +21,16 @@ const bar = (start_hour: number, end_hour: number, extra: Partial<Bar> = {}): Ba
 const line = (device: string, kind: TimelineRow["kind"], ...planned: Bar[]): TimelineRow => ({ device, kind, planned, actual: [] });
 const option = (kind: "grid" | "hold" | "wait", day: string, from: number | null, to: number | null): FullChargeOption => ({ kind, day, from_hour: from, to_hour: to, cost_eur: 0.2, max_percent: 100 });
 const day = (extra: Partial<DayView> = {}): DayView => ({ ...TODAY, next_action: null, upcoming: [], full_charge: null, ...extra });
-const night = (...rows: TimelineRow[]): DayView => ({ ...TODAY, kind: "tomorrow", day: "2026-10-18", next_action: null, timeline: { ...TODAY.timeline, rows, statuses: [] } });
-const hours = (off: (hour: number) => boolean, sun = 8): HourPoint[] => HOURS.map((item) => ({ ...item, off_peak: off(item.hour), production_kwh: item.hour >= sun && item.hour < 18 ? 1 : 0 }));
+const night = (...rows: TimelineRow[]): DayView => ({ ...TODAY, kind: "tomorrow", day: "2026-10-18", night_end_hour: 7, next_action: null, timeline: { ...TODAY.timeline, rows, statuses: [] } });
 const pool = (state: DayRow["state"], ...starts: number[]): DayRow =>
   ({ device: "Piscine", type: "runtime", state, segs: starts.map((start) => ({ start, end: start + 1, state: "planned", carried: false })) }) as unknown as DayRow;
 const brief = (items: ReturnType<typeof upcoming>) => items.map((item) => [item.kind === "charge" ? "charge" : item.device, item.at, item.when]);
-
-describe("fin de la nuit", () => {
-  it.each([
-    ["heures creuses de 22h à 6h", hours((h) => h < 6 || h >= 22), 360],
-    ["heures creuses de 2h à 7h", hours((h) => h >= 2 && h < 7), 420],
-    ["creuses de l'après-midi seulement : lever du soleil", hours((h) => h >= 12 && h < 16), 480],
-    ["tarif sans heures creuses : lever du soleil", hours(() => false), 480],
-    ["jour entier en heures creuses : lever du soleil", hours(() => true, 7), 420],
-  ])("%s", (_, list, expected) => {
-    expect(nightEnd({ ...night(), hours: list })).toBe(expected);
-  });
-
-  it("temps de la maison, sans panneaux ; rien d'inventé quand rien ne la dit", () => {
-    const flat = { ...night(), solar: false, hours: hours(() => false) };
-    expect(nightEnd(flat)).toBeNull();
-    const sky = { hours: [0, 5, 6].map((hour) => ({ hour, condition: null, temperature: null, night: hour < 6 })) };
-    expect(nightEnd({ ...flat, weather: { ...TODAY.weather, sky: sky as unknown as NonNullable<DayView["weather"]["sky"]> } })).toBe(360);
-    expect(nightEnd(undefined)).toBeNull();
-  });
-});
 
 describe("à venir", () => {
   it("équipements annoncés à leur heure, jusqu'à leur départ, et ceux de la nuit qui vient seulement", () => {
     const run = (start_hour: number, end_hour: number) => ({ id: "clim", device: "Climatisation", icon: "AirConditioner", start_hour, end_hour });
     const view = day({ upcoming: [action("Lave-linge", 900), action("Lave-vaisselle", 1200)], announced: [run(9, 10), run(16, 18)] });
-    const next = { ...night(), hours: hours((h) => h < 6 || h >= 22), announced: [run(1, 3), run(14, 16)] };
+    const next = { ...night(), announced: [run(1, 3), run(14, 16)] };
     const items = upcoming(view, next, [], 840);
     expect(brief(items)).toEqual([
       ["Lave-linge", 900, "today"],
@@ -100,6 +79,8 @@ describe("à venir", () => {
     // Le matin, la nuit qui vient ne se dit pas « cette nuit » ; une vue d'hier ne sert pas.
     expect(brief(upcoming(day(), night(line("Four", "cycle", bar(2, 3))), [], 540))).toEqual([["Four", 1560, "tomorrow"]]);
     expect(upcoming(day(), { ...night(line("Four", "cycle", bar(2, 3))), day: TODAY.day }, [], 840)).toEqual([]);
+    // Rien ne dit quand la nuit finit : rien n'est annoncé de demain.
+    expect(upcoming(day(), { ...night(line("Four", "cycle", bar(2, 3))), night_end_hour: null }, [], 840)).toEqual([]);
   });
 
   it("montre d'abord ce qui presse, sinon le premier à lancer", () => {
