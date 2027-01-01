@@ -73,6 +73,10 @@ def test_the_night_end_follows_the_sky_and_is_never_invented() -> None:
     flat = view(lambda h: False, solar=False)
     assert flat.night_end_hour is None
     assert first_of_night(flat) is None
+    # Sans lever connu, seules des heures creuses qui commencent à minuit disent la nuit.
+    assert view(lambda h: h < 6, solar=False).night_end_hour == 6
+    assert view(lambda h: 2 <= h < 6, solar=False).night_end_hour is None
+    assert view(lambda h: 8 <= h < 10, sun=8).night_end_hour == 8  # creuses dès le lever
     sky = SkyDay(hours=[SkyHour(hour=h, night=h < 6) for h in (0, 5, 6)])
     seen = flat.model_copy(update={"weather": flat.weather.model_copy(update={"sky": sky})})
     assert night_end(seen) == 6

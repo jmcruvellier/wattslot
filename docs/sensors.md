@@ -65,17 +65,20 @@ entities:
 ```yaml
 type: markdown
 content: >
-  {% set next = states.sensor.wattslot_next_action %}
+  {% set action = 'sensor.wattslot_next_action' %}
   {% set left = states('sensor.wattslot_plan_today') %}
-  {% if next.state not in ['unavailable', 'unknown'] %}
-  **{{ next.state }}**{{ ' tomorrow' if next.attributes.plan_date != now().date() | string }}
-  at {{ as_timestamp(next.attributes.start) | timestamp_custom('%H:%M') }}
-  — {{ left }} cycle(s) left today
+  {% set today = now().date() | string %}
+  {% set tomorrow = (now() + timedelta(days=1)).date() | string %}
+  {% set day = state_attr(action, 'plan_date') %}
+  {% if has_value(action) and day in [today, tomorrow] %}
+  **{{ states(action) }}**{{ ' tomorrow' if day == tomorrow }}
+  at {{ as_timestamp(state_attr(action, 'start')) | timestamp_custom('%H:%M') }}
   {% elif left == '0' %}
   Nothing left to start
   {% else %}
-  No plan yet
+  Next action unavailable
   {% endif %}
+  {% if has_value('sensor.wattslot_plan_today') %}— {{ left }} cycle(s) left today{% endif %}
 ```
 
 Tell us what you do with these sensors, and which other ones you would like: [give feedback](https://github.com/jmcruvellier/wattslot/issues/new?template=beta_feedback.yml).

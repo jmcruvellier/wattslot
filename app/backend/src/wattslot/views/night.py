@@ -48,16 +48,19 @@ def first_of_night(tomorrow: DayView) -> NightStart | None:
     until = tomorrow.night_end_hour
     if until is None:
         return None
-    found = [
-        NightStart(
-            cycle=bar.cycle or row.device,
-            appliance=row.device,
-            start_min=round(bar.start_hour * 60),
-            end_min=round(bar.end_hour * 60),
-        )
+    bars = [
+        (row, bar)
         for row in tomorrow.timeline.rows
         if row.kind == "cycle"
         for bar in row.planned
         if not bar.carried and not bar.launched and bar.start_hour < until
     ]
-    return min(found, key=lambda start: start.start_min, default=None)
+    if not bars:
+        return None
+    row, bar = min(bars, key=lambda found: found[1].start_hour)
+    return NightStart(
+        cycle=bar.cycle or row.device,
+        appliance=row.device,
+        start_min=round(bar.start_hour * 60),
+        end_min=round(bar.end_hour * 60),
+    )
