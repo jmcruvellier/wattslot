@@ -8,7 +8,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { percentText } from "../plan/format";
 import type { Tone } from "./decor";
 import { unread } from "./installation";
-import { useNow } from "./instant";
+import { readingNote, useNow } from "./instant";
 import { usePanel } from "./panel";
 import { useOnHouse } from "./place";
 import { press } from "./press";
@@ -25,9 +25,12 @@ export function HouseBatteries({ devices, tone, shade, roofed }: { devices: Home
   const [own, style] = useOnHouse<HTMLDivElement>(WALL, roofed);
   const [pointed, setPointed] = useState(false);
 
+  const instant = now?.instant;
   const read = devices.map((device) => {
     const level = now?.batteries?.find((item) => item.key === device.key)?.soc_percent ?? null;
-    return { device, level, said: level !== null ? percentText(level) : loading ? t("next.loading") : unread(now, language, t) };
+    // Ancien, le sien ou celui de toutes : la liaison perdue vieillit l'ensemble.
+    const old = [instant?.batteries?.find((item) => item.key === device.key)?.reading, instant?.readings?.battery].find((item) => item?.old);
+    return { device, level, said: level !== null ? [percentText(level), readingNote(old, language, t)].filter(Boolean).join(", ") : loading ? t("next.loading") : unread(now, language, t) };
   });
   const boxes = boxesOf(devices.length);
   return (
@@ -39,7 +42,8 @@ export function HouseBatteries({ devices, tone, shade, roofed }: { devices: Home
               <rect className="nx-battery-shadow" {...box} x={box.x + 3} y={box.y + 4} rx={5} />
               <rect className="nx-battery-side" {...box} x={box.x + 2} y={box.y + 1} rx={4} />
               <rect className="nx-battery-box" {...box} rx={4} />
-              <rect className="nx-battery-window" {...gaugeOf(box)} rx={2} />
+              {/* Pas encore lue : sans sa fenêtre, qui vide dirait 0 %. */}
+              {!loading && <rect className="nx-battery-window" {...gaugeOf(box)} rx={2} />}
             </g>
           ))}
         </g>

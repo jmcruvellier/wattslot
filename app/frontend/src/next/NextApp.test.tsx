@@ -8,6 +8,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import { RUN_EVENT } from "../plan/planView";
 import { TODAY, WEEK } from "../plan/testViews";
 import NextApp from "./NextApp";
+import { forgetInstant } from "./instant";
 import { balance, dayReport, reportHour } from "./testData";
 
 const sensor = (entity: string, role: string) => ({ entity_id: entity, role, resets_daily: false, phase: null, issues: [] });
@@ -2042,6 +2043,22 @@ describe("nouveau design", () => {
       const right = screen.getByRole("region", { name: "Détail" });
       expect(await within(right).findByRole("heading", { name: "Batteries" })).toBeInTheDocument();
       expect(window.location.hash).toBe("#/today");
+    });
+
+    it("pas encore lue, ni fenêtre vide ni jauge ; un relevé ancien est dit, pour la seule batterie concernée", async () => {
+      forgetInstant();
+      serve([WASHER, ...some(2)], {
+        "api/instant": { moment: at, batteries: [{ key: "b1", soc_percent: 62, reading: { at: "2026-10-14T13:00:00+02:00", old: true } }, { key: "b2", soc_percent: 35 }] },
+      });
+      const real = globalThis.fetch;
+      let answer = () => {};
+      vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (String(url).includes("api/instant") ? new Promise<Response>((resolve) => (answer = () => resolve(real(url, init)))) : real(url, init)));
+      await open("#/today");
+      await waitFor(() => expect(all(".nx-battery-box")).toHaveLength(2));
+      expect(all(".nx-battery-window, .nx-battery-level, .nx-battery-unread")).toHaveLength(0);
+      answer();
+      expect(await screen.findByLabelText(/^Batterie 1 : 62 %, .*13.*, Batterie 2 : 35 %$/)).toBeInTheDocument();
+      expect(all(".nx-battery-window")).toHaveLength(2);
     });
 
     it("au-delà de quatre : quatre boîtiers, le nombre dans l'angle et tous les niveaux dits", async () => {
