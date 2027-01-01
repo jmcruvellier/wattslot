@@ -343,9 +343,15 @@ def test_a_day_judged_before_learns_what_gave_its_level(
     made = follow._load(state.database, "day_accuracies")[day]
     assert made["level"] == "poor" and made["worst"]
 
-    for level, worst in (("poor", made["worst"]), ("fair", None)):
+    told = {"level": made["level"], "production": made["production"]}
+    cases: list[tuple[dict[str, Any], str | None]] = [
+        ({}, made["worst"]),
+        ({"level": "fair"}, None),
+        ({"production": -12.0}, None),
+    ]
+    for changed, worst in cases:
         before = {key: value for key, value in made.items() if key != "worst"}
-        before |= {"level": level, "production": -12.0}
+        before |= told | changed
         follow._save(state.database, "day_accuracies", {day: before}, NOW)
         assert (
             next(row for row in follow.follow_report(state, home, NOW).rows if row.day == day).worst

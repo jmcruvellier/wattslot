@@ -65,7 +65,7 @@ export function Weight({ group, period, criteria }: { group: Group; period: Peri
 }
 
 /** Ce qui est choisi sur les graphiques, lu d'un coup pour tous les critères. */
-function Picked({ title, values, worst, open }: { title: string; values: { key: GapKey; label: string; value: string }[] | string; worst?: GapKey | null; open?: { label: string; go: () => void } }) {
+function Picked({ title, values, worst, open }: { title: string; values: { key: string; label: string; value: string }[] | string; worst?: GapKey | null; open?: { label: string; go: () => void } }) {
   const { t } = useI18n();
   return (
     <div className="nx-follow-picked" aria-live="polite">
@@ -158,7 +158,9 @@ function Hours({ criteria, report: { data: report, error }, ...own }: CriteriaPr
   const text = (key: GapKey, gap: number | null) => (gap === null ? "—" : signed(gap, key === "battery" ? percentText(gap) : energyText(gap, 2)));
   // Sans choix : l'heure où le critère principal, ou sinon la maison, s'écarte le plus.
   const main = criteria.find((one) => one.key === group.days[0]?.worst)?.key ?? "consumption";
-  const largest = gaps[main].reduce<number>((best, gap, hour) => (Math.abs(gap ?? 0) > Math.abs(gaps[main][best] ?? 0) ? hour : best), 12);
+  const known = [main, ...criteria.map((one) => one.key)].find((key) => gaps[key].some((gap) => gap !== null)) ?? main;
+  const size = (hour: number) => Math.abs(gaps[known][hour] ?? 0);
+  const largest = HOURS.reduce((best, hour) => (gaps[known][hour] !== null && (gaps[known][best] === null || size(hour) > size(best)) ? hour : best), 12);
   const shown = at ?? largest;
   const range = (hour: number) => `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)}`;
   return (
@@ -337,7 +339,7 @@ function Months({ criteria, ...own }: CriteriaProps) {
       {several && <p className="nx-note">{t("next.follow.weight_by_month_text")}</p>}
       <Picked
         title={capitalized(dates.month(month.start))}
-        values={several ? criteria.map(({ key, label }) => ({ key, label, value: days(month.counts[key]) })) : days(month.judged)}
+        values={several ? criteria.map(({ key, label }) => ({ key: key as string, label, value: days(month.counts[key]) })).concat(month.unknown > 0 ? [{ key: "unknown", label: t("next.follow.weight.unknown"), value: days(month.unknown) }] : []) : days(month.judged)}
         open={{ label: t("next.follow.open.month"), go: () => go({ view: "follow", period: "month", start: month.start }) }}
       />
       {criteria.map((criterion) => (

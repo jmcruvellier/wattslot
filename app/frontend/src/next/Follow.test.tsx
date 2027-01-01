@@ -98,6 +98,9 @@ describe("Suivi", () => {
     cleanup();
     const year = (await show("year", "2026-01-01", { rows }))();
     expect(year).toContain("Mai 2026Soleil 3 joursMaison 0 jourBatterie 1 jour");
+    cleanup();
+    const unknown = (await show("year", "2026-01-01", { rows: rows.map((one) => ({ ...one, worst: null })) }))();
+    expect(unknown).toContain("Batterie 0 jourNon déterminé 4 jours");
   });
 
   it("peu de jours, un critère pas gardé, ou rien à expliquer : l'écran le dit", async () => {

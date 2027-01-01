@@ -296,13 +296,18 @@ def _gap(found: ForecastAccuracy, key: Key) -> float | None:
     return item.gap if key == "battery" else item.percent
 
 
+def _close(one: float | None, other: float | None) -> bool:
+    """Le même écart, à ce qui ne se lit pas près."""
+    return one == other if one is None or other is None else abs(one - other) < 0.5
+
+
 def record_accuracy(
     state: Any, house: House, day: date, now: datetime, told: dict[str, Any] | None = None
 ) -> bool:
     """Garde la précision constatée de ``day``, si sa première prévision existe encore.
 
     ``told`` : jugement déjà montré, auquel il ne manque que la grandeur qui l'a donné. Son niveau
-    et ses écarts restent ; si le niveau serait différent aujourd'hui, elle reste inconnue."""
+    et ses écarts restent ; s'ils seraient différents aujourd'hui, elle reste inconnue."""
     local = now.astimezone(house.zone)
     kind = house_history.view_kind(day, local.date())
     plan = house_history._kept_plan(state, kind, day)
@@ -315,7 +320,7 @@ def record_accuracy(
     found = report.accuracy
     if found is None:
         return False
-    content = {
+    content: dict[str, Any] = {
         "status": found.status,
         "level": found.level if found.status == "ok" else None,
         "worst": found.worst if found.status == "ok" else None,
@@ -325,7 +330,9 @@ def record_accuracy(
         "battery": _gap(found, "battery"),
     }
     if told is not None:
-        same = content["level"] == told["level"]
+        same = content["level"] == told["level"] and all(
+            _close(content[key], told[key]) for key in ("production", "consumption", "battery")
+        )
         content = told | {"worst": content["worst"] if same else None}
     _save(state.database, "day_accuracies", {day: content}, now)
     return True
