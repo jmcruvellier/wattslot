@@ -561,7 +561,7 @@ describe("journée finie dont le plan n'est pas encore refait", () => {
 });
 
 describe("équipements sans capteur dans la frise", () => {
-  const spot = (start_hour: number, end_hour: number, energy_kwh: number, planned: boolean) => ({ start_hour, end_hour, energy_kwh, planned });
+  const spot = (start_hour: number, end_hour: number, energy_kwh: number, planned: boolean, more: { start_min?: number; end_min?: number } = {}) => ({ start_hour, end_hour, energy_kwh, planned, ...more });
   const heater = (bars: ReturnType<typeof spot>[], more = {}) => ({ key: "unmetered:a", devices: ["a"], names: ["Climatisation"], icon: "AirConditioner" as const, bars, planned_hours: {}, cost_eur: 0.4, ...more });
   const lines = (rows: TimelineRow[], ...found: ReturnType<typeof heater>[]) => {
     const report = dayReport({ when: "today", unmetered_rows: found });
@@ -588,6 +588,9 @@ describe("équipements sans capteur dans la frise", () => {
     expect(half.when.match(/next\.span/g)).toHaveLength(1); // une seule plage, de 4h à 6h
     const [done] = lines([], heater([spot(4, 6, 3.1, false)]));
     expect(done.when).toContain("next.unmetered.estimated_at");
+    // Ses vraies bornes quand la maison les montre : les mêmes que sur la ligne de la Semaine.
+    const [real] = lines([], heater([spot(4, 6, 3.1, false, { start_min: 255, end_min: 345 })]));
+    expect([real.start, real.end, real.segs[0].start]).toEqual([4.25, 5.75, 4.25]);
   });
 
   it("annoncé pour ce jour : tournera, ou non", () => {

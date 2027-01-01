@@ -21,7 +21,7 @@ import json
 import sqlite3
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from itertools import combinations
 from statistics import median
 from typing import Literal
@@ -34,6 +34,13 @@ from wattslot.unattributed import Habits
 Icon = Literal["AirConditioner", "Heater", "Oven", "Vehicle", "OtherLoad"]
 
 LEAST_SHARE = 0.25  # en dessous de cette part de son énergie habituelle, ce n'est pas lui
+# Vraies bornes d'un fonctionnement, au quart d'heure (``seen_between``).
+STEP = timedelta(minutes=15)
+REACH = timedelta(hours=2)  # jusqu'où le chercher hors de ses heures
+ON_SHARE = 0.25  # en marche : cette part de sa plus forte puissance, au-dessus du repos
+LEAST_KW = 0.3  # une puissance plus petite ne se distingue pas du reste de la maison
+STEADY = 0.75  # part des quarts d'heure en marche entre les bornes ; sinon elles ne valent rien
+
 MOST_SHARE = 1.5  # au-dessus de tant de fois ses plus fortes heures, le surplus est un pic
 CLOSE_POWER = 0.1  # deux équipements : la puissance désigne une combinaison à moins de cet écart…
 FAR_POWER = 0.2  # … si toutes les autres sont au moins aussi loin
@@ -266,6 +273,43 @@ def settled(kept: Hours, devices: Iterable[Unmetered], rests: Mapping[datetime, 
     return found
 
 
+def seen_between(
+    rest: Mapping[datetime, float], start: datetime, end: datetime
+) -> tuple[datetime, datetime] | None:
+    """Quand un équipement estimé dans [start, end) s'est vraiment mis en marche puis arrêté,
+    d'après la puissance (kW) que rien n'explique à chaque quart d'heure. Il déborde de ses heures
+    quand il y est déjà, ou encore, en marche. ``None`` : mesures absentes, ou trop hachées pour le
+    dire (un compteur qui avance par gros pas)."""
+    inside = [start + STEP * n for n in range(int((end - start) / STEP))]
+    around = [
+        kw
+        for moment, kw in rest.items()
+        if start - REACH <= moment < end + REACH and not start <= moment < end
+    ]
+    if not inside or any(moment not in rest for moment in inside) or len(around) < REACH / STEP / 2:
+        return None
+    calm = median(around)
+    most = max(rest[moment] for moment in inside) - calm
+    if most < LEAST_KW:
+        return None
+
+    def on(moment: datetime) -> bool:
+        return rest.get(moment, calm) - calm > ON_SHARE * most
+
+    first = next(moment for moment in inside if on(moment))
+    last = next(moment for moment in reversed(inside) if on(moment))
+    if first == start:
+        while on(first - STEP) and first > start - REACH:
+            first -= STEP
+    if last + STEP == end:
+        while on(last + STEP) and last + STEP < end + REACH:
+            last += STEP
+    length = int((last - first) / STEP) + 1
+    if length < 2 or sum(on(first + STEP * n) for n in range(length)) < STEADY * length:
+        return None  # un seul quart d'heure : peut-être le pas d'un compteur
+    return first, last + STEP
+
+
 def taken(hours: Hours) -> dict[datetime, float]:
     """Énergie attribuée de chaque heure, tous équipements confondus."""
     return {moment: sum(parts.values()) for moment, parts in hours.items()}
@@ -304,6 +348,10 @@ class UnmeteredBar(BaseModel):
     end_hour: int
     energy_kwh: float
     planned: bool
+    # Minutes du jour où la consommation de la maison monte puis retombe, au quart d'heure ; rien
+    # quand elle ne le montre pas nettement : il ne reste que les heures entières.
+    start_min: int | None = None
+    end_min: int | None = None
 
 
 class UnmeteredRow(BaseModel):

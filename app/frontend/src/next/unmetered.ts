@@ -2,8 +2,9 @@
 // Leur énergie est toujours une estimation (unmetered.py).
 
 import { reread } from "../plan/planView";
+import type { AnnouncedRun } from "../plan/types";
 import type { Language } from "../i18n/translate";
-import { useApi, type DayReport, type DeviceEnergy, type Estimate, type EstimateIcon } from "./data";
+import { useApi, type DayReport, type DeviceEnergy, type Estimate, type EstimateIcon, type UnmeteredRow } from "./data";
 import { costOf, span, sum, type DayRow } from "./model";
 
 export const PREFIX = "unmetered:";
@@ -83,6 +84,51 @@ export const namesOf = (names: string[]) => names.join(" + ");
 /** Fiche qu'ouvre cette ligne : celle du premier équipement. */
 export const fileOf = (key: string) => key.split("+")[0];
 
+/** Heures d'une barre : les vraies quand la consommation de la maison les montre. */
+const bounds = (bar: UnmeteredRow["bars"][number]) => ({
+  start: bar.start_min == null ? bar.start_hour : bar.start_min / 60,
+  end: bar.end_min == null ? bar.end_hour : bar.end_min / 60,
+});
+
+/** Équipement sans capteur sur la ligne d'un jour de la semaine, en heures. ``told`` : annoncé, et
+ * pas encore jugé ; ``estimated`` : la maison l'a montré ; ``unseen`` : annoncé, ses heures sont
+ * mesurées et rien ne le montre. */
+export interface UnmeteredStart {
+  name: string;
+  icon: string;
+  start: number;
+  end: number;
+  state: "told" | "estimated" | "unseen";
+}
+
+/** Ce que l'utilisateur a annoncé et ce que le bilan a estimé, sans dire deux fois la même marche.
+ * Les estimations sont celles de la frise : les deux écrans ne se contredisent pas. ``minute`` nul :
+ * jour passé. */
+export function unmeteredStarts(announced: AnnouncedRun[], report: DayReport | undefined, minute: number | null): UnmeteredStart[] {
+  const over = (run: AnnouncedRun) => minute === null || run.end_hour * 60 <= minute;
+  const measured = (run: AnnouncedRun) => {
+    const own = report?.hours.filter((item) => item.hour >= run.start_hour && item.hour < run.end_hour) ?? [];
+    return own.length >= run.end_hour - run.start_hour && own.every((item) => item.measured);
+  };
+  const bars = (report?.unmetered_rows ?? []).flatMap((row) => row.bars.filter((bar) => !bar.planned).map((bar) => ({ ...bounds(bar), row, bar })));
+  // D'après les heures où il a été cherché, pas les vraies : un départ en retard reste celui qui était
+  // annoncé, et une marche qui déborde ne répond pas à l'annonce suivante.
+  const same = ({ row, bar }: (typeof bars)[number], run: AnnouncedRun) =>
+    (run.id ? row.devices.includes(run.id) : row.names.includes(run.device)) && bar.start_hour < run.end_hour && bar.end_hour > run.start_hour;
+  return [
+    ...announced
+      .filter((run) => !over(run) || !bars.some((item) => same(item, run)))
+      .map((run) => ({ name: run.device, icon: run.icon, start: run.start_hour, end: run.end_hour, state: over(run) && measured(run) ? ("unseen" as const) : ("told" as const) })),
+    ...bars
+      // En marche, l'annonce suffit ; mais la barre répond d'abord à une annonce finie.
+      .filter((item) => {
+        const own = announced.filter((run) => same(item, run));
+        return own.length === 0 || own.some(over);
+      })
+      .map(({ start, end, row }) => ({ name: namesOf(row.names), icon: row.icon, start, end, state: "estimated" as const })),
+  ];
+}
+
 /** Lignes de la frise avec les équipements sans capteur, à leur place parmi les appareils : à leur
  * heure, avant la batterie, sans séparer un appareil de celui qu'il suit. */
 export function withUnmetered(rows: DayRow[], report: DayReport | undefined, language: Language, t: (key: string, params?: Record<string, string | number>) => string): DayRow[] {
@@ -90,8 +136,7 @@ export function withUnmetered(rows: DayRow[], report: DayReport | undefined, lan
   for (const one of report?.unmetered_rows ?? []) {
     const shared = one.devices.length > 1;
     const block = (bar: (typeof one.bars)[number], state: "estimated" | "usual" | "told" | "skipped") => ({
-      start: bar.start_hour,
-      end: bar.end_hour,
+      ...bounds(bar),
       kwh: bar.energy_kwh,
       total: null,
       state,

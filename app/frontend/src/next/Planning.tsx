@@ -7,10 +7,11 @@ import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Language } from "../i18n/translate";
 import { sunWindow } from "../plan/agendaEntries";
-import { clock, longDate, percent, percentText, power, time, wholeHour } from "../plan/format";
+import { clock, endClock, longDate, percent, percentText, power, time } from "../plan/format";
 import { PlanFullChargePanel } from "../plan/fullCharge";
 import { capitalized, skyIcon, skyLabel, temperature, temperatureRange, temperatureSpan } from "../plan/sky";
 import type { DayView, Notice, SkyDay, WeekDay, WeekView } from "../plan/types";
+import { unmeteredStarts, type UnmeteredStart } from "./unmetered";
 import plain from "./assets/house-plain.webp";
 import solar from "./assets/house-solar.webp";
 import { planAlerts } from "./alerts";
@@ -494,13 +495,15 @@ function DayIntro({ day, report, view }: { day: string; report: DayReport; view:
 
 type DaySky = Pick<SkyDay, "condition" | "temperature_min" | "temperature_max" | "temperature_unit">;
 
-/** ``told`` : équipement sans capteur, annoncé par l'utilisateur ; jamais un départ calculé. */
+/** ``told`` : équipement sans capteur, annoncé ou estimé ; jamais un départ calculé. */
 interface WeekStart {
   name: string;
   start: number;
   state: RowState | null;
-  told?: { icon: string; end: number };
+  told?: UnmeteredStart;
 }
+
+const unmeteredStart = (told: UnmeteredStart): WeekStart => ({ name: told.name, start: told.start * 60, state: null, told });
 
 type WeekShape = "days" | "curves" | "table";
 
@@ -569,9 +572,12 @@ export function WeekScreen() {
       soc: past.report.data?.soc_max_percent ?? null,
       devices: waiting
         ? null
-        : rows
-            .filter((row) => row.type !== "battery" && row.state === "done" && row.start !== null)
-            .map((row) => ({ name: row.device, start: (row.start ?? 0) * 60, state: "done" as const })),
+        : [
+            ...rows
+              .filter((row) => row.type !== "battery" && row.state === "done" && row.start !== null)
+              .map((row) => ({ name: row.device, start: (row.start ?? 0) * 60, state: "done" as const })),
+            ...unmeteredStarts(past.report.data?.announced ?? [], past.report.data, null).map(unmeteredStart),
+          ].sort((a, b) => a.start - b.start),
     });
   }
   const todayRows = dayRows(today.report.data, today.view.data, house, minute / 60, language, t);
@@ -591,10 +597,7 @@ export function WeekScreen() {
       soc: day.soc_max_percent === null ? null : Math.max(day.soc_max_percent, day.soc_start_percent ?? 0),
       devices: [
         ...day.devices.map((item) => (current ? todayStart(item, today.view.data, todayRows) : { name: item.device, start: item.start_min, state: null })),
-        // Ses heures passées, rien ne dit s'il a tourné : il quitte la ligne, comme la frise.
-        ...(day.announced ?? [])
-          .filter((item) => !current || item.end_hour * 60 > minute)
-          .map((item) => ({ name: item.device, start: item.start_hour * 60, state: null, told: { icon: item.icon, end: item.end_hour } })),
+        ...unmeteredStarts(day.announced ?? [], current ? today.report.data : undefined, minute).map(unmeteredStart),
       ].sort((a, b) => a.start - b.start),
       notices: day.notices,
       charge: options.length === 0 ? null : options[0].programmed ? "programmed" : "proposed",
@@ -606,6 +609,7 @@ export function WeekScreen() {
   }
   lines.sort((a, b) => a.day.localeCompare(b.day));
   const selected = lines.find((line) => line.day === chosen) ?? lines.find((line) => line.day === shell.today) ?? null;
+  const said = (state: UnmeteredStart["state"]) => lines.some((line) => line.devices?.some((item) => item.told?.state === state));
   const most = Math.max(1, ...lines.map((line) => line.production ?? 0));
   const coming = lines.filter((line) => line.day >= shell.today && !line.noPlan);
   const choose = (day: string) => {
@@ -650,11 +654,16 @@ export function WeekScreen() {
                   { key: "table", label: t("next.week_table") },
                 ]}
               />
-              {shape === "days" && lines.some((line) => line.devices?.some((item) => item.told)) && (
+              {shape === "days" && (said("told") || said("unseen") || said("estimated")) && (
                 <span className="nx-week-key" aria-hidden="true">
-                  <i />
-                  <span className="nx-on-wide">{t("next.week_told")}</span>
-                  <span className="nx-on-phone">{t("next.week_told_short")}</span>
+                  {(said("told") || said("unseen")) && (
+                    <span>
+                      <i />
+                      <span className="nx-on-wide">{t("next.week_told")}</span>
+                      <span className="nx-on-phone">{t("next.week_told_short")}</span>
+                    </span>
+                  )}
+                  {said("estimated") && <span>≈ {t("next.week_estimated")}</span>}
                 </span>
               )}
             </div>
@@ -710,16 +719,18 @@ export function WeekScreen() {
                             <span
                               key={`${item.name}-${item.start}`}
                               data-state={item.state ?? undefined}
-                              data-told={item.told && ""}
-                              title={item.told ? toldText(item, item.told.end, language, t) : item.state ? `${item.name}, ${t(`next.row.${item.state}`)}` : item.name}
+                              data-told={item.told?.state}
+                              title={item.told ? toldText(item.told, language, t) : item.state ? `${item.name}, ${t(`next.row.${item.state}`)}` : item.name}
                             >
-                              {item.told ? <i><DeviceGlyph kind={item.told.icon} size={22} /></i> : <DeviceGlyph kind={kindByName(house, item.name)} size={24} />}
+                              {item.told && item.told.state !== "estimated" ? <i><DeviceGlyph kind={item.told.icon} size={22} /></i> : <DeviceGlyph kind={item.told?.icon ?? kindByName(house, item.name)} size={24} />}
                               <small>
                                 <em className="nx-sr">
-                                  {item.told ? `${toldText(item, item.told.end, language, t)} ` : <>{item.name} {item.state && `${t(`next.row.${item.state}`)} `}</>}
+                                  {item.told ? `${toldText(item.told, language, t)} ` : <>{item.name} {item.state && `${t(`next.row.${item.state}`)} `}</>}
                                 </em>
+                                {item.told?.state === "estimated" && "≈\u00a0"}
                                 {clock(item.start, language)}
                               </small>
+                              {item.told?.state === "unseen" && <small aria-hidden="true">{t("next.week_unseen")}</small>}
                             </span>
                           ))}
                         </span>
@@ -747,8 +758,8 @@ export function WeekScreen() {
   );
 }
 
-const toldText = (item: { name: string; start: number }, end: number, language: Language, t: ReturnType<typeof useI18n>["t"]) =>
-  t("next.week_told_at", { device: item.name, start: wholeHour(item.start / 60, language), end: wholeHour(end, language) });
+const toldText = ({ name, start, end, state }: UnmeteredStart, language: Language, t: ReturnType<typeof useI18n>["t"]) =>
+  t(state === "estimated" ? "next.week_estimated_at" : state === "unseen" ? "next.week_unseen_at" : "next.week_told_at", { device: name, start: clock(start * 60, language), end: endClock(end * 60, language) });
 
 /** Sur la ligne d'un jour : une charge complète, puis le premier avertissement ; le reste, et le
  * détail, dans le volet du jour. */
