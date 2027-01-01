@@ -31,19 +31,26 @@ export function useSlotText() {
   return { month, hours, habit: (habit: Habit) => habit.slots.map(slot).join(" · ") };
 }
 
+/** Place libre au-dessus, dans ce qui défile ou dans l'écran. */
+function roomAbove(node: HTMLElement): number {
+  let pane = node.parentElement;
+  while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
+  return node.getBoundingClientRect().top - Math.max(0, pane?.getBoundingClientRect().top ?? 0);
+}
+
 /** Jour lu dans les barres : à la souris, au doigt (un toucher ailleurs ferme la bulle) ou au clavier. */
 function useDayRead(count: number) {
   const frame = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{ index: number; x: number; y: number; width: number; height: number; touch: boolean } | null>(null);
-  const show = (wanted: number, y?: number, touch = false) => {
+  const [at, setAt] = useState<{ index: number; x: number; width: number; height: number; above: number; touch: boolean } | null>(null);
+  const show = (wanted: number, touch = false) => {
     const box = frame.current?.getBoundingClientRect();
     if (!box || count === 0) return;
     const index = Math.max(0, Math.min(count - 1, wanted));
-    setAt({ index, x: ((index + 0.5) * box.width) / count, y: y === undefined ? box.height / 2 : y - box.top, width: box.width, height: box.height, touch });
+    setAt({ index, x: ((index + 0.5) * box.width) / count, width: box.width, height: box.height, above: roomAbove(frame.current!), touch });
   };
   const point = (event: PointerEvent) => {
     const box = frame.current!.getBoundingClientRect();
-    show(Math.floor(((event.clientX - box.left) / (box.width || 1)) * count), event.clientY, event.pointerType !== "mouse");
+    show(Math.floor(((event.clientX - box.left) / (box.width || 1)) * count), event.pointerType !== "mouse");
   };
   const close = () => setAt(null);
   const shown = at !== null;
@@ -112,7 +119,7 @@ export function DayBars({ days, label }: { days: DayValue[]; label: string }) {
             {(day.kwh ?? 0) > 0 && <i data-kind="estimated" style={{ height: `${(100 * day.kwh!) / most}%` }} />}
           </span>
         ))}
-        {at && <Tip {...at} lift={at.touch ? 34 : 12} avoid={[]} reading={said(days[at.index])} />}
+        {at && <Tip {...at} y={0} lift={0} avoid={[]} reading={said(days[at.index])} />}
       </div>
       <small>
         <span>{shortDay(first.day, language)}</span>

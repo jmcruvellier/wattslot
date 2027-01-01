@@ -261,6 +261,14 @@ describe("place de l'infobulle", () => {
     expect(placeTip(low, { width: 150, height: 95 }).left).toBe(99);
   });
 
+  it("de petites barres ne sont jamais couvertes : centrée au-dessus, sinon dessous", () => {
+    const bars = (x: number, above: number) => ({ ...at(x, 0, 600), height: 64, above });
+    expect(placeTip(bars(300, 200), { width: 150, height: 56 })).toEqual({ left: 225, top: -62 });
+    expect(placeTip(bars(300, 61), { width: 150, height: 56 })).toEqual({ left: 225, top: 70 });
+    expect(placeTip(bars(5, 200), { width: 150, height: 56 }).left).toBe(0);
+    expect(placeTip(bars(595, 200), { width: 150, height: 56 }).left).toBe(450);
+  });
+
   it("reste toujours dans le cadre", () => {
     for (const width of [170, 320, 600])
       for (let x = 0; x <= width; x += 10)
