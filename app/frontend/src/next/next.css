@@ -2499,13 +2499,14 @@ html[data-design="next"] .nx select.nx-period-select {
   }
 
   50% {
-    opacity: 0.55;
+    opacity: 0.45;
   }
 }
 
 /* Immobile si l'appareil le demande ou n'arrive plus à suivre : en haut, en bas ou tout autour. */
 .nx-moment[data-pace="5"] .nx-battery-halo {
   animation: none;
+  will-change: auto;
   transform: translateY(calc(var(--to) * 0.76));
 }
 
@@ -2517,6 +2518,7 @@ html[data-design="next"] .nx select.nx-period-select {
 @media (prefers-reduced-motion: reduce) {
   .nx-battery-halo {
     animation: none;
+    will-change: auto;
     transform: translateY(calc(var(--to) * 0.76));
   }
 

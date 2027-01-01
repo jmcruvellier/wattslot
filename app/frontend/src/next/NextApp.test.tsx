@@ -2151,6 +2151,7 @@ describe("nouveau design", () => {
       expect(await screen.findByLabelText(/^Batterie 1 : charge, 1,2 kW, Batterie 2 : aucun relevé$/)).toBeInTheDocument();
       expect(all(".nx-battery-unread")).toHaveLength(2);
       expect(all(".nx-battery-lamp")).toHaveLength(1);
+      expect(all('.nx-battery-halo[data-way="charging"]')).toHaveLength(1);
       first.unmount();
 
       forgetInstant();
