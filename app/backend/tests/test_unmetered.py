@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from tests.test_health import _settings
 from tests.test_house_history import GRID, OFF_PEAK, device
 from wattslot import house_history, unattributed, unmetered, unmetered_history
-from wattslot.aggregation import HOUR
+from wattslot.aggregation import HOUR, Aggregate
 from wattslot.assistant import tools
 from wattslot.backup import finish, prepare, restore_snapshot
 from wattslot.configuration import Configuration
@@ -26,7 +26,7 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeModel
 from wattslot.house_history import House
 from wattslot.main import create_app
-from wattslot.planning import past
+from wattslot.planning import announced, past
 from wattslot.tariff import NO_CONTEXT
 from wattslot.unmetered import Habit, Hours, Pattern, Slot, Unmetered, Version
 
@@ -986,3 +986,108 @@ def test_a_past_day_draws_its_estimates_only(world: World) -> None:
     assert sum(b.energy_kwh for b in row.bars) == pytest.approx(report.estimates[0].energy_kwh)
     assert row.cost_eur == pytest.approx(report.estimates[0].cost_eur, abs=0.001)
     assert world.day(unseen).unmetered_rows == []
+
+
+# --- Vraies bornes, au quart d'heure ----------------------------------------------------------
+
+FOUR = datetime(2026, 12, 30, 4, tzinfo=PARIS).astimezone(UTC)
+
+
+def quarters(*runs: tuple[int, int, float]) -> dict[datetime, float]:
+    """0,4 kW de 2h à 8h, et ``kw`` de plus entre ces minutes, comptées depuis 4h."""
+    return {
+        FOUR + timedelta(minutes=m): 0.4 + sum(kw for a, b, kw in runs if a <= m < b)
+        for m in range(-120, 240, 15)
+    }
+
+
+def seen(rest: dict[datetime, float]) -> tuple[int, int] | None:
+    found = unmetered.seen_between(rest, FOUR, FOUR + timedelta(hours=2))
+    if found is None:
+        return None
+    return tuple(int((m - FOUR).total_seconds() // 60) for m in found)  # type: ignore[return-value]
+
+
+@pytest.mark.parametrize(
+    ("runs", "expected"),
+    [
+        ([(15, 120, 2.0)], (15, 120)),  # le 01/01/2027 : 4h15 et non 4h
+        ([(30, 45, 3.3), (45, 105, 2.0), (105, 120, 0.9)], (30, 120)),  # elle ralentit
+        ([(-30, 75, 2.0)], (-30, 75)),  # en avance : avant ses heures
+        ([(45, 165, 2.0)], (45, 165)),  # en retard : après ses heures
+        ([(0, 15, 3.0), (60, 75, 3.0), (105, 120, 3.0)], None),  # compteur à gros pas
+        ([(45, 60, 4.0)], None),  # un seul pas
+        ([(0, 120, 0.2)], None),  # trop petit pour le dire
+    ],
+)
+def test_the_house_shows_when_it_really_ran(
+    runs: list[tuple[int, int, float]], expected: tuple[int, int] | None
+) -> None:
+    assert seen(quarters(*runs)) == expected
+
+
+def test_a_missing_quarter_says_nothing() -> None:
+    rest = quarters((15, 120, 2.0))
+    del rest[FOUR + timedelta(minutes=45)]
+    assert seen(rest) is None
+
+
+def test_the_timeline_row_has_its_real_start(world: World) -> None:
+    key = f"unmetered:{world.declare()}"
+    missing: set[datetime] = set()
+
+    def read(entity: str, period: str, start: datetime, end: datetime) -> list[Aggregate]:
+        # Le réfrigérateur suivi n'est pas lui : ses 0,1 kWh de 4h à 4h15 ne comptent pas.
+        fridge = {m: 0.1 if m == FOUR else 0.0 for m in quarters() if m not in missing}
+        values = (
+            {m: kw / 4 + 0.1 * (m == FOUR) for m, kw in quarters((15, 135, 2.4)).items()}
+            if entity == "sensor.grid"
+            else fridge
+            if entity == "sensor.fridge"
+            else {}
+        )
+        return [
+            Aggregate(entity_id=entity, period=period, start=m, energy_kwh=kwh)
+            for m, kwh in values.items()
+            if start <= m < end
+        ]
+
+    world.meters.read = read  # type: ignore[method-assign]
+    (row,) = timeline(world, TODAY, 7, {key: {4: 1.1, 5: 1.4}})
+    assert [(b.start_hour, b.end_hour, b.start_min, b.end_min) for b in row.bars] == [
+        (4, 6, 255, 375)
+    ]
+    # Encore en marche : sa fin n'est pas connue.
+    (during, _) = timeline(world, TODAY, 5, {key: {4: 1.1}})[0].bars
+    assert (during.start_min, during.end_min) == (255, None)
+    # Un relevé manque au réfrigérateur : ce qu'il a pris ne passe pas pour un départ.
+    missing.add(FOUR)
+    (bar,) = timeline(world, TODAY, 7, {key: {4: 1.1, 5: 1.4}})[0].bars
+    assert (bar.start_min, bar.end_min) == (None, None)
+
+
+def test_the_hour_played_twice_never_ends_before_it_starts(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """25/10/2026 : 0h45 UTC est 2h45, et 1h15 UTC est 2h15."""
+    first = datetime(2026, 10, 25, 0, tzinfo=UTC)
+    span = (first + timedelta(minutes=45), first + timedelta(minutes=75))
+    monkeypatch.setattr(unmetered_history, "_rest_kw", lambda *_: {})
+    monkeypatch.setattr(unmetered, "seen_between", lambda *_: span)
+    whole = unmetered.UnmeteredBar(start_hour=2, end_hour=3, energy_kwh=1.0, planned=False)
+    (bar,) = unmetered_history._placed(world.house, date(2026, 10, 25), [whole], {2: first})
+    assert bar == whole
+
+
+def test_the_report_keeps_what_was_announced(world: World) -> None:
+    key = world.declare(since="2026-12-02")
+    assert world.day(TODAY).announced == []
+    made = announced.Entry(at=NOW, runs=True, hours={4: 1.0, 5: 1.0}, told=[4, 5])
+    day = TODAY - timedelta(days=1)
+    announced.save(
+        world.state.database,
+        day,
+        announced.Announced(device=key, name="Climatisation", usual={}, entries=[made]),
+    )
+    (run,) = world.day(day).announced
+    assert (run.id, run.start_hour, run.end_hour) == (key, 4, 6)

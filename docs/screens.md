@@ -65,7 +65,7 @@ The same day in full, for yesterday, today, tomorrow or any day of the calendar:
 
 ### Week
 
-One line per day: the weather and temperatures, the sun expected and its best hours, the appliances to start and the highest level of the battery. An appliance without a sensor that you announced appears on violet hatching: you said it, WattSlot does not place it. **Curves** and **Table** show the same week in other forms. The day you tap opens beside the list.
+One line per day: the weather and temperatures, the sun expected and its best hours, the appliances to start and the highest level of the battery. An appliance without a sensor that you announced appears on violet hatching: you said it, WattSlot does not place it. Once its hours have passed it is shown with "≈", at the time when the consumption of the home rose, or "Not confirmed" when nothing shows it; an estimated run that you had not announced appears too, yesterday and today. **Curves** and **Table** show the same week in other forms. The day you tap opens beside the list.
 
 ![Week](images/en/week-desktop-light.png)
 

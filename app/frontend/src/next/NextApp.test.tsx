@@ -1538,6 +1538,23 @@ describe("nouveau design", () => {
       expect(detail).not.toHaveTextContent("3 % de plus");
     });
 
+    it("annonce passée : l'heure que la maison a montrée, non confirmée sinon, et jamais « — »", async () => {
+      const heater = { id: "a", device: "Climatisation", icon: "Heater", start_hour: 4, end_hour: 6 };
+      const seen = { key: "unmetered:a", devices: ["a"], names: ["Climatisation"], icon: "Heater", planned_hours: {}, cost_eur: 0.4, bars: [{ start_hour: 4, end_hour: 6, energy_kwh: 2.9, planned: false, start_min: 255, end_min: 360 }] };
+      const load = async (unmetered_rows: unknown[]) => {
+        serve([WASHER, SOLAR, BATTERY], {
+          "api/views/week": { ...week, days: [{ ...first, devices: [], announced: [heater] }, ...week.days.slice(1)] },
+          [`api/history/day/${first.day}`]: { ...dayReport({ day: first.day, when: "today" }), unmetered_rows },
+        });
+        await open("#/week");
+        return (await screen.findByText("Aujourd'hui", { selector: ".nx-week-sun *" })).closest("button")!;
+      };
+      const row = await load([seen]);
+      await waitFor(() => expect(row.querySelector('[data-told="estimated"]')).toHaveTextContent(/estimé de 4h15 à 6h, sans capteur ≈.4h15/));
+      expect(row.querySelectorAll("[data-told]")).toHaveLength(1);
+      expect(row).not.toHaveTextContent("Aucun départ");
+    });
+
     it("deux cycles du même appareil : à chacun son état, et l'heure confirmée fait foi", async () => {
       const bar = (cycle: string, start: number, launched = false) => ({ cycle, start_hour: start, end_hour: start + 1, energy_kwh: 0.8, action: null, launched, running: false, waiting: false });
       const actual = { ...bar("Lave-linge", 10), cycle: null };

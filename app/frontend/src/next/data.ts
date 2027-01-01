@@ -7,7 +7,7 @@ import { ApiError, getJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, minuteOfDay } from "../i18n/homeTime";
 import { rereading, RUN_EVENT } from "../plan/planView";
-import type { DayKind, DayView, WeekView } from "../plan/types";
+import type { AnnouncedRun, DayKind, DayView, WeekView } from "../plan/types";
 import type { Daylight } from "./decor";
 
 const cache = new Map<string, unknown>();
@@ -381,7 +381,8 @@ export interface UnmeteredRow {
   devices: string[];
   names: string[];
   icon: EstimateIcon;
-  bars: { start_hour: number; end_hour: number; energy_kwh: number; planned: boolean }[];
+  // ``start_min`` et ``end_min`` : vraies bornes, au quart d'heure, quand la maison les montre.
+  bars: { start_hour: number; end_hour: number; energy_kwh: number; planned: boolean; start_min?: number | null; end_min?: number | null }[];
   planned_hours: Record<string, number>;
   runs?: boolean | null; // annoncé pour ce jour : tournera, ou non
   skipped?: { start_hour: number; end_hour: number; energy_kwh: number; planned: boolean }[]; // ce qui n'est plus prévu
@@ -418,6 +419,7 @@ export interface DayReport {
   estimates?: Estimate[]; // équipements déclarés sans capteur, à part des appareils suivis
   estimate_hours?: Record<string, Record<string, number>>; // leur part de chaque heure
   unmetered_rows?: UnmeteredRow[]; // les mêmes dans la frise
+  announced?: AnnouncedRun[]; // ce que l'utilisateur avait dit qui tournerait
   planned_costs: Record<string, number>;
   rows: PastRow[];
   cycles?: DayCycle[]; // cycles finis partis ce jour-là

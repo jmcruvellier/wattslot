@@ -4447,13 +4447,21 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-week-key {
   display: flex;
-  align-items: center;
-  gap: var(--s1);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--s3);
   color: var(--text-dim);
   font-size: var(--sm);
 }
 
-.nx-week-key > i,
+.nx-week-key > span {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  white-space: nowrap;
+}
+
+.nx-week-key i,
 .nx-told-icon,
 .nx-week-starts > span[data-told] > i {
   border: 1px dashed var(--nx-rest-recurring);
@@ -4469,7 +4477,7 @@ html[data-design="next"] .nx select.nx-period-select {
   padding: 1px;
 }
 
-.nx-week-key > i {
+.nx-week-key i {
   width: 18px;
   height: 12px;
 }
@@ -4501,7 +4509,12 @@ html[data-design="next"] .nx select.nx-period-select {
   line-height: 1.15;
 }
 
-.nx-week-starts > span[data-state="done"] {
+/* « Non confirmé » ajoute une ligne : les autres gardent leur heure contre leur icône. */
+.nx-week-starts > span {
+  align-content: start;
+}
+
+.nx-week-starts > span:is([data-state="done"], [data-told="estimated"], [data-told="unseen"]) {
   color: color-mix(in srgb, var(--text) 55%, var(--bg));
 }
 

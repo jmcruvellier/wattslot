@@ -77,7 +77,7 @@ from wattslot.planning.open_meteo import position
 from wattslot.planning.past import AggregateReader
 from wattslot.planning.store import PlanStore
 from wattslot.tariff import Tariff, TariffContext
-from wattslot.unmetered import Estimate, UnmeteredRow
+from wattslot.unmetered import AnnouncedRun, Estimate, UnmeteredRow
 from wattslot.views.day import LATER_KINDS, DayView, Kind
 from wattslot.views.now import STALE_AFTER
 from wattslot.views.timeline import Bar
@@ -1479,6 +1479,8 @@ class DayReport(BaseModel):
     estimate_hours: dict[str, dict[int, float]] = {}
     # Les mêmes dans la frise : estimés aux heures mesurées, habituels aux heures prévues.
     unmetered_rows: list[UnmeteredRow] = []
+    # Ce que l'utilisateur avait dit qui tournerait, vu ou non.
+    announced: list[AnnouncedRun] = []
     # Coût prévu de chaque ligne de la frise (vues d'aujourd'hui et à venir).
     planned_costs: dict[str, float] = {}
     rows: list[PastRow] = []  # jour passé sans vue gardée
@@ -2070,6 +2072,7 @@ def day_report(
         )
         if unmetered.any_declared(state.database)
         else [],
+        announced=unmetered.announced_runs(state.database, day, day).get(day, []),
         planned_costs=_planned_costs(view, flows, house)
         if view is not None and when != "past"
         else {},

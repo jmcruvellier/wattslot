@@ -25,8 +25,9 @@ from wattslot import (
     house_history,
     unattributed,
     unmetered,
+    upstream,
 )
-from wattslot.aggregation import HOUR
+from wattslot.aggregation import HOUR, QUARTER
 from wattslot.detection import DeviceKind, EntityChoice, Role, sensor_choices
 from wattslot.home_model import HomeDevice, HomeSensor
 from wattslot.house_history import Flow, House, Share
@@ -387,6 +388,99 @@ def _bars(hours: Mapping[int, float], planned: bool) -> list[UnmeteredBar]:
     return [bar.model_copy(update={"energy_kwh": round(bar.energy_kwh, 3)}) for bar in bars]
 
 
+def _rest_kw(house: House, start: datetime, end: datetime) -> dict[datetime, float]:
+    """Puissance moyenne (kW) de la maison que les appareils suivis n'expliquent pas, à chaque quart
+    d'heure mesuré (instant UTC). Un quart d'heure qui manque à un seul compteur est absent : ce
+    qu'un appareil suivi a pris passerait pour une marche de l'équipement."""
+    covered: list[set[datetime]] = []
+
+    def read(entities: Sequence[str]) -> dict[datetime, float]:
+        found: dict[datetime, float] = defaultdict(float)
+        for entity_id in entities:
+            own = {
+                one.start.astimezone(UTC): one.energy_kwh
+                for one in house.reader.read(entity_id, QUARTER, start, end)
+                if one.energy_kwh is not None and 0 <= one.energy_kwh <= house.limit_kwh
+            }
+            if own:  # un compteur disparu depuis longtemps n'empêche rien
+                covered.append(set(own))
+            for moment, kwh in own.items():
+                found[moment] += kwh
+        return dict(found)
+
+    by_role: dict[Role, list[str]] = defaultdict(list)
+    for device in house.home.devices:
+        for sensor in home_model.counted_sensors(device):
+            if sensor.role in house_history.FLOW_KEYS:
+                by_role[sensor.role].append(sensor.entity_id)
+    values = {
+        key: read(by_role[role]) if role in by_role else {}
+        for role, key in house_history.FLOW_KEYS.items()
+    }
+    flows = []
+    for moment in sorted({moment for own in values.values() for moment in own}):
+        flow = Flow(moment)
+        for key, own in values.items():
+            setattr(flow, key, own.get(moment))
+        flows.append(flow)
+    house_history.attribute(flows, house.capacity_kwh, house.solar, bool(house.batteries))
+    measured = {
+        device.key: read(
+            [
+                sensor.entity_id
+                for sensor in home_model.counted_sensors(device)
+                if sensor.role is Role.ENERGY_CONSUMED
+            ]
+        )
+        for device in house.home.devices
+    }
+    tracked: dict[datetime, float] = defaultdict(float)
+    for once in upstream.counted(measured, house.home.upstream).values():
+        for moment, kwh in once.items():
+            tracked[moment] += kwh
+    hours = unmetered.STEP / timedelta(hours=1)
+    return {
+        flow.start: max(0.0, flow.consumption - tracked[flow.start]) / hours
+        for flow in flows
+        if flow.consumption is not None and all(flow.start in own for own in covered)
+    }
+
+
+def _placed(
+    house: House, day: date, bars: Sequence[UnmeteredBar], moments: Mapping[int, datetime]
+) -> list[UnmeteredBar]:
+    """Les heures estimées, avec leurs vraies bornes quand la maison les montre."""
+    following = {bar.start_hour for bar in bars if bar.planned}
+    midnight, next_midnight = (
+        moment.astimezone(UTC) for moment in house_history.day_bounds(day, day, house.zone)
+    )
+
+    def minute(moment: datetime) -> int:
+        if moment >= next_midnight:
+            return 24 * 60
+        local = max(moment, midnight).astimezone(house.zone)
+        return local.hour * 60 + local.minute
+
+    placed = []
+    for bar in bars:
+        first, last = moments.get(bar.start_hour), moments.get(bar.end_hour - 1)
+        if bar.planned or first is None or last is None:
+            placed.append(bar)
+            continue
+        start = first.astimezone(UTC)
+        end = last.astimezone(UTC) + timedelta(hours=1)
+        rest = _rest_kw(house, start - unmetered.REACH, end + unmetered.REACH)
+        seen = unmetered.seen_between(rest, start, end)
+        if seen is not None:
+            going_on = bar.end_hour in following  # en marche : sa fin n'est pas connue
+            begin, stop = minute(seen[0]), None if going_on else minute(seen[1])
+            # Retour à l'heure d'hiver : 2h45 puis 2h15. Les heures entières suffisent alors.
+            if begin < (bar.end_hour * 60 if stop is None else stop):
+                bar = bar.model_copy(update={"start_min": begin, "end_min": stop})
+        placed.append(bar)
+    return placed
+
+
 def timeline_rows(
     state: Any,
     house: House,
@@ -456,7 +550,7 @@ def timeline_rows(
                 devices=[device.id for device in those],
                 names=[device.name for device in those],
                 icon=those[0].icon,
-                bars=bars,
+                bars=_placed(house, day, bars, moments),
                 planned_hours={hour: round(kwh, 3) for hour, kwh in next_hours.items()},
                 runs=runs.get(key),
                 skipped=without,
