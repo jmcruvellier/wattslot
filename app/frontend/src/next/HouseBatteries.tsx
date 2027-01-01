@@ -116,8 +116,8 @@ export function HouseBatteries({ devices, tone, shade, roofed }: { devices: Home
     const level = found?.soc_percent ?? null;
     const flow = found?.power_w ?? null;
     const reading = instant?.batteries?.find((item) => item.key === device.key)?.reading;
-    // Tout est ancien mais sa puissance manque : l'heure de l'ensemble.
-    const state = (stale && flow === null && readingNote(instant?.readings?.battery, language, t)) || flowState(flow, level, now, reading, language, t);
+    // Tout est ancien : l'heure de son relevé ou de celui de l'ensemble, jamais ce qu'elle faisait alors.
+    const state = stale ? (readingNote(reading ?? instant?.readings?.battery, language, t) ?? unread(now, language, t)) : flowState(flow, level, now, reading, language, t);
     const said = level !== null ? `${percentText(level)}, ${state}` : flow !== null ? state : loading ? t("next.loading") : unread(now, language, t);
     return { device, level, said, activity: activityOf(flow), old: stale || reading?.old === true };
   });

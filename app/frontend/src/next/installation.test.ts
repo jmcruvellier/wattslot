@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import { TODAY } from "../plan/testViews";
 import type { Now } from "../plan/types";
-import { wholeNow } from "./installation";
+import type { House } from "./home";
+import { ownNow, wholeNow } from "./installation";
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
 const seen = (values: Partial<Now>) => ({ ...TODAY.now, batteries: [], last_at: null, ...values }) as Now;
@@ -34,6 +35,16 @@ describe("valeur du moment", () => {
     const last_at = "2026-06-10T10:42:00+02:00";
     expect(said("grid", { grid_w: null, last_at }).state).toMatch(/^next.no_reading_since .*42/);
     expect(said("battery", { battery_w: null, soc_percent: 60, last_at }).state).toMatch(/^next.no_reading_since/);
+  });
+
+  it("parmi plusieurs batteries, la puissance d'une seule se dit aussi sans son niveau", () => {
+    const device = (key: string) => ({ key, name: key, kind: "Battery" }) as never;
+    const house = { devices: [device("b1"), device("b2")] } as unknown as House;
+    const now = seen({ batteries: [{ key: "b1", name: "b1", capacity_kwh: null, soc_percent: null, stored_kwh: null, power_w: 1200 }] });
+    const own = (key: string) => ownNow(device(key), house, now, { loading: false }, "fr", t);
+    expect(own("b1").value).toMatch(/^1[.,]2 kW$/);
+    expect(own("b1").state).toMatch(/^next.state.charging/);
+    expect(own("b2")).toEqual({ value: null, state: "next.no_reading" });
   });
 
   it("une puissance sans niveau se dit quand même", () => {

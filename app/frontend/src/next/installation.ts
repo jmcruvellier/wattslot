@@ -94,6 +94,7 @@ export function ownNow(device: HomeDevice, house: House, now: LiveNow | null, su
     const own = now?.batteries?.find((item) => item.key === device.key);
     const reading = now?.instant?.batteries?.find((item) => item.key === device.key)?.reading;
     if (own?.soc_percent != null) return { value: percentText(own.soc_percent), state: flowState(own.power_w ?? null, own.soc_percent, now, reading, language, t) };
+    if (own?.power_w != null) return { value: watts(own.power_w, reading), state: flowState(own.power_w, null, now, reading, language, t) };
   }
   return { value: null, state: unread(now, language, t) };
 }
