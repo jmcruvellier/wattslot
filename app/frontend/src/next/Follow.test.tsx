@@ -115,6 +115,11 @@ describe("Suivi", () => {
     const text = (await show("month", null, { rows: [row("2026-06-01", { level: "poor" }), ...DATA.rows.slice(1)] }))();
     expect(text).toContain("Non déterminé1 jour");
     expect(text).toContain("Trop tôt pour le dire1 seul jour moyen ou faible");
+    cleanup();
+    // Mai est fini : attendre n'y changera rien.
+    const past = (await show("month", "2026-05-30", { rows: [row("2026-05-30", { level: "poor" }), ...DATA.rows] }))();
+    expect(past).toContain("Pas assez de jours1 seul jour moyen ou faible");
+    expect(past).not.toContain("Trop tôt");
     expect(document.querySelector("[data-first]")).toBeNull();
     cleanup();
     expect((await show("month", null))()).toContain("Tous les jours jugés ont été bien prévus.");

@@ -3988,6 +3988,7 @@
         "bad_one": "Nur {count} mittlerer oder schwacher Tag",
         "bad_other": "{count} mittlere oder schwache Tage",
         "early": "Noch zu früh",
+        "few": "Zu wenige Tage",
         "early_text": "Für ein klares Kriterium braucht es mindestens {count}.",
         "tie": "Keines sticht hervor",
         "of_bad": "{count} der {total} mittleren oder schwachen Tage",

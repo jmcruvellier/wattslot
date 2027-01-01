@@ -118,7 +118,8 @@ export function PeriodBox({ group, since, criteria }: { group: Group; since: str
   }
   if (bad === 0) return <Box said={{ label: title, title: t("next.follow.box.nothing"), more: "", text: t("next.follow.weight.none") }} />;
   const days = t(`next.follow.box.bad_${number(language, bad)}`, { count: bad });
-  if (bad < TREND) return <Box said={{ label: title, title: t("next.follow.box.early"), more: days, text: t("next.follow.box.early_text", { count: TREND }) }} />;
+  // Une période finie n'aura pas d'autres jours : « trop tôt » ne se dit que de celle en cours.
+  if (bad < TREND) return <Box said={{ label: title, title: t(group.open ? "next.follow.box.early" : "next.follow.box.few"), more: days, text: t("next.follow.box.early_text", { count: TREND }) }} />;
   if (!first) return <Box said={{ label: title, title: t("next.follow.box.tie"), more: days, text: "" }} />;
   const signs = group.days.flatMap((day) => (day.level !== null && day.level !== "good" && day.worst === first ? (day[`${first}_gap`] ?? []) : []));
   const text = first === "battery" ? "" : t("next.follow.box.signs", { more: signs.filter((gap) => gap > 0).length, less: signs.filter((gap) => gap < 0).length });

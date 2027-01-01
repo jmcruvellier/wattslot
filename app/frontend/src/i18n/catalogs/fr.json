@@ -3988,6 +3988,7 @@
         "bad_one": "{count} seul jour moyen ou faible",
         "bad_other": "{count} jours moyens ou faibles",
         "early": "Trop tôt pour le dire",
+        "few": "Pas assez de jours",
         "early_text": "Il en faut au moins {count} pour désigner un critère.",
         "tie": "Aucun ne se détache",
         "of_bad": "{count} des {total} jours moyens ou faibles",

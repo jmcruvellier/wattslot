@@ -3988,6 +3988,7 @@
         "bad_one": "Solo {count} giorno medio o basso",
         "bad_other": "{count} giorni medi o bassi",
         "early": "Troppo presto",
+        "few": "Troppo pochi giorni",
         "early_text": "Ne servono almeno {count} per indicare un criterio.",
         "tie": "Nessuno spicca",
         "of_bad": "{count} dei {total} giorni medi o bassi",

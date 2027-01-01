@@ -3988,6 +3988,7 @@
         "bad_one": "Slechts {count} matige of zwakke dag",
         "bad_other": "{count} matige of zwakke dagen",
         "early": "Nog te vroeg",
+        "few": "Te weinig dagen",
         "early_text": "Er zijn er minstens {count} nodig om een criterium aan te wijzen.",
         "tie": "Geen springt eruit",
         "of_bad": "{count} van de {total} matige of zwakke dagen",

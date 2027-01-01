@@ -3988,6 +3988,7 @@
         "bad_one": "Only {count} fair or poor day",
         "bad_other": "{count} fair or poor days",
         "early": "Too early to say",
+        "few": "Not enough days",
         "early_text": "At least {count} are needed to name a criterion.",
         "tie": "None stands out",
         "of_bad": "{count} of the {total} fair or poor days",
