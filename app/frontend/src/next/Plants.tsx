@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 
 import behind from "./assets/house-behind.webp";
 import plants from "./assets/house-plants.webp";
+import { cancelFrame, nextFrame, paceNow } from "./pace";
 import { useOnHouse } from "./place";
 import { HEIGHT, WIDTH } from "./roof";
 import { PLANTS, swayOf, toward } from "./wind";
@@ -130,6 +131,7 @@ function painter(gl: WebGL2RenderingContext, image: HTMLImageElement): Paint | n
 }
 
 const FRAME_MS = 30; // une image sur deux suffit
+const SLOW_MS = 64; // appareil lent : une sur quatre
 const LOOP_S = 3600; // au-delà, les nombres de la carte graphique perdraient en finesse
 
 /** ``source`` : l'image de la maison affichée. ``onBare`` : celle à mettre à sa place, sans plantes ;
@@ -166,8 +168,8 @@ export default function Plants({ wind, tone, source, roofed, onBare }: { wind: n
     const step = (now: number) => {
       frame = 0;
       if (!paint) return;
-      if (now - before < FRAME_MS && before > 0) {
-        frame = requestAnimationFrame(step);
+      if (now - before < (paceNow() < 2 ? FRAME_MS : SLOW_MS) && before > 0) {
+        frame = nextFrame(step);
         return;
       }
       const seconds = before > 0 ? Math.min(0.1, (now - before) / 1000) : 0;
@@ -184,10 +186,10 @@ export default function Plants({ wind, tone, source, roofed, onBare }: { wind: n
         element.dataset.shown = "";
         onBare(bare);
       }
-      if (seen && !document.hidden) frame = requestAnimationFrame(step);
+      if (seen && !document.hidden) frame = nextFrame(step);
     };
     const start = () => {
-      if (!frame && paint) frame = requestAnimationFrame(step);
+      if (!frame && paint) frame = nextFrame(step);
     };
     wake.current = start;
     void Promise.all([picture(plants), bareOf(source)]).then(([found, without]) => {
@@ -223,7 +225,7 @@ export default function Plants({ wind, tone, source, roofed, onBare }: { wind: n
     document.addEventListener("visibilitychange", start);
     return () => {
       gone = true;
-      cancelAnimationFrame(frame);
+      cancelFrame(frame);
       wake.current = () => undefined;
       resized.disconnect();
       view.disconnect();

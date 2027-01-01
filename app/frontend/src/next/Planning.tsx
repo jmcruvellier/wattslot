@@ -20,6 +20,7 @@ import { useFullScreen } from "./fullScreen";
 import { useHouse } from "./home";
 import { Pool } from "./Pool";
 import { useStill } from "./motion";
+import { paceNow, restorePace, usePace } from "./pace";
 import { Pictured } from "./Pictured";
 import { RoofedHouse } from "./RoofedHouse";
 import { windOf } from "./wind";
@@ -215,6 +216,14 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
   const scene = sceneOf(report?.weather?.now);
   const wind = windOf(report?.weather?.now);
   const still = useStill();
+  const pace = usePace();
+  const sway = pace < 3 ? wind : 0; // celui des plantes, qui reviennent au repos sans saut
+  // En plein écran, tout est plus grand à dessiner : au retour, l'appareil retrouve ce qu'il tenait.
+  useEffect(() => {
+    if (!full) return;
+    const before = paceNow();
+    return () => restorePace(before);
+  }, [full]);
   const picture = roof || !hasSun ? plain : solar;
   const [bare, setBare] = useState<string | null>(null);
   const light = daylight && lightAt(daylight, minute);
@@ -276,15 +285,15 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
         onClick(event);
       }}
     >
-    <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={full ? undefined : longText(now)} data-pool={pool !== undefined || undefined}>
+    <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={full ? undefined : longText(now)} data-pool={pool !== undefined || undefined} data-pace={pace || undefined}>
       {tone && <Shade tone={tone} />}
       {roof ? <RoofedHouse groups={roof} bare={bare} shade={shade} /> : (
         // Tant que la maison n'est pas lue, son toit n'est pas connu : pas de panneaux qui changent sous les yeux.
         <Pictured as="img" source={picture} bare={bare} waiting={!house.ready} style={{ filter: shade }} />
       )}
-      {house.ready && !still && (wind > 0 || bare !== null) && (
+      {house.ready && !still && (sway > 0 || bare !== null) && (
         <Suspense fallback={null}>
-          <Plants wind={wind} tone={tone} source={picture} roofed={roof !== null} onBare={setBare} />
+          <Plants wind={sway} tone={tone} source={picture} roofed={roof !== null} onBare={setBare} />
         </Suspense>
       )}
       {pool && <Pool device={pool} light={light} scene={scene} wind={wind} tone={tone} shade={shade} roofed={roof !== null} />}

@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 
 import { GROUND, motionOf, POOL, POOL_BOX, type Motion, type Water } from "./basin";
 import { useStill } from "./motion";
+import { cancelFrame, LAST, nextFrame, paceNow, usePace } from "./pace";
 import type { Point } from "./roof";
 import { swayOf, toward } from "./wind";
 
@@ -207,11 +208,13 @@ function painter(gl: WebGL2RenderingContext): Paint | null {
 }
 
 const FRAME_MS = 30; // une image sur deux suffit à l'eau
+const SLOW_MS = 64; // appareil lent : une sur quatre
 const FOLLOW = 1.4; // par seconde : une vitesse passe à l'autre en deux secondes environ
 const LOOP_S = 3600; // au-delà, les nombres de la carte graphique perdraient en finesse
 
 export default function PoolWater({ level, water, wind }: { level: number; water: Water; wind: number }) {
-  const still = useStill();
+  const calm = useStill();
+  const still = usePace() === LAST || calm;
   const canvas = useRef<HTMLCanvasElement>(null);
   const aim = useRef({ level, water, wind });
   const wake = useRef<() => void>(() => undefined);
@@ -237,8 +240,8 @@ export default function PoolWater({ level, water, wind }: { level: number; water
     const step = (now: number) => {
       frame = 0;
       if (!paint) return;
-      if (now - before < FRAME_MS && before > 0) {
-        frame = requestAnimationFrame(step);
+      if (now - before < (paceNow() < 2 ? FRAME_MS : SLOW_MS) && before > 0) {
+        frame = nextFrame(step);
         return;
       }
       const seconds = before > 0 ? Math.min(0.1, (now - before) / 1000) : 0;
@@ -254,10 +257,10 @@ export default function PoolWater({ level, water, wind }: { level: number; water
       element.dataset.shown = "";
       const moving = !still && (shown > 0 || goal.level > 0 || goal.water.rain || force > 0 || gust > 0);
       before = moving ? now : 0;
-      if (moving && seen && !document.hidden) frame = requestAnimationFrame(step);
+      if (moving && seen && !document.hidden) frame = nextFrame(step);
     };
     const start = () => {
-      if (!frame) frame = requestAnimationFrame(step);
+      if (!frame) frame = nextFrame(step);
     };
     wake.current = start;
     const resized = new ResizeObserver(() => {
@@ -286,7 +289,7 @@ export default function PoolWater({ level, water, wind }: { level: number; water
     element.addEventListener("webglcontextrestored", back);
     document.addEventListener("visibilitychange", start);
     return () => {
-      cancelAnimationFrame(frame);
+      cancelFrame(frame);
       wake.current = () => undefined;
       resized.disconnect();
       view.disconnect();
