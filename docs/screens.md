@@ -136,7 +136,7 @@ Tap an appliance to open its page:
 - **Cycles** lists the cycles, by day. A **detailed cycle** has its measured curve. A **rebuilt cycle** comes from the hourly history: its times are to the hour and it has no curve.
 - A cycle that has just stopped is there as soon as its end is certain: about half an hour after the power drops, at once if you said **It's finished**. Until then, **Normal?** and **Cycles** say *Analysis waiting to be finalised*, with provisional figures, and the page updates by itself.
 - **Month** gives the energy, the cost and the number of cycles of each month and of the last days. `≥` means *at least*: part of the measurements is missing. A month with no known cycle says so, instead of showing zero.
-- **Log** keeps what you want to remember: a repair, a cleaning, an unusual cycle.
+- **Log** keeps what you want to remember: a repair, a cleaning, an unusual cycle. A note is for one day or for **Several days**; when the appliance ran more than once that day, you can choose the cycle. **Cycles** shows the notes of a cycle and of its day, and **Normal?** those that go with the last one, including a period that ended the day before. A note explains nothing by itself and never silences an alert: only your answer in **Normal?**, or a **Fault** noted on a cycle, does.
 - **Settings** holds its rules (see [Your home and its rules](your-home.md)), its sensors, its name and its type.
 
 **Devices without a sensor.** An air conditioner or an oven that nothing measures can be declared under **No sensor**: give it a name, an icon and its usual hours. WattSlot then gives it a share of the *unattributed consumption*. The total of the home never changes.

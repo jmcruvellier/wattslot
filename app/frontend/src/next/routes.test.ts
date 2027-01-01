@@ -11,6 +11,7 @@ describe("adresses du nouveau design", () => {
     { view: "week" },
     { view: "report", period: "month", start: "2026-06-01" },
     { view: "devices", device: "a/b", tab: "cycles" },
+    { view: "devices", device: "a/b", tab: "notes", at: { day: "2026-06-08", minute: 980 } },
     ...SETTINGS_PAGES.map((page): NextRoute => ({ view: "settings", page })),
   ];
 

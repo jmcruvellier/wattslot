@@ -2713,7 +2713,9 @@
       "unknown": "I don't know",
       "why": "Why was it normal?",
       "what_fault": "What was the fault?",
-      "save": "Save"
+      "save": "Save",
+      "normal_on": "Judged normal on {date}",
+      "fault_on": "Fault reported on {date}"
     },
     "cycle_split": "Started right before or after another one: the two loads are separated using the drop in power and your usual cycles.",
     "cycle_uncertain": "May contain several loads, but this cannot be confirmed. The cycle is left as measured and does not count in your usual cycles.",
@@ -2767,7 +2769,24 @@
       "add": "Add",
       "none": "Nothing noted for this device.",
       "remove": "Delete",
-      "remove_label": "Delete the note of {date}"
+      "remove_label": "Delete the note of {date}",
+      "from": "From",
+      "to": "To",
+      "several": "Several days",
+      "single": "One day",
+      "cycle": "Cycle concerned",
+      "no_cycle": "No specific cycle",
+      "on_cycle": "Cycle at {time}",
+      "on_day": "Day of {date}",
+      "before": "Before this cycle",
+      "title": "Notes",
+      "add_one": "Add a note",
+      "all": "All notes ({count})",
+      "change": "Edit",
+      "change_label": "Edit the note of {date}",
+      "span": "{from} to {to}",
+      "has": "Has a note",
+      "replaces": "This fault will replace your answer. {value}"
     },
     "sync": {
       "fresh": "Data up to date",

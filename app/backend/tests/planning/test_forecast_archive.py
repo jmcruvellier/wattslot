@@ -158,7 +158,7 @@ def test_a_backup_brings_them_back(tmp_path: Path) -> None:
 
 def test_an_older_database_gains_the_tables_and_keeps_its_plans() -> None:
     connection = sqlite3.connect(":memory:")
-    before = len(MIGRATIONS) - 2
+    before = len(MIGRATIONS) - 3
     connection.execute(
         "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, "
         "applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"

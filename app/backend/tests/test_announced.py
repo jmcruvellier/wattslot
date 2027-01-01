@@ -307,7 +307,9 @@ def test_a_gap_says_what_was_announced(hour: int, gap: float, code: str, kwh: fl
 def test_the_last_migrations_stay_in_order() -> None:
     """Une migration insérée avant une autre bloque les bases déjà à jour : on ajoute à la fin."""
     for statement, table in zip(
-        MIGRATIONS[-3:], ("announced_days", "day_balances", "day_accuracies"), strict=True
+        MIGRATIONS[-4:],
+        ("announced_days", "day_balances", "day_accuracies", "device_notes"),
+        strict=True,
     ):
         assert table in statement
 

@@ -449,6 +449,8 @@ MIGRATIONS: tuple[str, ...] = (
         recorded_at TEXT NOT NULL
     )
     """,
+    # 53 : dernier jour d'une note du carnet qui en couvre plusieurs (01/01/2027).
+    "ALTER TABLE device_notes ADD COLUMN until TEXT",
 )
 
 

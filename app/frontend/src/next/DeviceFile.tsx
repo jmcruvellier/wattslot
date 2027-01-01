@@ -5,14 +5,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import Help from "../common/Help";
-import { deleteRequest, postJson } from "../api";
+import { postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, hourOfDay, minuteOfDay, zoned } from "../i18n/homeTime";
-import { clock, duration, kwh, longDate, percentText, power, sharePart, time, wholeHour } from "../plan/format";
+import { clock, duration, kwh, percentText, power, sharePart, time, wholeHour } from "../plan/format";
 import { capitalized } from "../plan/sky";
 import { useFocus } from "./assistant/context";
 import { GapKeys } from "./coverage";
+import { CycleNotes, judgedText, flagged, NotesTab, stillOdd } from "./notes";
 import { useApi, useDay, useNowMinute, type CycleRecord, type DayReport, type DaySum, type DeviceHistory, type LatestAnswer, type LatestCycle, type NoteKind, type PowerPoint, type Usual } from "./data";
 import { shortDay } from "./units";
 import { DeviceEditor } from "./editors";
@@ -31,7 +32,6 @@ import type { DeviceTab } from "./routes";
 import { useSeries } from "./series";
 import { SeriesKey } from "./SeriesKey";
 import { useShell } from "./shell";
-import Unsaved from "../ui/UnsavedForm";
 import { PastEstimates } from "./UnmeteredViews";
 import { Btn, Facts, FileFrame, Message, PeriodNav, Plain, Tabs } from "./ui";
 
@@ -102,7 +102,7 @@ export function DeviceFile({ device: key, tab, at, row, state, aside = false }: 
     if (shown === "check") return <CheckTab history={data} end={row?.state === "running" ? row.end : null} due={row?.over?.due ?? null} onChanged={reload} />;
     if (shown === "cycles") return <CyclesTab key={at && `${at.day} ${at.minute}`} at={at} history={data} end={row?.state === "running" ? row.end : null} due={row?.over?.due ?? null} />;
     if (shown === "months") return <MonthsTab history={data} />;
-    return <NotesTab history={data} language={language} onChanged={reload} />;
+    return <NotesTab key={at && `${at.day} ${at.minute}`} at={at} history={data} language={language} onChanged={reload} />;
   };
   return (
     <FileFrame
@@ -418,6 +418,13 @@ const lasting = (cycle: CycleRecord, language: Parameters<typeof duration>[1], t
   return cycle.hourly ? t("next.about", { value: length }) : length;
 };
 
+/** Ce qui sort de l'habitude : « 3h34 de marche, au lieu de 2h ». */
+const oddText = (cycle: CycleRecord, usual: Usual | null, language: Parameters<typeof duration>[1], t: ReturnType<typeof useI18n>["t"]) =>
+  t(`next.unusual.${cycle.unusual}`, {
+    value: cycle.unusual === "duration" ? duration(cycle.minutes, language) : `${kwh(cycle.mean_w, 0)} W`,
+    usual: !usual ? "—" : cycle.unusual === "duration" ? duration(usual.minutes, language) : `${kwh(usual.mean_w, 0)} W`,
+  });
+
 function CycleFacts({ cycle, usual }: { cycle: CycleRecord; usual: Usual | null }) {
   const { language, t } = useI18n();
   const usually = (value: string) => (usual ? t("next.usually", { value }) : undefined);
@@ -506,14 +513,15 @@ function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; en
   const now = currentCycle(history.latest);
   // En marche, son cycle d'abord ; celui à juger reste à un clic.
   const [judging, setJudging] = useState(false);
-  const alert = now && !judging ? null : history.alert;
+  // La réponse commencée garde son cycle, même si une lecture en amène un autre entre-temps.
+  const [asking, setAsking] = useState<{ kind: NoteKind; alert: NonNullable<DeviceHistory["alert"]> } | null>(null);
+  const alert = asking ? asking.alert : now && !judging ? null : history.alert;
   const running = now !== null && alert === null ? now : null;
   // Un cycle connu à l'heure près ne se compare pas aux autres.
   const cycle = running ?? alert?.cycle ?? history.cycles.find((item) => !item.hourly) ?? history.cycles[0];
   useFocus(history.key, running ? undefined : cycle?.start);
   const usual = alert?.usual ?? history.usual;
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
-  const [asking, setAsking] = useState<NoteKind | null>(null);
   const [text, setText] = useState("");
   if (!cycle) return <NoCycle latest={history.latest} />;
   const judge = (kind: NoteKind, why: string) => {
@@ -557,11 +565,11 @@ function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; en
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                judge(asking, text.trim());
+                judge(asking.kind, text.trim());
               }}
             >
               <label>
-                {t(asking === "fault" ? "next.judge.what_fault" : "next.judge.why")}
+                {t(asking.kind === "fault" ? "next.judge.what_fault" : "next.judge.why")}
                 <input value={text} maxLength={500} autoFocus onChange={(event) => setText(event.target.value)} />
               </label>
               <div className="nx-judge-actions">
@@ -587,10 +595,10 @@ function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; en
                 </p>
               )}
               <div className="nx-judge-actions">
-                <Btn disabled={state === "busy"} onClick={() => setAsking("normal")}>
+                <Btn disabled={state === "busy"} onClick={() => setAsking({ kind: "normal", alert })}>
                   {t("next.judge.normal")}
                 </Btn>
-                <Btn disabled={state === "busy"} onClick={() => setAsking("fault")}>
+                <Btn disabled={state === "busy"} onClick={() => setAsking({ kind: "fault", alert })}>
                   {t("next.judge.fault")}
                 </Btn>
                 <Btn disabled={state === "busy"} onClick={() => judge("unknown", "")}>
@@ -601,15 +609,20 @@ function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; en
           )}
           {state === "failed" && <p role="alert">{t("next.failed")}</p>}
         </section>
-      ) : running ? null : cycle.unusual && usual ? (
+      ) : running ? null : cycle.judgement != null ? (
         <>
-          {/* Durée seule, ou déjà jugé : dit, sans rien demander. */}
+          <p className="nx-fine" data-alert={cycle.verdict === "fault" || undefined}>
+            <Glyph name={cycle.verdict === "normal" ? "check" : cycle.verdict === "fault" ? "alert" : "info"} size={20} />
+            <span>{judgedText(history, cycle, language, t)}</span>
+          </p>
+          {cycle.unusual && usual && <p className="nx-note">{oddText(cycle, usual, language, t)}</p>}
+        </>
+      ) : cycle.unusual && usual ? (
+        <>
+          {/* Durée seule : dite, sans rien demander. */}
           <p className="nx-fine">
             <Glyph name="info" size={20} />
-            {t(`next.unusual.${cycle.unusual}`, {
-              value: cycle.unusual === "duration" ? duration(cycle.minutes, language) : `${kwh(cycle.mean_w, 0)} W`,
-              usual: cycle.unusual === "duration" ? duration(usual.minutes, language) : `${kwh(usual.mean_w, 0)} W`,
-            })}
+            {oddText(cycle, usual, language, t)}
           </p>
           {cycle.unusual === "duration" && <p className="nx-note">{t("next.unusual_help.duration")}</p>}
         </>
@@ -619,6 +632,7 @@ function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; en
           {cycle.hourly ? t("next.cycle_hourly") : usual ? t("next.as_usual", { count: usual.cycles }) : t("next.not_enough_cycles")}
         </p>
       )}
+      {!running && <CycleNotes brief history={history} cycle={cycle} />}
       {!cycle.hourly && <CycleChart device={history.key} cycles={[cycle]} chosen={cycle} usual={usual} />}
       <CycleFacts cycle={cycle} usual={usual} />
       {(cycle.split || cycle.uncertain) && <p className="nx-note">{t(cycle.split ? "next.cycle_split" : "next.cycle_uncertain")}</p>}
@@ -627,7 +641,7 @@ function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; en
 }
 
 /** Les cycles d'une même journée, ligne par ligne ; une ligne choisit sa courbe. */
-function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: string; cycles: CycleRecord[]; chosen: CycleRecord; usual: Usual | null; onChoose: (cycle: CycleRecord) => void }) {
+function CycleTable({ device, cycles, chosen, usual, noted, onChoose }: { device: string; noted: (cycle: CycleRecord) => boolean /* a une note à lui */; cycles: CycleRecord[]; chosen: CycleRecord; usual: Usual | null; onChoose: (cycle: CycleRecord) => void }) {
   const { language, t } = useI18n();
   const day = homeDay(new Date(cycles[0].start));
   const { data } = useApi<DayReport>(`api/history/day/${day}?lang=${language}`, 5 * 60_000);
@@ -639,7 +653,7 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
   const total = data?.day === day ? data.devices?.find((item) => item.key === device) : undefined;
   const whole = over.length === cycles.length && cycles.every((item) => homeDay(new Date(item.end)) === day);
   const outside = whole && total?.cycles === cycles.length && total.energy_kwh != null ? total.energy_kwh - energy : 0;
-  const flag = (item: CycleRecord) => (item.unusual ? t(`next.cycle_flag.${item.unusual}`) : item.uncertain ? t("next.cycle_doubt") : null);
+  const flag = (item: CycleRecord) => (stillOdd(item) ? t(`next.cycle_flag.${item.unusual}`) : item.uncertain ? t("next.cycle_doubt") : null);
   return (
     <div className="nx-day-cycles">
       <table className="nx-table">
@@ -665,6 +679,12 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
                       <span className="nx-sr">{flag(item)}</span>
                     </span>
                   )}
+                  {noted(item) && (
+                    <span className="nx-cycle-flag" data-noted title={t("next.notes.has")}>
+                      <Glyph name="note" size={16} />
+                      <span className="nx-sr">{t("next.notes.has")}</span>
+                    </span>
+                  )}
                   {item.current && (
                     <span className="nx-cycle-flag" data-current title={t(item.current === "running" ? "next.cycle_now" : "next.row.waiting")}>
                       <Glyph name={item.current === "running" ? "run" : "info"} size={16} />
@@ -674,9 +694,9 @@ function CycleTable({ device, cycles, chosen, usual, onChoose }: { device: strin
                 </button>
               </th>
               <td>{time(item.start, language)}</td>
-              <td data-alert={item.unusual === "duration" || undefined}>{lasting(item, language, t)}</td>
+              <td data-alert={(stillOdd(item) && item.unusual === "duration") || undefined}>{lasting(item, language, t)}</td>
               <td>{kwh(item.energy_kwh, 2)} kWh</td>
-              <td data-alert={item.unusual?.startsWith("power") || undefined}>{item.hourly ? "—" : `${kwh(item.mean_w, 0)} W`}</td>
+              <td data-alert={(stillOdd(item) && item.unusual?.startsWith("power")) || undefined}>{item.hourly ? "—" : `${kwh(item.mean_w, 0)} W`}</td>
             </tr>
           ))}
           {usual && (
@@ -786,17 +806,16 @@ function CyclesTab({ history, end, due, at }: { at?: { day: string; minute: numb
       {/* À plusieurs cycles, le tableau le dit ligne par ligne ; sauf l'absence de courbe. */}
       {cycle.current && history.latest && <CurrentLine latest={history.latest} end={end} due={due} />}
       {!cycle.current && (together.length === 1 || cycle.hourly) && (
-        <p className="nx-fine nx-cycle-state" data-alert={(cycle.unusual !== null && !cycle.hourly) || undefined}>
-          <Glyph name={cycle.hourly ? "info" : cycle.unusual || cycle.uncertain ? "alert" : "check"} size={18} />
+        <p className="nx-fine nx-cycle-state" data-alert={(flagged(cycle) && !cycle.hourly) || undefined}>
+          <Glyph name={cycle.hourly ? "info" : flagged(cycle) || cycle.uncertain ? "alert" : "check"} size={18} />
           <span className="nx-room" data-room={rebuilt ? without : undefined}>
             <span>
             {cycle.hourly
               ? without
+              : cycle.judgement != null
+              ? judgedText(history, cycle, language, t)
               : cycle.unusual
-              ? t(`next.unusual.${cycle.unusual}`, {
-                  value: cycle.unusual === "duration" ? duration(cycle.minutes, language) : `${kwh(cycle.mean_w, 0)} W`,
-                  usual: !usual ? "—" : cycle.unusual === "duration" ? duration(usual.minutes, language) : `${kwh(usual.mean_w, 0)} W`,
-                })
+              ? oddText(cycle, usual, language, t)
               : cycle.uncertain
                 ? t("next.cycle_doubt")
                 : t(usual ? "next.cycle_usual" : "next.not_enough_cycles")}
@@ -804,12 +823,14 @@ function CyclesTab({ history, end, due, at }: { at?: { day: string; minute: numb
           </span>
         </p>
       )}
+      {!cycle.current && together.length === 1 && cycle.judgement != null && cycle.unusual && !cycle.hourly && <p className="nx-note">{oddText(cycle, usual, language, t)}</p>}
       <CycleChart device={history.key} cycles={together} chosen={cycle} usual={usual} />
       {together.length > 1 ? (
-        <CycleTable device={history.key} cycles={together} chosen={cycle} usual={usual} onChoose={choose} />
+        <CycleTable device={history.key} cycles={together} chosen={cycle} usual={usual} noted={(item) => history.notes.some((note) => note.cycle_start !== null && item.notes?.includes(note.id))} onChoose={choose} />
       ) : (
         <CycleFacts cycle={cycle} usual={usual} />
       )}
+      {!cycle.current && <CycleNotes judged={together.length > 1 || cycle.hourly === true} history={history} cycle={cycle} />}
       {shown.length > 1 && (
         <>
           <div className="nx-cycle-bars">
@@ -846,7 +867,7 @@ function CyclesTab({ history, end, due, at }: { at?: { day: string; minute: numb
               from: i,
               to: i + 1,
               chosen: item === cycle || (together.includes(item) && "near"),
-              parts: [{ key: "length", color: item.unusual ? "var(--nx-alert)" : "var(--nx-stack-battery)", value: item.minutes / 60, outline: item.hourly, doubt: item.uncertain && !item.hourly }],
+              parts: [{ key: "length", color: flagged(item) ? "var(--nx-alert)" : "var(--nx-stack-battery)", value: item.minutes / 60, outline: item.hourly, doubt: item.uncertain && !item.hourly }],
             }))}
             stops={shown.map((_, i) => i + 0.5)}
             picked={cycle.current ? null : shown.indexOf(cycle) + 0.5}
@@ -1056,90 +1077,6 @@ function MonthsTab({ history }: { history: DeviceHistory }) {
           </div>
         </>
       )}
-    </div>
-  );
-}
-
-function NotesTab({ history, language, onChanged }: { history: DeviceHistory; language: Parameters<typeof longDate>[1]; onChanged: () => void }) {
-  const { t } = useI18n();
-  const today = homeDay();
-  const [text, setText] = useState("");
-  const [day, setDay] = useState(today);
-  const [kind, setKind] = useState<"note" | "maintenance" | "fault">("note");
-  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
-  const url = `api/history/devices/${encodeURIComponent(history.key)}/notes`;
-  const days = [...new Set(history.notes.map((note) => note.day))]; // du plus récent au plus ancien
-  const act = (run: () => Promise<unknown>, done?: () => void) => {
-    setState("busy");
-    return run().then(
-      () => {
-        setState("idle");
-        done?.();
-        onChanged();
-        return true;
-      },
-      () => {
-        setState("failed");
-        return false;
-      },
-    );
-  };
-  const add = () => act(() => postJson(url, { kind, text: text.trim(), day }), () => setText(""));
-  return (
-    <div className="nx-notes">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (text.trim()) void add();
-        }}
-      >
-        <label>
-          {t("next.notes.kind")}
-          <select value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}>
-            {(["note", "maintenance", "fault"] as const).map((value) => (
-              <option key={value} value={value}>
-                {t(`next.notes.kinds.${value}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("next.notes.day")}
-          <input type="date" value={day} max={today} onChange={(event) => event.target.value && setDay(event.target.value)} />
-        </label>
-        <label className="nx-wide">
-          {t("next.notes.text")}
-          <input value={text} maxLength={500} placeholder={t("next.notes.example")} onChange={(event) => setText(event.target.value)} />
-        </label>
-        <Btn type="submit" primary disabled={state === "busy" || !text.trim()}>
-          {t("next.notes.add")}
-        </Btn>
-        <Unsaved quiet dirty={text.trim() !== ""} save={add} />
-      </form>
-      {state === "failed" && <p role="alert">{t("next.failed")}</p>}
-      {history.notes.length === 0 && <p className="nx-note">{t("next.notes.none")}</p>}
-      <ol className="nx-log">
-        {days.map((date) => (
-          <li key={date}>
-            <time dateTime={date}>{capitalized(new Date(`${date}T12:00:00`).toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" }))}</time>
-            <ul>
-              {history.notes
-                .filter((note) => note.day === date)
-                .map((note) => (
-                  <li key={note.id} data-kind={note.kind}>
-                    <span>
-                      <b>{t(`next.notes.kinds.${note.kind}`)}</b>
-                      {note.text && <span>{note.text}</span>}
-                    </span>
-                    <Plain className="nx-link" aria-label={t("next.notes.remove_label", { date: longDate(note.day, language) })} disabled={state === "busy"} onClick={() => void act(() => deleteRequest(`${url}/${note.id}`))}>
-                      {t("next.notes.remove")}
-                    </Plain>
-                  </li>
-                ))}
-            </ul>
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }
