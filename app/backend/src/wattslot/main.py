@@ -171,6 +171,7 @@ from wattslot.tariff import propose as propose_tariff
 from wattslot.templates import Preview, TariffEntities
 from wattslot.views import layout as views_layout
 from wattslot.views import routes as views_routes
+from wattslot.views.night import first_of_night
 from wattslot.water_heater import HeaterType
 
 logger = logging.getLogger(__name__)
@@ -410,6 +411,26 @@ async def _consumption_forecasts(
     return await of("today"), await of("tomorrow")
 
 
+async def _night_start(state: Any, today: date, lang: str) -> published_sensors.NextStart | None:
+    """Plus rien à lancer aujourd'hui : le premier cycle de la nuit qui vient, celui que Maintenant
+    annonce. Ce qu'il attend n'est pas connu d'ici là."""
+    view = await views_routes.day_view_of(state, "tomorrow", lang, counted=False)
+    if view is None or view.day != today + timedelta(days=1):
+        return None
+    start = first_of_night(view)
+    if start is None:
+        return None
+    return published_sensors.NextStart(
+        cycle=start.cycle,
+        appliance=start.appliance,
+        start_min=start.start_min,
+        end_min=start.end_min,
+        reason=next((e.text for e in view.explanations if e.device == start.cycle), None),
+        day=view.day,
+        computed_at=view.computed_at,
+    )
+
+
 async def _day_plan(state: Any) -> published_sensors.DayPlan | None:
     """Plan du jour publié dans HA (issue 437) : la vue Aujourd'hui, celle de la carte « Prochaine
     action » et de la frise, avec ses textes dans la langue des notifications."""
@@ -450,7 +471,9 @@ async def _day_plan(state: Any) -> published_sensors.DayPlan | None:
     return published_sensors.DayPlan(
         day=view.day,
         computed_at=view.computed_at,
-        next_action=published_sensors.NextStart(
+        next_action=await _night_start(state, view.day, lang)
+        if action is None
+        else published_sensors.NextStart(
             cycle=action.device,
             appliance=appliances.get(action.device, action.device),
             start_min=action.start_min,
@@ -458,9 +481,7 @@ async def _day_plan(state: Any) -> published_sensors.DayPlan | None:
             reason=action.explanation,
             late=action.late,
             waits_for=action.waits_for,
-        )
-        if action is not None
-        else None,
+        ),
         cycles=tuple(cycles),
         grid_import_kwh=view.indicators.import_kwh if view.indicators else None,
         # Au millième, comme avant : un attribut lu par des automatisations.

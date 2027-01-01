@@ -117,6 +117,7 @@
   - On a phone, the bubble of a chart read by sliding a finger closes as soon as you touch elsewhere or scroll the page. It stayed open.
   - On a phone, touching a chart at the bottom of a page no longer makes the page jump up.
   - In Home Assistant, `sensor.wattslot_plan_today` gives the measured end of a finished cycle, no longer its planned end.
+  - In Home Assistant, once nothing is left to start today, `sensor.wattslot_next_action` announces the first start of the coming night, as **Now** does, instead of being unavailable. **If an automation reads "unavailable" as "nothing left today", make it read `sensor.wattslot_plan_today` instead**: it is then 0.
 
 - **Fixed: plan**
   - The expected consumption follows a new habit, such as heating that starts, in one to two weeks instead of six. The rhythm of the week is kept, and it needs six weeks of history.
@@ -247,6 +248,7 @@
   - Au téléphone, la bulle d'un graphique lu en glissant le doigt se ferme dès que vous touchez ailleurs ou faites défiler la page. Elle restait ouverte.
   - Au téléphone, toucher un graphique en bas de page ne fait plus remonter la page.
   - Dans Home Assistant, `sensor.wattslot_plan_today` donne la fin mesurée d'un cycle terminé, et non plus sa fin prévue.
+  - Dans Home Assistant, quand il ne reste rien à lancer aujourd'hui, `sensor.wattslot_next_action` annonce le premier départ de la nuit qui vient, comme **Maintenant**, au lieu d'être indisponible. **Si une automatisation lit « indisponible » comme « plus rien aujourd'hui », faites-lui lire `sensor.wattslot_plan_today`** : il vaut alors 0.
 
 - **Corrigé : plan**
   - La consommation prévue suit une nouvelle habitude, comme un chauffage qui commence, en une à deux semaines au lieu de six. Le rythme de la semaine est gardé, et il faut six semaines d'historique.
