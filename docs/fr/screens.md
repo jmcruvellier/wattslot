@@ -160,7 +160,8 @@ Tout est sur une page, avec un champ de recherche.
 - **Électricité** : votre [contrat](tariffs.md), votre **priorité** (coût le plus bas, autonomie…), votre raccordement, le **prix de l'installation** pour **Suivi**.
 - **Installation** : **votre maison** (panneaux solaires, [batteries](battery.md)), **règles d'un appareil**, **ajouter un appareil**.
 - **Préférences**
-  - **Notifications** : quels messages, sur quel appareil, heures de silence ([Notifications](notifications.md)).
+  - **Notifications** : quels messages, sur quel appareil, quand rester en silence ([Notifications](notifications.md)).
+  - **Heures de sommeil** : un début et une fin communs à toute la maison, et les notifications en silence pendant ce temps ([Notifications](notifications.md)).
   - **Assistant** : qui répond, et la mise en place de l'assistant vocal ([Assistant](assistant.md)).
   - **Affichage** : l'**interface**, six langues, cinq thèmes (Ivoire, Graphite, Océan, Prairie, Crépuscule) ou **Automatique**, qui suit le mode clair ou sombre de votre appareil, et la devise. L'interface, la langue et le thème sont gardés dans chaque navigateur.
 - **Système**

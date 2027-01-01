@@ -13,11 +13,11 @@ import { formatNumber, LANGUAGE_NAMES } from "../i18n/translate";
 import { tariffText } from "../home/summaryText";
 import { problemsText, toLookAt } from "../nav/status";
 import { useUpdateState } from "../nav/updates";
-import { time as clockTime } from "../plan/format";
+import { hourText, time as clockTime } from "../plan/format";
 import { SETTINGS_EVENT } from "../settings/changed";
 import InstallationCost from "./InstallationCost";
 import { netPrice, type Installation } from "./followDays";
-import type { NotificationSettings } from "../settings/NotificationSettings";
+import type { NotificationSettings, SleepHours } from "../settings/NotificationSettings";
 import type { PlanningSettings } from "../settings/SettingsScreen";
 import StartScreen from "../start/StartScreen";
 import { readTheme } from "../theme/theme";
@@ -46,7 +46,7 @@ const TemplateSection = lazy(() => import("../home/TemplateSection"));
 const FAMILIES: { key: string; pages: SettingsPage[] }[] = [
   { key: "electricity", pages: ["tariff", "objective", "supply", "cost"] },
   { key: "installation", pages: ["home", "rules", "add"] },
-  { key: "preferences", pages: ["notifications", "assistant", "display"] },
+  { key: "preferences", pages: ["notifications", "sleep", "assistant", "display"] },
   { key: "system", pages: ["status", "data", "calculation", "connection", "backup"] },
   { key: "other", pages: ["tools", "help"] },
 ];
@@ -63,6 +63,7 @@ const ICONS: Record<SettingsPage, GlyphName> = {
   rules: "sliders",
   add: "plus",
   notifications: "bell",
+  sleep: "moon",
   assistant: "sparkles",
   display: "screen",
   status: "pulse",
@@ -82,7 +83,7 @@ const HELP: Partial<Record<SettingsPage, string>> = {
   assistant: "assistant.intro",
 };
 
-const KINDS = ["recommendation", "week", "device_now", "plan_gap", "battery_full", "forecast_drop", "full_charge", "resources"] as const;
+const KINDS = ["recommendation", "week", "device_now", "plan_gap", "battery_full", "forecast_drop", "full_charge", "unusual_cycle", "resources"] as const;
 
 const plainText = (text: string) =>
   text
@@ -102,6 +103,7 @@ function useSummaries(health: Health | undefined): Partial<Record<SettingsPage, 
   const update = useUpdateState();
   const [check] = useMcpCheck();
   const { data: notifications, reload: readNotifications } = useApi<NotificationSettings>("api/settings/notifications", 0);
+  const { data: sleep, reload: readSleep } = useApi<SleepHours>("api/settings/sleep", 0);
   const { data: planning, reload: readPlanning } = useApi<PlanningSettings>("api/settings/planning", 0);
   const { data: quality, reload: readQuality } = useApi<{ last_run_at: string | null }>("api/quality/status", 0);
   const { data: installation, reload: readInstallation } = useApi<Installation>("api/settings/installation", 0);
@@ -110,13 +112,14 @@ function useSummaries(health: Health | undefined): Partial<Record<SettingsPage, 
     const read = () => {
       refresh((count) => count + 1); // thème : lu sur l'appareil
       readNotifications();
+      readSleep();
       readPlanning();
       readQuality();
       readInstallation();
     };
     window.addEventListener(SETTINGS_EVENT, read);
     return () => window.removeEventListener(SETTINGS_EVENT, read);
-  }, [readNotifications, readPlanning, readQuality, readInstallation]);
+  }, [readNotifications, readSleep, readPlanning, readQuality, readInstallation]);
   const active = notifications ? KINDS.filter((kind) => notifications[kind]?.enabled).length : null;
   const connection = health?.connections.home_assistant.state;
   const configuration = house.configuration;
@@ -142,6 +145,11 @@ function useSummaries(health: Health | undefined): Partial<Record<SettingsPage, 
     found.supply = t(house.supply === "ThreePhaseSupply" ? "next.set.three_phase" : "next.set.single_phase");
   }
   if (active !== null) found.notifications = active === 0 ? t("settings_home.notifications_none") : t(active === 1 ? "settings_home.notifications_count_one" : "settings_home.notifications_count_other", { count: active });
+  if (sleep) {
+    found.sleep = sleep.enabled
+      ? t("settings.sleep.summary", { start: hourText(sleep.start, language), end: hourText(sleep.end, language) })
+      : t("settings.sleep.summary_off");
+  }
   if (planning) found.calculation = planning.scheduler_enabled ? t("settings_home.scheduler_on", { minute: planning.run_minute }) : t("settings_home.scheduler_off");
   if (status) found.status = update.status === "available" ? t("updates.row", { version: update.latest.version }) : problemsText(status.problems, t);
   if (connection) found.connection = capital(t(`connection.${connection}`));
@@ -243,6 +251,7 @@ function Page({ page, health, returned }: { page: SettingsPage; health: Health |
     case "data":
       return <DataEditor />;
     case "notifications":
+    case "sleep":
     case "calculation":
     case "display":
       return (

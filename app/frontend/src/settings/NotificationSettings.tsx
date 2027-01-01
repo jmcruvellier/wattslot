@@ -12,7 +12,7 @@ import { putJson } from "../api";
 import { useHomeFeatures } from "../home/features";
 import { useI18n } from "../i18n/I18nProvider";
 import { LANGUAGE_NAMES, LANGUAGES, type Language } from "../i18n/translate";
-import { duration } from "../plan/format";
+import { duration, hourText } from "../plan/format";
 import Icon from "../ui/Icon";
 import { SettingList } from "../ui/SettingRow";
 import Switch from "../ui/Switch";
@@ -29,7 +29,7 @@ export type NotificationKind =
   | "full_charge"
   | "unusual_cycle"
   | "resources";
-const KINDS: NotificationKind[] = [
+export const KINDS: NotificationKind[] = [
   "recommendation",
   "week",
   "device_now",
@@ -53,6 +53,16 @@ export interface Rule {
   enabled: boolean;
   service: string | null; // aucun : l'appareil commun
   quiet_hours: QuietHours | null;
+  // Silence des heures de sommeil de la maison ; ``own_hours`` : les siennes, gardées pendant ce
+  // temps. Absents d'un serveur d'avant le 01/01/2027.
+  follows_sleep?: boolean;
+  own_hours?: QuietHours | null;
+}
+
+// Heures de sommeil de la maison (/api/settings/sleep), à son heure.
+export interface SleepHours extends QuietHours {
+  enabled: boolean;
+  configured: boolean; // déjà activées une fois
 }
 
 export interface RecommendationRule extends Rule {
@@ -114,6 +124,24 @@ type Test = { status: "idle" | "sending" } | { status: "sent"; message: string }
 
 // Service ou entité notify, ou script de HA (issue 444), comme le serveur.
 const NOTIFY_PATTERN = /^(notify|script)\.[a-z0-9_]+$/;
+
+/** Les notifications à montrer. Sans batterie ni panneaux, leurs messages n'ont pas lieu d'être
+ * (sauf déjà activés). La charge complète : seulement avec une batterie, et un serveur qui la
+ * connaît. */
+export function shownKinds(settings: NotificationSettings, features: { battery: boolean; solar: boolean }): NotificationKind[] {
+  return KINDS.filter(
+    (kind) =>
+      settings[kind] !== undefined &&
+      (settings[kind].enabled ||
+        ((kind !== "battery_full" || features.battery) &&
+          (kind !== "full_charge" || features.battery) &&
+          (kind !== "forecast_drop" || features.solar))),
+  );
+}
+
+/** Ses propres heures de silence, même quand elle suit celles de la maison. */
+export const ownHours = (rule: Rule): QuietHours | null => (rule.follows_sleep ? (rule.own_hours ?? null) : rule.quiet_hours);
+
 const DEFAULT_QUIET: QuietHours = { start: "22:00", end: "07:00" };
 
 /** « 22:00:00 » → « 22:00 » pour un champ d'heure. */
@@ -156,11 +184,13 @@ function ServiceSelect({
 
 export default function NotificationSettingsSection({
   settings,
+  sleep = null,
   choices,
   onChange,
   onSaved,
 }: {
   settings: NotificationSettings;
+  sleep?: SleepHours | null; // heures de sommeil ; aucune : non lues
   choices: Choice[];
   onChange: (settings: NotificationSettings) => void;
   onSaved?: () => void; // réglages enregistrés par un essai
@@ -201,6 +231,15 @@ export default function NotificationSettingsSection({
     setTests((current) => ({ ...current, [kind]: result }));
   };
 
+  const sleepText = sleep?.enabled
+    ? t("settings.notification.quiet.sleep", { start: hourText(sleep.start, language), end: hourText(sleep.end, language) })
+    : t("settings.notification.quiet.sleep_off");
+  const chooseQuiet = (kind: NotificationKind, choice: string) => {
+    const own = ownHours(settings[kind]!);
+    if (choice === "sleep") setRule(kind, { follows_sleep: true, own_hours: own });
+    else setRule(kind, { follows_sleep: false, own_hours: null, quiet_hours: choice === "own" ? (own ?? DEFAULT_QUIET) : null });
+  };
+
   // Résumé des options d'une notification : rythme, appareil, heures de silence.
   const summary = (kind: NotificationKind) => {
     const rule = settings[kind]!;
@@ -232,9 +271,10 @@ export default function NotificationSettingsSection({
     }
     const own = rule.service && choices.find((choice) => choice.id === rule.service);
     parts.push(rule.service ? (own ? label(own) : rule.service) : t("settings.notification.common_service"));
-    if (rule.quiet_hours) {
+    if (rule.follows_sleep) parts.push(sleepText);
+    else if (rule.quiet_hours) {
       parts.push(
-        t("settings.notification.quiet.summary", { start: hhmm(rule.quiet_hours.start), end: hhmm(rule.quiet_hours.end) }),
+        t("settings.notification.quiet.summary", { start: hourText(rule.quiet_hours.start, language), end: hourText(rule.quiet_hours.end, language) }),
       );
     }
     return capitalized(parts.join(" · "));
@@ -309,16 +349,7 @@ export default function NotificationSettingsSection({
 
       <h3 className="home-summary-heading">{t("settings.notification.messages_title")}</h3>
       <SettingList>
-        {KINDS.filter(
-          // Sans batterie ni panneaux, leurs messages n'ont pas lieu d'être (sauf déjà activés).
-          // La charge complète : seulement avec une batterie, et un serveur qui la connaît.
-          (kind) =>
-            settings[kind] !== undefined &&
-            (settings[kind].enabled ||
-              ((kind !== "battery_full" || features.battery) &&
-                (kind !== "full_charge" || features.battery) &&
-                (kind !== "forecast_drop" || features.solar))),
-        ).map((kind) => {
+        {shownKinds(settings, features).map((kind) => {
           const rule = settings[kind]!;
           const test = tests[kind] ?? { status: "idle" };
           const service = rule.service ?? settings.service;
@@ -541,12 +572,22 @@ export default function NotificationSettingsSection({
                       onChange={(value) => setRule(kind, { service: value })}
                     />
                   </div>
-                  <Switch
-                    label={t("settings.notification.quiet.label")}
-                    checked={rule.quiet_hours !== null}
-                    onChange={(on) => setRule(kind, { quiet_hours: on ? DEFAULT_QUIET : null })}
-                  />
-                  {rule.quiet_hours !== null && (
+                  <div className="ui-setting-row">
+                    <label className="ui-row-label" htmlFor={`notify-quiet-${kind}`}>
+                      {t("settings.notification.quiet.label")}
+                    </label>
+                    <select
+                      id={`notify-quiet-${kind}`}
+                      value={rule.follows_sleep ? "sleep" : rule.quiet_hours ? "own" : "none"}
+                      onChange={(event) => chooseQuiet(kind, event.target.value)}
+                    >
+                      <option value="none">{t("settings.notification.quiet.none")}</option>
+                      {/* Jamais activées, elles ne feraient rien ici. */}
+                      {(sleep?.enabled || rule.follows_sleep) && <option value="sleep">{capitalized(sleepText)}</option>}
+                      <option value="own">{t("settings.notification.quiet.own")}</option>
+                    </select>
+                  </div>
+                  {!rule.follows_sleep && rule.quiet_hours !== null && (
                     <div className="ui-setting-row settings-times">
                       <label className="settings-inline">
                         {t("settings.notification.quiet.from")}{" "}

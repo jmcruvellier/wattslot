@@ -160,7 +160,8 @@ Everything is on one page, with a search field.
 - **Electricity**: your [contract](tariffs.md), your **priority** (lowest cost, self-sufficiency…), your grid connection, the **price of the installation** for **Tracking**.
 - **Installation**: **your home** (solar panels, [batteries](battery.md)), **rules of a device**, **add a device**.
 - **Preferences**
-  - **Notifications**: which messages, on which device, quiet hours ([Notifications](notifications.md)).
+  - **Notifications**: which messages, on which device, when to stay silent ([Notifications](notifications.md)).
+  - **Sleep hours**: a start and an end shared by the whole home, and the notifications silenced meanwhile ([Notifications](notifications.md)).
   - **Assistant**: who answers, and the setup of the voice assistant ([Assistant](assistant.md)).
   - **Display**: the **interface**, six languages, five themes (Ivory, Graphite, Ocean, Meadow, Dusk) or **Automatic**, which follows your device's light or dark mode, and the currency. The interface, the language and the theme are kept in each browser.
 - **System**

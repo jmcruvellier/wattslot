@@ -723,10 +723,14 @@
         "at": "ab"
       },
       "quiet": {
-        "label": "Ruhezeiten",
+        "label": "Ruhe",
         "from": "von",
         "to": "bis",
-        "summary": "Ruhe von {start} bis {end}"
+        "summary": "Ruhe von {start} bis {end}",
+        "none": "Keine",
+        "own": "Eigene Zeiten",
+        "sleep": "Schlafenszeit ({start} – {end})",
+        "sleep_off": "Schlafenszeit (aus)"
       },
       "kinds": {
         "recommendation": {
@@ -953,6 +957,21 @@
       "tools_standalone": "Open WebUI muss die Adresse der App in Ihrem lokalen Netzwerk erreichen können.",
       "optional": "optional",
       "tools_help": "Um in Open WebUI selbst zu chatten"
+    },
+    "sleep": {
+      "title": "Schlafenszeit",
+      "hours": "Zeiten",
+      "enabled": "Schlafenszeit verwenden",
+      "enabled_help": "In der Ortszeit des Hauses",
+      "empty": "Wählen Sie zwei verschiedene Uhrzeiten.",
+      "messages": "Ruhe für Benachrichtigungen",
+      "messages_help": "Die gewählten Nachrichten werden in dieser Zeit nicht gesendet. Diese Auswahl schaltet sie nicht ein.",
+      "disabled": "Aus",
+      "own": "Eigene Zeiten, von {start} bis {end}",
+      "night_start": "Bei Ruhe würde ein Start in der Nacht nicht angekündigt",
+      "waits": "Die Nachricht wartet bis zum Ende der Ruhe",
+      "summary": "Von {start} bis {end}",
+      "summary_off": "Aus"
     }
   },
   "connection_page": {
@@ -2812,7 +2831,8 @@
         "tools": "Erweiterte Werkzeuge",
         "help": "Hilfe und Unterstützung",
         "news": "Neuheiten",
-        "cost": "Preis der Anlage"
+        "cost": "Preis der Anlage",
+        "sleep": "Schlafenszeit"
       },
       "words": {
         "tariff": "Tarif Preis Nebenzeit Grundgebühr",
@@ -2833,7 +2853,8 @@
         "backup": "exportieren importieren teilen",
         "tools": "Vorlage Graph Bibliothek Ontologie",
         "help": "Rückmeldung Fehler Spende Glossar Neuheiten",
-        "cost": "Kauf Zuschuss Amortisation Ersparnis Module Batterie"
+        "cost": "Kauf Zuschuss Amortisation Ersparnis Module Batterie",
+        "sleep": "schlaf nacht ruhe stören stille"
       },
       "with_both": "Mit Modulen und Batterie",
       "with_solar": "Mit Solarmodulen",

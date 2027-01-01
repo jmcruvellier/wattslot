@@ -29,6 +29,11 @@ panne. Rien pour un cycle fini depuis plus d'un jour, ou avant l'activation.
 Les alertes de ressources (disque, mémoire, calcul lent : problèmes du diagnostic), seules
 activées par défaut, partent une fois par alerte et par jour tant qu'elles durent.
 
+Les heures de sommeil (note 44, 01/01/2027) sont communes à toute la maison : une notification les
+suit (``follows_sleep``), garde ses propres heures de silence, ou n'en a pas. ``quiet_hours`` est
+toujours le silence qui s'applique : rien d'autre n'est à lire avant un envoi, et une version
+d'avant, qui ignore les deux champs ajoutés, garde les mêmes heures.
+
 Les réglages sont gardés dans ``app_settings`` ; sans réglage enregistré, ceux d'avant le lot
 5.6 (``notify_service`` et ``notify_language`` des réglages du calcul) s'appliquent.
 """
@@ -36,7 +41,7 @@ Les réglages sont gardés dans ``app_settings`` ; sans réglage enregistré, ce
 import hashlib
 import json
 import sqlite3
-from collections.abc import Awaitable, Callable, Set
+from collections.abc import Awaitable, Callable, Mapping, Set
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any, Literal, get_args
 from zoneinfo import ZoneInfo
@@ -56,6 +61,7 @@ from wattslot.unmetered import AnnouncedRun, announced_runs
 from wattslot.views.week import WeekView
 
 SETTINGS_KEY = "notifications"
+SLEEP_KEY = "sleep_hours"
 # Service ou entité ``notify.*``, ou script de HA (``script.*``, issue #444).
 SERVICE_PATTERN = r"^(notify|script)\.[a-z0-9_]+$"
 
@@ -100,10 +106,30 @@ class QuietHours(BaseModel):
         return moment >= self.start or moment < self.end
 
 
+class SleepHours(QuietHours):
+    """Heures de sommeil de la maison, à son heure. ``configured`` : déjà activées une fois ;
+    l'écran ne propose ses choix qu'à la première activation."""
+
+    enabled: bool = False
+    configured: bool = False
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> "SleepHours":
+        if self.start == self.end:
+            raise ValueError("start and end must differ")
+        return self
+
+    def silence(self) -> QuietHours | None:
+        return QuietHours(start=self.start, end=self.end) if self.enabled else None
+
+
 class Rule(BaseModel):
     enabled: bool = False
     service: str | None = Field(default=None, pattern=SERVICE_PATTERN)  # aucun : le commun
+    # Silence qui s'applique ; celui des heures de sommeil quand la notification les suit.
     quiet_hours: QuietHours | None = None
+    follows_sleep: bool = False
+    own_hours: QuietHours | None = None  # ses propres heures, gardées tant qu'elle les suit
 
 
 class RecommendationRule(Rule):
@@ -177,12 +203,73 @@ class NotificationSettings(BaseModel):
         )
 
 
+def load_sleep(database: sqlite3.Connection) -> SleepHours:
+    row = database.execute("SELECT value FROM app_settings WHERE key = ?", (SLEEP_KEY,)).fetchone()
+    return SleepHours.model_validate_json(row[0]) if row else SleepHours()
+
+
+def _with_sleep(settings: NotificationSettings, sleep: SleepHours) -> NotificationSettings:
+    """Le silence qui s'applique à chaque notification, d'après les heures de sommeil."""
+    changed: dict[str, Rule] = {}
+    for kind in get_args(Kind):
+        rule: Rule = getattr(settings, kind)
+        if rule.follows_sleep:
+            changed[kind] = rule.model_copy(update={"quiet_hours": sleep.silence()})
+        elif rule.own_hours is not None:
+            changed[kind] = rule.model_copy(update={"own_hours": None})
+    return settings.model_copy(update=changed)
+
+
+def _following(
+    settings: NotificationSettings, follows: Mapping[Kind, bool]
+) -> NotificationSettings:
+    """Celles de ``follows`` suivent les heures de sommeil, ou retrouvent les leurs."""
+    changed: dict[str, Rule] = {}
+    for kind, wanted in follows.items():
+        rule: Rule = getattr(settings, kind)
+        if wanted and not rule.follows_sleep:
+            patch = {"follows_sleep": True, "own_hours": rule.quiet_hours}
+        elif not wanted and rule.follows_sleep:
+            patch = {"follows_sleep": False, "quiet_hours": rule.own_hours, "own_hours": None}
+        else:
+            continue
+        changed[kind] = rule.model_copy(update=patch)
+    return settings.model_copy(update=changed)
+
+
+def save_sleep(
+    database: sqlite3.Connection, sleep: SleepHours, follows: Mapping[Kind, bool] | None = None
+) -> None:
+    """Enregistre les heures de sommeil, ramenées à la minute, et celles des
+    notifications dont le choix change (``follows``), d'un seul coup. Les autres restent telles
+    quelles : un choix fait ailleurs depuis l'ouverture de la page n'est pas défait."""
+    kept = SleepHours(
+        start=sleep.start.replace(second=0, microsecond=0, tzinfo=None),
+        end=sleep.end.replace(second=0, microsecond=0, tzinfo=None),
+        enabled=sleep.enabled,
+        configured=sleep.enabled or load_sleep(database).configured,
+    )
+    settings = _following(load(database), follows or {})
+    with database:
+        for key, value in (
+            (SLEEP_KEY, kept.model_dump_json()),
+            (SETTINGS_KEY, _with_sleep(settings, kept).model_dump_json()),
+        ):
+            database.execute(
+                "INSERT INTO app_settings VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
+
+
 def load(database: sqlite3.Connection) -> NotificationSettings:
     row = database.execute(
         "SELECT value FROM app_settings WHERE key = ?", (SETTINGS_KEY,)
     ).fetchone()
     if row:
-        return NotificationSettings.model_validate(json.loads(row[0]))
+        return _with_sleep(
+            NotificationSettings.model_validate(json.loads(row[0])), load_sleep(database)
+        )
     # Réglages d'avant le lot 5.6 : la recommandation part si un service est choisi.
     planning = load_settings(database)
     return NotificationSettings(
@@ -195,6 +282,7 @@ def load(database: sqlite3.Connection) -> NotificationSettings:
 def save(
     database: sqlite3.Connection, settings: NotificationSettings, now: datetime | None = None
 ) -> None:
+    settings = _with_sleep(settings, load_sleep(database))
     before, rule = load(database).unusual_cycle, settings.unusual_cycle
     activated = [UNUSUAL_KEY] if rule.enabled and not before.enabled else []
     if rule.long and not before.long:

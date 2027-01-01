@@ -723,10 +723,14 @@
         "at": "dalle"
       },
       "quiet": {
-        "label": "Ore di silenzio",
+        "label": "Silenzio",
         "from": "dalle",
         "to": "alle",
-        "summary": "silenzio dalle {start} alle {end}"
+        "summary": "silenzio dalle {start} alle {end}",
+        "none": "Nessuno",
+        "own": "Orari personalizzati",
+        "sleep": "ore di sonno ({start} – {end})",
+        "sleep_off": "ore di sonno (disattivate)"
       },
       "kinds": {
         "recommendation": {
@@ -953,6 +957,21 @@
       "tools_standalone": "Open WebUI deve poter raggiungere l'indirizzo dell'app sulla tua rete locale.",
       "optional": "facoltativo",
       "tools_help": "Per conversare in Open WebUI stesso"
+    },
+    "sleep": {
+      "title": "Ore di sonno",
+      "hours": "Orari",
+      "enabled": "Usa le ore di sonno",
+      "enabled_help": "Nell'ora della casa",
+      "empty": "Scelga due orari diversi.",
+      "messages": "Silenzio delle notifiche",
+      "messages_help": "I messaggi scelti non vengono inviati in queste ore. Questa scelta non li attiva.",
+      "disabled": "Disattivata",
+      "own": "Orari personalizzati, dalle {start} alle {end}",
+      "night_start": "In silenzio, un avvio notturno non verrebbe annunciato",
+      "waits": "Il messaggio attende la fine del silenzio",
+      "summary": "Dalle {start} alle {end}",
+      "summary_off": "Disattivate"
     }
   },
   "connection_page": {
@@ -2812,7 +2831,8 @@
         "tools": "Strumenti avanzati",
         "help": "Aiuto e sostegno",
         "news": "Novità",
-        "cost": "Prezzo dell'impianto"
+        "cost": "Prezzo dell'impianto",
+        "sleep": "Ore di sonno"
       },
       "words": {
         "tariff": "tariffa prezzo fuori punta abbonamento",
@@ -2833,7 +2853,8 @@
         "backup": "esportare importare condividere",
         "tools": "modello grafo libreria ontologia",
         "help": "riscontro errore donazione glossario novità",
-        "cost": "acquisto aiuto redditività risparmio pannelli batteria"
+        "cost": "acquisto aiuto redditività risparmio pannelli batteria",
+        "sleep": "sonno notte silenzio dormire disturbare"
       },
       "with_both": "Con pannelli e batteria",
       "with_solar": "Con pannelli fotovoltaici",

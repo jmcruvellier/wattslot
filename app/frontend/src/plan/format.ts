@@ -69,6 +69,9 @@ export function clock(minutes: number, language: Language): string {
   return `${h}:${mm}`;
 }
 
+/** Heure d'un réglage dans une phrase : « 22:00:00 » → « 22h ». */
+export const hourText = (value: string, language: Language): string => clock(Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5)), language);
+
 /** Fin d'une plage : « 22h – 24h ». À minuit pile, « 22h – 0h » se lisait à côté d'un axe fini par
  * « 24h » ; un moment, lui, reste « 0h ». */
 export const endClock = (minutes: number, language: Language): string => (Math.round(minutes) === 1440 ? wholeHour(24, language) : clock(minutes, language));

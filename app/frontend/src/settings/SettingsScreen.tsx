@@ -24,7 +24,7 @@ import type { Health } from "../nav/about";
 import AppearanceSection from "./AppearanceSection";
 import { settingsChanged } from "./changed";
 import SettingsHome from "./SettingsHome";
-import NotificationSettingsSection, { type NotificationSettings } from "./NotificationSettings";
+import NotificationSettingsSection, { type NotificationSettings, type SleepHours } from "./NotificationSettings";
 import PublishedSensors from "./PublishedSensors";
 import Button from "../ui/Button";
 import { SettingList } from "../ui/SettingRow";
@@ -32,6 +32,7 @@ import Sheet from "../ui/Sheet";
 import StateMessage from "../ui/StateMessage";
 import Switch from "../ui/Switch";
 import VoiceSettings from "./VoiceSettings";
+import SleepSettings from "./SleepSettings";
 import Unsaved from "../ui/UnsavedForm";
 import Select from "../ui/Select";
 
@@ -93,6 +94,7 @@ type Load =
       status: "ready";
       settings: PlanningSettings;
       notifications: NotificationSettings;
+      sleep: SleepHours | null; // heures de sommeil, lues pour les notifications
       choices: SettingsChoices;
       scheduler: SchedulerStatus | null;
       retention: Retention | null; // null : non lue, la section ne s'affiche pas
@@ -139,12 +141,13 @@ function ChoiceSelect({
   );
 }
 
-export type SettingsPage = "main" | "notifications" | "voice" | "calculation" | "display";
+export type SettingsPage = "main" | "notifications" | "voice" | "calculation" | "display" | "sleep";
 
 export default function SettingsScreen({ page = "main" }: { page?: SettingsPage }) {
   const { t } = useI18n();
   if (page === "main") return <SettingsHome />;
   if (page === "voice") return <VoiceSettings />;
+  if (page === "sleep") return <SleepSettings />;
   if (page === "display") {
     return (
       <section className="settings-page" aria-labelledby="display-title">
@@ -179,12 +182,14 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
       optional<Health>("api/health"),
       optional<MaintenanceSchedule>("api/settings/maintenance"),
       optional<{ next_run_at: string | null }>("api/maintenance"),
+      page === "notifications" ? getJson<SleepHours>("api/settings/sleep", controller.signal).catch(() => null) : null,
     ])
-      .then(([settings, notifications, choices, scheduler, retention, health, schedule, maintenance]) =>
+      .then(([settings, notifications, choices, scheduler, retention, health, schedule, maintenance, sleep]) =>
         setLoad({
           status: "ready",
           settings,
           notifications,
+          sleep,
           choices,
           scheduler,
           retention,
@@ -307,6 +312,7 @@ function SettingsForm({ page }: { page: "notifications" | "calculation" }) {
       {page === "notifications" && (
         <NotificationSettingsSection
           settings={notifications}
+          sleep={load.sleep}
           choices={choices.notify_services}
           onChange={changeNotifications}
           onSaved={() => setLoad({ ...load, saved: JSON.stringify([settings, notifications, retention, schedule]) })}

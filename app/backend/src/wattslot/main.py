@@ -1669,6 +1669,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         notifications.save(request.app.state.database, settings)
         return notifications.load(request.app.state.database)
 
+    @app.get("/api/settings/sleep")
+    def get_sleep_hours(request: Request) -> notifications.SleepHours:
+        """Heures de sommeil, à l'heure de la maison (note 44) : le silence des notifications qui
+        les suivent (``follows_sleep`` de chacune)."""
+        return notifications.load_sleep(request.app.state.database)
+
+    @app.put("/api/settings/sleep")
+    def put_sleep_hours(
+        request: Request,
+        sleep: Annotated[notifications.SleepHours, Body()],
+        follows: Annotated[dict[notifications.Kind, bool] | None, Body()] = None,
+    ) -> notifications.SleepHours:
+        """Change les heures et, avec ``follows``, le choix des notifications données ; les
+        autres gardent le leur."""
+        notifications.save_sleep(request.app.state.database, sleep, follows)
+        return notifications.load_sleep(request.app.state.database)
+
     @app.post("/api/notifications/{kind}/test")
     async def notification_test(request: Request, kind: notifications.Kind) -> notifications.Sent:
         """Envoi d'essai d'une notification, tout de suite, sans heures de silence ni rythme."""

@@ -291,7 +291,7 @@ describe("SettingsScreen", () => {
     const gap = screen.getByRole("group", { name: "Écart au plan" });
     await user.click(within(gap).getByLabelText("Écart au plan"));
     await user.selectOptions(within(gap).getByLabelText("Appareil"), "notify.mobile_app_phone");
-    await user.click(within(gap).getByLabelText("Heures de silence"));
+    await user.selectOptions(within(gap).getByLabelText("Silence"), "Horaires personnalisés");
     expect((within(gap).getByLabelText("de") as HTMLInputElement).value).toBe("22:00");
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
 
@@ -303,6 +303,8 @@ describe("SettingsScreen", () => {
       enabled: true,
       service: "notify.mobile_app_phone",
       quiet_hours: { start: "22:00", end: "07:00" },
+      follows_sleep: false,
+      own_hours: null,
     });
     expect(body.device_now.enabled).toBe(false); // rien d'activé sans le demander
   });
@@ -315,8 +317,8 @@ describe("SettingsScreen", () => {
     const gap = await screen.findByRole("group", { name: "Écart au plan" });
     await user.click(within(gap).getByLabelText("Écart au plan"));
     expect(within(gap).getByText("L'appareil commun")).toBeTruthy();
-    await user.click(within(gap).getByLabelText("Heures de silence"));
-    expect(within(gap).getByText("L'appareil commun · silence de 22:00 à 07:00")).toBeTruthy();
+    await user.selectOptions(within(gap).getByLabelText("Silence"), "Horaires personnalisés");
+    expect(within(gap).getByText("L'appareil commun · silence de 22h à 7h")).toBeTruthy();
   });
 
   it("une fois par jour : l'heure se règle", async () => {

@@ -104,6 +104,7 @@ const OWN = {
       <circle cx="9.5" cy="17" r="2.5" />
     </>
   ),
+  moon: <path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z" />,
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />
