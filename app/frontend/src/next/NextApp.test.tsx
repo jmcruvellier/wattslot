@@ -2121,6 +2121,7 @@ describe("nouveau design", () => {
       expect([...all(".nx-battery-level")].map((level) => level.getAttribute("data-charge"))).toEqual(["medium", "medium"]);
       expect(all(".nx-battery-clock")).toHaveLength(1);
       expect(all(".nx-battery-idle")).toHaveLength(1);
+      expect([...all(".nx-battery-halo")].map((halo) => halo.getAttribute("data-way"))).toEqual(["idle"]);
     });
 
     it("dit ce que fait chaque batterie : charge, décharge, repos, ou rien si personne ne le mesure", async () => {
@@ -2135,6 +2136,9 @@ describe("nouveau design", () => {
       await open("#/today");
       expect(await screen.findByLabelText(/^Batterie 1 : 15 %, charge, 1,2 kW, Batterie 2 : 55 %, fournit 800 W, Batterie 3 : 100 %, pleine, au repos, Batterie 4 : 80 %, puissance non mesurée$/)).toBeInTheDocument();
       expect([...all(".nx-battery-way")].map((way) => way.getAttribute("data-way"))).toEqual(["charging", "discharging"]);
+      // La lumière : qui monte, qui descend, tout autour au repos ; aucune quand la puissance n'est pas mesurée.
+      expect([...all(".nx-battery-halo")].map((halo) => halo.getAttribute("data-way"))).toEqual(["charging", "discharging", "idle"]);
+      expect(all(".nx-battery-halo rect")).toHaveLength(1);
       expect(all(".nx-battery-lamp")).toHaveLength(2);
       expect(all(".nx-battery-idle")).toHaveLength(1);
       expect(all(".nx-battery-clock")).toHaveLength(0);
@@ -2154,6 +2158,7 @@ describe("nouveau design", () => {
       await open("#/today");
       expect(await screen.findByLabelText(/^Batterie 1 : 62 %, aucun relevé depuis 11h$/)).toBeInTheDocument();
       expect(all('.nx-battery-level[data-charge="old"]')).toHaveLength(1);
+      expect(all(".nx-battery-halo")).toHaveLength(0);
       expect(all(".nx-battery-clock")).toHaveLength(1);
     });
 

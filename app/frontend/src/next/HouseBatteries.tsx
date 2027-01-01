@@ -1,5 +1,6 @@
 // Les batteries sur la façade de la maison de « Maintenant » : un coffret mural par batterie, sa jauge, dont la
-// couleur suit la charge, et au-dessus ce qu'elle fait. Sans mouvement. Elles ouvrent la fiche « Batterie ».
+// couleur suit la charge, et au-dessus ce qu'elle fait. Derrière lui, une lumière monte pendant la charge, descend
+// pendant la décharge et l'entoure au repos ; la jauge, elle, ne bouge pas. Elles ouvrent la fiche « Batterie ».
 
 import { useId, useState } from "react";
 
@@ -39,6 +40,11 @@ function Paints({ id }: { id: string }) {
           ))}
         </linearGradient>
       ))}
+      <radialGradient id={`${id}-halo`} className="nx-battery-glow">
+        {[0, 0.68, 1].map((at) => (
+          <stop key={at} offset={at} />
+        ))}
+      </radialGradient>
       <pattern id={`${id}-old`} patternUnits="userSpaceOnUse" x={GAUGE.x} y={GAUGE.y} width={GAUGE.width} height={10.5}>
         <path className="nx-battery-hatch" d={`M0 8.25L${GAUGE.width} 2.25`} />
       </pattern>
@@ -64,6 +70,16 @@ function Case({ id, lit }: { id: string; lit: boolean }) {
         </>
       )}
     </>
+  );
+}
+
+/** La lumière posée sur le mur, derrière le coffret. Sa vitesse ne dit pas la puissance : on la prendrait pour
+ * celle du remplissage. ``turn`` : chaque batterie un peu après la précédente, jamais toutes ensemble. */
+function Halo({ id, activity, turn }: { id: string; activity: NonNullable<ReturnType<typeof activityOf>>; turn: number }) {
+  return (
+    <g className="nx-battery-halo" data-way={activity} style={{ animationDelay: `${-0.35 * turn}s` }}>
+      {activity === "idle" ? <rect x={-4} y={-3} width={57} height={90} rx={9} /> : <ellipse cx={24} cy={42} rx={36} ry={27} fill={`url(#${id}-halo)`} />}
+    </g>
   );
 }
 
@@ -96,6 +112,8 @@ function Sign({ activity, old }: { activity: ReturnType<typeof activityOf>; old:
     <>
       <rect className="nx-battery-lamp" x={x - 10.5} y={y - 4} width={21} height={8} rx={2.5} />
       <path className="nx-battery-way" data-way={activity} d={`M${x - 5} ${y - tip}L${x} ${y + tip}L${x + 5} ${y - tip}`} />
+      {/* À la place de la plaque quand le coffret est tout petit. */}
+      <path className="nx-battery-short" d={`M${x - 9} ${y - 2.6 * tip}L${x} ${y + 2.6 * tip}L${x + 9} ${y - 2.6 * tip}Z`} />
     </>
   );
 }
@@ -125,8 +143,23 @@ export function HouseBatteries({ devices, tone, shade, roofed }: { devices: Home
   const touch = touchOf(devices.length);
   return (
     <div ref={own} className="nx-batteries" style={style}>
-      <svg viewBox={`${WALL.x} ${WALL.y} ${WALL.width} ${WALL.height}`}>
+      <svg viewBox={`${WALL.x} ${WALL.y} ${WALL.width} ${WALL.height}`} data-dark={(tone !== null && tone[1] < 0.7) || undefined}>
         <Paints id={id} />
+        {!loading && (
+          <g>
+            {boxes.map(({ x, y }, index) => {
+              const { device, activity, old } = read[index];
+              // Ce qu'elle faisait n'est pas ce qu'elle fait : sans relevé récent, pas de lumière.
+              return (
+                activity !== null && !old && (
+                  <g key={device.key} transform={`translate(${x} ${y})`}>
+                    <Halo key={activity} id={id} activity={activity} turn={index} />
+                  </g>
+                )
+              );
+            })}
+          </g>
+        )}
         <g filter={shade}>
           {/* Donne au filtre de la nuit de quoi garder les ombres entières. */}
           <rect {...touch} fill="none" />
