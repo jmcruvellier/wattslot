@@ -3614,6 +3614,7 @@
       "key_estimated": "estimé",
       "key_shared": "partagé, répartition inconnue",
       "key_measured": "mesuré",
+      "not_visible": "habitude non visible",
       "key_missing": "sans mesure",
       "slot_season": "{slot}, de {from} à {to}",
       "suggestion": "Consommation qui revient",

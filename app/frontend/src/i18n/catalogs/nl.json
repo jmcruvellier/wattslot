@@ -3614,6 +3614,7 @@
       "key_estimated": "geschat",
       "key_shared": "gedeeld, verdeling onbekend",
       "key_measured": "gemeten",
+      "not_visible": "gewoonte niet zichtbaar",
       "key_missing": "geen meting",
       "slot_season": "{slot}, {from} tot {to}",
       "suggestion": "Terugkerend verbruik",

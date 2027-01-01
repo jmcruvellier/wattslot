@@ -1,15 +1,18 @@
 // Équipements sans capteur : leur liste et leur fiche dans Appareils, et la consommation qui
 // revient proposée dans Bilan. Une énergie estimée est toujours précédée de « ≈ » et hachurée.
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { postJson } from "../api";
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeDay } from "../i18n/homeTime";
 import { wholeHour } from "../plan/format";
+import { capitalized } from "../plan/sky";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel } from "./panel";
+import { Tip } from "./Plot";
+import type { Reading } from "./plotMath";
 import { useShell } from "./shell";
 import { shiftDay } from "./data";
 import { Btn, Facts, Message, Plain } from "./ui";
@@ -28,6 +31,63 @@ export function useSlotText() {
   return { month, hours, habit: (habit: Habit) => habit.slots.map(slot).join(" · ") };
 }
 
+/** Place libre au-dessus, dans ce qui défile ou dans l'écran. */
+function roomAbove(node: HTMLElement): number {
+  let pane = node.parentElement;
+  while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
+  return node.getBoundingClientRect().top - Math.max(0, pane?.getBoundingClientRect().top ?? 0);
+}
+
+/** Jour lu dans les barres : à la souris, au doigt (un toucher ailleurs ferme la bulle) ou au clavier. */
+function useDayRead(count: number) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ index: number; x: number; width: number; height: number; above: number; touch: boolean } | null>(null);
+  const show = (wanted: number, touch = false) => {
+    const box = frame.current?.getBoundingClientRect();
+    if (!box || count === 0) return;
+    const index = Math.max(0, Math.min(count - 1, wanted));
+    setAt({ index, x: ((index + 0.5) * box.width) / count, width: box.width, height: box.height, above: roomAbove(frame.current!), touch });
+  };
+  const point = (event: PointerEvent) => {
+    const box = frame.current!.getBoundingClientRect();
+    show(Math.floor(((event.clientX - box.left) / (box.width || 1)) * count), event.pointerType !== "mouse");
+  };
+  const close = () => setAt(null);
+  const shown = at !== null;
+  useEffect(() => {
+    if (!shown) return;
+    const resized = () => setAt(null); // téléphone tourné : la place lue n'est plus la bonne
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
+  }, [shown]);
+  const touched = at?.touch === true;
+  useEffect(() => {
+    if (!touched) return;
+    const away = (event: globalThis.PointerEvent) => !frame.current?.contains(event.target as Node) && setAt(null);
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [touched]);
+  return {
+    at: at && at.index < count ? at : null,
+    frame: {
+      ref: frame,
+      tabIndex: 0,
+      onPointerDown: point,
+      onPointerMove: (event: PointerEvent) => (event.pointerType === "mouse" || event.buttons > 0) && point(event),
+      onPointerLeave: (event: PointerEvent) => event.pointerType === "mouse" && close(),
+      onPointerCancel: close,
+      onBlur: close,
+      onKeyDown: (event: KeyboardEvent) => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        if (step) show(at ? at.index + step : count - 1); // d'abord le dernier jour
+        else if (event.key === "Escape" && at) close();
+        else return;
+        event.preventDefault();
+      },
+    },
+  };
+}
+
 /** Un jour par barre : estimé hachuré, mesuré plein ; un jour sans mesure de la maison est pointé. */
 export function DayBars({ days, label }: { days: DayValue[]; label: string }) {
   const { language, t } = useI18n();
@@ -37,22 +97,29 @@ export function DayBars({ days, label }: { days: DayValue[]; label: string }) {
   const missing = days.some((day) => day.kwh === null && day.measured_kwh === null);
   const shared = days.some((day) => day.shared_kwh > 0);
   const estimated = days.some((day) => (day.kwh ?? 0) > 0);
-  const said = (day: DayValue) => {
-    const guessed = (day.kwh ?? 0) + day.shared_kwh;
-    const parts = [day.measured_kwh !== null && `${energyText(day.measured_kwh)} ${t("next.unmetered.key_measured")}`, (guessed > 0 || (day.measured_kwh === null && day.kwh !== null)) && about(guessed)];
-    return `${shortDay(day.day, language)} : ${parts.filter(Boolean).join(" · ") || t("next.gap_missing")}`;
+  const { at, frame } = useDayRead(days.length);
+  const row = (kind: "estimated" | "shared" | "measured", value: string) => ({ label: capitalized(t(`next.unmetered.key_${kind}`)), value, color: `var(--day-${kind})` });
+  // Un zéro mesuré se dit ; un jour sans barre dit pourquoi.
+  const said = (day: DayValue): Reading => {
+    const rows: Reading["rows"] = [];
+    if ((day.kwh ?? 0) > 0) rows.push(row("estimated", about(day.kwh!)));
+    if (day.shared_kwh > 0) rows.push(row("shared", about(day.shared_kwh)));
+    if (day.measured_kwh !== null) rows.push(row("measured", energyText(day.measured_kwh)));
+    if (rows.length === 0) rows.push({ label: capitalized(t(day.kwh === null ? "next.unmetered.key_missing" : "next.unmetered.not_visible")), value: "" });
+    return { title: shortDay(day.day, language), rows };
   };
   if (!first) return null;
   return (
-    <figure className="nx-day-bars" aria-label={label}>
-      <div>
-        {days.map((day) => (
-          <span key={day.day} title={said(day)} data-missing={day.kwh === null && day.measured_kwh === null}>
+    <figure className="nx-day-bars">
+      <div role="group" aria-label={label} {...frame}>
+        {days.map((day, index) => (
+          <span key={day.day} data-read={index === at?.index || undefined} data-missing={day.kwh === null && day.measured_kwh === null}>
             {(day.measured_kwh ?? 0) > 0 && <i data-kind="measured" style={{ height: `${(100 * day.measured_kwh!) / most}%` }} />}
             {day.shared_kwh > 0 && <i data-kind="shared" style={{ height: `${(100 * day.shared_kwh) / most}%` }} />}
             {(day.kwh ?? 0) > 0 && <i data-kind="estimated" style={{ height: `${(100 * day.kwh!) / most}%` }} />}
           </span>
         ))}
+        {at && <Tip {...at} y={0} lift={0} avoid={[]} reading={said(days[at.index])} />}
       </div>
       <small>
         <span>{shortDay(first.day, language)}</span>

@@ -3614,6 +3614,7 @@
       "key_estimated": "geschätzt",
       "key_shared": "gemeinsam, Aufteilung unbekannt",
       "key_measured": "gemessen",
+      "not_visible": "Muster nicht erkennbar",
       "key_missing": "ohne Messung",
       "slot_season": "{slot}, {from} bis {to}",
       "suggestion": "Wiederkehrender Verbrauch",

@@ -9570,24 +9570,34 @@ html:has(.nx-ask[data-large]) {
 }
 
 .nx-day-bars {
+  --day-estimated: repeating-linear-gradient(135deg, var(--nx-rest-recurring) 0 3px, transparent 3px 6px);
+  --day-shared: repeating-linear-gradient(45deg, var(--nx-rest-recurring) 0 1px, transparent 1px 5px);
+  --day-measured: var(--nx-stack-battery);
+
   display: grid;
   gap: 4px;
   margin: 0;
 }
 
 .nx-day-bars > div {
+  position: relative;
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
   gap: 3px;
   height: 64px;
   border-bottom: 1px solid var(--nx-line-strong);
+  touch-action: pan-y;
 }
 
 .nx-day-bars > div > span {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+}
+
+.nx-day-bars > div > span[data-read] {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
 }
 
 .nx-day-bars > div > span[data-missing="true"] {
@@ -9599,11 +9609,16 @@ html:has(.nx-ask[data-large]) {
   box-sizing: border-box;
   min-height: 2px;
   border: 1px solid var(--nx-rest-recurring);
-  background: repeating-linear-gradient(135deg, var(--nx-rest-recurring) 0 3px, transparent 3px 6px);
+  background: var(--day-estimated);
+}
+
+/* Le contour violet va aux pastilles hachurées, comme dans la légende ; la mesure est pleine. */
+.nx-day-bars .nx-reading i[style*="measured"] {
+  border: 0;
 }
 
 .nx-day-bars i[data-kind="shared"] {
-  background: repeating-linear-gradient(45deg, var(--nx-rest-recurring) 0 1px, transparent 1px 5px);
+  background: var(--day-shared);
 }
 
 .nx-day-bars figcaption i[data-kind="missing"] {
@@ -9616,7 +9631,7 @@ html:has(.nx-ask[data-large]) {
 
 .nx-day-bars i[data-kind="measured"] {
   border-color: var(--nx-stack-battery);
-  background: var(--nx-stack-battery);
+  background: var(--day-measured);
 }
 
 .nx-day-bars > small {
