@@ -233,7 +233,7 @@ def _battery(forecast: float, measured: float, gaps: Sequence[float], last: int)
         key="battery",
         forecast=round(forecast, 1),
         measured=round(measured, 1),
-        gap=round(gap, 1),
+        gap=round(gap, 3),  # comme ``percent`` : 5,46 devenait 5,5, lu 6 et dit moyen
         level=_level(gap, GOOD_POINTS, FAIR_POINTS),
         final_gap=round(gaps[-1], 1),
         final_hour=last + 1,

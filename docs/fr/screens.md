@@ -102,12 +102,15 @@ Ce qu'ont coûté une **journée**, une **semaine**, un **mois** ou une **année
 
 ## Suivi
 
-Ce que le soleil et la batterie rapportent, et si les prévisions sont fiables, dans le temps. Tout l'écran suit le **jour**, la **semaine**, le **mois** ou l'**année** choisis ; toucher une barre choisit aussi sa période.
+Ce que le soleil et la batterie rapportent, et si les prévisions sont fiables, dans le temps. Tout l'écran suit le **jour**, la **semaine**, le **mois** ou l'**année** choisis ; toucher une barre choisit aussi sa période. Le jour choisi vous suit d'une vue à l'autre : depuis le 29 décembre, **Semaine**, **Mois** et **Année** s'ouvrent sur sa semaine, son mois et son année, et **Jour** y revient. Un contour marque la période ouverte, un fond gris le jour ou le mois lu.
 
 - **Rentabilité** : ce qui a été économisé sur la période, puis la part du prix de l'installation couverte à sa fin. Ce prix et les aides se saisissent dans **Réglages › Prix de l'installation**. La ligne *À ce jour* ne suit pas la période.
 - L'économie est celle de **Bilan** : ce que la maison aurait payé au réseau aux mêmes heures, moins ce qu'elle a payé. Elle compte depuis la première mesure de WattSlot : ce que l'installation a rapporté avant n'est pas connu.
 - L'année où le prix sera couvert vient des douze derniers mois. Elle n'est donnée qu'une fois ceux-ci mesurés presque en entier, et reste un ordre de grandeur : les prix et les habitudes changent.
 - **Fiabilité des prévisions** : chaque jour fini, sa première prévision est comparée aux mesures pour le soleil, la maison et la batterie. Le jour prend le niveau de la moins bonne des trois.
+- L'encadré à droite de la note dit, pour un jour moyen ou faible, **ce qui a le plus pesé** et pourquoi, d'après les mesures des heures où l'écart s'est creusé : un appareil qui a tourné sans que ce soit prévu, une charge de la batterie absente de la prévision… Sans fait connu, il dit *Cause inconnue*. **Détail** ouvre toutes les causes du jour, comme dans **Bilan**. Sur les graphiques, un trait marque les heures concernées de chaque critère moyen ou faible. Ces faits sont montrés côte à côte : WattSlot ne dit pas que l'un a provoqué l'autre.
+- Sur une semaine, un mois ou une année, l'encadré nomme le critère nettement en tête, et les barres donnent le nombre de jours moyens ou faibles où chacun des trois a donné la note. Aucun n'est nommé en dessous de quatre jours. Dessous, un graphique pour chacun : heure par heure pour un jour, jour par jour pour une semaine ou un mois, mois par mois pour une année. Un ▾ marque les jours où il a donné la note ; touchez une barre pour lire les trois ensemble.
+- Un écart de batterie peut venir de la prévision du soleil ou de la consommation : la batterie les suit. Le détail heure par heure est gardé 90 jours.
 - **Précision selon la confiance annoncée** dit si une confiance élevée valait mieux qu'une faible. Aucun pourcentage n'est donné en dessous de 14 jours.
 - Le bilan et la fiabilité de chaque jour sont gardés pour de bon, même une fois l'historique horaire supprimé. Les jours sans première prévision restent *pas jugés* : rien n'est reconstruit.
 - Sans panneaux ni batterie, l'écran montre le coût de chaque période à la place des économies.
