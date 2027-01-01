@@ -296,9 +296,12 @@ def _gap(found: ForecastAccuracy, key: Key) -> float | None:
     return item.gap if key == "battery" else item.percent
 
 
-def _close(one: float | None, other: float | None) -> bool:
-    """Le même écart, à ce qui ne se lit pas près."""
-    return one == other if one is None or other is None else abs(one - other) < 0.5
+def _unchanged(now: dict[str, Any], told: dict[str, Any]) -> bool:
+    """Même niveau et mêmes écarts ; celui de la batterie était gardé au dixième."""
+    level = now["battery"]
+    return all(now[key] == told[key] for key in ("level", "production", "consumption")) and (
+        told["battery"] in (level, None if level is None else round(level, 1))
+    )
 
 
 def record_accuracy(
@@ -330,10 +333,7 @@ def record_accuracy(
         "battery": _gap(found, "battery"),
     }
     if told is not None:
-        same = content["level"] == told["level"] and all(
-            _close(content[key], told[key]) for key in ("production", "consumption", "battery")
-        )
-        content = told | {"worst": content["worst"] if same else None}
+        content = told | {"worst": content["worst"] if _unchanged(content, told) else None}
     _save(state.database, "day_accuracies", {day: content}, now)
     return True
 

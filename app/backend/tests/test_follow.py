@@ -18,6 +18,7 @@ from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeSensor
 from wattslot.house_history import Balance, House, day_bounds
 from wattslot.main import create_app
+from wattslot.planning import forecast_accuracy
 from wattslot.runtime import RunMode, Settings
 from wattslot.storage.database import open_database
 
@@ -347,7 +348,7 @@ def test_a_day_judged_before_learns_what_gave_its_level(
     cases: list[tuple[dict[str, Any], str | None]] = [
         ({}, made["worst"]),
         ({"level": "fair"}, None),
-        ({"production": -12.0}, None),
+        ({"production": made["production"] + 0.3}, None),
     ]
     for changed, worst in cases:
         before = {key: value for key, value in made.items() if key != "worst"}
@@ -360,6 +361,15 @@ def test_a_day_judged_before_learns_what_gave_its_level(
         asyncio.run(follow.record(state, NOW, full=False))
         kept = follow._load(state.database, "day_accuracies")[day]
         assert kept == before | {"worst": worst}
+
+
+def test_the_battery_gap_keeps_its_level_once_rounded() -> None:
+    """5,46 est bon, et se lit 5 ; gardé 5,5, il se lisait 6 et prenait la couleur de moyen."""
+    found = [forecast_accuracy._battery(50, 50, [gap] * 3, 12) for gap in (5.46, 12.46)]
+    assert [(one.gap, one.level) for one in found] == [(5.46, "good"), (12.46, "fair")]
+    now = {"level": "good", "production": 1.0, "consumption": 2.0, "battery": 5.46}
+    assert follow._unchanged(now, now | {"battery": 5.5})  # gardé au dixième avant la 1.1.1
+    assert not follow._unchanged(now, now | {"battery": 5.6})
 
 
 def test_the_price_of_the_installation(tmp_path: Path) -> None:
