@@ -93,6 +93,7 @@ const OWN = {
   reduce: <path d="M20 4l-7 7m0-6v6h6M4 20l7-7m0 6v-6H5" />,
   copy: <path d="M9 9h11v11H9zM5 15H4V4h11v1" />,
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5" />,
+  note: <path d="M5 4h14v16H5zM9 9h6M9 13h6" />,
   run: <path d="m8 4 12 8-12 8z" />,
   trend: <path d="m4 17 5-6 4 3 7-9M15 5h5v5" />,
   report: <path d="M4 20v-6m5 6V10m5 10V6m5 14V3" />,

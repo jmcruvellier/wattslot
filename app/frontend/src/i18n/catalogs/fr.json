@@ -2689,7 +2689,9 @@
       "unknown": "Je ne sais pas",
       "why": "Pourquoi était-ce normal ?",
       "what_fault": "Quel était le défaut ?",
-      "save": "Enregistrer"
+      "save": "Enregistrer",
+      "normal_on": "Jugé normal le {date}",
+      "fault_on": "Défaut signalé le {date}"
     },
     "cycle_split": "Lancé juste avant ou après un autre : les deux charges sont séparées d'après le creux de puissance et vos cycles habituels.",
     "cycle_uncertain": "Contient peut-être plusieurs charges, sans pouvoir l'établir. Ce cycle est laissé tel quel et ne compte pas dans vos cycles habituels.",
@@ -2743,7 +2745,23 @@
       "add": "Ajouter",
       "none": "Rien de noté pour cet appareil.",
       "remove": "Supprimer",
-      "remove_label": "Supprimer la note du {date}"
+      "remove_label": "Supprimer la note du {date}",
+      "from": "Du",
+      "to": "Au",
+      "several": "Plusieurs jours",
+      "single": "Un seul jour",
+      "cycle": "Cycle concerné",
+      "no_cycle": "Aucun cycle précis",
+      "on_cycle": "Cycle de {time}",
+      "on_day": "Journée du {date}",
+      "before": "Avant ce cycle",
+      "title": "Notes",
+      "add_one": "Ajouter une note",
+      "all": "Toutes les notes ({count})",
+      "change": "Modifier",
+      "change_label": "Modifier la note du {date}",
+      "span": "{from} à {to}",
+      "has": "A une note"
     },
     "sync": {
       "fresh": "Données à jour",

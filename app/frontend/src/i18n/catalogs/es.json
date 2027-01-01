@@ -2689,7 +2689,9 @@
       "unknown": "No lo sé",
       "why": "¿Por qué era normal?",
       "what_fault": "¿Cuál era la avería?",
-      "save": "Guardar"
+      "save": "Guardar",
+      "normal_on": "Considerado normal el {date}",
+      "fault_on": "Avería señalada el {date}"
     },
     "cycle_split": "Iniciado justo antes o después de otro: las dos cargas se separan según la caída de potencia y sus ciclos habituales.",
     "cycle_uncertain": "Puede contener varias cargas, sin poder confirmarlo. El ciclo se deja tal cual y no cuenta en sus ciclos habituales.",
@@ -2743,7 +2745,23 @@
       "add": "Añadir",
       "none": "Nada anotado para este aparato.",
       "remove": "Eliminar",
-      "remove_label": "Eliminar la nota del {date}"
+      "remove_label": "Eliminar la nota del {date}",
+      "from": "Del",
+      "to": "Al",
+      "several": "Varios días",
+      "single": "Un solo día",
+      "cycle": "Ciclo correspondiente",
+      "no_cycle": "Ningún ciclo concreto",
+      "on_cycle": "Ciclo de las {time}",
+      "on_day": "Día {date}",
+      "before": "Antes de este ciclo",
+      "title": "Notas",
+      "add_one": "Añadir una nota",
+      "all": "Todas las notas ({count})",
+      "change": "Modificar",
+      "change_label": "Modificar la nota del {date}",
+      "span": "{from} a {to}",
+      "has": "Tiene una nota"
     },
     "sync": {
       "fresh": "Datos al día",

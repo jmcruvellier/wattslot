@@ -26,6 +26,11 @@
   - **Report** has a **Week**, and its **Devices** tab says what each device paid to the grid and what the sun and the battery saved it. The total is the saving of the home.
   - On a phone, the menu has six buttons: each one takes the width of its name, and no word is cut.
 
+- **The log of a device is finally used**
+  - The notes of a cycle, and those of its day, are shown with it in **Cycles** and in **Normal?**. **Add a note** starts from the cycle you are looking at.
+  - A note can cover several days, or be for one cycle when the appliance ran more than once that day. It can also be edited.
+  - Your answer to **Normal?** is shown again on its cycle, and a cycle judged normal is no longer drawn as an alert. An old explanation is no longer offered after a fault.
+
 - **New: the requests of the day**
   - A **Requests** tab in **Day** and in **Report** gathers what is still to start, postponed, finished and cancelled, with the actions of each request in place. Its badge counts the ones still open.
   - A finished request gives the real times, duration, energy, self-sufficiency and cost of its cycle, and opens it. Self-sufficiency is split into direct solar and battery. It was called "solar" although it already counted the battery, in the devices of **Report** too. When nothing is left to start, a summary adds up the day.
@@ -152,6 +157,11 @@
   - Le bilan et la fiabilité de chaque jour sont désormais gardés pour de bon. La fiabilité commence aux jours dont la première prévision a été gardée ; les plus anciens ne sont pas reconstruits.
   - **Bilan** a une **Semaine**, et son onglet **Appareils** dit ce que chaque appareil a payé au réseau et ce que le soleil et la batterie lui ont économisé. Le total est l'économie de la maison.
   - Sur téléphone, le menu a six boutons : chacun prend la largeur de son nom, et aucun mot n'est coupé.
+
+- **Le carnet d'un appareil sert enfin**
+  - Les notes d'un cycle, et celles de sa journée, s'affichent avec lui dans **Cycles** et dans **Normal ?**. **Ajouter une note** part du cycle que vous regardez.
+  - Une note peut couvrir plusieurs jours, ou concerner un cycle précis si l'appareil a tourné plusieurs fois ce jour-là. Elle peut aussi être modifiée.
+  - Votre réponse à **Normal ?** est rappelée sur son cycle, et un cycle jugé normal n'est plus dessiné comme une alerte. Une ancienne explication n'est plus proposée après un défaut.
 
 - **Nouveau : les demandes du jour**
   - Un onglet **Demandes**, dans **Journée** et dans **Bilan**, réunit ce qui reste à lancer, ce qui est reporté, terminé ou annulé, avec les actions de chaque demande sur place. Sa pastille compte celles qui restent ouvertes.

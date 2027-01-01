@@ -82,6 +82,28 @@ async function open(hash = "") {
   return view;
 }
 
+/** Le lave-linge du 8 juin : deux cycles, leurs notes, et une réponse donnée au plus récent. */
+function notebook() {
+  const cycle = (start: string, values = {}) => ({ start, end: new Date(Date.parse(start) + 94 * 60_000).toISOString(), minutes: 94, energy_kwh: 1, mean_w: 645, unusual: null, verdict: null, judgement: null, notes: [], watts: [400, 300], ...values });
+  const note = (id: number, day: string, text: string, values = {}) => ({ id, created_at: "2026-06-10T18:00:00Z", day, until: null, kind: "note", code: null, cycle_start: null, text, ...values });
+  return {
+    key: "washer", name: "Lave-linge", kind: "WashingMachine", behavior: "CycleBehavior", alert: null, days: [], months: [],
+    usual: { cycles: 10, minutes: 100, energy_kwh: 1, mean_w: 480, low_w: [], high_w: [] },
+    cycles: [
+      cycle("2026-06-10T12:00:00+02:00", { unusual: "power_high", verdict: "normal", judgement: 4, notes: [5] }),
+      cycle("2026-06-08T16:20:00+02:00", { notes: [3, 2, 1] }),
+      cycle("2026-06-08T11:50:00+02:00", { notes: [2, 1] }),
+    ],
+    notes: [
+      note(4, "2026-06-10", "programme à 90 °C", { kind: "normal", code: "power_high", cycle_start: "2026-06-10T10:00:00+00:00" }),
+      note(3, "2026-06-08", "Draps", { cycle_start: "2026-06-08T14:20:00+00:00" }),
+      note(2, "2026-06-08", "Coupure d'eau"),
+      note(1, "2026-06-08", "Filtre", { kind: "maintenance" }),
+      note(5, "2026-06-07", "Absents", { until: "2026-06-09" }),
+    ],
+  };
+}
+
 describe("nouveau design", () => {
   beforeEach(() => {
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR"]);
@@ -95,6 +117,73 @@ describe("nouveau design", () => {
     vi.restoreAllMocks();
     window.localStorage.clear();
     window.location.hash = "";
+  });
+
+  describe("notes du carnet", () => {
+    const shown = () => [...document.querySelectorAll(".nx-cycle-notes li")].map((item) => [...item.children].map((part) => part.textContent));
+    const sent = () =>
+      vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST" || init?.method === "PUT").map(([url, init]) => [init?.method, String(url).split("/").slice(-2).join("/"), JSON.parse(String(init?.body))]);
+
+    it("chaque cycle a les siennes, puis celles du jour ; au-delà de deux, le carnet", async () => {
+      serve([WASHER], { "api/history/devices/": notebook() });
+      await open("#/home/device/washer/cycles/2026-06-08/980");
+      await screen.findByText("Draps");
+      expect(shown()).toEqual([["Cycle de 16h20", "Draps"], ["Journée du 8 juin", "Coupure d'eau"]]);
+      expect(screen.getByRole("button", { name: "Toutes les notes (3)" })).toBeTruthy();
+      expect(screen.getAllByTitle("A une note")).toHaveLength(1);
+      fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: /Cycle 1/ }));
+      expect(shown()).toEqual([["Journée du 8 juin", "Coupure d'eau"], ["Entretien · Journée du 8 juin", "Filtre"]]);
+    });
+
+    it("Normal ? : la réponse donnée d'abord, l'écart ensuite, puis la période d'avant", async () => {
+      serve([WASHER], { "api/history/devices/": notebook() });
+      await open("#/home/device/washer/check");
+      expect(await screen.findByText("Jugé normal le 10 juin : programme à 90 °C")).toBeTruthy();
+      expect(screen.getByText("645 W en moyenne, au lieu de 480 W")).toBeTruthy();
+      expect(shown()).toEqual([["7–9 juin · Avant ce cycle", "Absents"]]);
+    });
+
+    it("depuis un cycle : il est déjà choisi, et un autre jour l'oublie", async () => {
+      serve([WASHER], { "api/history/devices/": notebook() });
+      await open("#/home/device/washer/cycles/2026-06-08/980");
+      fireEvent.click(await screen.findByRole("button", { name: "Ajouter une note" }));
+      const choice = await screen.findByLabelText<HTMLSelectElement>("Cycle concerné");
+      expect([...choice.options].map((item) => item.textContent)).toEqual(["Aucun cycle précis", "11h50 à 13h24", "16h20 à 17h54"]);
+      expect(choice.selectedOptions[0].textContent).toBe("16h20 à 17h54");
+      fireEvent.change(screen.getByLabelText("Ce qui s'est passé"), { target: { value: " Serviettes " } });
+      fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
+      await waitFor(() => expect(sent()).toEqual([["POST", "washer/notes", { kind: "note", text: "Serviettes", day: "2026-06-08", until: null, cycle_start: "2026-06-08T16:20:00+02:00", code: null }]]));
+      await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>("Cycle concerné").value).toBe(""));
+      // Un seul cycle ce jour-là : rien à choisir.
+      fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-06-10" } });
+      expect(screen.queryByLabelText("Cycle concerné")).toBeNull();
+    });
+
+    it("plusieurs jours : une date de fin, sans cycle", async () => {
+      serve([WASHER], { "api/history/devices/": notebook() });
+      await open("#/home/device/washer/notes/2026-06-08/980");
+      fireEvent.click(await screen.findByRole("button", { name: "Plusieurs jours" }));
+      expect(screen.queryByLabelText("Cycle concerné")).toBeNull();
+      fireEvent.change(screen.getByLabelText("Au"), { target: { value: "2026-06-12" } });
+      fireEvent.change(screen.getByLabelText("Ce qui s'est passé"), { target: { value: "Absents" } });
+      fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
+      await waitFor(() => expect(sent()[0][2]).toMatchObject({ day: "2026-06-08", until: "2026-06-12", cycle_start: null }));
+    });
+
+    it("modifier : la note garde son cycle ; d'une réponse, seul le texte change", async () => {
+      serve([WASHER], { "api/history/devices/": notebook() });
+      await open("#/home/device/washer/notes");
+      const edit = async (at: number) => fireEvent.click((await screen.findAllByRole("button", { name: /^Modifier/ }))[at]);
+      await edit(1);
+      expect(screen.getByLabelText<HTMLSelectElement>("Cycle concerné").selectedOptions[0].textContent).toBe("16h20 à 17h54");
+      await edit(0);
+      expect(screen.getByLabelText<HTMLInputElement>("Date").disabled).toBe(true);
+      expect(screen.getByLabelText<HTMLSelectElement>("Type").disabled).toBe(true);
+      expect(screen.queryByRole("button", { name: "Plusieurs jours" })).toBeNull();
+      fireEvent.change(screen.getByLabelText("Ce qui s'est passé"), { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+      await waitFor(() => expect(sent()).toEqual([["PUT", "notes/4", { kind: "normal", text: "", day: "2026-06-10", until: null, cycle_start: "2026-06-10T12:00:00+02:00", code: "power_high" }]]));
+    });
   });
 
   it("Maintenant : les quatre valeurs, avec les panneaux", async () => {

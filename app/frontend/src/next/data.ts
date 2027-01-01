@@ -450,6 +450,8 @@ export interface CycleRecord {
   mean_w: number;
   unusual: "duration" | "power_high" | "power_low" | null;
   verdict: string | null;
+  judgement?: number | null; // la note qui porte ce jugement
+  notes?: number[]; // notes à montrer avec lui, dans l'ordre
   watts: number[];
   before_w?: number | null; // au repos, juste avant et juste après : pour le dessin seulement
   after_w?: number | null;
@@ -474,6 +476,7 @@ export interface Note {
   id: number;
   created_at: string;
   day: string;
+  until?: string | null; // dernier jour, quand elle en couvre plusieurs
   kind: NoteKind;
   code: string | null;
   cycle_start: string | null;

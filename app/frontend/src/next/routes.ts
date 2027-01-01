@@ -41,7 +41,8 @@ export type NextRoute =
   | { view: "report"; period: Period; start: string | null }
   // Aucune date : la dernière période finie (jour, semaine) ou celle en cours.
   | { view: "follow"; period: Period; start: string | null }
-  // ``at`` : départ, à l'heure de la maison, du cycle à montrer dans l'onglet des cycles.
+  // ``at`` : départ, à l'heure de la maison, du cycle à montrer dans l'onglet des cycles, ou à noter
+  // dans le carnet.
   | { view: "devices"; device: string | null; tab: DeviceTab | null; at?: { day: string; minute: number } }
   | { view: "settings"; page: SettingsPage | null };
 
@@ -94,7 +95,7 @@ export function parseNext(hash: string): NextRoute | null {
   }
   if (section === "home" && first === "device" && second) {
     const tab = third && DEVICE_TABS.includes(third) ? (third as DeviceTab) : null;
-    const at = tab === "cycles" && fourth && DATE.test(fourth) && /^\d{1,4}$/.test(fifth ?? "") ? { day: fourth, minute: Number(fifth) } : undefined;
+    const at = (tab === "cycles" || tab === "notes") && fourth && DATE.test(fourth) && /^\d{1,4}$/.test(fifth ?? "") ? { day: fourth, minute: Number(fifth) } : undefined;
     return { view: "devices", device: decodeURIComponent(second), tab, ...(at && { at }) };
   }
   if (section === "settings" && (SETTINGS_PAGES as readonly string[]).includes(first ?? "")) {

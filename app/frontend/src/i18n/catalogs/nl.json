@@ -2689,7 +2689,9 @@
       "unknown": "Ik weet het niet",
       "why": "Waarom was het normaal?",
       "what_fault": "Wat was het defect?",
-      "save": "Opslaan"
+      "save": "Opslaan",
+      "normal_on": "Op {date} als normaal beoordeeld",
+      "fault_on": "Defect gemeld op {date}"
     },
     "cycle_split": "Vlak voor of na een andere gestart: de twee ladingen zijn gescheiden op basis van de vermogensdaling en uw gebruikelijke cycli.",
     "cycle_uncertain": "Bevat misschien meerdere ladingen, maar dat is niet vast te stellen. De cyclus blijft zoals gemeten en telt niet mee in uw gebruikelijke cycli.",
@@ -2743,7 +2745,23 @@
       "add": "Toevoegen",
       "none": "Niets genoteerd voor dit apparaat.",
       "remove": "Verwijderen",
-      "remove_label": "Notitie van {date} verwijderen"
+      "remove_label": "Notitie van {date} verwijderen",
+      "from": "Van",
+      "to": "Tot en met",
+      "several": "Meerdere dagen",
+      "single": "Eén dag",
+      "cycle": "Betreffende beurt",
+      "no_cycle": "Geen specifieke beurt",
+      "on_cycle": "Beurt van {time}",
+      "on_day": "Dag: {date}",
+      "before": "Vóór deze beurt",
+      "title": "Notities",
+      "add_one": "Notitie toevoegen",
+      "all": "Alle notities ({count})",
+      "change": "Wijzigen",
+      "change_label": "Notitie van {date} wijzigen",
+      "span": "{from} tot {to}",
+      "has": "Heeft een notitie"
     },
     "sync": {
       "fresh": "Gegevens actueel",

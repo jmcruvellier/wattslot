@@ -2689,7 +2689,9 @@
       "unknown": "Ich weiß es nicht",
       "why": "Warum war es normal?",
       "what_fault": "Was war der Defekt?",
-      "save": "Speichern"
+      "save": "Speichern",
+      "normal_on": "Am {date} als normal eingestuft",
+      "fault_on": "Defekt gemeldet am {date}"
     },
     "cycle_split": "Direkt vor oder nach einem anderen gestartet: Die beiden Ladungen werden anhand des Leistungseinbruchs und Ihrer üblichen Durchläufe getrennt.",
     "cycle_uncertain": "Enthält vielleicht mehrere Ladungen, das lässt sich aber nicht belegen. Der Durchlauf bleibt unverändert und zählt nicht zu Ihren üblichen Durchläufen.",
@@ -2743,7 +2745,23 @@
       "add": "Hinzufügen",
       "none": "Für dieses Gerät ist nichts notiert.",
       "remove": "Löschen",
-      "remove_label": "Notiz vom {date} löschen"
+      "remove_label": "Notiz vom {date} löschen",
+      "from": "Von",
+      "to": "Bis",
+      "several": "Mehrere Tage",
+      "single": "Ein Tag",
+      "cycle": "Betroffener Durchlauf",
+      "no_cycle": "Kein bestimmter Durchlauf",
+      "on_cycle": "Durchlauf um {time}",
+      "on_day": "Tag: {date}",
+      "before": "Vor diesem Durchlauf",
+      "title": "Notizen",
+      "add_one": "Notiz hinzufügen",
+      "all": "Alle Notizen ({count})",
+      "change": "Ändern",
+      "change_label": "Notiz vom {date} ändern",
+      "span": "{from} bis {to}",
+      "has": "Hat eine Notiz"
     },
     "sync": {
       "fresh": "Daten aktuell",

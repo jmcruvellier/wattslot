@@ -2689,7 +2689,9 @@
       "unknown": "Non lo so",
       "why": "Perché era normale?",
       "what_fault": "Qual era il guasto?",
-      "save": "Salva"
+      "save": "Salva",
+      "normal_on": "Giudicato normale il {date}",
+      "fault_on": "Guasto segnalato il {date}"
     },
     "cycle_split": "Avviato subito prima o dopo un altro: i due carichi sono separati in base al calo di potenza e ai suoi cicli abituali.",
     "cycle_uncertain": "Forse contiene più carichi, senza poterlo stabilire. Il ciclo resta com'è e non conta nei suoi cicli abituali.",
@@ -2743,7 +2745,23 @@
       "add": "Aggiungi",
       "none": "Nulla di annotato per questo apparecchio.",
       "remove": "Elimina",
-      "remove_label": "Elimina la nota del {date}"
+      "remove_label": "Elimina la nota del {date}",
+      "from": "Dal",
+      "to": "Al",
+      "several": "Più giorni",
+      "single": "Un solo giorno",
+      "cycle": "Ciclo interessato",
+      "no_cycle": "Nessun ciclo preciso",
+      "on_cycle": "Ciclo delle {time}",
+      "on_day": "Giornata del {date}",
+      "before": "Prima di questo ciclo",
+      "title": "Note",
+      "add_one": "Aggiungi una nota",
+      "all": "Tutte le note ({count})",
+      "change": "Modifica",
+      "change_label": "Modifica la nota del {date}",
+      "span": "{from} - {to}",
+      "has": "Ha una nota"
     },
     "sync": {
       "fresh": "Dati aggiornati",
