@@ -35,6 +35,7 @@ export default function SleepSettings() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [save, setSave] = useState<Save>("idle");
   const [attempt, setAttempt] = useState(0); // « Réessayer »
+  const [proposed, setProposed] = useState(false); // messages conseillés, une seule fois
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,27 +69,38 @@ export default function SleepSettings() {
     );
   }
 
-  const { form, saved, notifications } = load;
+  const { saved, notifications } = load;
+  // Jamais activées, et coupées avant d'enregistrer : aucun message ne les suit pour autant.
+  const form = load.form.sleep.enabled || load.form.sleep.configured ? load.form : { ...load.form, followers: saved.followers };
   const { sleep, followers } = form;
   const shown = shownKinds(notifications, features);
   const empty = sleep.enabled && sleep.start.slice(0, 5) === sleep.end.slice(0, 5);
   const change = (patch: Partial<Form>) => {
     setSave("idle");
-    setLoad({ ...load, form: { ...form, ...patch } });
+    setLoad({ ...load, form: { ...load.form, ...patch } });
   };
   const ordered = (kinds: NotificationKind[]) => KINDS.filter((kind) => kinds.includes(kind));
 
   const enable = (enabled: boolean) => {
+    // Coupées avec deux heures identiques : les dernières valables, le serveur refuse les autres.
+    const hours = empty ? { start: saved.sleep.start, end: saved.sleep.end } : {};
+    const patch: Partial<Form> = { sleep: { ...sleep, ...hours, enabled } };
     // La première fois : les messages conseillés, à enregistrer ou non. Ensuite, son choix.
-    const proposed = enabled ? shown.filter((kind) => !SPARED.includes(kind) && ownHours(notifications[kind]!) === null) : saved.followers;
-    change({ sleep: { ...sleep, enabled }, ...(!sleep.configured && { followers: ordered(proposed) }) });
+    if (enabled && !sleep.configured && !proposed) {
+      setProposed(true);
+      patch.followers = ordered(shown.filter((kind) => !SPARED.includes(kind) && ownHours(notifications[kind]!) === null));
+    }
+    change(patch);
   };
 
   const onSave = async () => {
     if (empty) return false;
     setSave("saving");
     try {
-      const kept = await putJson<SleepHours>("api/settings/sleep", { sleep, followers });
+      // Seulement les choix changés ici : un autre, fait depuis sa notification, reste.
+      const changed = KINDS.filter((kind) => followers.includes(kind) !== saved.followers.includes(kind));
+      const follows = Object.fromEntries(changed.map((kind) => [kind, followers.includes(kind)]));
+      const kept = await putJson<SleepHours>("api/settings/sleep", { sleep, follows });
       const next = { sleep: kept, followers };
       setLoad({ ...load, form: next, saved: next });
       setSave("saved");
@@ -119,7 +131,7 @@ export default function SleepSettings() {
       </h2>
       <h3 className="home-summary-heading">{t("settings.sleep.hours")}</h3>
       <SettingList>
-        <Switch label={t("settings.sleep.enabled")} description={t("settings.sleep.enabled_help")} checked={sleep.enabled} onChange={enable} />
+        <Switch label={t("settings.sleep.enabled")} description={t("settings.sleep.enabled_help")} checked={sleep.enabled} disabled={save === "saving"} onChange={enable} />
         {sleep.enabled && (
           <div className="ui-setting-row settings-times">
             {(["start", "end"] as const).map((bound) => (
@@ -127,6 +139,7 @@ export default function SleepSettings() {
                 {t(`settings.notification.quiet.${bound === "start" ? "from" : "to"}`)}{" "}
                 <input
                   type="time"
+                  disabled={save === "saving"}
                   value={sleep[bound].slice(0, 5)}
                   aria-invalid={empty || undefined}
                   aria-describedby={empty ? "sleep-empty" : undefined}
@@ -156,6 +169,7 @@ export default function SleepSettings() {
                 label={t(`settings.notification.kinds.${kind}.title`)}
                 description={help(kind)}
                 checked={followers.includes(kind)}
+                disabled={save === "saving"}
                 onChange={(on) => change({ followers: ordered(on ? [...followers, kind] : followers.filter((other) => other !== kind)) })}
               />
             ))}

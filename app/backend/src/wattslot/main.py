@@ -1658,11 +1658,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def put_sleep_hours(
         request: Request,
         sleep: Annotated[notifications.SleepHours, Body()],
-        followers: Annotated[list[notifications.Kind] | None, Body()] = None,
+        follows: Annotated[dict[notifications.Kind, bool] | None, Body()] = None,
     ) -> notifications.SleepHours:
-        """Change les heures et, avec ``followers``, les notifications qui les suivent."""
-        kinds = None if followers is None else set(followers)
-        notifications.save_sleep(request.app.state.database, sleep, kinds)
+        """Change les heures et, avec ``follows``, le choix des notifications données ; les
+        autres gardent le leur."""
+        notifications.save_sleep(request.app.state.database, sleep, follows)
         return notifications.load_sleep(request.app.state.database)
 
     @app.post("/api/notifications/{kind}/test")

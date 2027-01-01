@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -82,7 +82,7 @@ describe("SleepSettings", () => {
     expect(puts).toEqual([
       {
         url: "api/settings/sleep",
-        body: { sleep: { ...NEVER, enabled: true }, followers: ["recommendation", "week", "plan_gap", "unusual_cycle"] },
+        body: { sleep: { ...NEVER, enabled: true }, follows: { recommendation: true, week: true, plan_gap: true, battery_full: true, forecast_drop: true, unusual_cycle: true } },
       },
     ]);
   });
@@ -99,12 +99,28 @@ describe("SleepSettings", () => {
 
   it("refuse deux heures identiques", async () => {
     const user = userEvent.setup();
-    sleep = { enabled: true, configured: true, start: "07:00:00", end: "07:00:00" };
+    sleep = { ...NIGHT, enabled: true, configured: true };
     renderPage();
-    expect((await screen.findByRole("alert")).textContent).toBe("Choisissez deux heures différentes.");
+    fireEvent.change(await screen.findByLabelText("de"), { target: { value: "07:00" } });
+    expect(screen.getByRole("alert").textContent).toBe("Choisissez deux heures différentes.");
     expect((screen.getByRole("button", { name: "Enregistrer" }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole("switch", { name: "Utiliser des heures de sommeil" }));
     expect(screen.queryByRole("alert")).toBeNull();
+    // Coupées : les dernières heures valables partent, pas celles que le serveur refuse.
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(puts[0]?.body).toMatchObject({ sleep: { ...NIGHT, enabled: false }, follows: {} });
+  });
+
+  it("coupées puis rallumées avant d'enregistrer : les choix restent, et rien ne part coupé", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const main = await screen.findByRole("switch", { name: "Utiliser des heures de sommeil" });
+    await user.click(main);
+    await user.click(screen.getByRole("switch", { name: "Alertes des ressources" }));
+    await user.click(main);
+    expect(screen.queryByText("Modifications non enregistrées")).toBeNull();
+    await user.click(main);
+    expect(isOn("Alertes des ressources")).toBe(true);
   });
 
   it("se choisit aussi depuis une notification, qui garde ses propres heures", async () => {

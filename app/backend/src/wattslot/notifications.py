@@ -41,7 +41,7 @@ Les réglages sont gardés dans ``app_settings`` ; sans réglage enregistré, ce
 import hashlib
 import json
 import sqlite3
-from collections.abc import Awaitable, Callable, Set
+from collections.abc import Awaitable, Callable, Mapping, Set
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any, Literal, get_args
 from zoneinfo import ZoneInfo
@@ -220,14 +220,16 @@ def _with_sleep(settings: NotificationSettings, sleep: SleepHours) -> Notificati
     return settings.model_copy(update=changed)
 
 
-def _following(settings: NotificationSettings, followers: Set[Kind]) -> NotificationSettings:
-    """Seules ``followers`` suivent les heures de sommeil ; une autre retrouve ses heures."""
+def _following(
+    settings: NotificationSettings, follows: Mapping[Kind, bool]
+) -> NotificationSettings:
+    """Celles de ``follows`` suivent les heures de sommeil, ou retrouvent les leurs."""
     changed: dict[str, Rule] = {}
-    for kind in get_args(Kind):
+    for kind, wanted in follows.items():
         rule: Rule = getattr(settings, kind)
-        if kind in followers and not rule.follows_sleep:
+        if wanted and not rule.follows_sleep:
             patch = {"follows_sleep": True, "own_hours": rule.quiet_hours}
-        elif kind not in followers and rule.follows_sleep:
+        elif not wanted and rule.follows_sleep:
             patch = {"follows_sleep": False, "quiet_hours": rule.own_hours, "own_hours": None}
         else:
             continue
@@ -236,19 +238,18 @@ def _following(settings: NotificationSettings, followers: Set[Kind]) -> Notifica
 
 
 def save_sleep(
-    database: sqlite3.Connection, sleep: SleepHours, followers: Set[Kind] | None = None
+    database: sqlite3.Connection, sleep: SleepHours, follows: Mapping[Kind, bool] | None = None
 ) -> None:
-    """Enregistre les heures de sommeil, ramenées à la minute, et les notifications qui les
-    suivent (inchangées sans ``followers``), d'un seul coup."""
+    """Enregistre les heures de sommeil, ramenées à la minute, et celles des
+    notifications dont le choix change (``follows``), d'un seul coup. Les autres restent telles
+    quelles : un choix fait ailleurs depuis l'ouverture de la page n'est pas défait."""
     kept = SleepHours(
         start=sleep.start.replace(second=0, microsecond=0, tzinfo=None),
         end=sleep.end.replace(second=0, microsecond=0, tzinfo=None),
         enabled=sleep.enabled,
         configured=sleep.enabled or load_sleep(database).configured,
     )
-    settings = load(database)
-    if followers is not None:
-        settings = _following(settings, followers)
+    settings = _following(load(database), follows or {})
     with database:
         for key, value in (
             (SLEEP_KEY, kept.model_dump_json()),
