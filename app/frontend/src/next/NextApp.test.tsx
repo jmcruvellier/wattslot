@@ -1808,7 +1808,8 @@ describe("nouveau design", () => {
     it.each([
       ["Mesures anciennes", { instant: source(20, true) }],
       ["Home Assistant déconnecté", { instant: source(20, true), connected: false }],
-      ["Planning en retard", { plan: { ...source(180, true), manual: false, failed: true } }],
+      ["Planning en retard", { plan: { ...source(180, true), manual: false, failed: false } }],
+      ["Planning non recalculé", { plan: { ...source(180, true), manual: false, failed: true } }],
       ["Prévisions météo anciennes", { weather: { ...source(300, true), configured: true } }],
       ["Historique en retard", { history: source(60, true) }],
     ])("%s : jamais « à jour »", async (text, extra) => {
@@ -1859,6 +1860,21 @@ describe("nouveau design", () => {
       expect(await screen.findByRole("button", { name: "Recalculé" })).toBeInTheDocument();
       expect(document.querySelector(".nx-sync-result")).toBeNull(); // rien ne s'ajoute à la fenêtre
     });
+
+    it("un calcul lancé ailleurs se voit dans l'en-tête, puis l'écran se relit", async () => {
+      const progress = { state: "idle", runs: 4 };
+      const calls = serve([WASHER, SOLAR, BATTERY], { "api/freshness": fresh, "api/planning/progress": progress });
+      await open();
+      await waitFor(() => expect(button()).toHaveTextContent("Données à jour"));
+      Object.assign(progress, { state: "running" });
+      await waitFor(() => expect(button()).toHaveTextContent("Calcul du planning…"), { timeout: 4000 });
+      expect(button()).toHaveAttribute("data-problem", "false");
+      const reads = () => calls.filter((call) => call.includes("api/views/today")).length;
+      const before = reads();
+      Object.assign(progress, { state: "idle", runs: 5 });
+      await waitFor(() => expect(button()).toHaveTextContent("Données à jour"), { timeout: 4000 });
+      await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    }, 12_000);
 
     it("un échec s'explique sous son groupe, et le retard s'écrit", async () => {
       const { user } = await start({ plan: { ...source(180, true), manual: false, failed: false } });

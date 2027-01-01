@@ -76,7 +76,7 @@ function server(view: DayView, requests: UserRequest[], report: boolean | DayCyc
       const method = init?.method ?? "GET";
       if (method !== "GET") {
         const body = init?.body ? JSON.parse(String(init.body)) : null;
-        if (!url.startsWith("api/planning/run")) sent.push(`${method} ${decodeURIComponent(url)}${body ? ` ${JSON.stringify(body)}` : ""}`);
+        sent.push(`${method} ${decodeURIComponent(url)}${body ? ` ${JSON.stringify(body)}` : ""}`);
         if (method === "DELETE") return new Response(null, { status: 204 });
         if (url === "api/requests") return Response.json(request(9, body), { status: 201 });
         return Response.json({ errors: [], ...body });

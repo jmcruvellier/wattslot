@@ -221,7 +221,7 @@ describe("CurvesScreen", () => {
       if (url.startsWith("api/planning/choices/") && init?.method === "DELETE") {
         return new Response(null, { status: 204 });
       }
-      if (url === "api/planning/run" && init?.method === "POST") return Response.json({});
+      if (url === "api/planning/settled") return Response.json({});
       return new Response(null, { status: 404 });
     });
     const user = userEvent.setup();

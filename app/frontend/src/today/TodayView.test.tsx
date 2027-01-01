@@ -70,7 +70,7 @@ function mockApi(view: DayView | null, features: object | null = null) {
     if (url.startsWith("api/planning/cancelled/") && init?.method === "DELETE") {
       return new Response(null, { status: 204 });
     }
-    if (url === "api/planning/run" && init?.method === "POST") {
+    if (url === "api/planning/settled") {
       return Response.json({}, { status: 200 });
     }
     return new Response(null, { status: 404 });
@@ -297,7 +297,7 @@ describe("TodayView", () => {
     await user.click(screen.getByRole("button", { name: "Démarrer à 16h" }));
     const post = fetchMock.mock.calls.find(([url]) => String(url) === "api/planning/choices");
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ device: "Lave-linge", start_min: 960 });
-    expect(fetchMock.mock.calls.some((call) => String(call[0]) === "api/planning/run")).toBe(true);
+    expect(fetchMock.mock.calls.some((call) => String(call[0]) === "api/planning/settled")).toBe(true);
   });
 
   it("dit que l'heure prévue est passée, sans heure de fin", async () => {
@@ -547,7 +547,7 @@ describe("TodayView", () => {
       device: "Sèche-linge",
       start_min: 1140,
     });
-    expect(fetchMock.mock.calls.some((call) => String(call[0]) === "api/planning/run")).toBe(true);
+    expect(fetchMock.mock.calls.some((call) => String(call[0]) === "api/planning/settled")).toBe(true);
     // La feuille se ferme et la vue se relit (l'API du jour sert la même vue au test).
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -565,7 +565,7 @@ describe("TodayView", () => {
     const posts = fetchMock.mock.calls.filter((call) => String(call[0]) === "api/planning/cancelled");
     expect(posts).toHaveLength(1);
     expect(JSON.parse(String(posts[0][1]?.body))).toEqual({ device: "Lave-linge" });
-    expect(fetchMock.mock.calls.some((call) => String(call[0]) === "api/planning/run")).toBe(true);
+    expect(fetchMock.mock.calls.some((call) => String(call[0]) === "api/planning/settled")).toBe(true);
   });
 
   it("un rafraîchissement manqué garde la vue, avec un mot, jusqu'au suivant", async () => {
@@ -685,7 +685,7 @@ describe("TodayView", () => {
     expect(set).toHaveTextContent("comptée dans le plan");
     const sent = calls.mock.calls.map(([input, init]) => [String(input), init?.method ?? "GET", init?.body ? String(init.body) : ""]);
     expect(sent).toContainEqual(["api/battery-control/program", "POST", JSON.stringify({ kind: "grid", day: "2026-10-18", manual: true })]);
-    expect(sent.some(([url, method]) => url === "api/planning/run" && method === "POST")).toBe(true);
+    expect(sent.some(([url]) => url === "api/planning/settled")).toBe(true);
     await userEvent.click(within(set).getByRole("button", { name: "Annuler" }));
     expect(await within(card).findByRole("button", { name: "Confirmer" }, { timeout: 5000 })).toBeInTheDocument();
   });

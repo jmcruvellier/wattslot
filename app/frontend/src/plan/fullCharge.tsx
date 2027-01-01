@@ -16,6 +16,7 @@ import { minuteOfDay } from "../i18n/homeTime";
 import { BATTERY_DEVICE } from "./batteryLabel";
 import { kwh, wholeHour } from "./format";
 import { rememberTab } from "./planView";
+import { planSettled } from "./recalculation";
 import type { Bar, DayView, FullChargeAdvice, FullChargeOption, Timeline } from "./types";
 import Icon from "../ui/Icon";
 import Panel from "../ui/Panel";
@@ -204,7 +205,7 @@ export function FullChargeCard({
     try {
       await run();
       if (recompute) {
-        await postJson("api/planning/run", {});
+        await planSettled();
         onChanged?.();
       }
     } catch (failure) {
@@ -304,7 +305,7 @@ export function useFullChargeActions(onChanged: () => void) {
     setBusy(true);
     try {
       await run();
-      if (recompute) await postJson("api/planning/run", {});
+      if (recompute) await planSettled();
       onChanged();
     } catch (failure) {
       const detail = failure instanceof ApiError && typeof failure.detail === "string" ? failure.detail : "failed";

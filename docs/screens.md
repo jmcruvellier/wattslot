@@ -9,7 +9,7 @@ The previous interface is still there for a while: **Settings › Display › In
 Three things are always at hand:
 
 - **Run a device** asks for an appliance (as soon as possible, on a day, before an hour). Pick the appliance, then when. An appliance already asked for can take one more cycle, or you change one of its pending requests. The requests themselves are followed on the planning.
-- **Data up to date**, at the top, says whether the figures can be trusted; a colour and other words show a problem. Tap it for four separate ages (live measurements, history, weather forecast, plan) and two actions, each beside what it updates: **Refresh** reads again the measurements already received, **Recompute** computes a new plan. Refreshing never changes the plan.
+- **Data up to date**, at the top, says whether the figures can be trusted; a colour and other words show a problem. Tap it for four separate ages (live measurements, history, weather forecast, plan) and two actions, each beside what it updates: **Refresh** reads again the measurements already received, **Recompute** computes a new plan. Refreshing never changes the plan. While a plan is being computed, even from another device, the header shows **Computing the plan…**, then the screen updates by itself; **Plan not updated** reports a failure.
 - **Assistant** opens the assistant beside the screen you are looking at: see [Assistant](assistant.md).
 
 ## Schedule

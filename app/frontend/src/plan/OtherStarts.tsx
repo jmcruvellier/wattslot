@@ -12,6 +12,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { formatNumber } from "../i18n/translate";
 import Button from "../ui/Button";
 import { clock } from "./format";
+import { planSettled } from "./recalculation";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
@@ -55,7 +56,7 @@ export default function OtherStarts({
     setState("running");
     try {
       await change();
-      await postJson("api/planning/run", {}); // nouveau plan avec ce départ
+      await planSettled(); // nouveau plan avec ce départ
       setState("idle");
       onChanged();
     } catch {

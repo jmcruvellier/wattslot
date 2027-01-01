@@ -20,6 +20,7 @@ l'état de l'application n'affiche plus l'erreur ni le plan ancien.
 """
 
 import asyncio
+import contextlib
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -112,6 +113,8 @@ def near_hourly(now: datetime, minute: int, zone: ZoneInfo) -> bool:
 
 Runner = Callable[[datetime], Awaitable[RunReport]]
 Refresher = Callable[[datetime], Awaitable[object]]
+# Entoure un calcul, pour que les écrans en voient l'avancement (``recalculation.py``).
+Track = Callable[[], contextlib.AbstractAsyncContextManager[None]]
 # (actif, minute du calcul horaire, période de relecture du réel en minutes, 0 sans relecture)
 Settings = Callable[[], tuple[bool, int, int]]
 
@@ -125,9 +128,11 @@ class PlanningScheduler:
         today_plan_day: Callable[[], date | None],
         lock: asyncio.Lock,
         refresher: Refresher | None = None,
+        track: Track | None = None,
     ) -> None:
         self._runner = runner
         self._refresher = refresher
+        self._track: Track = track or contextlib.nullcontext
         self._settings = settings
         self._zone = zone
         self._today_plan_day = today_plan_day
@@ -214,7 +219,8 @@ class PlanningScheduler:
             if is_rollover and self._today_plan_day() == today:
                 return None
             try:
-                report = await self._runner(now)
+                async with self._track():
+                    report = await self._runner(now)
             except ForecastUnavailable as exc:
                 logger.warning(
                     "Calcul planifié impossible : aucune prévision solaire pour le %s", exc

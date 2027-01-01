@@ -140,6 +140,9 @@ def get_freshness(request: Request) -> Freshness:
         and status.last_error_code is not None
         and (status.last_success_at is None or status.last_success_at != status.last_run_at)
     )
+    # Un calcul demandé par une action ou par le bouton n'est pas dans l'état du planificateur.
+    recalculation = getattr(state, "recalculation", None)
+    failed = failed or (recalculation is not None and recalculation.error is not None)
     return freshness(
         datetime.now(UTC),
         PlanStore(state.database).load("today"),

@@ -34,6 +34,7 @@ export function freshnessKey({ data, unreachable, stale }: FreshnessRead): strin
   if (!data) return "next.loading";
   if (data.instant.late) return data.connected ? "next.sync.old_measures" : "next.sync.disconnected";
   if (data.plan.at === null) return "next.sync.never";
+  if (data.plan.failed) return "next.sync.not_computed";
   if (data.plan.late) return "next.sync.old_plan";
   if (data.history.late) return "next.sync.old_history";
   if (data.weather.late) return "next.sync.old_weather";

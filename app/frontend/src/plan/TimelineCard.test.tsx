@@ -475,7 +475,7 @@ describe("frise des équipements", () => {
 
     expect(calls.map((c) => [c.method, c.url])).toEqual([
       ["POST", "api/planning/choices"],
-      ["POST", "api/planning/run"],
+      ["GET", "api/planning/settled"],
     ]);
     expect(calls[0].body).toEqual({ device: "Sèche-linge", start_min: 1140 });
     expect(onChanged).toHaveBeenCalled();
@@ -517,7 +517,7 @@ describe("frise des équipements", () => {
 
     expect(calls.map((c) => [c.method, c.url])).toEqual([
       ["POST", "api/planning/choices"],
-      ["POST", "api/planning/run"],
+      ["GET", "api/planning/settled"],
     ]);
     expect(calls[0].body).toEqual({ device: "Sèche-linge", start_min: 60, day: "2026-10-18" });
     expect(onChanged).toHaveBeenCalled();
@@ -626,7 +626,7 @@ describe("frise des équipements", () => {
 
     expect(calls.map((c) => [c.method, c.url])).toEqual([
       ["DELETE", "api/planning/choices/S%C3%A8che-linge"],
-      ["POST", "api/planning/run"],
+      ["GET", "api/planning/settled"],
     ]);
     expect(onChanged).toHaveBeenCalled();
   });
@@ -737,7 +737,7 @@ describe("frise des équipements", () => {
     await user.click(screen.getByRole("button", { name: "Annuler le lancement" }));
     expect(calls.map((c) => [c.method, c.url])).toEqual([
       ["POST", "api/planning/cancelled"],
-      ["POST", "api/planning/run"],
+      ["GET", "api/planning/settled"],
     ]);
     expect(calls[0].body).toEqual({ device: "Sèche-linge" });
     expect(onChanged).toHaveBeenCalled();
@@ -747,9 +747,9 @@ describe("frise des équipements", () => {
     await user.click(screen.getByRole("button", { name: "Rétablir Lave-linge" }));
     expect(calls.map((c) => [c.method, c.url])).toEqual([
       ["POST", "api/planning/cancelled"],
-      ["POST", "api/planning/run"],
+      ["GET", "api/planning/settled"],
       ["DELETE", "api/planning/cancelled/Lave-linge"],
-      ["POST", "api/planning/run"],
+      ["GET", "api/planning/settled"],
     ]);
     expect(onChanged).toHaveBeenCalledTimes(2);
   });

@@ -108,6 +108,7 @@ from wattslot.maintenance import (
 from wattslot.notification_events import Candidate, UnusualCycle
 from wattslot.ontology import GRAPH_CONFIGURATION, GRAPH_HOME
 from wattslot.ontology import migration as ontology_migration
+from wattslot.plan_changes import PlanChangesMiddleware
 from wattslot.planning import (
     announced,
     cancelled,
@@ -130,8 +131,9 @@ from wattslot.planning.cycles import Segment
 from wattslot.planning.declared import router as declared_routes
 from wattslot.planning.explain import catalog as explain_catalog
 from wattslot.planning.journal import CycleJournal
+from wattslot.planning.recalculation import Progress, Recalculation
 from wattslot.planning.runner import Context, RunReport, refresh_actual, stored_plan
-from wattslot.planning.scheduler import PlanningScheduler, SchedulerStatus
+from wattslot.planning.scheduler import CONNECTION, PlanningScheduler, SchedulerStatus, Track
 from wattslot.planning.sources import (
     Forecasts,
     ForecastUnavailable,
@@ -502,6 +504,7 @@ def _scheduler(
     unusual_of: notifications.UnusualOf | None = None,
     after_run: Callable[[], Awaitable[None]] | None = None,
     change_of: announced.ChangeOf | None = None,
+    track: Track | None = None,
 ) -> PlanningScheduler:
     """Planificateur des calculs : réglages relus à chaque tour, HA connecté exigé (sauf pour
     relire les données réelles, lues sur le brut)."""
@@ -554,7 +557,47 @@ def _scheduler(
         plan = PlanStore(database).load("today")
         return plan.day if plan else None
 
-    return PlanningScheduler(runner, settings, lambda: raw.zone, today_plan_day, lock, refresher)
+    return PlanningScheduler(
+        runner, settings, lambda: raw.zone, today_plan_day, lock, refresher, track
+    )
+
+
+async def _calculated(state: Any, now: datetime | None = None) -> RunReport:
+    """Calcul complet hors du planificateur (bouton, action), verrou pris. Tout se lit une fois
+    l'avancement noté : un réglage changé ensuite demande un autre calcul."""
+    async with state.recalculation.run():
+        client: HomeAssistantClient | None = state.home_assistant
+        if client is None or client.status.state is not ConnectionState.CONNECTED:
+            raise HTTPException(status_code=503, detail="Home Assistant non connecté")
+        await client.refresh_energy()
+        context = Context(
+            client=client,
+            model=upstream.attached(
+                home_model.load(state.graph), client.energy_preferences, state.database
+            ),
+            reader=state.aggregator,
+            raw=state.raw,
+            database=state.database,
+            settings=load_planning_settings(state.database),
+            configuration=configuration.load(state.graph),
+            data_dir=state.data_dir,
+            change_of=partial(unmetered_history.change_of, state),
+        )
+        now = now or datetime.now(UTC)
+        report = await run_apart(context, now, manual=True)
+    # L'état de l'application le compte comme un calcul du planificateur (plus d'erreur ni de plan
+    # ancien affichés).
+    scheduler: PlanningScheduler | None = getattr(state, "scheduler", None)
+    if scheduler is not None:
+        scheduler.record_success(now, report)
+    return report
+
+
+async def _catch_up(state: Any) -> None:
+    """Calcul demandé par une action ; rien si un autre, parti depuis, l'a prise en compte."""
+    async with state.planning_lock:
+        if state.recalculation.done < state.recalculation.wanted:
+            await _calculated(state)
 
 
 class LibraryType(BaseModel):
@@ -697,6 +740,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.aggregator = aggregator
         app.state.quality = quality_monitor
         app.state.planning_lock = asyncio.Lock()
+        app.state.data_dir = settings.data_dir
+        # Calculs demandés par une action, et avancement de tous (note 46).
+        recalculation = app.state.recalculation = Recalculation(database)
         app.state.maintenance = maintenance
         # Capteurs publiés dans HA (expérimental) : réécrits à chaque connexion, après chaque
         # calcul et tous les quarts d'heure ; sans effet tant que le réglage est désactivé.
@@ -727,9 +773,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 lambda since: _unusual_cycles(app.state, since),
                 publisher.publish if publisher else None,
                 partial(unmetered_history.change_of, app.state),
+                recalculation.run,
             )
             scheduler.start()
         app.state.scheduler = scheduler
+        if client is not None and aggregator is not None:
+            recalculation.start(
+                partial(_catch_up, app.state),
+                lambda: client.status.state is ConnectionState.CONNECTED,
+            )
         # Anciens agrégats (lot 7.1), vidés en arrière-plan : l'application répond pendant ce temps.
         cleanup_stop = threading.Event()
         cleanup = asyncio.create_task(
@@ -782,6 +834,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ("rappels", reminder_loop.stop if reminder_loop else None),
                 ("script de la batterie", control_loop.stop if control_loop else None),
                 ("capteurs publiés", publisher.stop if publisher else None),
+                ("calcul demandé", recalculation.stop),
                 ("planification", scheduler.stop if scheduler else None),
                 ("maintenance", maintenance.stop if maintenance else None),
                 ("qualité", quality_monitor.stop if quality_monitor else None),
@@ -836,6 +889,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         saved = assistant_prompts.load_address(database)
         return assistant_prompts.connection(settings.mode, saved=saved)
 
+    app.add_middleware(PlanChangesMiddleware)  # d'abord : au plus près des routes
     if settings.mode is RunMode.ADDON:
         app.add_middleware(IngressOnlyMiddleware)
     else:
@@ -1548,37 +1602,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/planning/run")
     async def planning_run(request: Request) -> RunReport:
         """Calcule le plan du jour, puis demain et l'horizon (un calcul à la fois)."""
-        client = connected_client(request)
+        connected_client(request)
         state = request.app.state
         if state.aggregator is None:
             raise HTTPException(status_code=503, detail="Agrégation inactive")
-        await client.refresh_energy()
-        context = Context(
-            client=client,
-            model=upstream.attached(
-                home_model.load(state.graph), client.energy_preferences, state.database
-            ),
-            reader=state.aggregator,
-            raw=state.raw,
-            database=state.database,
-            settings=load_planning_settings(state.database),
-            configuration=configuration.load(state.graph),
-            data_dir=settings.data_dir,
-            change_of=partial(unmetered_history.change_of, state),
-        )
         asked = datetime.now(UTC)
         async with state.planning_lock:
             if (done := _run_since(state, asked)) is not None:
                 return done
             try:
-                now = datetime.now(UTC)
-                report = await run_apart(context, now, manual=True)
+                return await _calculated(state)
             except ForecastUnavailable as exc:
                 raise HTTPException(
                     status_code=409, detail=f"Aucune prévision solaire pour le {exc}"
                 ) from exc
-        _record_manual(state, now, report)
-        return report
+
+    @app.get("/api/planning/progress")
+    async def planning_progress(request: Request) -> Progress:
+        """Un calcul tourne-t-il, d'où qu'il vienne : relu souvent par l'en-tête."""
+        recalculation: Recalculation = request.app.state.recalculation
+        return recalculation.progress()
+
+    @app.get("/api/planning/settled")
+    async def planning_settled(request: Request) -> Progress:
+        """Répond quand le planning tient compte de tout ce qui est enregistré. Échec : 503 sans
+        Home Assistant, 409 sans prévision solaire, 500 sinon ; le calcul de l'heure rattrape."""
+        recalculation: Recalculation = request.app.state.recalculation
+        error = await recalculation.settled()
+        if error is not None:
+            codes = {CONNECTION: 503, "no_forecast": 409}
+            raise HTTPException(status_code=codes.get(error, 500), detail=error)
+        return recalculation.progress()
 
     def _run_since(state: Any, asked: datetime) -> RunReport | None:
         """Calcul commencé après cette demande, pendant qu'elle attendait son tour (deux
@@ -1591,13 +1645,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if status.last_success_at is None or status.last_success_at < asked:
             return None
         return None if status.last_error_code else status.last_report
-
-    def _record_manual(state: Any, now: datetime, report: RunReport) -> None:
-        """Calcul réussi lancé à la main : l'état de l'application le compte comme un calcul
-        du planificateur (plus d'erreur ni de plan ancien affichés)."""
-        scheduler: PlanningScheduler | None = getattr(state, "scheduler", None)
-        if scheduler is not None:
-            scheduler.record_success(now, report)
 
     @app.post("/api/planning/actual")
     async def planning_actual(request: Request) -> dict[str, Any]:
@@ -1627,24 +1674,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             if found is not None:
                 return found
-            context = Context(
-                client=(client := connected_client(request)),
-                model=upstream.attached(model, client.energy_preferences, state.database),
-                reader=state.aggregator,
-                raw=state.raw,
-                database=state.database,
-                settings=load_planning_settings(state.database),
-                configuration=configuration.load(state.graph),
-                data_dir=settings.data_dir,
-                change_of=partial(unmetered_history.change_of, state),
-            )
             try:
-                report = await run_apart(context, now, manual=True)
+                await _calculated(state)
             except ForecastUnavailable as exc:
                 raise HTTPException(
                     status_code=409, detail=f"Aucune prévision solaire pour le {exc}"
                 ) from exc
-        _record_manual(state, now, report)
         plan = stored_plan(state.database, "today")
         return (plan or {}).get("donnees_reelles_cache") or {}
 
