@@ -78,7 +78,7 @@ function Case({ id, lit }: { id: string; lit: boolean }) {
 function Halo({ id, activity, turn }: { id: string; activity: NonNullable<ReturnType<typeof activityOf>>; turn: number }) {
   return (
     <g className="nx-battery-halo" data-way={activity} style={{ animationDelay: `${-0.35 * turn}s` }}>
-      {activity === "idle" ? <rect x={-4} y={-3} width={57} height={90} rx={9} /> : <ellipse cx={24} cy={42} rx={36} ry={27} fill={`url(#${id}-halo)`} />}
+      {activity === "idle" ? <rect x={-7} y={-6} width={63} height={96} rx={12} /> : <ellipse cx={24} cy={42} rx={46} ry={34} fill={`url(#${id}-halo)`} />}
     </g>
   );
 }

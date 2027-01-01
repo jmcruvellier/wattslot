@@ -2461,11 +2461,11 @@ html[data-design="next"] .nx select.nx-period-select {
 }
 
 .nx-battery-glow > :nth-child(1) {
-  stop-opacity: 0.95;
+  stop-opacity: 1;
 }
 
 .nx-battery-glow > :nth-child(2) {
-  stop-opacity: 0.72;
+  stop-opacity: 0.85;
 }
 
 .nx-battery-glow > :nth-child(3) {
@@ -2491,12 +2491,12 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-battery-halo > rect {
   fill: var(--halo);
-  filter: blur(3.5px);
+  filter: blur(4.5px);
 }
 
 /* Sur un mur sombre, le repos attirerait plus l'œil qu'une charge. */
 [data-dark] .nx-battery-halo > rect {
-  opacity: 0.65;
+  opacity: 0.8;
 }
 
 @keyframes nx-battery-flow {
@@ -2520,11 +2520,11 @@ html[data-design="next"] .nx select.nx-period-select {
 @keyframes nx-battery-breath {
   0%,
   100% {
-    opacity: 0.25;
+    opacity: 0.4;
   }
 
   50% {
-    opacity: 0.45;
+    opacity: 0.75;
   }
 }
 
@@ -2537,7 +2537,7 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx-moment[data-pace="5"] .nx-battery-halo[data-way="idle"] {
   transform: none;
-  opacity: 0.4;
+  opacity: 0.6;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2550,7 +2550,7 @@ html[data-design="next"] .nx select.nx-period-select {
   .nx-battery-halo[data-way="idle"] {
     animation: none;
     transform: none;
-    opacity: 0.4;
+    opacity: 0.6;
   }
 }
 
