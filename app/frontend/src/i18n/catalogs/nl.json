@@ -2761,7 +2761,8 @@
       "change": "Wijzigen",
       "change_label": "Notitie van {date} wijzigen",
       "span": "{from} tot {to}",
-      "has": "Heeft een notitie"
+      "has": "Heeft een notitie",
+      "replaces": "Dit defect vervangt uw antwoord. {value}"
     },
     "sync": {
       "fresh": "Gegevens actueel",

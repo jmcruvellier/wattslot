@@ -2761,7 +2761,8 @@
       "change": "Ändern",
       "change_label": "Notiz vom {date} ändern",
       "span": "{from} bis {to}",
-      "has": "Hat eine Notiz"
+      "has": "Hat eine Notiz",
+      "replaces": "Dieser Defekt ersetzt Ihre Antwort. {value}"
     },
     "sync": {
       "fresh": "Daten aktuell",

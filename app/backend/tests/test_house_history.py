@@ -1,6 +1,7 @@
 """Bilan de la maison par heure (house_history) : origine de l'énergie, coûts, cycles inhabituels
 et carnet des équipements."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -1196,6 +1197,34 @@ def test_a_plain_note_on_a_cycle_does_not_answer_its_alert() -> None:
     assert house_history.cycle_records([strong], [care], PARIS)[0].verdict is None
 
 
+def test_a_judgement_stays_on_its_own_cycle() -> None:
+    now = datetime(2026, 6, 10, 18, tzinfo=UTC)
+    strong = cycle(1, 120, 3.4)
+    usual = [cycle(n, 120, 2.0) for n in range(60, 1, -1)]
+    start = strong.start - timedelta(minutes=20)
+    rebuilt = replace(strong, start=start, end=strong.start, hourly=True)
+    fault = Note(id=1, created_at=now, day=DAY, kind="fault", cycle_start=start)
+    # Le voisin reconstitué a été jugé, pas le cycle mesuré qui le suit.
+    every = [*usual, rebuilt, strong]
+    assert house_history.alert_of([*usual, strong], [fault], PARIS, now, every) is not None
+    # Sans ce voisin, la note suit le cycle, dont le départ a pu bouger un peu.
+    assert house_history.alert_of([*usual, strong], [fault], PARIS, now) is None
+
+
+def test_notes_tell_apart_two_cycles_of_the_repeated_hour() -> None:
+    first = replace(cycle(1, 30, 1.0), start=datetime(2026, 10, 25, 0, 30, tzinfo=UTC))
+    first = replace(first, end=first.start + timedelta(minutes=30))
+    second = replace(
+        first, start=first.start + timedelta(hours=1), end=first.end + timedelta(hours=1)
+    )
+    records = house_history.cycle_records([first, second], [], PARIS)
+    notes = [
+        Note(id=i, created_at=first.end, day=date(2026, 10, 25), kind="note", cycle_start=c.start)
+        for i, c in enumerate((first, second), 1)
+    ]
+    assert [r.notes for r in house_history.with_notes(records, notes, PARIS)] == [[2], [1]]
+
+
 def test_an_explanation_is_not_offered_again_after_a_fault() -> None:
     now = datetime(2026, 6, 10, 18, tzinfo=UTC)
     cycles = [*[cycle(n, 120, 2.0) for n in range(60, 1, -1)], cycle(1, 120, 3.4)]
@@ -1238,3 +1267,9 @@ def test_a_note_is_changed_without_touching_the_others(tmp_path: Path) -> None:
         ):
             assert api.post(url, json=wrong).status_code == 422, wrong
         assert api.put(f"{url}/999", json=period).status_code == 404
+
+        # D'un jugement, seul le texte se corrige.
+        fault = next(n for n in house_history.notes_of(database, "washer") if n.kind == "fault")
+        said = api.put(f"{url}/{fault.id}", json=period | {"text": " joint "}).json()
+        assert said == fault.model_copy(update={"text": "joint"}).model_dump(mode="json")
+        assert said == house_history.notes_of(database, "washer")[0].model_dump(mode="json")

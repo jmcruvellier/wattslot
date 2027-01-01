@@ -13,7 +13,7 @@ import { clock, duration, kwh, percentText, power, sharePart, time, wholeHour } 
 import { capitalized } from "../plan/sky";
 import { useFocus } from "./assistant/context";
 import { GapKeys } from "./coverage";
-import { CycleNotes, judgedText, NotesTab, stillOdd } from "./notes";
+import { CycleNotes, judgedText, flagged, NotesTab, stillOdd } from "./notes";
 import { useApi, useDay, useNowMinute, type CycleRecord, type DayReport, type DaySum, type DeviceHistory, type LatestAnswer, type LatestCycle, type NoteKind, type PowerPoint, type Usual } from "./data";
 import { shortDay } from "./units";
 import { DeviceEditor } from "./editors";
@@ -513,14 +513,15 @@ function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; en
   const now = currentCycle(history.latest);
   // En marche, son cycle d'abord ; celui à juger reste à un clic.
   const [judging, setJudging] = useState(false);
-  const alert = now && !judging ? null : history.alert;
+  // La réponse commencée garde son cycle, même si une lecture en amène un autre entre-temps.
+  const [asking, setAsking] = useState<{ kind: NoteKind; alert: NonNullable<DeviceHistory["alert"]> } | null>(null);
+  const alert = asking ? asking.alert : now && !judging ? null : history.alert;
   const running = now !== null && alert === null ? now : null;
   // Un cycle connu à l'heure près ne se compare pas aux autres.
   const cycle = running ?? alert?.cycle ?? history.cycles.find((item) => !item.hourly) ?? history.cycles[0];
   useFocus(history.key, running ? undefined : cycle?.start);
   const usual = alert?.usual ?? history.usual;
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
-  const [asking, setAsking] = useState<NoteKind | null>(null);
   const [text, setText] = useState("");
   if (!cycle) return <NoCycle latest={history.latest} />;
   const judge = (kind: NoteKind, why: string) => {
@@ -564,11 +565,11 @@ function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; en
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                judge(asking, text.trim());
+                judge(asking.kind, text.trim());
               }}
             >
               <label>
-                {t(asking === "fault" ? "next.judge.what_fault" : "next.judge.why")}
+                {t(asking.kind === "fault" ? "next.judge.what_fault" : "next.judge.why")}
                 <input value={text} maxLength={500} autoFocus onChange={(event) => setText(event.target.value)} />
               </label>
               <div className="nx-judge-actions">
@@ -594,10 +595,10 @@ function CheckTab({ history, end, due, onChanged }: { history: DeviceHistory; en
                 </p>
               )}
               <div className="nx-judge-actions">
-                <Btn disabled={state === "busy"} onClick={() => setAsking("normal")}>
+                <Btn disabled={state === "busy"} onClick={() => setAsking({ kind: "normal", alert })}>
                   {t("next.judge.normal")}
                 </Btn>
-                <Btn disabled={state === "busy"} onClick={() => setAsking("fault")}>
+                <Btn disabled={state === "busy"} onClick={() => setAsking({ kind: "fault", alert })}>
                   {t("next.judge.fault")}
                 </Btn>
                 <Btn disabled={state === "busy"} onClick={() => judge("unknown", "")}>
@@ -805,8 +806,8 @@ function CyclesTab({ history, end, due, at }: { at?: { day: string; minute: numb
       {/* À plusieurs cycles, le tableau le dit ligne par ligne ; sauf l'absence de courbe. */}
       {cycle.current && history.latest && <CurrentLine latest={history.latest} end={end} due={due} />}
       {!cycle.current && (together.length === 1 || cycle.hourly) && (
-        <p className="nx-fine nx-cycle-state" data-alert={(stillOdd(cycle) && !cycle.hourly) || undefined}>
-          <Glyph name={cycle.hourly ? "info" : stillOdd(cycle) || cycle.uncertain ? "alert" : "check"} size={18} />
+        <p className="nx-fine nx-cycle-state" data-alert={(flagged(cycle) && !cycle.hourly) || undefined}>
+          <Glyph name={cycle.hourly ? "info" : flagged(cycle) || cycle.uncertain ? "alert" : "check"} size={18} />
           <span className="nx-room" data-room={rebuilt ? without : undefined}>
             <span>
             {cycle.hourly
@@ -866,7 +867,7 @@ function CyclesTab({ history, end, due, at }: { at?: { day: string; minute: numb
               from: i,
               to: i + 1,
               chosen: item === cycle || (together.includes(item) && "near"),
-              parts: [{ key: "length", color: stillOdd(item) ? "var(--nx-alert)" : "var(--nx-stack-battery)", value: item.minutes / 60, outline: item.hourly, doubt: item.uncertain && !item.hourly }],
+              parts: [{ key: "length", color: flagged(item) ? "var(--nx-alert)" : "var(--nx-stack-battery)", value: item.minutes / 60, outline: item.hourly, doubt: item.uncertain && !item.hourly }],
             }))}
             stops={shown.map((_, i) => i + 0.5)}
             picked={cycle.current ? null : shown.indexOf(cycle) + 0.5}

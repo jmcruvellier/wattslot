@@ -10,6 +10,7 @@ import { longDate, time } from "../plan/format";
 import { capitalized } from "../plan/sky";
 import Unsaved from "../ui/UnsavedForm";
 import type { CycleRecord, DeviceHistory, Note, NoteKind } from "./data";
+import { useLeave } from "./leave";
 import { usePanel } from "./panel";
 import { Btn, Plain } from "./ui";
 
@@ -18,6 +19,9 @@ type Language = ReturnType<typeof useI18n>["language"];
 
 /** Un écart jugé normal n'est plus signalé : ses mesures restent dites. */
 export const stillOdd = (cycle: CycleRecord) => cycle.unusual !== null && cycle.verdict !== "normal";
+
+/** À signaler : un écart pas jugé normal, ou un défaut dit par l'utilisateur, même sans écart. */
+export const flagged = (cycle: CycleRecord) => stillOdd(cycle) || cycle.verdict === "fault";
 
 const noon = (day: string) => new Date(`${day}T12:00:00`);
 
@@ -108,6 +112,7 @@ const JUDGED: readonly NoteKind[] = ["normal", "fault", "unknown"];
 
 export function NotesTab({ history, language, at, onChanged }: { history: DeviceHistory; language: Language; at?: { day: string; minute: number }; onChanged: () => void }) {
   const { t } = useI18n();
+  const { leave, dialog } = useLeave();
   const today = homeDay();
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -126,7 +131,12 @@ export function NotesTab({ history, language, at, onChanged }: { history: Device
   // Une réponse donnée à « Normal ? » garde son cycle et son sens : seul son texte se corrige.
   const answer = note?.cycle_start != null && JUDGED.includes(note.kind);
   const known = cycles.some((cycle) => cycle.start === start);
-  const choosing = until === null && (cycles.length > 1 || start !== null);
+  // Un seul cycle ce jour-là : proposé seulement si la note en vient, pour pouvoir y revenir.
+  const from = at?.day === day || (note?.cycle_start != null && note.day === day);
+  const choosing = until === null && (cycles.length > 1 || start !== null || (from && cycles.length > 0));
+  // Un cycle n'a qu'un jugement : dire lequel un défaut remplacerait.
+  const judged = start !== null && kind === "fault" ? cycles.find((cycle) => cycle.start === start) : undefined;
+  const replaced = judged?.judgement != null && judged.judgement !== note?.id ? judgedText(history, judged, language, t) : null;
   const url = `api/history/devices/${encodeURIComponent(history.key)}/notes`;
   const act = (run: () => Promise<unknown>, done?: () => void) => {
     setState("busy");
@@ -232,8 +242,10 @@ export function NotesTab({ history, language, at, onChanged }: { history: Device
             {t(note ? "next.judge.save" : "next.notes.add")}
           </Btn>
         </div>
-        <Unsaved quiet dirty={dirty} save={save} />
+        {replaced && <p className="nx-note nx-wide">{t("next.notes.replaces", { value: replaced })}</p>}
+        <Unsaved quiet dirty={dirty} save={ready ? save : null} />
       </form>
+      {dialog}
       {state === "failed" && <p role="alert">{t("next.failed")}</p>}
       {history.notes.length === 0 && <p className="nx-note">{t("next.notes.none")}</p>}
       <ol className="nx-log">
@@ -256,7 +268,7 @@ export function NotesTab({ history, language, at, onChanged }: { history: Device
                         {item.text && <span>{item.text}</span>}
                       </span>
                       <span className="nx-log-actions">
-                        <Plain className="nx-link" aria-label={t("next.notes.change_label", { date })} disabled={state === "busy"} onClick={() => edit(item)}>
+                        <Plain className="nx-link" aria-label={t("next.notes.change_label", { date })} disabled={state === "busy"} onClick={() => item.id !== note?.id && leave(() => edit(item))}>
                           {t("next.notes.change")}
                         </Plain>
                         <Plain

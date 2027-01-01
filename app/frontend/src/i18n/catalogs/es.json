@@ -2761,7 +2761,8 @@
       "change": "Modificar",
       "change_label": "Modificar la nota del {date}",
       "span": "{from} a {to}",
-      "has": "Tiene una nota"
+      "has": "Tiene una nota",
+      "replaces": "Esta avería sustituirá su respuesta. {value}"
     },
     "sync": {
       "fresh": "Datos al día",

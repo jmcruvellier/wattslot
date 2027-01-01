@@ -2761,7 +2761,8 @@
       "change": "Edit",
       "change_label": "Edit the note of {date}",
       "span": "{from} to {to}",
-      "has": "Has a note"
+      "has": "Has a note",
+      "replaces": "This fault will replace your answer. {value}"
     },
     "sync": {
       "fresh": "Data up to date",

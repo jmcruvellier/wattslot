@@ -1617,7 +1617,7 @@ def day_cycles(
         if strange is not None:
             usual = usual_of(before)
             if any(
-                n.kind in JUDGEMENTS and cycle_of(n, [*before, cycle]) == cycle.start
+                n.kind in JUDGEMENTS and cycle_of(n, [cycle, *log.cycles]) == cycle.start
                 for n in notes_of(state.database, device.key)
             ):
                 strange = None  # déjà jugé par l'utilisateur
@@ -2810,8 +2810,10 @@ def cycle_of(note: Note, cycles: Sequence[Cycle | CycleRecord]) -> datetime | No
     noted = note.cycle_start
     if noted is None:
         return None
-    if any(c.start == noted for c in cycles):
-        return noted
+    # En instants : à l'heure répétée du passage à l'hiver, deux dates locales ne s'égalent pas.
+    exact = next((c.start for c in cycles if c.start.timestamp() == noted.timestamp()), None)
+    if exact is not None:
+        return exact
     near = [c for c in cycles if c.start - NOTE_MARGIN <= noted < c.end]
     return min(near, key=lambda c: abs(c.start - noted)).start if near else None
 
@@ -2822,16 +2824,16 @@ def with_notes(
     """Ajoute à chaque cycle son jugement et les notes à montrer avec lui. Rien n'est deviné : sans
     cycle choisi, une note vaut pour tous ceux de ses jours, celui du départ faisant foi ; celle
     d'une période, aussi pour le premier cycle qui la suit, s'il part le lendemain."""
-    ordered = sorted(records, key=lambda r: r.start)
+    ordered = sorted(records, key=lambda r: r.start.timestamp())
     newest = sorted(notes, key=lambda n: n.id, reverse=True)
-    linked = [(n, cycle_of(n, ordered)) for n in newest if n.cycle_start is not None]
+    linked = [(n, start.timestamp()) for n in newest if (start := cycle_of(n, ordered)) is not None]
     loose = [n for n in newest if n.cycle_start is None]
     found = []
     previous: date | None = None
     for record in ordered:
         day = record.start.astimezone(zone).date()
         eve = day - timedelta(days=1)
-        own = [n for n, start in linked if start == record.start]
+        own = [n for n, start in linked if start == record.start.timestamp()]
         judged = next((n for n in own if n.kind in JUDGEMENTS), None)
         shown = [n for n in own if n.kind not in JUDGEMENTS]
         shown += [n for n in loose if n.day <= day <= (n.until or n.day)]
@@ -2951,7 +2953,9 @@ def _gap(code: str, cycle: Cycle, before: Sequence[Cycle]) -> float | None:
     return abs(value / normal - 1) if normal else None
 
 
-def _judged_normal(code: str, ordered: Sequence[Cycle], notes: Sequence[Note]) -> float:
+def _judged_normal(
+    code: str, ordered: Sequence[Cycle], notes: Sequence[Note], every: Sequence[Cycle]
+) -> float:
     """Plus grand écart du même sens déjà jugé normal, depuis le dernier jugé en défaut ; zéro
     sans jugement."""
     most = 0.0
@@ -2960,7 +2964,7 @@ def _judged_normal(code: str, ordered: Sequence[Cycle], notes: Sequence[Note]) -
             continue
         if note.kind == "fault":
             break
-        start = cycle_of(note, ordered)
+        start = cycle_of(note, every)
         index = next((i for i, c in enumerate(ordered) if c.start == start), None)
         if index is not None:
             most = max(most, _gap(code, ordered[index], _before(ordered, index)) or 0.0)
@@ -2983,12 +2987,15 @@ def alerts_in(
     zone: ZoneInfo,
     since: datetime,
     long: bool = False,
+    every: Sequence[Cycle] = (),
 ) -> Iterator[Alert]:
     """Cycles de puissance inhabituelle pas encore jugés, partis depuis ``since``, du plus récent
     au plus ancien. Une durée inhabituelle seule n'en est pas : elle suit l'usage et ne se dit que
     parmi les cycles de la fiche (décision du 19/12/2026), sauf avec ``long``, pour l'option de la
-    notification (31/12/2026)."""
+    notification (31/12/2026). ``every`` : tous les cycles de l'appareil, où retrouver celui d'un
+    jugement ; donné à un cycle connu à l'heure près, il ne vaut pas pour son voisin mesuré."""
     ordered = sorted(cycles, key=lambda c: c.start)
+    every = [*ordered, *every]
     for index in range(len(ordered) - 1, -1, -1):
         cycle = ordered[index]
         if cycle.start < since:
@@ -2997,7 +3004,7 @@ def alerts_in(
         found = unusual(cycle, before)
         if found is None or (found == "duration" and not long):
             continue
-        if any(n.kind in JUDGEMENTS and cycle_of(n, ordered) == cycle.start for n in notes):
+        if any(n.kind in JUDGEMENTS and cycle_of(n, every) == cycle.start for n in notes):
             continue
         usual, gap = usual_of(before), _gap(found, cycle, before)
         if usual is None or gap is None:
@@ -3006,16 +3013,20 @@ def alerts_in(
             cycle=cycle_records([cycle], notes, zone)[0].model_copy(update={"unusual": found}),
             usual=usual,
             seen=_explained(found, notes),
-            known=gap <= STRONGER * _judged_normal(found, ordered, notes),
+            known=gap <= STRONGER * _judged_normal(found, ordered, notes, every),
         )
 
 
 def alert_of(
-    cycles: Sequence[Cycle], notes: Sequence[Note], zone: ZoneInfo, now: datetime
+    cycles: Sequence[Cycle],
+    notes: Sequence[Note],
+    zone: ZoneInfo,
+    now: datetime,
+    every: Sequence[Cycle] = (),
 ) -> Alert | None:
     """Le dernier cycle à vérifier ; à défaut, le dernier semblable à un cas jugé normal."""
     known = None
-    for alert in alerts_in(cycles, notes, zone, now - timedelta(days=ALERT_DAYS)):
+    for alert in alerts_in(cycles, notes, zone, now - timedelta(days=ALERT_DAYS), every=every):
         if not alert.known:
             return alert
         known = known or alert
@@ -3032,7 +3043,8 @@ def alerts_to_send(state: Any, house: House, since: datetime) -> list[tuple[Home
             continue
         notes = notes_of(state.database, device.key)
         # Parti avant ``since``, il a pu finir après : la fin seule décide.
-        for alert in alerts_in(log.measured, notes, house.zone, since - timedelta(days=1), True):
+        day_before = since - timedelta(days=1)
+        for alert in alerts_in(log.measured, notes, house.zone, day_before, True, log.cycles):
             if not alert.known and alert.cycle.end >= since:
                 found.append((device, alert))
     return sorted(found, key=lambda item: item[1].cycle.end)
@@ -3193,7 +3205,7 @@ def device_history(state: Any, house: House, device: HomeDevice, now: datetime) 
     recent = today - timedelta(days=30)
     behavior = _behavior(house, device.key)
     # Tout ce qui est mesuré, comme la liste des appareils : les deux disent la même chose.
-    alert = alert_of(log.measured, notes, house.zone, now) if log is not None else None
+    alert = alert_of(log.measured, notes, house.zone, now, log.cycles) if log is not None else None
     shown = with_notes(
         [
             *with_rest(house, device, cycle_records([*cycles, *nights], notes, house.zone, log)),
@@ -3308,7 +3320,13 @@ def device_summaries(state: Any, house: House, days: int, now: datetime) -> list
                 behavior=behavior.value if behavior is not None else None,
                 unchanged_since=still.get(device.key),
                 last_start=max((c.start for c in kept), default=None),
-                alert=alert_of(log.measured, notes_of(state.database, device.key), house.zone, now)
+                alert=alert_of(
+                    log.measured,
+                    notes_of(state.database, device.key),
+                    house.zone,
+                    now,
+                    log.cycles,
+                )
                 if log is not None
                 else None,
             )
@@ -3494,7 +3512,19 @@ def add_note(request: Request, key: str, body: NoteRequest) -> Note:
 
 @router.put("/api/history/devices/{key}/notes/{note_id}")
 def change_note(request: Request, key: str, note_id: int, body: NoteRequest) -> Note:
-    return _save_note(request.app.state, key, body, note_id)
+    """Corrige une note. D'un jugement, seul le texte change : son cycle et son sens restent ceux
+    de la réponse donnée."""
+    state = request.app.state
+    old = next((n for n in notes_of(state.database, key) if n.id == note_id), None)
+    if old is None:
+        raise HTTPException(status_code=404, detail="unknown_note")
+    if old.kind in JUDGEMENTS and old.cycle_start is not None:
+        with state.database as database:
+            database.execute(
+                "UPDATE device_notes SET text = ? WHERE id = ?", (body.text.strip(), note_id)
+            )
+        return old.model_copy(update={"text": body.text.strip()})
+    return _save_note(state, key, body, note_id)
 
 
 @router.delete("/api/history/devices/{key}/notes/{note_id}", status_code=204)

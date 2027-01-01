@@ -159,6 +159,29 @@ describe("nouveau design", () => {
       expect(screen.queryByLabelText("Cycle concerné")).toBeNull();
     });
 
+    it("une saisie commencée n'est pas perdue en ouvrant une autre note", async () => {
+      serve([WASHER], { "api/history/devices/": notebook() });
+      await open("#/home/device/washer/notes");
+      const text = await screen.findByLabelText<HTMLInputElement>("Ce qui s'est passé");
+      fireEvent.change(text, { target: { value: "À garder" } });
+      fireEvent.click(screen.getAllByRole("button", { name: /^Modifier/ })[1]);
+      fireEvent.click(await screen.findByRole("button", { name: "Rester" }));
+      expect(text.value).toBe("À garder");
+      fireEvent.click(screen.getAllByRole("button", { name: /^Modifier/ })[1]);
+      fireEvent.click(await screen.findByRole("button", { name: "Quitter sans enregistrer" }));
+      expect(text.value).toBe("Draps");
+    });
+
+    it("un défaut dit quelle réponse il remplace, et le cycle retiré se reprend", async () => {
+      serve([WASHER], { "api/history/devices/": notebook() });
+      await open("#/home/device/washer/notes/2026-06-10/720");
+      fireEvent.change(await screen.findByLabelText("Type"), { target: { value: "fault" } });
+      expect(screen.getByText("Ce défaut remplacera votre réponse. Jugé normal le 10 juin : programme à 90 °C")).toBeTruthy();
+      fireEvent.change(screen.getByLabelText("Cycle concerné"), { target: { value: "" } });
+      expect(screen.queryByText(/remplacera/)).toBeNull();
+      expect(screen.getByLabelText<HTMLSelectElement>("Cycle concerné").options).toHaveLength(2);
+    });
+
     it("plusieurs jours : une date de fin, sans cycle", async () => {
       serve([WASHER], { "api/history/devices/": notebook() });
       await open("#/home/device/washer/notes/2026-06-08/980");
