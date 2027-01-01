@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
-import { readHouseSleeps } from "./houseSleeps";
 import type { NotificationSettings, SleepHours } from "./NotificationSettings";
 import SettingsScreen, { type SettingsPage } from "./SettingsScreen";
 
@@ -22,7 +21,7 @@ const NOTIFICATIONS: NotificationSettings = {
   resources: { ...OFF, enabled: true },
   week: { ...OFF, weekdays: [6], at: "18:00:00" },
 };
-const NEVER: SleepHours = { ...NIGHT, enabled: false, configured: false };
+const NEVER: SleepHours = { ...NIGHT, enabled: false, configured: false, lights_out: true };
 
 let sleep: SleepHours;
 let notifications: NotificationSettings;
@@ -88,16 +87,14 @@ describe("SleepSettings", () => {
     ]);
   });
 
-  it("éteint la maison sur cet appareil seulement, une fois enregistré", async () => {
+  it("éteint la lumière de la maison par défaut ; le refus part au serveur, pour tous les écrans", async () => {
     const user = userEvent.setup();
-    sleep = { ...NIGHT, enabled: true, configured: true };
+    sleep = { ...NEVER, enabled: true, configured: true };
     renderPage();
-    await user.click(await screen.findByRole("switch", { name: "Éteindre la maison en plein écran" }));
-    expect(readHouseSleeps()).toBe(false);
+    await user.click(await screen.findByRole("switch", { name: "Éteindre la lumière de la maison" }));
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     expect(await screen.findByText("Réglages enregistrés.")).toBeTruthy();
-    expect(readHouseSleeps()).toBe(true);
-    expect(JSON.stringify(puts[0]?.body)).not.toContain("dark"); // rien pour les autres appareils
+    expect(puts[0]?.body).toMatchObject({ sleep: { lights_out: false }, follows: {} });
   });
 
   it("ne propose plus rien ensuite : le choix enregistré reste", async () => {
@@ -112,7 +109,7 @@ describe("SleepSettings", () => {
 
   it("refuse deux heures identiques", async () => {
     const user = userEvent.setup();
-    sleep = { ...NIGHT, enabled: true, configured: true };
+    sleep = { ...NEVER, enabled: true, configured: true };
     renderPage();
     fireEvent.change(await screen.findByLabelText("de"), { target: { value: "07:00" } });
     expect(screen.getByRole("alert").textContent).toBe("Choisissez deux heures différentes.");
@@ -138,7 +135,7 @@ describe("SleepSettings", () => {
 
   it("se choisit aussi depuis une notification, qui garde ses propres heures", async () => {
     const user = userEvent.setup();
-    sleep = { ...NIGHT, enabled: true, configured: true };
+    sleep = { ...NEVER, enabled: true, configured: true };
     renderPage("notifications");
     const gap = await screen.findByRole("group", { name: "Écart au plan" });
     const choice = within(gap).getByLabelText("Silence");

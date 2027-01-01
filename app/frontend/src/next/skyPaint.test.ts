@@ -28,7 +28,7 @@ it.each<[string, Partial<Scene>, number]>([
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => blank()) as never);
   const bounds = { left: -40, top: -12, right: 680, bottom: 620 };
   const drawn: number[][] = [];
-  painter({ light: night, scene: { ...calm, ...sky }, dark: true, panels: [] }, null).back(blank(drawn), bounds, 20, 1);
+  painter({ light: night, scene: { ...calm, ...sky }, dark: true, panels: [] }).back(blank(drawn), bounds, 20, 1);
 
   // Les couches ont une place et une taille ; le fond et les bords gardés sont posés tels quels.
   const tops = drawn.filter((place) => place.length === 4).map(([, top]) => top);

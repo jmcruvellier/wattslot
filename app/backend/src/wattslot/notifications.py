@@ -108,10 +108,12 @@ class QuietHours(BaseModel):
 
 class SleepHours(QuietHours):
     """Heures de sommeil de la maison, à son heure. ``configured`` : déjà activées une fois ;
-    l'écran ne propose ses choix qu'à la première activation."""
+    l'écran ne propose ses choix qu'à la première activation. ``lights_out`` : pendant ces heures,
+    la lumière s'éteint dans la maison dessinée, sur tous les écrans."""
 
     enabled: bool = False
     configured: bool = False
+    lights_out: bool = True
 
     @model_validator(mode="after")
     def _not_empty(self) -> "SleepHours":
@@ -243,11 +245,16 @@ def save_sleep(
     """Enregistre les heures de sommeil, ramenées à la minute, et celles des
     notifications dont le choix change (``follows``), d'un seul coup. Les autres restent telles
     quelles : un choix fait ailleurs depuis l'ouverture de la page n'est pas défait."""
+    before = load_sleep(database)
     kept = SleepHours(
         start=sleep.start.replace(second=0, microsecond=0, tzinfo=None),
         end=sleep.end.replace(second=0, microsecond=0, tzinfo=None),
         enabled=sleep.enabled,
-        configured=sleep.enabled or load_sleep(database).configured,
+        configured=sleep.enabled or before.configured,
+        # Absent d'une page ouverte avant ce choix : celui enregistré reste.
+        lights_out=sleep.lights_out
+        if "lights_out" in sleep.model_fields_set
+        else before.lights_out,
     )
     settings = _following(load(database), follows or {})
     with database:

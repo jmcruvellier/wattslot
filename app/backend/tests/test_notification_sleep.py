@@ -111,6 +111,17 @@ def test_a_choice_made_elsewhere_is_kept(database: sqlite3.Connection) -> None:
     assert load(database).week.follows_sleep and load(database).plan_gap.follows_sleep
 
 
+def test_lights_out_is_shared_and_kept(database: sqlite3.Connection) -> None:
+    """Un seul choix pour tous les écrans ; une page qui ne le connaît pas ne le change pas."""
+    assert load_sleep(database).lights_out is True
+    save_sleep(database, SleepHours(enabled=True, lights_out=False))
+    assert load_sleep(database).lights_out is False
+    save_sleep(database, _on(time(21)))
+    assert load_sleep(database).lights_out is False
+    save_sleep(database, SleepHours(enabled=True, lights_out=True))
+    assert load_sleep(database).lights_out is True
+
+
 def test_silent_while_sleeping(database: sqlite3.Connection) -> None:
     PlanStore(database).save("today", date(2026, 10, 16), _plan(), 1.0, False)
     save(database, _with(cadence="every_run"))
@@ -139,6 +150,7 @@ def test_routes(tmp_path: Path) -> None:
         assert saved == {
             "enabled": True,
             "configured": True,
+            "lights_out": True,
             "start": "22:30:00",
             "end": "06:45:00",
         }
