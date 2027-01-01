@@ -2628,6 +2628,8 @@
     "gap": "{percent}% ten opzichte van de eerste voorspelling",
     "produced_so_far": "Tot nu toe opgewekt",
     "consumed_so_far": "Tot nu toe verbruikt",
+    "last_quarter": "Laatste kwartier",
+    "last_minutes": "Laatste 15 min",
     "expected_today": "Verwacht over de dag",
     "expected_percent": "{percent}% verwacht",
     "last_full": "Laatste volledige lading",

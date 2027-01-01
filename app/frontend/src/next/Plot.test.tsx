@@ -62,4 +62,23 @@ describe("bulle d'un graphique", () => {
       expect(hidden).toBe(true);
     }
   });
+
+  it.each([
+    [-0.004, false],
+    [-0.049, false],
+    [-0.2, true],
+    [-1, true],
+  ])("un négatif infime n'ajoute pas de graduation sous zéro (%s)", (low, shown) => {
+    const { container } = render(
+      <I18nProvider>
+        <Plot label="Réseau" unit="kW" domain={[0, 24]} ticks={[]} stops={[2.5]} faint min={0.5} lines={[{ key: "grid", label: "Réseau", unit: "", color: "red", points: [2.04, low].map((y, x) => ({ x, y, measured: true })) }]} read={() => null} />
+      </I18nProvider>,
+    );
+    expect([...container.querySelectorAll(".nx-axis")].some((mark) => mark.textContent?.includes("−"))).toBe(shown);
+    expect(container.querySelectorAll(".nx-zero")).toHaveLength(1);
+    // La courbe reste dans le cadre.
+    const svg = container.querySelector("svg")!;
+    const ys = [...container.querySelectorAll(".nx-line")].flatMap((path) => [...(path.getAttribute("d") ?? "").matchAll(/-?[\d.]+ (-?[\d.]+)/g)].map((found) => Number(found[1])));
+    expect(Math.max(...ys)).toBeLessThanOrEqual(Number(svg.getAttribute("height")));
+  });
 });

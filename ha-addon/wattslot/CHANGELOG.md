@@ -113,7 +113,7 @@
   - A tiny amount of energy reads *< 0.01 kWh* everywhere, no longer *0.00 kWh*. A tiny or nearly whole share reads *< 1%* or *> 99%*, so *100%* solar means that nothing was bought.
   - The notifications, the words of the plan and the Assistant write numbers, percentages, times and durations as the screens do.
   - The Assistant gives the same solar production for the day as **Report**.
-  - The comparison of the first forecast with the measurements covers the whole day, from 0:00 to 24:00. In the current hour, its bubble compares the same minutes. After the last measurement, the curve of today goes on until midnight with the current forecast of the plan, in dots, and the first forecast is now drawn in grey.
+  - The comparison of the first forecast with the measurements covers the whole day, from 0:00 to 24:00. In the current hour, its bubble gives the powers the curve draws, then the energy so far. A tiny export no longer adds a negative mark to the axis of the grid. After the last measurement, the curve of today goes on until midnight with the current forecast of the plan, in dots, and the first forecast is now drawn in grey.
   - In the figures of today, the difference with the first forecast no longer seems to contradict **Observed accuracy**. There are now two: *Measured difference*, over the hours already measured, and *Expected difference*, at the end of the day. Tap a measured difference to read the two values compared.
   - The charts of cost always show cents, or whole amounts, with the currency on its usual side.
   - A slot or a period that ends at midnight ends at *24:00*, no longer *0:00*, and large numbers of hours have a thousands separator.
@@ -248,7 +248,7 @@
   - Une toute petite énergie se lit *< 0,01 kWh* partout, et non plus *0,00 kWh*. Une part infime ou presque entière se lit *< 1 %* ou *> 99 %* : *100 %* de solaire veut donc dire que rien n'a été acheté.
   - Les notifications, les textes du plan et l'Assistant écrivent les nombres, les pourcentages, les heures et les durées comme les écrans.
   - L'Assistant donne pour la journée la même production solaire que **Bilan**.
-  - La comparaison de la première prévision et des mesures couvre toute la journée, de 0h à 24h. Dans l'heure en cours, sa bulle compare les mêmes minutes. Après la dernière mesure, la courbe du jour continue jusqu'à minuit avec la prévision actuelle du plan, en pointillé, et la première prévision est désormais en gris.
+  - La comparaison de la première prévision et des mesures couvre toute la journée, de 0h à 24h. Dans l'heure en cours, sa bulle donne les puissances que trace la courbe, puis l'énergie déjà comptée. Un envoi infime n'ajoute plus de graduation négative à l'axe du réseau. Après la dernière mesure, la courbe du jour continue jusqu'à minuit avec la prévision actuelle du plan, en pointillé, et la première prévision est désormais en gris.
   - Dans les chiffres du jour, l'écart avec la première prévision ne semble plus contredire la **Précision constatée**. Il y en a désormais deux : *Écart mesuré*, sur les heures déjà mesurées, et *Écart estimé*, en fin de journée. Touchez un écart mesuré pour lire les deux valeurs comparées.
   - Les graphiques de coût montrent toujours les centimes, ou des montants ronds, avec la devise à sa place habituelle.
   - Un créneau ou une période qui finit à minuit finit à *24h*, et non plus *0h*, et les grands nombres d'heures ont leur séparateur de milliers.

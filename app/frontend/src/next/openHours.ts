@@ -5,7 +5,7 @@
 // la prévision. La suite est la prévision, au milieu de ce qui reste s'il reste assez de place.
 // Le tracé et son lissage ne changent pas ; ``span`` dit où finit la mesure.
 
-import { clock, percent, percentText, wholeHour } from "../plan/format";
+import { clock, kwh, percent, percentText, wholeHour } from "../plan/format";
 import type { DayReport, OpenHour, OpenLevel, OpenMean, ReportHour } from "./data";
 import type { LinePoint, Reading } from "./plotMath";
 
@@ -96,29 +96,50 @@ export function sameSpan(planned: number | null, own: { until: number } | null |
 export const levelAt = (planned: number | null, hour: number, language: Language, t: T): string =>
   planned === null ? "—" : t("next.level_at", { percent: percent(planned), time: wholeHour(hour + 1, language) });
 
-/** Première prévision face à l'heure entamée, sur les mêmes minutes. 51 minutes mesurées face à une
- * heure entière prévue annonçaient presque la même valeur, quand la courbe montrait un écart
- * (31/12/2026). Le niveau prévu est celui de la fin de l'heure : aucun écart à donner. */
+/** Puissance tracée : celle d'une heure entière est son énergie. */
+const powerText = (value: number | null) => (value === null ? "—" : `${kwh(value, 2)} kW`);
+
+/** Valeur du bout du trait plein, si elle se lit autrement que la moyenne. */
+function lastPower(own: OpenMean): string | undefined {
+  const text = powerText(own.last_kw);
+  return text === powerText(own.kw) ? undefined : text;
+}
+
+/** Première prévision face à l'heure entamée : les puissances que trace la courbe, puis l'énergie
+ * déjà comptée. L'énergie de 24 minutes, 0,42 kWh, se lisait à côté de points placés à 1,05 et
+ * 1,3 (01/01/2027). Le niveau prévu est celui de la fin de l'heure : aucun écart à donner.
+ * ``counted`` : nom de cette énergie. */
 export function compareOpen(
   open: OpenHour | undefined,
   own: OpenMean | OpenLevel | null | undefined,
   planned: number | null,
   text: (value: number) => string,
   gap: (before: number | null, after: number | null) => string,
+  counted: string,
   language: Language,
   t: T,
 ): Reading | null {
   if (!open || !own) return null;
-  const level = "percent" in own;
-  const share = Math.min(1, Math.max(0, own.until - open.hour));
-  const whole = share >= 1 - FULL;
-  const found = level || planned === null ? "—" : gap(whole ? planned : planned * share, own.kwh);
+  const title = `${wholeHour(open.hour, language)} – ${timeOf(own.until, open.hour, language)}`;
+  if ("percent" in own || own.until >= open.hour + 1 - FULL) {
+    const level = "percent" in own;
+    return {
+      title,
+      rows: [
+        { label: t("next.first_forecast"), value: level ? levelAt(planned, open.hour, language, t) : sameSpan(planned, own, open, text) },
+        { label: t("next.measured"), value: text(level ? own.percent : own.kwh) },
+        { label: t("next.gap_column"), value: level ? "—" : gap(planned, own.kwh) },
+      ],
+    };
+  }
+  const last = lastPower(own);
   return {
-    title: `${wholeHour(open.hour, language)} – ${timeOf(own.until, open.hour, language)}`,
+    title,
     rows: [
-      { label: t("next.first_forecast"), value: level ? levelAt(planned, open.hour, language, t) : sameSpan(planned, own, open, text) },
-      { label: t("next.measured"), value: text(level ? own.percent : own.kwh) },
-      { label: t("next.gap_column"), value: whole || found === "—" ? found : `≈ ${found}` },
+      { label: t("next.first_forecast"), value: powerText(planned) },
+      { label: t("next.measured"), value: powerText(own.kw) },
+      ...(last ? [{ label: t("next.last_quarter"), value: last }] : []),
+      { label: counted, value: text(Math.abs(own.kwh)) },
     ],
   };
 }
@@ -132,15 +153,34 @@ export interface HourLine {
   color?: string;
 }
 
-/** Lecture d'une heure. Entamée, elle a deux colonnes qui portent sur les mêmes minutes. */
+/** Lecture d'une heure. Entamée, elle donne en colonnes les puissances que tracent les courbes : la
+ * moyenne mesurée, celle du dernier quart d'heure si une ligne en a une autre, et la prévision.
+ * Finie mais pas encore agrégée, ses énergies, comme les heures d'avant. */
 export function readHour(day: string | null, item: { measured: boolean }, hour: number, open: OpenHour | undefined, lines: HourLine[], energy: (value: number | null) => string, language: Language, t: T): Reading {
   const until = endOf(open);
   const said = (end: string) => `${day === null ? "" : `${day}, `}${wholeHour(hour, language)} – ${end}`;
   const text = (line: HourLine, value: number | null) => (line.level ? percentText(value) : energy(value)).replace(/^-/, "−");
   const row = ({ key, label, color }: HourLine) => ({ key, label, color });
   if (!open || until === null) return { title: `${said(wholeHour(hour + 1, language))} · ${hourState(item, open, language, t)}`, rows: lines.map((line) => ({ ...row(line), value: text(line, line.planned) })) };
+  const title = said(timeOf(until, hour, language));
+  if (until < hour + 1 - FULL) {
+    const ends = lines.map(({ own }) => (own && !("percent" in own) ? lastPower(own) : undefined));
+    const some = ends.some(Boolean);
+    return {
+      title,
+      columns: [t("next.measured"), ...(some ? [t("next.last_minutes")] : []), t("next.planned")],
+      rows: lines.map((line, index) => ({
+        ...row(line),
+        until: ownEnd(line.own, open, language, t),
+        value: !line.own ? "—" : "percent" in line.own ? percentText(line.own.percent) : powerText(line.own.kw),
+        // La même valeur que la moyenne s'écrit aussi : une case vide se lirait comme un manque.
+        last: !some ? undefined : !line.own || "percent" in line.own ? "" : (ends[index] ?? powerText(line.own.kw)),
+        planned: line.level ? levelAt(line.planned, hour, language, t) : powerText(line.planned),
+      })),
+    };
+  }
   return {
-    title: said(timeOf(until, hour, language)),
+    title,
     columns: [t("next.measured"), t("next.planned")],
     rows: lines.map((line) => ({
       ...row(line),
