@@ -11,7 +11,7 @@ import { forecastAt } from "./Compare";
 import { LEVEL_COLOR, type Criterion } from "./criteriaOf";
 import { shiftDay, type DayReport, type Read } from "./data";
 import { number, useDates } from "./followDates";
-import { gapLevel, LEVELS, THRESHOLDS, TREND, usualGap, weigh, type FollowDay, type GapKey, type Group } from "./followDays";
+import { gapAxis, gapLevel, LEVELS, TREND, usualGap, weigh, type FollowDay, type GapKey, type Group } from "./followDays";
 import { ChartHead, LevelKeys } from "./FollowParts";
 import { COLORS } from "./model";
 import { usePanel } from "./panel";
@@ -249,7 +249,7 @@ function Days({ criteria, ...own }: CriteriaProps) {
       />
       {criteria.map((criterion) => {
         const { key, label } = criterion;
-        const [good, fair] = THRESHOLDS[key];
+        const axis = gapAxis(key, days.flatMap((one) => by.get(one)?.[`${key}_gap`] ?? []));
         const flat = key === "battery";
         return (
           <Row key={key} criterion={criterion} {...own} note={signs(key)}>
@@ -262,8 +262,7 @@ function Days({ criteria, ...own }: CriteriaProps) {
                 return index % 7 === 0 ? [{ x: index + 0.5, label: dates.short(one) }] : [];
               })}
               stops={days.flatMap((one, index) => (one <= today ? [index + 0.5] : []))}
-              rules={flat ? [good, fair] : [-fair, -good, good, fair]}
-              range={flat ? [0, 15] : [-30, 30]}
+              {...axis}
               signed={!flat}
               picked={shown + 0.5}
               onPick={(x) => setAt(Math.floor(x))}

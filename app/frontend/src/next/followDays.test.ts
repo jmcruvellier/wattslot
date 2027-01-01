@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { shiftDay } from "./data";
-import { byConfidence, defaultIndex, groupsOf, netPrice, paybackOf, slide, usualGap, gapLevel, weigh, type FollowDay } from "./followDays";
+import { byConfidence, defaultIndex, groupsOf, netPrice, paybackOf, slide, usualGap, gapAxis, gapLevel, weigh, type FollowDay } from "./followDays";
 import { parseNext } from "./routes";
 
 const day = (date: string, more: Partial<FollowDay> = {}): FollowDay => ({
@@ -33,6 +33,13 @@ describe("suivi", () => {
     expect(from(["production", "production", "production"]).first).toBeNull(); // trop peu de jours
     expect(from(["production", "production", "battery", "battery"]).first).toBeNull(); // à égalité
     expect(from(["production", "production", "battery", null]).first).toBeNull(); // l'inconnu peut égaler
+  });
+
+  it("gradue l'axe aux seuils, et jusqu'à un écart qui les dépasse de beaucoup", () => {
+    expect(gapAxis("production", [8, -12])).toEqual({ rules: [-20, -10, 10, 20], range: [-30, 30] });
+    expect(gapAxis("consumption", [50.5, -6])).toEqual({ rules: [-20, 20, 60], range: [-30, 60] });
+    expect(gapAxis("production", [-64])).toEqual({ rules: [-70, -20, 20], range: [-70, 30] });
+    expect(gapAxis("battery", [34.5])).toEqual({ rules: [12, 40], range: [0, 40] });
   });
 
   it("donne à un écart le niveau de celui qu'on lit", () => {

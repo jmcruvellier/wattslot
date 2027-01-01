@@ -222,6 +222,21 @@ export function gapLevel(key: GapKey, gap: number): Level {
   return size <= good ? "good" : size <= fair ? "fair" : "poor";
 }
 
+/** Graduations et étendue de l'axe d'un critère : ses deux seuils. Un écart qui les dépasse de
+ * beaucoup ajoute la sienne, à la place du premier seuil, trop près de zéro à cette échelle. */
+export function gapAxis(key: GapKey, gaps: number[]): { rules: number[]; range: [number, number] } {
+  const [good, fair] = THRESHOLDS[key];
+  const [usual, signed] = [key === "battery" ? 15 : 30, key !== "battery"];
+  const sized = signed ? gaps : gaps.map(Math.abs);
+  const end = (size: number) => (size > usual ? Math.ceil(size / 10) * 10 : null);
+  const [up, down] = [end(Math.max(0, ...sized)), end(Math.max(0, ...sized.map((gap) => -gap)))];
+  const inner = up === null && down === null ? [good, fair] : [fair];
+  return {
+    rules: [...(down === null ? [] : [-down]), ...(signed ? inner.map((value) => -value).reverse() : []), ...inner, ...(up === null ? [] : [up])],
+    range: [signed ? -(down ?? usual) : 0, up ?? usual],
+  };
+}
+
 export interface Weighed {
   bad: number; // jours moyens ou faibles
   counts: Record<GapKey, number>; // leur critère principal
