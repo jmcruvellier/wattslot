@@ -3895,6 +3895,7 @@
         "fair": "media",
         "poor": "bassa"
       },
+      "told_none": "non conservata",
       "judged_how": "Come viene valutato",
       "judged_text": "A giornata finita, la sua prima previsione è confrontata con le misure: sole, consumo della casa e livello della batteria. La giornata prende il livello della peggiore delle tre. Non è valutata se mancano troppe misure o se la prima previsione non è stata conservata. Se due hanno lo stesso livello peggiore, si dice che ha pesato di più quella che supera di più la propria soglia. Uno scarto della batteria può venire anche da una previsione imprecisa del sole o del consumo. A destra di ogni nome, lo scarto abituale: metà dei giorni si scosta di meno, l'altra metà di più.",
       "starts": "Nessun giorno è ancora valutato. Il primo lo sarà dopo mezzanotte, a giornata misurata.",

@@ -3895,6 +3895,7 @@
         "fair": "medium",
         "poor": "low"
       },
+      "told_none": "not kept that day",
       "judged_how": "How it is judged",
       "judged_text": "Once a day is over, its first forecast is compared with the measurements: sun, consumption of the home and battery level. The day takes the level of the worst of the three. It is not judged if too many measurements are missing, or if the first forecast was not kept. When two of them share the worst level, the one furthest beyond its own threshold is said to have weighed most. A battery gap can also come from an imprecise forecast of the sun or the consumption. To the right of each name, the usual gap: half of the days are closer, the other half further.",
       "starts": "No day has been judged yet. The first one will be after midnight, once the day has been measured.",

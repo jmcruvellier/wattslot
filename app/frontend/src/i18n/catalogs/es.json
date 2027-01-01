@@ -3895,6 +3895,7 @@
         "fair": "media",
         "poor": "baja"
       },
+      "told_none": "no guardada ese día",
       "judged_how": "Cómo se evalúa",
       "judged_text": "Al terminar cada día, su primera previsión se compara con las mediciones: sol, consumo de la casa y nivel de la batería. El día recibe el nivel de la peor de las tres. No se evalúa si faltan demasiadas mediciones o si no se guardó la primera previsión. Si dos comparten el peor nivel, se dice que más pesó la que más supera su propio umbral. Una diferencia de la batería también puede venir de una previsión imprecisa del sol o del consumo. A la derecha de cada nombre, la diferencia habitual: la mitad de los días se desvía menos y la otra mitad más.",
       "starts": "Aún no se ha evaluado ningún día. El primero lo será después de medianoche, una vez medido el día.",

@@ -3895,6 +3895,7 @@
         "fair": "gemiddeld",
         "poor": "laag"
       },
+      "told_none": "niet bewaard",
       "judged_how": "Zo wordt beoordeeld",
       "judged_text": "Na afloop van een dag wordt de eerste voorspelling vergeleken met de metingen: zon, verbruik van het huis en batterijniveau. De dag krijgt het niveau van de zwakste van de drie. Hij wordt niet beoordeeld als er te veel metingen ontbreken of als de eerste voorspelling niet is bewaard. Hebben er twee hetzelfde zwakste niveau, dan woog degene die zijn eigen drempel het meest overschrijdt het zwaarst. Een afwijking van de batterij kan ook komen door een onnauwkeurige voorspelling van de zon of het verbruik. Rechts van elke naam de gebruikelijke afwijking: de helft van de dagen wijkt minder af, de andere helft meer.",
       "starts": "Er is nog geen dag beoordeeld. De eerste volgt na middernacht, zodra de dag is gemeten.",

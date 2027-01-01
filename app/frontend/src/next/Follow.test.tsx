@@ -115,12 +115,12 @@ describe("Suivi", () => {
     const text = (await show("month", null, { rows: [row("2026-06-01", { level: "poor" }), ...DATA.rows.slice(1)] }))();
     expect(text).toContain("Non déterminé1 jour");
     expect(text).toContain("Trop tôt pour le dire1 seul jour moyen ou faible");
+    expect(document.querySelector("[data-first]")).toBeNull();
     cleanup();
     // Mai est fini : attendre n'y changera rien.
     const past = (await show("month", "2026-05-30", { rows: [row("2026-05-30", { level: "poor" }), ...DATA.rows] }))();
     expect(past).toContain("Pas assez de jours1 seul jour moyen ou faible");
     expect(past).not.toContain("Trop tôt");
-    expect(document.querySelector("[data-first]")).toBeNull();
     cleanup();
     expect((await show("month", null))()).toContain("Tous les jours jugés ont été bien prévus.");
   });
@@ -139,6 +139,11 @@ describe("Suivi", () => {
     expect((await screen.findAllByText("De 15h à 17h, Lave-vaisselle a tourné sans que ce soit prévu.")).length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByText(/^Détail ›$/)[0]);
     expect(await screen.findByRole("dialog")).toHaveTextContent("Lave-vaisselle a tourné alors que rien n'était prévu ce jour-là.");
+  });
+
+  it("un jour passé sans confiance enregistrée le dit, au lieu d'un tiret", async () => {
+    const text = (await show("day", "2026-06-02", { rows: [DATA.rows[0], { ...DATA.rows[1], confidence: null }, DATA.rows[2]] }))();
+    expect(text).toContain("Confiance annoncée : pas gardée ce jour-là");
   });
 
   it("un jour pas jugé garde la bande et les cadres, et dit quand il le sera", async () => {

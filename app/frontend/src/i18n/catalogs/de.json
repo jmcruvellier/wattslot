@@ -3895,6 +3895,7 @@
         "fair": "mittel",
         "poor": "gering"
       },
+      "told_none": "nicht gespeichert",
       "judged_how": "So wird bewertet",
       "judged_text": "Nach jedem Tag wird seine erste Prognose mit den Messungen verglichen: Sonne, Verbrauch des Hauses und Batteriestand. Der Tag erhält die Stufe des schwächsten der drei Werte. Er wird nicht bewertet, wenn zu viele Messungen fehlen oder die erste Prognose nicht gespeichert wurde. Haben zwei dieselbe schwächste Stufe, gilt der Wert als ausschlaggebend, der seine eigene Schwelle am stärksten überschreitet. Eine Abweichung der Batterie kann auch von einer ungenauen Prognose der Sonne oder des Verbrauchs kommen. Rechts neben jedem Namen die übliche Abweichung: Die Hälfte der Tage liegt darunter, die andere darüber.",
       "starts": "Noch kein Tag ist bewertet. Der erste folgt nach Mitternacht, wenn der Tag gemessen ist.",

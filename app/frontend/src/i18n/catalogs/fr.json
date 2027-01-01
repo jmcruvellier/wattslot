@@ -3895,6 +3895,7 @@
         "fair": "moyenne",
         "poor": "faible"
       },
+      "told_none": "pas gardée ce jour-là",
       "judged_how": "Comment c'est jugé",
       "judged_text": "Chaque jour fini, la première prévision de la journée est comparée aux mesures : soleil, consommation de la maison et niveau de la batterie. Le jour prend le niveau de la moins bonne des trois. Il n'est pas jugé si trop de mesures manquent, ou si la première prévision n'a pas été gardée. À note égale entre deux critères, celui qui dépasse le plus son propre seuil est dit « avoir le plus pesé ». Un écart de batterie peut aussi venir d'une prévision de soleil ou de consommation imprécise. À droite de chaque nom, l'écart habituel : la moitié des jours s'écartent moins, l'autre moitié plus.",
       "starts": "Aucun jour n'est encore jugé. Le premier le sera après minuit, une fois la journée mesurée.",
