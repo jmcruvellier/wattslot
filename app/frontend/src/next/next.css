@@ -1090,10 +1090,12 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   gap: 2px;
 }
 
+/* Largeurs égales, mais jamais plus étroites que le nom : « Consommation » passait sous
+ * « Courbe » dans le Bilan, vers 1178 px (01/01/2027). */
 .nx-tabs {
   display: grid;
   flex: none;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(min-content, 1fr);
   grid-auto-flow: column;
   border-bottom: 1px solid var(--border);
 }
@@ -1119,8 +1121,20 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   white-space: nowrap;
 }
 
-.nx .nx-tabs:has(.nx-count) {
-  grid-auto-columns: minmax(min-content, 1fr);
+/* Six onglets dans un volet étroit : des noms un peu plus petits, pour tenir sur la ligne. */
+@media (min-width: 900px) and (max-width: 1023px) {
+  .nx .nx-tabs:has(> :nth-child(6)) button {
+    padding-inline: 3px;
+    font-size: var(--sm);
+  }
+}
+
+/* Le même volet, à côté de l'Assistant ouvert. */
+@media (min-width: 1430px) and (max-width: 1540px) {
+  .nx:has(> .nx-ask:not([data-large])) .nx-tabs:has(> :nth-child(6)) button {
+    padding-inline: 3px;
+    font-size: var(--sm);
+  }
 }
 
 .nx .nx-count {
@@ -7637,13 +7651,8 @@ html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-fo
   }
 }
 
-/* À côté de lui, la page a la place d'un petit écran : les noms d'onglets se partagent la
- * largeur sans se toucher, et la maison laisse voir ses mesures. */
+/* À côté de lui, la page a la place d'un petit écran : la maison laisse voir ses mesures. */
 @media (min-width: 1430px) and (max-width: 1700px) {
-  .nx:has(> .nx-ask:not([data-large])) .nx-tabs {
-    grid-auto-columns: minmax(min-content, 1fr);
-  }
-
   .nx:has(> .nx-ask:not([data-large])) .nx-moment > :is(img, .nx-roofed) {
     inset: 14% 12%;
     width: 76%;
