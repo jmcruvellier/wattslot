@@ -2012,4 +2012,44 @@ describe("nouveau design", () => {
     expect(await within(right).findByRole("heading", { name: "Filtration" })).toBeInTheDocument();
     expect(window.location.hash).toBe("#/today");
   });
+
+  describe("Batteries de Maintenant", () => {
+    const at = "2026-10-14T14:30:00+02:00";
+    const some = (count: number) => Array.from({ length: count }, (_, index) => device(`b${index + 1}`, "Battery", `Batterie ${index + 1}`));
+    const levels = (values: (number | null)[]) => ({
+      "api/instant": { moment: at, batteries: values.map((soc, index) => ({ key: `b${index + 1}`, ...(soc === null ? {} : { soc_percent: soc }) })) },
+    });
+    const all = (selector: string) => document.querySelectorAll(selector);
+
+    it("sans batterie, aucun boîtier", async () => {
+      serve([WASHER, SOLAR]);
+      await open("#/today");
+      await waitFor(() => expect(document.querySelector(".nx-moment > img")).not.toBeNull());
+      expect(document.querySelector(".nx-batteries")).toBeNull();
+    });
+
+    it("une jauge par batterie, barrée sans relevé, pas à 0 % ; les niveaux au survol et la fiche au clic", async () => {
+      serve([WASHER, ...some(3)], levels([62, null, 0]));
+      await open("#/today");
+      const group = await screen.findByLabelText(/^Batterie 1 : 62 %, Batterie 2 : .+, Batterie 3 : 0 %$/);
+      expect(all(".nx-battery-box")).toHaveLength(3);
+      expect(all(".nx-battery-level")).toHaveLength(2);
+      expect(all(".nx-battery-level")[1]).toHaveAttribute("height", "0");
+      expect(all(".nx-battery-unread")).toHaveLength(1);
+      await userEvent.hover(group);
+      expect(document.querySelector(".nx-batteries-reading")).toHaveTextContent(/Batterie 162 %/);
+      await userEvent.setup().click(group);
+      const right = screen.getByRole("region", { name: "Détail" });
+      expect(await within(right).findByRole("heading", { name: "Batteries" })).toBeInTheDocument();
+      expect(window.location.hash).toBe("#/today");
+    });
+
+    it("au-delà de quatre : quatre boîtiers, le nombre dans l'angle et tous les niveaux dits", async () => {
+      serve(some(6), levels([10, 20, 30, 40, 50, 60]));
+      await open("#/today");
+      expect(await screen.findByLabelText(/Batterie 6 : 60 %$/)).toBeInTheDocument();
+      expect(all(".nx-battery-box")).toHaveLength(4);
+      expect(screen.getByText("6 batteries")).toBeInTheDocument();
+    });
+  });
 });
