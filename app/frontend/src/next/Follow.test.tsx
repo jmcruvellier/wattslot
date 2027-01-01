@@ -138,7 +138,7 @@ describe("Suivi", () => {
     await show("day", "2026-06-02", { rows: [DATA.rows[0], { ...DATA.rows[1], level: "fair", worst: "consumption", consumption_gap: 18 }, DATA.rows[2]] }, { hours: [], accuracy });
     expect((await screen.findAllByText("De 15h à 17h, Lave-vaisselle a tourné sans que ce soit prévu.")).length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByText(/^Détail ›$/)[0]);
-    expect(await screen.findByRole("dialog")).toHaveTextContent("Lave-vaisselle a tourné alors que rien n'était prévu ce jour-là.");
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Lave-vaisselle a tourné sans que ce soit prévu ce jour-là.");
   });
 
   it("un jour passé sans confiance enregistrée le dit, au lieu d'un tiret", async () => {
