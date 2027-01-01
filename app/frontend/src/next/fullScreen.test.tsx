@@ -15,7 +15,7 @@ function House({ closeSheet = null }: { closeSheet?: (() => void) | null }) {
 
 const root = document.documentElement;
 const isFull = () => screen.getByTestId("house").dataset.full === "true";
-const settle = () => act(async () => void (await Promise.resolve()));
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve)));
 
 /** Deux clics au même endroit, ou ``far`` pixels plus loin. */
 async function twice(target: HTMLElement, { far = 0, detail = 2 } = {}) {
@@ -43,7 +43,7 @@ describe("la maison en plein écran", () => {
   afterEach(() => {
     cleanup();
     window.history.replaceState(null, "");
-    for (const [owner, name] of [[document, "fullscreenElement"], [document, "exitFullscreen"], [root, "requestFullscreen"]] as const) Reflect.deleteProperty(owner, name);
+    for (const [owner, name] of [[document, "fullscreenElement"], [document, "exitFullscreen"], [root, "requestFullscreen"], [root, "webkitRequestFullscreen"]] as const) Reflect.deleteProperty(owner, name);
     vi.restoreAllMocks();
   });
 
@@ -95,6 +95,34 @@ describe("la maison en plein écran", () => {
     window.history.replaceState(null, "");
     act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
     expect(isFull()).toBe(false);
+    window.history.replaceState(push.mock.calls[0][0], ""); // « Suivant »
+    act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+    expect(isFull()).toBe(true);
+  });
+
+  it("une réponse du navigateur après la sortie ne change plus rien", async () => {
+    const push = vi.spyOn(window.history, "pushState");
+    let refuse: (reason: Error) => void = () => undefined;
+    Object.assign(root, { requestFullscreen: () => new Promise((_, reject) => (refuse = reject)) });
+    render(<House />);
+    await twice(screen.getByTestId("sky"));
+    await twice(screen.getByTestId("sky"));
+    expect(isFull()).toBe(false);
+    refuse(new Error("refusé"));
+    await settle();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("Safari refuse par un événement : elle remplit la fenêtre, et « Retour » en sort", async () => {
+    const push = vi.spyOn(window.history, "pushState");
+    Object.assign(root, { webkitRequestFullscreen: vi.fn() });
+    render(<House />);
+    await twice(screen.getByTestId("sky"));
+    expect(push).not.toHaveBeenCalled();
+    act(() => void document.dispatchEvent(new Event("webkitfullscreenerror")));
+    await settle();
+    expect(push).toHaveBeenCalledOnce();
+    expect(isFull()).toBe(true);
   });
 
   it("« Échap » ferme d'abord la fiche, puis le plein écran", async () => {
