@@ -3614,6 +3614,7 @@
       "key_estimated": "stimato",
       "key_shared": "condiviso, ripartizione sconosciuta",
       "key_measured": "misurato",
+      "not_visible": "abitudine non visibile",
       "key_missing": "senza misura",
       "slot_season": "{slot}, da {from} a {to}",
       "suggestion": "Consumo ricorrente",

@@ -62,7 +62,7 @@ const SHADE_CHAR = 6.6; // largeur d'un caractère, au plus grand des petits tex
 const BADGE = 34; // demi-largeur de l'heure courante, écrite là par la frise
 
 /** Infobulle de tous les graphiques : à côté du point lu, à la hauteur du pointeur, dans le cadre. */
-function Tip({ reading, ...place }: { reading: Reading; x: number; y: number; lift: number; width: number; height: number; avoid: number[] }) {
+export function Tip({ reading, ...place }: { reading: Reading; x: number; y: number; lift: number; width: number; height: number; avoid: number[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [own, setOwn] = useState<{ width: number; height: number; text: string } | null>(null);
   const text = reading.title + reading.rows.map((row) => row.label + (row.until ?? "") + row.value + (row.last ?? "") + (row.planned ?? "")).join();

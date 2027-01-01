@@ -3614,6 +3614,7 @@
       "key_estimated": "estimated",
       "key_shared": "shared, split unknown",
       "key_measured": "measured",
+      "not_visible": "pattern not visible",
       "key_missing": "no measurement",
       "slot_season": "{slot}, {from} to {to}",
       "suggestion": "Recurring consumption",

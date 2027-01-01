@@ -1,7 +1,7 @@
 // Équipements sans capteur : estimations jamais prises pour des mesures, et rien au passé sans un
 // choix explicite.
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -255,10 +255,49 @@ it("le jour d'un capteur : estimé et mesuré séparés, un jour muet dit sans m
     { day: "2026-12-21", kwh: null, shared_kwh: 0, measured_kwh: null },
   ];
   show(<DayBars days={days} label="Jours" />, {});
-  const bars = screen.getByLabelText("Jours").querySelectorAll("span[title]");
+  const bars = screen.getByRole("group", { name: "Jours" }).querySelectorAll(":scope > span");
   expect([...bars[0].querySelectorAll("i")].map((bar) => bar.getAttribute("data-kind"))).toEqual(["measured", "estimated"]);
   expect(bars[1]).toHaveAttribute("data-missing", "true");
   expect(text()).toContain("sans mesure");
+});
+
+it("chaque jour se lit dans la bulle de l'application, à la souris, au doigt et au clavier", () => {
+  const days = [
+    { day: "2026-12-20", kwh: 1, shared_kwh: 0.5, measured_kwh: 3 },
+    { day: "2026-12-21", kwh: null, shared_kwh: 0, measured_kwh: null },
+    { day: "2026-12-22", kwh: 0, shared_kwh: 0, measured_kwh: null },
+    { day: "2026-12-23", kwh: null, shared_kwh: 0, measured_kwh: 0 },
+  ];
+  show(<DayBars days={days} label="Jours" />, {});
+  const container = document.body;
+  const chart = screen.getByRole("group", { name: "Jours" });
+  vi.spyOn(chart, "getBoundingClientRect").mockReturnValue({ left: 100, top: 0, width: 400, height: 64 } as DOMRect);
+  const bubble = () => container.querySelector(".nx-reading")?.textContent?.replace(/[\u00a0\u202f]/g, " ");
+  const mouse = (clientX: number) => fireEvent.pointerMove(chart, { clientX, clientY: 30, pointerType: "mouse" });
+  expect(container.querySelector("[title]")).toBeNull();
+  mouse(110);
+  expect(bubble()).toMatch(/^20 déc\. 2026Estimé ≈ 1,0 kWhPartagé, répartition inconnue ≈ 0,50? kWhMesuré 3,0 kWh$/);
+  expect(chart.querySelector("[data-read]")).toBe(chart.children[0]);
+  mouse(250);
+  expect(bubble()).toMatch(/^21 déc\. 2026Sans mesure\s*$/);
+  mouse(350);
+  expect(bubble()).toMatch(/Habitude non visible\s*$/);
+  mouse(900); // au-delà du bord : le dernier
+  expect(bubble()).toMatch(/^23 déc\. 2026Mesuré 0/);
+  fireEvent.pointerLeave(chart, { pointerType: "mouse" });
+  expect(bubble()).toBeUndefined();
+
+  fireEvent.keyDown(chart, { key: "ArrowLeft" });
+  expect(bubble()).toMatch(/^23/);
+  fireEvent.keyDown(chart, { key: "ArrowLeft" });
+  expect(bubble()).toMatch(/^22/);
+  fireEvent.keyDown(chart, { key: "Escape" });
+  expect(bubble()).toBeUndefined();
+
+  fireEvent.pointerDown(chart, { clientX: 110, clientY: 30, pointerType: "touch" });
+  expect(bubble()).toMatch(/^20/);
+  fireEvent.pointerDown(document.body, { pointerType: "touch" });
+  expect(bubble()).toBeUndefined();
 });
 
 it("la fiche ne dit pas zéro quand l'habitude n'est pas visible", async () => {
