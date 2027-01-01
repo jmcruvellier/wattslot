@@ -42,6 +42,35 @@ class DeviceKind(StrEnum):
     OTHER_LOAD = "OtherLoad"
 
 
+class Nature(StrEnum):
+    """Type précis d'une « Autre consommation » (``natures``) : sous-classe de ``OtherLoad``, sans
+    effet sur le calcul."""
+
+    HOB = "Hob"
+    OVEN = "Oven"
+    MICROWAVE = "Microwave"
+    RANGE_HOOD = "RangeHood"
+    COFFEE_MAKER = "CoffeeMaker"
+    REFRIGERATOR = "Refrigerator"
+    FREEZER = "Freezer"
+    WINE_COOLER = "WineCooler"
+    HEATER = "Heater"
+    AIR_CONDITIONER = "AirConditioner"
+    HEAT_PUMP = "HeatPump"
+    VENTILATION = "Ventilation"
+    DEHUMIDIFIER = "Dehumidifier"
+    HOT_TUB = "HotTub"
+    WATER_SOFTENER = "WaterSoftener"
+    IRRIGATION = "Irrigation"
+    LIGHTING = "Lighting"
+    TELEVISION = "Television"
+    SPEAKER = "Speaker"
+    COMPUTER = "Computer"
+    NETWORK = "NetworkEquipment"
+    VEHICLE = "Vehicle"
+    ELECTRIC_BIKE = "ElectricBike"
+
+
 class Supply(StrEnum):
     """Alimentation de la maison par le réseau."""
 
@@ -128,7 +157,7 @@ EXPORT_WORDS = ("returned", "return", "export", "exported", "injection", "inject
 
 def phase_of(*texts: str | None) -> Phase | None:
     """Phase que nomme une entité ou son appareil, s'ils en nomment une et une seule."""
-    text = f" {_normalize(' '.join(t for t in texts if t))} "
+    text = f" {normalize(' '.join(t for t in texts if t))} "
     found = {phase for phase, marks in _PHASE_MARKS if any(f" {mark} " in text for mark in marks)}
     return found.pop() if len(found) == 1 else None
 
@@ -159,6 +188,7 @@ class DeviceProposal(BaseModel):
     capacity_source: str | None = None  # entité HA dont la capacité a été lue
     issues: list[Issue] = []
     phase: Phase | None = None  # phase que nomme l'équipement ou son compteur dans HA
+    nature: Nature | None = None  # type précis que dit son nom (``natures.recognize``)
 
 
 class HomeProposal(BaseModel):
@@ -169,7 +199,7 @@ class HomeProposal(BaseModel):
     supply: Supply | None = None
 
 
-def _normalize(text: str) -> str:
+def normalize(text: str) -> str:
     """Minuscules sans accents, séparateurs (``_ . -``) remplacés par des espaces."""
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[_.\-]+", " ", text.lower())
@@ -178,19 +208,19 @@ def _normalize(text: str) -> str:
 def _daily_reset(entity_id: str, attributes: dict[str, Any]) -> bool:
     """Compteur remis à zéro chaque jour : ``state_class: total`` avec ``last_reset``, ou nom."""
     return (attributes.get("state_class") == "total" and "last_reset" in attributes) or any(
-        hint in _normalize(entity_id) for hint in DAILY_HINTS
+        hint in normalize(entity_id) for hint in DAILY_HINTS
     )
 
 
 def slug(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", _normalize(text)).strip("-") or "x"
+    return re.sub(r"[^a-z0-9]+", "-", normalize(text)).strip("-") or "x"
 
 
 WORD = r"\b{}\b"  # mot entier
 
 
 def _has_word(text: str, words: tuple[str, ...]) -> bool:
-    normalized = _normalize(text)
+    normalized = normalize(text)
     return any(re.search(WORD.format(re.escape(word)), normalized) for word in words)
 
 

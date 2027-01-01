@@ -21,7 +21,7 @@
 <ontology/library/home-energy> a owl:Ontology ;
     rdfs:label "Énergie domestique"@fr, "Home energy"@en ;
     owl:imports s4ener:, saref:, sosa:, ssn: ;
-    owl:versionInfo "0.3" .
+    owl:versionInfo "0.4" .
 
 # --- Classes -------------------------------------------------------------------------------------
 
@@ -32,6 +32,9 @@
     rdfs:subClassOf sosa:Observation ;
     rdfs:label "Agrégat"@fr, "Aggregate"@en ;
     rdfs:comment "Synthèse des relevés d'un capteur sur une période (quart d'heure, heure)."@fr .
+<#AirConditioner> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Climatisation"@fr, "Air conditioning"@en .
 <#Appliance> a owl:Class ;
     rdfs:subClassOf <#Device> ;
     rdfs:label "Appareil"@fr, "Appliance"@en .
@@ -41,6 +44,12 @@
 <#ChargeLevel> a owl:Class ;
     rdfs:subClassOf <#Quantity> ;
     rdfs:label "Niveau de charge"@fr, "Charge level"@en .
+<#CoffeeMaker> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Cafetière"@fr, "Coffee maker"@en .
+<#Computer> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Ordinateur"@fr, "Computer"@en .
 <#CumulativeEnergy> a owl:Class ;
     rdfs:subClassOf <#Energy> ;
     rdfs:label "Énergie cumulée"@fr, "Cumulative energy"@en ;
@@ -52,6 +61,9 @@
     rdfs:subClassOf <#Energy> ;
     rdfs:label "Énergie quotidienne"@fr, "Daily energy"@en ;
     rdfs:comment "Compteur remis à zéro chaque jour"@fr .
+<#Dehumidifier> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Déshumidificateur"@fr, "Dehumidifier"@en .
 <#Device> a owl:Class ;
     rdfs:subClassOf saref:Device, sosa:Platform ;
     rdfs:label "Équipement"@fr, "Device"@en .
@@ -64,6 +76,9 @@
 <#Efficiency> a owl:Class ;
     rdfs:subClassOf <#Quantity> ;
     rdfs:label "Rendement"@fr, "Efficiency"@en .
+<#ElectricBike> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Vélo électrique"@fr, "Electric bike"@en .
 <#ElectricCurrent> a owl:Class ;
     rdfs:subClassOf <#Quantity> ;
     rdfs:label "Intensité"@fr, "Electric current"@en .
@@ -80,21 +95,51 @@
 <#ForecastEnergy> a owl:Class ;
     rdfs:subClassOf <#Energy> ;
     rdfs:label "Énergie prévue"@fr, "Forecast energy"@en .
+<#Freezer> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Congélateur"@fr, "Freezer"@en .
 <#GridConnection> a owl:Class ;
     rdfs:subClassOf <#Device> ;
     rdfs:label "Raccordement au réseau"@fr, "Grid connection"@en .
+<#HeatPump> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Pompe à chaleur"@fr, "Heat pump"@en .
+<#Heater> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Chauffage"@fr, "Heating"@en .
+<#Hob> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Table de cuisson"@fr, "Hob"@en .
 <#Home> a owl:Class ;
     rdfs:label "Maison"@fr, "Home"@en .
+<#HotTub> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Spa"@fr, "Hot tub"@en .
 <#Irradiance> a owl:Class ;
     rdfs:subClassOf <#Quantity> ;
     rdfs:label "Irradiance"@fr, "Irradiance"@en .
+<#Irrigation> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Arrosage"@fr, "Irrigation"@en .
+<#Lighting> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Éclairage"@fr, "Lighting"@en .
 <#Microinverter> a owl:Class ;
     rdfs:subClassOf <#Device> ;
     rdfs:label "Micro-onduleur"@fr, "Microinverter"@en ;
     rdfs:comment "Un par panneau ou groupe de panneaux d'une production solaire"@fr .
+<#Microwave> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Micro-ondes"@fr, "Microwave"@en .
+<#NetworkEquipment> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Box et réseau"@fr, "Router and network"@en .
 <#OtherLoad> a owl:Class ;
     rdfs:subClassOf <#Appliance> ;
     rdfs:label "Autre consommation"@fr, "Other consumption"@en .
+<#Oven> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Four"@fr, "Oven"@en .
 <#PhaseConnection> a owl:Class ;
     rdfs:label "Branchement sur les phases"@fr, "Phase connection"@en ;
     rdfs:comment "Phase d'une maison en triphasé sur laquelle un équipement est branché, ou les trois."@fr .
@@ -107,6 +152,12 @@
 <#Quantity> a owl:Class ;
     rdfs:subClassOf sosa:ObservableProperty ;
     rdfs:label "Grandeur"@fr, "Quantity"@en .
+<#RangeHood> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Hotte"@fr, "Range hood"@en .
+<#Refrigerator> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Réfrigérateur"@fr, "Refrigerator"@en .
 <#Role> a owl:Class ;
     rdfs:label "Rôle d'un capteur"@fr, "Sensor role"@en .
 <#Room> a owl:Class ;
@@ -121,14 +172,26 @@
 <#SolarInstallation> a owl:Class ;
     rdfs:subClassOf <#Device> ;
     rdfs:label "Production solaire"@fr, "Solar production"@en .
+<#Speaker> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Enceinte"@fr, "Speaker"@en .
 <#Supply> a owl:Class ;
     rdfs:label "Alimentation par le réseau"@fr, "Grid supply"@en .
+<#Television> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Télévision"@fr, "Television"@en .
 <#Temperature> a owl:Class ;
     rdfs:subClassOf <#Quantity> ;
     rdfs:label "Température"@fr, "Temperature"@en .
 <#UninterruptiblePowerSupply> a owl:Class ;
     rdfs:subClassOf <#Device> ;
     rdfs:label "Onduleur (alimentation sans interruption)"@fr, "Uninterruptible power supply"@en .
+<#Vehicle> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Véhicule électrique"@fr, "Electric vehicle"@en .
+<#Ventilation> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Ventilation"@fr, "Ventilation"@en .
 <#Voltage> a owl:Class ;
     rdfs:subClassOf <#Quantity> ;
     rdfs:label "Tension"@fr, "Voltage"@en .
@@ -138,6 +201,12 @@
 <#WaterHeater> a owl:Class ;
     rdfs:subClassOf <#Appliance> ;
     rdfs:label "Chauffe-eau"@fr, "Water heater"@en .
+<#WaterSoftener> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Adoucisseur"@fr, "Water softener"@en .
+<#WineCooler> a owl:Class ;
+    rdfs:subClassOf <#OtherLoad> ;
+    rdfs:label "Cave à vin"@fr, "Wine cooler"@en .
 
 # --- Propriétés d'objet --------------------------------------------------------------------------
 

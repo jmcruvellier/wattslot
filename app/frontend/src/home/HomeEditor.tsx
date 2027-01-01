@@ -10,9 +10,9 @@ import NumberInput from "../common/NumberInput";
 import { useI18n } from "../i18n/I18nProvider";
 import AddDevice from "./AddDevice";
 import { IssueList } from "./DeviceSheet";
-import { firstModel, kindChoice, loadHome, mergeDraft, type DraftDevice, type LoadResult } from "./draft";
+import TypeSelect from "./TypeSelect";
+import { choiceOf, firstModel, kindChoice, loadHome, mergeDraft, type DraftDevice, type LoadResult } from "./draft";
 import {
-  DEVICE_KINDS,
   type DeviceType,
   type LibraryType,
   type HomeModel,
@@ -140,22 +140,8 @@ export default function HomeEditor({ onSaved }: { onSaved: () => void }) {
             />
           </label>
           <label>
-            {t("home.kind")}{" "}
-            <select
-              value={device.customType ? `custom:${device.customType}` : device.kind}
-              onChange={(event) => update(device.key, kindChoice(event.target.value, types))}
-            >
-              {DEVICE_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {t(`kind.${kind}`)}
-                </option>
-              ))}
-              {types.map((own) => (
-                <option key={own.key} value={`custom:${own.key}`}>
-                  {t("home.custom_kind", { name: own.name, parent: t(`kind.${own.parent}`) })}
-                </option>
-              ))}
-            </select>
+            {t("home.types.label")}{" "}
+            <TypeSelect value={choiceOf(device)} types={types} onChange={(value) => update(device.key, kindChoice(value, types))} />
           </label>
           <Hint text={t("home.kind_hint")} />
           {device.kind === "Battery" && (

@@ -67,6 +67,12 @@
   - The planning does not choose their hours.
   - The Assistant gives these estimates too, and says that they are not measured.
 
+- **New: a type and an icon for each appliance**
+  - 23 more types: hob, oven, microwave, refrigerator, freezer, wine cooler, television, computer, heat pump, electric bike… for tracked appliances and for those without a sensor. Only the name of the type and the icon change: sensors, settings and plan stay the same.
+  - **Devices** suggests types from the names of your appliances. You check them, correct them and apply them; nothing is saved without you. The devices whose names say nothing are listed below, and later from a link in **Monitored**.
+  - The list of types is sorted by family and can be searched with everyday words.
+  - In the application, the assistant understands these types: *"How much did my TVs use yesterday?"* gives each television and their total.
+  - **Before going back to an older version**, restore a backup made before you chose these types: older versions cannot read them.
 - **New: your panels on the roof**
   - Give the location and the number of panels of each solar installation (**Settings**, **Your home**, **Solar panels**): the house of **Now** shows your panels, grouped by location, each filled with what it produces, moving smoothly from one reading to the next. The forecast does not change.
   - Choose where each group stands, and the order of its panels, in the new **On the roof** tab of a solar installation. Its other settings, sensors, name and type are now in its card, in **Your home**.
@@ -202,6 +208,12 @@
   - Le planning ne choisit pas leurs heures.
   - L'Assistant donne aussi ces estimations, et dit qu'elles ne sont pas mesurées.
 
+- **Nouveau : un type et une icône pour chaque appareil**
+  - 23 types de plus : table de cuisson, four, micro-ondes, réfrigérateur, congélateur, cave à vin, télévision, ordinateur, pompe à chaleur, vélo électrique… pour les appareils suivis comme pour ceux sans capteur. Seuls le libellé du type et l'icône changent : capteurs, réglages et plan restent les mêmes.
+  - **Appareils** propose des types d'après le nom de vos appareils. Vous les vérifiez, les corrigez et les appliquez ; rien n'est enregistré sans vous. Les appareils dont le nom ne dit rien sont listés dessous, puis depuis un lien dans **Suivis**.
+  - La liste des types est rangée par famille et se cherche avec les mots de tous les jours.
+  - Dans l'application, l'assistant comprend ces types : *« Combien ont consommé mes télés hier ? »* donne chaque téléviseur et leur total.
+  - **Avant de revenir à une version plus ancienne**, restaurez une sauvegarde faite avant le choix de ces types : les anciennes versions ne savent pas les lire.
 - **Nouveau : vos panneaux sur le toit**
   - Indiquez l'emplacement et le nombre de panneaux de chaque installation solaire (**Réglages**, **Votre maison**, **Panneaux solaires**) : la maison de **Maintenant** montre vos panneaux, groupés par emplacement, chacun rempli selon sa production, en glissant d'un relevé au suivant. La prévision ne change pas.
   - Choisissez la place de chaque groupe, et l'ordre de ses panneaux, dans le nouvel onglet **Sur le toit** d'une installation solaire. Ses autres réglages, ses capteurs, son nom et son type sont maintenant dans sa carte, dans **Votre maison**.

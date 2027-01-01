@@ -20,10 +20,10 @@ Une question qui ne demande que des chiffres reçoit donc la réponse écrite ic
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Container, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 import anyio
 from pydantic import BaseModel
@@ -51,15 +51,14 @@ from wattslot.assistant.tools import (
     tariff_of_day,
     together,
 )
-from wattslot.assistant.words import WORDS, Words
-from wattslot.detection import DeviceKind
+from wattslot.assistant.words import NATURES, WORDS
+from wattslot.detection import DeviceKind, Nature
 from wattslot.home_model import HomeDevice
 from wattslot.languages import Language, duration, energy_text
 from wattslot.planning.explain import catalog
 from wattslot.planning.warning_texts import catalog as date_catalog
 from wattslot.planning.warning_texts import long_date
 
-MOST_DEVICES = 3  # nommés dans une question
 INSTALLATION = (DeviceKind.GRID, DeviceKind.SOLAR, DeviceKind.BATTERY)
 MOST_COMPARED = 6  # « quel appareil a le plus consommé ? » : les plus gros
 Span = tuple[date, date]
@@ -70,6 +69,7 @@ class Said:
     """Ce qu'une phrase dit explicitement."""
 
     devices: tuple[str, ...] = ()  # clés
+    natures: tuple[Nature, ...] = ()  # « mes télés »
     span: Span | None = None
     topics: frozenset[str] = frozenset()  # cycles, energy, cost, duration
     now: bool = False
@@ -117,29 +117,66 @@ class Found:
     period: str | None = None  # redite après la question : « le mois dernier » reste ambigu
 
 
+class Named(NamedTuple):
+    devices: tuple[str, ...]  # clés
+    natures: tuple[Nature, ...]  # types précis dits dans la phrase, et présents dans la maison
+
+
 def _has(pattern: str, text: str) -> bool:
     return re.search(rf"\b(?:{pattern})\b", text) is not None
 
 
-def _named(text: str, devices: Sequence[HomeDevice], words: Words) -> tuple[str, ...]:
+def _types(text: str, lang: Language) -> Iterator[tuple[DeviceKind | Nature, re.Match[str]]]:
+    """Types dits dans la phrase. Un mot ne sert qu'une fois, même sans appareil de ce type :
+    « water heater » n'est pas aussi un radiateur, ni « four à micro-ondes » un four."""
+    patterns: list[tuple[DeviceKind | Nature, str]] = []
+    patterns += WORDS[lang].kinds.items()
+    patterns += NATURES[lang].items()
+    for kind, pattern in patterns:
+        for match in re.finditer(rf"\b(?:{pattern})\b", text):
+            yield kind, match
+        text = re.sub(rf"\b(?:{pattern})\b", lambda found: " " * len(found[0]), text)
+
+
+def _named(text: str, devices: Sequence[HomeDevice], lang: Language) -> Named:
     """Appareils nommés : par leur nom d'abord, le plus long gagne (« Sèche-linge salle de bain »
-    avant « Sèche-linge ») ; sinon par leur type."""
+    avant « Sèche-linge ») ; sinon par leur type, et alors tous ceux de ce type."""
     rest = text
     found: list[tuple[int, str]] = []
+    plural: dict[DeviceKind | Nature, int] = {}  # « mes télés », et l'un s'appelle « Télé » : tous
+    spoken = list(_types(text, lang))
     for device in sorted(devices, key=lambda d: -len(d.name)):
         name = _plain(device.name)
-        match = re.search(rf"\b{re.escape(name)}s?\b", rest) if name else None
-        if match:
+        own = next((kind for kind, _ in _types(name, lang)), None)
+        for match in re.finditer(rf"\b{re.escape(name)}s?\b", rest) if name else ():
+            # L'appareil « Four » n'est pas nommé par « le four à micro-ondes ».
+            if own is not None and any(
+                kind != own and said.start() <= match.start() and match.end() <= said.end()
+                for kind, said in spoken
+            ):
+                continue
             found.append((match.start(), device.key))
+            if match[0] != name:
+                plural |= {
+                    kind: match.start() for kind, said in spoken if said.span() == match.span()
+                }
             blank = " " * (match.end() - match.start())
             rest = f"{rest[: match.start()]}{blank}{rest[match.end() :]}"
-    for kind, pattern in words.kinds.items():
-        same = [d.key for d in devices if d.kind == kind]
-        match = re.search(rf"\b(?:{pattern})\b", rest)
+            break
+    natures = []
+    first: dict[DeviceKind | Nature, int] = {}
+    for kind, said in _types(rest, lang):
+        first.setdefault(kind, said.start())
+    for kind in dict.fromkeys((*first, *plural)):
+        precise = isinstance(kind, Nature)
+        same = [d.key for d in devices if (d.nature if precise else d.kind) == kind]
+        listed = {key for _, key in found}
         # « Le sèche-linge », et il y en a deux : les deux, chacun à son nom, plutôt qu'aucun.
-        if match and not {key for _, key in found} & set(same):
-            found += [(match.start(), key) for key in same]
-    return tuple(key for _, key in sorted(found))
+        if same and (kind in plural or not listed & set(same)):
+            found += [(first.get(kind, plural.get(kind, 0)), k) for k in same if k not in listed]
+            if isinstance(kind, Nature):
+                natures.append(kind)
+    return Named(tuple(key for _, key in sorted(found)), tuple(natures))
 
 
 def _date(text: str, today: date, lang: Language) -> Span | None:
@@ -207,8 +244,10 @@ def said(state: Any, text: str, devices: Sequence[HomeDevice], today: date, lang
     # modèle répondait que le prix n'était pas indiqué.
     tariff = _has(words.tariff, plain)
     aside = tariff or (now and _has(words.battery, plain))
+    named = _named(plain, devices, lang)
     return Said(
-        devices=_named(plain, devices, words),
+        devices=named.devices,
+        natures=named.natures,
         span=_date(iso[0], today, lang) if iso else _span(state, plain, today, lang),
         topics=frozenset(
             name for name, pattern in words.topics.items() if not aside and _has(pattern, plain)
@@ -282,7 +321,7 @@ def asked(
     if span is None:
         first, second = (earlier, shown) if spoken or follows else (shown, earlier)
         span = first or second or (today.replace(day=1), today)
-    return Asked(devices=found[:MOST_DEVICES], span=span, topics=topics, which=own.which)
+    return Asked(devices=found, span=span, topics=topics, which=own.which)
 
 
 def _shown(screen: ScreenContext | None, today: date) -> Span | None:
@@ -385,6 +424,35 @@ def _device(
     return found
 
 
+def _whole(
+    wanted: Asked,
+    devices: Sequence[HomeDevice],
+    known: Mapping[str, house_history.DeviceEnergy],
+    unchanged: Container[str],
+    lang: Language,
+) -> tuple[str, list[str]] | None:
+    """Total de plusieurs appareils d'un même type précis (« mes télés »), tout fait : un modèle
+    additionne mal. Seulement s'il est exact : chacun mesuré, et aucun derrière un autre."""
+    natures = {d.nature for d in devices if d.key in wanted.devices}
+    if len(wanted.devices) < 2 or len(natures) != 1 or None in natures:
+        return None
+    found = [known[key] for key in wanted.devices if key in known and key not in unchanged]
+    if len(found) < len(wanted.devices) or any(
+        e.energy_kwh is None or e.partial_kwh or e.exceeded or e.parent in wanted.devices
+        for e in found
+    ):
+        return None
+    texts = catalog(lang)
+    values = []
+    if "energy" in wanted.topics:
+        energy = energy_text(sum(e.energy_kwh or 0.0 for e in found), lang)
+        values.append(texts["assistant.facts.energy"].format(value=energy))
+    if "cost" in wanted.topics and all(e.cost_eur is not None for e in found):
+        cost = currency.amount(sum(e.cost_eur or 0.0 for e in found), lang)
+        values.append(texts["assistant.facts.whole_cost"].format(value=cost))
+    return (texts["assistant.facts.whole"], values) if values else None
+
+
 def _unknown(topics: frozenset[str], lang: Language) -> list[str]:
     texts = catalog(lang)
     found = []
@@ -457,7 +525,13 @@ async def facts(
     alone = not _has(WORDS[lang].compares, plain)
     names = [device.name for device in house.home.devices]
     simple = alone and plain_question(
-        text, names, lang, dated=own.span is not None, planned=day is not None
+        text,
+        names,
+        lang,
+        dated=own.span is not None,
+        planned=day is not None,
+        # Ni la puissance du moment ni le plan du jour ne sont donnés par type : au modèle.
+        natures=() if own.now or day is not None else own.natures,
     )
     texts = catalog(lang)
     if day is not None:
@@ -499,10 +573,14 @@ async def facts(
                 values = _device(span, energy, wanted.topics, lang, view)
                 if "energy" in wanted.topics and energy.parent in wanted.devices:
                     values += [both] if (both := together(span, energy, lang)) else []
-                parts.append((energy.name, values))
+                # Rien à dire des cycles d'une télé : au modèle, plutôt qu'une ligne vide.
+                if values or not own.natures:
+                    parts.append((energy.name, values))
             else:  # aucune mesure sur la période : le dire, plutôt que laisser deviner
                 name = next(d.name for d in house.home.devices if d.key == key)
                 parts.append((name, _unknown(wanted.topics, lang)))
+        whole = _whole(wanted, house.home.devices, known, span.unchanged, lang)
+        parts += [whole] if whole is not None else []
     elif wanted.which and wanted.topics & {"energy", "cost"}:
         parts = [
             (energy.name, _device(span, energy, wanted.topics - {"duration"}, lang, view))
@@ -536,7 +614,8 @@ async def facts(
     since = house_history.first_month(state)
     shown = [known[key] for key in wanted.devices if key in known]
     about = About(
-        devices=[energy.key for energy in shown],
+        # Même sans mesure ici : « Et le mois dernier ? » porte sur les mêmes appareils.
+        devices=list(wanted.devices),
         topics=sorted(wanted.topics),
         current=span.with_today,
         earlier=since is not None and since < first.replace(day=1),
@@ -672,7 +751,7 @@ def _which_figure(
         return None
     texts = catalog(lang)
     first, last = own.span or (today.replace(day=1), today)
-    shown = [d for d in house.home.devices if d.key in own.devices][:MOST_DEVICES]
+    shown = [d for d in house.home.devices if d.key in own.devices]
     about = About(
         devices=[d.key for d in shown],
         current=first <= today <= last,

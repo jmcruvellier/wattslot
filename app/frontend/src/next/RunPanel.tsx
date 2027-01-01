@@ -11,7 +11,7 @@ import { planAgain } from "../plan/declared";
 import { clock, hour } from "../plan/format";
 import { usePlanning } from "../plan/recalculation";
 import { shiftDay, useNowMinute } from "./data";
-import { useHouse } from "./home";
+import { kindOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel } from "./panel";
 import { PlanBand } from "./PlanBand";
@@ -113,7 +113,7 @@ export function RunPanel() {
           const count = waiting.filter((one) => one.device === item.key).length;
           return (
             <Plain key={item.key} className="nx-ask-device" aria-pressed={item === chosen} onClick={() => pick(item.key)}>
-              <DeviceGlyph kind={house.devices.find((one) => one.key === item.key)?.kind ?? null} size={30} />
+              <DeviceGlyph kind={kindOf(house, item.key)} size={30} />
               <span>
                 {item.name}
                 {count > 0 && <small>{t("next.asked.waiting", { count })}</small>}
@@ -174,7 +174,7 @@ function EditForm({ request, name }: { request: UserRequest; name: string }) {
   return (
     <div className="nx-ask-run">
       <header className="nx-cycle-head">
-        <DeviceGlyph kind={house.devices.find((item) => item.key === request.device)?.kind ?? null} size={34} />
+        <DeviceGlyph kind={kindOf(house, request.device)} size={34} />
         <div>
           <h2>{name}</h2>
           <p data-tone="dim">{t("requests.edit_title")}</p>

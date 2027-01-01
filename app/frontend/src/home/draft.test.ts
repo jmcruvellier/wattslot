@@ -105,6 +105,7 @@ describe("toModel", () => {
           key: "battery-1",
           kind: "Battery",
           custom_type: null,
+          nature: null,
           phase: null,
           name: "Battery",
           capacity_kwh: 5,

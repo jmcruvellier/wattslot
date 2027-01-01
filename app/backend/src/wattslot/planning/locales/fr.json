@@ -345,6 +345,8 @@
   "assistant.facts.estimated_cost": "coût ≈ {value}",
   "assistant.facts.estimated_inside": "déjà compris dans {device}, sans détail",
   "assistant.facts.cost": "coût total de l'électricité achetée pour lui sur toute la période : {value}",
+  "assistant.facts.whole": "total de ces appareils",
+  "assistant.facts.whole_cost": "coût de l'électricité achetée {value}",
   "assistant.facts.cost_partial": "coût connu pour {energy} seulement : {value}",
   "assistant.facts.cost_unknown": "coût inconnu",
   "assistant.facts.energy_unknown": "énergie inconnue sur cette période (pas de mesure, ce n'est pas zéro)",

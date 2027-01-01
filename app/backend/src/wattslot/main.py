@@ -53,6 +53,7 @@ from wattslot import (
     installation,
     instant,
     memory,
+    natures,
     notifications,
     plan_changes,
     profiles,
@@ -651,6 +652,7 @@ class DeviceTypes(BaseModel):
     parents: list[DeviceKind]  # types de la bibliothèque qui acceptent des sous-types
     types: list[home_model.DeviceType]  # types propres à l'installation
     library: list[LibraryType] = []  # tous les types de la bibliothèque
+    words: dict[str, list[str]] = {}  # mots qui désignent chaque type, pour le chercher
 
 
 class TypeName(BaseModel):
@@ -690,10 +692,27 @@ def _keep_types(model: home_model.HomeModel, saved: home_model.HomeModel) -> hom
             and old.kind is device.kind
         ):
             device = device.model_copy(update={"custom_type": old.custom_type})
+        if (
+            "nature" not in device.model_fields_set
+            and old is not None
+            and old.kind is device.kind
+            and device.custom_type is None
+        ):
+            device = device.model_copy(update={"nature": old.nature})
         if "phase" not in device.model_fields_set and old is not None:
             device = device.model_copy(update={"phase": old.phase})
         devices.append(device)
     return model.model_copy(update={"devices": devices})
+
+
+def _same_plan(before: home_model.HomeModel, after: home_model.HomeModel) -> bool:
+    """Seuls des types précis ont changé : le calcul ne les lit pas."""
+
+    def read(model: home_model.HomeModel) -> home_model.HomeModel:
+        devices = [d.model_copy(update={"nature": None}) for d in model.devices]
+        return model.model_copy(update={"devices": devices})
+
+    return read(before) == read(after)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -1158,7 +1177,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Rôles proposés pour les entités, d'après le tableau Énergie et les registres de HA."""
         client = connected_client(request)
         snapshot = await client.refresh_snapshot() if refresh else client.snapshot
-        return propose(snapshot)
+        found = propose(snapshot)
+        for device in found.devices:
+            if device.kind is DeviceKind.OTHER_LOAD:
+                device.nature = natures.recognize(device.name)
+        return found
 
     @app.get("/api/home/entities")
     def home_entities(request: Request) -> list[EntityChoice]:
@@ -1262,12 +1285,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         model = _keep_types(model, before)
         _save_home(request.app.state.graph, model)
         saved = home_model.load(request.app.state.graph)
+        if _same_plan(before, saved):
+            plan_changes.unchanged(request.scope)
+        # Remis en « Autre consommation » par l'utilisateur : plus de proposition pour lui.
+        precise = {d.key for d in before.devices if d.nature}
+        back = {d.key for d in saved.devices if d.key in precise and natures.unspecified(d)}
+        if back:
+            natures.refuse(request.app.state.database, keys=back)
         # Équipement remplacé (autre capteur, donc autre clé) : ses réglages le suivent.
         configuration.follow_replaced(request.app.state.graph, before, saved)
         ingestor: Ingestor | None = request.app.state.ingestor
         if ingestor:
             await ingestor.reload(saved)  # l'ingestion suit aussitôt les entités retenues
         return saved
+
+    @app.get("/api/home/natures")
+    def get_natures(request: Request) -> natures.Proposals:
+        """Types précis proposés d'après le nom des équipements ; rien n'est enregistré."""
+        state = request.app.state
+        return natures.propose(home_model.load(state.graph), natures.refusals(state.database))
+
+    @app.post("/api/home/natures")
+    def choose_natures(request: Request, wanted: natures.Choices) -> natures.Proposals:
+        """Enregistre les types choisis ; les équipements laissés tels quels ne sont plus
+        proposés."""
+        state = request.app.state
+        home = natures.apply(home_model.load(state.graph), wanted.choices)
+        _save_home(state.graph, home)
+        natures.refuse(state.database, keys={k for k, n in wanted.choices.items() if n is None})
+        return natures.propose(home_model.load(state.graph), natures.refusals(state.database))
+
+    @app.post("/api/home/natures/off")
+    def stop_natures(request: Request) -> natures.Proposals:
+        """« Ne plus proposer de types ». Ils restent à choisir dans la fiche d'un appareil."""
+        natures.refuse(request.app.state.database, off=True)
+        return natures.Proposals()
 
     @app.get("/api/home/types")
     def get_types(request: Request) -> DeviceTypes:
@@ -1283,7 +1335,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for kind in DeviceKind
         ]
         return DeviceTypes(
-            parents=list(home_model.TYPE_PARENTS), types=saved.types, library=library
+            parents=list(home_model.TYPE_PARENTS),
+            types=saved.types,
+            library=library,
+            words=natures.words(),
         )
 
     @app.post("/api/home/types")

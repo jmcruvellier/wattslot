@@ -16,7 +16,8 @@ from collections.abc import Iterable, Sequence
 
 from wattslot.assistant import outlook
 from wattslot.assistant.tools import _plain
-from wattslot.assistant.words import WORDS
+from wattslot.assistant.words import NATURES, WORDS
+from wattslot.detection import Nature
 from wattslot.languages import Language
 from wattslot.planning.warning_texts import catalog as date_catalog
 
@@ -90,10 +91,16 @@ def flows_asked(plain: str, lang: Language) -> list[str]:
 
 
 def plain_question(
-    text: str, names: Iterable[str], lang: Language, dated: bool, planned: bool
+    text: str,
+    names: Iterable[str],
+    lang: Language,
+    dated: bool,
+    planned: bool,
+    natures: Iterable[Nature] = (),
 ) -> bool:
     """La question ne demande que ce que WattSlot a reconnu. ``dated`` : sa date est lue ;
-    ``planned`` : elle porte sur la journée en cours ou demain."""
+    ``planned`` : elle porte sur la journée en cours ou demain ; ``natures`` : types précis
+    reconnus (« mes télés »), jamais un type sans appareil."""
     rest = f" {_plain(text.replace(chr(0x2019), chr(39)))} "
     words = WORDS[lang]
 
@@ -123,7 +130,8 @@ def plain_question(
                 if rest != before:
                     break
             drop(r"\d{4}(?: \d{2}){0,2}|\d{1,2}(?:er|st|nd|rd|th)?", count=2)
-    for pattern in (words.now, words.which, words.these, *words.kinds.values()):
+    said = [pattern for nature, pattern in NATURES[lang].items() if nature in {*natures}]
+    for pattern in (words.now, words.which, words.these, *words.kinds.values(), *said):
         drop(pattern)
     for pattern in (*words.topics.values(), words.house):
         drop(pattern)

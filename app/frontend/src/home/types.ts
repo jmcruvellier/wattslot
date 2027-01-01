@@ -1,5 +1,7 @@
 // Types de l'API « maison » (backend : detection.py, home_model.py).
 
+import type { Nature } from "./natures";
+
 export const DEVICE_KINDS = [
   "SolarInstallation",
   "GridConnection",
@@ -49,6 +51,7 @@ export interface DeviceProposal {
   capacity_source?: string | null;
   issues: Issue[];
   phase?: Phase | null; // phase que nomme l'équipement ou son compteur dans HA
+  nature?: Nature | null; // type précis que dit son nom
 }
 
 export interface HomeProposal {
@@ -72,6 +75,7 @@ export interface HomeDevice {
   sensors: HomeSensor[];
   capacity_kwh: number | null;
   custom_type?: string | null; // type propre (lot 2t.1), sous-type de kind
+  nature?: Nature | null; // type précis d'une « Autre consommation » : libellé et icône
   phase?: Phase | null; // branchement en triphasé ; null : inconnu
 }
 
@@ -116,4 +120,5 @@ export interface DeviceTypes {
   parents: DeviceKind[];
   types: DeviceType[];
   library: LibraryType[];
+  words?: Record<string, string[]>; // mots qui désignent chaque type
 }

@@ -6,16 +6,11 @@
 import { useEffect, useState } from "react";
 
 import { ApiError, getJson } from "../api";
+import { Hint } from "../common/Advanced";
 import { useI18n } from "../i18n/I18nProvider";
-import { MANUAL_PREFIX, slug, type DraftDevice } from "./draft";
-import {
-  DEVICE_KINDS,
-  type DeviceKind,
-  type DeviceType,
-  type EntityChoice,
-  type LibraryType,
-  type Role,
-} from "./types";
+import { kindChoice, MANUAL_PREFIX, slug, type DraftDevice } from "./draft";
+import TypeSelect from "./TypeSelect";
+import type { DeviceType, EntityChoice, LibraryType, Role } from "./types";
 import Unsaved from "../ui/UnsavedForm";
 import Select from "../ui/Select";
 
@@ -36,8 +31,8 @@ export default function AddDevice({ library, types, existing, onAdd, opened = fa
   const [choice, setChoice] = useState<string>("OtherLoad");
   const [chosen, setChosen] = useState<Partial<Record<Role, string>>>({});
 
-  const own = choice.startsWith("custom:") ? types.find((type) => type.key === choice.slice(7)) : undefined;
-  const kind: DeviceKind = own ? own.parent : (choice as DeviceKind);
+  const picked = kindChoice(choice, types);
+  const { kind } = picked;
   const roles = library.find((type) => type.kind === kind)?.roles ?? [];
 
   const failure = (error: unknown): Entities => ({
@@ -74,8 +69,7 @@ export default function AddDevice({ library, types, existing, onAdd, opened = fa
     const added = onAdd({
       key,
       included: true,
-      kind,
-      customType: own?.key ?? null,
+      ...picked,
       name: name.trim(),
       capacityKwh: null,
       capacitySource: null,
@@ -118,26 +112,17 @@ export default function AddDevice({ library, types, existing, onAdd, opened = fa
         {t("home.name")} <input value={name} onChange={(event) => setName(event.target.value)} />
       </label>{" "}
       <label>
-        {t("home.kind")}{" "}
-        <select
+        {t("home.types.label")}{" "}
+        <TypeSelect
           value={choice}
-          onChange={(event) => {
-            setChoice(event.target.value);
-            setChosen({});
+          types={types}
+          onChange={(value) => {
+            setChoice(value);
+            if (kindChoice(value, types).kind !== kind) setChosen({});
           }}
-        >
-          {DEVICE_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {t(`kind.${k}`)}
-            </option>
-          ))}
-          {types.map((type) => (
-            <option key={type.key} value={`custom:${type.key}`}>
-              {t("home.custom_kind", { name: type.name, parent: t(`kind.${type.parent}`) })}
-            </option>
-          ))}
-        </select>
+        />
       </label>
+      {kind === "OtherLoad" && <Hint text={t("home.types.hint_new")} />}
       {entities.status === "loading" && <p>{t("home.add.loading")}</p>}
       {(entities.status === "not_connected" || entities.status === "failed") && (
         <p role="alert">{t(`home.add.${entities.status}`)}</p>

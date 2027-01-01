@@ -37,11 +37,12 @@ export function settingsOf(house: House, key: string): DeviceSettings | undefine
   return house.configuration?.devices.find((item) => item.key === key);
 }
 
-/** Type d'un équipement pour son icône : un appareil sans type propre qui attend une énergie
- * avant une heure est une voiture. */
+/** Type d'un équipement pour son icône : son type précis s'il en a un ; sinon, un appareil qui
+ * attend une énergie avant une heure est une voiture. */
 export function kindOf(house: House, key: string): string | null {
   const device = house.devices.find((item) => item.key === key);
   if (!device) return null;
+  if (device.nature) return device.nature;
   if (device.kind === "OtherLoad" && settingsOf(house, key)?.behavior === "EnergyByDeadlineBehavior") return "Vehicle";
   return device.kind;
 }

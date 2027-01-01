@@ -23,9 +23,9 @@ from wattslot.assistant.facts import About, Asked, asked, facts, said
 from wattslot.assistant.open_webui import HistoryLine, OpenWebUISetting
 from wattslot.assistant.outlook import Outlook
 from wattslot.assistant.tools import get_energy, get_statistics
-from wattslot.assistant.words import WORDS
+from wattslot.assistant.words import NATURES, WORDS
 from wattslot.configuration import Configuration
-from wattslot.detection import DeviceKind, Role
+from wattslot.detection import DeviceKind, Nature, Role
 from wattslot.home_assistant import ConnectionState
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
 from wattslot.languages import LANGUAGES
@@ -62,9 +62,12 @@ class Meters:
         moment = start.astimezone(UTC)
         while moment < min(end, datetime.now(UTC)):
             hour = moment.astimezone(PARIS).hour
-            kwh = {"sensor.grid": 1.0, "sensor.heater": 0.5 if hour in (10, 11) else 0.0}.get(
-                entity_id
-            )
+            kwh = {
+                "sensor.grid": 1.0,
+                "sensor.heater": 0.5 if hour in (10, 11) else 0.0,
+                "sensor.tv1": 0.125 if hour == 20 else 0.0,
+                "sensor.tv2": 0.25 if hour == 20 else 0.0,
+            }.get(entity_id)
             if kwh is not None:
                 found.append(
                     Aggregate(entity_id=entity_id, period=HOUR, start=moment, energy_kwh=kwh)
@@ -836,6 +839,126 @@ def test_two_appliances_of_a_kind_are_both_answered() -> None:
     assert said(CLOCK, text, twins, TODAY, "fr").devices == ("dryer", "dryer2")
     text = "Combien de cycles du sèche-linge bas hier ?"
     assert said(CLOCK, text, twins, TODAY, "fr").devices == ("dryer2",)
+
+
+def _typed(key: str, name: str, nature: Nature) -> HomeDevice:
+    sensors = [HomeSensor(entity_id=f"sensor.{key}", role=Role.ENERGY_CONSUMED)]
+    return HomeDevice(
+        key=key, kind=DeviceKind.OTHER_LOAD, nature=nature, name=name, sensors=sensors
+    )
+
+
+TELEVISIONS = [
+    _typed("tv1", "Écran du salon", Nature.TELEVISION),
+    _typed("tv2", "Télé", Nature.TELEVISION),
+]
+
+
+def _answer(state: Any, text: str, *before: str) -> str | None:
+    lines = [HistoryLine(role="user", content=line) for line in before]
+    found = asyncio.run(facts(state, text, lines, None, "fr"))
+    return found.answer.replace(chr(160), " ") if found and found.answer else None
+
+
+def test_my_televisions_are_all_answered_with_their_total(state: Any) -> None:
+    """« Mes télés » (01/01/2027) : reconnues par leur type, quel que soit leur nom."""
+    home_model.save(state.graph, HomeModel(devices=[*DEVICES, *TELEVISIONS]))
+    for question in (
+        "Combien ont consommé mes télés hier ?",
+        "Quelle est la consommation des télévisions hier ?",
+    ):
+        text = _answer(state, question) or ""
+        assert "Écran du salon : énergie mesurée 0,13 kWh" in text, text
+        assert "Télé : énergie mesurée 0,25 kWh" in text
+        assert "Total de ces appareils : énergie mesurée 0,38 kWh" in text
+    text = _answer(state, "Combien ont coûté mes télés hier ?") or ""
+    assert "Total de ces appareils : coût de l'électricité achetée 0,08" in text, text
+    # La suite de la conversation porte sur les mêmes.
+    text = _facts(state, "Et avant-hier ?", "Combien ont consommé mes télés hier ?")
+    assert "total de ces appareils : énergie mesurée 0,38" in text
+    # Une seule, par son nom : elle seule, sans total.
+    assert "Total" not in (_answer(state, "Combien a consommé l'écran du salon hier ?") or "Total")
+
+
+def test_a_total_is_given_only_when_it_is_exact(state: Any) -> None:
+    """Une télé sans mesure, ou derrière une autre : pas de total."""
+    silent = _typed("tv3", "Télé du garage", Nature.TELEVISION)
+    home_model.save(state.graph, HomeModel(devices=[*DEVICES, *TELEVISIONS, silent]))
+    text = _facts(state, "Combien ont consommé mes télés hier ?")
+    assert "Télé du garage : énergie inconnue" in text and "total de ces" not in text
+    home_model.save(state.graph, HomeModel(devices=[*DEVICES, *TELEVISIONS]))
+    link = {"stat_consumption": "sensor.tv1", "included_in_stat": "sensor.tv2"}
+    state.home_assistant = SimpleNamespace(energy_preferences={"device_consumption": [link]})
+    assert "total de ces" not in _facts(state, "Combien ont consommé mes télés hier ?")
+
+
+def test_a_type_nobody_has_is_not_understood(state: Any) -> None:
+    """Sans frigo connu, la réponse ne devient pas celle de la maison ; « four micro-ondes »
+    n'est pas le four."""
+    home_model.save(state.graph, HomeModel(devices=[*DEVICES, *TELEVISIONS]))
+    assert _answer(state, "Combien a consommé le frigo hier ?") is None
+    oven = _typed("tv1", "Cuisine", Nature.OVEN)
+    home_model.save(state.graph, HomeModel(devices=[*DEVICES, oven]))
+    assert _answer(state, "Combien a consommé le four micro-ondes hier ?") is None
+    assert "0,13 kWh" in (_answer(state, "Combien a consommé le four hier ?") or "")
+    # Ni l'instant ni la suite de la journée ne se donnent par type : au modèle.
+    assert _answer(state, "Combien consomme le four en ce moment ?") is None
+    assert _answer(state, "Combien consommera le four demain ?") is None
+
+
+def test_a_followed_device_has_no_cycle_to_say(state: Any) -> None:
+    home_model.save(state.graph, HomeModel(devices=[*DEVICES, *TELEVISIONS]))
+    assert _answer(state, "Combien de cycles de mes télés hier ?") is None
+
+
+def test_a_word_names_one_type_only() -> None:
+    """Relecture du 01/01/2027 : « water heater » prenait aussi les radiateurs, et « le four à
+    micro-ondes » l'appareil nommé « Four »."""
+    tank = HomeDevice(key="tank", kind=DeviceKind.WATER_HEATER, name="Cellar", sensors=[])
+    radiator = _typed("rad", "Bedroom", Nature.HEATER)
+    oven, microwave = _typed("o", "Four", Nature.OVEN), _typed("m", "Cuisine", Nature.MICROWAVE)
+
+    def keys(text: str, devices: list[HomeDevice], lang: Any) -> tuple[str, ...]:
+        return said(CLOCK, text, devices, TODAY, lang).devices
+
+    text = "How much energy did my water heater use yesterday?"
+    assert keys(text, [tank, radiator], "en") == ("tank",)
+    assert keys(text, [radiator], "en") == ()
+    text = "Combien a consommé mon four à micro-ondes hier ?"
+    assert keys(text, [oven, microwave], "fr") == ("m",)
+    assert keys(text, [oven], "fr") == ()
+    assert keys("Combien a consommé le four hier ?", [oven, microwave], "fr") == ("o",)
+
+
+def test_four_named_devices_are_all_answered() -> None:
+    names = ("Alpha", "Bravo", "Charlie", "Delta")
+    devices = [_typed(name, name, Nature.TELEVISION) for name in names]
+    text = "Consommation de Alpha, Bravo, Charlie et Delta hier ?"
+    assert said(CLOCK, text, devices, TODAY, "fr").devices == names
+
+
+def test_a_device_without_measure_stays_in_the_conversation(state: Any) -> None:
+    silent = _typed("tv3", "Télé du garage", Nature.TELEVISION)
+    home_model.save(state.graph, HomeModel(devices=[*DEVICES, *TELEVISIONS, silent]))
+    found = asyncio.run(facts(state, "Combien ont consommé mes télés hier ?", [], None, "fr"))
+    assert found and found.about and set(found.about.devices) == {"tv1", "tv2", "tv3"}
+
+
+def test_more_than_three_of_a_type_are_all_answered() -> None:
+    lamps = [_typed(f"lamp{i}", f"Pièce {i}", Nature.LIGHTING) for i in range(5)]
+    found = said(CLOCK, "Combien consomment mes lampes ce mois-ci ?", lamps, TODAY, "fr")
+    assert len(found.devices) == 5 and found.natures == (Nature.LIGHTING,)
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_each_type_answers_to_the_name_of_the_screen(lang: Any) -> None:
+    """Le nom que l'écran donne à chaque type suffit à le reconnaître, et lui seul."""
+    texts = json.loads((CATALOGS / f"{lang}.json").read_text(encoding="utf-8"))["kind"]
+    devices = [_typed(nature.value, f"{nature.value}-x", nature) for nature in Nature]
+    assert set(NATURES[lang]) == set(Nature)
+    for nature in Nature:
+        found = said(CLOCK, texts[nature.value], devices, TODAY, lang)
+        assert found.natures == (nature,), texts[nature.value]
 
 
 def test_a_stopped_cycle_is_counted_neither_running_nor_done() -> None:
