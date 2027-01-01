@@ -25,6 +25,18 @@ export function boxesOf(count: number): Box[] {
 /** La fenêtre de la jauge dans son boîtier. */
 export const gaugeOf = ({ x, y, width, height }: Box): Box => ({ x: x + 6, y: y + 7, width: width - 12, height: height - 14 });
 
+/** La couleur d'une charge, aux seuils de Home Assistant : rouge jusqu'à 20 %, verte dès 70 %. Jugée sur
+ * le nombre écrit : « 20 % » est toujours rouge. */
+export function chargeOf(level: number): "low" | "medium" | "high" {
+  const written = Math.round(level);
+  return written >= 70 ? "high" : written > 20 ? "medium" : "low";
+}
+
+const LEAST = 5; // environ un pixel sur un petit téléphone : presque vide se distingue de vide
+
+/** La hauteur dessinée d'une charge, dans une jauge de cette hauteur. */
+export const fillOf = (level: number, height: number): number => (level <= 0 ? 0 : Math.max(LEAST, (height * Math.min(100, level)) / 100));
+
 /** Ce qui se touche au doigt, plus grand que les boîtiers : 44 px même sur un petit téléphone. */
 export function touchOf(count: number): Box {
   const right = count > 2 ? 940 : 741;

@@ -2036,6 +2036,7 @@ describe("nouveau design", () => {
       expect(all(".nx-battery-box")).toHaveLength(3);
       expect(all(".nx-battery-level")).toHaveLength(2);
       expect(all(".nx-battery-level")[1]).toHaveAttribute("height", "0");
+      expect([...all(".nx-battery-level")].map((level) => level.getAttribute("data-charge"))).toEqual(["medium", "low"]);
       expect(all(".nx-battery-unread")).toHaveLength(1);
       await userEvent.hover(group);
       expect(document.querySelector(".nx-batteries-reading")).toHaveTextContent(/Batterie 162 %/);

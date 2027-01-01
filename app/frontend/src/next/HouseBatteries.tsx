@@ -1,5 +1,5 @@
 // Les batteries sur la façade de la maison de « Maintenant » : un boîtier et une jauge par batterie,
-// sans mouvement. La charge et la décharge se lisent dans l'angle « Batterie », dont elles ouvrent la fiche.
+// dont la couleur suit la charge, sans mouvement. La charge et la décharge se lisent dans l'angle « Batterie », dont elles ouvrent la fiche.
 
 import { useState } from "react";
 
@@ -12,7 +12,7 @@ import { readingNote, useNow } from "./instant";
 import { usePanel } from "./panel";
 import { useOnHouse } from "./place";
 import { press } from "./press";
-import { boxesOf, gaugeOf, touchOf, WALL } from "./wall";
+import { boxesOf, chargeOf, fillOf, gaugeOf, touchOf, WALL } from "./wall";
 
 /** Le niveau reste lisible la nuit : il s'assombrit moins que la maison, sans briller. */
 const dimmed = (tone: Tone | null) => (tone ? 1 - 0.3 * (1 - tone[1]) : 1);
@@ -51,8 +51,8 @@ export function HouseBatteries({ devices, tone, shade, roofed }: { devices: Home
           {boxes.map((box, index) => {
             const { x, y, width, height } = gaugeOf(box);
             const { device, level } = read[index];
-            const full = (height - 2) * Math.min(1, Math.max(0, (level ?? 0) / 100));
-            if (level !== null) return <rect key={device.key} className="nx-battery-level" x={x + 1} y={y + height - 1 - full} width={width - 2} height={full} rx={Math.min(2, full / 2)} />;
+            const full = fillOf(level ?? 0, height - 2);
+            if (level !== null) return <rect key={device.key} className="nx-battery-level" data-charge={chargeOf(level)} x={x + 1} y={y + height - 1 - full} width={width - 2} height={full} rx={Math.min(2, full / 2)} />;
             // Sans relevé, une jauge barrée : vide, elle dirait 0 %.
             return loading ? null : <path key={device.key} className="nx-battery-unread" d={`M${x + 4} ${y + height - 5}L${x + width - 4} ${y + 5}`} />;
           })}

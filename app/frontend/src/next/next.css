@@ -2215,6 +2215,14 @@ html[data-design="next"] .nx select.nx-period-select {
   fill: #579e83;
 }
 
+.nx-battery-level[data-charge="medium"] {
+  fill: #d9963f;
+}
+
+.nx-battery-level[data-charge="low"] {
+  fill: #e46a57;
+}
+
 .nx-battery-unread {
   stroke: #b4babc;
   stroke-width: 5;
