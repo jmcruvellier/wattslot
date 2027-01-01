@@ -2,36 +2,40 @@
 // la page reste lente, elles s'allègent d'une étape à la fois (écran connecté, vieille tablette).
 //
 //   0 : tout, comme prévu
-//   1 : tout bouge encore, en moins fin et quinze fois par seconde ; l'image de la maison reste nette
-//   2 : ciel immobile, plus de feuilles
-//   3 : plantes, pluie, neige et brouillard immobiles
-//   4 : piscine immobile, en dernier : son courant dit que la pompe tourne
+//   1 : tout bouge encore, quinze fois par seconde ; ciel et eau moins fins, maison, plantes et
+//       margelle nettes
+//   2 : plantes et eau encore moins fines
+//   3 : ciel immobile, plus de feuilles
+//   4 : plantes, pluie, neige et brouillard immobiles
+//   5 : piscine immobile, en dernier : son courant dit que la pompe tourne
 
 import { useSyncExternalStore } from "react";
 
 /** Quand redessiner après ``now`` : au rythme prévu, sans rattraper ce qui a été manqué. */
 export const nextDue = (due: number, gap: number, now: number) => (due + gap > now ? due + gap : now + gap);
 
-// Points à calculer par image, au plus, dès l'étape 1. Mesurés le 01/01/2027 sur un écran connecté de
-// 2019 : en plein écran, l'eau à pleine finesse y tombait à 5 images par seconde ; ainsi, tout tient.
-const BUDGET = { sky: 256_000, plants: 47_500, pool: 12_500 };
+// Points à calculer par image, au plus, aux étapes 1 puis 2 et suivantes. Mesuré le 01/01/2027 sur un
+// écran connecté de 2019 : en plein écran, l'eau à pleine finesse y tombait à 5 images par seconde ;
+// avec les nombres de l'étape 2, tout tient.
+const BUDGET = { sky: [256_000, 256_000], plants: [Infinity, 47_500], pool: [25_000, 12_500] };
 
 /** La finesse d'une toile de ``width`` × ``height`` points : 1, entière. */
-export const fineOf = (what: keyof typeof BUDGET, level: number, width: number, height: number) => (level === 0 ? 1 : Math.min(1, Math.sqrt(BUDGET[what] / (width * height))));
+export const fineOf = (what: keyof typeof BUDGET, level: number, width: number, height: number) => (level === 0 ? 1 : Math.min(1, Math.sqrt(BUDGET[what][Math.min(level, 2) - 1] / (width * height))));
 
 /** Un dessin sur deux à l'étape 0, un sur quatre ensuite, à intervalles égaux : quinze par seconde
  * environ, selon l'écran. */
 export const frameMs = (level: number) => (level === 0 ? 30 : 64);
 
-export const LAST = 4;
+export const LAST = 5;
 const SETTLE_MS = 2000; // à l'ouverture, la page a autre chose à faire
 const CHANGED_MS = 1000;
 const QUICK_MS = 2000;
 const WINDOW_MS = 3000;
-// Ce qui suffit, à l'étape 0 puis aux autres : quinze images par seconde régulières valent mieux que
+// Ce qui suffit, à l'étape 0, à la 1, puis aux autres : quinze images par seconde régulières valent mieux que
 // plus rien qui bouge.
 const ENOUGH = [
   { rate: 24, quick: 12, long: 50 },
+  { rate: 24, quick: 12, long: 80 },
   { rate: 14, quick: 10, long: 100 },
 ];
 const RETRY_MS = 600_000;
@@ -51,6 +55,7 @@ export class Pace {
   private small = 0; // l'étape quittée en entrant en plein écran
   private wide = 0; // celle que le plein écran a demandée la dernière fois
   private wideAt = 0;
+  private full = false;
 
   /** Plus rien ne bouge, ou la page est cachée : l'attente ne compte pas. */
   pause() {
@@ -69,7 +74,7 @@ export class Pace {
     const gap = now - this.before;
     this.before = now;
     if (now < this.quiet) return false;
-    const enough = ENOUGH[Math.min(this.level, 1)];
+    const enough = ENOUGH[Math.min(this.level, 2)];
     this.frames += 1;
     this.elapsed += gap;
     this.worst = Math.max(this.worst, gap);
@@ -88,7 +93,8 @@ export class Pace {
    * lenteur passagère ne condamne pas l'appareil, et un écran laissé ouvert ne saccade pas pour rien. */
   reopen(now: number): boolean {
     this.pause();
-    if (this.level === 0 || now - this.changed <= RETRY_MS) return false;
+    const since = this.full ? Math.max(this.changed, this.wideAt) : this.changed;
+    if (this.level === 0 || now - since <= this.patience(this.level)) return false;
     return this.move(this.level - 1, now, SETTLE_MS);
   }
 
@@ -97,20 +103,26 @@ export class Pace {
    * chose s'était arrêté, un jour après si tout bougeait, pour ne pas saccader à chaque ouverture. */
   widen(full: boolean, now: number): boolean {
     const before = this.level;
+    this.full = full;
     if (full) {
-      if (this.wide > 0 && now - this.wideAt > (this.wide > 1 ? RETRY_MS : WIDE_RETRY_MS)) {
+      if (this.wide > 0 && now - this.wideAt > this.patience(this.wide)) {
         this.wide -= 1;
         this.wideAt = now;
       }
       this.small = this.level;
       this.level = Math.max(this.level, this.wide);
     } else {
-      if (this.level > this.wide) this.wideAt = now;
+      if (this.level !== this.wide) this.wideAt = now;
       this.wide = this.level;
       this.level = Math.min(this.level, this.small);
     }
     this.pause();
     return this.level !== before;
+  }
+
+  /** Le temps à attendre avant d'essayer une étape de mieux. */
+  private patience(level: number): number {
+    return this.full && level <= 2 ? WIDE_RETRY_MS : RETRY_MS;
   }
 
   private move(level: number, now: number, quiet: number): boolean {

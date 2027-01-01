@@ -143,6 +143,7 @@ export interface Bounds {
   right: number;
   bottom: number;
   texts?: { x: number; y: number; width: number; height: number }[]; // centre et taille des mesures
+  over?: number; // en plein écran, le haut du fondu : au-delà du bord, pour que la lune reste claire
 }
 
 const soft = (gradient: CanvasGradient, alpha: number) => {
@@ -157,11 +158,12 @@ const soft = (gradient: CanvasGradient, alpha: number) => {
  * les mesures : elles se lisent sur le fond de la page. */
 function fade(context: CanvasRenderingContext2D, bounds: Bounds, bottom: number, core: number) {
   const low = Math.min(bottom, bounds.bottom);
+  const high = Math.min(bounds.top, bounds.over ?? bounds.top);
   const across = Math.min(W / 2 - bounds.left, bounds.right - W / 2);
   context.save();
   context.globalCompositeOperation = "destination-in";
-  context.translate(W / 2, (bounds.top + low) / 2);
-  context.scale(across, (low - bounds.top) / 2);
+  context.translate(W / 2, (high + low) / 2);
+  context.scale(across, (low - high) / 2);
   context.fillStyle = soft(context.createRadialGradient(0, 0, core, 0, 0, 1), 1);
   context.fillRect(-9, -9, 18, 18);
   context.restore();

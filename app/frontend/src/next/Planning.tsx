@@ -217,7 +217,7 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
   const wind = windOf(report?.weather?.now);
   const still = useStill();
   const pace = usePace();
-  const sway = pace < 3 ? wind : 0; // celui des plantes, qui reviennent au repos sans saut
+  const sway = pace < 4 ? wind : 0; // celui des plantes, qui reviennent au repos sans saut
   useEffect(reopenPace, []);
   useEffect(() => {
     if (!full) return;

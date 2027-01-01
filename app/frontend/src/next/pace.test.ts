@@ -26,8 +26,8 @@ describe("cadence de la maison", () => {
 
   it("quinze images régulières suffisent une fois allégé : rien ne s'arrête", () => {
     const pace = new Pace();
-    play(pace, play(pace, 0, 4.5, 200), 300, 66.7);
-    expect(pace.level).toBe(1);
+    play(pace, play(pace, 0, 9, 90), 300, 66.7);
+    expect(pace.level).toBe(2);
   });
 
   it("sous quatorze, il allège encore, jusqu'à l'immobilité", () => {
@@ -80,12 +80,23 @@ describe("cadence de la maison", () => {
     expect(pace.level).toBe(0);
   });
 
+  it("un réveil en plein écran n'y ramène pas la lenteur, sauf après un jour", () => {
+    const pace = new Pace();
+    pace.widen(true, 0);
+    play(pace, 0, 5, 200);
+    expect(pace.level).toBe(1);
+    pace.reopen(700_000);
+    expect(pace.level).toBe(1);
+    pace.reopen(90_000_000);
+    expect(pace.level).toBe(0);
+  });
+
   it("un plein écran figé par une lenteur passagère retrouve son mouvement", () => {
     const pace = new Pace();
     pace.widen(true, 0);
-    const now = play(pace, 0, 9, 200);
+    const now = play(pace, 0, 14, 200);
     const worst = pace.level;
-    expect(worst).toBeGreaterThan(1);
+    expect(worst).toBeGreaterThan(2);
     pace.widen(false, now);
     pace.widen(true, now + 60_000);
     expect(pace.level).toBe(worst);
@@ -96,8 +107,10 @@ describe("cadence de la maison", () => {
 
   it("finesse : entière à l'étape 0 et pour les petites toiles, réduite ensuite", () => {
     expect(fineOf("pool", 0, 679, 166)).toBe(1);
-    expect(fineOf("pool", 1, 679, 166)).toBeCloseTo(1 / 3, 1);
-    expect(fineOf("plants", 1, 734, 257)).toBeCloseTo(1 / 2, 1);
-    expect(fineOf("plants", 1, 250, 88)).toBe(1);
+    expect(fineOf("pool", 1, 679, 166)).toBeCloseTo(1 / 2, 1);
+    expect(fineOf("pool", 2, 679, 166)).toBeCloseTo(1 / 3, 1);
+    expect(fineOf("plants", 1, 734, 257)).toBe(1);
+    expect(fineOf("plants", LAST, 734, 257)).toBeCloseTo(1 / 2, 1);
+    expect(fineOf("plants", 2, 250, 88)).toBe(1);
   });
 });

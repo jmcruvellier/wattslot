@@ -37,8 +37,8 @@ function useDark(element: React.RefObject<Element | null>): boolean | null {
 
 const LEAVES_FPS = 30;
 // Par étape d'allègement (pace.ts) : images par seconde au plus.
-const BACK_MOST = [12, 12, 0, 0, 0];
-const AHEAD_MOST = [30, 15, 12, 0, 0];
+const BACK_MOST = [12, 12, 12, 0, 0, 0];
+const AHEAD_MOST = [30, 15, 15, 12, 0, 0];
 
 /** ``wind`` : sa vitesse, en km/h. ``panels`` : les jauges du toit ; ``null`` : le toit de l'image, sans jauge. */
 export default function HouseSky({ light, scene, wind, panels }: { light: Light; scene: Scene; wind: number; panels: Point[][] | null }) {
@@ -52,7 +52,7 @@ export default function HouseSky({ light, scene, wind, panels }: { light: Light;
   const speed = useRef(wind);
   const [flying, setFlying] = useState(false);
   const pace = usePace();
-  const breeze = pace < 2 ? wind : 0; // celui des feuilles
+  const breeze = pace < 3 ? wind : 0; // celui des feuilles
   const blown = leavesOf(breeze) > 0;
   if (blown && !flying) setFlying(true);
   const roofed = panels !== null;
@@ -82,7 +82,7 @@ export default function HouseSky({ light, scene, wind, panels }: { light: Light;
     let unit = 1;
     let boxes: Point[] = [];
     let before: number | null = null;
-    const leafy = flying && !still && pace < 3;
+    const leafy = flying && !still && pace < 4;
     const paint = (index: number, whole = true) => {
       const context = contexts[index]!;
       if (!bounds) return;
@@ -134,6 +134,7 @@ export default function HouseSky({ light, scene, wind, panels }: { light: Light;
         return { x: (text.left - around.left + text.width / 2 - left) / zoom, y: (text.top - around.top + text.height / 2 - top) / zoom, width: text.width / zoom, height: text.height / zoom };
       });
       bounds.texts = texts;
+      if (frame.closest("[data-full]")) bounds.over = -20;
       unit = zoom * density;
       for (const context of contexts) {
         context!.canvas.width = Math.round(around.width * density);
