@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 
 import { GROUND, motionOf, POOL, POOL_BOX, type Motion, type Water } from "./basin";
 import { useStill } from "./motion";
-import { cancelFrame, LAST, nextFrame, paceNow, usePace } from "./pace";
+import { cancelFrame, fineOf, frameMs, LAST, nextFrame, paceNow, usePace } from "./pace";
 import type { Point } from "./roof";
 import { swayOf, toward } from "./wind";
 
@@ -40,6 +40,7 @@ float inside(vec2 g, float margin, vec2 soft) {
 
 // Le refoulement : il part du bord côté maison, s'élargit et s'éteint.
 float plume(vec2 g) {
+  if (jet <= 0.) return 0.;
   float far = max(0., g.x - RIM), off = (g.y - MIDDLE) / (.16 + .2 * far);
   return exp(-off * off - far * .42) * smoothstep(0., .25, far + .06);
 }
@@ -60,6 +61,7 @@ float drops(vec2 g) {
 
 // Rides du vent : courtes, par plaques, poussées en travers du bassin, de gauche à droite.
 float ripples(vec2 g) {
+  if (wind <= 0.) return 0.;
   float gust = smoothstep(.3, .74, noise(vec2(g.y * .9 - blown * .55, g.x * .8 + 4.)) * .7 + noise(vec2(g.y * 2.3 - blown * 1.1, g.x * 1.9)) * .3);
   float bend = noise(g * vec2(1.6, 2.2) - vec2(0, blown * .6)) * 5.;
   float run = .5 * sin(g.y * 18. + g.x * 2.6 + bend - blown * 5.4) + .34 * sin(g.y * 29. - g.x * 4.4 + bend * 1.4 - blown * 7.8 + 1.3)
@@ -68,7 +70,7 @@ float ripples(vec2 g) {
 }
 
 // Tout avance selon « along », donc dans la longueur.
-float height(vec2 g) {
+float height(vec2 g, float ripple) {
   float bend = noise(g * vec2(.5, 1.1)) * 2.4;
   float swell = .50 * sin(g.x * 3.6 + g.y * .7 + bend - time * 2.2)
     + .36 * sin(g.x * 5.1 - g.y * 1.1 + bend * 1.3 - time * 3.1 + 1.7)
@@ -76,7 +78,7 @@ float height(vec2 g) {
     + .34 * (noise(g * 3.1 - vec2(time * 1.9, 0)) * 2. - 1.)
     + .20 * (noise(g * 7. - vec2(time * 4.2, -3)) * 2. - 1.);
   float stir = plume(g) * (noise(vec2(g.x * 5. - time * 4.6, g.y * 7.)) + .6 * noise(vec2(g.x * 11. - time * 10., g.y * 13.)) - .8);
-  return waves * swell * .05 + jet * stir * .16 + drops(g) * rain * .03 + ripples(g);
+  return waves * swell * .05 + jet * stir * .16 + drops(g) * rain * .03 + ripple;
 }
 
 // Lumière que les vagues concentrent au fond.
@@ -91,8 +93,8 @@ float caustics(vec2 g) {
 }
 
 vec3 water(vec2 g, vec2 below, float grain) {
-  float step_ = .02, here = height(g);
-  vec2 slope = vec2(height(g + vec2(0, step_)) - here, height(g + vec2(step_, 0)) - here) / step_; // travers, puis vers nous
+  float step_ = .02, calm = ripples(g), side = ripples(g + vec2(0, step_)), here = height(g, calm);
+  vec2 slope = vec2(height(g + vec2(0, step_), side) - here, height(g + vec2(step_, 0), ripples(g + vec2(step_, 0))) - here) / step_; // travers, puis vers nous
   float facing = slope.x * .6 - slope.y * .9;
   vec2 floor_ = below + slope.yx * vec2(.55, .45);
   float deep = 1. - clamp((floor_.x - RIM) / (SIZE.x - 2. * RIM), 0., 1.);
@@ -105,7 +107,7 @@ vec3 water(vec2 g, vec2 below, float grain) {
   vec3 top = mix(seen, sky, clamp(.20 + slope.y * .75 - slope.x * .35, .04, .8));
   top += vec3(1, .97, .88) * smoothstep(.36, .62, facing + .12 * noise(g * 17. - vec2(time * 10., 0))) * .65 * glint * min(1., waves + jet * .4);
   // Le vent accroche la lumière en petits éclats fins, sans écume.
-  float lift = (ripples(g + vec2(0, step_)) - ripples(g)) / step_;
+  float lift = (side - calm) / step_;
   top += mix(vec3(1, .98, .92), vec3(.62, .78, 1), night) * smoothstep(.035, .19, lift) * min(.4 + wind * .5, 1.) * mix(1., .62, smoothstep(.85, 1.5, wind)) * (.2 + .22 * night) * max(glint, .35);
   float foam = plume(g) * jet * smoothstep(.62, .9, noise(vec2(g.x * 13. - time * 7.5, g.y * 17.)) * .6 + noise(vec2(g.x * 27. - time * 15.6, g.y * 31.)) * .5);
   top = mix(top, vec3(.93, .98, 1), clamp(foam * .8, 0., .75));
@@ -123,7 +125,7 @@ void main() {
   vec2 g = ground(pixel), soft = fwidth(g) * .75 + 1e-4;
   float depth = clamp((pixel.y - 700.) / 120., 0., 1.);
   float slab = inside(g, 0., soft), thick = mix(13., 17., depth), body = slab;
-  for (float k = 1.; k < 17.; k++) body = max(body, inside(ground(pixel - vec2(0, thick * k / 16.)), 0., soft));
+  if (slab < 1.) for (float k = 1.; k < 17.; k++) body = max(body, inside(ground(pixel - vec2(0, thick * k / 16.)), 0., soft));
   float grain = noise(pixel * .9) * .5 + noise(pixel * .33) * .5;
   // Dalles de la margelle, sur le ton de la terrasse, puis leur chant.
   vec2 joint = abs(fract(g / vec2(.625, .6)) - .5) * 2.;
@@ -136,10 +138,11 @@ void main() {
   vec2 e = ground(pixel - vec2(0, low));
   vec3 wall = vec3(.74, .82, .83) * (.86 + .05 * grain);
   float wet = inside(e, RIM, fwidth(e) * .75 + 1e-4);
-  c = mix(c, mix(wall, water(e, ground(pixel - vec2(0, low + 17.)), grain), wet), inside(g, RIM, soft));
+  float basin = inside(g, RIM, soft);
+  if (basin > 0.) c = mix(c, wet > 0. ? mix(wall, water(e, ground(pixel - vec2(0, low + 17.)), grain), wet) : wall, basin);
   c = mix(vec3(dot(c, vec3(.213, .715, .072))), c, tone.w) * tone.rgb;
   float shade = 0.;
-  for (float k = 0.; k < 6.; k++) shade += inside(ground(pixel - vec2(-2, thick + 2. + k * 2.6)), 0., vec2(.05));
+  if (body < 1.) for (float k = 0.; k < 6.; k++) shade += inside(ground(pixel - vec2(-2, thick + 2. + k * 2.6)), 0., vec2(.05));
   colour = vec4(min(c, 1.) * body, body + shade / 6. * .34 * (1. - body));
 }`;
 
@@ -207,8 +210,6 @@ function painter(gl: WebGL2RenderingContext): Paint | null {
   };
 }
 
-const FRAME_MS = 30; // une image sur deux suffit à l'eau
-const SLOW_MS = 64; // appareil lent : une sur quatre
 const FOLLOW = 1.4; // par seconde : une vitesse passe à l'autre en deux secondes environ
 const LOOP_S = 3600; // au-delà, les nombres de la carte graphique perdraient en finesse
 
@@ -237,10 +238,19 @@ export default function PoolWater({ level, water, wind }: { level: number; water
     let before = 0;
     let frame = 0;
     let seen = true;
+    let sized = -1;
+    const fit = () => {
+      const density = Math.min(window.devicePixelRatio || 1, 2);
+      sized = paceNow();
+      const fine = density * fineOf("pool", sized, element.clientWidth * density, element.clientHeight * density);
+      const [width, height] = [element.clientWidth, element.clientHeight].map((side) => Math.max(1, Math.round(side * fine)));
+      if (element.width !== width || element.height !== height) [element.width, element.height] = [width, height];
+    };
     const step = (now: number) => {
       frame = 0;
       if (!paint) return;
-      if (now - before < (paceNow() < 2 ? FRAME_MS : SLOW_MS) && before > 0) {
+      const level = paceNow();
+      if (now - before < frameMs(level) && before > 0) {
         frame = nextFrame(step);
         return;
       }
@@ -253,6 +263,7 @@ export default function PoolWater({ level, water, wind }: { level: number; water
       const gust = swayOf(goal.wind);
       force = still ? 0 : toward(force, gust, seconds);
       blown = (blown + seconds * (0.35 + force * 0.75)) % LOOP_S;
+      if (sized !== level) fit();
       paint(time, (now / 1000) % LOOP_S, motion, goal.water, force, blown);
       element.dataset.shown = "";
       const moving = !still && (shown > 0 || goal.level > 0 || goal.water.rain || force > 0 || gust > 0);
@@ -264,9 +275,7 @@ export default function PoolWater({ level, water, wind }: { level: number; water
     };
     wake.current = start;
     const resized = new ResizeObserver(() => {
-      const density = Math.min(window.devicePixelRatio || 1, 2);
-      const [width, height] = [element.clientWidth, element.clientHeight].map((side) => Math.max(1, Math.round(side * density)));
-      if (element.width !== width || element.height !== height) [element.width, element.height] = [width, height];
+      fit();
       start();
     });
     resized.observe(element);

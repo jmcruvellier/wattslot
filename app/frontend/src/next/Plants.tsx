@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 
 import behind from "./assets/house-behind.webp";
 import plants from "./assets/house-plants.webp";
-import { cancelFrame, nextFrame, paceNow } from "./pace";
+import { cancelFrame, fineOf, frameMs, nextFrame, paceNow } from "./pace";
 import { useOnHouse } from "./place";
 import { HEIGHT, WIDTH } from "./roof";
 import { PLANTS, swayOf, toward } from "./wind";
@@ -130,8 +130,6 @@ function painter(gl: WebGL2RenderingContext, image: HTMLImageElement): Paint | n
   };
 }
 
-const FRAME_MS = 30; // une image sur deux suffit
-const SLOW_MS = 64; // appareil lent : une sur quatre
 const LOOP_S = 3600; // au-delà, les nombres de la carte graphique perdraient en finesse
 
 /** ``source`` : l'image de la maison affichée. ``onBare`` : celle à mettre à sa place, sans plantes ;
@@ -165,10 +163,19 @@ export default function Plants({ wind, tone, source, roofed, onBare }: { wind: n
       delete element.dataset.shown;
       onBare(null);
     };
+    let sized = -1;
+    const fit = () => {
+      const density = Math.min(window.devicePixelRatio || 1, 2);
+      sized = paceNow();
+      const fine = density * fineOf("plants", sized, element.clientWidth * density, element.clientHeight * density);
+      const [width, height] = [element.clientWidth, element.clientHeight].map((side) => Math.max(1, Math.round(side * fine)));
+      if (element.width !== width || element.height !== height) [element.width, element.height] = [width, height];
+    };
     const step = (now: number) => {
       frame = 0;
       if (!paint) return;
-      if (now - before < (paceNow() < 2 ? FRAME_MS : SLOW_MS) && before > 0) {
+      const level = paceNow();
+      if (now - before < frameMs(level) && before > 0) {
         frame = nextFrame(step);
         return;
       }
@@ -180,6 +187,7 @@ export default function Plants({ wind, tone, source, roofed, onBare }: { wind: n
       const moving = shown > 0 || goal > 0;
       before = moving ? now : 0;
       if (!moving) return rest();
+      if (sized !== level) fit();
       paint(time, gusts, shown, aim.current.tone ?? [1, 1, 1, 1]);
       if (element.dataset.shown === undefined) {
         // Dessinées d'abord par-dessus l'image, au repos : rien ne saute quand elle change.
@@ -199,9 +207,7 @@ export default function Plants({ wind, tone, source, roofed, onBare }: { wind: n
       start();
     });
     const resized = new ResizeObserver(() => {
-      const density = Math.min(window.devicePixelRatio || 1, 2);
-      const [width, height] = [element.clientWidth, element.clientHeight].map((side) => Math.max(1, Math.round(side * density)));
-      if (element.width !== width || element.height !== height) [element.width, element.height] = [width, height];
+      fit();
       start();
     });
     resized.observe(element);

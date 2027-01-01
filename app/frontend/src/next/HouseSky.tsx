@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Light, Scene } from "./decor";
 import { useStill } from "./motion";
-import { cancelFrame, nextDue, nextFrame, usePace } from "./pace";
+import { cancelFrame, fineOf, nextDue, nextFrame, usePace } from "./pace";
 import { houseIn, placeOf } from "./place";
 import { PICTURED, WIDTH, type Point } from "./roof";
 import { HOUSE, LEAF_REACH, leafBoxes, painter, warmBay, type Bounds, type Look } from "./skyPaint";
@@ -36,10 +36,9 @@ function useDark(element: React.RefObject<Element | null>): boolean | null {
 }
 
 const LEAVES_FPS = 30;
-// Par étape d'allègement (pace.ts) : images par seconde au plus, et finesse de la toile du ciel.
-const BACK_MOST = [12, 8, 0, 0, 0];
-const AHEAD_MOST = [30, 20, 12, 0, 0];
-const FINE = [1, 0.65, 0.65, 0.65, 0.65];
+// Par étape d'allègement (pace.ts) : images par seconde au plus.
+const BACK_MOST = [12, 12, 0, 0, 0];
+const AHEAD_MOST = [30, 15, 12, 0, 0];
 
 /** ``wind`` : sa vitesse, en km/h. ``panels`` : les jauges du toit ; ``null`` : le toit de l'image, sans jauge. */
 export default function HouseSky({ light, scene, wind, panels }: { light: Light; scene: Scene; wind: number; panels: Point[][] | null }) {
@@ -80,14 +79,13 @@ export default function HouseSky({ light, scene, wind, panels }: { light: Light;
     if (dark === null || !frame || !house || contexts.includes(null)) return;
     const { back, front, backRate, frontRate } = painter({ ...(JSON.parse(look) as Pick<Look, "light" | "scene" | "panels">), dark }, warm);
     let bounds: Bounds | null = null;
-    const units = [1, 1];
+    let unit = 1;
     let boxes: Point[] = [];
     let before: number | null = null;
     const leafy = flying && !still && pace < 3;
     const paint = (index: number, whole = true) => {
       const context = contexts[index]!;
       if (!bounds) return;
-      const unit = units[index];
       const now = performance.now() / 1000;
       const clear = ({ left, top, right, bottom }: Bounds) => context.clearRect(left, top, right - left, bottom - top);
       if (index === 0) {
@@ -124,7 +122,8 @@ export default function HouseSky({ light, scene, wind, panels }: { light: Light;
       const around = frame.getBoundingClientRect();
       const place = placeOf(frame, house);
       if (!place) return;
-      const densities = [FINE[pace], 1].map((fine) => fine * Math.min(window.devicePixelRatio || 1, 2));
+      const sharp = Math.min(window.devicePixelRatio || 1, 2);
+      const density = sharp * fineOf("sky", pace, around.width * sharp, around.height * sharp);
       const zoom = (place.zoom * WIDTH) / HOUSE.width;
       const left = place.left - HOUSE.x * zoom;
       const top = place.top - HOUSE.y * zoom;
@@ -135,13 +134,12 @@ export default function HouseSky({ light, scene, wind, panels }: { light: Light;
         return { x: (text.left - around.left + text.width / 2 - left) / zoom, y: (text.top - around.top + text.height / 2 - top) / zoom, width: text.width / zoom, height: text.height / zoom };
       });
       bounds.texts = texts;
-      contexts.forEach((context, index) => {
-        const density = densities[index];
-        units[index] = zoom * density;
+      unit = zoom * density;
+      for (const context of contexts) {
         context!.canvas.width = Math.round(around.width * density);
         context!.canvas.height = Math.round(around.height * density);
-        context!.setTransform(units[index], 0, 0, units[index], left * density, top * density);
-      });
+        context!.setTransform(unit, 0, 0, unit, left * density, top * density);
+      }
       paint(0);
       paint(1);
       for (const canvas of layers) canvas!.dataset.shown = "";

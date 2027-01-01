@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LAST, nextDue, Pace } from "./pace";
+import { fineOf, LAST, nextDue, Pace } from "./pace";
 
 /** ``seconds`` d'images toutes les ``gap`` millisecondes. */
 function play(pace: Pace, from: number, seconds: number, gap: number): number {
@@ -16,20 +16,24 @@ describe("cadence de la maison", () => {
     expect(pace.level).toBe(0);
   });
 
-  it("lent pour de bon : une étape après deux fenêtres, jusqu'à l'immobilité", () => {
+  it("lent pour de bon : une étape après deux fenêtres", () => {
     const pace = new Pace();
     const now = play(pace, 0, 7, 55);
     expect(pace.level).toBe(0);
-    const later = play(pace, now, 3, 55);
+    play(pace, now, 3, 55);
     expect(pace.level).toBe(1);
-    play(pace, later, 60, 55);
-    expect(pace.level).toBe(LAST);
   });
 
-  it("très lent : le ciel s'arrête sans attendre", () => {
+  it("quinze images régulières suffisent une fois allégé : rien ne s'arrête", () => {
     const pace = new Pace();
-    play(pace, 0, 7, 800);
-    expect(pace.level).toBe(2);
+    play(pace, play(pace, 0, 4.5, 200), 300, 66.7);
+    expect(pace.level).toBe(1);
+  });
+
+  it("sous quatorze, il allège encore, jusqu'à l'immobilité", () => {
+    const pace = new Pace();
+    play(pace, 0, 120, 90);
+    expect(pace.level).toBe(LAST);
   });
 
   it("dès que la page suit, l'étape ne bouge plus", () => {
@@ -62,11 +66,38 @@ describe("cadence de la maison", () => {
     expect(nextDue(100, 125, 400)).toBe(525);
   });
 
-  it("au retour du plein écran, l'étape d'avant revient, jamais une plus basse", () => {
+  it("le plein écran a son étape : quittée au retour, reprise la fois suivante", () => {
     const pace = new Pace();
-    play(pace, 0, 7, 800);
-    expect(pace.restore(3)).toBe(false);
-    expect(pace.restore(0)).toBe(true);
+    pace.widen(true, 0);
+    play(pace, 0, 5, 200);
+    expect(pace.level).toBe(1);
+    pace.widen(false, 5000);
     expect(pace.level).toBe(0);
+    pace.widen(true, 3_600_000);
+    expect(pace.level).toBe(1);
+    pace.widen(false, 3_700_000);
+    pace.widen(true, 90_000_000); // un jour après : un nouvel essai
+    expect(pace.level).toBe(0);
+  });
+
+  it("un plein écran figé par une lenteur passagère retrouve son mouvement", () => {
+    const pace = new Pace();
+    pace.widen(true, 0);
+    const now = play(pace, 0, 9, 200);
+    const worst = pace.level;
+    expect(worst).toBeGreaterThan(1);
+    pace.widen(false, now);
+    pace.widen(true, now + 60_000);
+    expect(pace.level).toBe(worst);
+    pace.widen(false, now + 70_000);
+    pace.widen(true, now + 700_000);
+    expect(pace.level).toBe(worst - 1);
+  });
+
+  it("finesse : entière à l'étape 0 et pour les petites toiles, réduite ensuite", () => {
+    expect(fineOf("pool", 0, 679, 166)).toBe(1);
+    expect(fineOf("pool", 1, 679, 166)).toBeCloseTo(1 / 3, 1);
+    expect(fineOf("plants", 1, 734, 257)).toBeCloseTo(1 / 2, 1);
+    expect(fineOf("plants", 1, 250, 88)).toBe(1);
   });
 });

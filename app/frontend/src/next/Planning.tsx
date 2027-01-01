@@ -20,7 +20,7 @@ import { useFullScreen } from "./fullScreen";
 import { useHouse } from "./home";
 import { Pool } from "./Pool";
 import { useStill } from "./motion";
-import { paceNow, reopenPace, restorePace, usePace } from "./pace";
+import { reopenPace, usePace, widenPace } from "./pace";
 import { Pictured } from "./Pictured";
 import { RoofedHouse } from "./RoofedHouse";
 import { windOf } from "./wind";
@@ -219,11 +219,10 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
   const pace = usePace();
   const sway = pace < 3 ? wind : 0; // celui des plantes, qui reviennent au repos sans saut
   useEffect(reopenPace, []);
-  // En plein écran, tout est plus grand à dessiner : au retour, l'appareil retrouve ce qu'il tenait.
   useEffect(() => {
     if (!full) return;
-    const before = paceNow();
-    return () => restorePace(before);
+    widenPace(true);
+    return () => widenPace(false);
   }, [full]);
   const picture = roof || !hasSun ? plain : solar;
   const [bare, setBare] = useState<string | null>(null);
