@@ -1,9 +1,9 @@
 {
   "repo": "jmcruvellier/wattslot",
-  "total_downloads": 4893,
+  "total_downloads": 4900,
   "image": {
     "package": "ghcr.io/jmcruvellier/wattslot",
-    "total": 4893
+    "total": 4900
   },
   "asset_downloads": 0,
   "releases": [
@@ -11,8 +11,8 @@
       "tag": "v1.1.0",
       "name": "1.1.0",
       "published_at": "2026-12-28T21:27:18Z",
-      "downloads": 242,
-      "image_downloads": 242,
+      "downloads": 244,
+      "image_downloads": 244,
       "asset_downloads": 0,
       "assets": []
     },
@@ -119,8 +119,8 @@
       "tag": "v0.9.3",
       "name": "0.9.3",
       "published_at": "2026-10-21T16:44:55Z",
-      "downloads": 92,
-      "image_downloads": 92,
+      "downloads": 93,
+      "image_downloads": 93,
       "asset_downloads": 0,
       "assets": []
     },
@@ -128,8 +128,8 @@
       "tag": "v0.9.2",
       "name": "0.9.2",
       "published_at": "2026-10-21T13:52:13Z",
-      "downloads": 0,
-      "image_downloads": null,
+      "downloads": 13,
+      "image_downloads": 13,
       "asset_downloads": 0,
       "assets": []
     },
@@ -137,8 +137,8 @@
       "tag": "v0.9.1",
       "name": "0.9.1",
       "published_at": "2026-10-21T12:15:06Z",
-      "downloads": 0,
-      "image_downloads": null,
+      "downloads": 7,
+      "image_downloads": 7,
       "asset_downloads": 0,
       "assets": []
     },
@@ -146,8 +146,8 @@
       "tag": "v0.9.0",
       "name": "0.9.0",
       "published_at": "2026-10-19T00:49:12Z",
-      "downloads": 0,
-      "image_downloads": null,
+      "downloads": 10,
+      "image_downloads": 10,
       "asset_downloads": 0,
       "assets": []
     }
