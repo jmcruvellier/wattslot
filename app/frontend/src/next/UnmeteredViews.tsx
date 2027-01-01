@@ -46,6 +46,13 @@ function useDayRead(count: number) {
     show(Math.floor(((event.clientX - box.left) / (box.width || 1)) * count), event.clientY, event.pointerType !== "mouse");
   };
   const close = () => setAt(null);
+  const shown = at !== null;
+  useEffect(() => {
+    if (!shown) return;
+    const resized = () => setAt(null); // téléphone tourné : la place lue n'est plus la bonne
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
+  }, [shown]);
   const touched = at?.touch === true;
   useEffect(() => {
     if (!touched) return;

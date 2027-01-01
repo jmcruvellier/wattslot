@@ -298,6 +298,10 @@ it("chaque jour se lit dans la bulle de l'application, à la souris, au doigt et
   expect(bubble()).toMatch(/^20/);
   fireEvent.pointerDown(document.body, { pointerType: "touch" });
   expect(bubble()).toBeUndefined();
+
+  mouse(110);
+  fireEvent(window, new Event("resize"));
+  expect(bubble()).toBeUndefined();
 });
 
 it("la fiche ne dit pas zéro quand l'habitude n'est pas visible", async () => {

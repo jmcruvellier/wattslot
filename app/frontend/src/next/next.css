@@ -9612,6 +9612,7 @@ html:has(.nx-ask[data-large]) {
   background: var(--day-estimated);
 }
 
+/* Le contour violet va aux pastilles hachurées, comme dans la légende ; la mesure est pleine. */
 .nx-day-bars .nx-reading i[style*="measured"] {
   border: 0;
 }
