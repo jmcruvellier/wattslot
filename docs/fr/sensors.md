@@ -26,10 +26,10 @@ Activez **Réglages › Calcul › Capteurs dans Home Assistant › Publier le p
 
 | Capteur | État | Attributs |
 |---|---|---|
-| `sensor.wattslot_next_action` | Le prochain cycle à lancer, comme **Planning › Maintenant** (`Lave-linge`, puis `Lave-linge #2` pour un deuxième cycle de la journée) ; indisponible quand il ne reste rien à lancer aujourd'hui | `appliance`, `rank`, `start` et `end` (date et heure), `reason`, `late` (l'heure de départ prévue est passée), `waits_for` (l'appareil dont il attend la fin) |
+| `sensor.wattslot_next_action` | Le prochain cycle à lancer, comme **Planning › Maintenant** (`Lave-linge`, puis `Lave-linge #2` pour un deuxième cycle de la journée) ; s'il ne reste rien aujourd'hui, le premier de la nuit qui vient, qui finit avec les heures creuses du matin ou, sans elles, au lever du soleil ; indisponible s'il n'y en a pas non plus | `appliance`, `rank`, `start` et `end` (date et heure), `reason`, `late` (l'heure de départ prévue est passée), `waits_for` (l'appareil dont il attend la fin) |
 | `sensor.wattslot_plan_today` | Le nombre de cycles restant à lancer aujourd'hui | `cycles` : chaque cycle de la journée dans l'ordre, avec `cycle`, `appliance`, `rank`, `start`, `end` (prévue, puis mesurée une fois l'appareil arrêté) et `status` (`planned` prévu, `started` lancé, `done` fait, `missed` heure passée sans lancement) ; `grid_import_kwh` et `cost_eur` de la journée : mesurés jusqu'ici, puis prévus, comme dans **Bilan** |
 
-Tous deux portent aussi `plan_date` et `computed_at`. Leurs noms ne changent pas quand vous renommez un appareil : son nom est dans les attributs. La raison est rédigée dans la langue des notifications.
+Tous deux portent aussi `plan_date` et `computed_at`. Pour un départ de la nuit qui vient, le `plan_date` de `sensor.wattslot_next_action` est demain : pour savoir s'il reste quelque chose **aujourd'hui**, lisez `sensor.wattslot_plan_today`. Dans une automatisation, vérifiez `start` avant d'agir : le capteur annonce un départ, il ne dit pas que son heure est venue. Leurs noms ne changent pas quand vous renommez un appareil : son nom est dans les attributs. La raison est rédigée dans la langue des notifications.
 
 ## Quand ils sont mis à jour
 
@@ -66,11 +66,15 @@ entities:
 type: markdown
 content: >
   {% set next = states.sensor.wattslot_next_action %}
+  {% set left = states('sensor.wattslot_plan_today') %}
   {% if next.state not in ['unavailable', 'unknown'] %}
-  **{{ next.state }}** à {{ as_timestamp(next.attributes.start) | timestamp_custom('%H:%M') }}
-  — {{ states('sensor.wattslot_plan_today') }} cycle(s) restant aujourd'hui
+  **{{ next.state }}**{{ ' demain' if next.attributes.plan_date != now().date() | string }}
+  à {{ as_timestamp(next.attributes.start) | timestamp_custom('%H:%M') }}
+  — {{ left }} cycle(s) restant aujourd'hui
+  {% elif left == '0' %}
+  Plus rien à lancer
   {% else %}
-  Plus rien à lancer aujourd'hui
+  Pas encore de plan
   {% endif %}
 ```
 
