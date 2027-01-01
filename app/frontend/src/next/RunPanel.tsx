@@ -39,6 +39,15 @@ const firstLimit = (minute: number): number | null => [NOON, FINISH_HOURS[FINISH
 /** L'heure limite est passée, le jour même : la demande ne peut plus la tenir. */
 const tooLate = (wanted: Wanted, today: string, minute: number) => wanted.finish !== null && boundToday(wanted, today) && isOver(wanted.finish, minute);
 
+const later = (day: string | null, today: string) => (day !== null && day > today ? day : today);
+/** Le jour proposé pour « Ce jour-là » et « Au plus tard » : celui de l'écran, jamais un jour passé. */
+function useFirstDay(): string {
+  const { today, shownDay } = useShell();
+  return later(shownDay, today);
+}
+/** Resté ouvert après minuit, un choix d'hier se montre et s'envoie pour aujourd'hui. */
+const upToDate = (wanted: Wanted, today: string): Wanted => ({ ...wanted, day: later(wanted.day, today) });
+
 const datesOf = ({ mode, day, finish }: Wanted) => ({
   latest: mode === "asap" ? null : day,
   flexible: mode === "by",
@@ -52,9 +61,10 @@ export function RunPanel() {
   const { open } = usePanel();
   const house = useHouse();
   const { requests, devices, failed } = useRequests();
-  const fresh: Wanted = { mode: "asap", day: today, finish: null };
+  const fresh: Wanted = { mode: "asap", day: useFirstDay(), finish: null };
   const [picked, setPicked] = useState<string | null>(null);
-  const [wanted, setWanted] = useState(fresh);
+  const [dates, setWanted] = useState(fresh);
+  const wanted = upToDate(dates, today);
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   const [asked, setAsked] = useState(false); // l'appareil seul de la maison ne se rouvre pas aussitôt
   usePlanning();
@@ -181,11 +191,13 @@ export function RequestEdit({ request, onClose }: { request: UserRequest; onClos
   const { today } = useShell();
   const minute = useNowMinute();
   const latest = request.latest?.slice(0, 10);
-  const [wanted, setWanted] = useState<Wanted>({
+  const first = useFirstDay();
+  const [dates, setWanted] = useState<Wanted>({
     mode: !latest ? "asap" : request.flexible ? "by" : "on",
-    day: latest && latest > today ? latest : today,
+    day: latest ?? first,
     finish: request.finish_hour ?? null,
   });
+  const wanted = upToDate(dates, today);
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   const save = async () => {
     setState("busy");
@@ -257,7 +269,7 @@ function WhenFields({ value, today, minute, onChange: change }: { value: Wanted;
               </Plain>
             ))}
             <span className="nx-ask-other">
-              <Plain aria-pressed={far} aria-label={t("next.asked.other_day")} onClick={calendar}>
+              <Plain aria-pressed={far} aria-label={far ? `${t("next.asked.other_day")}, ${at(value.day).toLocaleDateString(language, { dateStyle: "full" })}` : t("next.asked.other_day")} onClick={calendar}>
                 {far ? (
                   <>
                     <small>{at(value.day).toLocaleDateString(language, { month: "short" })}</small>

@@ -10,6 +10,7 @@ import type { DeviceSummary, Read } from "./data";
 
 export interface Shell {
   today: string;
+  shownDay: string | null; // le jour de l'écran en cours, s'il en montre un
   view: DayView | undefined; // vue du plan d'aujourd'hui
   viewError: number | null;
   viewLoading: boolean;

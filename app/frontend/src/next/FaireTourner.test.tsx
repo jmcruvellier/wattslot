@@ -14,6 +14,8 @@ import { forgetReads, type DayCycle } from "./data";
 import NextApp from "./NextApp";
 import { askedOn } from "./cycleStep";
 import { closedAlone, type UserRequest } from "./requests";
+import { RequestEdit } from "./RunPanel";
+import { ShellContext, type Shell } from "./shell";
 import { dayReport } from "./testData";
 
 const DAY = "2026-10-17";
@@ -171,6 +173,88 @@ describe("« Faire tourner »", () => {
     await press("Demander");
     await waitFor(() => expect(sent).toEqual(['POST api/requests {"device":"dryer","latest":"2026-10-20","flexible":true,"finish_hour":12,"another":false}']));
     expect(await screen.findByText("1 demande enregistrée")).toBeInTheDocument();
+  });
+
+  const askDryer = async (place: string, mode = "Ce jour-là") => {
+    window.location.hash = place;
+    const sent = server(twice(), []);
+    show();
+    await press("Faire tourner");
+    await press("Sèche-linge");
+    await press(mode);
+    return sent;
+  };
+
+  it.each([
+    ["Planning, demain", "#/planning/2026-10-18", "dimanche 18 octobre"],
+    ["Planning, un jour passé", "#/planning/2026-10-15", "samedi 17 octobre"],
+    ["Bilan, un jour passé", "#/report/day/2026-10-15", "samedi 17 octobre"],
+    ["la semaine", "#/week", "samedi 17 octobre"],
+    ["Maintenant", "", "samedi 17 octobre"],
+  ])("jour proposé depuis %s", async (_, place, day) => {
+    const sent = await askDryer(place);
+    expect(await button(day)).toHaveAttribute("aria-pressed", "true");
+    await press("Au plus tard");
+    expect(await button(day)).toHaveAttribute("aria-pressed", "true");
+    await press("Demander");
+    await waitFor(() => expect(sent[0]).toContain(`"latest":"2026-10-${day.match(/\d+/)![0]}","flexible":true`));
+  });
+
+  it("jour affiché au-delà de la rangée : « Autre » le montre et le dit", async () => {
+    const sent = await askDryer("#/planning/2026-10-26");
+    expect(await button("Choisir une autre date, lundi 26 octobre 2026")).toHaveAttribute("aria-pressed", "true");
+    await press("Demander");
+    await waitFor(() => expect(sent[0]).toContain('"latest":"2026-10-26"'));
+  });
+
+  it("depuis demain : « Dès que possible » reste proposé, et un jour choisi se garde d'un mode à l'autre", async () => {
+    const sent = await askDryer("#/planning/2026-10-18", "Dès que possible");
+    await press("Ce jour-là");
+    await press("mardi 20 octobre");
+    await press("Dès que possible");
+    await press("Au plus tard");
+    expect(await button("mardi 20 octobre")).toHaveAttribute("aria-pressed", "true");
+    // Un autre appareil repart de l'écran.
+    await press("Lave-linge");
+    expect(await button("Dès que possible")).toHaveAttribute("aria-pressed", "true");
+    await press("Ce jour-là");
+    expect(await button("dimanche 18 octobre")).toHaveAttribute("aria-pressed", "true");
+    await press("Dès que possible");
+    await press("Demander");
+    await waitFor(() => expect(sent[0]).toContain('"latest":null'));
+  });
+
+  it("modifier depuis demain : une date d'aujourd'hui ne bouge pas, sans date c'est demain", async () => {
+    const sent = server(twice(), [PLACED[0], request(2, { ...PLACED[1], flexible: false })]);
+    window.location.hash = "#/planning/2026-10-18";
+    show();
+    await press("Faire tourner");
+    await press(/Lave-linge.*2 en attente/);
+    await press(/#2.*prévu à 18h/);
+    expect(await button("samedi 17 octobre")).toHaveAttribute("aria-pressed", "true");
+    await press("Faire tourner");
+    await press(/Lave-linge.*2 en attente/);
+    await press(/prévu à 14h/);
+    await press("Ce jour-là");
+    await press("Enregistrer");
+    await waitFor(() => expect(sent).toEqual(['PUT api/requests/1 {"latest":"2026-10-18","flexible":false,"finish_hour":null}']));
+  });
+
+  it("minuit passe, panneau ouvert : le jour se montre et s'envoie pour aujourd'hui", async () => {
+    const sent = server(twice(), []);
+    const at = (today: string) => (
+      <I18nProvider>
+        <ShellContext.Provider value={{ today, shownDay: null } as unknown as Shell}>
+          <RequestEdit request={request(2, { latest: `${DAY}T23:59:00`, flexible: false })} onClose={() => undefined} />
+        </ShellContext.Provider>
+      </I18nProvider>
+    );
+    const { rerender } = render(at(DAY));
+    expect(await button("samedi 17 octobre")).toHaveAttribute("aria-pressed", "true");
+    rerender(at("2026-10-18"));
+    expect(await button("dimanche 18 octobre")).toHaveAttribute("aria-pressed", "true");
+    await press("Enregistrer");
+    await waitFor(() => expect(sent[0]).toContain('"latest":"2026-10-18"'));
   });
 
   it("heure limite : jamais proposée passée, ni gardée passée pour aujourd'hui", async () => {
