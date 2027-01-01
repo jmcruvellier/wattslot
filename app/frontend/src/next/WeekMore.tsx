@@ -106,7 +106,7 @@ export function WeekCurves({ week, today, now, solar, battery }: { week: WeekVie
           const rows = lines.map((line) => {
             const key = line.key as "sun" | "home" | "battery";
             const own = item.open?.[({ sun: "production", home: "consumption", battery: "soc" } as const)[key]];
-            return { key, label: line.label, planned: item[key], own, level: key === "battery", color: line.color };
+            return { key, label: t(({ sun: "next.sun", home: "next.house", battery: "next.battery" } as const)[key]), planned: item[key], own, level: key === "battery", color: line.color };
           });
           return readHour(title, item, hour, item.open, rows, (value) => energyText(value, 2), language, t);
         }}

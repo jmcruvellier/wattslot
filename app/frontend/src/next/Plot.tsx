@@ -43,6 +43,7 @@ export interface PlotProps {
   read: (x: number) => Reading | null;
   stops: number[]; // positions lues au doigt et au clavier
   min?: number; // plafond minimal de l'axe
+  faint?: boolean; // un négatif infime n'ajoute pas de graduation sous zéro
   tight?: boolean; // l'axe s'arrête aux valeurs, sans aller à la graduation ronde suivante
   children?: ReactNode;
 }
@@ -58,7 +59,7 @@ const BADGE = 34; // demi-largeur de l'heure courante, écrite là par la frise
 function Tip({ reading, ...place }: { reading: Reading; x: number; y: number; lift: number; width: number; height: number; avoid: number[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [own, setOwn] = useState<{ width: number; height: number; text: string } | null>(null);
-  const text = reading.title + reading.rows.map((row) => row.label + (row.until ?? "") + row.value + (row.planned ?? "")).join();
+  const text = reading.title + reading.rows.map((row) => row.label + (row.until ?? "") + row.value + (row.last ?? "") + (row.planned ?? "")).join();
   useLayoutEffect(() => {
     if (box.current) setOwn({ width: box.current.offsetWidth, height: box.current.offsetHeight, text });
   }, [text]);
@@ -68,11 +69,14 @@ function Tip({ reading, ...place }: { reading: Reading; x: number; y: number; li
   const size = own?.text === text ? own : null;
   const { left, top } = size ? placeTip(place, size) : { left: 0, top: 0 };
   return (
-    <div ref={box} className="nx-reading" role="status" data-pair={reading.columns !== undefined || undefined} style={{ left, top, visibility: size ? undefined : "hidden" }}>
+    <div ref={box} className="nx-reading" role="status" data-pair={reading.columns?.length} style={{ left, top, visibility: size ? undefined : "hidden" }}>
       <strong>{reading.title}</strong>
       {reading.columns && (
         <span>
-          <em /> <small>{reading.columns[0]}</small> <small>{reading.columns[1]}</small>
+          <em />
+          {reading.columns.map((name) => (
+            <small key={name}>{name}</small>
+          ))}
         </span>
       )}
       {reading.rows.map((row) =>
@@ -83,7 +87,7 @@ function Tip({ reading, ...place }: { reading: Reading; x: number; y: number; li
               {row.label}
               {row.until && <small>{row.until}</small>}
             </em>{" "}
-            <b>{row.value}</b> <small>{row.planned}</small>
+            <b>{row.value}</b> {row.last !== undefined && <small>{row.last}</small>} <small>{row.planned}</small>
           </span>
         ) : (
           <span key={row.label}>
@@ -125,6 +129,7 @@ export default function Plot({
   read,
   stops,
   min = 1,
+  faint = false,
   tight = false,
   children,
 }: PlotProps) {
@@ -151,9 +156,12 @@ export default function Plot({
   const [up, down] = [above(columns), below(columns)]; // hauteurs dessinées
   const high = Math.max(min, ...left, ...above(all), ...(band ?? []).map((item) => item.high));
   const low = Math.min(0, ...below(all), ...left);
-  const step = niceStep(high - low, Math.max(2, Math.min(tight ? 7 : 5, Math.floor(height / 42 / zoom))), money ? 0.01 : 0);
+  const most = Math.max(2, Math.min(tight ? 7 : 5, Math.floor(height / 42 / zoom)));
+  // 0,004 kWh vendu ajoutait une graduation entière : −0,5 pour le réseau, rien pour la maison.
+  const hint = faint && low < 0 && -low < niceStep(high, most) * 0.1;
+  const step = niceStep(hint ? high : high - low, most, money ? 0.01 : 0);
   const top = tight ? high * 1.04 : Math.ceil(high / step - 1e-6) * step;
-  const bottom = tight ? low * 1.04 : Math.floor(low / step + 1e-6) * step;
+  const bottom = tight ? low * 1.04 : hint ? low : Math.floor(low / step + 1e-6) * step;
   // Un montant a ses centimes, ou aucune décimale : « 0,4 € » se lisait à côté de « 0,20 € ».
   const fine = step % 1 === 0 ? 0 : (step * 10) % 1 === 0 ? 1 : Math.abs(step * 100 - Math.round(step * 100)) < 1e-6 ? 2 : 3;
   const digits = money && fine > 0 ? 2 : fine;

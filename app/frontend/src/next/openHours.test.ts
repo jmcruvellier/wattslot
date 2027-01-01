@@ -103,30 +103,41 @@ describe("courbes mesurées dans l'heure entamée", () => {
     expect(change(points(report, "sun"))).toEqual([14, 14]);
   });
 
-  it("la lecture compare le mesuré et le prévu sur les mêmes minutes", () => {
+  it("la lecture donne les puissances que trace la courbe", () => {
     const report = day([open(14.8)]);
     const reading = hourReading(report, 14.5, dayLines(report, HOUSE, t), "fr", t)!;
     expect(reading.title).toBe("14h – 14h48");
-    expect(reading.columns).toEqual(["next.measured", "next.planned"]);
-    expect(reading.rows.map((row) => [row.value, row.planned])).toEqual([
-      ["0.96 kWh", "≈ 0.80 kWh"],
-      ["0.32 kWh", "≈ 0.48 kWh"],
-      ["54%", "next.level_at(54,15h)"], // un niveau : celui de la fin de l'heure
-      ["−0.64 kWh", "≈ −0.32 kWh"],
+    expect(reading.columns).toEqual(["next.measured", "next.last_minutes", "next.planned"]);
+    expect(reading.rows.map((row) => [row.value, row.last, row.planned])).toEqual([
+      ["1.20 kW", "1.32 kW", "1.00 kW"],
+      ["0.40 kW", "0.44 kW", "0.60 kW"],
+      ["54%", "", "next.level_at(54,15h)"], // un niveau : celui de la fin de l'heure
+      ["−0.80 kW", "−0.88 kW", "−0.40 kW"],
     ]);
+    // Chaque valeur lue est celle d'un point de la courbe.
+    const seen = points(report, "home").filter((point) => point.measured && point.x > 14).map((point) => `${point.y?.toFixed(2)} kW`);
+    expect(seen).toEqual([reading.rows[1].value, reading.rows[1].last]);
     expect(hourReading(report, 15.5, dayLines(report, HOUSE, t), "fr", t)!.title).toContain("next.planned");
   });
 
   it("chaque prévision suit la mesure d'à côté ; sans mesure ou sans prévision, un tiret", () => {
     const report = day([{ hour: 14, production: mean(1.2, 14.8), consumption: mean(0.4, 14.25) }]);
     const rows = () => hourReading(report, 14.5, dayLines(report, HOUSE, t), "fr", t)!.rows.map((row) => [row.value, row.planned]);
-    expect(rows().slice(0, 2)).toEqual([["0.96 kWh", "≈ 0.80 kWh"], ["0.10 kWh", "≈ 0.15 kWh"]]);
+    expect(rows().slice(0, 2)).toEqual([["1.20 kW", "1.00 kW"], ["0.40 kW", "0.60 kW"]]);
     expect(rows()[2][0]).toBe("—"); // capteur muet
     // La maison s'arrête avant l'heure du titre : sa ligne le dit.
     expect(hourReading(report, 14.5, dayLines(report, HOUSE, t), "fr", t)!.rows.map((row) => row.until)).toEqual([undefined, "next.until(14h15)", undefined, undefined]);
     report.hours = report.hours.map((item) => (item.hour === 14 ? { ...item, production_kwh: null, soc_percent: null } : item));
-    expect(rows()[0]).toEqual(["0.96 kWh", "—"]);
+    expect(rows()[0]).toEqual(["1.20 kW", "—"]);
     expect(rows()[2]).toEqual(["—", "—"]);
+  });
+
+  it("au premier quart d'heure, moyenne et dernier quart d'heure sont les mêmes : deux colonnes", () => {
+    const flat = { ...mean(0.4, 14.2), last_kw: 0.4 };
+    const report = day([{ hour: 14, production: flat, consumption: flat }]);
+    const reading = hourReading(report, 14.1, dayLines(report, HOUSE, t), "fr", t)!;
+    expect(reading.columns).toEqual(["next.measured", "next.planned"]);
+    expect(reading.rows.every((row) => row.last === undefined)).toBe(true);
   });
 
   it("une heure mesurée jusqu'au bout se compare à sa prévision entière, sans « ≈ »", () => {
@@ -170,13 +181,17 @@ describe("première prévision face à l'heure entamée", () => {
   const text = (value: number) => value.toFixed(2);
   const gap = (before: number | null, after: number | null) => (before === null || after === null ? "—" : (Number(after.toFixed(2)) - Number(before.toFixed(2))).toFixed(2));
   const read = (own: Parameters<typeof compareOpen>[1], planned: number | null) => {
-    const found = compareOpen(open(1.85, 1), own, planned, text, gap, "fr", t);
+    const found = compareOpen(open(1.85, 1), own, planned, text, gap, "compté", "fr", t);
     return found && [found.title, ...found.rows.map((row) => row.value)];
   };
 
-  it("porte sur les mêmes minutes : l'écart est celui que montre la courbe", () => {
-    // 51 minutes à 1,33 kW face à 1,12 kWh prévus pour l'heure : 1,13 et 1,12 semblaient égaux.
-    expect(read({ ...mean(1.33, 1.85, 1), kwh: 1.13 }, 1.12)).toEqual(["1h – 1h51", "≈ 0.95", "1.13", "≈ 0.18"]);
+  it("donne les points de la courbe, puis l'énergie déjà comptée", () => {
+    // 01/01/2027 à 4h24 : « 0,42 kWh » à côté de points à 1,05 et 1,3.
+    const own = { kw: 1.05, kwh: 0.42, at: 1.2, last_kw: 1.3, until: 1.4 };
+    expect(read(own, 1.71)).toEqual(["1h – 1h24", "1.71 kW", "1.05 kW", "1.30 kW", "0.42"]);
+    expect(compareOpen(open(1.4, 1), own, 1.71, text, gap, "compté", "fr", t)?.rows.map((row) => row.label)).toEqual(["next.first_forecast", "next.measured", "next.last_quarter", "compté"]);
+    // Un envoi : sa puissance est négative comme la courbe, son énergie porte son nom.
+    expect(read({ ...own, kw: -1.05, kwh: -0.42, last_kw: -1.05 }, -0.4)).toEqual(["1h – 1h24", "−0.40 kW", "−1.05 kW", "0.42"]);
   });
 
   it("n'arrondit rien pour une heure mesurée jusqu'au bout", () => {
@@ -185,7 +200,7 @@ describe("première prévision face à l'heure entamée", () => {
 
   it("ne chiffre pas l'écart d'un niveau ni sans prévision", () => {
     expect(read({ percent: 53, until: 1.85 }, 60)?.at(-1)).toBe("—");
-    expect(read(mean(1, 1.85, 1), null)?.slice(1)).toEqual(["—", "0.85", "—"]);
+    expect(read(mean(1, 1.85, 1), null)?.slice(1)).toEqual(["—", "1.00 kW", "1.10 kW", "0.85"]);
     expect(read(undefined, 1)).toBeNull();
   });
 });
