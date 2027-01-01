@@ -1,7 +1,7 @@
 // Planning : Maintenant (la maison en ce moment, l'appareil à lancer, la suite), Journée (un jour
 // au choix, son fil et son bilan) et Semaine (sept jours, et le détail du jour choisi).
 
-import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { useCurrency } from "../i18n/currency";
 import { useI18n } from "../i18n/I18nProvider";
@@ -16,6 +16,7 @@ import solar from "./assets/house-solar.webp";
 import { planAlerts } from "./alerts";
 import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type DayReport } from "./data";
 import { RequestsLink, useDayRequests } from "./DayRequests";
+import { useFullScreen } from "./fullScreen";
 import { useHouse } from "./home";
 import { Pool } from "./Pool";
 import { useStill } from "./motion";
@@ -198,7 +199,10 @@ function useDaylight(report: DayReport | undefined): Daylight | null {
 function Moment({ view, loading: reading, report }: { view: DayView | undefined; loading: boolean; report: DayReport | undefined }) {
   const { language, t } = useI18n();
   const house = useHouse();
-  const { open } = usePanel();
+  const { panel, open } = usePanel();
+  const frame = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+  const { full, onClick } = useFullScreen(panel ? () => open(null) : null);
   const { now, loading: waiting } = useNow();
   const loading = reading || waiting;
   const hasSun = view ? view.solar !== false : house.solar;
@@ -261,7 +265,18 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
   });
   return (
     <>
-    <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={longText(now)} data-pool={pool !== undefined || undefined}>
+    {/* Sa place dans la page, gardée : au retour, rien n'a bougé. */}
+    {full && <div className="nx-scene-place" style={{ height }} />}
+    <div
+      ref={frame}
+      className="nx-scene"
+      data-full={full || undefined}
+      onClick={(event) => {
+        if (!full) setHeight([...(frame.current?.children ?? [])].reduce((sum, child) => sum + child.getBoundingClientRect().height, 0));
+        onClick(event);
+      }}
+    >
+    <div className="nx-moment" role="group" aria-label={t("next.moment")} data-long={full ? undefined : longText(now)} data-pool={pool !== undefined || undefined}>
       {tone && <Shade tone={tone} />}
       {roof ? <RoofedHouse groups={roof} bare={bare} shade={shade} /> : (
         // Tant que la maison n'est pas lue, son toit n'est pas connu : pas de panneaux qui changent sous les yeux.
@@ -296,6 +311,7 @@ function Moment({ view, loading: reading, report }: { view: DayView | undefined;
       ))}
     </div>
     <Age now={now} />
+    </div>
     </>
   );
 }
