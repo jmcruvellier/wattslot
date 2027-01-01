@@ -8,6 +8,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import { RUN_EVENT } from "../plan/planView";
 import { TODAY, WEEK } from "../plan/testViews";
 import NextApp from "./NextApp";
+import { forgetInstant } from "./instant";
 import { balance, dayReport, reportHour } from "./testData";
 
 const sensor = (entity: string, role: string) => ({ entity_id: entity, role, resets_daily: false, phase: null, issues: [] });
@@ -2011,5 +2012,62 @@ describe("nouveau design", () => {
     const right = screen.getByRole("region", { name: "Détail" });
     expect(await within(right).findByRole("heading", { name: "Filtration" })).toBeInTheDocument();
     expect(window.location.hash).toBe("#/today");
+  });
+
+  describe("Batteries de Maintenant", () => {
+    const at = "2026-10-14T14:30:00+02:00";
+    const some = (count: number) => Array.from({ length: count }, (_, index) => device(`b${index + 1}`, "Battery", `Batterie ${index + 1}`));
+    const levels = (values: (number | null)[]) => ({
+      "api/instant": { moment: at, batteries: values.map((soc, index) => ({ key: `b${index + 1}`, ...(soc === null ? {} : { soc_percent: soc }) })) },
+    });
+    const all = (selector: string) => document.querySelectorAll(selector);
+
+    it("sans batterie, aucun boîtier", async () => {
+      serve([WASHER, SOLAR]);
+      await open("#/today");
+      await waitFor(() => expect(document.querySelector(".nx-moment > img")).not.toBeNull());
+      expect(document.querySelector(".nx-batteries")).toBeNull();
+    });
+
+    it("une jauge par batterie, barrée sans relevé, pas à 0 % ; les niveaux au survol et la fiche au clic", async () => {
+      serve([WASHER, ...some(3)], levels([62, null, 0]));
+      await open("#/today");
+      const group = await screen.findByLabelText(/^Batterie 1 : 62 %, Batterie 2 : .+, Batterie 3 : 0 %$/);
+      expect(all(".nx-battery-box")).toHaveLength(3);
+      expect(all(".nx-battery-level")).toHaveLength(2);
+      expect(all(".nx-battery-level")[1]).toHaveAttribute("height", "0");
+      expect([...all(".nx-battery-level")].map((level) => level.getAttribute("data-charge"))).toEqual(["medium", "low"]);
+      expect(all(".nx-battery-unread")).toHaveLength(1);
+      await userEvent.hover(group);
+      expect(document.querySelector(".nx-batteries-reading")).toHaveTextContent(/Batterie 162 %/);
+      await userEvent.setup().click(group);
+      const right = screen.getByRole("region", { name: "Détail" });
+      expect(await within(right).findByRole("heading", { name: "Batteries" })).toBeInTheDocument();
+      expect(window.location.hash).toBe("#/today");
+    });
+
+    it("pas encore lue, ni fenêtre vide ni jauge ; un relevé ancien est dit, pour la seule batterie concernée", async () => {
+      forgetInstant();
+      serve([WASHER, ...some(2)], {
+        "api/instant": { moment: at, batteries: [{ key: "b1", soc_percent: 62, reading: { at: "2026-10-14T13:00:00+02:00", old: true } }, { key: "b2", soc_percent: 35 }] },
+      });
+      const real = globalThis.fetch;
+      let answer = () => {};
+      vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (String(url).includes("api/instant") ? new Promise<Response>((resolve) => (answer = () => resolve(real(url, init)))) : real(url, init)));
+      await open("#/today");
+      await waitFor(() => expect(all(".nx-battery-box")).toHaveLength(2));
+      expect(all(".nx-battery-window, .nx-battery-level, .nx-battery-unread")).toHaveLength(0);
+      answer();
+      expect(await screen.findByLabelText(/^Batterie 1 : 62 %, .*13.*, Batterie 2 : 35 %$/)).toBeInTheDocument();
+      expect(all(".nx-battery-window")).toHaveLength(2);
+    });
+
+    it("au-delà de quatre : quatre boîtiers, le nombre dans l'angle et tous les niveaux dits", async () => {
+      serve(some(6), levels([10, 20, 30, 40, 50, 60]));
+      await open("#/today");
+      expect(await screen.findByLabelText(/Batterie 6 : 60 %$/)).toBeInTheDocument();
+      expect(all(".nx-battery-box")).toHaveLength(4);
+      expect(screen.getByText("6 batteries")).toBeInTheDocument();
+    });
   });
 });

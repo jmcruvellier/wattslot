@@ -2180,6 +2180,95 @@ html[data-design="next"] .nx select.nx-period-select {
   opacity: 1;
 }
 
+/* Les batteries : sur la façade, calées sur la maison (HouseBatteries.tsx). */
+.nx-batteries {
+  position: absolute;
+  pointer-events: none;
+}
+
+.nx-batteries > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.nx-battery-shadow {
+  fill: rgb(58 44 28 / 30%);
+  filter: blur(3px);
+}
+
+.nx-battery-side {
+  fill: #b9b5aa;
+}
+
+.nx-battery-box {
+  fill: #dddad1;
+  stroke: #aaa69c;
+}
+
+.nx-battery-window {
+  fill: #303b40;
+}
+
+.nx-battery-level {
+  fill: #579e83;
+}
+
+.nx-battery-level[data-charge="medium"] {
+  fill: #d9963f;
+}
+
+.nx-battery-level[data-charge="low"] {
+  fill: #e46a57;
+}
+
+.nx-battery-unread {
+  stroke: #b4babc;
+  stroke-width: 5;
+}
+
+.nx-batteries-open {
+  outline: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.nx-battery-hit,
+.nx-battery-touch {
+  fill: transparent;
+}
+
+.nx-battery-touch {
+  display: none;
+}
+
+.nx-batteries-open:is(:hover, :focus-visible) .nx-battery-hit {
+  fill: rgb(255 255 255 / 14%);
+}
+
+.nx-batteries-open:focus-visible .nx-battery-hit {
+  stroke: var(--nx-accent);
+  stroke-width: 4;
+}
+
+.nx-batteries-reading {
+  bottom: 100%;
+  left: 28.5%; /* au-dessus de la colonne de gauche */
+  transform: translateX(-50%);
+}
+
+.nx-batteries-reading[data-both] {
+  left: 50%;
+}
+
+/* Au doigt, un boîtier est trop petit pour être visé. */
+@media (max-width: 899px), (hover: none) {
+  .nx-battery-touch {
+    display: block;
+  }
+}
+
 /* La piscine : devant la maison, calée sur elle (Pool.tsx). */
 .nx-pool {
   position: absolute;
@@ -2194,7 +2283,7 @@ html[data-design="next"] .nx select.nx-period-select {
   overflow: visible;
 }
 
-.nx-roofed[data-ready="false"] ~ .nx-pool {
+.nx-roofed[data-ready="false"] ~ :is(.nx-batteries, .nx-pool) {
   opacity: 0;
 }
 

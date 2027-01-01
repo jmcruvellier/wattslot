@@ -98,8 +98,9 @@ export function sceneOf(now: DayWeather["now"] | undefined): Scene {
 
 export const mix = (from: number, to: number, part: number) => from + (to - from) * part;
 
-// Lumière sur la maison : rouge, vert, bleu, puis saturation.
-const TONES: Record<Moment, [number, number, number, number]> = {
+/** Lumière sur la maison : rouge, vert, bleu, puis saturation. */
+export type Tone = [number, number, number, number];
+const TONES: Record<Moment, Tone> = {
   day: [1, 1, 1, 1],
   dawn: [0.93, 0.89, 0.86, 0.95],
   dusk: [0.86, 0.79, 0.72, 0.95],
@@ -107,11 +108,11 @@ const TONES: Record<Moment, [number, number, number, number]> = {
 };
 
 /** Ce que la lumière fait à l'image de la maison ; ``null`` : rien, en plein jour. */
-export function toneOf(light: Light, scene: Scene): [number, number, number, number] | null {
+export function toneOf(light: Light, scene: Scene): Tone | null {
   const grey = scene.sky === "covered";
   const dim = !grey ? 1 : scene.heavy || scene.storm ? 0.8 : 0.9;
   const [red, green, blue, colour] = TONES[light.from].map((value, index) => mix(value, TONES[light.to][index], light.part));
-  const tone: [number, number, number, number] = [red * dim, green * dim, blue * dim, colour * (grey ? 0.78 : 1)];
+  const tone: Tone = [red * dim, green * dim, blue * dim, colour * (grey ? 0.78 : 1)];
   return tone.every((value) => value === 1) ? null : tone;
 }
 

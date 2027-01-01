@@ -19,6 +19,7 @@ import { shiftDay, useApi, useDay, useDayHour, useNowMinute, useWeekView, type D
 import { RequestsLink, useDayRequests } from "./DayRequests";
 import { useFullScreen } from "./fullScreen";
 import { useHouse } from "./home";
+import { HouseBatteries } from "./HouseBatteries";
 import { Pool } from "./Pool";
 import { useStill } from "./motion";
 import { reopenPace, usePace, widenPace } from "./pace";
@@ -33,6 +34,7 @@ import { unread, wholeNow, type Source } from "./installation";
 import { ageText, longText, ownPower, readingNote, useNow, watts, type LiveNow } from "./instant";
 import { cycleState, dayRows, elapsed, type DayRow, type RowState } from "./model";
 import { usePanel, useRequestsTab, type Which } from "./panel";
+import { SHOWN } from "./wall";
 import { DaySummary, type SummaryTab } from "./Report";
 import { useShell } from "./shell";
 import { DarkScreen, useHouseSleep } from "./sleep";
@@ -243,6 +245,7 @@ function House({ view, loading: reading, report, full }: MomentProps & { full: b
   const roof = hasSun ? roofOf(house) : null;
   // Sa place se prend sur la maison, plus petite : seulement une fois les équipements connus.
   const pool = house.ready ? house.devices.find((device) => device.kind === "PoolPump") : undefined;
+  const batteries = house.ready ? house.devices.filter((device) => device.kind === "Battery") : [];
   const minute = useNowMinute();
   const daylight = useDaylight(report);
   const scene = sceneOf(report?.weather?.now);
@@ -294,7 +297,8 @@ function House({ view, loading: reading, report, full }: MomentProps & { full: b
     hasBattery
       ? {
           which: "battery",
-          name: t(count > 1 ? "next.batteries" : "next.battery"),
+          // La façade n'en montre que quatre : au-delà, leur nombre est dit ici.
+          name: count > SHOWN ? t("next.count_batteries", { count }) : t(count > 1 ? "next.batteries" : "next.battery"),
           ...read("battery"),
         }
       : { which: "battery", name: t("next.battery"), value: "—", state: t("next.state.not_installed_f"), off: true },
@@ -317,6 +321,7 @@ function House({ view, loading: reading, report, full }: MomentProps & { full: b
           <Plants wind={sway} tone={tone} source={picture} roofed={roof !== null} onBare={setBare} />
         </Suspense>
       )}
+      {batteries.length > 0 && <HouseBatteries devices={batteries} tone={tone} shade={shade} roofed={roof !== null} />}
       {pool && <Pool device={pool} light={light} scene={scene} wind={wind} tone={tone} shade={shade} roofed={roof !== null} />}
       {light && house.ready && (
         <Suspense fallback={null}>
