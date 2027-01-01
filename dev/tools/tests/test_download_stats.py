@@ -94,6 +94,37 @@ def test_the_version_pages_stop_once_every_release_is_found(
     assert len(fetched) == 3  # page du paquet, puis versions pages 1 et 2
 
 
+def test_an_old_release_is_found_behind_hundreds_of_development_images(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def web_get(path: str) -> str:
+        if "/package/" in path:
+            return PACKAGE_PAGE
+        page = int(path.rsplit("page=", 1)[1])
+        return version_row(["0.9.0"] if page == 30 else [f"sha-{page:07x}"], "9")
+
+    monkeypatch.setattr(ds, "web_get", web_get)
+
+    assert ds.image_downloads("o", "p", {"0.9.0"})["by_tag"] == {"0.9.0": 9}
+
+
+def test_releases_beyond_the_page_limit_are_reported(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def web_get(path: str) -> str:
+        if "/package/" in path:
+            return PACKAGE_PAGE
+        return version_row(["0.9.5" if path.endswith("page=1") else "sha-1a2b3c4"], "27")
+
+    monkeypatch.setattr(ds, "web_get", web_get)
+    monkeypatch.setattr(ds, "MAX_VERSION_PAGES", 2)
+
+    image = ds.image_downloads("o", "p", {"0.9.5", "0.9.1", "0.9.0"})
+
+    assert image["by_tag"] == {"0.9.5": 27}
+    assert "0.9.0, 0.9.1" in capsys.readouterr().err
+
+
 def test_a_later_version_page_in_error_keeps_the_total_and_the_versions_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -47,8 +47,10 @@ from pathlib import Path
 API = "https://api.github.com"
 WEB = "https://github.com"
 USER_AGENT = "wattslot-download-stats"
-# Pages de versions lues au plus (50 versions par page) : les releases sont en tête.
-MAX_VERSION_PAGES = 10
+# Pages de versions lues au plus (50 versions par page, les plus récentes en tête). Chaque image
+# ``sha-…`` repousse les anciennes releases plus loin ; la lecture s'arrête dès qu'elles sont
+# toutes trouvées, cette limite n'est qu'un garde-fou.
+MAX_VERSION_PAGES = 100
 # Les pages des paquets sont lentes à générer : la première requête prend une dizaine de
 # secondes et finit souvent en 504, la suivante est servie en cache. Pauses avant chaque
 # nouvel essai, en secondes.
@@ -166,6 +168,13 @@ def image_downloads(owner: str, package: str, wanted: set[str]) -> dict:
                     by_tag[tag] = version["downloads"]
         if not versions or wanted <= by_tag.keys():
             break
+    else:
+        missing = ", ".join(sorted(wanted - by_tag.keys()))
+        print(
+            f"Avertissement : versions de l'image non trouvées en {MAX_VERSION_PAGES} pages"
+            f" ({missing}).",
+            file=sys.stderr,
+        )
     return {"package": f"ghcr.io/{owner}/{package}", "total": total, "by_tag": by_tag}
 
 
