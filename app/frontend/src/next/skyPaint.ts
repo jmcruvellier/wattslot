@@ -334,7 +334,8 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
       const moved = time * 7 * (wind + 0.15);
       context.globalAlpha = covered ? 0.8 : 0.75;
       spread(context, cloudy, moved, bounds, bounds.top - 20, 400);
-      if (covered) spread(context, cloudy, moved * 0.6, bounds, bounds.top + 40, 460);
+      // Commencée hors de la toile, comme la première : son haut net y traçait une ligne.
+      if (covered) spread(context, cloudy, moved * 0.6, bounds, bounds.top - 20, 520);
     }
     if (veil) {
       context.globalAlpha = 0.35;
