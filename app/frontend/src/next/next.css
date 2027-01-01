@@ -10464,6 +10464,113 @@ html:has(.nx-ask[data-large]) {
   }
 }
 
+/* Fiabilité, critère par critère. Gris neutre : une couleur y dirait un niveau. */
+.nx-follow {
+  --nx-follow-grey: color-mix(in srgb, var(--text) 48%, transparent);
+}
+
+.nx-flag {
+  fill: var(--text);
+}
+
+.nx-follow-weight {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+
+.nx .nx-follow-weight > dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: var(--s2) var(--s3);
+  margin: 0;
+}
+
+.nx-follow-weight > dl > div {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+}
+
+.nx .nx-follow-weight dd {
+  margin: 0;
+  text-align: right;
+}
+
+.nx-follow-weight dd[aria-hidden] {
+  height: calc(0.8 * var(--sz));
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.nx-follow-weight i {
+  display: block;
+  width: calc(100% * var(--part));
+  height: 100%;
+  border-radius: 3px;
+  background: var(--nx-follow-grey);
+}
+
+.nx-follow-weight [data-first] {
+  font-weight: 650;
+}
+
+.nx-follow-weight [data-first] i {
+  background: var(--text);
+}
+
+.nx-follow-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.nx-follow-picked strong {
+  font-weight: 650;
+}
+
+.nx .nx-follow-picked > .nx-link {
+  margin-left: auto;
+}
+
+.nx .nx-follow-criteria > * + :is(h3, .nx-follow-head) {
+  margin-top: var(--s3);
+}
+
+.nx-criterion {
+  display: grid;
+  row-gap: var(--s1);
+}
+
+.nx-criterion + .nx-criterion {
+  border-top: 1px solid var(--border);
+}
+
+.nx-follow .nx-criterion > .nx-plot {
+  height: calc(9 * var(--sz));
+}
+
+.nx-follow-criteria:not([data-period="day"]) > .nx-criterion[data-key="battery"] > .nx-plot,
+.nx-follow-criteria[data-period="year"] > .nx-criterion > .nx-plot {
+  height: calc(7.4 * var(--sz));
+}
+
+.nx-follow-criteria[data-period="year"] > .nx-plot {
+  height: calc(10 * var(--sz));
+}
+
+/* Le jour ou l'heure choisis ici ne changent pas la période : un fond, pas le cadre de celle-ci. */
+.nx-follow-criteria .nx-slice[data-picked="true"] {
+  fill: color-mix(in srgb, var(--text) 11%, transparent);
+  stroke: none;
+}
+
 /* ---- Bilan, appareils : payé et économisé ---- */
 .nx-savings {
   display: grid;

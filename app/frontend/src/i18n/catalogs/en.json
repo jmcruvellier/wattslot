@@ -3896,7 +3896,7 @@
         "poor": "low"
       },
       "judged_how": "How it is judged",
-      "judged_text": "Once a day is over, its first forecast is compared with the measurements: sun, consumption of the home and battery level. The day takes the level of the worst of the three. It is not judged if too many measurements are missing, or if the first forecast was not kept.",
+      "judged_text": "Once a day is over, its first forecast is compared with the measurements: sun, consumption of the home and battery level. The day takes the level of the worst of the three. It is not judged if too many measurements are missing, or if the first forecast was not kept. When two of them share the worst level, the one furthest beyond its own threshold is said to have weighed most. A battery gap can also come from an imprecise forecast of the sun or the consumption. To the right of each name, the usual gap: half of the days are closer, the other half further.",
       "starts": "No day has been judged yet. The first one will be after midnight, once the day has been measured.",
       "since": "Days have been judged since {date}.",
       "by_confidence": "Accuracy by confidence given",
@@ -3915,7 +3915,11 @@
         "none": "No judged day in this period.",
         "sun": "Sun",
         "house": "Home",
-        "capacity": "{percent} of its capacity"
+        "capacity": "{percent} of its capacity",
+        "more": "{percent} more than forecast",
+        "less": "{percent} less than forecast",
+        "usual_of": "{percent} usual gap",
+        "usual_capacity": "usual gap {percent} of its capacity"
       },
       "day_before": "the day before",
       "week_before": "the week before",
@@ -3942,7 +3946,37 @@
       "pair": "{name}: {value}",
       "without_price": "Without a known price",
       "unpriced": "{count} h without a known price, not in this amount.",
-      "uncounted": "{count} h without a known price are not counted in it."
+      "uncounted": "{count} h without a known price are not counted in it.",
+      "weight": {
+        "title": "What weighed most",
+        "day": "What weighed most on the rating:",
+        "among_one": "out of {count} fair or poor day",
+        "among_other": "out of {count} fair or poor days",
+        "none": "Every judged day was well forecast.",
+        "few": "Too few days to show a trend.",
+        "unknown": "Not known"
+      },
+      "by_hour": "Gap per hour",
+      "by_hour_text": "Measured minus forecast. Above zero: more than forecast; below: less. Opposite gaps cancel out over the day.",
+      "hours_gone": "The hourly detail is no longer available: the first forecast of a day is kept for 90 days.",
+      "by_day": "Gap per day",
+      "by_day_text": "Above zero: more than forecast; below: less than forecast. ▾: this one weighed most on the rating of the day.",
+      "days_by_month": "Reliability of the days, per month",
+      "weight_by_month": "Days when each one weighed most, per month",
+      "weight_by_month_text": "Number of fair or poor days whose rating came mainly from it.",
+      "day_unit": "d",
+      "signs": {
+        "more_one": "More than forecast on {count} day out of {total}",
+        "more_other": "More than forecast on {count} days out of {total}",
+        "less_one": "Less than forecast on {count} day out of {total}",
+        "less_other": "Less than forecast on {count} days out of {total}",
+        "even": "As many days above the forecast as below",
+        "battery": "Average gap of the level, whether higher or lower than forecast"
+      },
+      "open_report": "Open in Report",
+      "pick_hour": "Enter selects this hour.",
+      "pick_day": "Enter selects this day.",
+      "pick_month": "Enter selects this month."
     },
     "wake_house": "Light the house again"
   },

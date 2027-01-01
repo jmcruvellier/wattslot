@@ -23,6 +23,7 @@
   - A **Tracking** button, to the right of **Devices**: what the sun and the battery saved, and how reliable the forecasts were, by day, week, month or year. Touch a bar to choose its period.
   - Enter what the installation cost, and the grants, in **Settings › Price of the installation**: a gauge shows the part already covered and, after twelve months of measurements, the year when it will be. This price changes nothing in the plan.
   - The report and the reliability of each day are now kept for good. Reliability starts with the days whose first forecast was kept; older days are not rebuilt.
+  - **What weighed most** shows, over the period, whether the sun, the home or the battery lowered the reliability of the forecasts, with one chart for each: hour by hour, day by day or month by month.
   - **Report** has a **Week**, and its **Devices** tab says what each device paid to the grid and what the sun and the battery saved it. The total is the saving of the home.
   - On a phone, the menu has six buttons: each one takes the width of its name, and no word is cut.
 
@@ -156,6 +157,7 @@
   - Un bouton **Suivi**, à droite d'**Appareils** : ce que le soleil et la batterie ont économisé, et si les prévisions étaient fiables, par jour, semaine, mois ou année. Touchez une barre pour choisir sa période.
   - Saisissez ce que l'installation a coûté, et les aides, dans **Réglages › Prix de l'installation** : une jauge montre la part déjà couverte et, après douze mois de mesures, l'année où elle le sera en entier. Ce prix ne change rien au plan.
   - Le bilan et la fiabilité de chaque jour sont désormais gardés pour de bon. La fiabilité commence aux jours dont la première prévision a été gardée ; les plus anciens ne sont pas reconstruits.
+  - **Ce qui a le plus pesé** montre, sur la période, qui du soleil, de la maison ou de la batterie a fait baisser la fiabilité des prévisions, avec un graphique pour chacun : heure par heure, jour par jour ou mois par mois.
   - **Bilan** a une **Semaine**, et son onglet **Appareils** dit ce que chaque appareil a payé au réseau et ce que le soleil et la batterie lui ont économisé. Le total est l'économie de la maison.
   - Sur téléphone, le menu a six boutons : chacun prend la largeur de son nom, et aucun mot n'est coupé.
 

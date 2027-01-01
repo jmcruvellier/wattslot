@@ -3896,7 +3896,7 @@
         "poor": "laag"
       },
       "judged_how": "Zo wordt beoordeeld",
-      "judged_text": "Na afloop van een dag wordt de eerste voorspelling vergeleken met de metingen: zon, verbruik van het huis en batterijniveau. De dag krijgt het niveau van de zwakste van de drie. Hij wordt niet beoordeeld als er te veel metingen ontbreken of als de eerste voorspelling niet is bewaard.",
+      "judged_text": "Na afloop van een dag wordt de eerste voorspelling vergeleken met de metingen: zon, verbruik van het huis en batterijniveau. De dag krijgt het niveau van de zwakste van de drie. Hij wordt niet beoordeeld als er te veel metingen ontbreken of als de eerste voorspelling niet is bewaard. Hebben er twee hetzelfde zwakste niveau, dan woog degene die zijn eigen drempel het meest overschrijdt het zwaarst. Een afwijking van de batterij kan ook komen door een onnauwkeurige voorspelling van de zon of het verbruik. Rechts van elke naam de gebruikelijke afwijking: de helft van de dagen wijkt minder af, de andere helft meer.",
       "starts": "Er is nog geen dag beoordeeld. De eerste volgt na middernacht, zodra de dag is gemeten.",
       "since": "Dagen worden beoordeeld sinds {date}.",
       "by_confidence": "Nauwkeurigheid per opgegeven vertrouwen",
@@ -3915,7 +3915,11 @@
         "none": "Geen beoordeelde dag in deze periode.",
         "sun": "Zon",
         "house": "Huis",
-        "capacity": "{percent} van de capaciteit"
+        "capacity": "{percent} van de capaciteit",
+        "more": "{percent} meer dan voorspeld",
+        "less": "{percent} minder dan voorspeld",
+        "usual_of": "{percent} gebruikelijke afwijking",
+        "usual_capacity": "gebruikelijke afwijking {percent} van de capaciteit"
       },
       "day_before": "de dag ervoor",
       "week_before": "de week ervoor",
@@ -3942,7 +3946,37 @@
       "pair": "{name}: {value}",
       "without_price": "Zonder bekende prijs",
       "unpriced": "{count} u zonder bekende prijs, niet in dit bedrag.",
-      "uncounted": "{count} u zonder bekende prijs tellen niet mee."
+      "uncounted": "{count} u zonder bekende prijs tellen niet mee.",
+      "weight": {
+        "title": "Wat het zwaarst woog",
+        "day": "Wat het zwaarst woog voor de beoordeling:",
+        "among_one": "van {count} matige of zwakke dag",
+        "among_other": "van {count} matige of zwakke dagen",
+        "none": "Alle beoordeelde dagen zijn goed voorspeld.",
+        "few": "Te weinig dagen om een trend te zien.",
+        "unknown": "Niet bekend"
+      },
+      "by_hour": "Afwijking per uur",
+      "by_hour_text": "Gemeten min voorspeld. Boven nul: meer dan voorspeld; eronder: minder. Tegengestelde afwijkingen heffen elkaar over de dag op.",
+      "hours_gone": "De details per uur zijn niet meer beschikbaar: de eerste voorspelling van een dag wordt 90 dagen bewaard.",
+      "by_day": "Afwijking per dag",
+      "by_day_text": "Boven nul: meer dan voorspeld; eronder: minder. ▾: woog het zwaarst voor de beoordeling van de dag.",
+      "days_by_month": "Betrouwbaarheid van de dagen, per maand",
+      "weight_by_month": "Dagen waarop elk criterium het zwaarst woog, per maand",
+      "weight_by_month_text": "Aantal matige of zwakke dagen waarvan de beoordeling vooral hierdoor kwam.",
+      "day_unit": "d",
+      "signs": {
+        "more_one": "Meer dan voorspeld op {count} van {total} dagen",
+        "more_other": "Meer dan voorspeld op {count} van {total} dagen",
+        "less_one": "Minder dan voorspeld op {count} van {total} dagen",
+        "less_other": "Minder dan voorspeld op {count} van {total} dagen",
+        "even": "Evenveel dagen boven als onder de voorspelling",
+        "battery": "Gemiddelde afwijking van het niveau, hoger of lager dan voorspeld"
+      },
+      "open_report": "Openen in Overzicht",
+      "pick_hour": "Enter kiest dit uur.",
+      "pick_day": "Enter kiest deze dag.",
+      "pick_month": "Enter kiest deze maand."
     },
     "wake_house": "Huis weer aanzetten"
   },

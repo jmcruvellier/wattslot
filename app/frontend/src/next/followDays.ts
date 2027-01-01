@@ -22,6 +22,7 @@ export interface FollowDay {
   cost_eur: number | null;
   saved_eur: number | null; // aucun : maison sans panneaux ni batterie, ou jour sans prix
   level: Level | null; // précision constatée
+  worst: GapKey | null; // critère qui a donné ce niveau ; aucun : il n'a pas été gardé
   confidence: Level | null; // annoncée avant la journée
   production_gap: number | null; // en % du prévu
   consumption_gap: number | null;
@@ -210,4 +211,35 @@ export function byConfidence(days: FollowDay[]): ByConfidence[] {
     for (const day of days) if (day.confidence === confidence && day.level) levels[day.level] += 1;
     return { confidence, levels, judged: levels.good + levels.fair + levels.poor };
   }).filter((one) => one.judged > 0);
+}
+
+/** Niveau d'un écart, avec les seuils du serveur (forecast_accuracy.py), comparés à l'écart tel
+ * qu'on le lit : arrondi à l'unité. */
+export const THRESHOLDS: Record<GapKey, [number, number]> = { production: [10, 20], consumption: [10, 20], battery: [5, 12] };
+export function gapLevel(key: GapKey, gap: number): Level {
+  const size = Math.floor(Math.round(Math.abs(gap) * 1000) / 1000 + 0.5);
+  const [good, fair] = THRESHOLDS[key];
+  return size <= good ? "good" : size <= fair ? "fair" : "poor";
+}
+
+export interface Weighed {
+  bad: number; // jours moyens ou faibles
+  counts: Record<GapKey, number>; // leur critère principal
+  unknown: number; // jours dont il n'a pas été gardé
+  first: GapKey | null; // nettement en tête
+}
+
+/** En dessous, aucun critère n'est mis en avant : un ou deux jours ne font pas une tendance. */
+export const TREND = 4;
+
+/** Combien de fois chaque critère a donné la note d'un jour moyen ou faible. Le premier n'est nommé
+ * que si les jours inconnus ne peuvent pas changer l'ordre. */
+export function weigh(days: FollowDay[], keys: GapKey[]): Weighed {
+  const bad = days.filter((day) => day.level !== null && day.level !== "good");
+  const counts = { production: 0, consumption: 0, battery: 0 };
+  for (const day of bad) if (day.worst && keys.includes(day.worst)) counts[day.worst] += 1;
+  const unknown = bad.length - keys.reduce((sum, key) => sum + counts[key], 0);
+  const [one, two] = [...keys].sort((a, b) => counts[b] - counts[a]);
+  const leads = bad.length >= TREND && two !== undefined && counts[one] - counts[two] > unknown;
+  return { bad: bad.length, counts, unknown, first: leads ? one : null };
 }

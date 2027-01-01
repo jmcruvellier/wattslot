@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { shiftDay } from "./data";
-import { byConfidence, defaultIndex, groupsOf, netPrice, paybackOf, slide, usualGap, type FollowDay } from "./followDays";
+import { byConfidence, defaultIndex, groupsOf, netPrice, paybackOf, slide, usualGap, gapLevel, weigh, type FollowDay } from "./followDays";
 import { parseNext } from "./routes";
 
 const day = (date: string, more: Partial<FollowDay> = {}): FollowDay => ({
@@ -16,6 +16,7 @@ const day = (date: string, more: Partial<FollowDay> = {}): FollowDay => ({
   cost_eur: 2,
   saved_eur: 1,
   level: null,
+  worst: null,
   confidence: null,
   production_gap: null,
   consumption_gap: null,
@@ -25,6 +26,20 @@ const day = (date: string, more: Partial<FollowDay> = {}): FollowDay => ({
 const days = (first: string, count: number, more: (index: number) => Partial<FollowDay> = () => ({})) => Array.from({ length: count }, (_, index) => day(shiftDay(first, index), more(index)));
 
 describe("suivi", () => {
+  it("compte le critère principal des jours moyens ou faibles, et n'en nomme un que s'il est seul en tête", () => {
+    const keys = ["production", "consumption", "battery"] as const;
+    const from = (worst: FollowDay["worst"][]) => weigh([...days("2026-06-01", worst.length, (index) => ({ level: "fair", worst: worst[index] })), day("2026-07-01", { level: "good", worst: "battery" }), day("2026-07-02")], [...keys]);
+    expect(from(["production", "production", "production", "battery"])).toEqual({ bad: 4, unknown: 0, first: "production", counts: { production: 3, consumption: 0, battery: 1 } });
+    expect(from(["production", "production", "production"]).first).toBeNull(); // trop peu de jours
+    expect(from(["production", "production", "battery", "battery"]).first).toBeNull(); // à égalité
+    expect(from(["production", "production", "battery", null]).first).toBeNull(); // l'inconnu peut égaler
+  });
+
+  it("donne à un écart le niveau de celui qu'on lit", () => {
+    expect([10.4, -10.5, 20.49, 20.5].map((gap) => gapLevel("production", gap))).toEqual(["good", "fair", "fair", "poor"]);
+    expect([5.4, 5.5, 12.5].map((gap) => gapLevel("battery", gap))).toEqual(["good", "fair", "poor"]);
+  });
+
   it("regroupe sans trou, une semaine du lundi au dimanche même entre deux années", () => {
     const rows = days("2026-12-24", 14);
     expect(groupsOf(rows, "week", "2027-01-06").map((one) => [one.start, one.end, one.days.length, one.open])).toEqual([

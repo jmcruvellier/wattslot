@@ -11,11 +11,11 @@ import { ShellContext, type Shell } from "./shell";
 
 const row = (day: string, more: Partial<FollowDay> = {}): FollowDay => ({
   day, hours: 24, hours_missing: 0, hours_priced: 24, consumption_kwh: 10, own_kwh: 5, production_kwh: 8, sold_kwh: 1, cost_eur: 1, saved_eur: 2,
-  level: null, confidence: null, production_gap: null, consumption_gap: null, battery_gap: null, ...more,
+  level: null, worst: null, confidence: null, production_gap: null, consumption_gap: null, battery_gap: null, ...more,
 });
 const DATA: FollowData = {
   solar: true, battery: true, today: "2026-06-03", installation: { purchases: [] },
-  rows: [row("2026-06-01"), row("2026-06-02", { level: "good", confidence: "good", production_gap: -4.2, consumption_gap: 6.1, battery_gap: 2.4 }), row("2026-06-03", { hours: 10 })],
+  rows: [row("2026-06-01"), row("2026-06-02", { level: "good", worst: "consumption", confidence: "good", production_gap: -4.2, consumption_gap: 6.1, battery_gap: 2.4 }), row("2026-06-03", { hours: 10 })],
 };
 
 beforeEach(() => {
@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 async function show(period: Period, start: string | null, more: Partial<FollowData> = {}) {
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...DATA, ...more }), { headers: { "content-type": "application/json" } })));
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => String(url).includes("history/day/") ? new Response("{}", { status: 404 }) : new Response(JSON.stringify({ ...DATA, ...more }), { headers: { "content-type": "application/json" } })));
   const { container } = render(
     <I18nProvider>
       <ShellContext value={{ today: DATA.today } as Shell}>
@@ -85,6 +85,35 @@ describe("Suivi", () => {
     expect(text).not.toContain("prix couvert");
     expect(text).not.toContain("Autonomie");
     expect(text).not.toContain("Batterie");
+  });
+
+  it("ce qui a le plus pesé : les jours de chaque critère, et le premier mis en avant", async () => {
+    const bad = (index: number, worst: FollowDay["worst"], gap: number) => row(`2026-05-0${index}`, { level: "fair", worst, production_gap: gap, consumption_gap: 4, battery_gap: 2 });
+    const rows = [bad(1, "production", -12), bad(2, "production", -14), bad(3, "production", 11), bad(4, "battery", -3), row("2026-05-05", { level: "good", worst: "production", production_gap: 1, consumption_gap: 1, battery_gap: 1 }), row("2026-06-03", { hours: 10 })];
+    const text = (await show("month", "2026-05-01", { rows }))();
+    expect(text).toContain("Ce qui a le plus pesésur 4 jours moyens ou faiblesSoleil3 joursMaison0 jourBatterie1 jour");
+    expect(text).toContain("Moins que prévu 3 jours sur 5");
+    expect(text).toContain("Lundi 4 mai");
+    expect(document.querySelectorAll(".nx-follow-weight")[0].querySelector("[data-first]")?.textContent).toContain("Soleil");
+    cleanup();
+    const year = (await show("year", "2026-01-01", { rows }))();
+    expect(year).toContain("Mai 2026Soleil 3 joursMaison 0 jourBatterie 1 jour");
+  });
+
+  it("peu de jours, un critère pas gardé, ou rien à expliquer : l'écran le dit", async () => {
+    const text = (await show("month", null, { rows: [row("2026-06-01", { level: "poor" }), ...DATA.rows.slice(1)] }))();
+    expect(text).toContain("Non déterminé1 jour");
+    expect(text).toContain("Trop peu de jours pour dégager une tendance.");
+    expect(document.querySelector("[data-first]")).toBeNull();
+    cleanup();
+    expect((await show("month", null))()).toContain("Tous les jours jugés ont été bien prévus.");
+  });
+
+  it("un jour moyen : le critère qui a le plus pesé, et la fin du détail par heure après 90 jours", async () => {
+    const text = (await show("day", "2026-06-02", { rows: [DATA.rows[0], { ...DATA.rows[1], level: "fair", worst: "consumption", consumption_gap: 17.6 }, DATA.rows[2]] }))();
+    expect(text).toContain("Ce qui a le plus pesé sur la note : Maison");
+    expect(text).toContain("18 % de plus que prévu");
+    await screen.findAllByText(/n'est plus disponible/);
   });
 
   it("aides au-delà des achats : aucun pourcentage", async () => {
