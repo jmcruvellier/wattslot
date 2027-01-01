@@ -27,6 +27,7 @@ de valoir pour ce qui a pris sa place (double clic du 28/12/2026 : lave-linge pu
 La retirer ne touche ni à la demande, ni à son départ prévu, ni à son rappel.
 """
 
+import re
 import sqlite3
 from collections.abc import Collection
 from datetime import UTC, date, datetime
@@ -34,6 +35,7 @@ from datetime import UTC, date, datetime
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel
 
+from wattslot.plan_changes import unchanged
 from wattslot.planning.choices import cycle_of, request_of
 from wattslot.planning.store import PlanStore
 from wattslot.published_sensors import republish
@@ -172,6 +174,13 @@ def list_declared(request: Request) -> list[Declared]:
     ]
 
 
+def _later_cycle(device: str) -> bool:
+    """« Sèche-linge #2 » : confirmer un cycle après le premier sépare une seconde charge lancée
+    derrière la première, et change le plan ; le premier est déjà dans le plan."""
+    rank = re.search(r" #(\d+)$", device)
+    return rank is not None and int(rank[1]) >= 2
+
+
 @router.post("/api/planning/launched", status_code=201)
 def add_declared(
     request: Request, response: Response, body: Declared, background: BackgroundTasks
@@ -192,6 +201,8 @@ def add_declared(
     if any(said.device == device and said.request == uid for said in launches(database, today)):
         response.status_code = 200
     declare(database, today, device, datetime.now(UTC), uid)
+    if not _later_cycle(device):
+        unchanged(request.scope)
     republish(request, background)
     return next(said for said in launches(database, today) if said.device == device)
 
@@ -204,5 +215,7 @@ def remove_declared(
     l'était pour une autre demande que ``uid``. Seule la confirmation est retirée."""
     if not withdraw(request.app.state.database, _today(request), device, uid):
         raise HTTPException(status_code=404, detail="not_declared")
+    if not _later_cycle(device):
+        unchanged(request.scope)
     republish(request, background)
     return Response(status_code=204, background=background)

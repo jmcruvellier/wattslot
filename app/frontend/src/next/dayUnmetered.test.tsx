@@ -43,8 +43,8 @@ function show(devices: DayDevice[], { day = DAY, first_hour = 0, run = 200, put 
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const [url, method] = [String(input), init?.method ?? "GET"];
-      if (method !== "GET") sent.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null });
-      const status = method === "POST" ? run : method === "PUT" ? put : 200;
+      if (method !== "GET" || url === "api/planning/settled") sent.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : null });
+      const status = url === "api/planning/settled" ? run : method === "PUT" ? put : 200;
       return Response.json({ day, first_hour, devices } satisfies DayDevices, { status });
     }),
   );
@@ -80,7 +80,7 @@ it("prévu d'habitude : ne tournera pas, gardé puis recalculé", async () => {
   await waitFor(() => expect(sent).toHaveLength(2));
   expect(sent).toEqual([
     { method: "PUT", url: `api/unmetered/days/${DAY}/clim`, body: { runs: false } },
-    { method: "POST", url: "api/planning/run", body: {} },
+    { method: "GET", url: "api/planning/settled", body: null },
   ]);
 });
 

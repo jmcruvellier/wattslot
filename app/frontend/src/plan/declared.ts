@@ -5,7 +5,7 @@
 //
 // Pour un cycle qui n'est pas le premier de la journée (« Sèche-linge #2 »), la confirmation change
 // aussi le plan : elle sépare une seconde charge lancée derrière la première. Un nouveau calcul
-// part aussitôt (blocs prévus restés ceux d'avant, parfois une heure, constaté le 20/11/2026) ;
+// part aussitôt sur le serveur (blocs prévus restés ceux d'avant, parfois une heure, constaté le 20/11/2026) ;
 // la confirmation est dite sans l'attendre.
 
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -13,6 +13,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, deleteRequest, postJson } from "../api";
 import { REQUESTS_EVENT } from "../start/pendingLatest";
 import { reread } from "./planView";
+import { planSettled } from "./recalculation";
 import type { DeviceStatus } from "./types";
 
 /** Le cycle confirmé : son identité, sa demande si l'écran la connaît, et son nom affiché. */
@@ -93,15 +94,16 @@ export function refresh(): Promise<void> {
   return reads;
 }
 
-/** Nouveau calcul, une fois les écrans relus, puis relecture ; un échec attend celui de l'heure. */
-function recompute(reads: Promise<void>) {
-  void reads.then(() => postJson("api/planning/run", {})).then(refresh, () => undefined);
+/** Relecture une fois le nouveau plan calculé ; un échec attend le calcul de l'heure. */
+function whenPlanned() {
+  void planSettled().then(refresh, () => undefined);
 }
 
-/** Une demande vient d'être déposée, modifiée ou retirée : les écrans la relisent, puis un nouveau
- * calcul la place, sans attendre celui de l'heure. */
+/** Une demande vient d'être déposée, modifiée ou retirée : les écrans la relisent, puis
+ * relisent sa place une fois le planning recalculé. */
 export function planAgain(): void {
-  recompute(refresh());
+  void refresh();
+  whenPlanned();
 }
 
 function answered<T>(promise: Promise<T>): Promise<T> {
@@ -125,8 +127,8 @@ async function send(target: StartTarget, run: () => Promise<unknown>, done: Star
     void refresh(); // après un échec aussi : l'écran montre l'état du serveur
     return;
   }
-  const reads = refresh();
-  if (changesPlan(target.cycle)) recompute(reads);
+  void refresh();
+  if (changesPlan(target.cycle)) whenPlanned();
 }
 
 export function confirmStart(target: StartTarget): Promise<void> {
@@ -170,8 +172,8 @@ export async function confirmEnd(request: number, target: StartTarget): Promise<
     void refresh();
     return false;
   }
-  const reads = refresh();
-  if (target.cycle) recompute(reads);
+  void refresh();
+  whenPlanned();
   return true;
 }
 

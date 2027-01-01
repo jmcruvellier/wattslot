@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { confirmEnd, confirmStart, forgetStarts, withdrawStart } from "./declared";
-import { REREAD_MS, rereading, RUN_EVENT } from "./planView";
+import { RUN_EVENT } from "./planView";
 
 function mockApi(status = 201): string[] {
   const calls: string[] = [];
@@ -24,7 +24,7 @@ describe("« C'est lancé »", () => {
     // calcul d'avant jusqu'à l'heure suivante.
     const calls = mockApi();
     await confirmStart({ cycle: "Sèche Linge #2" });
-    await vi.waitFor(() => expect(calls).toEqual(["POST api/planning/launched", "POST api/planning/run"]));
+    await vi.waitFor(() => expect(calls).toEqual(["POST api/planning/launched", "GET api/planning/settled"]));
   });
 
   it("ne relance pas le calcul pour le premier cycle : le plan n'en est pas changé", async () => {
@@ -37,7 +37,7 @@ describe("« C'est lancé »", () => {
   it("relance aussi le calcul au retour en arrière d'un cycle suivant", async () => {
     const calls = mockApi();
     await withdrawStart({ cycle: "Lave-linge #3", request: "app-4" });
-    await vi.waitFor(() => expect(calls).toEqual(["DELETE api/planning/launched/Lave-linge%20%233?uid=app-4", "POST api/planning/run"]));
+    await vi.waitFor(() => expect(calls).toEqual(["DELETE api/planning/launched/Lave-linge%20%233?uid=app-4", "GET api/planning/settled"]));
   });
 
   it("ne lance pas de calcul si la confirmation échoue", async () => {
@@ -57,26 +57,18 @@ describe("« Fait »", () => {
   afterEach(() => {
     forgetStarts();
     vi.restoreAllMocks();
-    vi.useRealTimers();
   });
 
-  it("ne lance le calcul qu'une fois les écrans relus, ou au bout de trois secondes", async () => {
-    vi.useFakeTimers();
+  it("relit les écrans tout de suite, puis une fois le planning recalculé par le serveur", async () => {
     const calls = mockApi();
-    let read: () => void = () => undefined;
-    const screen = (event: Event) => rereading(event, new Promise<void>((resolve) => (read = resolve)));
+    let reads = 0;
+    const screen = () => void (reads += 1);
     window.addEventListener(RUN_EVENT, screen);
     try {
       expect(await confirmEnd(1, { cycle: "Sèche-linge" })).toBe(true);
-      await vi.advanceTimersByTimeAsync(REREAD_MS / 2);
-      expect(calls).toEqual(["POST api/requests/1/done"]);
-      read();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(calls).toEqual(["POST api/requests/1/done", "POST api/planning/run"]);
-
-      await confirmEnd(2, { cycle: "Lave-linge" });
-      await vi.advanceTimersByTimeAsync(REREAD_MS);
-      expect(calls.slice(2)).toEqual(["POST api/requests/2/done", "POST api/planning/run"]);
+      expect(reads).toBe(1);
+      await vi.waitFor(() => expect(reads).toBe(2));
+      expect(calls).toEqual(["POST api/requests/1/done", "GET api/planning/settled"]);
     } finally {
       window.removeEventListener(RUN_EVENT, screen);
     }

@@ -54,7 +54,7 @@ describe("autres départs", () => {
 
     expect(calls.map((c) => [c.method, c.url])).toEqual([
       ["POST", "api/planning/choices"],
-      ["POST", "api/planning/run"],
+      ["GET", "api/planning/settled"],
     ]);
     expect(calls[0].body).toEqual({ device: "Chauffe-Eau", start_min: 1200 });
     expect(onChanged).toHaveBeenCalled();
@@ -72,7 +72,7 @@ describe("autres départs", () => {
 
     expect(calls.map((c) => [c.method, c.url])).toEqual([
       ["DELETE", "api/planning/choices/Chauffe-Eau"],
-      ["POST", "api/planning/run"],
+      ["GET", "api/planning/settled"],
     ]);
   });
 

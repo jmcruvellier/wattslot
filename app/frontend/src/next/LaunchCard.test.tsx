@@ -216,6 +216,7 @@ describe("« C'est lancé »", () => {
         if (url.startsWith("api/views/today"))
           return Response.json({ ...TODAY, upcoming: state.upcoming, next_action: state.upcoming[0] ?? null, idle_reason: state.upcoming.length ? null : "all_started", full_charge: state.charge ?? null, timeline: { ...TODAY.timeline, rows: [], statuses: [] } });
         if (url.startsWith("api/battery-control")) return Response.json({ script: null, programmed: null });
+        if (url === "api/planning/settled") return Response.json({ state: "idle", runs: 1 });
         if (url.startsWith("api/views/week")) return Response.json(WEEK);
         if (url.startsWith("api/health")) return Response.json({ version: "1.1.0", mode: "standalone", read_only: false, connections: {} });
         if (url.startsWith("api/home/entities")) return Response.json([]);
@@ -292,7 +293,7 @@ describe("« C'est lancé »", () => {
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     expect(await screen.findByText("Rien de prévu pour les prochaines heures")).toBeInTheDocument();
-    expect(sent).toEqual(["api/battery-control/program grid", "api/planning/run"]);
+    expect(sent).toEqual(["api/battery-control/program grid"]);
   });
 
   it("cadre étroit : une carte par événement, les boutons de la seule carte montrée, l'urgence toujours dite", async () => {
@@ -324,6 +325,7 @@ describe("« C'est lancé »", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
+        if (url === "api/planning/settled") return Response.json({ state: "idle", runs: 1 });
         if (init?.method && init.method !== "GET") {
           sent.push(`${init.method} ${url.split("?")[0]}`);
           cancelled = [];

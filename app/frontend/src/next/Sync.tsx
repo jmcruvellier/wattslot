@@ -8,6 +8,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { problemsText, refreshStatus } from "../nav/status";
 import { time } from "../plan/format";
 import { RUN_EVENT } from "../plan/planView";
+import { awaited, useComputing } from "../plan/recalculation";
 import { freshnessKey } from "./freshness";
 import { Glyph } from "./icons";
 import { agoText } from "./instant";
@@ -24,7 +25,9 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
   const { freshness, status, readOnly } = useShell();
   const { go } = usePanel();
   const [open, setOpen] = useState(false);
-  const [running, setRunning] = useState<Action | null>(null);
+  const [asked, setRunning] = useState<Action | null>(null);
+  const computing = useComputing(); // d'où qu'il vienne : action, heure, autre appareil
+  const running = asked ?? (computing ? "compute" : null);
   const [result, setResult] = useState<{ action: Action; ok: boolean; key: string } | null>(null);
   const id = useId();
   const busy = useRef(false); // deux clics avant le premier rendu
@@ -51,12 +54,12 @@ export default function Sync({ phone = false }: { phone?: boolean }) {
   }, [open]);
 
   const run = async (action: Action) => {
-    if (busy.current) return;
+    if (busy.current || running !== null) return;
     busy.current = true;
     setRunning(action);
     setResult(null);
     try {
-      const response = await fetch(URLS[action], { method: "POST" });
+      const response = await awaited(() => fetch(URLS[action], { method: "POST" }));
       if (response.ok) {
         const partial = action === "compute" && (((await response.json().catch(() => null)) as { errors?: string[] } | null)?.errors?.length ?? 0) > 0;
         setResult({ action, ok: !partial, key: partial ? "computed_partly" : action === "compute" ? "computed" : "refreshed" });

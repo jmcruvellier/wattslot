@@ -2802,6 +2802,7 @@
       "old_measures": "Old measurements",
       "old_history": "History running late",
       "old_weather": "Old weather forecast",
+      "not_computed": "Plan not updated",
       "old_plan": "Plan running late",
       "instant": "Live measurements",
       "history": "Past measurements",

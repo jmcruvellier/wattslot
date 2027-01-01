@@ -9,6 +9,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import type { QuietHours, SleepHours } from "../settings/NotificationSettings";
 import { readHouseSleeps } from "../settings/houseSleeps";
 import { useApi } from "./data";
+import { restProgress } from "../plan/recalculation";
 import { restInstant } from "./instant";
 
 const LIT_MS = 60_000; // allumée après le dernier geste
@@ -79,7 +80,11 @@ export function useHouseSleep(full: boolean): { dark: Dark; wake: () => void } {
   useEffect(() => {
     if (!resting) return;
     restInstant(true);
-    return () => restInstant(false);
+    restProgress(true);
+    return () => {
+      restInstant(false);
+      restProgress(false);
+    };
   }, [resting]);
 
   const wake = useCallback(() => {

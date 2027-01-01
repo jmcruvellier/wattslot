@@ -855,6 +855,13 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   }
 }
 
+@media (min-width: 1400px) {
+  /* Largeur du plus long état : « Faire tourner » ne bouge pas quand un calcul commence. */
+  .nx-top .nx-sync-button {
+    min-width: 14.7em;
+  }
+}
+
 .nx-sync {
   position: relative;
   display: flex;
@@ -886,6 +893,12 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
 .nx-sync-button[data-problem="true"] i {
   background: var(--nx-alert-soft);
   color: var(--nx-alert-ink);
+}
+
+/* Un calcul en cours n'est ni une réussite ni un problème. */
+.nx-sync-button i[data-running="true"] {
+  background: var(--surface-alt);
+  color: var(--text);
 }
 
 .nx-sync-button i[data-running="true"] svg {

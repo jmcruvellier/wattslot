@@ -115,7 +115,7 @@ describe("RequestsSection", () => {
     fireEvent.click(button);
     expect(await screen.findByRole("button", { name: "Confirmation…" })).toBeDisabled();
     await waitFor(() => expect(document.querySelector(".start-notice")).toHaveTextContent("Terminé : Lave-vaisselle"));
-    await waitFor(() => expect(calls.filter((call) => call.startsWith("POST"))).toEqual(["POST api/requests/1/done", "POST api/planning/run"]));
+    await waitFor(() => expect(calls.filter((call) => /^POST|settled/.test(call))).toEqual(["POST api/requests/1/done", "GET api/planning/settled"]));
     expect(within(document.querySelector(".start-notice") as HTMLElement).queryByRole("button", { name: "Annuler" })).toBeNull();
   });
 
@@ -189,7 +189,7 @@ describe("RequestsSection", () => {
     const calls = answersDone(answer);
     fireEvent.click(await screen.findByRole("button", { name: "Fait" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("La fin n'a pas pu être enregistrée");
-    expect(calls).not.toContain("POST api/planning/run");
+    expect(calls).not.toContain("GET api/planning/settled");
   });
 
   it("marque une demande faite ou l'annule", async () => {
@@ -300,8 +300,8 @@ describe("RequestsSection", () => {
 
     const call = calls.find((c) => c.url === "api/planning/launched");
     expect(call).toMatchObject({ method: "POST", body: { device: "Lave-vaisselle #2", request: "app-1" } });
-    // Un cycle après le premier : sa déclaration change le plan, le calcul est relancé.
-    expect(calls.some((c) => c.url === "api/planning/run" && c.method === "POST")).toBe(true);
+    // Un cycle après le premier : sa déclaration change le plan, le nouveau plan est attendu.
+    expect(calls.some((c) => c.url === "api/planning/settled")).toBe(true);
     expect(screen.getByText("départ confirmé")).toBeInTheDocument();
   });
 

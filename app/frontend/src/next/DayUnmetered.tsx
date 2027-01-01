@@ -4,10 +4,11 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { deleteRequest, postJson, putJson } from "../api";
+import { deleteRequest, putJson } from "../api";
 import { useI18n } from "../i18n/I18nProvider";
 import { refresh } from "../plan/declared";
 import { duration, wholeHour } from "../plan/format";
+import { planSettled } from "../plan/recalculation";
 import { capitalized } from "../plan/sky";
 import Button from "../ui/Button";
 import { shiftDay, useApi, type EstimateIcon } from "./data";
@@ -96,7 +97,7 @@ function Card({ device, data, focused }: { device: DayDevice; data: DayDevices; 
     setOther(false);
     void refresh();
     try {
-      await postJson("api/planning/run", {});
+      await planSettled();
       await refresh();
       setState("idle");
     } catch {
