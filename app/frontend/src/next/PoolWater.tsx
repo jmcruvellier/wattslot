@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 
 import { GROUND, motionOf, POOL, POOL_BOX, type Motion, type Water } from "./basin";
 import { useStill } from "./motion";
+import { cancelFrame, fineOf, frameMs, LAST, nextFrame, paceNow, usePace } from "./pace";
 import type { Point } from "./roof";
 import { swayOf, toward } from "./wind";
 
@@ -20,6 +21,7 @@ precision highp float;
 in vec2 pixel; out vec4 colour;
 uniform mat3 toGround;
 uniform float wind, blown, time, clock, waves, jet, glint, rain, night;
+uniform float alone; // 1 : l'eau sans sa margelle, dessinée à part
 uniform vec3 skyLow, skyHigh;
 uniform vec4 tone;
 const vec2 SIZE = vec2(${GROUND.length.toFixed(1)}, ${GROUND.width.toFixed(1)});
@@ -39,6 +41,7 @@ float inside(vec2 g, float margin, vec2 soft) {
 
 // Le refoulement : il part du bord côté maison, s'élargit et s'éteint.
 float plume(vec2 g) {
+  if (jet <= 0.) return 0.;
   float far = max(0., g.x - RIM), off = (g.y - MIDDLE) / (.16 + .2 * far);
   return exp(-off * off - far * .42) * smoothstep(0., .25, far + .06);
 }
@@ -59,6 +62,7 @@ float drops(vec2 g) {
 
 // Rides du vent : courtes, par plaques, poussées en travers du bassin, de gauche à droite.
 float ripples(vec2 g) {
+  if (wind <= 0.) return 0.;
   float gust = smoothstep(.3, .74, noise(vec2(g.y * .9 - blown * .55, g.x * .8 + 4.)) * .7 + noise(vec2(g.y * 2.3 - blown * 1.1, g.x * 1.9)) * .3);
   float bend = noise(g * vec2(1.6, 2.2) - vec2(0, blown * .6)) * 5.;
   float run = .5 * sin(g.y * 18. + g.x * 2.6 + bend - blown * 5.4) + .34 * sin(g.y * 29. - g.x * 4.4 + bend * 1.4 - blown * 7.8 + 1.3)
@@ -67,7 +71,7 @@ float ripples(vec2 g) {
 }
 
 // Tout avance selon « along », donc dans la longueur.
-float height(vec2 g) {
+float height(vec2 g, float ripple) {
   float bend = noise(g * vec2(.5, 1.1)) * 2.4;
   float swell = .50 * sin(g.x * 3.6 + g.y * .7 + bend - time * 2.2)
     + .36 * sin(g.x * 5.1 - g.y * 1.1 + bend * 1.3 - time * 3.1 + 1.7)
@@ -75,7 +79,7 @@ float height(vec2 g) {
     + .34 * (noise(g * 3.1 - vec2(time * 1.9, 0)) * 2. - 1.)
     + .20 * (noise(g * 7. - vec2(time * 4.2, -3)) * 2. - 1.);
   float stir = plume(g) * (noise(vec2(g.x * 5. - time * 4.6, g.y * 7.)) + .6 * noise(vec2(g.x * 11. - time * 10., g.y * 13.)) - .8);
-  return waves * swell * .05 + jet * stir * .16 + drops(g) * rain * .03 + ripples(g);
+  return waves * swell * .05 + jet * stir * .16 + drops(g) * rain * .03 + ripple;
 }
 
 // Lumière que les vagues concentrent au fond.
@@ -90,8 +94,8 @@ float caustics(vec2 g) {
 }
 
 vec3 water(vec2 g, vec2 below, float grain) {
-  float step_ = .02, here = height(g);
-  vec2 slope = vec2(height(g + vec2(0, step_)) - here, height(g + vec2(step_, 0)) - here) / step_; // travers, puis vers nous
+  float step_ = .02, calm = ripples(g), side = ripples(g + vec2(0, step_)), here = height(g, calm);
+  vec2 slope = vec2(height(g + vec2(0, step_), side) - here, height(g + vec2(step_, 0), ripples(g + vec2(step_, 0))) - here) / step_; // travers, puis vers nous
   float facing = slope.x * .6 - slope.y * .9;
   vec2 floor_ = below + slope.yx * vec2(.55, .45);
   float deep = 1. - clamp((floor_.x - RIM) / (SIZE.x - 2. * RIM), 0., 1.);
@@ -104,7 +108,7 @@ vec3 water(vec2 g, vec2 below, float grain) {
   vec3 top = mix(seen, sky, clamp(.20 + slope.y * .75 - slope.x * .35, .04, .8));
   top += vec3(1, .97, .88) * smoothstep(.36, .62, facing + .12 * noise(g * 17. - vec2(time * 10., 0))) * .65 * glint * min(1., waves + jet * .4);
   // Le vent accroche la lumière en petits éclats fins, sans écume.
-  float lift = (ripples(g + vec2(0, step_)) - ripples(g)) / step_;
+  float lift = (side - calm) / step_;
   top += mix(vec3(1, .98, .92), vec3(.62, .78, 1), night) * smoothstep(.035, .19, lift) * min(.4 + wind * .5, 1.) * mix(1., .62, smoothstep(.85, 1.5, wind)) * (.2 + .22 * night) * max(glint, .35);
   float foam = plume(g) * jet * smoothstep(.62, .9, noise(vec2(g.x * 13. - time * 7.5, g.y * 17.)) * .6 + noise(vec2(g.x * 27. - time * 15.6, g.y * 31.)) * .5);
   top = mix(top, vec3(.93, .98, 1), clamp(foam * .8, 0., .75));
@@ -121,8 +125,13 @@ vec3 water(vec2 g, vec2 below, float grain) {
 void main() {
   vec2 g = ground(pixel), soft = fwidth(g) * .75 + 1e-4;
   float depth = clamp((pixel.y - 700.) / 120., 0., 1.);
+  float basin = inside(g, RIM, soft);
+  // L'eau, un peu plus bas que la margelle. Sa finesse se lit avant toute sortie, pour chaque point.
+  float low = mix(5., 8., depth);
+  vec2 e = ground(pixel - vec2(0, low)), fine = fwidth(e) * .75 + 1e-4;
+  if (alone > 0. && basin <= 0.) { colour = vec4(0); return; }
   float slab = inside(g, 0., soft), thick = mix(13., 17., depth), body = slab;
-  for (float k = 1.; k < 17.; k++) body = max(body, inside(ground(pixel - vec2(0, thick * k / 16.)), 0., soft));
+  if (slab < 1.) for (float k = 1.; k < 17.; k++) body = max(body, inside(ground(pixel - vec2(0, thick * k / 16.)), 0., soft));
   float grain = noise(pixel * .9) * .5 + noise(pixel * .33) * .5;
   // Dalles de la margelle, sur le ton de la terrasse, puis leur chant.
   vec2 joint = abs(fract(g / vec2(.625, .6)) - .5) * 2.;
@@ -130,15 +139,13 @@ void main() {
   float line = mix(smoothstep(1. - soft.x * 3.2, 1., joint.x), smoothstep(1. - soft.y * 3.2, 1., joint.y), sides);
   vec3 stone = vec3(.835, .775, .700) * (.93 + .12 * grain) * (1. - .16 * line);
   vec3 c = mix(vec3(.660, .590, .515) * (.9 + .16 * grain), stone, slab);
-  // L'eau, un peu plus bas que la margelle.
-  float low = mix(5., 8., depth);
-  vec2 e = ground(pixel - vec2(0, low));
   vec3 wall = vec3(.74, .82, .83) * (.86 + .05 * grain);
-  float wet = inside(e, RIM, fwidth(e) * .75 + 1e-4);
-  c = mix(c, mix(wall, water(e, ground(pixel - vec2(0, low + 17.)), grain), wet), inside(g, RIM, soft));
+  float wet = inside(e, RIM, fine);
+  if (basin > 0.) c = mix(c, wet > 0. ? mix(wall, water(e, ground(pixel - vec2(0, low + 17.)), grain), wet) : wall, basin);
   c = mix(vec3(dot(c, vec3(.213, .715, .072))), c, tone.w) * tone.rgb;
+  if (alone > 0.) { colour = vec4(min(c, 1.), 1) * basin * wet; return; }
   float shade = 0.;
-  for (float k = 0.; k < 6.; k++) shade += inside(ground(pixel - vec2(-2, thick + 2. + k * 2.6)), 0., vec2(.05));
+  if (body < 1.) for (float k = 0.; k < 6.; k++) shade += inside(ground(pixel - vec2(-2, thick + 2. + k * 2.6)), 0., vec2(.05));
   colour = vec4(min(c, 1.) * body, body + shade / 6. * .34 * (1. - body));
 }`;
 
@@ -164,7 +171,7 @@ function groundOf(corners: readonly Point[]): number[] {
   return [a, d, g, b, e, h, c, f, 1];
 }
 
-type Paint = (time: number, clock: number, motion: Motion, water: Water, wind: number, blown: number) => void;
+type Paint = (time: number, clock: number, motion: Motion, water: Water, wind: number, blown: number, alone: boolean) => void;
 
 /** ``null`` : pas de carte graphique utilisable, le dessin fixe reste. */
 function painter(gl: WebGL2RenderingContext): Paint | null {
@@ -187,9 +194,10 @@ function painter(gl: WebGL2RenderingContext): Paint | null {
   const at = (name: string) => gl.getUniformLocation(program, name);
   gl.uniformMatrix3fv(at("toGround"), false, groundOf(POOL));
   gl.uniform4f(at("box"), POOL_BOX.x, POOL_BOX.y, POOL_BOX.width, POOL_BOX.height);
-  const [wind, blown, time, clock, waves, jet, glint, rain, night, low, high, tone] = ["wind", "blown", "time", "clock", "waves", "jet", "glint", "rain", "night", "skyLow", "skyHigh", "tone"].map(at);
-  return (moved, seconds, motion, water, force, drift) => {
+  const [only, wind, blown, time, clock, waves, jet, glint, rain, night, low, high, tone] = ["alone", "wind", "blown", "time", "clock", "waves", "jet", "glint", "rain", "night", "skyLow", "skyHigh", "tone"].map(at);
+  return (moved, seconds, motion, water, force, drift, alone) => {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.uniform1f(only, alone ? 1 : 0);
     gl.uniform1f(wind, force);
     gl.uniform1f(blown, drift);
     gl.uniform1f(time, moved);
@@ -206,13 +214,14 @@ function painter(gl: WebGL2RenderingContext): Paint | null {
   };
 }
 
-const FRAME_MS = 30; // une image sur deux suffit à l'eau
 const FOLLOW = 1.4; // par seconde : une vitesse passe à l'autre en deux secondes environ
 const LOOP_S = 3600; // au-delà, les nombres de la carte graphique perdraient en finesse
 
 export default function PoolWater({ level, water, wind }: { level: number; water: Water; wind: number }) {
-  const still = useStill();
+  const calm = useStill();
+  const still = usePace() === LAST || calm;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const rim = useRef<HTMLCanvasElement>(null);
   const aim = useRef({ level, water, wind });
   const wake = useRef<() => void>(() => undefined);
   const wanted = JSON.stringify({ level, water, wind: still ? 0 : wind });
@@ -234,11 +243,44 @@ export default function PoolWater({ level, water, wind }: { level: number; water
     let before = 0;
     let frame = 0;
     let seen = true;
+    let sized = -1;
+    let alone = false; // l'eau est moins fine que l'écran : la margelle, nette, est sur sa propre toile
+    let laid = "";
+    const size = (fine: number) => {
+      const [width, height] = [element.clientWidth, element.clientHeight].map((side) => Math.max(1, Math.round(side * fine)));
+      if (element.width !== width || element.height !== height) [element.width, element.height] = [width, height];
+    };
+    const fit = () => {
+      const density = Math.min(window.devicePixelRatio || 1, 2);
+      sized = paceNow();
+      const fine = fineOf("pool", sized, element.clientWidth * density, element.clientHeight * density);
+      alone = fine < 1;
+      if (!alone && rim.current) delete rim.current.dataset.shown;
+      size(density * fine);
+    };
+    /** La margelle, dessinée une fois en pleine finesse, puis seulement quand la lumière ou la taille change. */
+    const lay = (draw: () => void) => {
+      const below = rim.current;
+      if (!below) return;
+      const density = Math.min(window.devicePixelRatio || 1, 2);
+      const { tone, night } = aim.current.water;
+      const wanted = JSON.stringify([element.clientWidth, element.clientHeight, density, tone, night]);
+      below.dataset.shown = "";
+      if (laid === wanted) return;
+      laid = wanted;
+      const [width, height] = [element.width, element.height];
+      size(density);
+      draw();
+      [below.width, below.height] = [element.width, element.height];
+      below.getContext("2d")?.drawImage(element, 0, 0);
+      [element.width, element.height] = [width, height];
+    };
     const step = (now: number) => {
       frame = 0;
       if (!paint) return;
-      if (now - before < FRAME_MS && before > 0) {
-        frame = requestAnimationFrame(step);
+      const level = paceNow();
+      if (now - before < frameMs(level) && before > 0) {
+        frame = nextFrame(step);
         return;
       }
       const seconds = before > 0 ? Math.min(0.1, (now - before) / 1000) : 0;
@@ -250,20 +292,21 @@ export default function PoolWater({ level, water, wind }: { level: number; water
       const gust = swayOf(goal.wind);
       force = still ? 0 : toward(force, gust, seconds);
       blown = (blown + seconds * (0.35 + force * 0.75)) % LOOP_S;
-      paint(time, (now / 1000) % LOOP_S, motion, goal.water, force, blown);
+      if (sized !== level) fit();
+      const draw = (water: boolean) => paint?.(time, (now / 1000) % LOOP_S, motion, goal.water, force, blown, water);
+      if (alone) lay(() => draw(false));
+      draw(alone);
       element.dataset.shown = "";
       const moving = !still && (shown > 0 || goal.level > 0 || goal.water.rain || force > 0 || gust > 0);
       before = moving ? now : 0;
-      if (moving && seen && !document.hidden) frame = requestAnimationFrame(step);
+      if (moving && seen && !document.hidden) frame = nextFrame(step);
     };
     const start = () => {
-      if (!frame) frame = requestAnimationFrame(step);
+      if (!frame) frame = nextFrame(step);
     };
     wake.current = start;
     const resized = new ResizeObserver(() => {
-      const density = Math.min(window.devicePixelRatio || 1, 2);
-      const [width, height] = [element.clientWidth, element.clientHeight].map((side) => Math.max(1, Math.round(side * density)));
-      if (element.width !== width || element.height !== height) [element.width, element.height] = [width, height];
+      fit();
       start();
     });
     resized.observe(element);
@@ -276,7 +319,9 @@ export default function PoolWater({ level, water, wind }: { level: number; water
     const lost = (event: Event) => {
       event.preventDefault();
       paint = null;
+      laid = "";
       delete element.dataset.shown;
+      if (rim.current) delete rim.current.dataset.shown;
     };
     const back = () => {
       paint = painter(gl);
@@ -286,7 +331,7 @@ export default function PoolWater({ level, water, wind }: { level: number; water
     element.addEventListener("webglcontextrestored", back);
     document.addEventListener("visibilitychange", start);
     return () => {
-      cancelAnimationFrame(frame);
+      cancelFrame(frame);
       wake.current = () => undefined;
       resized.disconnect();
       view.disconnect();
@@ -296,5 +341,10 @@ export default function PoolWater({ level, water, wind }: { level: number; water
     };
   }, [still]);
 
-  return <canvas ref={canvas} className="nx-pool-water" aria-hidden="true" />;
+  return (
+    <>
+      <canvas ref={rim} className="nx-pool-water" aria-hidden="true" />
+      <canvas ref={canvas} className="nx-pool-water" aria-hidden="true" />
+    </>
+  );
 }

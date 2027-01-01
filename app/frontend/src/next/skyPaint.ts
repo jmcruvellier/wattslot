@@ -104,6 +104,22 @@ function tinted(colour: Colour, edge: { full: number; none: number }): HTMLCanva
   return canvas;
 }
 
+const strips = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+
+/** L'image répétée ``times`` fois d'un seul tenant, avant sa mise à l'échelle : posées une à une
+ * entre deux points de l'écran, les copies peuvent laisser voir le fond à leur jointure. Un trait fin
+ * avançait avec les nuages sur un écran connecté de 2019 ; c'en est la cause probable. */
+function strip(image: HTMLCanvasElement, times: number): HTMLCanvasElement {
+  const known = strips.get(image);
+  if (known?.width === image.width * times) return known;
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [image.width * times, image.height];
+  const context = canvas.getContext("2d")!;
+  for (let at = 0; at < times; at += 1) context.drawImage(image, at * image.width, 0);
+  strips.set(image, canvas);
+  return canvas;
+}
+
 let bay: Promise<HTMLCanvasElement | null> | null = null;
 
 /** La baie vitrée à peine réchauffée, pour la nuit. Pas une lampe allumée : WattSlot ne sait rien
@@ -143,6 +159,7 @@ export interface Bounds {
   right: number;
   bottom: number;
   texts?: { x: number; y: number; width: number; height: number }[]; // centre et taille des mesures
+  over?: number; // en plein écran, le haut du fondu : au-delà du bord, pour que la lune reste claire
 }
 
 const soft = (gradient: CanvasGradient, alpha: number) => {
@@ -157,11 +174,12 @@ const soft = (gradient: CanvasGradient, alpha: number) => {
  * les mesures : elles se lisent sur le fond de la page. */
 function fade(context: CanvasRenderingContext2D, bounds: Bounds, bottom: number, core: number) {
   const low = Math.min(bottom, bounds.bottom);
+  const high = Math.min(bounds.top, bounds.over ?? bounds.top);
   const across = Math.min(W / 2 - bounds.left, bounds.right - W / 2);
   context.save();
   context.globalCompositeOperation = "destination-in";
-  context.translate(W / 2, (bounds.top + low) / 2);
-  context.scale(across, (low - bounds.top) / 2);
+  context.translate(W / 2, (high + low) / 2);
+  context.scale(across, (low - high) / 2);
   context.fillStyle = soft(context.createRadialGradient(0, 0, core, 0, 0, 1), 1);
   context.fillRect(-9, -9, 18, 18);
   context.restore();
@@ -176,6 +194,43 @@ function fade(context: CanvasRenderingContext2D, bounds: Bounds, bottom: number,
   }
 }
 
+/** Une toile en mémoire de la taille et au repère de ``like``, dessinée une fois. */
+function kept(like: CanvasRenderingContext2D, draw: (context: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [like.canvas.width, like.canvas.height];
+  const context = canvas.getContext("2d")!;
+  context.setTransform(like.getTransform());
+  draw(context);
+  return canvas;
+}
+
+/** Pose une toile gardée, point pour point. */
+function lay(context: CanvasRenderingContext2D, image: HTMLCanvasElement) {
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.drawImage(image, 0, 0);
+  context.restore();
+}
+
+/** Ne garde du dessin que ce que laisse ``mask``. */
+function through(context: CanvasRenderingContext2D, mask: HTMLCanvasElement) {
+  context.globalCompositeOperation = "destination-in";
+  lay(context, mask);
+  context.globalCompositeOperation = "source-over";
+}
+
+const MOON = { x: 262, y: 88, radius: 13 };
+
+const leafAt = ({ along, row }: Leaf, index: number, bounds: Bounds, time: number): Point => [
+  mix(bounds.left - 10, bounds.right + 10, along),
+  H * (0.42 + 0.13 * row) + Math.sin(time * 1.6 + index * 2) * 20,
+];
+
+/** Autour de chaque feuille visible, le carré à redessiner. */
+export const leafBoxes = (leaves: readonly Leaf[], bounds: Bounds, time: number): Point[] =>
+  leaves.flatMap((leaf, index) => (leaf.seen > 0 ? [leafAt(leaf, index, bounds, time)] : []));
+export const LEAF_REACH = 6; // du milieu d'une feuille au bord de son carré
+
 export interface Look {
   light: Light;
   scene: Scene;
@@ -183,7 +238,8 @@ export interface Look {
   panels: Point[][]; // jauges, que le brouillard laisse nettes
 }
 
-/** Prépare un décor ; rend le dessin du ciel et celui de devant, à un instant en secondes. */
+/** Prépare un décor ; rend le dessin du ciel et celui de devant, à un instant en secondes. Ce qui ne
+ * bouge pas (fond, astre, bords fondus) n'est calculé qu'une fois par taille de toile. */
 export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasElement | null) {
   const of = (colours: Shades) => colours[light.from].map((value, index) => mix(value, colours[light.to][index], light.part)) as Colour;
   const night = mix(light.from === "night" ? 1 : 0, light.to === "night" ? 1 : 0, light.part);
@@ -200,10 +256,18 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
 
   /** Une image répétée sur toute la largeur de la toile, et qui avance. */
   const spread = (context: CanvasRenderingContext2D, image: HTMLCanvasElement, offset: number, bounds: Bounds, y: number, height: number, width = 900) => {
-    for (let at = bounds.left + (offset % width) - width; at < bounds.right; at += width) context.drawImage(image, at, y, width, height);
+    const times = Math.ceil((bounds.right - bounds.left) / width) + 1;
+    context.drawImage(strip(image, times), bounds.left + (offset % width) - width, y, width * times, height);
   };
 
-  const back = (context: CanvasRenderingContext2D, bounds: Bounds, time: number, unit: number) => {
+  let sized: Bounds | null = null;
+  let base: HTMLCanvasElement;
+  let backMask: HTMLCanvasElement;
+  let frontSized: Bounds | null = null;
+  let frontMask: HTMLCanvasElement;
+
+  /** Le fond du ciel et son astre. */
+  const ground = (context: CanvasRenderingContext2D, bounds: Bounds, unit: number) => {
     const gradient = context.createLinearGradient(0, bounds.top, 0, H * 0.72);
     gradient.addColorStop(0, css(high));
     gradient.addColorStop(1, css(low));
@@ -211,18 +275,11 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
     context.fillStyle = gradient;
     context.fillRect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
     if (open && night > 0) {
-      context.fillStyle = "#fff";
-      for (const [x, y, radius, phase] of STARS) {
-        context.globalAlpha = night * (0.45 + 0.4 * Math.sin(time * 0.8 + phase));
-        context.beginPath();
-        context.arc(mix(bounds.left, bounds.right, x / W), mix(bounds.top, H * 0.45, y / (H * 0.45)), radius, 0, 7);
-        context.fill();
-      }
       context.globalAlpha = night;
       context.fillStyle = context.shadowColor = "#f3edd6";
       context.shadowBlur = 26 * unit;
       context.beginPath();
-      context.arc(262, 88, 13, 0, 7);
+      context.arc(MOON.x, MOON.y, MOON.radius, 0, 7);
       context.fill();
       context.shadowBlur = 0;
     }
@@ -241,6 +298,38 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
       context.arc(x, y, 18, 0, 7);
       context.fill();
     }
+  };
+
+  /** Ce que le ciel garde : il s'efface vers les bords, derrière les mesures et sous l'horizon. */
+  const backEdges = (context: CanvasRenderingContext2D, bounds: Bounds) => {
+    context.fillRect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
+    fade(context, bounds, 560, 0.55);
+    // Le ciel s'arrête à l'horizon : sous la terrasse, la maison flotterait.
+    const horizon = context.createLinearGradient(0, 330, 0, 440);
+    for (let step = 0; step <= 10; step += 1) horizon.addColorStop(step / 10, `rgb(0 0 0 / ${(step / 10) ** 2 * (3 - step / 5)})`);
+    context.globalCompositeOperation = "destination-out";
+    context.fillStyle = horizon;
+    context.fillRect(bounds.left, 330, bounds.right - bounds.left, bounds.bottom);
+  };
+
+  const back = (context: CanvasRenderingContext2D, bounds: Bounds, time: number, unit: number) => {
+    if (sized !== bounds) {
+      sized = bounds;
+      base = kept(context, (own) => ground(own, bounds, unit));
+      backMask = kept(context, (own) => backEdges(own, bounds));
+    }
+    lay(context, base);
+    if (open && night > 0) {
+      context.fillStyle = "#fff";
+      for (const [x, y, radius, phase] of STARS) {
+        const [left, top] = [mix(bounds.left, bounds.right, x / W), mix(bounds.top, H * 0.45, y / (H * 0.45))];
+        if (Math.hypot(left - MOON.x, top - MOON.y) < MOON.radius + radius) continue; // derrière la lune
+        context.globalAlpha = night * (0.45 + 0.4 * Math.sin(time * 0.8 + phase));
+        context.beginPath();
+        context.arc(left, top, radius, 0, 7);
+        context.fill();
+      }
+    }
     if (cloudy) {
       const moved = time * 7 * (wind + 0.15);
       context.globalAlpha = covered ? 0.8 : 0.75;
@@ -252,13 +341,7 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
       spread(context, veil, time * 24 * wind, bounds, bounds.top, 190);
     }
     context.globalAlpha = 1;
-    fade(context, bounds, 560, 0.55);
-    // Le ciel s'arrête à l'horizon : sous la terrasse, la maison flotterait.
-    const horizon = context.createLinearGradient(0, 330, 0, 440);
-    for (let step = 0; step <= 10; step += 1) horizon.addColorStop(step / 10, `rgb(0 0 0 / ${(step / 10) ** 2 * (3 - step / 5)})`);
-    context.globalCompositeOperation = "destination-out";
-    context.fillStyle = horizon;
-    context.fillRect(bounds.left, 330, bounds.right - bounds.left, bounds.bottom);
+    through(context, backMask);
     // Un bord moins régulier qu'une ellipse.
     context.globalCompositeOperation = "destination-out";
     context.globalAlpha = mix(0.15, 0.3, night);
@@ -319,15 +402,23 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
       context.restore();
     }
     context.fillStyle = leaf;
-    leaves.forEach(({ along, row, seen }, index) => {
+    leaves.forEach((flown, index) => {
+      const { along, seen } = flown;
       if (seen === 0) return;
       context.globalAlpha = seen * Math.min(1, along * 8, (1 - along) * 8);
       context.beginPath();
-      context.ellipse(mix(bounds.left - 10, bounds.right + 10, along), H * (0.42 + 0.13 * row) + Math.sin(time * 1.6 + index * 2) * 20, 4.6, 1.8, time * 2.4 + index, 0, 7);
+      context.ellipse(...leafAt(flown, index, bounds, time), 4.6, 1.8, time * 2.4 + index, 0, 7);
       context.fill();
     });
     context.globalAlpha = 1;
-    fade(context, bounds, 590, 0.5);
+    if (frontSized !== bounds) {
+      frontSized = bounds;
+      frontMask = kept(context, (own) => {
+        own.fillRect(bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top);
+        fade(own, bounds, 590, 0.5);
+      });
+    }
+    through(context, frontMask);
     const glow = Math.max(night * 0.5, dusk * 0.25);
     if (warm && glow > 0) {
       // Derrière la pluie et la neige, déjà dessinées.

@@ -2192,7 +2192,7 @@ html[data-design="next"] .nx select.nx-period-select {
   opacity: 1;
 }
 
-.nx-pool > svg:has(+ .nx-pool-water[data-shown]) {
+.nx-pool > svg:has(~ .nx-pool-water[data-shown]) {
   display: none;
 }
 
@@ -10379,6 +10379,7 @@ html:has(.nx-ask[data-large]) {
 .nx .nx-scene[data-full] > .nx-moment {
   --sz: var(--full-size);
   --tall: 625; /* hauteur de la maison dans son image, du faîte à la terrasse */
+  --above: 190; /* et du ciel au-dessus du faîte : la lune et le soleil y tiennent entiers */
   position: absolute;
   inset: 0;
   display: block;
@@ -10395,19 +10396,22 @@ html:has(.nx-ask[data-large]) {
 
 /* Entre les mesures, agrandie une fois et demie au plus : au-delà, l'image serait floue. */
 .nx .nx-scene[data-full] > .nx-moment > :is(img, .nx-roofed) {
-  --zoom: min((100cqw - 2 * clamp(96px, 15cqw, 230px)) / 900, (100cqh - max(18cqh, 84px)) / var(--tall), 1.5px);
+  --zoom: min((100cqw - 2 * clamp(96px, 15cqw, 230px)) / 900, (100cqh - max(8cqh, 40px)) / (var(--tall) + var(--above)), 1.5px);
+  --foot: max(4cqh, 20px); /* la moitié de ce qui reste libre en bas, pour l'heure du relevé */
   position: absolute;
-  inset: calc(50cqh - (98 + var(--tall) / 2) * var(--zoom)) auto auto calc(50cqw - 562 * var(--zoom));
+  inset: calc(50cqh - (98 + (var(--tall) - var(--above)) / 2) * var(--zoom) - var(--foot)) auto auto calc(50cqw - 562 * var(--zoom));
   width: calc(1104 * var(--zoom));
   max-width: none;
   height: calc(736 * var(--zoom));
   margin: 0;
 }
 
-/* En hauteur : la maison prend la largeur, deux mesures au-dessus, deux au-dessous. */
-@container (max-aspect-ratio: 1.15) {
+/* En hauteur ou presque carré : la maison prend la largeur, deux mesures au-dessus, deux au-dessous. */
+@container (max-aspect-ratio: 1.3) {
   .nx .nx-scene[data-full] > .nx-moment > :is(img, .nx-roofed) {
     --zoom: min(88cqw / 985, (100cqh - 2 * (var(--full-num) * 3 + 40px)) / var(--tall), 1.5px);
+    --above: 0;
+    --foot: 0px;
   }
 }
 
