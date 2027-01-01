@@ -10415,6 +10415,46 @@ html:has(.nx-ask[data-large]) {
   margin: 0;
 }
 
+/* Maison éteinte, heures de sommeil : noir, sans rien qui reste à l'écran. Le bouton est l'écran
+ * entier : un contour de focus y resterait allumé toute la nuit. */
+.nx-dark {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: #000;
+  cursor: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.nx-dark::backdrop {
+  background: none;
+}
+
+.nx .nx-dark > button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: none;
+  cursor: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Rallumée : la maison se voit, le reste du geste ne l'atteint pas encore. */
+.nx-dark[data-waking] {
+  background: none;
+}
+
 /* En hauteur ou presque carré : la maison prend la largeur, deux mesures au-dessus, deux au-dessous. */
 @container (max-aspect-ratio: 1.3) {
   .nx .nx-scene[data-full] > .nx-moment > :is(img, .nx-roofed) {
@@ -10464,7 +10504,7 @@ html:has(.nx-ask[data-large]) {
 }
 
 /* Le reste de la page attend dessous, hors de portée du clavier. */
-.nx:has(.nx-scene[data-full]) :is(.nx-top, .nx-phone-bar, .nx-now > :not(.nx-scene), .nx-split[data-detail="false"] > .nx-right),
+.nx:has(.nx-scene[data-full]) :is(.nx-top, .nx-phone-bar, .nx-now > :not(.nx-scene, .nx-dark), .nx-split[data-detail="false"] > .nx-right),
 .nx:has(.nx-scene[data-full]) > .nx-ask {
   visibility: hidden;
 }

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
+import { readHouseSleeps } from "./houseSleeps";
 import type { NotificationSettings, SleepHours } from "./NotificationSettings";
 import SettingsScreen, { type SettingsPage } from "./SettingsScreen";
 
@@ -85,6 +86,18 @@ describe("SleepSettings", () => {
         body: { sleep: { ...NEVER, enabled: true }, follows: { recommendation: true, week: true, plan_gap: true, battery_full: true, forecast_drop: true, unusual_cycle: true } },
       },
     ]);
+  });
+
+  it("éteint la maison sur cet appareil seulement, une fois enregistré", async () => {
+    const user = userEvent.setup();
+    sleep = { ...NIGHT, enabled: true, configured: true };
+    renderPage();
+    await user.click(await screen.findByRole("switch", { name: "Éteindre la maison en plein écran" }));
+    expect(readHouseSleeps()).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(await screen.findByText("Réglages enregistrés.")).toBeTruthy();
+    expect(readHouseSleeps()).toBe(true);
+    expect(JSON.stringify(puts[0]?.body)).not.toContain("dark"); // rien pour les autres appareils
   });
 
   it("ne propose plus rien ensuite : le choix enregistré reste", async () => {

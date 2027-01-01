@@ -1,6 +1,7 @@
 // Heures de sommeil de la maison (note 44, 01/01/2027) : un début et une fin communs, et les
 // notifications qui les suivent (/api/settings/sleep). Un message qui ne les suit pas garde ses
-// propres heures de silence, ou aucune ; le même choix se fait depuis chaque notification.
+// propres heures de silence, ou aucune ; le même choix se fait depuis chaque notification. La maison
+// en plein écran s'éteint aussi, au choix de chaque appareil (gardé dans le navigateur).
 
 import { useEffect, useState } from "react";
 
@@ -13,6 +14,7 @@ import StateMessage from "../ui/StateMessage";
 import Switch from "../ui/Switch";
 import Unsaved from "../ui/UnsavedForm";
 import { settingsChanged } from "./changed";
+import { readHouseSleeps, storeHouseSleeps } from "./houseSleeps";
 import { KINDS, ownHours, shownKinds, type NotificationKind, type NotificationSettings, type SleepHours } from "./NotificationSettings";
 
 // Pas proposées à la première activation : un départ de nuit passerait inaperçu, et une alerte
@@ -22,6 +24,7 @@ const SPARED: readonly NotificationKind[] = ["device_now", "resources"];
 interface Form {
   sleep: SleepHours;
   followers: NotificationKind[];
+  dark: boolean; // maison éteinte en plein écran, sur cet appareil
 }
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; form: Form; saved: Form; notifications: NotificationSettings };
@@ -46,7 +49,7 @@ export default function SleepSettings() {
       .then(([sleep, notifications]) => {
         // Toutes, même celles que cette maison ne montre pas : leur choix est gardé.
         const followers = KINDS.filter((kind) => notifications[kind]?.follows_sleep);
-        const form = { sleep, followers };
+        const form = { sleep, followers, dark: readHouseSleeps() };
         setLoad({ status: "ready", form, saved: form, notifications });
       })
       .catch(() => {
@@ -72,7 +75,7 @@ export default function SleepSettings() {
   const { saved, notifications } = load;
   // Jamais activées, et coupées avant d'enregistrer : aucun message ne les suit pour autant.
   const form = load.form.sleep.enabled || load.form.sleep.configured ? load.form : { ...load.form, followers: saved.followers };
-  const { sleep, followers } = form;
+  const { sleep, followers, dark } = form;
   const shown = shownKinds(notifications, features);
   const empty = sleep.enabled && sleep.start.slice(0, 5) === sleep.end.slice(0, 5);
   const change = (patch: Partial<Form>) => {
@@ -101,7 +104,8 @@ export default function SleepSettings() {
       const changed = KINDS.filter((kind) => followers.includes(kind) !== saved.followers.includes(kind));
       const follows = Object.fromEntries(changed.map((kind) => [kind, followers.includes(kind)]));
       const kept = await putJson<SleepHours>("api/settings/sleep", { sleep, follows });
-      const next = { sleep: kept, followers };
+      storeHouseSleeps(dark);
+      const next = { sleep: kept, followers, dark };
       setLoad({ ...load, form: next, saved: next });
       setSave("saved");
       settingsChanged();
@@ -158,6 +162,16 @@ export default function SleepSettings() {
 
       {sleep.enabled && (
         <>
+          <h3 className="home-summary-heading">{t("settings.sleep.device")}</h3>
+          <SettingList>
+            <Switch
+              label={t("settings.sleep.dark")}
+              description={t("settings.sleep.dark_help")}
+              checked={dark}
+              disabled={save === "saving"}
+              onChange={(on) => change({ dark: on })}
+            />
+          </SettingList>
           <h3 id="sleep-messages" className="home-summary-heading">
             {t("settings.sleep.messages")}
           </h3>

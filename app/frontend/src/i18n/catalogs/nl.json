@@ -971,7 +971,10 @@
       "night_start": "Bij stilte wordt een start in de nacht niet aangekondigd",
       "waits": "Het bericht wacht tot het einde van de stilte",
       "summary": "Van {start} tot {end}",
-      "summary_off": "Uit"
+      "summary_off": "Uit",
+      "device": "Op dit apparaat",
+      "dark": "Huis uitzetten in volledig scherm",
+      "dark_help": "Het scherm wordt zwart tijdens deze uren. Raak het aan om het huis een minuut te tonen."
     }
   },
   "connection_page": {
@@ -3915,7 +3918,8 @@
       "without_price": "Zonder bekende prijs",
       "unpriced": "{count} u zonder bekende prijs, niet in dit bedrag.",
       "uncounted": "{count} u zonder bekende prijs tellen niet mee."
-    }
+    },
+    "wake_house": "Huis weer aanzetten"
   },
   "news": {
     "close": "Sluiten",
