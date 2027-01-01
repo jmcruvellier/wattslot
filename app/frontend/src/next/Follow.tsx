@@ -372,6 +372,7 @@ export function FollowScreen({ period, start }: { period: Period; start: string 
   const { language, t } = useI18n();
   const { go } = usePanel();
   const { today: homeToday } = useShell();
+  const [asked, setAsked] = useState<{ shown: string; wanted: string } | null>(null); // jour voulu, quand une période plus courte en montre un autre
   const [from, setFrom] = useState<number | null>(null); // début de la fenêtre des graphiques
   const read = useApi<FollowData>("api/history/follow");
   const data = read.data;
@@ -420,7 +421,13 @@ export function FollowScreen({ period, start }: { period: Period; start: string 
   }
   const group = groups[chosen];
   const toDay = (next: string) => go({ view: "follow", period, start: dayIn(data.rows, next, today) });
-  const open = (next: string) => toDay(carry(period, next, day));
+  const open = (next: string) => {
+    // Janvier commence à peine : « › » puis « ‹ » ramène au 29 décembre, pas au 1er.
+    const wanted = asked?.shown === day ? asked.wanted : day;
+    const shown = dayIn(data.rows, carry(period, next, wanted), today);
+    setAsked({ shown, wanted });
+    toDay(shown);
+  };
   const last = at + shownGroups.length === groups.length;
   const first = shownGroups[0].start;
   const span =

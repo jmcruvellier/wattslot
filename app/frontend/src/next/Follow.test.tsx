@@ -1,6 +1,7 @@
 // Suivi à l'écran : chaque période, sans soleil ni batterie, sans prix, et ce qui n'est pas jugé.
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider } from "../i18n/I18nProvider";
@@ -154,6 +155,38 @@ describe("Suivi", () => {
     await show("year", "2026-06-02", {}, null, go);
     fireEvent.click(screen.getAllByText(/^Ouvrir ce mois ›$/)[0]);
     expect(go).toHaveBeenLastCalledWith({ view: "follow", period: "month", start: "2026-06-02" });
+  });
+
+  it("« › » puis « ‹ » ramène au même jour, même par une période qui commence à peine", async () => {
+    forgetReads();
+    const rows = [row("2026-05-01"), row("2026-05-29", { level: "poor" }), row("2026-06-01"), row("2026-06-03")];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...DATA, rows }), { headers: { "content-type": "application/json" } })));
+    const seen: (string | null)[] = [];
+    function Screen() {
+      const [start, setStart] = useState<string | null>("2026-05-29");
+      const go: PanelState["go"] = (route) => {
+        if (route.view !== "follow") return;
+        seen.push(route.start);
+        setStart(route.start);
+      };
+      return (
+        <PanelContext value={{ panel: null, open: vi.fn(), go } as unknown as PanelState}>
+          <FollowScreen period="month" start={start} />
+        </PanelContext>
+      );
+    }
+    render(
+      <I18nProvider>
+        <ShellContext value={{ today: DATA.today } as Shell}>
+          <Screen />
+        </ShellContext>
+      </I18nProvider>,
+    );
+    await screen.findAllByText("Fiabilité des prévisions");
+    const arrows = () => screen.getAllByRole("button").filter((one) => one.closest(".nx-tabs + *"));
+    fireEvent.click(arrows().at(-1)!);
+    fireEvent.click(arrows()[0]);
+    expect(seen).toEqual(["2026-06-03", "2026-05-29"]);
   });
 
   it("une période pas jugée garde tous ses cadres", async () => {
