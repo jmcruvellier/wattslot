@@ -137,11 +137,22 @@ export function groupsOf(rows: FollowDay[], period: Period, today: string): Grou
   return [...by].map(([start, days]) => groupOf(period, start, days, today));
 }
 
-/** Période montrée sans choix : la dernière finie pour un jour ou une semaine, dont la précision est
- * connue ; le mois et l'année en cours. Une maison toute neuve n'a que celle en cours. */
-export function defaultIndex(groups: Group[], period: Period): number {
-  const last = groups.length - 1;
-  return last > 0 && (period === "day" || period === "week") && groups[last].open ? last - 1 : last;
+/** Le jour suivi d'une vue à l'autre : celui de l'adresse, sinon hier, le dernier jour fini. Chaque
+ * vue montre la période qui le contient. */
+export const dayIn = (rows: FollowDay[], day: string | null, today: string): string => {
+  const [first, last] = [rows[0].day, rows[rows.length - 1].day];
+  const wanted = day ?? shiftDay(today, -1);
+  return wanted < first ? first : wanted > last ? last : wanted;
+};
+
+/** Ce jour dans une autre période : même jour de la semaine, même quantième, même mois. */
+export function carry(period: Period, start: string, day: string): string {
+  if (period === "day") return start;
+  if (period === "week") return shiftDay(start, Math.round((Date.parse(day) - Date.parse(startOf("week", day))) / 86_400_000));
+  const month = period === "month" ? start.slice(0, 7) : `${start.slice(0, 4)}${day.slice(4, 7)}`;
+  const end = endOf("month", `${month}-01`);
+  const same = `${month}${day.slice(7)}`;
+  return same > end ? end : same;
 }
 
 /** Première période de la fenêtre. Elle reste en place tant que la période choisie s'y voit ; sinon
@@ -204,13 +215,13 @@ export interface ByConfidence {
 }
 
 /** Précision constatée des jours annoncés avec chaque confiance. Un jour d'avant ce suivi, dont la
- * confiance n'a pas été gardée, n'y est pas. */
+ * confiance n'a pas été gardée, n'y est pas. Toujours trois lignes : rien ne bouge. */
 export function byConfidence(days: FollowDay[]): ByConfidence[] {
   return LEVELS.map((confidence) => {
     const levels = { good: 0, fair: 0, poor: 0 };
     for (const day of days) if (day.confidence === confidence && day.level) levels[day.level] += 1;
     return { confidence, levels, judged: levels.good + levels.fair + levels.poor };
-  }).filter((one) => one.judged > 0);
+  });
 }
 
 /** Niveau d'un écart, avec les seuils du serveur (forecast_accuracy.py), comparés à l'écart tel

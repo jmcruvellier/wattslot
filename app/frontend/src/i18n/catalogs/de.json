@@ -3922,7 +3922,6 @@
       },
       "day_before": "am Vortag",
       "week_before": "in der Woche davor",
-      "detail": "Zuverlässigkeit im Detail",
       "cost": {
         "help": "Dieser Preis dient der Anzeige im Verlauf: dem Teil, den Ihre Ersparnis schon deckt. An der Planung ändert er nichts.",
         "none": "Noch nicht angegeben",
@@ -3951,7 +3950,8 @@
         "none": "Alle bewerteten Tage wurden gut vorhergesagt.",
         "unknown": "Nicht bekannt",
         "by": "Mittlere oder schwache Tage, je Kriterium",
-        "total": "{count} insgesamt"
+        "total": "{count} insgesamt",
+        "main": "an {count} von {total} Tagen ausschlaggebend"
       },
       "by_hour": "Abweichung pro Stunde",
       "by_hour_text": "Gemessen minus vorhergesagt. Über null: mehr als vorhergesagt, darunter: weniger. Gegensätzliche Abweichungen gleichen sich über den Tag aus.",
@@ -3991,7 +3991,10 @@
         "early_text": "Für ein klares Kriterium braucht es mindestens {count}.",
         "tie": "Keines sticht hervor",
         "of_bad": "{count} der {total} mittleren oder schwachen Tage",
-        "signs": "Davon {more} über der Prognose und {less} darunter."
+        "signs": "Davon {more} über der Prognose und {less} darunter.",
+        "also": "Auch {name}: {gap}.",
+        "also_at": "Auch {name}: {gap}, vor allem {start} bis {end}.",
+        "also_two": "Auch: {one}, {two}."
       },
       "cause": {
         "unknown": "Ursache unbekannt.",
@@ -4016,6 +4019,10 @@
         "charge_confirmed": "Bestätigte Netzladung von {start} bis {end} ({kwh}), nicht in der Prognose von {time}.",
         "charge_confirmed_first": "Bestätigte Netzladung von {start} bis {end} ({kwh}), nicht in der ersten Prognose.",
         "charge_more": "Mehr aus dem Netz geladen als geplant von {start} bis {end}: {kwh} statt {planned}."
+      },
+      "span": {
+        "most": "Vor allem {start} bis {end}",
+        "grows": "Abweichung wächst {start} bis {end}"
       }
     },
     "wake_house": "Haus wieder einschalten"

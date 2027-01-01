@@ -3922,7 +3922,6 @@
       },
       "day_before": "el día anterior",
       "week_before": "la semana anterior",
-      "detail": "Detalle de la fiabilidad",
       "cost": {
         "help": "Este precio sirve para el indicador de Seguimiento: la parte ya cubierta por su ahorro. No cambia nada en la planificación.",
         "none": "Aún sin indicar",
@@ -3951,7 +3950,8 @@
         "none": "Todos los días evaluados se previeron bien.",
         "unknown": "Sin determinar",
         "by": "Días medios o bajos, por criterio",
-        "total": "{count} en total"
+        "total": "{count} en total",
+        "main": "criterio principal {count} días de {total}"
       },
       "by_hour": "Diferencia por hora",
       "by_hour_text": "Medido menos previsto. Por encima de cero: más de lo previsto; por debajo: menos. Las diferencias opuestas se compensan en el día.",
@@ -3991,7 +3991,10 @@
         "early_text": "Hacen falta al menos {count} para señalar un criterio.",
         "tie": "Ninguno destaca",
         "of_bad": "{count} de los {total} días medios o bajos",
-        "signs": "De ellos, {more} por encima de lo previsto y {less} por debajo."
+        "signs": "De ellos, {more} por encima de lo previsto y {less} por debajo.",
+        "also": "{name} también: {gap}.",
+        "also_at": "{name} también: {gap}, sobre todo de {start} a {end}.",
+        "also_two": "También: {one}, {two}."
       },
       "cause": {
         "unknown": "Causa desconocida.",
@@ -4016,6 +4019,10 @@
         "charge_confirmed": "Carga de red confirmada de {start} a {end} ({kwh}), ausente de la previsión de las {time}.",
         "charge_confirmed_first": "Carga de red confirmada de {start} a {end} ({kwh}), ausente de la primera previsión.",
         "charge_more": "Más cargada desde la red de lo previsto de {start} a {end}: {kwh} en vez de {planned}."
+      },
+      "span": {
+        "most": "Sobre todo de {start} a {end}",
+        "grows": "La diferencia crece de {start} a {end}"
       }
     },
     "wake_house": "Encender de nuevo la casa"

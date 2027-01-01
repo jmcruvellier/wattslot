@@ -11,8 +11,9 @@ import { forecastAt } from "./Compare";
 import { LEVEL_COLOR, type Criterion } from "./criteriaOf";
 import { shiftDay, type DayReport, type Read } from "./data";
 import { number, useDates } from "./followDates";
-import { gapAxis, gapLevel, LEVELS, usualGap, weigh, type FollowDay, type GapKey, type Group } from "./followDays";
-import { ChartHead, LevelKeys } from "./FollowParts";
+import { hoursOf } from "./followCause";
+import { carry, gapAxis, gapLevel, LEVELS, usualGap, weigh, type FollowDay, type GapKey, type Group } from "./followDays";
+import { ChartHead } from "./FollowParts";
 import { COLORS } from "./model";
 import { usePanel } from "./panel";
 import Plot, { type PlotProps } from "./Plot";
@@ -27,32 +28,30 @@ const EDGE = 63; // place de « +0,5 kWh » : les trois graphiques gardent le m�
 const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100];
 
 const signed = (value: number, text: string) => (value > 0 ? `+${text}` : text);
-/** Dernière place où ``test`` est vrai, ou −1. */
-const lastOf = <T,>(items: T[], test: (item: T) => boolean) => items.reduce((found, item, index) => (test(item) ? index : found), -1);
 const isBad = (day: FollowDay | undefined) => day?.level === "fair" || day?.level === "poor";
 
-/** Le nombre de jours moyens ou faibles de chaque critère. */
+/** Le nombre de jours moyens ou faibles de chaque critère. Les barres restent, à zéro quand tout est
+ * bon, « — » sans jour jugé. */
 export function Weight({ group, criteria }: { group: Group; criteria: Criterion[] }) {
   const { language, t } = useI18n();
   const { bad, counts, unknown, first } = weigh(group.days, criteria.map((one) => one.key));
-  if (bad === 0) return null;
-  const days = (count: number) => t(`next.follow.count_${number(language, count)}`, { count });
+  const days = (count: number) => (group.judged === 0 ? "—" : t(`next.follow.count_${number(language, count)}`, { count }));
   const rows = [...criteria.map(({ key, label }) => ({ key: key as string, label, count: counts[key] })), ...(unknown > 0 ? [{ key: "unknown", label: t("next.follow.weight.unknown"), count: unknown }] : [])];
   return (
-    <div className="nx-follow-weight">
-      <ChartHead title={t("next.follow.weight.by")} span={t("next.follow.weight.total", { count: bad })} />
+    <section className="nx-follow-weight">
+      <ChartHead title={t("next.follow.weight.by")} span={group.judged === 0 ? t("next.follow.unjudged") : t("next.follow.weight.total", { count: bad })} />
       <dl>
         {rows.map(({ key, label, count }) => (
           <div key={key} data-first={key === first || undefined}>
             <dt>{label}</dt>
             <dd aria-hidden="true">
-              <i style={{ "--part": count / bad } as CSSProperties} />
+              <i style={{ "--part": bad && count / bad } as CSSProperties} />
             </dd>
             <dd>{days(count)}</dd>
           </div>
         ))}
       </dl>
-    </div>
+    </section>
   );
 }
 
@@ -93,12 +92,14 @@ interface CriteriaProps {
   before: Group | null;
   period: Period;
   today: string;
+  day: string; // jour suivi d'une vue à l'autre : lu ici, et ouvert par les autres vues
+  onDay: (day: string) => void;
   criteria: Criterion[];
   report: Pick<Read<DayReport>, "data" | "error">; // le jour, heure par heure ; lu une fois pour les deux volets
 }
 
 /** Un critère : son écart sur la période et sur celle d'avant, puis son graphique. */
-function Row({ criterion: { key, label }, group, before, period, note, children }: Omit<CriteriaProps, "criteria" | "today" | "report"> & { criterion: Criterion; note?: string | null; children: ReactNode }) {
+function Row({ criterion: { key, label }, group, before, period, note, main, children }: Pick<CriteriaProps, "group" | "before" | "period"> & { criterion: Criterion; note?: string | null; main?: string | false; children: ReactNode }) {
   const { t } = useI18n();
   const dates = useDates(period);
   const value = usualGap(group.days, key);
@@ -115,14 +116,24 @@ function Row({ criterion: { key, label }, group, before, period, note, children 
     <div className="nx-criterion" data-key={key}>
       <dl className="nx-facts nx-follow-gaps">
         <div>
-          <dt>{label}</dt>
+          {main ? (
+            <dt>
+              <strong>
+                <span aria-hidden="true">▾ </span>
+                {label}
+              </strong>
+              <small> · {main}</small>
+            </dt>
+          ) : (
+            <dt>{label}</dt>
+          )}
           <dd>
             {value !== null && former !== null && before && <small>{t("next.follow.pair", { name: dates.before(before.start), value: percentText(former) })}</small>}
             <span>{said()}</span>
           </dd>
         </div>
       </dl>
-      {note && <p className="nx-note">{note}</p>}
+      {note !== undefined && <p className="nx-note">{note ?? "\u00a0"}</p>}
       {children}
     </div>
   );
@@ -156,6 +167,15 @@ function Hours({ criteria, report: { data: report, error }, ...own }: CriteriaPr
   const size = (hour: number) => Math.abs(gaps[known][hour] ?? 0);
   const largest = HOURS.reduce((best, hour) => (gaps[known][hour] !== null && (gaps[known][best] === null || size(hour) > size(best)) ? hour : best), 12);
   const shown = picked?.day === group.start ? picked.hour : largest;
+  const items = report?.accuracy?.status === "ok" ? report.accuracy.items : [];
+  // Les heures en cause, sur chaque critère moyen ou faible.
+  const spanOf = (key: GapKey) => {
+    const level = gapLevel(key, group.days[0]?.[`${key}_gap`] ?? 0);
+    const hours = first && level !== "good" && hoursOf(items.find((one) => one.key === key), gaps[key]);
+    if (!hours) return null;
+    const [start, end] = [wholeHour(hours.from, language), wholeHour(hours.to, language)];
+    return { ...hours, text: t(`next.follow.span.${key === "battery" ? "grows" : "most"}`, { start, end }), short: `${start} – ${end}`, color: LEVEL_COLOR[level] };
+  };
   const range = (hour: number) => `${wholeHour(hour, language)} – ${wholeHour(hour + 1, language)}`;
   return (
     <>
@@ -168,11 +188,12 @@ function Hours({ criteria, report: { data: report, error }, ...own }: CriteriaPr
       />
       {criteria.map((criterion) => {
         const { key, label } = criterion;
+        const span = spanOf(key);
         const rule = key === "battery" ? Math.max(5, ruleOf(most(["battery"]), 5)) : energy;
         return (
           <Row key={key} criterion={criterion} {...own}>
             <Plot
-              label={`${t("next.follow.by_hour")} : ${label}`}
+              label={`${t("next.follow.by_hour")} : ${label}${span ? ` · ${span.text}` : ""}`}
               unit={key === "battery" ? "%" : "kWh"}
               domain={[0, 24]}
               ticks={[0, 6, 12, 18, 24].map((hour) => ({ x: hour, label: wholeHour(hour, language) }))}
@@ -181,6 +202,7 @@ function Hours({ criteria, report: { data: report, error }, ...own }: CriteriaPr
               rules={[-rule, rule]}
               range={[-2 * rule, 2 * rule]}
               edge={EDGE}
+              span={span}
               signed
               picked={first ? shown + 0.5 : null}
               onPick={first ? (x) => setPicked({ day: group.start, hour: Math.floor(x) }) : undefined}
@@ -204,15 +226,13 @@ function Hours({ criteria, report: { data: report, error }, ...own }: CriteriaPr
 function Days({ criteria, ...own }: CriteriaProps) {
   const { language, t } = useI18n();
   const { go } = usePanel();
-  const { group, period, today } = own;
+  const { group, period, today, onDay } = own;
   const dates = useDates("day");
-  const [at, setAt] = useState<number | null>(null);
   const by = new Map(group.days.map((day) => [day.day, day]));
   const days: string[] = [];
   for (let day = group.start; day <= group.end; day = shiftDay(day, 1)) days.push(day);
-  const last = (test: (day: FollowDay | undefined) => boolean) => lastOf(days, (day) => test(by.get(day)));
-  // Sans choix : le dernier jour moyen ou faible, sinon le dernier jugé.
-  const shown = at ?? [last(isBad), last((day) => day?.level != null)].find((index) => index >= 0) ?? 0;
+  const shown = Math.max(0, days.indexOf(own.day));
+  const { bad, counts, first } = weigh(group.days, criteria.map((one) => one.key));
   const day = by.get(days[shown]);
   const text = (key: GapKey, gap: number | null | undefined) => (gap == null ? "—" : key === "battery" ? percentText(Math.abs(gap)) : signed(Math.round(gap), percentText(gap)));
   const date = (value: string, options: Intl.DateTimeFormatOptions) => new Date(`${value}T12:00:00`).toLocaleDateString(language, options);
@@ -228,7 +248,6 @@ function Days({ criteria, ...own }: CriteriaProps) {
   return (
     <>
       <h3>{t("next.follow.by_day")}</h3>
-      <LevelKeys />
       <p className="nx-note">{t("next.follow.by_day_text")}</p>
       <Picked
         title={capitalized(date(days[shown], { weekday: "long", day: "numeric", month: "long" }))}
@@ -241,7 +260,7 @@ function Days({ criteria, ...own }: CriteriaProps) {
         const axis = gapAxis(key, days.flatMap((one) => by.get(one)?.[`${key}_gap`] ?? []));
         const flat = key === "battery";
         return (
-          <Row key={key} criterion={criterion} {...own} note={signs(key)}>
+          <Row key={key} criterion={criterion} {...own} note={signs(key)} main={key === first && t("next.follow.weight.main", { count: counts[key], total: bad })}>
             <Plot
               label={`${t("next.follow.by_day")} : ${label}`}
               unit="%"
@@ -250,11 +269,11 @@ function Days({ criteria, ...own }: CriteriaProps) {
                 if (period === "week") return [{ x: index + 0.5, label: date(one, { weekday: "short", day: "numeric" }), short: date(one, { weekday: "short" }) }];
                 return index % 7 === 0 ? [{ x: index + 0.5, label: dates.short(one) }] : [];
               })}
-              stops={days.flatMap((one, index) => (one <= today ? [index + 0.5] : []))}
+              stops={days.flatMap((one, index) => (by.has(one) ? [index + 0.5] : []))}
               {...axis}
               signed={!flat}
               picked={shown + 0.5}
-              onPick={(x) => setAt(Math.floor(x))}
+              onPick={(x) => onDay(days[Math.floor(x)])}
               pickHint={t("next.follow.pick_day")}
               flags={days.flatMap((one, index) => (isBad(by.get(one)) && by.get(one)?.worst === key ? [index + 0.5] : []))}
               gaps={days.flatMap((one, index) => (one < today && !by.get(one)?.level ? [{ from: index, to: index + 1, partial: false }] : []))}
@@ -280,9 +299,8 @@ function Days({ criteria, ...own }: CriteriaProps) {
 function Months({ criteria, ...own }: CriteriaProps) {
   const { language, t } = useI18n();
   const { go } = usePanel();
-  const { group, today } = own;
+  const { group, today, onDay } = own;
   const dates = useDates("month");
-  const [at, setAt] = useState<number | null>(null);
   const keys = criteria.map((one) => one.key);
   const months = Array.from({ length: 12 }, (_, index) => {
     const start = `${group.start.slice(0, 5)}${String(index + 1).padStart(2, "0")}-01`;
@@ -292,8 +310,7 @@ function Months({ criteria, ...own }: CriteriaProps) {
     const judged = levels.good + levels.fair + levels.poor;
     return { start, days, levels, judged, unjudged: days.filter((day) => day.day < today).length - judged, ...weigh(days, keys) };
   });
-  // Sans choix : le dernier mois qui a un jour moyen ou faible, sinon le dernier jugé.
-  const shown = at ?? [lastOf(months, (one) => one.bad > 0), lastOf(months, (one) => one.judged > 0)].find((index) => index >= 0) ?? 0;
+  const shown = Number(own.day.slice(5, 7)) - 1;
   const month = months[shown];
   const days = (count: number) => t(`next.follow.count_${number(language, count)}`, { count });
   const most = Math.max(4, 2 * Math.ceil(Math.max(...months.flatMap((one) => keys.map((key) => one.counts[key]))) / 2));
@@ -303,7 +320,7 @@ function Months({ criteria, ...own }: CriteriaProps) {
     ticks: months.map((one, index) => ({ x: index + 0.5, ...dates.tick(one.start, index)! })),
     stops: months.flatMap((one, index) => (one.days.length > 0 ? [index + 0.5] : [])),
     picked: shown + 0.5,
-    onPick: (x) => setAt(Math.floor(x)),
+    onPick: (x) => onDay(carry("month", months[Math.floor(x)].start, own.day)),
     pickHint: t("next.follow.pick_month"),
   };
   const level = (key: (typeof LEVELS)[number]) => t(`next.precision_level.${key}`);
@@ -311,7 +328,6 @@ function Months({ criteria, ...own }: CriteriaProps) {
   return (
     <>
       <ChartHead title={t("next.follow.days_by_month")} span={group.start.slice(0, 4)} />
-      <LevelKeys />
       <Plot
         label={t("next.follow.days_by_month")}
         {...axis}
@@ -327,8 +343,8 @@ function Months({ criteria, ...own }: CriteriaProps) {
       {several && <p className="nx-note">{t("next.follow.weight_by_month_text")}</p>}
       <Picked
         title={capitalized(dates.month(month.start))}
-        values={several ? criteria.map(({ key, label }) => ({ key: key as string, label, value: days(month.counts[key]) })).concat(month.unknown > 0 ? [{ key: "unknown", label: t("next.follow.weight.unknown"), value: days(month.unknown) }] : []) : days(month.judged)}
-        open={{ label: t("next.follow.open.month"), go: () => go({ view: "follow", period: "month", start: month.start }) }}
+        values={month.judged === 0 ? t("next.follow.unjudged") : several ? criteria.map(({ key, label }) => ({ key: key as string, label, value: days(month.counts[key]) })).concat(month.unknown > 0 ? [{ key: "unknown", label: t("next.follow.weight.unknown"), value: days(month.unknown) }] : []) : days(month.judged)}
+        open={{ label: t("next.follow.open.month"), go: () => go({ view: "follow", period: "month", start: own.day }) }}
       />
       {criteria.map((criterion) => (
         <Row key={criterion.key} criterion={criterion} {...own}>
@@ -348,16 +364,9 @@ function Months({ criteria, ...own }: CriteriaProps) {
   );
 }
 
+/** Sans jour jugé, les cadres restent, hachurés : la page ne bouge pas d'une période à l'autre. */
 export function Criteria(props: CriteriaProps) {
-  const { t } = useI18n();
-  const { group, period } = props;
-  if (group.judged === 0 && period !== "day")
-    return (
-      <section>
-        <h3>{t("next.follow.gap.usual")}</h3>
-        <p className="nx-note">{t("next.follow.gap.none")}</p>
-      </section>
-    );
+  const { period } = props;
   const Charts = period === "day" ? Hours : period === "year" ? Months : Days;
   return (
     <section className="nx-follow-criteria" data-period={period}>

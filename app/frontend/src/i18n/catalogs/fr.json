@@ -3922,7 +3922,6 @@
       },
       "day_before": "la veille",
       "week_before": "la semaine d'avant",
-      "detail": "Détail de la fiabilité",
       "cost": {
         "help": "Ce prix sert à la jauge de Suivi : la part déjà couverte par vos économies. Il ne change rien au planning.",
         "none": "Pas encore indiqué",
@@ -3951,7 +3950,8 @@
         "none": "Tous les jours jugés ont été bien prévus.",
         "unknown": "Non déterminé",
         "by": "Jours moyens ou faibles, par critère",
-        "total": "{count} au total"
+        "total": "{count} au total",
+        "main": "critère principal {count} jours sur {total}"
       },
       "by_hour": "Écart par heure",
       "by_hour_text": "Mesuré moins prévu. Au-dessus de zéro : plus que prévu ; en dessous : moins. Des écarts contraires se compensent sur la journée.",
@@ -3991,7 +3991,10 @@
         "early_text": "Il en faut au moins {count} pour désigner un critère.",
         "tie": "Aucun ne se détache",
         "of_bad": "{count} des {total} jours moyens ou faibles",
-        "signs": "Ces jours-là : plus que prévu {more} fois, moins que prévu {less} fois."
+        "signs": "Ces jours-là : plus que prévu {more} fois, moins que prévu {less} fois.",
+        "also": "{name} aussi : {gap}.",
+        "also_at": "{name} aussi : {gap}, surtout de {start} à {end}.",
+        "also_two": "Aussi : {one}, {two}."
       },
       "cause": {
         "unknown": "Cause inconnue.",
@@ -4016,6 +4019,10 @@
         "charge_confirmed": "Charge réseau confirmée de {start} à {end} ({kwh}), absente de la prévision de {time}.",
         "charge_confirmed_first": "Charge réseau confirmée de {start} à {end} ({kwh}), absente de la première prévision.",
         "charge_more": "Plus chargée depuis le réseau que prévu de {start} à {end} : {kwh} au lieu de {planned}."
+      },
+      "span": {
+        "most": "Surtout de {start} à {end}",
+        "grows": "L'écart se creuse de {start} à {end}"
       }
     },
     "wake_house": "Rallumer la maison"

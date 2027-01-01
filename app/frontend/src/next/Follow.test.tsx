@@ -7,6 +7,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import { forgetReads } from "./data";
 import { FollowScreen } from "./Follow";
 import type { FollowData, FollowDay } from "./followDays";
+import { PanelContext, type PanelState } from "./panel";
 import type { Period } from "./routes";
 import { ShellContext, type Shell } from "./shell";
 
@@ -25,13 +26,15 @@ beforeEach(() => {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["fr-FR"]);
 });
 
-async function show(period: Period, start: string | null, more: Partial<FollowData> = {}, report: object | null = null) {
+async function show(period: Period, start: string | null, more: Partial<FollowData> = {}, report: object | null = null, go: PanelState["go"] = vi.fn()) {
   forgetReads();
   vi.stubGlobal("fetch", vi.fn(async (url: string) => String(url).includes("history/day/") ? new Response(JSON.stringify(report ?? {}), { status: report ? 200 : 404, headers: { "content-type": "application/json" } }) : new Response(JSON.stringify({ ...DATA, ...more }), { headers: { "content-type": "application/json" } })));
   const { container } = render(
     <I18nProvider>
       <ShellContext value={{ today: DATA.today } as Shell}>
-        <FollowScreen period={period} start={start} />
+        <PanelContext value={{ panel: null, open: vi.fn(), go } as unknown as PanelState}>
+          <FollowScreen period={period} start={start} />
+        </PanelContext>
       </ShellContext>
     </I18nProvider>,
   );
@@ -93,9 +96,11 @@ describe("Suivi", () => {
     const bad = (index: number, worst: FollowDay["worst"], gap: number) => row(`2026-05-0${index}`, { level: "fair", worst, production_gap: gap, consumption_gap: 4, battery_gap: 2 });
     const rows = [bad(1, "production", -12), bad(2, "production", -14), bad(3, "production", 11), bad(4, "battery", -3), row("2026-05-05", { level: "good", worst: "production", production_gap: 1, consumption_gap: 1, battery_gap: 1 }), row("2026-06-03", { hours: 10 })];
     const text = (await show("month", "2026-05-01", { rows }))();
-    expect(text).toContain("Ce qui a le plus peséSoleil3 des 4 jours moyens ou faiblesCes jours-là : plus que prévu 1 fois, moins que prévu 2 fois.Jours moyens ou faibles, par critère4 au totalSoleil3 joursMaison0 jourBatterie1 jour");
+    expect(text).toContain("Ce qui a le plus peséSoleil3 des 4 jours moyens ou faiblesCes jours-là : plus que prévu 1 fois, moins que prévu 2 fois.");
+    expect(text).toContain("Jours moyens ou faibles, par critère4 au totalSoleil3 joursMaison0 jourBatterie1 jour");
     expect(text).toContain("Moins que prévu 3 jours sur 5");
-    expect(text).toContain("Lundi 4 mai");
+    expect(text).toContain("▾ Soleil · critère principal 3 jours sur 4");
+    expect(text).toContain("Vendredi 1 mai");
     expect(document.querySelectorAll(".nx-follow-weight")[0].querySelector("[data-first]")?.textContent).toContain("Soleil");
     cleanup();
     const year = (await show("year", "2026-01-01", { rows }))();
@@ -136,6 +141,41 @@ describe("Suivi", () => {
     expect(text).toContain("Confiance annoncée : —");
     expect(document.querySelectorAll(".nx-criterion .nx-plot").length).toBeGreaterThanOrEqual(3);
     expect(screen.queryByText(/^Détail ›$/)).toBeNull();
+  });
+
+  it("le jour suivi passe d'une vue à l'autre, et se choisit dans les graphiques", async () => {
+    const go = vi.fn();
+    await show("month", "2026-06-02", {}, null, go);
+    fireEvent.click(screen.getByRole("tab", { name: "Semaine" }));
+    expect(go).toHaveBeenLastCalledWith({ view: "follow", period: "week", start: "2026-06-02" });
+    fireEvent.click(screen.getAllByText(/^Ouvrir ce jour ›$/)[0]);
+    expect(go).toHaveBeenLastCalledWith({ view: "follow", period: "day", start: "2026-06-02" });
+    cleanup();
+    await show("year", "2026-06-02", {}, null, go);
+    fireEvent.click(screen.getAllByText(/^Ouvrir ce mois ›$/)[0]);
+    expect(go).toHaveBeenLastCalledWith({ view: "follow", period: "month", start: "2026-06-02" });
+  });
+
+  it("une période pas jugée garde tous ses cadres", async () => {
+    const rows = [row("2026-05-20"), ...DATA.rows];
+    for (const period of ["week", "month", "year"] as const) {
+      const text = (await show(period, "2026-05-20", { rows: period === "year" ? rows.map((one) => ({ ...one, level: null })) : rows }))();
+      expect(text).toContain("Jours moyens ou faibles, par critèrePas jugéSoleil—Maison—Batterie—");
+      expect(text).toContain("Confiance élevée—");
+      expect(document.querySelectorAll(".nx-criterion .nx-plot").length).toBeGreaterThanOrEqual(3);
+      cleanup();
+    }
+  });
+
+  it("un autre critère hors des seuils est dit à côté du principal, sans lien entre les deux", async () => {
+    const items = [{ key: "consumption", forecast: 10, measured: 15, gap: 5, percent: 50, level: "poor", ranges: [{ start_hour: 4, end_hour: 6, gap_kwh: 2.9, reasons: [] }] }, { key: "battery", forecast: 0, measured: 0, gap: 35, percent: 35, level: "poor", ranges: [{ start_hour: 2, end_hour: 6, gap_kwh: 4, sense: "charged", reasons: [{ code: "grid_charge", kwh: 4, planned_kwh: 0 }] }] }];
+    const accuracy = { status: "ok", level: "poor", worst: "battery", hours: 24, until: 24, recalibrated_points: null, recalibrated_hour: null, made_at: "2026-06-02T00:01:00+02:00", by_device: true, items };
+    const poor = { ...DATA.rows[1], level: "poor" as const, worst: "battery" as const, consumption_gap: 50, battery_gap: 35 };
+    await show("day", "2026-06-02", { rows: [DATA.rows[0], poor, DATA.rows[2]] }, { hours: [], accuracy });
+    await screen.findAllByText("Maison aussi : +50 %, surtout de 4h à 6h.");
+    cleanup();
+    await show("day", "2026-06-02", { rows: [DATA.rows[0], { ...poor, production_gap: -25 }, DATA.rows[2]] }, { hours: [], accuracy });
+    await screen.findAllByText(/^Aussi : Soleil .25 %, Maison \+50 %\.$/);
   });
 
   it("aides au-delà des achats : aucun pourcentage", async () => {

@@ -3922,7 +3922,6 @@
       },
       "day_before": "de dag ervoor",
       "week_before": "de week ervoor",
-      "detail": "Betrouwbaarheid in detail",
       "cost": {
         "help": "Deze prijs dient voor de meter in Verloop: het deel dat uw besparing al dekt. Aan de planning verandert niets.",
         "none": "Nog niet opgegeven",
@@ -3951,7 +3950,8 @@
         "none": "Alle beoordeelde dagen zijn goed voorspeld.",
         "unknown": "Niet bekend",
         "by": "Matige of zwakke dagen, per criterium",
-        "total": "{count} in totaal"
+        "total": "{count} in totaal",
+        "main": "woog het zwaarst op {count} van {total} dagen"
       },
       "by_hour": "Afwijking per uur",
       "by_hour_text": "Gemeten min voorspeld. Boven nul: meer dan voorspeld; eronder: minder. Tegengestelde afwijkingen heffen elkaar over de dag op.",
@@ -3991,7 +3991,10 @@
         "early_text": "Er zijn er minstens {count} nodig om een criterium aan te wijzen.",
         "tie": "Geen springt eruit",
         "of_bad": "{count} van de {total} matige of zwakke dagen",
-        "signs": "Daarvan {more} boven de voorspelling en {less} eronder."
+        "signs": "Daarvan {more} boven de voorspelling en {less} eronder.",
+        "also": "Ook {name}: {gap}.",
+        "also_at": "Ook {name}: {gap}, vooral van {start} tot {end}.",
+        "also_two": "Ook: {one}, {two}."
       },
       "cause": {
         "unknown": "Oorzaak onbekend.",
@@ -4016,6 +4019,10 @@
         "charge_confirmed": "Bevestigde netlading van {start} tot {end} ({kwh}), niet in de prognose van {time}.",
         "charge_confirmed_first": "Bevestigde netlading van {start} tot {end} ({kwh}), niet in de eerste prognose.",
         "charge_more": "Meer van het net geladen dan gepland van {start} tot {end}: {kwh} in plaats van {planned}."
+      },
+      "span": {
+        "most": "Vooral van {start} tot {end}",
+        "grows": "Het verschil groeit van {start} tot {end}"
       }
     },
     "wake_house": "Huis weer aanzetten"

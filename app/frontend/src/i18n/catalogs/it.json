@@ -3922,7 +3922,6 @@
       },
       "day_before": "il giorno prima",
       "week_before": "la settimana prima",
-      "detail": "Dettaglio dell'affidabilità",
       "cost": {
         "help": "Questo prezzo serve all'indicatore di Andamento: la parte già coperta dai vostri risparmi. Non cambia nulla nella pianificazione.",
         "none": "Non ancora indicato",
@@ -3951,7 +3950,8 @@
         "none": "Tutti i giorni valutati sono stati ben previsti.",
         "unknown": "Non determinato",
         "by": "Giorni medi o bassi, per criterio",
-        "total": "{count} in totale"
+        "total": "{count} in totale",
+        "main": "criterio principale {count} giorni su {total}"
       },
       "by_hour": "Scarto per ora",
       "by_hour_text": "Misurato meno previsto. Sopra lo zero: più del previsto; sotto: meno. Gli scarti opposti si compensano nella giornata.",
@@ -3991,7 +3991,10 @@
         "early_text": "Ne servono almeno {count} per indicare un criterio.",
         "tie": "Nessuno spicca",
         "of_bad": "{count} dei {total} giorni medi o bassi",
-        "signs": "Di questi, {more} sopra il previsto e {less} sotto."
+        "signs": "Di questi, {more} sopra il previsto e {less} sotto.",
+        "also": "Anche {name}: {gap}.",
+        "also_at": "Anche {name}: {gap}, soprattutto dalle {start} alle {end}.",
+        "also_two": "Anche: {one}, {two}."
       },
       "cause": {
         "unknown": "Causa sconosciuta.",
@@ -4016,6 +4019,10 @@
         "charge_confirmed": "Carica dalla rete confermata dalle {start} alle {end} ({kwh}), assente dalla previsione delle {time}.",
         "charge_confirmed_first": "Carica dalla rete confermata dalle {start} alle {end} ({kwh}), assente dalla prima previsione.",
         "charge_more": "Caricata dalla rete più del previsto dalle {start} alle {end}: {kwh} invece di {planned}."
+      },
+      "span": {
+        "most": "Soprattutto dalle {start} alle {end}",
+        "grows": "Lo scarto cresce dalle {start} alle {end}"
       }
     },
     "wake_house": "Riaccendi la casa"

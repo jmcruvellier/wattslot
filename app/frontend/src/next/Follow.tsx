@@ -15,13 +15,12 @@ import { criteriaOf, LEVEL_COLOR, type Criterion } from "./criteriaOf";
 import { readAhead, shiftDay, useApi, type DayReport, type Read } from "./data";
 import { DayBox, PeriodBox } from "./FollowBox";
 import { noon, number, useDates } from "./followDates";
-import { byConfidence, defaultIndex, endOf, ENOUGH, groupsOf, LEVELS, netPrice, paybackOf, savedUntil, slide, startOf, unpricedOf, WINDOW, type FollowData, type Group, type Level } from "./followDays";
+import { byConfidence, carry, dayIn, endOf, ENOUGH, groupsOf, LEVELS, netPrice, paybackOf, savedUntil, slide, startOf, unpricedOf, WINDOW, type FollowData, type Group, type Level } from "./followDays";
 import { ChartHead, LevelKeys } from "./FollowParts";
-import { Glyph } from "./icons";
 import { gapsOf } from "./model";
 import { usePanel } from "./panel";
 import { DayNav, PeriodPicker } from "./PeriodPicker";
-import { dayName, periodName } from "./periods";
+import { dayName } from "./periods";
 import Plot from "./Plot";
 import type { Period } from "./routes";
 import { useShell } from "./shell";
@@ -288,14 +287,13 @@ function Verdict({ group, period, since, today, criteria, report }: { group: Gro
         {period === "day" ? <DayBox group={group} today={today} since={since} criteria={criteria} report={report} /> : boxed && <PeriodBox group={group} since={since} criteria={criteria} />}
       </div>
       {!boxed && judged === 0 && <p className="nx-note">{since === null ? t("next.follow.starts") : t("next.follow.gap.none")}</p>}
-      {period !== "day" && boxed && <Weight group={group} criteria={criteria} />}
     </section>
   );
 }
 
-/** La fiabilité des autres périodes, celle choisie encadrée. ``keys`` : la légende des couleurs,
- * quand aucun graphique au-dessus ne la donne. */
-function Others({ shown, keys }: { shown: Shown; keys: boolean }) {
+/** La fiabilité des autres périodes, celle choisie encadrée. Toujours sous la note : c'est d'ici que
+ * l'on passe de l'une à l'autre. */
+function Others({ shown }: { shown: Shown }) {
   const { language, t } = useI18n();
   const { period, groups, chosen, span, onPick } = shown;
   const dates = useDates(period);
@@ -306,7 +304,7 @@ function Others({ shown, keys }: { shown: Shown; keys: boolean }) {
     return (
       <section>
         <h3>{capitalized(span)}</h3>
-        {keys && <LevelKeys />}
+        <LevelKeys />
         <div className="nx-follow-days" role="group" aria-label={by} style={{ "--days": groups.length } as CSSProperties}>
           {groups.map((one, index) => {
             const level = one.days[0]?.level ?? null;
@@ -317,9 +315,9 @@ function Others({ shown, keys }: { shown: Shown; keys: boolean }) {
       </section>
     );
   return (
-    <section>
+    <section className="nx-follow-band">
       <ChartHead title={by} span={span} />
-      {keys && <LevelKeys />}
+      <LevelKeys />
       <Plot
         label={by}
         unit="%"
@@ -352,23 +350,20 @@ function Told({ group }: { group: Group }) {
   return (
     <section className="nx-follow-told">
       <h3>{t("next.follow.by_confidence")}</h3>
-      {told.length === 0 ? (
-        <p className="nx-note">{t("next.follow.no_confidence")}</p>
-      ) : (
-        told.map(({ confidence, levels, judged }) => (
-          <div key={confidence}>
-            <p>
-              <b>{t(`next.follow.confidence.${confidence}`)}</b>
-              <small>
-                {t(`next.follow.good_of_${number(language, levels.good)}`, { count: levels.good, total: judged })} · {judged >= ENOUGH ? percentText((100 * levels.good) / judged) : t("next.follow.too_few")}
-              </small>
-            </p>
-            <div className="nx-follow-bar" aria-hidden="true">
-              {LEVELS.map((level) => levels[level] > 0 && <i key={level} style={{ flexGrow: levels[level], background: LEVEL_COLOR[level] }} />)}
-            </div>
+      {told.map(({ confidence, levels, judged }) => (
+        <div key={confidence}>
+          <p>
+            <b>{t(`next.follow.confidence.${confidence}`)}</b>
+            <small>
+              {judged === 0 ? "—" : `${t(`next.follow.good_of_${number(language, levels.good)}`, { count: levels.good, total: judged })} · ${judged >= ENOUGH ? percentText((100 * levels.good) / judged) : t("next.follow.too_few")}`}
+            </small>
+          </p>
+          <div className="nx-follow-bar" data-empty={judged === 0 || undefined} aria-hidden="true">
+            {LEVELS.map((level) => levels[level] > 0 && <i key={level} style={{ flexGrow: levels[level], background: LEVEL_COLOR[level] }} />)}
           </div>
-        ))
-      )}
+        </div>
+      ))}
+      {told.every((one) => one.judged === 0) && <p className="nx-note">{t("next.follow.no_confidence")}</p>}
     </section>
   );
 }
@@ -377,22 +372,23 @@ export function FollowScreen({ period, start }: { period: Period; start: string 
   const { language, t } = useI18n();
   const { go } = usePanel();
   const { today: homeToday } = useShell();
-  const [phone, setPhone] = useState(false);
   const [from, setFrom] = useState<number | null>(null); // début de la fenêtre des graphiques
   const read = useApi<FollowData>("api/history/follow");
   const data = read.data;
+  const today = data?.today ?? homeToday;
+  const groups = data ? groupsOf(data.rows, period, today) : [];
+  // Un seul jour suivi, dans l'adresse : chaque vue ouvre la période qui le contient.
+  const day = data && data.rows.length > 0 ? dayIn(data.rows, start, today) : start;
   const tabs = (
     <Tabs
       label={t("next.nav.follow")}
       value={period}
-      onChange={(key) => go({ view: "follow", period: key, start: null })}
+      onChange={(key) => go({ view: "follow", period: key, start: day })}
       tabs={(["day", "week", "month", "year"] as const).map((key) => ({ key, label: t(`next.period.${key}`) }))}
     />
   );
-  const today = data?.today ?? homeToday;
-  const groups = data ? groupsOf(data.rows, period, today) : [];
-  const wanted = start === null ? -1 : groups.findIndex((group) => group.start === startOf(period, start));
-  const chosen = wanted >= 0 ? wanted : defaultIndex(groups, period);
+  const wanted = day === null ? -1 : groups.findIndex((group) => group.start === startOf(period, day));
+  const chosen = wanted >= 0 ? wanted : groups.length - 1;
   const size = WINDOW[period];
   const at = slide(from, chosen, size, groups.length);
   if (data && at !== from) setFrom(at);
@@ -407,7 +403,7 @@ export function FollowScreen({ period, start }: { period: Period; start: string 
   useEffect(() => {
     if (ready) for (const one of [former, next]) if (one) readAhead(one);
   }, [ready, former, next]);
-  if (!data || groups.length === 0) {
+  if (!data || groups.length === 0 || day === null) {
     const empty = data ? t("next.no_measure_period") : t(read.loading ? "next.loading" : "next.unavailable");
     return (
       <Split
@@ -423,7 +419,8 @@ export function FollowScreen({ period, start }: { period: Period; start: string 
     );
   }
   const group = groups[chosen];
-  const open = (day: string) => go({ view: "follow", period, start: day });
+  const toDay = (next: string) => go({ view: "follow", period, start: dayIn(data.rows, next, today) });
+  const open = (next: string) => toDay(carry(period, next, day));
   const last = at + shownGroups.length === groups.length;
   const first = shownGroups[0].start;
   const span =
@@ -437,15 +434,13 @@ export function FollowScreen({ period, start }: { period: Period; start: string 
   const since = data.rows.find((row) => row.level !== null)?.day ?? null;
   const criteria = criteriaOf(data, t);
   const verdict = <Verdict group={group} period={period} since={since} today={today} criteria={criteria} report={report} />;
-  const charts = <Criteria key={period === "day" ? period : `${period}-${group.start}`} group={group} before={chosen > 0 ? groups[chosen - 1] : null} period={period} today={today} criteria={criteria} report={report} />;
-  let picker: ReactNode = null;
-  if (period === "day") picker = <DayNav label={dayName(group.start, today, language)} day={group.start} last={today} onChange={open} />;
-  else if (period !== "year") picker = <PeriodPicker period={period} shown={group.start} first={groups[0].start} today={today} onChange={open} />;
+  const weight = period !== "day" && criteria.length > 1 && <Weight group={group} criteria={criteria} />;
+  const charts = <Criteria day={day} onDay={toDay} group={group} before={chosen > 0 ? groups[chosen - 1] : null} period={period} today={today} criteria={criteria} report={report} />;
+  const picker: ReactNode =
+    period === "day" ? <DayNav label={dayName(group.start, today, language)} day={group.start} last={today} onChange={open} /> : <PeriodPicker period={period} shown={group.start} first={groups[0].start} today={today} onChange={open} />;
   return (
     <Split
       name="follow"
-      detail={phone}
-      onBack={() => setPhone(false)}
       left={
         <div className="nx-report nx-follow">
           {tabs}
@@ -458,33 +453,20 @@ export function FollowScreen({ period, start }: { period: Period; start: string 
           {data.solar && <AutonomyChart shown={shown} />}
           <div className="nx-follow-phone">
             {verdict}
-            <Others shown={shown} keys />
-            {period === "day" && charts}
-            {period !== "day" && (
-              <Plain className="nx-phone-link" onClick={() => setPhone(true)}>
-                {t("next.follow.detail")} <Glyph name="chevron-right" size={18} />
-              </Plain>
-            )}
+            <Others shown={shown} />
+            {weight}
+            {charts}
+            {period !== "day" && <Told group={group} />}
           </div>
         </div>
       }
       right={
         <div className="nx-summary nx-follow">
-          <div className="nx-follow-wide">
-            {verdict}
-            {period === "day" && <Others shown={shown} keys />}
-          </div>
-          <header className="nx-follow-phone nx-pane-head nx-pane-head-stacked">
-            <h2>{t("next.follow.detail")}</h2>
-            <small>{period === "day" ? dayName(group.start, today, language) : periodName(period, group.start, language)}</small>
-          </header>
+          {verdict}
+          <Others shown={shown} />
+          {weight}
           {charts}
           {period !== "day" && <Told group={group} />}
-          {period !== "day" && (
-            <div className="nx-follow-wide">
-              <Others shown={shown} keys={group.judged === 0} />
-            </div>
-          )}
         </div>
       }
     />

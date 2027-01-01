@@ -1,16 +1,16 @@
 // L'encadré de Suivi, à droite de la fiabilité : ce qui a le plus pesé, et pourquoi. Sa place et sa
-// hauteur ne changent pas d'un jour à l'autre, ce qu'il dit tient toujours sur deux lignes.
+// hauteur ne changent pas d'un jour à l'autre ni d'une vue à l'autre.
 
 import { useState, type CSSProperties } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
 import { minuteOfDay } from "../i18n/homeTime";
-import { percentText } from "../plan/format";
+import { percentText, wholeHour } from "../plan/format";
 import { LEVEL_COLOR, type Criterion } from "./criteriaOf";
 import { shiftDay, type DayReport, type Read } from "./data";
-import { causeOf } from "./followCause";
+import { causeOf, hoursOf } from "./followCause";
 import { number, useDates } from "./followDates";
-import { TREND, weigh, type Group } from "./followDays";
+import { gapLevel, TREND, weigh, type FollowDay, type Group } from "./followDays";
 import { PrecisionSheet } from "./Gaps";
 import { Plain } from "./ui";
 
@@ -20,6 +20,7 @@ interface Said {
   value?: string;
   more?: string; // sous le titre, hors Jour
   text: string;
+  also?: string; // Jour : les autres critères moyens ou faibles
 }
 
 function Box({ said, color, detail }: { said: Said; color?: string; detail?: { open: () => void; ready: boolean } }) {
@@ -37,9 +38,18 @@ function Box({ said, color, detail }: { said: Said; color?: string; detail?: { o
         {said.value && <span>{said.value}</span>}
       </strong>
       {said.more !== undefined && <p>{said.more}</p>}
-      <p title={said.text}>{said.text}</p>
+      <p className="nx-follow-two" title={said.text}>
+        {said.text}
+      </p>
+      {said.more === undefined && <p>{said.also}</p>}
     </div>
   );
+}
+
+/** « +50 % » ; pour la batterie, l'écart moyen de son niveau, sans signe. */
+function sized(key: Criterion["key"], day: FollowDay): string {
+  const gap = day[`${key}_gap`] ?? 0;
+  return key === "battery" ? percentText(Math.abs(gap)) : `${Math.round(gap) > 0 ? "+" : ""}${percentText(gap)}`;
 }
 
 /** Jour : le critère qui a donné la note, son écart et sa cause. */
@@ -66,7 +76,7 @@ export function DayBox({ group, today, since, criteria, report: { data: report, 
   }
   const kept = accuracy?.status === "ok" && accuracy.items.length > 0;
   const criterion = criteria.find((one) => one.key === day.worst);
-  const gap = day.worst && day[`${day.worst}_gap`];
+  const gap = criterion && day[`${criterion.key}_gap`];
   const said = (): Said => {
     if (day.level === "good") return { label, title: t("next.follow.box.good"), text: t("next.follow.box.good_text") };
     const text = () => {
@@ -75,8 +85,17 @@ export function DayBox({ group, today, since, criteria, report: { data: report, 
       if (!report && error === null) return t("next.loading");
       return t(report || error === 404 ? "next.follow.cause.gone" : "next.unavailable");
     };
-    const value = gap == null ? undefined : day.worst === "battery" ? percentText(Math.abs(gap)) : `${Math.round(gap) > 0 ? "+" : ""}${percentText(gap)}`;
-    return { label: t("next.follow.weight.title"), title: criterion?.label ?? t("next.follow.weight.unknown"), value, text: text() };
+    return { label: t("next.follow.weight.title"), title: criterion?.label ?? t("next.follow.weight.unknown"), value: gap == null ? undefined : sized(criterion!.key, day), text: text(), also: criterion && also() };
+  };
+  // Les autres critères hors des seuils : un fait de plus, jamais présenté comme lié au premier.
+  const also = (): string | undefined => {
+    const others = criteria.filter(({ key }) => key !== day.worst && gapLevel(key, day[`${key}_gap`] ?? 0) !== "good");
+    const [one, two] = others;
+    if (!one) return undefined;
+    if (two) return t("next.follow.box.also_two", { one: `${one.label} ${sized(one.key, day)}`, two: `${two.label} ${sized(two.key, day)}` });
+    if (one.key === "battery") return t("next.follow.box.also", { name: one.label, gap: t("next.follow.gap.capacity", { percent: sized(one.key, day) }) });
+    const hours = kept ? hoursOf(accuracy.items.find((item) => item.key === one.key), []) : null;
+    return t(`next.follow.box.also${hours ? "_at" : ""}`, { name: one.label, gap: sized(one.key, day), ...(hours && { start: wholeHour(hours.from, language), end: wholeHour(hours.to, language) }) });
   };
   const gone = error !== null || (report !== undefined && !kept);
   return (

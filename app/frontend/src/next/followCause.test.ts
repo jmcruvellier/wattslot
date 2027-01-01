@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { translate, type Params } from "../i18n/translate";
-import { causeOf } from "./followCause";
+import { causeOf, hoursOf } from "./followCause";
 import type { AccuracyItem, GapRange, GapReason } from "./data";
 
 const t = (key: string, params?: Params) => translate("fr", key, params);
@@ -43,6 +43,17 @@ describe("la cause d'un jour moyen ou faible", () => {
     expect(said(charge(), null)).toContain("absente de la première prévision");
     expect(said(charge({ planned_kwh: 1, decision: "set" }))).toBe("Plus chargée depuis le réseau que prévu de 2h à 6h : 4 kWh au lieu de 1 kWh.");
     expect(said(item("battery", 20, [range(13, 15, -5, [], "discharge_more")]))).toBe("De 13h à 15h : elle s'est plus déchargée que prévu.");
+  });
+
+  it("les heures marquées : celles de la cause, et pour la batterie celles où son écart s'est creusé", () => {
+    expect(hoursOf(item("consumption", 3, [range(0, 2, 1.5), range(4, 6, 2.9), range(20, 22, -4)]), [])).toEqual({ from: 4, to: 6 });
+    const level = (values: Record<number, number>) => Array.from({ length: 24 }, (_, hour) => values[hour] ?? 0);
+    const ranges = [range(2, 6, 4), range(13, 15, -5)];
+    // La plus forte a rapproché la batterie de ce qui était prévu : c'est l'autre qui a creusé l'écart.
+    expect(hoursOf(item("battery", 20, ranges), level({ 5: 60, 12: 60, 14: 10 }))).toEqual({ from: 2, to: 6 });
+    expect(hoursOf(item("battery", 20, [range(13, 15, -5)]), level({ 12: 60, 14: 10 }))).toBeNull();
+    expect(hoursOf(item("consumption", 2, []), [])).toBeNull();
+    expect(hoursOf(undefined, [])).toBeNull();
   });
 
   it("sans fait connu, la cause est dite inconnue", () => {

@@ -49,6 +49,7 @@ export interface PlotProps {
   edge?: number; // place des graduations de gauche, au moins : la même pour des graphiques l'un sous l'autre
   signed?: boolean; // « +10 » : des écarts
   flags?: number[]; // un petit triangle au-dessus de ces positions
+  span?: { from: number; to: number; text: string; short: string; color: string } | null; // heures marquées d'un trait, dites à côté ; sans rien, sa place reste
   tight?: boolean; // l'axe s'arrête aux valeurs, sans aller à la graduation ronde suivante
   children?: ReactNode;
 }
@@ -141,6 +142,7 @@ export default function Plot({
   edge = AXIS,
   signed = false,
   flags = [],
+  span,
   children,
 }: PlotProps) {
   const id = useId();
@@ -157,7 +159,7 @@ export default function Plot({
   const counted = every.find((line) => line.dots);
   const named = shadeLabel !== undefined && shades.length > 0;
   const { zoom } = size;
-  const padT = ((gutters || named ? HEAD : noted.length > 0 ? 24 : 14) + (heads.length > 0 ? TOP : 0)) * zoom;
+  const padT = ((gutters || named ? HEAD : noted.length > 0 || span !== undefined ? 24 : 14) + (heads.length > 0 ? TOP : 0)) * zoom;
   const padB = hideTicks ? 1 : FOOT * zoom;
   const height = Math.max(0, size.height - padT - padB);
   const left = every.filter((line) => !line.right).flatMap((line) => line.points.map((point) => point.y ?? 0));
@@ -203,6 +205,12 @@ export default function Plot({
     [padL, size.width],
     10 * zoom,
   );
+  // Texte du trait : à droite, à gauche, ou court quand la place manque des deux côtés.
+  const spanned = span && { ...span, x0: sx(span.from) + 1, x1: sx(span.to) - 1 };
+  const spanName = spanned && [spanned.text, spanned.short].flatMap((text) => {
+    const wide = text.length * SHADE_CHAR * zoom + 8;
+    return spanned.x1 + wide <= size.width ? [{ text, left: spanned.x1 + 7 * zoom, side: "after" }] : spanned.x0 - wide >= 0 ? [{ text, left: spanned.x0 - 7 * zoom, side: "before" }] : [];
+  })[0];
   // Point du moment : sa valeur à droite. Au bord du cadre, à gauche, mais au-dessus de la courbe,
   // ou au-dessous si elle vient de plus haut : elle ne la cache pas.
   const lively = live && lines.find((line) => line.key === live.key);
@@ -359,6 +367,7 @@ export default function Plot({
           {flags.map((x) => (
             <path key={x} className="nx-flag" d={`M${sx(x) - 4.5 * zoom} ${padT - 11 * zoom}h${9 * zoom}l${-4.5 * zoom} ${7 * zoom}z`} />
           ))}
+          {spanned && <path className="nx-span" d={`M${spanned.x0} ${padT - 7 * zoom}v${-6 * zoom}H${spanned.x1}v${6 * zoom}`} stroke={spanned.color} />}
           {lines.map((line) => {
             const paths = curve(line.points, sx, scale(line), line.right ? padT + height : zero, line.dots);
             const dot = Math.max(2, Math.min(4 * zoom, (sx(1) - sx(0)) * 0.24));
@@ -429,6 +438,11 @@ export default function Plot({
               {mark.label}
             </span>
           ))}
+          {spanned && spanName && (
+            <span className="nx-axis nx-mark-label nx-span-label" data-side={spanName.side} style={{ top: padT - 13 * zoom, left: spanName.left, color: spanned.color }}>
+              {spanName.text}
+            </span>
+          )}
           {live && lively && live.label && (
             <span
               className="nx-axis nx-mark-label nx-live-label"

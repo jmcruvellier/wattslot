@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { shiftDay } from "./data";
-import { byConfidence, defaultIndex, groupsOf, netPrice, paybackOf, slide, usualGap, gapAxis, gapLevel, weigh, type FollowDay } from "./followDays";
+import { byConfidence, carry, dayIn, groupsOf, netPrice, paybackOf, slide, usualGap, gapAxis, gapLevel, weigh, type FollowDay } from "./followDays";
 import { parseNext } from "./routes";
 
 const day = (date: string, more: Partial<FollowDay> = {}): FollowDay => ({
@@ -73,11 +73,21 @@ describe("suivi", () => {
     expect(groupsOf([day("2026-06-01"), day("2026-06-02", mute)], "month", "2026-07-01")[0]).toMatchObject({ state: "full", unpriced: 24, saved: 1 });
   });
 
-  it("montre d'abord la dernière période jugée", () => {
+  it("s'ouvre sur hier, le dernier jour fini, et reste dans ce qui est mesuré", () => {
     const rows = days("2026-12-01", 31);
-    expect(defaultIndex(groupsOf(rows, "day", "2026-12-31"), "day")).toBe(29);
-    expect(defaultIndex(groupsOf(rows, "month", "2026-12-31"), "month")).toBe(0);
-    expect(defaultIndex(groupsOf(rows.slice(-1), "day", "2026-12-31"), "day")).toBe(0);
+    expect(dayIn(rows, null, "2026-12-31")).toBe("2026-12-30");
+    expect(dayIn(rows.slice(-1), null, "2026-12-31")).toBe("2026-12-31");
+    expect(dayIn(rows, "2026-11-29", "2026-12-31")).toBe("2026-12-01");
+    expect(dayIn(rows, "2027-01-29", "2026-12-31")).toBe("2026-12-31");
+  });
+
+  it("garde le jour suivi en changeant de période", () => {
+    expect(carry("day", "2026-12-30", "2026-12-29")).toBe("2026-12-30");
+    expect(carry("week", "2026-12-21", "2026-12-29")).toBe("2026-12-22"); // mardi
+    expect(carry("week", "2026-12-28", "2027-01-02")).toBe("2027-01-02"); // semaine à cheval sur deux années
+    expect(carry("month", "2026-11-01", "2026-12-29")).toBe("2026-11-29");
+    expect(carry("month", "2026-02-01", "2026-01-31")).toBe("2026-02-28");
+    expect(carry("year", "2027-01-01", "2028-02-29")).toBe("2027-02-28");
   });
 
   it("ne fait glisser la fenêtre que si le choix en sort", () => {
@@ -129,7 +139,8 @@ describe("suivi", () => {
 
   it("ne range que les jours dont la confiance a été gardée", () => {
     const rows = [day("2026-12-01", { level: "good" }), day("2026-12-02", { level: "poor", confidence: "good" }), day("2026-12-03", { confidence: "fair" })];
-    expect(byConfidence(rows)).toEqual([{ confidence: "good", levels: { good: 0, fair: 0, poor: 1 }, judged: 1 }]);
+    expect(byConfidence(rows)[0]).toEqual({ confidence: "good", levels: { good: 0, fair: 0, poor: 1 }, judged: 1 });
+    expect(byConfidence(rows).map((one) => one.judged)).toEqual([1, 0, 0]); // toujours trois lignes
   });
 });
 

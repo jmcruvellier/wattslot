@@ -10367,13 +10367,17 @@ html:has(.nx-ask[data-large]) {
   min-height: 0;
 }
 
-/* Période choisie : encadrée, sur tous les graphiques. */
+/* Période ouverte : un contour seul, sur tous les graphiques. Un fond gris dit le jour lu. */
 .nx-follow .nx-slice[data-picked="true"] {
   rx: 4px;
-  fill: color-mix(in srgb, var(--nx-accent) 16%, transparent);
+  fill: none;
   opacity: 1;
   stroke: var(--nx-accent);
-  stroke-width: 1.5;
+  stroke-width: 2;
+}
+
+.nx-follow .nx-follow-band > .nx-plot {
+  height: calc(7.4 * var(--sz));
 }
 
 .nx .nx-follow-open {
@@ -10430,6 +10434,11 @@ html:has(.nx-ask[data-large]) {
   height: calc(1.4 * var(--sz));
 }
 
+.nx-follow-bar[data-empty] {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
 .nx-follow-bar i {
   flex: 1 1 0;
   min-width: 3px;
@@ -10450,19 +10459,24 @@ html:has(.nx-ask[data-large]) {
   }
 }
 
-@media (max-width: 899px) {
-  .nx-right > .nx-follow > .nx-follow-wide {
-    display: none;
-  }
-
-  .nx-follow-phone > .nx-phone-link {
-    margin-top: var(--s2);
-  }
-}
-
 /* Fiabilité, critère par critère. Gris neutre : une couleur y dirait un niveau. */
 .nx-follow {
   --nx-follow-grey: color-mix(in srgb, var(--text) 48%, transparent);
+}
+
+/* Heures en cause : un trait au-dessus du tracé, de la couleur du niveau. */
+.nx-span {
+  fill: none;
+  stroke-width: 2;
+}
+
+.nx .nx-span-label {
+  font-weight: 650;
+}
+
+.nx-criterion dt > small {
+  color: var(--text-dim);
+  font-size: var(--sm);
 }
 
 .nx-flag {
@@ -10472,7 +10486,6 @@ html:has(.nx-ask[data-large]) {
 .nx-follow-weight {
   display: grid;
   gap: var(--s2);
-  margin-top: var(--s2);
 }
 
 .nx .nx-follow-weight > dl {
@@ -10517,14 +10530,12 @@ html:has(.nx-ask[data-large]) {
   background: var(--text);
 }
 
-.nx-follow-wide > section + section,
-.nx-follow-phone > .nx-follow-reliability + section,
-.nx-follow-phone > section + .nx-follow-criteria {
-  margin-top: var(--s5);
+.nx-summary.nx-follow > section + section {
+  margin-top: var(--s2);
 }
 
-.nx-follow-wide:has(> section + section) + .nx-follow-criteria {
-  margin-top: var(--s2);
+.nx-follow-phone > section + section {
+  margin-top: var(--s5);
 }
 
 /* La note à gauche, ce qui a le plus pesé à droite ; l'un sous l'autre quand la place manque. */
@@ -10605,7 +10616,7 @@ html:has(.nx-ask[data-large]) {
 }
 
 /* Deux lignes, toujours : la hauteur ne dépend pas de ce qui est dit. */
-.nx .nx-follow-box > p:last-child {
+.nx .nx-follow-box > .nx-follow-two {
   display: -webkit-box;
   overflow: hidden;
   height: 2.7em;
@@ -10631,7 +10642,12 @@ html:has(.nx-ask[data-large]) {
 
 /* Téléphone : la place de ses deux lignes, même quand une seule est remplie. */
 @media (max-width: 899px) {
-  [data-period="day"] > .nx-follow-picked {
+  /* Une semaine en cours a une phrase plus longue : toujours sous le montant. */
+  .nx-follow-profit > .nx-cost-value > small {
+    flex-basis: 100%;
+  }
+
+  .nx-follow-picked {
     align-content: start;
     min-height: calc(3em + 2 * var(--s2));
   }

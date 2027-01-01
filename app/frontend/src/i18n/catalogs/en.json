@@ -3922,7 +3922,6 @@
       },
       "day_before": "the day before",
       "week_before": "the week before",
-      "detail": "Reliability in detail",
       "cost": {
         "help": "This price is used by the gauge in Tracking: the part already covered by your savings. It changes nothing in the schedule.",
         "none": "Not entered yet",
@@ -3951,7 +3950,8 @@
         "none": "Every judged day was well forecast.",
         "unknown": "Not known",
         "by": "Fair or poor days, by criterion",
-        "total": "{count} in total"
+        "total": "{count} in total",
+        "main": "weighed most on {count} days of {total}"
       },
       "by_hour": "Gap per hour",
       "by_hour_text": "Measured minus forecast. Above zero: more than forecast; below: less. Opposite gaps cancel out over the day.",
@@ -3991,7 +3991,10 @@
         "early_text": "At least {count} are needed to name a criterion.",
         "tie": "None stands out",
         "of_bad": "{count} of the {total} fair or poor days",
-        "signs": "Of those days, {more} above the forecast and {less} below."
+        "signs": "Of those days, {more} above the forecast and {less} below.",
+        "also": "{name} too: {gap}.",
+        "also_at": "{name} too: {gap}, mostly from {start} to {end}.",
+        "also_two": "Also: {one}, {two}."
       },
       "cause": {
         "unknown": "Cause unknown.",
@@ -4016,6 +4019,10 @@
         "charge_confirmed": "Confirmed grid charge from {start} to {end} ({kwh}), absent from the {time} forecast.",
         "charge_confirmed_first": "Confirmed grid charge from {start} to {end} ({kwh}), absent from the first forecast.",
         "charge_more": "Charged more from the grid than planned from {start} to {end}: {kwh} instead of {planned}."
+      },
+      "span": {
+        "most": "Mostly from {start} to {end}",
+        "grows": "The gap grows from {start} to {end}"
       }
     },
     "wake_house": "Light the house again"
