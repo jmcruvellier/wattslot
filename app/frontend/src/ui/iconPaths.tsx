@@ -110,6 +110,12 @@ export const PATHS = {
       <rect x="3.5" y="13.5" width="17" height="7" rx="1.5" />
     </>
   ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6" />
+      <path d="m20 20-4.5-4.5" />
+    </>
+  ),
   close: <path d="M6 6l12 12M18 6L6 18" />,
   "chevron-right": <path d="M9 6l6 6-6 6" />,
   "chevron-left": <path d="M15 6l-6 6 6 6" />,

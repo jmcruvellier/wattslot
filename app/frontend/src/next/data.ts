@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ApiError, getJson } from "../api";
+import type { Nature } from "../home/natures";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeDay, minuteOfDay } from "../i18n/homeTime";
 import { rereading, RUN_EVENT } from "../plan/planView";
@@ -354,7 +355,7 @@ export interface DayCycle {
   battery_percent?: number | null; // dont par la batterie ; aucun dans une maison sans batterie
 }
 
-export type EstimateIcon = "AirConditioner" | "Heater" | "Oven" | "Vehicle" | "OtherLoad";
+export type EstimateIcon = Nature | "OtherLoad";
 
 /** Énergie estimée d'un équipement sans capteur, ou de plusieurs dont le partage n'est pas connu
  * (``unmetered.py``). Jamais une mesure. */

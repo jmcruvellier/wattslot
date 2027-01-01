@@ -7,7 +7,7 @@ import { capitalized } from "../plan/sky";
 import { CycleActs, reasonOf } from "./CycleActs";
 import { factsOf, readStep, stepText, toneOf } from "./cycleStep";
 import { useDay, useNowMinute } from "./data";
-import { useHouse } from "./home";
+import { kindOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel } from "./panel";
 import { offOf, uidOf, useRequests } from "./requests";
@@ -41,7 +41,7 @@ export default function CyclePanel({ cycle, day: opened, request: uid = null, ti
   return (
     <div className="nx-start">
       <header className="nx-cycle-head">
-        <DeviceGlyph kind={owned?.kind ?? null} size={34} />
+        <DeviceGlyph kind={owned ? kindOf(house, owned.key) : null} size={34} />
         <div>
           <h2>{label}</h2>
           <p data-tone={toneOf(reading.step)}>{capitalized(stepText(reading, where, language, t))}</p>

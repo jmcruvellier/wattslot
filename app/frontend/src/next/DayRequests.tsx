@@ -18,7 +18,7 @@ import { shiftDay, useDay, useNowMinute, type DayReport } from "./data";
 import { pastMidnight, ranOf, type Ran } from "./doneCycles";
 import { DayUnmetered, useDayDevices } from "./DayUnmetered";
 import { DoneCard, DoneSummary } from "./DoneRequests";
-import { useHouse } from "./home";
+import { kindOf, useHouse } from "./home";
 import { DeviceGlyph, Glyph } from "./icons";
 import { usePanel, type RequestsFocus, type RequestsPanelOf } from "./panel";
 import { PlanBand } from "./PlanBand";
@@ -71,7 +71,7 @@ export function useDayRequests(day: string, plan: DayView | undefined) {
     const reading = readStep({ cycle: item.cycle, uid: item.uid, day, today, minute, plan, current, requests, off: item.off });
     const request = reading.request;
     const owned = house.devices.find((one) => (request ? one.key === request.device : one.name === item.cycle.replace(/ #\d+$/, "")));
-    return { ...item, reading, group: GROUP[reading.step], name: reading.known ? (labels.get(reading.known) ?? reading.known) : (owned?.name ?? item.cycle), kind: owned?.kind ?? null, file: owned?.key ?? null };
+    return { ...item, reading, group: GROUP[reading.step], name: reading.known ? (labels.get(reading.known) ?? reading.known) : (owned?.name ?? item.cycle), kind: owned ? kindOf(house, owned.key) : null, file: owned?.key ?? null };
   });
   // Ce qui tourne d'abord ; dans chaque groupe, l'ordre du jour ; sans heure, à la suite, dans l'ordre des demandes.
   const at = (row: DayRequest) => row.reading.placed?.bar.start_hour ?? Infinity;

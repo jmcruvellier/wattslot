@@ -55,6 +55,112 @@ const OWN = {
     </>
   ),
   car: <path d="M3 15v-3l3-6h12l3 6v3m-18 0v3h3v-3m12 0v3h3v-3M3 12h18m-15 2h2m8 0h2M6 15h12" />,
+  hob: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <circle cx="8" cy="8" r="2.4" />
+      <circle cx="16" cy="8" r="1.8" />
+      <circle cx="8" cy="16" r="1.8" />
+      <circle cx="16" cy="16" r="2.4" />
+    </>
+  ),
+  microwave: (
+    <>
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <rect x="5" y="8.5" width="9.5" height="7" rx="1" />
+      <path d="M18 9h.01M18 12h.01M18 15h.01" />
+    </>
+  ),
+  hood: <path d="M9.5 3h5v6l6 5v3h-17v-3l6-5zM8 20.5h.01M12 20.5h.01M16 20.5h.01" />,
+  coffee: <path d="M5 21V3h14v5H5M5 21h14M12 8v2M9 13h7v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z" />,
+  fridge: (
+    <>
+      <rect x="6" y="2" width="12" height="20" rx="2" />
+      <path d="M6 9h12M9 5v1.5M9 12v3" />
+    </>
+  ),
+  freezer: (
+    <>
+      <rect x="2.5" y="8" width="19" height="12" rx="1.5" />
+      <path d="M2.5 8 4.5 4.5h15l2 3.5M5 20v1.5M19 20v1.5M12 10.5v7M9 12.250l6 3.5M15 12.250l-6 3.5" />
+    </>
+  ),
+  wine: (
+    <>
+      <path d="M9 2.5h3v5c2 1.3 2.5 2.5 2.5 4.5v9.5h-8V12c0-2 .5-3.2 2.5-4.5zM6.5 13h8M6.5 17.5h8M18.5 5v16.5" />
+      <path d="M17 5h3M17 21.5h3" />
+    </>
+  ),
+  heat_pump: (
+    <>
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <circle cx="9" cy="12" r="4.5" />
+      <path d="M9 7.5v9M4.5 12h9M17 9h2M17 12h2M17 15h2M6 19v2M18 19v2" />
+    </>
+  ),
+  fan: (
+    <>
+      <circle cx="12" cy="12" r="1.5" />
+      <path d="M12 10.5c-3-2-3.5-7.5 0-7.5s3 5 0 7.5z" />
+      <path transform="rotate(120 12 12)" d="M12 10.5c-3-2-3.5-7.5 0-7.5s3 5 0 7.5z" />
+      <path transform="rotate(240 12 12)" d="M12 10.5c-3-2-3.5-7.5 0-7.5s3 5 0 7.5z" />
+    </>
+  ),
+  dehumidifier: (
+    <>
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M8 6.5h8M5 17.5h14M12 9c-2.6 3-2.6 5.5 0 5.5s2.6-2.5 0-5.5z" />
+    </>
+  ),
+  spa: (
+    <>
+      <path d="M2.5 12h19v3.5a4.5 4.5 0 0 1-4.5 4.5H7a4.5 4.5 0 0 1-4.5-4.5z" />
+      <circle cx="8" cy="8" r="1.2" />
+      <circle cx="12.5" cy="5" r="1.5" />
+      <circle cx="16.5" cy="8.5" r="1" />
+    </>
+  ),
+  softener: (
+    <>
+      <rect x="3.5" y="7" width="7" height="14" rx="2.5" />
+      <path d="M4.5 3h5v4h-5zM9.5 5H17v5" />
+      <path d="M13.5 10h7v9.5a1.5 1.5 0 0 1-1.5 1.5h-4a1.5 1.5 0 0 1-1.5-1.5zM17 13c-1.7 2-1.7 4 0 4s1.7-2 0-4z" />
+    </>
+  ),
+  rain: <path d="M12 21v-8M8.5 21h7M10 13h4M12 9.5V4M8.5 10.5C7.5 8 6 6.7 3.5 6.5M15.5 10.5c1-2.5 2.5-3.8 5-4" />,
+  lamp: <path d="M9 17h6M10 20.5h4M12 3a6 6 0 0 0-3.5 10.9c.4.6.5 1.6.5 3.1h6c0-1.5.1-2.5.5-3.1A6 6 0 0 0 12 3z" />,
+  tv: (
+    <>
+      <rect x="2" y="4" width="20" height="13" rx="1.5" />
+      <path d="M8.5 17 7 21M15.5 17l1.5 4" />
+    </>
+  ),
+  speaker: (
+    <>
+      <rect x="6" y="2" width="12" height="20" rx="2" />
+      <circle cx="12" cy="14.5" r="3.5" />
+      <circle cx="12" cy="6.5" r="1.2" />
+    </>
+  ),
+  laptop: (
+    <>
+      <rect x="5" y="5" width="14" height="10" rx="1.5" />
+      <path d="M4.5 15 2.5 19h19l-2-4" />
+    </>
+  ),
+  router: (
+    <>
+      <rect x="3" y="14" width="18" height="6" rx="2" />
+      <path d="M7 17h.01M10.5 17h.01M17 14v-3M14 8a4.3 4.3 0 0 1 6 0M12 5.5a7 7 0 0 1 10 0" />
+    </>
+  ),
+  bike: (
+    <>
+      <circle cx="6" cy="16" r="4" />
+      <circle cx="18" cy="16" r="4" />
+      <path d="M6 16l3.5-7h7L18 16M9.5 9l3 7L16.5 9M8 6.5h3M16.5 9l-.7-3H18" />
+    </>
+  ),
   battery: (
     <>
       <rect x="6" y="4" width="12" height="18" rx="2" />
@@ -165,6 +271,25 @@ const BY_KIND: Record<string, Glyph> = {
   AirConditioner: "air", // équipements déclarés sans capteur
   Heater: "flame",
   Oven: "oven",
+  Hob: "hob",
+  Microwave: "microwave",
+  RangeHood: "hood",
+  CoffeeMaker: "coffee",
+  Refrigerator: "fridge",
+  Freezer: "freezer",
+  WineCooler: "wine",
+  HeatPump: "heat_pump",
+  Ventilation: "fan",
+  Dehumidifier: "dehumidifier",
+  HotTub: "spa",
+  WaterSoftener: "softener",
+  Irrigation: "rain",
+  Lighting: "lamp",
+  Television: "tv",
+  Speaker: "speaker",
+  Computer: "laptop",
+  NetworkEquipment: "router",
+  ElectricBike: "bike",
   Battery: "battery",
   SolarInstallation: "solar",
   GridConnection: "grid",

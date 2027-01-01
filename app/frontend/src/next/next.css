@@ -421,6 +421,13 @@ html[data-design="next"] .nx .search-select {
   text-overflow: ellipsis;
 }
 
+/* Champ avec l'icône du choix en cours. */
+.nx .search-select:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
 html[data-design="next"] .nx :is(input:where(:not([type="checkbox"], [type="radio"], [type="range"])), select, textarea, .search-select):hover:not(:disabled) {
   border-color: var(--text-dim);
 }
@@ -523,6 +530,60 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
   display: none;
 }
 
+/* Liste par familles : loupe dans le champ, titre et croix sur un téléphone. */
+.select-search > h2 {
+  display: none;
+}
+
+.select-picker[data-titled] .select-search {
+  position: relative;
+}
+
+.select-search > svg {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--s2) + 10px);
+  translate: 0 -50%;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+html[data-design="next"] .nx .select-picker[data-titled] .select-search input {
+  padding-left: 38px;
+}
+
+.select-picker[data-titled] li {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 44px;
+}
+
+.select-picker[data-titled] li > span {
+  flex: 1;
+}
+
+.select-picker[data-titled] li > svg {
+  flex: none;
+}
+
+.select-picker[data-titled] li[role="presentation"] {
+  min-height: 0;
+  padding-top: var(--s2);
+  color: var(--text-dim);
+  font-size: var(--sm);
+  font-weight: 600;
+  cursor: default;
+}
+
+.select-picker[data-titled] li[aria-selected="true"] {
+  background: var(--surface-alt);
+}
+
+.select-picker[data-titled]:focus {
+  outline: none;
+}
+
 .select-picker > ul {
   min-height: 0;
   padding: var(--s1) !important;
@@ -572,6 +633,41 @@ html[data-design="next"] .nx .search-select[aria-expanded="true"] {
     width: 44px;
     border: 0;
     background: none;
+  }
+
+  .select-picker[data-titled] .select-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: var(--s2) 0;
+    padding: var(--s3);
+  }
+
+  .select-picker[data-titled] .select-search > h2 {
+    display: block;
+    grid-row: 1;
+    margin: 0;
+    font-size: var(--xl);
+  }
+
+  .nx .select-picker[data-titled] .select-search > button {
+    grid-area: 1 / 2;
+  }
+
+  .select-picker[data-titled] .select-search > :is(input, svg) {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+
+  .select-picker[data-titled] .select-search > svg {
+    position: static;
+    z-index: 1;
+    justify-self: start;
+    margin-left: 10px;
+    translate: none;
+  }
+
+  .select-picker[data-titled] > ul {
+    padding-inline: var(--s3) !important;
   }
 }
 
@@ -6671,7 +6767,7 @@ html[data-design="next"] .nx .nx-set-page .nx-former .panels-list fieldset label
 }
 
 /* Fiche d'un appareil : les champs d'une même colonne ont la même largeur. */
-html[data-design="next"] .nx .nx-file .nx-former .expert-form label:not(:has(> input[type="checkbox"])) > :is(select, input:not(.number-input, [type="time"], [type="number"])) {
+html[data-design="next"] .nx .nx-file .nx-former .expert-form label:not(:has(> input[type="checkbox"])) > :is(select, .search-select, input:not(.number-input, [type="time"], [type="number"])) {
   min-width: 13em;
 }
 
@@ -6686,7 +6782,7 @@ html[data-design="next"] .nx .nx-file .nx-former .expert-form label:not(:has(> i
   gap: 2px var(--s3);
 }
 
-html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-form fieldset label > :is(input:not([type="checkbox"]), select) {
+html[data-design="next"] .nx .nx-set-page[data-page="add"] .nx-former .expert-form fieldset label > :is(input:not([type="checkbox"]), select, .search-select) {
   width: 100%;
   max-width: none;
 }
@@ -9349,6 +9445,191 @@ html:has(.nx-ask[data-large]) {
   }
 }
 
+/* ---- Types proposés ---- */
+.nx-types-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s3);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-alt);
+}
+
+.nx-types-banner > svg {
+  flex: none;
+}
+
+.nx-types-banner > b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.nx .nx-types-link {
+  min-height: 32px;
+  color: var(--link);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nx .nx-types-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+
+/* La croix referme le panneau : « Retour » dirait deux fois la même chose. */
+.nx-pane > .nx-back:has(+ .nx-types) {
+  display: none;
+}
+
+.nx-types > header {
+  display: flex;
+  margin-right: -6px; /* la croix, et non son bouton, au bord du texte */
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nx-types h2 {
+  margin: 0;
+  font-size: var(--xl);
+}
+
+.nx-types > p {
+  margin: var(--s1) 0 var(--s3);
+  color: var(--text-dim);
+}
+
+.nx-types-body {
+  display: grid;
+}
+
+.nx-types-body > .nx-types-link {
+  justify-self: end;
+}
+
+.nx-types-body > p {
+  margin: var(--s4) 0;
+  color: var(--text-dim);
+}
+
+.nx-types-body li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  border-top: 1px solid var(--border);
+}
+
+.nx-types-body label {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.nx-types-body input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.nx .nx-types .select-face {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--s1) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nx .nx-types .select-face:hover {
+  background: var(--surface-alt);
+}
+
+.nx-types .select-face :is(b, small) {
+  display: block;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.nx-types .select-face small {
+  color: var(--text-dim);
+  font-size: var(--sm);
+  font-weight: 400;
+}
+
+.nx-types li[data-off] :is(svg, b) {
+  color: var(--text-dim);
+}
+
+.nx-types > footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s3);
+  padding-block: var(--s3);
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.nx-types > footer > p {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+/* Téléphone : toute la hauteur, par-dessus la navigation. */
+@media (max-width: 599px) {
+  .nx-types {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    padding: var(--s3) var(--s3) 0;
+    background: var(--bg);
+  }
+
+  .nx-types-body {
+    flex: 1;
+    align-content: start;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .nx-types > footer {
+    flex-wrap: nowrap;
+    padding-bottom: max(var(--s3), env(safe-area-inset-bottom));
+  }
+
+  .nx-types > footer:has(> [role="alert"]) {
+    flex-wrap: wrap;
+  }
+
+  .nx-types > footer > .nx-types-link {
+    flex: 1;
+  }
+
+  .nx .nx-types-close {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 /* ---- Équipements sans capteur ---- */
 .nx-suggestion {
   display: flex;
@@ -9417,21 +9698,6 @@ html:has(.nx-ask[data-large]) {
 
 .nx-field > .nx-ask-modes {
   width: min(100%, 34em);
-}
-
-.nx-icons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
-
-.nx .nx-unmetered-form .nx-icons > .nx-ask-device {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  min-height: 48px;
-  padding: 0;
 }
 
 .nx-slot {

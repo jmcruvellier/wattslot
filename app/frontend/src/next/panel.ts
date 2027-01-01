@@ -38,6 +38,7 @@ export type Panel =
   // Équipement sans capteur : le déclarer, le modifier, relier un capteur, le supprimer. ``pattern`` :
   // l'habitude proposée dont on part.
   | { kind: "unmetered"; act: "new" | "edit" | "link" | "delete"; id?: string; pattern?: { start: number; end: number; mean_w: number } }
+  | { kind: "types" } // types proposés aux appareils
   | { kind: "summary"; day: string }; // téléphone : bilan de la journée
 
 export interface PanelState {

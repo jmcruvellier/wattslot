@@ -41,6 +41,7 @@ import { energyText } from "./units";
 const DeviceFile = lazy(() => import("./DeviceFile").then((module) => ({ default: module.DeviceFile })));
 const HourPanel = lazy(() => import("./HourPanel"));
 const UnmeteredPanel = lazy(() => import("./UnmeteredForms"));
+const TypesPanel = lazy(() => import("./TypeProposals").then((module) => ({ default: module.TypesPanel })));
 const WhyPanel = lazy(() => import("./WhyPanel"));
 
 export default function PanelView({ panel }: { panel: Panel }) {
@@ -56,6 +57,12 @@ export default function PanelView({ panel }: { panel: Panel }) {
       );
     case "run":
       return <RunPanel />;
+    case "types":
+      return (
+        <Suspense fallback={<Message title={t("next.loading")} />}>
+          <TypesPanel />
+        </Suspense>
+      );
     case "start":
       return <CyclePanel key={panel.request ?? `${panel.cycle}-${panel.day}`} {...panel} />;
     case "requests":

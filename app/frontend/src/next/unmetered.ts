@@ -12,8 +12,6 @@ export const PREFIX = "unmetered:";
 /** Ce que ``focus`` d'un panneau désigne : un équipement sans capteur, pas une demande. */
 export const focusOf = (device: string) => `${PREFIX}${device}`;
 
-export const ICONS: EstimateIcon[] = ["AirConditioner", "Heater", "Oven", "Vehicle", "OtherLoad"];
-
 export interface Slot {
   start: number;
   end: number;

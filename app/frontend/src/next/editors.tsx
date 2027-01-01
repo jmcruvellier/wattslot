@@ -9,6 +9,7 @@ import DeviceSheet from "../home/DeviceSheet";
 import { buildDraft, loadHome, type DraftDevice, type LoadResult } from "../home/draft";
 import HomeEditor from "../home/HomeEditor";
 import { AddSheet, HomeSheet } from "../home/HomeScreen";
+import { typeOf } from "../home/natures";
 import SettingsSheet from "../home/SettingsSheet";
 import { useI18n } from "../i18n/I18nProvider";
 import { homeData, useHouse, type House } from "./home";
@@ -255,10 +256,10 @@ export function AddEditor() {
           {proposed.map((item) => (
             <li key={item.key}>
               <Plain onClick={() => leave(() => setChosen(item.key))}>
-                <DeviceGlyph kind={item.kind} size={24} />
+                <DeviceGlyph kind={typeOf(item)} size={24} />
                 <span>
                   <b>{item.name}</b>
-                  <small>{t(`kind.${item.kind}`)}</small>
+                  <small>{t(`kind.${typeOf(item)}`)}</small>
                 </span>
                 <Glyph name="chevron-right" size={18} />
               </Plain>
