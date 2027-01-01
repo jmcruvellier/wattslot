@@ -29,7 +29,7 @@ import { samePage, useLeave } from "./leave";
 import { PanelContext, type Panel, type PanelState } from "./panel";
 import { DayScreen, NowScreen, WeekScreen } from "./Planning";
 import { ReportScreen } from "./Report";
-import { hashOf, resolveNext, useNextRoute, type NextRoute } from "./routes";
+import { dayOfRoute, hashOf, resolveNext, useNextRoute, type NextRoute } from "./routes";
 import { SettingsScreenNext } from "./Settings";
 import { ShellContext, type Shell } from "./shell";
 import Sync from "./Sync";
@@ -143,6 +143,7 @@ export default function NextApp() {
   const panelState = useMemo<PanelState>(() => ({ panel, open, go, navigate, leave }), [panel, open, go, navigate, leave]);
   const shell: Shell = {
     today,
+    shownDay: dayOfRoute(route),
     view: view.data,
     viewError: view.error,
     viewLoading: view.loading,

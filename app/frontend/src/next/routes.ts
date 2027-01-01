@@ -47,6 +47,10 @@ export type NextRoute =
   | { view: "devices"; device: string | null; tab: DeviceTab | null; at?: { day: string; minute: number } }
   | { view: "settings"; page: SettingsPage | null };
 
+/** Le jour qu'un écran montre ; ``null`` s'il n'en montre pas un seul, ou pas un de son adresse. */
+export const dayOfRoute = (route: NextRoute): string | null =>
+  route.view === "day" ? route.date : (route.view === "report" || route.view === "follow") && route.period === "day" ? route.start : null;
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function hashOf(route: NextRoute): string {
