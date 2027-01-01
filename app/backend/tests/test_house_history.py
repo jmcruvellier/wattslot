@@ -15,7 +15,7 @@ from wattslot.aggregation import HOUR, QUARTER, Aggregate
 from wattslot.configuration import Configuration
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_model import HomeDevice, HomeModel, HomeSensor
-from wattslot.house_history import Flow, House, Note, attribute, balance
+from wattslot.house_history import CycleRecord, Flow, House, Note, attribute, balance
 from wattslot.main import create_app
 from wattslot.planning import forecast_archive
 from wattslot.planning.appliances import Cycle
@@ -1153,3 +1153,88 @@ def test_a_correction_is_seen_at_once_in_a_kept_report(tmp_path: Path) -> None:
                 "INSERT INTO history_import VALUES ('sensor.a', '2026-06-10', 0, NULL, 5, NULL)"
             )
         assert (read(), read()) == (4, 4)
+
+
+def _said(records: list[CycleRecord]) -> list[tuple[int, int, list[int]]]:
+    return [(r.start.day, r.start.hour, r.notes) for r in reversed(records)]
+
+
+def test_a_cycle_shows_its_notes_and_those_of_its_days() -> None:
+    def record(day: int, hour: int) -> CycleRecord:
+        start = datetime(2026, 6, day, hour, tzinfo=PARIS)
+        end = start + timedelta(hours=2)
+        return CycleRecord(start=start, end=end, minutes=120, energy_kwh=1, mean_w=500)
+
+    def note(number: int, day: int, **more: Any) -> Note:
+        made = datetime(2026, 6, 20, tzinfo=UTC)
+        said = {"id": number, "created_at": made, "day": date(2026, 6, day)}
+        return Note.model_validate(said | more)
+
+    morning, evening = record(8, 10), record(8, 16)
+    records = [record(5, 9), morning, evening, record(9, 23), record(12, 9)]
+    notes = [
+        note(1, 8, kind="note", cycle_start=evening.start),
+        note(2, 8, kind="note"),
+        note(3, 6, kind="note", until=date(2026, 6, 7)),
+        note(4, 8, kind="fault", cycle_start=evening.start),
+        # Dans la période, puis plus rien le surlendemain de sa fin.
+        note(5, 9, kind="maintenance", until=date(2026, 6, 10)),
+    ]
+    found = house_history.with_notes(records, notes, PARIS)
+
+    assert _said(found) == [(5, 9, []), (8, 10, [2, 3]), (8, 16, [1, 2]), (9, 23, [5]), (12, 9, [])]
+    assert [(r.verdict, r.judgement) for r in found if r.start == evening.start] == [("fault", 4)]
+
+
+def test_a_plain_note_on_a_cycle_does_not_answer_its_alert() -> None:
+    now = datetime(2026, 6, 10, 18, tzinfo=UTC)
+    strong = cycle(1, 120, 3.4)
+    cycles = [*[cycle(n, 120, 2.0) for n in range(60, 1, -1)], strong]
+    note = Note(id=1, created_at=now, day=DAY, kind="note", cycle_start=strong.start, text="x")
+    assert house_history.alert_of(cycles, [note], PARIS, now) is not None
+    care = note.model_copy(update={"kind": "maintenance"})
+    assert house_history.cycle_records([strong], [care], PARIS)[0].verdict is None
+
+
+def test_an_explanation_is_not_offered_again_after_a_fault() -> None:
+    now = datetime(2026, 6, 10, 18, tzinfo=UTC)
+    cycles = [*[cycle(n, 120, 2.0) for n in range(60, 1, -1)], cycle(1, 120, 3.4)]
+    past = Note(id=1, created_at=now, day=DAY, kind="normal", code="power_high", text="invités")
+    fault = Note(id=2, created_at=now, day=DAY, kind="fault", code="power_high", text="panne")
+    for notes, text in (([past], "invités"), ([fault, past], None)):
+        found = house_history.alert_of(cycles, notes, PARIS, now)
+        assert found is not None and (found.seen.text if found.seen else None) == text
+
+
+def test_a_note_is_changed_without_touching_the_others(tmp_path: Path) -> None:
+    url = "/api/history/devices/washer/notes"
+    on = {"cycle_start": "2026-06-09T10:00:00Z"}
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        assert api.put("/api/home", json={"devices": [WASHER.model_dump()]}).status_code == 200
+        database = cast(Any, api.app).state.database
+
+        def kinds() -> list[str]:
+            return sorted(n.kind for n in house_history.notes_of(database, "washer"))
+
+        api.post(url, json=on | {"kind": "normal", "code": "duration"})
+        plain = api.post(url, json=on | {"text": "draps"}).json()
+        assert kinds() == ["normal", "note"]  # une note n'efface pas un jugement
+        api.post(url, json=on | {"kind": "fault", "text": "fuite"})
+        assert kinds() == ["fault", "note"]  # un jugement n'efface pas une note
+
+        period = {"text": "absents", "day": "2026-06-07", "until": "2026-06-09"}
+        changed = api.put(f"{url}/{plain['id']}", json=period).json()
+        assert (changed["id"], changed["created_at"]) == (plain["id"], plain["created_at"])
+        assert (changed["day"], changed["until"]) == ("2026-06-07", "2026-06-09")
+        assert changed["cycle_start"] is None
+        same = api.put(f"{url}/{plain['id']}", json=period | {"until": "2026-06-07"}).json()
+        assert same["until"] is None
+
+        for wrong in (
+            period | {"until": "2026-06-06"},
+            period | on | {"until": "2026-06-10"},
+            {"text": "x", "day": "2999-01-01"},
+            {"kind": "normal"},
+        ):
+            assert api.post(url, json=wrong).status_code == 422, wrong
+        assert api.put(f"{url}/999", json=period).status_code == 404
