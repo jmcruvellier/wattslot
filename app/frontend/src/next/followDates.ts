@@ -22,6 +22,8 @@ export function useDates(period: Period) {
   const short = (day: string) => say(day, { day: "numeric", month: "short" });
   const month = (day: string) => say(day, { month: "long", year: "numeric" });
   return {
+    /** « Vendredi 1er mai ». */
+    long: (day: string) => capitalized(say(day, { weekday: "long", day: "numeric", month: "long" })),
     short,
     month,
     /** « le 30 déc. 2026 », « du 21 au 27 déc. 2026 », « en septembre 2026 », « en 2026 ». */

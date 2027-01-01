@@ -47,12 +47,17 @@ function told(item: AccuracyItem): { range: GapRange; charge: GapReason | null }
 }
 
 /** Les heures à marquer sur le graphique d'un critère : celles de sa cause. Le niveau de la batterie
- * garde son écart ensuite : ce sont les heures où il s'est creusé. ``gaps`` : l'écart de chaque heure. */
-export function hoursOf(item: AccuracyItem | undefined, gaps: (number | null)[]): { from: number; to: number } | null {
+ * garde son écart ensuite : ce sont les heures où il s'est creusé, entre deux niveaux connus.
+ * ``gaps`` : l'écart de chaque heure ; ``written`` : la cause est écrite, jamais d'autres heures qu'elle. */
+export function hoursOf(item: AccuracyItem | undefined, gaps: (number | null)[], written = true): { from: number; to: number } | null {
   const main = item && told(item)?.range;
   if (!item || !main) return null;
-  const grows = ({ start_hour: start, end_hour: end }: GapRange) => Math.abs(gaps[end - 1] ?? 0) > Math.abs(gaps[start - 1] ?? 0);
-  const range = item.key !== "battery" || grows(main) ? main : strongest((item.ranges ?? []).filter(grows));
+  const grows = ({ start_hour: start, end_hour: end }: GapRange) => {
+    // Rien avant la première heure prévue : l'écart part de celui de cette heure.
+    const [before, after] = [gaps.slice(0, start).some((gap) => gap !== null) ? gaps[start - 1] : gaps[start], gaps[end - 1]];
+    return before != null && after != null && Math.abs(after) > Math.abs(before);
+  };
+  const range = item.key !== "battery" || grows(main) ? main : written ? undefined : strongest((item.ranges ?? []).filter(grows));
   return range ? { from: range.start_hour, to: range.end_hour } : null;
 }
 

@@ -47,10 +47,16 @@ describe("la cause d'un jour moyen ou faible", () => {
 
   it("les heures marquées : celles de la cause, et pour la batterie celles où son écart s'est creusé", () => {
     expect(hoursOf(item("consumption", 3, [range(0, 2, 1.5), range(4, 6, 2.9), range(20, 22, -4)]), [])).toEqual({ from: 4, to: 6 });
-    const level = (values: Record<number, number>) => Array.from({ length: 24 }, (_, hour) => values[hour] ?? 0);
+    const level = (values: Record<number, number | null>) => Array.from({ length: 24 }, (_, hour) => (hour in values ? values[hour] : 0));
     const ranges = [range(2, 6, 4), range(13, 15, -5)];
     // La plus forte a rapproché la batterie de ce qui était prévu : c'est l'autre qui a creusé l'écart.
-    expect(hoursOf(item("battery", 20, ranges), level({ 5: 60, 12: 60, 14: 10 }))).toEqual({ from: 2, to: 6 });
+    expect(hoursOf(item("battery", 20, ranges), level({ 5: 60, 12: 60, 14: 10 }), false)).toEqual({ from: 2, to: 6 });
+    // Mais jamais d'autres heures que celles de la cause écrite.
+    expect(hoursOf(item("battery", 20, ranges), level({ 5: 60, 12: 60, 14: 10 }))).toBeNull();
+    // Un niveau inconnu ne vaut pas zéro ; à minuit, l'écart part de la première heure.
+    expect(hoursOf(item("battery", 20, [range(13, 15, -5)]), level({ 12: null, 14: 10 }))).toBeNull();
+    expect(hoursOf(item("battery", 20, [range(0, 3, 5)]), level({ 0: 15, 2: 8 }))).toBeNull();
+    expect(hoursOf(item("battery", 20, [range(0, 3, 5)]), level({ 0: 5, 2: 18 }))).toEqual({ from: 0, to: 3 });
     expect(hoursOf(item("battery", 20, [range(13, 15, -5)]), level({ 12: 60, 14: 10 }))).toBeNull();
     expect(hoursOf(item("consumption", 2, []), [])).toBeNull();
     expect(hoursOf(undefined, [])).toBeNull();

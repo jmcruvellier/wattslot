@@ -100,7 +100,7 @@ describe("Suivi", () => {
     expect(text).toContain("Jours moyens ou faibles, par critère4 au totalSoleil3 joursMaison0 jourBatterie1 jour");
     expect(text).toContain("Moins que prévu 3 jours sur 5");
     expect(text).toContain("▾ Soleil · critère principal 3 jours sur 4");
-    expect(text).toContain("Vendredi 1 mai");
+    expect(text).toContain("Vendredi 1er mai");
     expect(document.querySelectorAll(".nx-follow-weight")[0].querySelector("[data-first]")?.textContent).toContain("Soleil");
     cleanup();
     const year = (await show("year", "2026-01-01", { rows }))();

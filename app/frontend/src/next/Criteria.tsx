@@ -171,7 +171,7 @@ function Hours({ criteria, report: { data: report, error }, ...own }: CriteriaPr
   // Les heures en cause, sur chaque critère moyen ou faible.
   const spanOf = (key: GapKey) => {
     const level = gapLevel(key, group.days[0]?.[`${key}_gap`] ?? 0);
-    const hours = first && level !== "good" && hoursOf(items.find((one) => one.key === key), gaps[key]);
+    const hours = first && level !== "good" && hoursOf(items.find((one) => one.key === key), gaps[key], key === group.days[0]?.worst);
     if (!hours) return null;
     const [start, end] = [wholeHour(hours.from, language), wholeHour(hours.to, language)];
     return { ...hours, text: t(`next.follow.span.${key === "battery" ? "grows" : "most"}`, { start, end }), short: `${start} – ${end}`, color: LEVEL_COLOR[level] };
@@ -250,7 +250,7 @@ function Days({ criteria, ...own }: CriteriaProps) {
       <h3>{t("next.follow.by_day")}</h3>
       <p className="nx-note">{t("next.follow.by_day_text")}</p>
       <Picked
-        title={capitalized(date(days[shown], { weekday: "long", day: "numeric", month: "long" }))}
+        title={dates.long(days[shown])}
         values={day?.level ? criteria.map(({ key, label }) => ({ key, label, value: text(key, day[`${key}_gap`]) })) : t(days[shown] === today ? "next.follow.under_way" : "next.follow.unjudged")}
         worst={isBad(day) ? day?.worst : null}
         open={day && { label: t("next.follow.open.day"), go: () => go({ view: "follow", period: "day", start: day.day }) }}
