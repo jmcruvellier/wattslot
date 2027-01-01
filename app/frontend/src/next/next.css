@@ -9608,7 +9608,8 @@ html:has(.nx-ask[data-large]) {
 
 .nx-types > footer {
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--s2)); /* jusqu'au bord du volet : aucune ligne ne dépasse dessous */
+  margin-bottom: calc(-1 * var(--s2));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -9624,8 +9625,8 @@ html:has(.nx-ask[data-large]) {
   margin: 0;
 }
 
-/* Téléphone : toute la hauteur, par-dessus la navigation. */
-@media (max-width: 599px) {
+/* Navigation en bas de l'écran : toute la hauteur, par-dessus elle. */
+@media (max-width: 899px) {
   .nx-types {
     position: fixed;
     inset: 0;
@@ -9645,6 +9646,7 @@ html:has(.nx-ask[data-large]) {
 
   .nx-types > footer {
     flex-wrap: nowrap;
+    margin-bottom: 0;
     padding-bottom: max(var(--s3), env(safe-area-inset-bottom));
   }
 
