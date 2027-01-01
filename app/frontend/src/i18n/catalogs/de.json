@@ -974,7 +974,7 @@
       "summary_off": "Aus",
       "device": "Auf diesem Gerät",
       "dark": "Haus im Vollbild ausschalten",
-      "dark_help": "Der Bildschirm wird in dieser Zeit schwarz. Berühren Sie ihn, um das Haus eine Minute lang zu zeigen."
+      "dark_help": "In dieser Zeit wird der Bildschirm nach einer Minute ohne Berührung schwarz. Berühren Sie ihn, um das Haus eine Minute lang zu zeigen."
     }
   },
   "connection_page": {

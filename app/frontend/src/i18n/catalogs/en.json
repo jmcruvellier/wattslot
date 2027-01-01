@@ -974,7 +974,7 @@
       "summary_off": "Off",
       "device": "On this device",
       "dark": "Turn off the house in full screen",
-      "dark_help": "The screen goes black during these hours. Touch it to light the house for a minute."
+      "dark_help": "During these hours, the screen goes black after a minute without a touch. Touch it to light the house for a minute."
     }
   },
   "connection_page": {

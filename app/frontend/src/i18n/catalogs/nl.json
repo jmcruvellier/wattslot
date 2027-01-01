@@ -974,7 +974,7 @@
       "summary_off": "Uit",
       "device": "Op dit apparaat",
       "dark": "Huis uitzetten in volledig scherm",
-      "dark_help": "Het scherm wordt zwart tijdens deze uren. Raak het aan om het huis een minuut te tonen."
+      "dark_help": "Tijdens deze uren wordt het scherm zwart na een minuut zonder aanraking. Raak het aan om het huis een minuut te tonen."
     }
   },
   "connection_page": {

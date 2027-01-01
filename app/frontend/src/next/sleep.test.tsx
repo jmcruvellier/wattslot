@@ -78,6 +78,18 @@ describe("heures de sommeil de la maison", () => {
     expect(isLit()).toBe(false);
   });
 
+  it("un appui long la rallume, et l'heure est revue dès que la page se montre", async () => {
+    show();
+    await wait(65);
+    fireEvent.pointerUp(screen.getByRole("button"));
+    expect(isLit()).toBe(true);
+    await wait(65);
+    expect(isLit()).toBe(false);
+    vi.setSystemTime(new Date("2027-01-02T07:30:00Z"));
+    fireEvent(document, new Event("visibilitychange"));
+    expect(isLit()).toBe(true);
+  });
+
   it("une touche la rallume aussi", async () => {
     show();
     await wait(65);

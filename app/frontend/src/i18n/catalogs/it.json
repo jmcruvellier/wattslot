@@ -974,7 +974,7 @@
       "summary_off": "Disattivate",
       "device": "Su questo dispositivo",
       "dark": "Spegni la casa a schermo intero",
-      "dark_help": "Lo schermo diventa nero in queste ore. Lo tocchi per riaccendere la casa per un minuto."
+      "dark_help": "In queste ore, lo schermo diventa nero dopo un minuto senza tocchi. Lo tocchi per riaccendere la casa per un minuto."
     }
   },
   "connection_page": {

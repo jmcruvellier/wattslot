@@ -974,7 +974,7 @@
       "summary_off": "Désactivées",
       "device": "Sur cet appareil",
       "dark": "Éteindre la maison en plein écran",
-      "dark_help": "L'écran devient noir pendant ces heures. Touchez-le pour rallumer la maison une minute."
+      "dark_help": "Pendant ces heures, l'écran devient noir après une minute sans geste. Touchez-le pour rallumer la maison une minute."
     }
   },
   "connection_page": {

@@ -974,7 +974,7 @@
       "summary_off": "Desactivadas",
       "device": "En este dispositivo",
       "dark": "Apagar la casa en pantalla completa",
-      "dark_help": "La pantalla se queda en negro durante estas horas. Tóquela para encender la casa un minuto."
+      "dark_help": "Durante estas horas, la pantalla se queda en negro tras un minuto sin tocarla. Tóquela para encender la casa un minuto."
     }
   },
   "connection_page": {

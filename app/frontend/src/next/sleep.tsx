@@ -61,8 +61,10 @@ export function useHouseSleep(full: boolean): { dark: Dark; wake: () => void } {
     };
     check();
     const timer = window.setInterval(check, CHECK_MS);
+    document.addEventListener("visibilitychange", check); // tablette réveillée : sans attendre
     return () => {
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
       setDark("lit"); // plein écran quitté, ou réglage changé
     };
   }, [start, end]);
@@ -96,13 +98,14 @@ export function DarkScreen({ dark, wake }: { dark: Exclude<Dark, "lit">; wake: (
     if (!shown) return;
     if (typeof shown.showModal === "function") shown.showModal();
     else shown.setAttribute("open", "");
-    return () => shown.close?.(); // rend le focus à ce qui l'avait
+    return () => shown.close?.();
   }, []);
   return (
     <dialog
       ref={dialog}
       className="nx-dark"
       data-waking={dark === "waking" || undefined}
+      onPointerUp={wake} // un appui long ou un glissé ne donnent pas de clic
       onClick={(event) => {
         event.stopPropagation();
         wake();
