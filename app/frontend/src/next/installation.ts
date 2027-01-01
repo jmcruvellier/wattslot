@@ -38,9 +38,14 @@ const gridState = (watts: number) => (Math.abs(watts) < 20 ? "next.state.grid_id
 /** L'état d'une mesure ; ancienne, l'heure de son relevé le remplace. */
 const said = (state: string, reading: Reading | undefined, language: Language, t: T) => (reading?.old ? (readingNote(reading, language, t) ?? state) : state);
 
-function flowState(flow: number | null, level: number | null, now: LiveNow | null, reading: Reading | undefined, language: Language, t: T): string {
+/** Ce que fait une batterie, d'après sa puissance ; jusqu'à 30 W, elle est au repos. ``null`` : pas mesurée. */
+export const activityOf = (flow: number | null): "charging" | "discharging" | "idle" | null =>
+  flow === null ? null : Math.abs(flow) <= 30 ? "idle" : flow > 0 ? "charging" : "discharging";
+
+export function flowState(flow: number | null, level: number | null, now: LiveNow | null, reading: Reading | undefined, language: Language, t: T): string {
   if (flow !== null && reading?.old) return said("", reading, language, t);
-  if (flow !== null && Math.abs(flow) > 30) return t(flow > 0 ? "next.state.charging" : "next.state.discharging", { power: watts(flow, reading) });
+  const activity = activityOf(flow);
+  if (flow !== null && activity !== "idle") return t(`next.state.${activity}`, { power: watts(flow, reading) });
   if (flow === null) return now?.last_at ? unread(now, language, t) : t("next.state.unknown_flow");
   return t(level !== null && level >= 99.5 ? "next.state.full" : "next.state.idle");
 }

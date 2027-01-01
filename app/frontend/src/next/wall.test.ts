@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { boxesOf, chargeOf, fillOf, touchOf, WALL } from "./wall";
+import { boxesOf, chargeOf, fillOf, GAUGE, SCREEN, touchOf, WALL } from "./wall";
 
 describe("batteries sur la façade", () => {
   it("toutes de la même taille, deux à gauche de la porte puis à droite, quatre au plus", () => {
@@ -25,6 +25,13 @@ describe("batteries sur la façade", () => {
     expect(fillOf(1, 68)).toBe(5);
     expect(fillOf(50, 68)).toBe(34);
     expect(fillOf(103, 68)).toBe(68);
+  });
+
+  it("la jauge tient dans l'écran, et garde 5 px de large sur un petit téléphone", () => {
+    expect(GAUGE.x).toBeGreaterThan(SCREEN.x);
+    expect(GAUGE.x + GAUGE.width).toBeLessThan(SCREEN.x + SCREEN.width);
+    expect(GAUGE.y + GAUGE.height).toBeLessThan(SCREEN.y + SCREEN.height);
+    expect(GAUGE.width * 0.191).toBeGreaterThan(5);
   });
 
   it("ne se chevauchent pas, et tiennent dans la zone à toucher et la façade", () => {

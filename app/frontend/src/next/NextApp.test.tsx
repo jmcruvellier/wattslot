@@ -2071,14 +2071,14 @@ describe("nouveau design", () => {
     it("une jauge par batterie, barrée sans relevé, pas à 0 % ; les niveaux au survol et la fiche au clic", async () => {
       serve([WASHER, ...some(3)], levels([62, null, 0]));
       await open("#/today");
-      const group = await screen.findByLabelText(/^Batterie 1 : 62 %, Batterie 2 : .+, Batterie 3 : 0 %$/);
+      const group = await screen.findByLabelText(/^Batterie 1 : 62 %, puissance non mesurée, Batterie 2 : aucun relevé, Batterie 3 : 0 %, puissance non mesurée$/);
       expect(all(".nx-battery-box")).toHaveLength(3);
       expect(all(".nx-battery-level")).toHaveLength(2);
       expect(all(".nx-battery-level")[1]).toHaveAttribute("height", "0");
       expect([...all(".nx-battery-level")].map((level) => level.getAttribute("data-charge"))).toEqual(["medium", "low"]);
       expect(all(".nx-battery-unread")).toHaveLength(1);
       await userEvent.hover(group);
-      expect(document.querySelector(".nx-batteries-reading")).toHaveTextContent(/Batterie 162 %/);
+      expect(document.querySelector(".nx-batteries-reading")).toHaveTextContent(/Batterie 162 %, puissance non mesurée/);
       await userEvent.setup().click(group);
       const right = screen.getByRole("region", { name: "Détail" });
       expect(await within(right).findByRole("heading", { name: "Batteries" })).toBeInTheDocument();
@@ -2088,7 +2088,7 @@ describe("nouveau design", () => {
     it("pas encore lue, ni fenêtre vide ni jauge ; un relevé ancien est dit, pour la seule batterie concernée", async () => {
       forgetInstant();
       serve([WASHER, ...some(2)], {
-        "api/instant": { moment: at, batteries: [{ key: "b1", soc_percent: 62, reading: { at: "2026-10-14T13:00:00+02:00", old: true } }, { key: "b2", soc_percent: 35 }] },
+        "api/instant": { moment: at, batteries: [{ key: "b1", soc_percent: 62, power_w: 800, reading: { at: "2026-10-14T13:00:00+02:00", old: true } }, { key: "b2", soc_percent: 35, power_w: 0, reading: { at } }] },
       });
       const real = globalThis.fetch;
       let answer = () => {};
@@ -2097,14 +2097,52 @@ describe("nouveau design", () => {
       await waitFor(() => expect(all(".nx-battery-box")).toHaveLength(2));
       expect(all(".nx-battery-window, .nx-battery-level, .nx-battery-unread")).toHaveLength(0);
       answer();
-      expect(await screen.findByLabelText(/^Batterie 1 : 62 %, .*13.*, Batterie 2 : 35 %$/)).toBeInTheDocument();
+      expect(await screen.findByLabelText(/^Batterie 1 : 62 %, relevé de 13h, Batterie 2 : 35 %, au repos$/)).toBeInTheDocument();
       expect(all(".nx-battery-window")).toHaveLength(2);
+      // Sa puissance est ancienne, pas forcément son niveau : il garde sa couleur.
+      expect([...all(".nx-battery-level")].map((level) => level.getAttribute("data-charge"))).toEqual(["medium", "medium"]);
+      expect(all(".nx-battery-clock")).toHaveLength(1);
+      expect(all(".nx-battery-idle")).toHaveLength(1);
+    });
+
+    it("dit ce que fait chaque batterie : charge, décharge, repos, ou rien si personne ne le mesure", async () => {
+      forgetInstant();
+      const reading = { at };
+      serve([WASHER, ...some(4)], {
+        "api/instant": {
+          moment: at,
+          batteries: [{ key: "b1", soc_percent: 15, power_w: 1200, reading }, { key: "b2", soc_percent: 55, power_w: -800, reading }, { key: "b3", soc_percent: 100, power_w: 20, reading }, { key: "b4", soc_percent: 80 }],
+        },
+      });
+      await open("#/today");
+      expect(await screen.findByLabelText(/^Batterie 1 : 15 %, charge, 1,2 kW, Batterie 2 : 55 %, fournit 800 W, Batterie 3 : 100 %, pleine, au repos, Batterie 4 : 80 %, puissance non mesurée$/)).toBeInTheDocument();
+      expect([...all(".nx-battery-way")].map((way) => way.getAttribute("data-way"))).toEqual(["charging", "discharging"]);
+      expect(all(".nx-battery-lamp")).toHaveLength(2);
+      expect(all(".nx-battery-idle")).toHaveLength(1);
+      expect(all(".nx-battery-clock")).toHaveLength(0);
+    });
+
+    it("sans niveau, sa puissance reste dite ; sans rien de récent dans la maison, le niveau perd sa couleur", async () => {
+      forgetInstant();
+      serve([WASHER, ...some(2)], { "api/instant": { moment: at, batteries: [{ key: "b1", power_w: 1200, reading: { at } }, { key: "b2" }] } });
+      const first = await open("#/today");
+      expect(await screen.findByLabelText(/^Batterie 1 : charge, 1,2 kW, Batterie 2 : aucun relevé$/)).toBeInTheDocument();
+      expect(all(".nx-battery-unread")).toHaveLength(2);
+      expect(all(".nx-battery-lamp")).toHaveLength(1);
+      first.unmount();
+
+      forgetInstant();
+      serve([WASHER, ...some(1)], { "api/instant": { moment: at, last_at: "2026-10-14T11:00:00+02:00", batteries: [{ key: "b1", soc_percent: 62 }] } });
+      await open("#/today");
+      expect(await screen.findByLabelText(/^Batterie 1 : 62 %, aucun relevé depuis 11h$/)).toBeInTheDocument();
+      expect(all('.nx-battery-level[data-charge="old"]')).toHaveLength(1);
+      expect(all(".nx-battery-clock")).toHaveLength(1);
     });
 
     it("au-delà de quatre : quatre boîtiers, le nombre dans l'angle et tous les niveaux dits", async () => {
       serve(some(6), levels([10, 20, 30, 40, 50, 60]));
       await open("#/today");
-      expect(await screen.findByLabelText(/Batterie 6 : 60 %$/)).toBeInTheDocument();
+      expect(await screen.findByLabelText(/Batterie 6 : 60 %, puissance non mesurée$/)).toBeInTheDocument();
       expect(all(".nx-battery-box")).toHaveLength(4);
       expect(screen.getByText("6 batteries")).toBeInTheDocument();
     });
