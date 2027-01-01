@@ -104,6 +104,22 @@ function tinted(colour: Colour, edge: { full: number; none: number }): HTMLCanva
   return canvas;
 }
 
+const strips = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+
+/** L'image répétée ``times`` fois d'un seul tenant, avant sa mise à l'échelle : posées une à une
+ * entre deux points de l'écran, les copies peuvent laisser voir le fond à leur jointure. Un trait fin
+ * avançait avec les nuages sur un écran connecté de 2019 ; c'en est la cause probable. */
+function strip(image: HTMLCanvasElement, times: number): HTMLCanvasElement {
+  const known = strips.get(image);
+  if (known?.width === image.width * times) return known;
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [image.width * times, image.height];
+  const context = canvas.getContext("2d")!;
+  for (let at = 0; at < times; at += 1) context.drawImage(image, at * image.width, 0);
+  strips.set(image, canvas);
+  return canvas;
+}
+
 let bay: Promise<HTMLCanvasElement | null> | null = null;
 
 /** La baie vitrée à peine réchauffée, pour la nuit. Pas une lampe allumée : WattSlot ne sait rien
@@ -240,7 +256,8 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
 
   /** Une image répétée sur toute la largeur de la toile, et qui avance. */
   const spread = (context: CanvasRenderingContext2D, image: HTMLCanvasElement, offset: number, bounds: Bounds, y: number, height: number, width = 900) => {
-    for (let at = bounds.left + (offset % width) - width; at < bounds.right; at += width) context.drawImage(image, at, y, width, height);
+    const times = Math.ceil((bounds.right - bounds.left) / width) + 1;
+    context.drawImage(strip(image, times), bounds.left + (offset % width) - width, y, width * times, height);
   };
 
   let sized: Bounds | null = null;
