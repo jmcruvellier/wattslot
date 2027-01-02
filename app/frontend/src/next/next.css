@@ -8780,20 +8780,28 @@ html:has(.nx-ask[data-large]) {
   }
 }
 
-.nx-ask-wait {
+/* L'attente d'une réponse : trois points, sur la hauteur d'une ligne, là où elle s'écrira. */
+.nx-ask-dots {
   display: flex;
   align-items: center;
-  gap: var(--s2);
-  color: var(--text-dim);
-  font-size: var(--sm);
+  gap: 5px;
+  height: 1.5em;
 }
 
-.nx-ask-wait > i {
-  width: 8px;
-  height: 8px;
+.nx-ask-dots > i {
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--nx-accent);
-  animation: nx-ask-pulse 1.2s ease-in-out infinite;
+  animation: nx-ask-pulse 1.4s ease-in-out infinite;
+}
+
+.nx-ask-dots > i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.nx-ask-dots > i:nth-child(3) {
+  animation-delay: 0.4s;
 }
 
 @keyframes nx-ask-pulse {
@@ -8809,7 +8817,7 @@ html:has(.nx-ask[data-large]) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nx-ask-wait > i {
+  .nx-ask-dots > i {
     animation: none;
   }
 }

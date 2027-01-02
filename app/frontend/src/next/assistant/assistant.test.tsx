@@ -235,9 +235,15 @@ describe("volet dans l'application", () => {
     await userEvent.click(await within(panel).findByRole("button", { name: /Combien va coûter la journée/ }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].context).toEqual({ screen: "now" });
+    // L'attente : trois points à l'écran, l'étape pour les lecteurs d'écran seulement.
+    expect(await within(panel).findByText("L'assistant réfléchit…")).toHaveClass("nx-sr");
+    expect(panel.querySelectorAll(".nx-ask-dots > i")).toHaveLength(3);
     flows[0].say({ type: "delta", text: "Je regarde." });
+    expect(await within(panel).findByText("Réponse en cours…")).toHaveClass("nx-sr");
+    expect(panel.querySelector(".nx-ask-dots")).toBeNull();
     flows[0].say({ type: "reading", tools: ["get_week"] });
     await within(panel).findByText("Lecture de WattSlot…");
+    expect(panel.querySelector(".nx-ask-dots")).not.toBeNull();
     await userEvent.click(within(panel).getByRole("button", { name: "Fermer" }));
     await userEvent.click(screen.getByRole("tab", { name: "Semaine" }));
     flows[0].say({ type: "delta", text: "Environ **0,97 €**." });
