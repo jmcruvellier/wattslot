@@ -139,6 +139,25 @@ def save(database: sqlite3.Connection, setting: OpenWebUISetting) -> None:
         )
 
 
+class _SameServer(urllib.request.HTTPRedirectHandler):
+    """Redirections suivies sur le même serveur seulement, ou de http vers https sur le même hôte :
+    ``urllib`` renvoie l'en-tête ``Authorization`` à l'adresse suivante, quelle qu'elle soit."""
+
+    def redirect_request(
+        self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> urllib.request.Request | None:
+        before, after = origin(req.full_url), origin(newurl)
+        if before is None or after is None:
+            return None
+        secured = (before[0], after[0]) == ("http", "https") and before[1] == after[1]
+        if before != after and not secured:
+            return None  # devient une erreur HTTP 30x
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_SameServer)
+
+
 @contextmanager
 def _response(
     setting: OpenWebUISetting,
@@ -163,7 +182,7 @@ def _response(
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _opener.open(request, timeout=timeout) as response:
             yield response
     except urllib.error.HTTPError as error:
         said = _detail(error)
