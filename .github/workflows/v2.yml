@@ -259,10 +259,18 @@ jobs:
         uses: frenck/action-addon-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
         with:
           path: ha-addon/wattslot
-      # La version de l'extension est celle de l'application (serveur, interface et verrou de
-      # npm) : une seule source, alignée par app/scripts/version.py (lot 6t.1).
+      # Une seule version pour le serveur, l'interface et le verrou de npm, alignée par
+      # app/scripts/version.py (lot 6t.1).
       - name: Versions cohérentes
         run: python3 app/scripts/version.py --check
+      # Des Home Assistant suivent main : une version sans image y serait proposée, et échouerait
+      # (issue 624).
+      - name: Version annoncée publiée
+        run: |
+          image=$(grep '^image:' ha-addon/wattslot/config.yaml | cut -d' ' -f2)
+          version=$(grep '^version:' ha-addon/wattslot/config.yaml | cut -d'"' -f2)
+          docker buildx imagetools inspect "$image:$version" >/dev/null \
+            || { echo "::error::$image:$version n'est pas publiée : main ne doit pas l'annoncer."; exit 1; }
 
   integration:
     name: Intégration (HA de test)
