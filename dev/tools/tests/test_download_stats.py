@@ -90,8 +90,27 @@ def test_the_version_pages_stop_once_every_release_is_found(
 
     image = ds.image_downloads("o", "p", {"0.9.5", "0.9.4"})
 
-    assert image == {"package": "ghcr.io/o/p", "total": 1234, "by_tag": {"0.9.5": 27, "0.9.4": 64}}
+    assert image == {
+        "package": "ghcr.io/o/p",
+        "total": 1234,
+        "by_tag": {"0.9.5": 27, "0.9.4": 64},
+        "dev": 1,
+    }
     assert len(fetched) == 3  # page du paquet, puis versions pages 1 et 2
+
+
+@pytest.mark.parametrize(
+    ("tags", "dev"),
+    [
+        (["sha-1a2b3c4", "main"], True),
+        (["sha-1a2b3c4"], True),
+        (["0.9.5", "sha-1a2b3c4"], False),  # une release garde l'étiquette de son commit
+        (["sha256-6a1de8d2431f"], False),  # signature
+        ([], False),
+    ],
+)
+def test_development_images_are_those_of_main_without_a_release(tags: list[str], dev: bool) -> None:
+    assert ds.is_dev_image(tags, {"0.9.5"}) is dev
 
 
 def test_an_old_release_is_found_behind_hundreds_of_development_images(
@@ -122,6 +141,7 @@ def test_releases_beyond_the_page_limit_are_reported(
     image = ds.image_downloads("o", "p", {"0.9.5", "0.9.1", "0.9.0"})
 
     assert image["by_tag"] == {"0.9.5": 27}
+    assert image["dev"] is None
     assert "0.9.0, 0.9.1" in capsys.readouterr().err
 
 
@@ -139,7 +159,12 @@ def test_a_later_version_page_in_error_keeps_the_total_and_the_versions_read(
 
     image = ds.image_downloads("o", "p", {"0.9.5", "0.9.4"})
 
-    assert image == {"package": "ghcr.io/o/p", "total": 1234, "by_tag": {"0.9.5": 27}}
+    assert image == {
+        "package": "ghcr.io/o/p",
+        "total": 1234,
+        "by_tag": {"0.9.5": 27},
+        "dev": None,  # une page manque : pas de somme partielle
+    }
 
 
 class FakeResponse(io.BytesIO):
