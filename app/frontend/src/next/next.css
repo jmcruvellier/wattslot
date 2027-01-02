@@ -8568,6 +8568,28 @@ html:has(.nx-ask[data-large]) {
   padding: var(--s4) var(--s4);
   overflow: hidden auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable; /* la barre qui apparaît ne resserre pas le texte */
+}
+
+/* À la souris, la barre tient dans la marge : les questions restent alignées sur la saisie. */
+@media (hover: hover) and (pointer: fine) {
+  @supports selector(::-webkit-scrollbar) {
+    .nx-ask-log,
+    .nx-ask-history {
+      padding-right: calc(var(--s4) - 8px);
+    }
+
+    .nx-ask-log::-webkit-scrollbar,
+    .nx-ask-history::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .nx-ask-log::-webkit-scrollbar-thumb,
+    .nx-ask-history::-webkit-scrollbar-thumb {
+      border-radius: 4px;
+      background: var(--nx-line-strong);
+    }
+  }
 }
 
 .nx-ask-log > ol {
