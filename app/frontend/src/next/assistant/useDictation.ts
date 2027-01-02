@@ -1,7 +1,7 @@
 // La dictée, de l'appui sur le micro au texte ajouté au brouillon. Le texte ne part jamais seul :
 // « demain » ou un nom d'appareil mal compris changerait la question, l'utilisateur le relit.
 
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 
 import { ApiError } from "../../api";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -16,7 +16,7 @@ export type Trouble = "denied" | "no_microphone" | "busy" | "failed" | "silence"
 const BARS = 12;
 const EVERY_MS = 100;
 const SLOW_MS = 6_000; // au-delà, dire que l'attente est normale : selon le moteur, elle peut durer
-const TWICE_MS = 500; // le second clic d'un double clic
+const TOO_SOON_MS = 700; // un bouton qui vient d'apparaître n'a pas pu être visé
 const LONGEST_TEXT = 4000; // comme la saisie et le serveur
 const TOLD = "wattslot.assistant.dictation"; // moteur vocal déjà annoncé sur cet appareil
 const QUIET = Array.from({ length: BARS }, () => 0);
@@ -66,17 +66,19 @@ async function transcribe(sound: Blob, engine: string, language: string, signal:
   return body.text;
 }
 
-/** À chaque étape, un autre bouton prend la place de celui qu'on vient de toucher : le second clic
- * d'un double clic n'agit pas dessus (« Terminer », puis « Annuler », perdrait ce qui est dit). */
+/** À chaque étape, un autre bouton prend la place de celui qu'on vient de toucher. Un clic qui arrive
+ * aussitôt visait encore l'ancien : il n'agit pas (« Terminer », puis « Annuler », perdrait ce qui
+ * est dit). Le délai part du nouveau bouton, pas du premier clic : l'ouverture du micro peut durer,
+ * et un double clic lent dépasse la demi-seconde. */
 export function useOneClick(phase: Phase) {
-  const last = useRef<{ at: number; phase: Phase } | null>(null);
+  const shown = useRef({ phase, at: -Infinity });
+  useLayoutEffect(() => {
+    if (shown.current.phase !== phase) shown.current = { phase, at: performance.now() };
+  }, [phase]);
   return (event: MouseEvent) => {
-    const at = performance.now();
-    if (last.current && last.current.phase !== phase && at - last.current.at < TWICE_MS) {
-      event.preventDefault();
-      event.stopPropagation();
-      last.current.at = at;
-    } else last.current = { at, phase };
+    if (performance.now() - shown.current.at >= TOO_SOON_MS) return;
+    event.preventDefault();
+    event.stopPropagation();
   };
 }
 

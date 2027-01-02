@@ -127,7 +127,11 @@ describe("dictée", () => {
     await press("Commencer");
     await userEvent.click(await screen.findByRole("button", { name: "Terminer" }));
     expect(recording.finish).not.toHaveBeenCalled();
+    // Ni texte surligné, ni clavier perdu.
+    expect(fireEvent.mouseDown(screen.getByText(/0:30/), { detail: 2 })).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByText(/0:30/), { detail: 1 })).toBe(true);
     await press("Terminer");
+    later += 550; // un double clic lent
     await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     await act(async () => answer(Response.json({ text: "et demain ?" })));

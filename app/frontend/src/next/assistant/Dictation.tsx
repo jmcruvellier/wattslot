@@ -19,7 +19,8 @@ export function DictationField({ dictation, draft, onClickCapture }: { dictation
   // Le bouton touché vient de disparaître : le clavier passe à celui qui le remplace.
   useEffect(() => (main.current ?? abandon.current)?.focus({ preventScroll: true }), [phase]);
   return (
-    <div className="nx-ask-field nx-ask-dictation" onClickCapture={onClickCapture}>
+    // Le second appui d'un double clic surlignerait le texte et ôterait le clavier au bouton.
+    <div className="nx-ask-field nx-ask-dictation" onClickCapture={onClickCapture} onMouseDown={(event) => event.detail > 1 && event.preventDefault()}>
       {(phase === "first" || draft.trim()) && <p id={notice}>{phase === "first" ? t(webUi ? "next.ask.dictate.first_web" : "next.ask.dictate.first", { engine }) : draft}</p>}
       <div>
         <div>
