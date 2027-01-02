@@ -1188,13 +1188,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     return json.dumps({"error": "read_only"})
                 return await assistant_server.call_text(mcp, name, arguments)
 
-            system = assistant_prompts.read_only_prompt(message.language)
+            # L'écran précède la question, comme pour un agent de HA. Dans le message système, que
+            # Qwen3 place avant les outils, un chiffre changé faisait relire tous les outils.
             events = open_webui.stream(
                 setting,
                 agent.removeprefix(open_webui.AGENT_PREFIX),
-                f"{system}\n\n{context}" if context else system,
+                assistant_prompts.read_only_prompt(message.language),
                 question.history,
-                question.text,
+                f"{context}\n\n{question.text}" if context else question.text,
                 tools,
                 call,
             )

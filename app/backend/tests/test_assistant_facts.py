@@ -650,7 +650,8 @@ def test_tomorrow_comes_with_its_plan(
     assert ask(agent, planned_today, []) == f"{today}Sèche-linge. Ballon cellier."
     # Autre chose est demandé : le modèle, avec les mêmes chiffres.
     text = ask(agent, "Faut-il attendre demain ?", [])
-    assert text.startswith(f"Plan du {tomorrow}, déjà calculé : coût 1,44 ; beau. Prévisions.")
+    figures = f"Plan du {tomorrow}, déjà calculé : coût 1,44 ; beau. Prévisions."
+    assert f"{figures}\n\nFaut-il attendre demain ?" in text  # après l'écran regardé
 
 
 @pytest.mark.parametrize("agent", PROVIDERS)
