@@ -1,0 +1,11 @@
+{
+  "question": {
+    "screen": "question"
+  },
+  "cadre": {
+    "screen": "cadre"
+  },
+  "precis": {
+    "screen": "precis"
+  }
+}

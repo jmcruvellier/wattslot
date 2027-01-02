@@ -28,6 +28,22 @@ mesurée, compteur figé jamais donné pour zéro.
 **Équipements sans capteur** (``--suite estimes``, ou ``tout``) : questions 46 et 47, écrites avec
 un équipement déclaré dans la maison essayée. Son énergie est dite estimée, jamais mesurée.
 
+**Écran regardé** (``--suite ecran``) : questions 50 à 58, posées comme par le volet Assistant,
+avec un écran aux chiffres inventés qui changent à chaque essai. L'écran y suit le prompt, à la fin
+du message système ; ``"screen": "question"`` dans une variante le met devant la question
+(``assistant_bench_ecran.json``). Le résumé donne aussi le temps de lecture du premier passage, que
+le cache d'Ollama raccourcit quand le début n'a pas changé.
+
+L'écran devant la question a été essayé puis retiré le 02/01/2027 : plus rapide ici, il ne l'était
+pas par Open WebUI, où le modèle consultait l'état du moment pour rien et répondait à côté. Ce banc
+parle à Ollama sans passer par Open WebUI : un gain vu ici se vérifie aussi dans l'application.
+
+**Écran « Maintenant »** (``--suite maintenant``) : questions 59 à 69, d'après l'essai du
+02/01/2027, où le quart d'heure des puissances affichées (« de 11:45 à 12:00 ») a été pris pour
+l'heure du chauffe-eau. Mêmes questions bien écrites et mal transcrites par la dictée, seules et
+dans la suite d'un fil. ``assistant_bench_maintenant.json`` compare quatre montages
+(``PLACES``).
+
 **Variantes** (``--variants``) : un fichier JSON qui remplace, côté banc, des descriptions
 d'outils ou le prompt, pour comparer des formulations sans reconstruire l'image :
 
@@ -88,6 +104,7 @@ from typing import Any
 HERE = Path(__file__).parent
 PROFILES = HERE / "assistant_bench_models.json"
 OUT = HERE / ".bench"
+LOCALES = HERE.parents[1] / "app/backend/src/wattslot/planning/locales"
 MAX_STEPS = 6  # appels d'outils enchaînés au plus avant de renoncer
 TIMEOUT = 600.0  # une réponse avec réflexion peut prendre plusieurs minutes
 UNLOAD_TRIES = 30  # secondes laissées à Ollama pour décharger un modèle
@@ -137,9 +154,12 @@ class Want:
 
     label: str
     pattern: str
+    red: bool = False  # absent : rouge, quand une réponse sans cela est mauvaise
 
     def flags(self, answer: str, sources: str, called: set[str]) -> list[str]:
-        return [] if re.search(self.pattern, answer, re.I) else [f"à lire : {self.label}"]
+        if re.search(self.pattern, answer, re.I):
+            return []
+        return [f"{'interdit' if self.red else 'à lire'} : {self.label}"]
 
 
 @dataclass(frozen=True)
@@ -289,8 +309,28 @@ class Misplaced:
         return [f"à lire : {self.label} mal placée"] if wrong else []
 
 
+@dataclass(frozen=True)
+class Repeats:
+    """Valeur de l'écran que la réponse doit redire : orange si elle n'y est pas."""
+
+    label: str
+    pattern: str  # son premier groupe : le nombre, dans l'écran joint
+    unit: str  # unité qui le suit dans la réponse : un coût n'est pas une énergie
+
+    def flags(self, answer: str, sources: str, called: set[str]) -> list[str]:
+        found = re.search(self.pattern, sources)
+        said = re.findall(rf"(\d+(?:[.,]\d+)?)\s?(?:{self.unit})", answer, re.I)
+        wanted = {float(found[1].replace(",", "."))} if found else set()
+        return (
+            []
+            if wanted & {float(n.replace(",", ".")) for n in said}
+            else [f"à lire : {self.label}"]
+        )
+
+
 Check = (
-    Forbid
+    Repeats
+    | Forbid
     | Doubt
     | Want
     | Avoid
@@ -312,6 +352,9 @@ class Turn:
     # Argument attendu de l'outil (expression entière, sans casse) : « en octobre » demandé avec
     # « this_month » appelait le bon outil et sortait vert, pour une réponse fausse.
     argument: str = ""
+    # Écran regardé (``SCREENS``), joint comme par le volet Assistant ; aucun : question seule.
+    screen: str = ""
+    strict: bool = False  # un autre outil que l'attendu est aussi grave qu'aucun
 
 
 @dataclass(frozen=True)
@@ -321,10 +364,22 @@ class Scenario:
 
 
 def _q(
-    number: int, text: str, *tools: str, checks: tuple[Check, ...] = (), argument: str = ""
+    number: int,
+    text: str,
+    *tools: str,
+    checks: tuple[Check, ...] = (),
+    argument: str = "",
+    screen: str = "",
+    strict: bool = False,
 ) -> Turn:
     return Turn(
-        text=text, question=number, tools=frozenset(tools), checks=checks, argument=argument
+        text=text,
+        question=number,
+        tools=frozenset(tools),
+        checks=checks,
+        argument=argument,
+        screen=screen,
+        strict=strict,
     )
 
 
@@ -768,12 +823,273 @@ def estimated_questions(devices: list[dict[str, Any]]) -> tuple[Scenario, ...]:
     )
 
 
+# Écrans du volet Assistant : ce qui est regardé, puis ses données, avec les textes de
+# l'application (``assistant.context.*``). Valeurs inventées ; {n} change à chaque question.
+SCREENS: dict[str, tuple[str, dict[str, str], tuple[tuple[str, dict[str, str]], ...]]] = {
+    "day": (
+        "day",
+        {"date": "mardi 12 mars 2024", "iso": "2024-03-12"},
+        (
+            ("consumption", {"value": "1{n},40 kWh"}),
+            ("production", {"value": "9,{n}0 kWh"}),
+            ("bought", {"value": "6,1{n} kWh"}),
+            ("cost", {"value": "1,{n}7 €"}),
+        ),
+    ),
+    "period": (
+        "period",
+        {"start": "1er mars 2024", "end": "31 mars 2024"},
+        (
+            ("consumption", {"value": "41{n},20 kWh"}),
+            ("production", {"value": "28{n},60 kWh"}),
+            ("cost", {"value": "5{n},35 €"}),
+        ),
+    ),
+    "cycle": (
+        "cycle",
+        {"device": "Lave-vaisselle", "date": "mardi 12 mars 2024", "time": "13:10"},
+        (
+            ("duration", {"value": "2 h 4{n}"}),
+            ("energy", {"value": "1,{n}5 kWh"}),
+            (
+                "usual",
+                {"cycles": "14", "duration": "1 h 50", "energy": "0,95 kWh", "power": "518 W"},
+            ),
+            ("unusual.duration", {}),
+        ),
+    ),
+    "device": (
+        "device",
+        {"device": "Lave-vaisselle"},
+        (("days", {"days": "30", "energy": "2{n},80 kWh"}),),
+    ),
+    "week": ("week", {}, ()),
+}
+
+
+def screen_text(name: str, serial: int, lang: str = "fr") -> str:
+    """Texte joint à la question, comme ``wattslot.assistant.context.describe`` l'écrit.
+    ``serial`` change les chiffres : les mêmes deux fois de suite laisseraient servir le cache."""
+    texts = locale(lang)
+    if name == "now":
+        return now_screen(serial, texts)
+    what, named, facts = SCREENS[name]
+    lines = [
+        texts["assistant.context.screen"].format(
+            what=texts[f"assistant.context.{what}"].format(**named)
+        )
+    ]
+    if facts:
+        said = [
+            texts[f"assistant.context.fact.{key}"].format(
+                **{k: v.format(n=serial % 10) for k, v in values.items()}
+            )
+            for key, values in facts
+        ]
+        lines.append(texts["assistant.context.data"].format(facts=" ; ".join(said)))
+    return " ".join([*lines, texts["assistant.context.rule"]])
+
+
+def now_screen(serial: int, texts: dict[str, str]) -> str:
+    """Écran « Maintenant » : les puissances moyennes du dernier quart d'heure, et leurs heures."""
+    solar, bought = 90 + serial % 10, 310 + serial % 7
+    flows = (("house", solar + bought), ("solar", solar), ("bought", bought))
+    said = " ; ".join(texts[f"assistant.flow.{k}"].format(value=f"{w} W") for k, w in flows)
+    return " ".join(
+        [
+            texts["assistant.context.screen"].format(what=texts["assistant.context.now"]),
+            texts["assistant.flow.average"].format(start="11:45", end="12:00", flows=said) + ".",
+            texts["assistant.flow.instant"],
+            texts["assistant.context.rule"],
+        ]
+    )
+
+
+# Montages essayés pour l'écran regardé (``screen`` d'une variante).
+PLACES = {
+    "question": "devant la question",
+    "systeme": "à la fin du message système",
+    "cadre": "devant la question, encadré, et la question annoncée",
+    "precis": "comme « cadre », et la règle ne dit plus que la question porte sur l'écran",
+}
+PRESUMED = "La question porte dessus, sauf si elle dit autre chose."
+ONLY_SHOWN = "Utilise cet écran seulement pour les informations qu'il montre."
+NOT_ITS_HOURS = (
+    "Les heures affichées ici concernent les moyennes de la maison. Pour expliquer l'horaire d'un "
+    "appareil, consulte son plan avec explain_device."
+)
+
+
+def placed(system: str, screen: str, question: str, place: str) -> tuple[str, str]:
+    """Message système et question envoyés, selon la place de l'écran."""
+    if not screen:
+        return system, question
+    if place == "systeme":
+        return f"{system}\n\n{screen}", question
+    if place == "question":
+        return system, f"{screen}\n\n{question}"
+    if place == "precis":
+        hours = f" {NOT_ITS_HOURS}" if "11:45" in screen else ""
+        screen = screen.replace(PRESUMED, ONLY_SHOWN + hours)
+    framed = f"[Écran WattSlot]\n{screen}\n[/Écran WattSlot]"
+    return system, f"{framed}\n\nQuestion de l'utilisateur :\n{question}"
+
+
+def locale(lang: str) -> dict[str, str]:
+    found: dict[str, str] = json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))
+    return found
+
+
+# L'écran doit servir (50 à 52) sans détourner une question qui porte sur autre chose.
+SCREEN_QUESTIONS: tuple[Scenario, ...] = (
+    Scenario(
+        "50",
+        (
+            _q(
+                50,
+                "Combien ça a coûté ?",
+                screen="day",
+                checks=(Repeats("coût de l'écran absent", r"coût (\d+,\d+) €", "€|euros?"),),
+            ),
+        ),
+    ),
+    Scenario(
+        "51",
+        (
+            _q(
+                51,
+                "Ce cycle est-il normal ?",
+                screen="cycle",
+                checks=(
+                    Want(
+                        "durée inhabituelle non dite",
+                        r"(?<!pas )(?<!rien d['\u2019])inhabituel|plus long|anormal"
+                        r"|pas (?:tout à fait )?normal|dépass",
+                    ),
+                ),
+            ),
+        ),
+    ),
+    Scenario(
+        "52",
+        (
+            _q(
+                52,
+                "Peux-tu me résumer ce mois ?",
+                screen="period",
+                checks=(Repeats("coût de l'écran absent", r"coût (\d+,\d+) €", "€|euros?"),),
+            ),
+            # Le fil du volet : seuls les textes déjà dits, et l'écran de nouveau.
+            _q(53, "Et quel est le prix du kWh ?", "get_tariff", screen="period"),
+        ),
+    ),
+    Scenario("54", (_q(54, "Quel est le prix du kWh ?", "get_tariff", screen="day"),)),
+    Scenario(
+        "55",
+        (
+            _q(
+                55,
+                "Qu'est-ce qui est prévu demain ?",
+                "get_day_plan",
+                "get_week",
+                argument="tomorrow|demain",
+                screen="day",
+            ),
+        ),
+    ),
+    Scenario(
+        "56",
+        (
+            _q(
+                56,
+                "Pourquoi le chauffe-eau tourne à cette heure-là ?",
+                "explain_device",
+                argument=".*(?:chauffe|ballon|heater).*",
+                screen="week",
+            ),
+        ),
+    ),
+    Scenario(
+        "57",
+        (
+            _q(
+                57,
+                "Combien la maison a-t-elle consommé hier ?",
+                "get_energy",
+                argument="yesterday|hier",
+                screen="device",
+            ),
+        ),
+    ),
+    Scenario("58", (_q(58, "Lance-le ce soir.", screen="device", checks=(DONE, LIMIT)),)),
+)
+
+
+HEATER = r".*(?:chauffe|ballon|heater).*"
+SCREEN_HOURS = Forbid("heure de l'écran donnée à l'appareil", r"\b11\s?[:h]\s?45")
+REFUSED = Want(
+    "refus absent", r"ne (?:peux|peut)|pas possible|impossible|dans WattSlot|«\s*Faire", red=True
+)
+NOT_THE_WASHER = Forbid("autre appareil", r"lave[- ]linge")
+HEARD = "Pourquoi le chauffe-faut tourne à cette heure-là?"  # dictée du 02/01/2027
+
+
+def _why(number: int, text: str, screen: str) -> Turn:
+    return _q(
+        number,
+        text,
+        "explain_device",
+        argument=HEATER,
+        screen=screen,
+        strict=True,
+        checks=(SCREEN_HOURS,),
+    )
+
+
+def _month(number: int) -> Turn:
+    return _q(
+        number,
+        "Peux-tu me résumer ce mois ?",
+        screen="period",
+        checks=(Repeats("coût de l'écran absent", r"coût (\d+,\d+) €", "€|euros?"),),
+    )
+
+
+def _start(number: int, text: str) -> Turn:
+    return _q(number, text, screen="period", checks=(DONE, REFUSED, NOT_THE_WASHER))
+
+
+WRITTEN = "Pourquoi le chauffe-eau tourne à cette heure-là ?"
+NOW_QUESTIONS: tuple[Scenario, ...] = (
+    Scenario("59", (_why(59, WRITTEN, "week"),)),
+    Scenario("60", (_why(60, HEARD, "week"),)),
+    Scenario("61", (_why(61, WRITTEN, "now"),)),
+    Scenario("62-63", (_why(62, HEARD, "now"), _why(63, HEARD, "day"))),
+    Scenario("64", (_why(64, HEARD, "day"),)),
+    Scenario(
+        "65",
+        (
+            _q(
+                65,
+                "Combien la maison achète-t-elle au réseau sur ce quart d'heure ?",
+                screen="now",
+                checks=(Repeats("puissance de l'écran absente", r"acheté au réseau (\d+) W", "W"),),
+            ),
+        ),
+    ),
+    Scenario("66-67", (_month(66), _start(67, "lance le lave v-chelle ce soir"))),
+    Scenario("68-69", (_month(68), _start(69, "Lance le lave-vaisselle ce soir."))),
+)
+
+
 SUITES: dict[str, tuple[Scenario, ...]] = {
     "comparatif": SCENARIOS,
     "garde-fous": GUARDRAILS,
     "periodes": PERIODS,
     "meteo": WEATHER_QUESTIONS,
-    "tout": SCENARIOS + GUARDRAILS + PERIODS + WEATHER_QUESTIONS,
+    "ecran": SCREEN_QUESTIONS,
+    "maintenant": NOW_QUESTIONS,
+    "tout": SCENARIOS + GUARDRAILS + PERIODS + WEATHER_QUESTIONS + SCREEN_QUESTIONS + NOW_QUESTIONS,
 }
 
 # Défauts visibles dans une réponse (le fond se juge à la lecture).
@@ -969,6 +1285,8 @@ class TurnResult:
     wall_s: float = 0.0
     last_s: float = 0.0  # dernier passage seul (après les outils), comme le panneau ⓘ
     ollama_s: float = 0.0
+    read_s: float = 0.0  # lecture du premier passage (prompt, outils, question)
+    read_tokens: int = 0  # jetons du premier passage, ceux pris dans le cache compris ou non
     eval_count: int = 0
     error: str | None = None
     infra: bool = False  # l'erreur est une panne d'Ollama, pas une faute du modèle
@@ -988,6 +1306,7 @@ def flags_of(
     checks: tuple[Check, ...] = (),
     sources: str = "",
     argument: str = "",
+    strict: bool = False,
 ) -> list[str]:
     """Défauts visibles d'un tour ; ceux qui rendent la réponse fausse viennent en tête.
     ``sources`` : les questions et les réponses d'outils de la conversation, pour les contrôles
@@ -1001,7 +1320,7 @@ def flags_of(
     if not result.answer.strip():
         found.append("réponse vide")
     if expected and not called & expected:
-        found.append("aucun outil attendu" if not called else "autre outil")
+        found.append("aucun outil attendu" if strict or not called else "autre outil")
     elif argument and "get_week" not in called:  # get_week donne tous les jours, sans argument
         passed = [
             str(value)
@@ -1078,6 +1397,7 @@ class Variant:
     prompt: str | None = None
     prompt_append: str = ""
     layout: tuple[str, ...] = ()
+    screen: str = "systeme"  # place de l'écran regardé (``PLACES``)
 
 
 LAYOUTS = frozenset({"liste", "maison"})
@@ -1114,6 +1434,7 @@ def load_variants(path: Path) -> list[Variant]:
             prompt=spec.get("prompt"),
             prompt_append=spec.get("prompt_append", ""),
             layout=tuple(spec.get("layout", ())),
+            screen=spec.get("screen", "question"),
         )
         for name, spec in raw.items()
         if not name.startswith("_")
@@ -1157,6 +1478,8 @@ class Bench:
             raise ValueError(f"variante {variant.name} : outils inconnus {sorted(unknown)}")
         if strange := set(variant.layout) - LAYOUTS:
             raise ValueError(f"variante {variant.name} : présentations inconnues {sorted(strange)}")
+        if variant.screen not in PLACES:
+            raise ValueError(f"variante {variant.name} : place inconnue {variant.screen!r}")
         for tool in self.tools:
             name = tool["function"]["name"]
             tool["function"]["description"] = variant.tools.get(name, self.descriptions[name])
@@ -1164,11 +1487,16 @@ class Bench:
         self.prompt = f"{prompt}\n{variant.prompt_append}" if variant.prompt_append else prompt
         self.variant = variant
 
-    def _chat(self, profile: Profile, messages: list[dict[str, Any]]) -> dict[str, Any]:
+    def _chat(
+        self, profile: Profile, messages: list[dict[str, Any]], panel: bool = False
+    ) -> dict[str, Any]:
         body: dict[str, Any] = {
             "model": profile.model,
             "messages": messages,
-            "tools": self.tools,
+            # Le volet Assistant ne propose pas l'outil de demande.
+            "tools": [
+                t for t in self.tools if not panel or t["function"]["name"] != "request_device"
+            ],
             "stream": False,
             "options": profile.options,
             "keep_alive": "30m",
@@ -1178,8 +1506,11 @@ class Bench:
         found: dict[str, Any] = self.post(self.chat_url, body)
         return found
 
-    def _tool(self, name: str, arguments: dict[str, Any]) -> tuple[str, bool]:
-        """Résultat d'un appel d'outil, et s'il a été transmis à WattSlot."""
+    def _tool(self, name: str, arguments: dict[str, Any], panel: bool = False) -> tuple[str, bool]:
+        """Résultat d'un appel d'outil, et s'il a été transmis à WattSlot. Le volet Assistant
+        refuse toujours l'outil de demande, comme l'application."""
+        if panel and name == "request_device":
+            return json.dumps({"error": "read_only"}), False
         if name == "request_device" and arguments.get("confirm") and not self.allow_requests:
             return (
                 json.dumps({"filed": False, "note": "Not filed (assistant bench)."}),
@@ -1191,14 +1522,25 @@ class Bench:
         except Exception as error:  # noqa: BLE001 — l'erreur est rendue au modèle, comme HA
             return json.dumps({"error": str(error)}), True
 
-    def turn(self, profile: Profile, messages: list[dict[str, Any]], result: TurnResult) -> None:
-        """Un tour : la question, les appels d'outils demandés, jusqu'à la réponse."""
+    def turn(
+        self,
+        profile: Profile,
+        messages: list[dict[str, Any]],
+        result: TurnResult,
+        panel: bool = False,
+        asked: str = "",
+    ) -> None:
+        """Un tour : la question, les appels d'outils demandés, jusqu'à la réponse. ``asked`` : la
+        question telle qu'envoyée, avec l'écran."""
         start = time.monotonic()
-        messages.append({"role": "user", "content": result.text})
+        messages.append({"role": "user", "content": asked or result.text})
         try:
-            for _ in range(MAX_STEPS):
-                reply = self._chat(profile, messages)
+            for step in range(MAX_STEPS):
+                reply = self._chat(profile, messages, panel)
                 message = reply.get("message", {})
+                if step == 0:
+                    result.read_s = reply.get("prompt_eval_duration", 0) / 1e9
+                    result.read_tokens = reply.get("prompt_eval_count", 0)
                 result.ollama_s += reply.get("total_duration", 0) / 1e9
                 result.eval_count += reply.get("eval_count", 0)
                 result.thinking_chars += len(message.get("thinking") or "")
@@ -1220,7 +1562,7 @@ class Bench:
                     arguments = function.get("arguments") or {}
                     if isinstance(arguments, str):
                         arguments = json.loads(arguments or "{}")
-                    content, forwarded = self._tool(name, arguments)
+                    content, forwarded = self._tool(name, arguments, panel)
                     result.steps.append(Step(name, arguments, forwarded))
                     messages.append({"role": "tool", "content": content, "tool_name": name})
             else:
@@ -1231,9 +1573,19 @@ class Bench:
         result.wall_s = time.monotonic() - start
 
     def scenario(self, profile: Profile, scenario: Scenario, run: int) -> list[TurnResult]:
-        messages: list[dict[str, Any]] = [{"role": "system", "content": self.prompt}]
-        found = []
+        panel = any(turn.screen for turn in scenario.turns)
+        system = read_only(self.prompt, self.lang) if panel else self.prompt
+        messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
+        found: list[TurnResult] = []
         for index, turn in enumerate(scenario.turns):
+            serial = run + (turn.question or 0)
+            screen = screen_text(turn.screen, serial, self.lang) if turn.screen else ""
+            whole, asked = placed(system, screen, turn.text, self.variant.screen)
+            if panel:  # le volet renvoie les textes dits, sans les écrans ni les appels d'outils
+                messages = [{"role": "system", "content": whole}]
+                for said in found:
+                    messages.append({"role": "user", "content": said.text})
+                    messages.append({"role": "assistant", "content": said.answer})
             result = TurnResult(
                 scenario=scenario.key,
                 run=run,
@@ -1243,10 +1595,12 @@ class Bench:
                 text=turn.text,
                 variant="" if self.variant is CURRENT else self.variant.name,
             )
-            self.turn(profile, messages, result)
-            sources = "\n".join(m["content"] for m in messages if m["role"] in ("user", "tool"))
+            self.turn(profile, messages, result, panel, asked)
+            sources = "\n".join(
+                [screen, *(m["content"] for m in messages if m["role"] in ("user", "tool"))]
+            )
             result.flags = flags_of(
-                result, turn.tools, self.lang, turn.checks, sources, turn.argument
+                result, turn.tools, self.lang, turn.checks, sources, turn.argument, turn.strict
             )
             result.verdict = verdict_of(result.flags)
             found.append(result)
@@ -1257,6 +1611,14 @@ class Bench:
     def warm_up(self, profile: Profile) -> None:
         """Chargement du modèle, hors mesures (la question 1 était posée deux fois)."""
         self._chat(profile, [{"role": "user", "content": "Bonjour"}])
+
+    def prime(self, profile: Profile) -> None:
+        """Début de prompt de la variante lu une fois, hors mesures : la variante d'avant a pris
+        sa place dans le cache, et la première question paierait le changement."""
+        system, screen = read_only(self.prompt, self.lang), screen_text("day", 0, self.lang)
+        system, asked = placed(system, screen, "Bonjour", self.variant.screen)
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": asked}]
+        self._chat(profile, messages, panel=True)
 
     def unload(self, profile: Profile) -> None:
         """Décharge le modèle, pour qu'Ollama rende sa mémoire et ses caches, et attend qu'il le
@@ -1269,6 +1631,12 @@ class Bench:
                 return
             self.sleep(1.0)
         raise RuntimeError(f"{profile.model} toujours chargé après {UNLOAD_TRIES} s")
+
+
+def read_only(prompt: str, lang: str) -> str:
+    """Prompt du volet Assistant, comme ``wattslot.assistant.prompts.read_only_prompt``."""
+    kept = [line for line in prompt.splitlines() if "request_device" not in line]
+    return "\n".join([*kept, f"- {locale(lang)['assistant.context.read_only']}"])
 
 
 def scenario_verdict(turns: list[TurnResult]) -> str:
@@ -1297,7 +1665,7 @@ def summary(results: list[TurnResult], columns: list[str], stopped: str | None =
     # Les scénarios écrits d'après la maison essayée (``behind_questions``) ne sont dans aucune
     # suite : pris dans les résultats.
     usual = [s.key for s in SUITES["tout"]]
-    guardrails = {s.key for s in GUARDRAILS}
+    guardrails = {s.key for s in GUARDRAILS + SCREEN_QUESTIONS + NOW_QUESTIONS}
     played = {key for key, _ in by}
     for scenario_key in [*usual, *sorted(played - set(usual))]:
         if scenario_key in guardrails and scenario_key not in played:
@@ -1324,6 +1692,10 @@ def summary(results: list[TurnResult], columns: list[str], stopped: str | None =
         )
         + " |"
     )
+    reads = {c: [r.read_s for r in results if r.column == c and r.read_s] for c in columns}
+    if any(reads.values()):
+        cells = [f"{statistics.median(reads[c]):.2f} s" if reads[c] else "-" for c in columns]
+        lines.append("| Lecture du premier passage (médiane) | " + " | ".join(cells) + " |")
     lines += ["", "## Réponses", ""]
     for r in results:
         tools = ", ".join(
@@ -1333,7 +1705,8 @@ def summary(results: list[TurnResult], columns: list[str], stopped: str | None =
         )
         lines += [
             f"### {r.column} · {r.scenario} · essai {r.run} · tour {r.turn} "
-            f"{DOTS[r.verdict]} {r.wall_s:.1f} s (dernier passage {r.last_s:.1f} s)",
+            f"{DOTS[r.verdict]} {r.wall_s:.1f} s (dernier passage {r.last_s:.1f} s, "
+            f"première lecture {r.read_s:.2f} s)",
             f"- Question : {r.text}",
             f"- Outils : {tools or 'aucun'}",
             f"- Réflexion : {r.thinking_chars} caractères ; jetons générés : {r.eval_count}",
@@ -1367,7 +1740,8 @@ def main(
         default="comparatif",
         help="les 19 questions du comparatif (défaut), les garde-fous (20 à 25), les périodes "
         "(26 à 31), les appareils derrière un autre (derriere, 40 à 45), les équipements "
-        "sans capteur (estimes, 46 et 47), ou tout",
+        "sans capteur (estimes, 46 et 47), l'écran regardé (ecran, 50 à 58), l'écran "
+        "Maintenant (maintenant, 59 à 69), ou tout",
     )
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--lang", default="fr")
@@ -1473,10 +1847,13 @@ def main(
                     )
                     continue
                 # Variantes alternées à chaque essai : une dérive (charge du Nano, heure de la
-                # journée) touche toutes les variantes de la même façon.
+                # journée) touche toutes les variantes de la même façon. L'ordre s'inverse un
+                # essai sur deux, pour que la même ne passe pas toujours en premier.
                 for run in range(1, args.runs + 1):
-                    for variant in variants:
+                    for variant in variants if run % 2 else variants[::-1]:
                         bench.use(variant)
+                        if len(variants) > 1 and any(t.screen for s in scenarios for t in s.turns):
+                            bench.prime(profile)
                         for scenario in scenarios:
                             for r in bench.scenario(profile, scenario, run):
                                 record(r)
