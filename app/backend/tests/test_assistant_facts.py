@@ -562,6 +562,100 @@ def test_the_screen_gives_what_the_question_leaves_out() -> None:
     assert ask("Combien j'achète au réseau en ce moment ?") == Asked(now=True)
 
 
+def _about(span: tuple[date, date]) -> About:
+    return About(topics=["energy"], first=span[0], last=span[1])
+
+
+def test_the_month_before_is_the_one_before_what_is_talked_about() -> None:
+    """« Et le mois d'avant ? » après décembre redonnait décembre (8101, 02/01/2027)."""
+    today = date(2027, 1, 2)
+
+    def span(text: str, *before: str, screen: Any = None, about: Any = None) -> Any:
+        lines = [HistoryLine(role="user", content=line) for line in before]
+        found = asked(CLOCK, text, lines, screen, DEVICES, today, "fr", about)
+        return found and found.span
+
+    def month(year: int, number: int) -> tuple[date, date]:
+        return house_history.span_of("month", date(year, number, 1))
+
+    december = ScreenContext(screen="period", period="month", day=date(2026, 12, 1))
+    first = "Combien ai-je acheté au réseau ?"
+    for text in ("Et le mois d'avant ?", "Et le mois précédent ?", "Et le mois avant ?"):
+        assert span(text, first, screen=december, about=_about(month(2026, 12))) == month(2026, 11)
+    # La réponse d'avant l'emporte sur l'écran, et les suites s'enchaînent, même sans elle.
+    after = _about(month(2026, 11))
+    assert span("Et le mois d'avant ?", screen=december, about=after) == month(2026, 10)
+    talk = (f"{first[:-2]} en décembre 2026 ?", "Et le mois d'avant ?")
+    assert span("Et le mois d'avant ?", *talk) == month(2026, 10)
+    assert span("Le mois d'avant ?", talk[0], "Le mois d'avant ?") == month(2026, 10)
+    assert span("Et le mois d'avant ?", about=_about(month(2026, 1))) == month(2025, 12)
+    # Un jour a son mois ; une année ou une semaine à cheval n'en a pas un seul.
+    day = (date(2026, 11, 20),) * 2
+    assert span("Et le mois d'avant ?", about=_about(day)) == month(2026, 10)
+    for base in (
+        (date(2026, 1, 1), date(2026, 12, 31)),
+        (date(2026, 11, 30), date(2026, 12, 6)),
+    ):
+        assert span("Et le mois d'avant ?", about=_about(base)) == month(2026, 12)
+    # Sans rien avant, l'écran, puis aujourd'hui.
+    asked_whole = "Combien ai-je acheté le mois précédent ?"
+    assert span(asked_whole, screen=december) == month(2026, 11)
+    assert span(asked_whole) == month(2026, 12)
+    # « Le mois dernier » se compte toujours depuis aujourd'hui.
+    assert span("Et le mois dernier ?", about=_about(month(2026, 11))) == month(2026, 12)
+    # Semaines à cheval sur le Nouvel An, et années.
+    week = (date(2026, 12, 28), date(2027, 1, 3))
+    assert span("Et la semaine d'avant ?", about=_about(week)) == (
+        date(2026, 12, 21),
+        date(2026, 12, 27),
+    )
+    year = (date(2026, 1, 1), date(2026, 12, 31))
+    assert span("Et l'année d'avant ?", about=_about(year)) == (
+        date(2025, 1, 1),
+        date(2025, 12, 31),
+    )
+
+
+@pytest.mark.parametrize(
+    ("lang", "before", "last"),
+    [
+        ("fr", "Et {} ?", ["l'an précédent", "la semaine précédente", "le mois d'avant"]),
+        ("en", "And {}?", ["the year before", "the previous week", "the month before that"]),
+        ("de", "Und {}?", ["im Jahr davor", "in der vorherigen Woche", "im Vormonat"]),
+        ("es", "¿Y {}?", ["el año anterior", "la semana de antes", "el mes anterior"]),
+        ("it", "E {}?", ["l'anno prima", "la settimana precedente", "il mese prima"]),
+        ("nl", "En {}?", ["het voorgaande jaar", "de week ervoor", "de maand daarvoor"]),
+    ],
+)
+def test_before_in_every_language(lang: Any, before: str, last: list[str]) -> None:
+    bases = (
+        (date(2025, 1, 1), date(2025, 12, 31)),
+        (date(2025, 6, 11), date(2025, 6, 11)),
+        (date(2025, 6, 1), date(2025, 6, 30)),
+    )
+    wanted = (
+        (date(2024, 1, 1), date(2024, 12, 31)),
+        (date(2025, 6, 2), date(2025, 6, 8)),
+        (date(2025, 5, 1), date(2025, 5, 31)),
+    )
+    for words, base, span in zip(last, bases, wanted, strict=True):
+        text = before.format(words)
+        found = asked(CLOCK, text, [], None, DEVICES, TODAY, lang, _about(base))
+        assert found is not None and found.span == span, text
+        assert plain_question(text, [], lang, True, False), text
+
+
+def test_the_month_before_last_is_another_question() -> None:
+    assert said(CLOCK, "And the month before last?", DEVICES, TODAY, "en").back is None
+    assert said(CLOCK, "And last month?", DEVICES, TODAY, "en").back is None
+
+
+def test_the_report_of_a_week_is_a_week() -> None:
+    week = ScreenContext(screen="period", period="week", day=date(2026, 12, 7))
+    found = asked(CLOCK, "Combien ai-je acheté ?", [], week, DEVICES, TODAY, "fr")
+    assert found is not None and found.span == (date(2026, 12, 7), date(2026, 12, 13))
+
+
 def test_dates_written_in_a_question() -> None:
     def span(text: str, lang: Any = "fr") -> Any:
         return said(CLOCK, text, DEVICES, TODAY, lang).span

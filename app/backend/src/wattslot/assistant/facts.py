@@ -21,9 +21,9 @@ Une question qui ne demande que des chiffres reçoit donc la réponse écrite ic
 import json
 import re
 from collections.abc import Container, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, Literal, NamedTuple
+from typing import Any, Literal, NamedTuple, cast
 
 import anyio
 from pydantic import BaseModel
@@ -72,6 +72,8 @@ class Said:
     devices: tuple[str, ...] = ()  # clés
     natures: tuple[Nature, ...] = ()  # « mes télés »
     span: Span | None = None
+    # « Le mois d'avant » : ``span`` part d'aujourd'hui, ``asked`` de ce dont on parle.
+    back: str | None = None
     # cycles, energy, cost, duration ; share : la part du réseau, et elle seule.
     topics: frozenset[str] = frozenset()
     share: bool = False  # une part est demandée, de n'importe quoi
@@ -219,10 +221,23 @@ def _date(text: str, today: date, lang: Language) -> Span | None:
     return None
 
 
+def _before(period: str, base: Span | None, today: date) -> Span:
+    """« Le mois d'avant » : celui qui précède la période dont on parle, si elle tient dans un seul
+    mois ; sinon, le dernier par rapport à aujourd'hui. De même pour la semaine et l'année."""
+    unit = cast(house_history.Span, period.removesuffix("_before"))
+    start = today
+    if base is not None and base[1] <= house_history.span_of(unit, base[0])[1]:
+        start = base[0]
+    first, _ = house_history.span_of(unit, start)
+    return house_history.span_of(unit, first - timedelta(days=1))
+
+
 def _span(state: Any, text: str, today: date, lang: Language) -> Span | None:
     for period, pattern in WORDS[lang].periods.items():
         if not _has(pattern, text):
             continue
+        if period.endswith("_before"):
+            return _before(period, None, today)
         if period == "today":
             return today, today
         if period == "yesterday":
@@ -235,6 +250,11 @@ def _span(state: Any, text: str, today: date, lang: Language) -> Span | None:
             return date(today.year - 1, 1, 1), date(today.year - 1, 12, 31)
         return period_of(state, period)
     return _date(text, today, lang)
+
+
+def _back(text: str, lang: Language) -> str | None:
+    found = next((n for n, pattern in WORDS[lang].periods.items() if _has(pattern, text)), "")
+    return found if found.endswith("_before") else None
 
 
 def said(state: Any, text: str, devices: Sequence[HomeDevice], today: date, lang: Language) -> Said:
@@ -264,6 +284,7 @@ def said(state: Any, text: str, devices: Sequence[HomeDevice], today: date, lang
         devices=named.devices,
         natures=named.natures,
         span=_date(iso[0], today, lang) if iso else _span(state, plain, today, lang),
+        back=None if iso else _back(plain, lang),
         topics=frozenset(topics),
         share=share,
         now=now,
@@ -306,7 +327,7 @@ def asked(
         # « Et le mois dernier ? », « Et le sèche-linge ? » : même question qu'avant, pas celle
         # d'il y a trois sujets.
         topics = before[0].topics if before and not before[0].other else frozenset()
-        if not topics and before and before[0].follows:
+        if not topics and before and (before[0].follows or before[0].back):
             topics = next((b.topics for b in before if b.topics), frozenset())
     if subject is not None and subject.first is None:
         subject = None  # une puissance du moment : ni appareil ni période à reprendre
@@ -328,11 +349,15 @@ def asked(
         spoken = known and (follows or not own.topics or not seen)
         found = talked if spoken else tuple(k for k in seen if k is not None)
     shown = _shown(screen, today)
-    earlier = next((b.span for b in before if b.span), None)
+    earlier = None
+    for line in reversed(before):  # du plus ancien au plus récent : deux « d'avant » s'enchaînent
+        earlier = _before(line.back, earlier, today) if line.back else line.span or earlier
     if subject is not None and subject.first and subject.last:
         earlier = (subject.first, subject.last)
     span = own.span
-    if span is None:
+    if own.back is not None:
+        span = _before(own.back, earlier or shown, today)
+    elif span is None:
         first, second = (earlier, shown) if spoken or follows else (shown, earlier)
         span = first or second or (today.replace(day=1), today)
     return Asked(devices=found, span=span, topics=topics, which=own.which)
@@ -342,11 +367,7 @@ def _shown(screen: ScreenContext | None, today: date) -> Span | None:
     if screen is None or screen.day is None:
         return None
     if screen.screen == "period":
-        if screen.period == "year":
-            first = screen.day.replace(month=1, day=1)
-            return first, first.replace(month=12, day=31)
-        first = screen.day.replace(day=1)
-        return first, house_history.month_end(first)
+        return house_history.span_of(screen.period or "month", screen.day)
     return (screen.day, screen.day) if screen.day <= today else None
 
 
@@ -572,6 +593,8 @@ async def facts(
             answer = _outlook_answer(ahead, plain, own, history, lang) if simple else None
             return Found(ahead.text, None, alone, answer)
     if wanted is None:
+        if own.back is not None:
+            own = replace(own, span=_before(own.back, _shown(screen, today), today))
         return _which_figure(own, house, today, lang, now) if simple else None
     if not simple and not (own.topics or own.span or own.devices or own.which):
         return None  # « Et le frigo ? » n'est pas l'appareil d'avant : les outils, et le fil
