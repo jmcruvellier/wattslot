@@ -4,6 +4,7 @@ serveur MCP."""
 
 import http.client
 import json
+import re
 import urllib.error
 from pathlib import Path
 from typing import Any
@@ -460,7 +461,7 @@ def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
     base = ["--wattslot", "http://app", "--ollama", "http://ollama", "--profiles", str(profiles)]
 
     def played(*options: str) -> tuple[list[str], str]:
-        fake = Fake([reply("Je ne peux pas.")] * 60)
+        fake = Fake([reply("Je ne peux pas.")] * 70)
         out = tmp_path / "-".join(options).replace(",", "_")
         argv = [*base, "--runs", "1", "--out", str(out), *options]
         assert ab.main(argv, post=fake.post, get=fake.get, sleep=fake.sleeps.append) == 0
@@ -483,7 +484,20 @@ def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
         + len(ab.WEATHER_QUESTIONS)
         + len(ab.SCREEN_QUESTIONS)
         + len(ab.NOW_QUESTIONS)
+        + len(ab.SHARE_QUESTIONS)
     )
+
+
+def test_the_share_of_the_screen_is_the_rest_of_the_autonomy() -> None:
+    for serial in range(12):
+        screen = ab.screen_text("period", serial)
+        found = re.search(r"couvert (\d+) % .*autonomie (\d+) %", screen)
+        assert found is not None and int(found[1]) + int(found[2]) == 100
+        (share, mixed) = ab.SHARE
+        assert share.flags(f"{found[1]} % de votre consommation.", screen, set()) == []
+        assert share.flags("159,80 kWh.", screen, set()) and mixed.flags(
+            "38 %, soit 159 kWh", "", set()
+        )
 
 
 def test_weather_questions_have_their_own_suite() -> None:
