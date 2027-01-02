@@ -3177,7 +3177,8 @@
     "level_lower": "Niedriger",
     "gap_minor": "Minimal",
     "confidence": "Vertrauen in die Prognose",
-    "confidence_help": "Vor dem Tag: Qualität der verwendeten Daten.",
+    "confidence_initial": "Anfängliches Vertrauen",
+    "confidence_help": "Qualität der Daten zum Zeitpunkt der Berechnung.",
     "precision": "Tatsächliche Genauigkeit",
     "precision_day": "Erste Prognose gegenüber {hours} h Messung.",
     "precision_so_far": "Um {time}, über die {hours} h bisher gemessen.",
@@ -4047,23 +4048,16 @@
       "count_one": "{count} Tag",
       "count_other": "{count} Tage",
       "unjudged": "Nicht bewertet",
-      "told": "Angegebene Sicherheit:",
-      "told_level": {
-        "good": "hoch",
-        "fair": "mittel",
-        "poor": "gering"
-      },
-      "told_none": "nicht gespeichert",
       "judged_how": "So wird bewertet",
       "judged_text": "Nach jedem Tag wird seine erste Prognose mit den Messungen verglichen: Sonne, Verbrauch des Hauses und Batteriestand. Der Tag erhält die Stufe des schwächsten der drei Werte. Er wird nicht bewertet, wenn zu viele Messungen fehlen oder die erste Prognose nicht gespeichert wurde. Haben zwei dieselbe schwächste Stufe, gilt der Wert als ausschlaggebend, der seine eigene Schwelle am stärksten überschreitet. Eine Abweichung der Batterie kann auch von einer ungenauen Prognose der Sonne oder des Verbrauchs kommen. Rechts neben jedem Namen die übliche Abweichung: Die Hälfte der Tage liegt darunter, die andere darüber.",
       "starts": "Noch kein Tag ist bewertet. Der erste folgt nach Mitternacht, wenn der Tag gemessen ist.",
       "since": "Tage werden seit dem {date} bewertet.",
-      "by_confidence": "Genauigkeit nach angegebener Sicherheit",
-      "no_confidence": "Kein bewerteter Tag dieses Zeitraums hat seine Sicherheit. WattSlot speichert sie seit Version 1.1.1.",
+      "by_confidence": "Genauigkeit nach anfänglichem Vertrauen",
+      "no_confidence": "Kein bewerteter Tag dieses Zeitraums hat sein anfängliches Vertrauen. WattSlot speichert es seit Version 1.1.1.",
       "confidence": {
-        "good": "Hohe Sicherheit",
-        "fair": "Mittlere Sicherheit",
-        "poor": "Geringe Sicherheit"
+        "good": "Hohes Vertrauen",
+        "fair": "Mittleres Vertrauen",
+        "poor": "Geringes Vertrauen"
       },
       "good_of_one": "{count} von {total} Tagen gut vorhergesagt",
       "good_of_other": "{count} von {total} Tagen gut vorhergesagt",

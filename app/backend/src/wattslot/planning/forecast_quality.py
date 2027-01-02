@@ -24,6 +24,8 @@ from pydantic import BaseModel
 
 STORED_KEY = "qualite_entrees"
 FIRST_KEY = "confiance"  # dans ``prevision_initiale`` : le niveau annoncé avant la journée
+# Avec lui, sa note et ses critères (depuis le 02/01/2027).
+FIRST_DETAIL_KEY = "confiance_detail"
 OPEN_METEO_WARNING = "prevision_open_meteo"
 TARGET_DAYS = 6  # past.SAME_WEEKDAY_OCCURRENCES
 MIN_DAYS = 3  # past.MIN_DAYS_PER_HOUR : en dessous, l'heure n'a pas de consommation habituelle
@@ -106,7 +108,7 @@ class ForecastQuality(BaseModel):
     """Qualité des prévisions d'une vue : niveau, note (0 à 100) et critères."""
 
     level: Level
-    score: int
+    score: int | None  # aucune : confiance initiale gardée sans son détail (``first``)
     factors: list[QualityFactor]
 
 
@@ -195,3 +197,22 @@ def assess(state: Mapping[str, Any], days_ahead: int, solar: bool) -> ForecastQu
     # Les critères les plus faibles d'abord : ils expliquent le niveau.
     factors.sort(key=lambda f: POINTS[f.level])
     return ForecastQuality(level=overall, score=round(score * 100), factors=factors)
+
+
+def first_stored(quality: ForecastQuality) -> dict[str, Any]:
+    """Confiance de la première prévision d'un jour, gardée avec elle (``prevision_initiale``)."""
+    detail = quality.model_dump(mode="json", include={"score", "factors"})
+    return {FIRST_KEY: quality.level, FIRST_DETAIL_KEY: detail}
+
+
+def first(initial: Any) -> ForecastQuality | None:
+    """Confiance gardée avec la première prévision ``initial`` ; ``None`` si elle ne l'a pas été.
+    Gardée avant son détail : le niveau seul, sans rien reconstituer."""
+    level = initial.get(FIRST_KEY) if isinstance(initial, Mapping) else None
+    if not isinstance(level, str) or level not in POINTS:
+        return None
+    detail = initial.get(FIRST_DETAIL_KEY)
+    try:
+        return ForecastQuality.model_validate({**detail, "level": level})
+    except (TypeError, ValueError):
+        return ForecastQuality.model_validate({"level": level, "score": None, "factors": []})

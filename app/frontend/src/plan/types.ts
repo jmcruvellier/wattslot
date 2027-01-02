@@ -436,7 +436,7 @@ export interface QualityFactor {
 
 export interface ForecastQuality {
   level: QualityLevel;
-  score: number; // 0 à 100
+  score: number | null; // 0 à 100 ; aucune : confiance initiale gardée sans son détail
   factors: QualityFactor[]; // les plus faibles d'abord
 }
 

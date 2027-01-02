@@ -9,6 +9,8 @@ from wattslot.planning.forecast_quality import (
     STORED_KEY,
     BaselineQuality,
     assess,
+    first,
+    first_stored,
     spread_percent,
     stored,
 )
@@ -129,3 +131,25 @@ def test_missing_cycle_profiles_and_history_import() -> None:
 
 def test_a_plan_from_before_has_no_quality() -> None:
     assert assess({"date_cible": "2026-11-11"}, 0, solar=True) is None
+
+
+def test_the_first_confidence_is_kept_with_its_factors() -> None:
+    found = assess(state_with(spread=20.0), 0, solar=True)
+    assert found is not None
+    assert first({"heure_iso": "…", **first_stored(found)}) == found
+
+
+def test_a_first_confidence_without_its_detail_is_not_rebuilt() -> None:
+    for detail in ({}, {"confiance_detail": None}, {"confiance_detail": {"score": "?"}}):
+        found = first({"confiance": "fair", **detail})
+        assert found is not None
+        assert (found.level, found.score, found.factors) == ("fair", None, [])
+    initials: tuple[Any, ...] = (
+        None,
+        {},
+        {"confiance": None},
+        {"confiance": "?"},
+        {"confiance": []},
+    )
+    for initial in initials:
+        assert first(initial) is None

@@ -1,13 +1,13 @@
 // Fonctions de la 1.0.4 rétablies dans le nouveau design (lot 7).
 
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setHomeTimeZone } from "../i18n/homeTime";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { TODAY, WEEK } from "../plan/testViews";
-import type { FullChargeOption, LineKey } from "../plan/types";
+import type { DayView, FullChargeOption, LineKey } from "../plan/types";
 import { co2Fact, co2Text } from "./co2";
 import { CompareChart, forecastAt } from "./Compare";
 import NextApp from "./NextApp";
@@ -234,6 +234,29 @@ describe("parité avec la 1.0.4", () => {
     expect(table).toHaveTextContent("100 %");
     expect(table).toHaveTextContent("1,8 kWh");
     expect(table).not.toHaveTextContent("53 %");
+  });
+
+  it("hier : la confiance est celle de la première prévision, et disparaît si elle n'a pas été gardée", async () => {
+    const day = "2026-06-09";
+    const serveDay = (quality: DayView["forecast_quality"]) =>
+      serve({
+        "api/views/yesterday": { ...TODAY, kind: "yesterday", day, forecast_quality: quality },
+        [`api/history/day/${day}`]: dayReport({ day, when: "past", view: "yesterday", measured_until: null }),
+      });
+    serveDay({ level: "fair", score: 70, factors: [{ code: "solar_source", level: "fair", params: { fallback: true } }] });
+    await open(`#/planning/${day}`);
+    await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Confiance initiale : Moyenne" }));
+    expect(await screen.findByRole("dialog", { name: "Confiance initiale" })).toHaveTextContent("70 sur 100");
+    expect(screen.queryByText("Confiance dans la prévision")).toBeNull();
+    cleanup();
+
+    serveDay(null);
+    await open(`#/planning/${day}`);
+    await userEvent.click(await screen.findByRole("tab", { name: "Prévu" }));
+    await screen.findByRole("heading", { name: "La journée en chiffres" });
+    expect(screen.queryByText(/^Confiance/)).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Fiabilité" })).toBeNull();
   });
 
   it("Semaine : les achats du jour en cours sont ceux de son bilan, mesurés puis prévus", () => {

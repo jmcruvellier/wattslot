@@ -262,8 +262,6 @@ function Verdict({ group, period, since, today, criteria, report }: { group: Gro
   const dates = useDates(period);
   const { levels, judged } = group;
   const day = period === "day" ? group.days[0] : undefined;
-  // La confiance est notée avec la note : aujourd'hui, et la veille juste après minuit, elle peut encore venir.
-  const waiting = judged === 0 && group.start >= shiftDay(today, -1);
   const boxed = period === "day" || criteria.length > 1;
   return (
     <section className="nx-follow-reliability">
@@ -278,11 +276,6 @@ function Verdict({ group, period, since, today, criteria, report }: { group: Gro
             )}
             <small>{t(judged === 0 ? "next.follow.nothing_when" : period === "day" ? "next.follow.accuracy_when" : "next.follow.good_when", { when: dates.when(group) })}</small>
           </p>
-          {period === "day" && (
-            <p>
-              {t("next.follow.told")} <b>{day?.confidence ? t(`next.follow.told_level.${day.confidence}`) : waiting ? "—" : t("next.follow.told_none")}</b>
-            </p>
-          )}
           <p>
             <Help label={t("next.follow.judged_how")} about={t("next.follow.reliability")} text={t("next.follow.judged_text")} />
           </p>
@@ -339,7 +332,7 @@ function Others({ shown }: { shown: Shown }) {
   );
 }
 
-/** Ce que valait la confiance annoncée. */
+/** Ce que valait la confiance initiale. */
 function Told({ group }: { group: Group }) {
   const { language, t } = useI18n();
   const told = byConfidence(group.days);

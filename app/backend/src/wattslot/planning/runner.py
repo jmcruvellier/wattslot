@@ -957,7 +957,7 @@ async def run(ctx: Context, now: datetime, manual: bool = False) -> RunReport:
             has_production(ctx.model),
         )
         if first_quality is not None:
-            merged[forecast_archive.INITIAL_KEY][forecast_quality.FIRST_KEY] = first_quality.level
+            merged[forecast_archive.INITIAL_KEY] |= forecast_quality.first_stored(first_quality)
     elif old.get("prevision_initiale"):
         merged["prevision_initiale"] = old["prevision_initiale"]
     # Calculé pendant la reprise de l'historique de HA : consommation habituelle et mesures du

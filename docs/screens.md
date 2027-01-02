@@ -111,7 +111,7 @@ What the sun and the battery bring in, and how reliable the forecasts are, over 
 - The box to the right of the rating says, for a fair or poor day, **what weighed most** and why, from the measurements of the hours when the gap grew: a device that ran without being planned, a battery charge absent from the forecast… Without a known fact, it says *Cause unknown*. **Details** opens all the causes of the day, as in **Report**. On the charts, a line marks the hours concerned for each fair or poor criterion. These facts are shown side by side: WattSlot does not say that one led to the other.
 - Over a week, a month or a year, the box names the one that clearly leads, and the bars give the number of fair or poor days on which each of the three gave the rating. None is named below four days. Below, one chart for each: hour by hour in a day, day by day in a week or a month, month by month in a year. A ▾ marks the days when it gave the rating; touch a bar to read the three together.
 - A battery gap can come from the forecast of the sun or of the consumption: the battery follows them. The hourly detail is kept for 90 days.
-- **Accuracy by confidence given** says whether a high confidence was worth more than a low one. No percentage is given below 14 days.
+- **Accuracy by initial confidence**, that of the day's first forecast, says whether a high confidence was worth more than a low one. No percentage is given below 14 days.
 - The report and the reliability of each day are kept for good, even once the hourly history is deleted. Days without a first forecast stay *not judged*: nothing is rebuilt.
 - Without panels or battery, the screen shows the cost of each period instead of the savings.
 

@@ -44,11 +44,11 @@ async function show(period: Period, start: string | null, more: Partial<FollowDa
 }
 
 describe("Suivi", () => {
-  it("un jour jugé : son montant, son verdict et sa confiance", async () => {
+  it("un jour jugé : son montant et son verdict, sans la confiance de départ", async () => {
     const text = (await show("day", "2026-06-02"))();
     expect(text).toContain("2,00 €économisés le 2 juin 2026");
     expect(text).toContain("Bonneprécision constatée le 2 juin 2026");
-    expect(text).toContain("Confiance annoncée : élevée");
+    expect(text).not.toMatch(/confiance/i);
   });
 
   it("le premier du mois s'écrit « 1er », et un jour d'avant le suivi n'est pas jugé", async () => {
@@ -141,15 +141,9 @@ describe("Suivi", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent("Lave-vaisselle a tourné sans que ce soit prévu ce jour-là.");
   });
 
-  it("un jour passé sans confiance enregistrée le dit, au lieu d'un tiret", async () => {
-    const text = (await show("day", "2026-06-02", { rows: [DATA.rows[0], { ...DATA.rows[1], confidence: null }, DATA.rows[2]] }))();
-    expect(text).toContain("Confiance annoncée : pas gardée ce jour-là");
-  });
-
   it("un jour pas jugé garde la bande et les cadres, et dit quand il le sera", async () => {
     const text = (await show("day", "2026-06-03"))();
     expect(text).toContain("Pas encore jugéesAujourd'hui sera jugé demain, une fois la journée terminée.");
-    expect(text).toContain("Confiance annoncée : —");
     expect(document.querySelectorAll(".nx-criterion .nx-plot").length).toBeGreaterThanOrEqual(3);
     expect(screen.queryByText(/^Détail ›$/)).toBeNull();
   });

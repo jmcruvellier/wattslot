@@ -7,6 +7,7 @@ import pytest
 
 from tests.test_views_day import V1_CONTEXT, actual_of, state_of
 from tests.v1_oracle import STATES
+from wattslot.planning.forecast_quality import STORED_KEY, BaselineQuality, stored
 from wattslot.views.cards import build_cards, cumulated, reading_weather, trend
 from wattslot.views.day import build_day, stored_initial_forecast
 
@@ -161,6 +162,21 @@ def test_the_house_consumption_has_its_line_at_the_reading_and_for_the_day() -> 
     assert without is not None
     found = {one.key: one for one in without.at_reading}["consumption"]
     assert found.estimated_kwh == pytest.approx(sum(planned), abs=1e-3)
+
+
+def test_yesterday_shows_the_confidence_of_its_first_forecast() -> None:
+    """Le dernier calcul de la veille disait autre chose que Suivi (02/01/2027)."""
+    last = stored(BaselineQuality((6,) * 24, True, 5.0), (), {})  # dernier calcul : élevée
+    state = {**state_of(STATES[0]), STORED_KEY: last}
+    initial = stored_initial_forecast(state)
+    kept = {**state, "prevision_initiale": {**initial, "confiance": "poor"}}
+
+    today = build_day(kept, "today", V1_CONTEXT).forecast_quality
+    yesterday = build_day(kept, "yesterday", V1_CONTEXT).forecast_quality
+    assert today is not None and today.level == "good"
+    assert yesterday is not None and yesterday.level == "poor"
+    # Pas gardée : rien, plutôt que celle du dernier calcul.
+    assert build_day(state, "yesterday", V1_CONTEXT).forecast_quality is None
 
 
 def test_without_a_consumption_series_there_is_no_consumption_line() -> None:

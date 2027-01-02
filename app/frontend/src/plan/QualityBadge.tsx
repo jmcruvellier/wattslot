@@ -105,12 +105,20 @@ export function LevelPill({ name, ...own }: Leveled & { name: string }) {
   );
 }
 
-/** ``confidence`` : nommée « Confiance dans la prévision » (nouveau design), à côté de la précision
- * constatée, qui juge le résultat et non les données. */
-export function QualityBadge({ quality, confidence = false }: { quality: ForecastQuality; confidence?: boolean }) {
+/** ``confidence`` : son nom dans le nouveau design (« Confiance dans la prévision », « Confiance
+ * initiale » pour hier), à côté de la précision constatée, qui juge le résultat et non les données. */
+export function QualityBadge({ quality, confidence }: { quality: ForecastQuality; confidence?: string }) {
   const { t } = useI18n();
   const badge = t(`${confidence ? "next.confidence_level" : "plan.quality.badge"}.${quality.level}`);
-  const title = t(confidence ? "next.confidence" : "plan.quality.title");
+  const title = confidence ?? t("plan.quality.title");
+  // Gardée sans son détail : le niveau seul, rien à ouvrir.
+  if (quality.score === null) {
+    return (
+      <span className={`trend trend-pill ${TONE[quality.level]}`}>
+        {MARK[quality.level]} {badge}
+      </span>
+    );
+  }
   return (
     <LevelPill
       level={quality.level}

@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from wattslot.planning.forecast_quality import ForecastQuality, assess
+from wattslot.planning.forecast_quality import ForecastQuality, assess, first
 from wattslot.planning.full_charge import FullChargeAdvice, FullChargeOption
 from wattslot.planning.recommendation import recommendation
 from wattslot.unmetered import AnnouncedRun
@@ -276,6 +276,8 @@ class DayView(BaseModel):
     freshness: Freshness | None = None
     indicators: Indicators | None = None
     # Qualité des prévisions, d'après les données du calcul ; aucune : plan d'avant ce critère.
+    # Hier : celle de la première prévision, que la précision et les chiffres comparent ; aucune :
+    # elle n'a pas été gardée.
     forecast_quality: ForecastQuality | None = None
     objective: str = "cost"  # objectif du calcul : indicateur mis en avant
     explanations: list[DeviceExplanation] = []
@@ -497,7 +499,9 @@ def build_day(
         notices=notices(state, shown, lang),
         freshness=freshness(computed_at, shown, datetime.now(context.zone)),
         indicators=indicators,
-        forecast_quality=assess(state, DAYS_AHEAD[kind], context.solar),
+        forecast_quality=first(state.get("prevision_initiale"))
+        if kind == "yesterday"
+        else assess(state, DAYS_AHEAD[kind], context.solar),
         objective=context.objective,
         explanations=explained,
         recommendation=recommendation(as_stored(state), lang) if state.get("planning") else None,

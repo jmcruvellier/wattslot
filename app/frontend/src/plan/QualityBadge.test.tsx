@@ -49,4 +49,14 @@ describe("QualityBadge", () => {
     // Le niveau de chaque critère est dit, pas seulement montré par la couleur.
     expect(within(dialog).getAllByRole("img", { name: "Faible" })).toHaveLength(1);
   });
+
+  it("une confiance gardée sans son détail montre son niveau, sans rien à ouvrir", () => {
+    render(
+      <I18nProvider>
+        <QualityBadge quality={{ level: "good", score: null, factors: [] }} confidence="Confiance initiale" />
+      </I18nProvider>,
+    );
+    expect(screen.getByText(/Élevée/)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
 });

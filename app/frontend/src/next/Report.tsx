@@ -851,6 +851,8 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
     return value !== null && capacity ? (value / 100) * capacity : null;
   };
   const beside = (view.battery_curves?.length ?? 0) > 1;
+  // Hier : celle de la première prévision, comme la précision et les chiffres à côté.
+  const confidence = t(view.kind === "yesterday" ? "next.confidence_initial" : "next.confidence");
   const compared = COMPARED.map((key) => {
     const line = (view.cards?.day ?? view.cards?.at_reading)?.find((item) => item.key === key);
     return line && { ...line, measured_kwh: same(key) ?? line.measured_kwh };
@@ -862,22 +864,22 @@ function ForecastPane({ report, view }: { report: DayReport; view: DayView | und
     <div className="nx-forecast">
       <div className="nx-forecast-cols" data-beside={beside || undefined}>
         <div>
-          <section>
+          {(view.forecast_quality || report.accuracy) && <section>
             <h3>{t("next.forecast_trust")}</h3>
             <dl className="nx-trust">
               {view.forecast_quality && (
                 <div>
                   <dt>
-                    {t("next.confidence")}{"\u00a0"}<Help text={t("next.confidence_help")} about={t("next.confidence")} />
+                    {confidence}{"\u00a0"}<Help text={t("next.confidence_help")} about={confidence} />
                   </dt>
                   <dd>
-                    <QualityBadge quality={view.forecast_quality} confidence />
+                    <QualityBadge quality={view.forecast_quality} confidence={confidence} />
                   </dd>
                 </div>
               )}
               {report.accuracy && <Precision accuracy={report.accuracy} today={report.when === "today"} />}
             </dl>
-          </section>
+          </section>}
           <section>
           <h3>
             {t("next.forecast_numbers")}

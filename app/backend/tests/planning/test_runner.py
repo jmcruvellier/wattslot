@@ -12,7 +12,7 @@ import pytest
 from tests.planning.test_assemble import MODEL, TODAY, Reader, client, local
 from tests.planning.test_journal import raw_cycle
 from wattslot.aggregation import HOUR, QUARTER, Aggregate
-from wattslot.planning import assemble, choices, past, run_log
+from wattslot.planning import assemble, choices, forecast_quality, past, run_log
 from wattslot.planning import runner as runner_module
 from wattslot.planning.forecast_gaps import DEVICES_KEY
 from wattslot.planning.merge import SLIPS
@@ -178,6 +178,9 @@ def test_a_full_run_then_an_hourly_run_then_the_next_day(tmp_path: Path) -> None
     )
     placed = sum(sum(series) for series in by_device.values())
     assert first_consumption == pytest.approx(base + placed, abs=0.05)
+    # Et la confiance annoncée, avec ses critères.
+    confidence = forecast_quality.first(today.content["prevision_initiale"])
+    assert confidence is not None and confidence.score is not None and confidence.factors
     assert planning["Batterie"]["soc_initial_kwh"] == 2.0  # SoC de 8 h (40 %), pas l'instant
     tomorrow = store.load("tomorrow")
     assert tomorrow is not None
