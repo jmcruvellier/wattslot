@@ -1,7 +1,7 @@
 // La dictée, de l'appui sur le micro au texte ajouté au brouillon. Le texte ne part jamais seul :
 // « demain » ou un nom d'appareil mal compris changerait la question, l'utilisateur le relit.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 
 import { ApiError } from "../../api";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -16,6 +16,8 @@ export type Trouble = "denied" | "no_microphone" | "busy" | "failed" | "silence"
 const BARS = 12;
 const EVERY_MS = 100;
 const SLOW_MS = 6_000; // au-delà, dire que l'attente est normale : selon le moteur, elle peut durer
+const TOO_SOON_MS = 700; // un bouton qui vient d'apparaître n'a pas pu être visé
+const OPENING_MS = 600; // le micro déjà autorisé s'ouvre en moins : rien ne change à l'écran
 const LONGEST_TEXT = 4000; // comme la saisie et le serveur
 const TOLD = "wattslot.assistant.dictation"; // moteur vocal déjà annoncé sur cet appareil
 const QUIET = Array.from({ length: BARS }, () => 0);
@@ -65,6 +67,21 @@ async function transcribe(sound: Blob, engine: string, language: string, signal:
   return body.text;
 }
 
+/** Un bouton qui vient de prendre la place d'un autre ignore les clics : ils visaient l'ancien, et
+ * un double clic lent sur le micro annulerait la dictée. ``target`` nomme ce que le bouton est : le
+ * même bouton gardé à l'étape suivante répond tout de suite. ``atOnce`` : vaut aussi à l'arrivée du
+ * composant. */
+export function useFresh(target: string, atOnce = false) {
+  const shown = useRef<{ target: string | null; at: number }>({ target: atOnce ? null : target, at: -Infinity });
+  useLayoutEffect(() => {
+    if (shown.current.target !== target) shown.current = { target, at: performance.now() };
+  }, [target]);
+  return (event: MouseEvent, act?: () => void) => {
+    if (performance.now() - shown.current.at >= TOO_SOON_MS) return act?.();
+    event.preventDefault(); // un envoi de formulaire, aussi
+  };
+}
+
 interface Running {
   control: AbortController;
   recording: Recording | null;
@@ -81,6 +98,8 @@ export function useDictation() {
   const [levels, setLevels] = useState(QUIET);
   const [seconds, setSeconds] = useState(0);
   const [slow, setSlow] = useState(false);
+  const [late, setLate] = useState(false); // l'ouverture du micro dure : une autorisation est sans doute demandée
+  const [warned, setWarned] = useState(false); // dictée lancée depuis l'avertissement
   const [announced, setAnnounced] = useState<string | null>(null); // moteur nommé par l'avertissement
   const running = useRef<Running | null>(null);
   const loudest = useRef(0); // voix la plus forte depuis le dernier dessin des barres
@@ -143,6 +162,8 @@ export function useDictation() {
     setDone(false);
     setLevels(QUIET);
     setSeconds(0);
+    setLate(false);
+    setWarned(phase === "first");
     setPhase("asking");
     const control = new AbortController();
     const current: Running = { control, recording: null, engine };
@@ -162,6 +183,12 @@ export function useDictation() {
       (error: unknown) => failed(current, error),
     );
   };
+
+  useEffect(() => {
+    if (phase !== "asking") return;
+    const timer = window.setTimeout(() => setLate(true), OPENING_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "transcribing") return;
@@ -217,6 +244,9 @@ export function useDictation() {
     webUi: engine?.startsWith(OPEN_WEBUI) ?? false,
     phase: outdated ? ("off" as const) : phase,
     slow,
+    /** Le micro s'ouvre : l'écran d'avant reste, saisie ou avertissement, sans rien accepter. */
+    opening: phase === "asking" && !late && warned,
+    pressed: phase === "asking" && !late && !warned,
     trouble,
     done,
     levels,

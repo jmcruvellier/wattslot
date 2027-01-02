@@ -19,6 +19,7 @@ const reload = vi.fn();
 const recording = { rate: 48_000, finish: vi.fn(), cancel: vi.fn() };
 let reply: () => Promise<Response>;
 let sent: string[];
+let later: number;
 
 const WEB: Dictation = { state: "ready", id: "open_webui:1", engine: "Open WebUI", language: null };
 const chooseVoice = vi.fn();
@@ -30,14 +31,22 @@ function Page({ dictation, settings, voice = "home_assistant", voices = false }:
   const value = { draft, setDraft, chat: { id: chat, lines: [] }, dictation: { data: dictation, loading: false, reload }, voice, voices, chooseVoice, writing: null, trouble: null, joined: false, shown: null, engines: [], engine: null, chosen: "", choose: vi.fn(), setOpen: vi.fn(), reload: vi.fn() } as unknown as Assistant;
   return (
     <I18nProvider>
-      <AssistantProvider value={value}>{settings ? <EngineSettings /> : <Composer inputRef={input} onSend={(text) => sent.push(text)} />}</AssistantProvider>
+      <AssistantProvider value={value}>{settings ? (
+          <EngineSettings />
+        ) : (
+          <form onSubmit={(event) => (event.preventDefault(), sent.push(draft))}>
+            <Composer inputRef={input} onSend={(text) => sent.push(text)} />
+          </form>
+        )}</AssistantProvider>
       <button onClick={() => choose("autre")}>Autre conversation</button>
     </I18nProvider>
   );
 }
 
 const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Votre message" });
-const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+/** Un clic posé, une seconde après le précédent : ce n'est pas un double clic. */
+const click = (button: HTMLElement) => ((later += 1000), userEvent.click(button));
+const press = (name: string) => click(screen.getByRole("button", { name }));
 /** Première dictée, jusqu'à l'écoute. */
 async function listen() {
   await press("Dicter");
@@ -52,6 +61,9 @@ beforeEach(() => {
   recording.finish.mockReset().mockResolvedValue(new Blob(["son"]));
   recording.cancel.mockReset();
   sent = [];
+  later = 0;
+  const now = performance.now.bind(performance);
+  vi.spyOn(performance, "now").mockImplementation(() => now() + later);
   reply = async () => Response.json({ text: "Combien hier ?" });
   vi.stubGlobal("fetch", vi.fn(() => reply()));
 });
@@ -102,6 +114,89 @@ describe("dictée", () => {
     await press("Dicter");
     await press("Annuler");
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("un double clic n'agit pas sur le bouton qui prend la place du premier", async () => {
+    let answer!: (value: Response) => void;
+    reply = () => new Promise((resolve) => (answer = resolve));
+    render(<Page dictation={READY} />);
+    await userEvent.type(box(), "Déjà écrit");
+    await press("Dicter");
+    await userEvent.click(screen.getByRole("button", { name: "Commencer" })); // trop tôt : l'avertissement reste
+    expect(record).not.toHaveBeenCalled();
+    await press("Commencer");
+    await userEvent.click(await screen.findByRole("button", { name: "Terminer" }));
+    expect(recording.finish).not.toHaveBeenCalled();
+    // Ni texte surligné, ni clavier perdu.
+    expect(fireEvent.mouseDown(screen.getByText(/0:30/), { detail: 2 })).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByText(/0:30/), { detail: 1 })).toBe(true);
+    await press("Terminer");
+    // Plus de bouton à cette place, et « Annuler » n'a pas le clavier : Entrée deux fois n'annule pas.
+    expect(screen.queryByRole("button", { name: "Terminer" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Annuler" })).not.toHaveFocus();
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await act(async () => answer(Response.json({ text: "et demain ?" })));
+    expect(box()).toHaveValue("Déjà écrit et demain ?");
+    await press("Dicter");
+    await press("Annuler");
+    await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(sent).toEqual([]);
+    await press("Envoyer");
+    expect(sent).toEqual(["Déjà écrit et demain ?"]);
+  });
+
+  it("le micro déjà autorisé s'ouvre sans rien afficher ni rien accepter d'autre", async () => {
+    window.localStorage.setItem("wattslot.assistant.dictation", "stt.voix");
+    let allow!: (value: typeof recording) => void;
+    vi.mocked(record).mockReturnValue(new Promise((resolve) => (allow = resolve)));
+    render(<Page dictation={READY} />);
+    await userEvent.type(box(), "Déjà écrit");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Dicter" }));
+      expect(box()).toHaveAttribute("readonly");
+      fireEvent.keyDown(box(), { key: "Enter" });
+      fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+      expect(sent).toEqual([]);
+      expect(screen.queryByRole("button", { name: "Annuler" })).toBeNull();
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+      act(() => void vi.advanceTimersByTime(650));
+      expect(screen.getAllByText("Autorisez le micro si nécessaire.")).toHaveLength(2);
+      later += 1000;
+      // « Annuler » est là depuis l'attente : il répond dès l'étape suivante.
+      await act(async () => allow(recording));
+      expect(screen.getByRole("button", { name: "Terminer" })).toHaveFocus();
+      fireEvent.click(screen.getByRole("button", { name: "Terminer" }));
+      expect(recording.finish).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+      expect(recording.cancel).toHaveBeenCalled();
+      expect(box()).toHaveValue("Déjà écrit");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ne reprend pas le clavier à qui est passé ailleurs pendant la transcription", async () => {
+    let answer!: (value: Response) => void;
+    reply = () => new Promise((resolve) => (answer = resolve));
+    render(<Page dictation={READY} />);
+    await listen();
+    await press("Terminer");
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const other = screen.getByRole("button", { name: "Autre conversation" });
+    act(() => other.focus());
+    await act(async () => answer(Response.json({ text: "et demain ?" })));
+    expect(box()).toHaveValue("et demain ?");
+    expect(other).toHaveFocus();
+  });
+
+  it("ne propose pas de fin de phrase pendant la dictée", async () => {
+    render(<Page dictation={READY} />);
+    await userEvent.type(box(), "Combien ");
+    const ends = () => document.querySelector(".nx-ask-accept");
+    expect(ends()).not.toBeNull();
+    await listen();
+    expect(ends()).toBeNull();
   });
 
   it("un micro autorisé après l'abandon est refermé aussitôt", async () => {
@@ -220,14 +315,14 @@ describe("dictée", () => {
     ] as const) {
       reply = async () => Response.json({ detail }, { status: 502 });
       const begin = screen.queryByRole("button", { name: "Commencer" });
-      if (begin) await userEvent.click(begin);
+      if (begin) await click(begin);
       else await press("Dicter");
-      await userEvent.click(await screen.findByRole("button", { name: "Terminer" }));
+      await click(await screen.findByRole("button", { name: "Terminer" }));
       expect((await screen.findAllByText(message)).length).toBeGreaterThan(0);
     }
     reply = () => Promise.reject(new TypeError("coupé"));
     await press("Dicter");
-    await userEvent.click(await screen.findByRole("button", { name: "Terminer" }));
+    await click(await screen.findByRole("button", { name: "Terminer" }));
     expect((await screen.findAllByText(/WattSlot ne répond pas/)).length).toBeGreaterThan(0);
   });
 
@@ -248,12 +343,13 @@ describe("dictée", () => {
     reply = () => new Promise(() => undefined);
     render(<Page dictation={READY} />);
     await listen();
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    later += 1000;
     try {
       fireEvent.click(screen.getByRole("button", { name: "Terminer" }));
       expect(screen.getAllByText("Transcription…").length).toBeGreaterThan(0);
       act(() => void vi.advanceTimersByTime(6_500));
-      expect(screen.getAllByText("Transcription en cours. Elle peut prendre du temps.").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("La transcription peut prendre du temps.").length).toBeGreaterThan(0);
     } finally {
       vi.useRealTimers();
     }
