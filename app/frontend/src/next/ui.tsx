@@ -1,6 +1,6 @@
 // Pièces communes des écrans du nouveau design : boutons, onglets, périodes, faits, deux volets.
 
-import { Suspense, useContext, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { Suspense, useContext, useRef, useState, type ButtonHTMLAttributes, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
 import { SheetSlotContext } from "../ui/sheetSlot";
@@ -23,7 +23,7 @@ export function Btn({
 }
 
 /** Bouton sans décor : une ligne, une carte, un lien dans le texte. */
-export function Plain({ className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Plain({ className, ...props }: ComponentPropsWithRef<"button">) {
   return <button type="button" {...props} className={className ? `nx-b ${className}` : "nx-b"} />;
 }
 

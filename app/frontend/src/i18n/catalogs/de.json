@@ -3526,7 +3526,60 @@
         }
       },
       "computed": "Zahlen von WattSlot",
-      "by": "{from} · {name}"
+      "by": "{from} · {name}",
+      "dictate": {
+        "start": "Diktieren",
+        "first": "Der Ton wird über Home Assistant an {engine} gesendet. WattSlot speichert ihn nicht.",
+        "begin": "Starten",
+        "end": "Beenden",
+        "listening": "Ich höre zu",
+        "asking": "Erlauben Sie das Mikrofon, wenn Ihr Gerät fragt.",
+        "transcribing": "Transkription…",
+        "added": "Text hinzugefügt. Lesen Sie ihn vor dem Senden.",
+        "trouble": {
+          "denied": "Zugriff auf das Mikrofon verweigert. Erlauben Sie das Mikrofon in den Einstellungen des Browsers oder der App und versuchen Sie es erneut.",
+          "no_microphone": "Kein Mikrofon an diesem Gerät gefunden.",
+          "busy": "Das Mikrofon wird bereits von einer anderen App verwendet.",
+          "failed": "Die Aufnahme hat nicht funktioniert. Versuchen Sie es erneut.",
+          "silence": "Keine Sprache erkannt. Versuchen Sie es näher am Mikrofon.",
+          "engine": "Die Spracherkennung von Home Assistant konnte nichts transkribieren. Versuchen Sie es erneut.",
+          "timeout": "Die Spracherkennung hat nicht rechtzeitig geantwortet. Versuchen Sie es erneut.",
+          "home": "Home Assistant antwortet nicht. Versuchen Sie es gleich noch einmal.",
+          "changed": "Die Spracherkennung wurde in Home Assistant geändert. Es wurde nichts gesendet: Beginnen Sie erneut.",
+          "full": "Das Eingabefeld ist voll, das Diktat wurde nicht hinzugefügt. Kürzen Sie den Text und beginnen Sie erneut."
+        },
+        "title": "Eine Frage diktieren",
+        "state": {
+          "ready": {
+            "title": "Im Eingabefeld des Assistenten verfügbar",
+            "text": "Spracherkennung von Home Assistant: {engine}. Sprache: {language}. Der Ton wird an sie gesendet; WattSlot speichert ihn nicht."
+          },
+          "insecure": {
+            "title": "Unter dieser Adresse nicht verfügbar",
+            "text": "Um das Mikrofon zu nutzen, öffnen Sie WattSlot über https. Sie können auch die Diktierfunktion Ihrer Tastatur nutzen, falls vorhanden."
+          },
+          "unsupported": {
+            "title": "In diesem Browser nicht verfügbar",
+            "text": "Dieser Browser kann das Mikrofon nicht aufnehmen. Versuchen Sie einen anderen oder die Diktierfunktion Ihrer Tastatur."
+          },
+          "disconnected": {
+            "title": "Home Assistant ist nicht verbunden",
+            "text": "Das Diktat nutzt die Spracherkennung von Home Assistant."
+          },
+          "no_engine": {
+            "title": "Keine Spracherkennung",
+            "text": "Wählen Sie die Spracherkennung Ihres Assistenten in Home Assistant: Einstellungen, Sprachassistenten."
+          },
+          "unavailable": {
+            "title": "Spracherkennung derzeit nicht lesbar",
+            "text": "Home Assistant hat die Liste seiner Assistenten nicht geliefert. Prüfen Sie es gleich erneut."
+          },
+          "loading": {
+            "title": "Prüfung…",
+            "text": "Das Diktat nutzt die Spracherkennung von Home Assistant."
+          }
+        }
+      }
     },
     "why_ask": "Den Assistenten fragen",
     "why_ask_question": "Warum dieser Plan?",

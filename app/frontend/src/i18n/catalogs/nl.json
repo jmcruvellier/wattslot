@@ -3526,7 +3526,60 @@
         }
       },
       "computed": "Cijfers van WattSlot",
-      "by": "{from} · {name}"
+      "by": "{from} · {name}",
+      "dictate": {
+        "start": "Dicteren",
+        "first": "Het geluid gaat via Home Assistant naar {engine}. WattSlot bewaart het niet.",
+        "begin": "Starten",
+        "end": "Klaar",
+        "listening": "Ik luister",
+        "asking": "Sta de microfoon toe als uw apparaat erom vraagt.",
+        "transcribing": "Transcriptie…",
+        "added": "Tekst toegevoegd. Lees hem na voordat u hem verstuurt.",
+        "trouble": {
+          "denied": "Toegang tot de microfoon geweigerd. Sta de microfoon toe in de instellingen van de browser of de app en probeer het opnieuw.",
+          "no_microphone": "Geen microfoon gevonden op dit apparaat.",
+          "busy": "De microfoon wordt al door een andere app gebruikt.",
+          "failed": "De opname is niet gelukt. Probeer het opnieuw.",
+          "silence": "Geen spraak herkend. Probeer het opnieuw, dichter bij de microfoon.",
+          "engine": "De spraakherkenning van Home Assistant kon niets uitschrijven. Probeer het opnieuw.",
+          "timeout": "De spraakherkenning antwoordde niet op tijd. Probeer het opnieuw.",
+          "home": "Home Assistant antwoordt niet. Probeer het zo meteen opnieuw.",
+          "changed": "De spraakherkenning is gewijzigd in Home Assistant. Er is niets verstuurd: begin opnieuw.",
+          "full": "Het invoerveld is vol: het dictaat is niet toegevoegd. Maak de tekst korter en begin opnieuw."
+        },
+        "title": "Een vraag dicteren",
+        "state": {
+          "ready": {
+            "title": "Beschikbaar in het invoerveld van de assistent",
+            "text": "Spraakherkenning van Home Assistant: {engine}. Taal: {language}. Het geluid gaat daarheen; WattSlot bewaart het niet."
+          },
+          "insecure": {
+            "title": "Niet beschikbaar op dit adres",
+            "text": "Open WattSlot via https om de microfoon te gebruiken. U kunt ook de dicteerfunctie van uw toetsenbord gebruiken, als die er is."
+          },
+          "unsupported": {
+            "title": "Niet beschikbaar in deze browser",
+            "text": "Deze browser kan de microfoon niet opnemen. Probeer een andere, of de dicteerfunctie van uw toetsenbord."
+          },
+          "disconnected": {
+            "title": "Home Assistant is niet verbonden",
+            "text": "Dicteren gebruikt de spraakherkenning van Home Assistant."
+          },
+          "no_engine": {
+            "title": "Geen spraakherkenning",
+            "text": "Kies de spraak-naar-tekst van uw assistent in Home Assistant: Instellingen, Spraakassistenten."
+          },
+          "unavailable": {
+            "title": "Spraakherkenning nu niet leesbaar",
+            "text": "Home Assistant gaf de lijst van zijn assistenten niet. Controleer het zo meteen opnieuw."
+          },
+          "loading": {
+            "title": "Controleren…",
+            "text": "Dicteren gebruikt de spraakherkenning van Home Assistant."
+          }
+        }
+      }
     },
     "why_ask": "Aan de assistent vragen",
     "why_ask_question": "Waarom dit plan?",

@@ -7,8 +7,10 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { useHouse } from "../home";
 import { Glyph } from "../icons";
 import { Plain } from "../ui";
+import { DictationField, DictationTrouble } from "./Dictation";
 import { completion, phrases } from "./suggest";
 import { useAssistant } from "./useAssistant";
+import { useDictation } from "./useDictation";
 
 const TALLEST = 160;
 /** Sur un téléphone, le clavier de l'écran n'a ni Tab ni Maj+Entrée : Entrée y passe à la ligne.
@@ -24,6 +26,10 @@ export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAre
   const [hidden, setHidden] = useState(false); // masquée par Échap, jusqu'à la prochaine question
   const [composing, setComposing] = useState(false); // accent ou idéogramme en cours de frappe
   const [atEnd, setAtEnd] = useState(true);
+  const dictation = useDictation();
+  const { phase, done, trouble: unheard } = dictation;
+  const mic = useRef<HTMLButtonElement>(null);
+  const before = useRef(phase);
   const ghost = useRef<HTMLDivElement>(null);
   const about = chat?.lines.filter((line) => line.from === "assistant").at(-1)?.about;
   const known = useMemo(() => phrases(house, joined ? shown : null, about, t), [house, joined, shown, about, t]);
@@ -35,12 +41,38 @@ export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAre
     area.style.height = "auto";
     const needed = Math.max(area.scrollHeight, rest ? (ghost.current?.scrollHeight ?? 0) : 0);
     area.style.height = `${Math.min(needed + 2, TALLEST)}px`;
-  }, [draft, rest, inputRef]);
+  }, [draft, rest, phase, inputRef]);
+
+  // Fin de la dictée : le texte se relit dans la saisie. Sur téléphone, le clavier ne s'ouvre pas
+  // de lui-même par-dessus ; après un échec ou un abandon, le micro est prêt à resservir.
+  useLayoutEffect(() => {
+    const ended = before.current !== "off" && phase === "off";
+    before.current = phase;
+    if (!ended) return;
+    const area = inputRef.current;
+    if (!done || onPhone()) return mic.current?.focus({ preventScroll: true });
+    area?.focus({ preventScroll: true });
+    area?.setSelectionRange(area.value.length, area.value.length);
+  }, [phase, done, inputRef]);
 
   const accept = () => {
     setDraft(draft + rest);
     inputRef.current?.focus();
   };
+  const said = phase === "listening" || phase === "transcribing" || phase === "asking" ? `next.ask.dictate.${phase}` : done ? "next.ask.dictate.added" : unheard ? `next.ask.dictate.trouble.${unheard}` : null;
+  const announced = (
+    <span className="nx-sr" role="status">
+      {said && t(said)}
+    </span>
+  );
+  if (phase !== "off") {
+    return (
+      <>
+        <DictationField dictation={dictation} draft={draft} />
+        {announced}
+      </>
+    );
+  }
   return (
     <>
       <div className="nx-ask-field">
@@ -62,6 +94,7 @@ export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAre
             placeholder={t("next.ask.placeholder")}
             onChange={(event) => {
               setDraft(event.target.value);
+              dictation.quiet();
               if (!event.target.value) setHidden(false);
             }}
             onSelect={(event) => {
@@ -90,6 +123,11 @@ export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAre
             }}
           />
         </div>
+        {dictation.ready && (
+          <Plain ref={mic} className="nx-ask-mic" aria-label={t("next.ask.dictate.start")} title={t("next.ask.dictate.start")} onClick={dictation.press}>
+            <Glyph name="mic" size={20} />
+          </Plain>
+        )}
         {writing ? (
           <Plain className="nx-ask-send" aria-label={t("next.ask.stop")} title={t("next.ask.stop")} onClick={stop}>
             <Glyph name="stop" size={20} />
@@ -100,6 +138,8 @@ export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAre
           </Plain>
         )}
       </div>
+      {unheard && <DictationTrouble trouble={unheard} />}
+      {announced}
       {rest && (
         <div className="nx-ask-accept">
           <span id="nx-ask-rest" className="nx-sr">

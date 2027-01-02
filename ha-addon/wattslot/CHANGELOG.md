@@ -57,6 +57,10 @@
   - A chart shows the hours it falls in, or the months for a year. Below it, WattSlot tells apart the background, what comes back at the same hours, the occasional peaks and the rest.
   - This is an estimate from the 28 closest measured days. It never names an appliance, and the totals and costs do not change.
 
+- **New: speak to the Assistant**
+  - A microphone in the question box turns your voice into text with the speech engine of Home Assistant. You read the text before sending it, and WattSlot does not keep the sound.
+  - It needs an https address and a speech-to-text engine in your preferred assistant. **Settings › Assistant** says what is missing.
+
 - **New: devices without a sensor**
   - A device that nothing measures (air conditioning, oven…) can be declared in **Devices**, **No sensor** tab, with its usual hours. **Report** then gives it a share of the unattributed consumption, always marked as an estimate; the total of the home does not change.
   - When a consumption often comes back at the same hours, **Report** shows it and asks whether you know the device. It never guesses which one. A badge on **Devices** shows it from any screen until you answer.
@@ -197,6 +201,10 @@
   - « Non mesuré » devient **Consommation non attribuée** dans **Bilan** : elle est mesurée pour la maison, mais aucun appareil suivi ne l'explique.
   - Un graphique montre à quelles heures elle tombe, ou les mois pour une année. Dessous, WattSlot distingue le fond, ce qui revient aux mêmes heures, les pics ponctuels et le reste.
   - C'est une estimation d'après les 28 jours mesurés les plus proches. Elle ne nomme jamais un appareil, et les totaux comme les coûts ne changent pas.
+
+- **Nouveau : parler à l'Assistant**
+  - Un micro dans la saisie transforme votre voix en texte avec le moteur vocal de Home Assistant. Vous relisez le texte avant de l'envoyer, et WattSlot ne conserve pas le son.
+  - Il faut une adresse en https et un moteur de transcription dans votre assistant préféré. **Réglages › Assistant** dit ce qui manque.
 
 - **Nouveau : les équipements sans capteur**
   - Un équipement que rien ne mesure (climatisation, four…) se déclare dans **Appareils**, onglet **Sans capteur**, avec ses heures habituelles. **Bilan** lui attribue alors une part de la consommation non attribuée, toujours marquée comme une estimation ; le total de la maison ne change pas.

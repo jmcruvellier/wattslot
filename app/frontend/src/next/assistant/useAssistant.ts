@@ -23,6 +23,14 @@ interface AssistantHome {
   chat?: boolean; // discussion avec les agents de Home Assistant permise
 }
 
+/** Le moteur vocal de l'assistant préféré de Home Assistant, ou pourquoi il manque. */
+export interface Dictation {
+  state: "ready" | "disconnected" | "no_engine" | "unavailable";
+  id: string | null;
+  engine: string | null;
+  language: string | null;
+}
+
 export interface Engine {
   id: string;
   name: string;
@@ -63,6 +71,7 @@ export interface Assistant {
   choose: (id: string) => void;
   trouble: Trouble | null;
   reload: () => void;
+  dictation: Reading<Dictation> & { reload: () => void };
   shown: Shown;
   joined: boolean; // l'écran regardé part avec la question
   join: (joined: boolean) => void;
@@ -127,6 +136,7 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
 
   const needed = wanted || shown.context.screen === "settings";
   const home = useApi<AssistantHome>(needed ? "api/assistant/home" : null, 60_000);
+  const dictation = useApi<Dictation>(needed ? "api/assistant/dictation" : null, 5 * 60_000);
   const models = useApi<Named[]>(needed ? "api/assistant/open-webui/models" : null, 5 * 60_000);
 
   useEffect(() => store(saved), [saved]);
@@ -256,7 +266,9 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
     reload: () => {
       home.reload();
       models.reload();
+      dictation.reload();
     },
+    dictation,
     shown,
     joined,
     join: (next) => setLeft(next ? null : shown.id),

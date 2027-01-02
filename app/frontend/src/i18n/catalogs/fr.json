@@ -3526,7 +3526,60 @@
         }
       },
       "computed": "Chiffres de WattSlot",
-      "by": "{from} · {name}"
+      "by": "{from} · {name}",
+      "dictate": {
+        "start": "Dicter",
+        "first": "Le son est transmis à {engine} via Home Assistant. WattSlot ne le conserve pas.",
+        "begin": "Commencer",
+        "end": "Terminer",
+        "listening": "Je vous écoute",
+        "asking": "Autorisez le micro si votre appareil le demande.",
+        "transcribing": "Transcription…",
+        "added": "Texte ajouté. Relisez-le avant de l'envoyer.",
+        "trouble": {
+          "denied": "Accès au micro refusé. Autorisez le micro dans les réglages du navigateur ou de l'application, puis réessayez.",
+          "no_microphone": "Aucun micro trouvé sur cet appareil.",
+          "busy": "Le micro est déjà utilisé par une autre application.",
+          "failed": "L'enregistrement n'a pas fonctionné. Réessayez.",
+          "silence": "Aucune parole reconnue. Réessayez en parlant plus près du micro.",
+          "engine": "Le moteur vocal de Home Assistant n'a pas pu transcrire. Réessayez.",
+          "timeout": "Le moteur vocal n'a pas répondu à temps. Réessayez.",
+          "home": "Home Assistant ne répond pas. Réessayez dans un instant.",
+          "changed": "Le moteur vocal a changé dans Home Assistant. Rien n'a été envoyé : recommencez.",
+          "full": "La saisie est pleine : la dictée n'a pas été ajoutée. Raccourcissez le texte, puis recommencez."
+        },
+        "title": "Dicter une question",
+        "state": {
+          "ready": {
+            "title": "Disponible dans la saisie de l'assistant",
+            "text": "Moteur vocal de Home Assistant : {engine}. Langue : {language}. Le son lui est transmis ; WattSlot ne le conserve pas."
+          },
+          "insecure": {
+            "title": "Indisponible à cette adresse",
+            "text": "Pour utiliser le micro, ouvrez WattSlot en https. Vous pouvez aussi utiliser la dictée de votre clavier, si elle est disponible."
+          },
+          "unsupported": {
+            "title": "Indisponible dans ce navigateur",
+            "text": "Ce navigateur ne permet pas d'enregistrer le micro. Essayez-en un autre, ou la dictée de votre clavier."
+          },
+          "disconnected": {
+            "title": "Home Assistant n'est pas connecté",
+            "text": "La dictée utilise le moteur vocal de Home Assistant."
+          },
+          "no_engine": {
+            "title": "Aucun moteur vocal",
+            "text": "Choisissez la transcription de votre assistant dans Home Assistant : Paramètres, Assistants vocaux."
+          },
+          "unavailable": {
+            "title": "Moteur vocal illisible pour l'instant",
+            "text": "Home Assistant n'a pas donné la liste de ses assistants. Vérifiez à nouveau dans un instant."
+          },
+          "loading": {
+            "title": "Vérification…",
+            "text": "La dictée utilise le moteur vocal de Home Assistant."
+          }
+        }
+      }
     },
     "why_ask": "Demander à l'assistant",
     "why_ask_question": "Pourquoi ce plan ?",
