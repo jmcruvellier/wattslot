@@ -496,7 +496,7 @@ def _share(balance: house_history.Balance, alone_on_grid: bool, lang: Language) 
         return [texts["assistant.facts.none"]]
     if balance.autonomy_percent is None and alone_on_grid and balance.consumption_kwh > 0:
         balance = balance.model_copy(update={"autonomy_percent": 0.0})
-    found = [share_text(balance, lang) or texts["assistant.facts.share_unknown"]]
+    found = [share_text(balance, lang, with_own=True) or texts["assistant.facts.share_unknown"]]
     bought = balance_facts(balance, lang, ["bought"])
     if bought and (balance.grid_charge_kwh or 0.0) >= 0.005:
         value = energy_text(balance.grid_charge_kwh or 0.0, lang)

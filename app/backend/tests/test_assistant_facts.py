@@ -230,7 +230,8 @@ def test_the_share_of_the_grid_is_the_one_of_the_screen(state: Any) -> None:
     house = asyncio.run(house_history.house_of(state))
     screen = house_history.period_report(state, house, "month", first, datetime.now(UTC)).balance
     assert screen.autonomy_percent == 33.3
-    said = "e réseau a couvert 67\u00a0% de la consommation de la maison (autonomie 33\u00a0%)"
+    short = "e réseau a couvert 67\u00a0% de la consommation de la maison"
+    said = f"{short} (autonomie 33\u00a0%)"
 
     def ask(text: str, subject: Any = None) -> Any:
         return asyncio.run(facts(state, text, [], None, "fr", subject))
@@ -250,7 +251,8 @@ def test_the_share_of_the_grid_is_the_one_of_the_screen(state: Any) -> None:
     # Une autre part, ou une question ouverte : au modèle, avec les chiffres.
     for text in ("Quelle part de ma production ai-je consommée", "Quelle part vient du réseau"):
         open_ = ask(f"{text} en {first:%Y-%m} ?")
-        assert open_ is not None and open_.answer is None and said in open_.text, text
+        assert open_ is not None and open_.answer is None and short in open_.text, text
+        assert "autonomie" not in open_.text, text
     # Une part de production, puis « Et le mois dernier ? » : pas celle du réseau.
     after = ask("Et le mois dernier ?", ask("Quelle part de ma production ai-je consommée ?").about)
     assert after.answer is not None and "couvert" not in after.answer
@@ -260,8 +262,8 @@ def test_the_share_of_the_grid_is_the_one_of_the_screen(state: Any) -> None:
     device = ask(f"Quelle part a consommé le chauffe-eau en {first:%Y-%m} ?")
     assert device is None or device.answer is None
     # Les outils, pour un assistant vocal : un mois, puis un jour.
-    assert said in asyncio.run(get_statistics(state, f"{first:%Y-%m}"))["consumption_share"]
-    assert said in asyncio.run(get_energy(state, first.isoformat()))["consumption_share"]
+    for tool in (get_statistics(state, f"{first:%Y-%m}"), get_energy(state, first.isoformat())):
+        assert asyncio.run(tool)["consumption_share"] == f"l{short}"
 
 
 def test_a_home_without_panels_buys_everything(state: Any) -> None:
@@ -299,9 +301,12 @@ def test_the_share_leaves_the_battery_charge_apart() -> None:
     ],
 )
 def test_a_share_is_rounded_as_on_the_screen(own: float, grid: str, autonomy: str) -> None:
-    said = share_text(house_history.Balance(autonomy_percent=own), "fr")
+    balance = house_history.Balance(autonomy_percent=own)
+    said = share_text(balance, "fr", with_own=True)
     assert said is not None
     assert f"couvert {grid}\u00a0%" in said and f"autonomie {autonomy}\u00a0%" in said
+    # Au modèle, le réseau seul.
+    assert share_text(balance, "fr") == said.split(" (autonomie")[0]
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)

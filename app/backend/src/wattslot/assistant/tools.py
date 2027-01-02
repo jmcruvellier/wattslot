@@ -749,10 +749,12 @@ def period_of(state: Any, text: str) -> tuple[date, date] | None:
     return first, following - timedelta(days=1)
 
 
-def share_text(balance: "Balance", lang: str) -> str | None:
-    """Part de la consommation couverte par le réseau, et l'autonomie, arrondies comme à l'écran :
-    leur somme fait 100. Achat sur consommation serait faux, l'achat comprend la recharge de la
-    batterie (68 % pour 67 %, le 02/01/2027). ``None`` : autonomie inconnue, ou sans objet."""
+def share_text(balance: "Balance", lang: str, with_own: bool = False) -> str | None:
+    """Part de la consommation couverte par le réseau, arrondie comme à l'écran : avec
+    l'autonomie, la somme fait 100. Achat sur consommation serait faux, l'achat comprend la
+    recharge de la batterie (68 % pour 67 %, le 02/01/2027). ``with_own`` : l'autonomie aussi,
+    pour une réponse toute faite ; le modèle en faisait « l'autonomie de la batterie » (banc du
+    02/01/2027). ``None`` : autonomie inconnue, ou sans objet."""
     own = balance.autonomy_percent
     if own is None:
         return None
@@ -764,7 +766,8 @@ def share_text(balance: "Balance", lang: str) -> str | None:
     else:
         covered = percent(own, lang)
         left = percent(100 - float(rounded(own, 0)), lang)
-    return texts["assistant.context.fact.share"].format(grid=left, own=covered)
+    said = texts["assistant.context.fact.share"].format(grid=left)
+    return said + texts["assistant.facts.autonomy"].format(own=covered) if with_own else said
 
 
 def cost_text(cost: float, subscription: float | None, lang: str) -> str:
