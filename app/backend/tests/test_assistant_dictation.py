@@ -7,7 +7,8 @@ import threading
 import wave
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from email import message_from_bytes
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -172,3 +173,109 @@ def test_without_home_assistant(tmp_path: Path) -> None:
     with TestClient(create_app(_settings(tmp_path))) as api:
         assert api.get("/api/assistant/dictation").json()["state"] == "disconnected"
         assert api.post("/api/assistant/dictation?engine=x", content=_sound()).status_code == 503
+
+
+@contextmanager
+def _web_ui(status: int, body: object) -> Iterator[tuple[str, list[dict[str, Any]]]]:
+    """Faux Open WebUI : garde ce qui arrive, répond toujours la même chose."""
+    received: list[dict[str, Any]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            sent = self.rfile.read(int(self.headers["Content-Length"]))
+            head = f"Content-Type: {self.headers['Content-Type']}\r\n\r\n".encode()
+            form = message_from_bytes(head + sent)
+            parts = {
+                str(part.get_param("name", header="content-disposition")): part
+                for part in form.walk()
+                if not part.is_multipart()
+            }
+            received.append(
+                {"path": self.path, "key": self.headers["Authorization"], "parts": parts}
+            )
+            data = json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}", received
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def _with_web_ui(api: TestClient, url: str) -> str:
+    """Règle Open WebUI, et rend l'identifiant annoncé à l'utilisateur."""
+    api.put("/api/assistant/open-webui", json={"url": url, "api_key": "cle-de-test"})
+    found = api.get("/api/assistant/dictation?via=open_webui").json()
+    assert (found["state"], found["engine"], found["language"]) == ("ready", "Open WebUI", None)
+    return str(found["id"])
+
+
+def test_open_webui_transcribes_without_home_assistant(tmp_path: Path) -> None:
+    with (
+        _web_ui(200, {"text": " Combien hier ? ", "filename": "x.wav"}) as (url, received),
+        TestClient(create_app(_settings(tmp_path))) as api,
+    ):
+        engine = _with_web_ui(api, url)
+        assert url not in engine  # l'adresse ne passe pas dans celle de la requête
+        answer = api.post(f"/api/assistant/dictation?engine={engine}&language=fr", content=_sound())
+
+    assert answer.json() == {"text": "Combien hier ?"}
+    [sent] = received
+    assert sent["path"] == "/api/v1/audio/transcriptions"
+    assert sent["key"] == "Bearer cle-de-test"
+    assert sent["parts"]["language"].get_payload() == "fr"
+    assert sent["parts"]["file"].get_content_type() == "audio/wav"
+    assert sent["parts"]["file"].get_payload(decode=True) == _sound()
+
+
+def test_open_webui_at_another_address_gets_nothing(tmp_path: Path) -> None:
+    with (
+        _web_ui(200, {"text": "x"}) as (url, received),
+        TestClient(create_app(_settings(tmp_path))) as api,
+    ):
+        engine = _with_web_ui(api, "http://192.0.2.1:3000")
+        _with_web_ui(api, url)
+        answer = api.post(f"/api/assistant/dictation?engine={engine}", content=_sound())
+
+    assert (answer.status_code, received) == (409, [])
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "code"),
+    [
+        (401, {"detail": "x"}, "token_refused"),
+        (403, {"detail": "x"}, "forbidden"),
+        (400, {"detail": "Transcription failed."}, "engine_failed"),
+        (200, {"filename": "x.wav"}, "engine_failed"),
+    ],
+)
+def test_a_refusal_of_open_webui_has_its_code(
+    tmp_path: Path, status: int, body: dict[str, Any], code: str
+) -> None:
+    with (
+        _web_ui(status, body) as (url, _),
+        TestClient(create_app(_settings(tmp_path))) as api,
+    ):
+        engine = _with_web_ui(api, url)
+        answer = api.post(f"/api/assistant/dictation?engine={engine}", content=_sound())
+
+    assert (answer.status_code, answer.json()["detail"]) == (502, code)
+
+
+def test_open_webui_absent_or_unreachable(tmp_path: Path) -> None:
+    with TestClient(create_app(_settings(tmp_path))) as api:
+        found = api.get("/api/assistant/dictation?via=open_webui").json()
+        assert found["state"] == "not_set"
+        engine = _with_web_ui(api, "http://127.0.0.1:9")
+        answer = api.post(f"/api/assistant/dictation?engine={engine}", content=_sound())
+
+    assert answer.json()["detail"] == "unreachable"
