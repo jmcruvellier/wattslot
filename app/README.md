@@ -56,7 +56,9 @@ Emballage dans `ha-addon/wattslot/` (`config.yaml` : ingress, accès à l'API de
 
 ### Versions (phase 6 ter, lot 6t.1)
 
-Numérotation SemVer (`X.Y.Z`), la même pour l'extension, le serveur et l'interface : `python app/scripts/version.py` l'affiche, `python app/scripts/version.py X.Y.Z` la change dans `config.yaml`, `pyproject.toml`, `package.json` et `package-lock.json`, et ajoute en tête du `CHANGELOG.md` de l'extension (affiché par HA) une section avec les titres des PR fusionnées depuis la version précédente, à relire et traduire en anglais. La CI vérifie que les quatre fichiers ont la même version (`--check`).
+Numérotation SemVer (`X.Y.Z`), la même pour le serveur et l'interface : `python app/scripts/version.py` l'affiche, `python app/scripts/version.py X.Y.Z` la change dans `pyproject.toml`, `package.json` et `package-lock.json`, et ajoute en tête du `CHANGELOG.md` de l'extension (affiché par HA) une section avec les titres des PR fusionnées depuis la version précédente, à relire et traduire en anglais. La CI vérifie que les trois fichiers ont la même version (`--check`).
+
+`ha-addon/wattslot/config.yaml`, sur `main`, garde la **dernière version publiée** : un Home Assistant dont le dépôt a été ajouté sans `#addon` suit `main`, et proposerait sinon une mise à jour sans image (issue 624). La CI vérifie que l'image annoncée existe.
 
 Les fusions dans `main` publient seulement les images `main` et `sha-…` (développement, mode autonome). Une version n'est jamais republiée sous la même étiquette : sinon le Supervisor ne voit pas la mise à jour, et il faudrait désinstaller l'extension, donc perdre ses données.
 
@@ -64,11 +66,12 @@ Les fusions dans `main` publient seulement les images `main` et `sha-…` (déve
 
 1. `python app/scripts/version.py X.Y.Z`, relire et traduire en anglais la section du `CHANGELOG.md` de l'extension ;
 2. PR vers `main`, fusion, attendre la fin des contrôles de `main` (l'image `sha-…` du commit de fusion doit être publiée) ;
-3. `git tag vX.Y.Z <commit de la fusion>` puis `git push origin vX.Y.Z`.
+3. `git tag vX.Y.Z <commit de la fusion>` puis `git push origin vX.Y.Z` ;
+4. une fois publiée : `python app/scripts/version.py --publiee`, puis PR vers `main`, pour les Home Assistant qui suivent `main`.
 
 Le workflow vérifie que l'étiquette est sur `main` et à la version des fichiers, que la section du changelog est écrite et que l'image `X.Y.Z` n'existe pas encore ; il donne les étiquettes `X.Y.Z` et `latest` à l'image `sha-…` déjà construite et testée (rien n'est reconstruit), puis met à jour la branche `addon` (voir ci-dessous) et enfin crée la release GitHub avec la section du changelog.
 
-**Branche `addon`** (lot 6t.2) : c'est elle que suit le Supervisor. Elle ne contient que `repository.yaml` et `ha-addon/` de l'étiquette, un commit « Version X.Y.Z » par version, jamais de push forcé, jamais de retour à une version plus ancienne. Elle est mise à jour **après** l'image : le Supervisor ne voit jamais une version dont l'image n'existe pas. Pour une version déjà publiée (rattrapage, réparation) : `gh workflow run release.yml --ref main -f tag=vX.Y.Z` (le bouton « Run workflow » de GitHub n'apparaît que pour les workflows de la branche par défaut, `main`) ; seule la branche `addon` est mise à jour, si l'image de la version existe.
+**Branche `addon`** (lot 6t.2) : c'est elle que suit le Supervisor. Elle ne contient que `repository.yaml` et `ha-addon/` de l'étiquette, à la version publiée, un commit « Version X.Y.Z » par version, jamais de push forcé, jamais de retour à une version plus ancienne. Elle est mise à jour **après** l'image : le Supervisor ne voit jamais une version dont l'image n'existe pas. Pour une version déjà publiée (rattrapage, réparation) : `gh workflow run release.yml --ref main -f tag=vX.Y.Z` (le bouton « Run workflow » de GitHub n'apparaît que pour les workflows de la branche par défaut, `main`) ; seule la branche `addon` est mise à jour, si l'image de la version existe.
 
 En mode extension, l'application ne répond qu'au proxy d'ingress du Supervisor (`172.30.32.2`) et à la machine elle-même (`HEALTHCHECK` de l'image).
 
