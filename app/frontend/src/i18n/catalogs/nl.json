@@ -3533,7 +3533,7 @@
         "begin": "Starten",
         "end": "Klaar",
         "listening": "Ik luister",
-        "asking": "Sta de microfoon toe als uw apparaat erom vraagt.",
+        "asking": "Sta zo nodig de microfoon toe.",
         "transcribing": "Transcriptie…",
         "added": "Tekst toegevoegd. Lees hem na voordat u hem verstuurt.",
         "trouble": {
@@ -3598,7 +3598,7 @@
         },
         "by": "Uitschrijven met",
         "first_web": "Open WebUI schrijft uw stem uit op zijn server of online. Het bewaart het geluid en de tekst in zijn cache. U leest de tekst na voordat u hem naar de gekozen assistent stuurt. WattSlot bewaart het geluid niet.",
-        "slow": "Bezig met uitschrijven. Dit kan even duren."
+        "slow": "Het uitschrijven kan even duren."
       }
     },
     "why_ask": "Aan de assistent vragen",
