@@ -14,7 +14,7 @@ import anyio
 from pydantic import BaseModel, Field
 
 from wattslot import house_history
-from wattslot.assistant.tools import cost_text, now_text
+from wattslot.assistant.tools import cost_text, now_text, share_text
 from wattslot.languages import duration, energy_text, percent
 from wattslot.planning.explain import catalog
 from wattslot.planning.warning_texts import long_date
@@ -55,6 +55,8 @@ def balance_facts(
         for name, value in energies.items()
         if value is not None and (only is None or name in only)
     ]
+    if only is None and (share := share_text(balance, lang)) is not None:
+        found.append(share)
     if (only is None or cost) and balance.cost_eur is not None:
         value = cost_text(balance.cost_eur, balance.subscription_eur, lang)
         found.append(texts["assistant.context.fact.cost"].format(value=value))

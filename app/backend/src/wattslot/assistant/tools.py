@@ -21,7 +21,7 @@ from wattslot.cycle_history import Tally
 from wattslot.detection import DeviceKind, Role
 from wattslot.home_assistant import ConnectionState
 from wattslot.home_model import LINES, Phase, Supply
-from wattslot.languages import LANGUAGES, energy_text, number, percent
+from wattslot.languages import LANGUAGES, energy_text, number, percent, rounded
 from wattslot.planning import declared
 from wattslot.planning.explain import catalog
 from wattslot.planning.journal import cycle_appliances
@@ -37,7 +37,7 @@ from wattslot.views.sky import SkyDay, SkyHour
 from wattslot.views.timeline import Bar, DeviceStatus
 
 if TYPE_CHECKING:
-    from wattslot.house_history import DeviceEnergy, SpanReport
+    from wattslot.house_history import Balance, DeviceEnergy, SpanReport
 
 Day = Literal["yesterday", "today", "tomorrow"]
 
@@ -749,6 +749,24 @@ def period_of(state: Any, text: str) -> tuple[date, date] | None:
     return first, following - timedelta(days=1)
 
 
+def share_text(balance: "Balance", lang: str) -> str | None:
+    """Part de la consommation couverte par le réseau, et l'autonomie, arrondies comme à l'écran :
+    leur somme fait 100. Achat sur consommation serait faux, l'achat comprend la recharge de la
+    batterie (68 % pour 67 %, le 02/01/2027). ``None`` : autonomie inconnue, ou sans objet."""
+    own = balance.autonomy_percent
+    if own is None:
+        return None
+    texts = catalog(lang)
+    if 0 < own < 0.5:
+        covered, left = f"< {percent(1, lang)}", f"> {percent(99, lang)}"
+    elif 99.5 <= own < 100:
+        covered, left = f"> {percent(99, lang)}", f"< {percent(1, lang)}"
+    else:
+        covered = percent(own, lang)
+        left = percent(100 - float(rounded(own, 0)), lang)
+    return texts["assistant.context.fact.share"].format(grid=left, own=covered)
+
+
 def cost_text(cost: float, subscription: float | None, lang: str) -> str:
     """Un coût de la maison, avec la part de l'abonnement qu'il comprend. Sans elle, un modèle a
     dit que 0,90 kWh acheté « coûte 0,76 € » (banc du 28/12/2026)."""
@@ -938,6 +956,11 @@ def add_device_notes(result: dict[str, Any], span: "SpanReport", lang: str) -> N
         )
 
 
+def _add_share(result: dict[str, Any], span: "SpanReport", lang: str) -> None:
+    if (share := share_text(span.balance, lang)) is not None:
+        result["consumption_share"] = share
+
+
 async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, Any]:
     """Énergie mesurée et cycles d'une période : le serveur additionne, le modèle ne calcule
     rien. Une période en cours s'arrête à aujourd'hui."""
@@ -964,6 +987,7 @@ async def _energy_of_period(state: Any, first: date, last: date) -> dict[str, An
     result = _with_estimates(result, span, lang)
     if span.balance.cost_eur is not None:
         result["cost"] = cost_text(span.balance.cost_eur, span.balance.subscription_eur, lang)
+    _add_share(result, span, lang)
     if span.balance.hours_missing:
         result["missing"] = texts["assistant.context.fact.missing"].format(
             value=span.balance.hours_missing
@@ -1045,6 +1069,7 @@ async def get_energy(state: Any, day: str = "today") -> dict[str, Any]:
     if span_of_day is not None:
         add_device_notes(result, span_of_day, lang)
         result = _with_estimates(result, span_of_day, lang)
+        _add_share(result, span_of_day, lang)
     if view is None:
         return result
     production = round(sum(h.production_kwh for h in view.hours), 2)

@@ -25,6 +25,7 @@ class Words:
     tariff: str  # le contrat (prix du kWh) : pas un chiffre mesuré
     rates: str  # heures creuses ou pleines : précisent une question de prix, sans en être une
     battery: str  # « en ce moment » : son niveau de charge, que les flux ne disent pas
+    share: str  # une part, un pourcentage : de quoi, le reste de la question le dit
 
 
 WORDS: dict[Language, Words] = {
@@ -68,6 +69,7 @@ WORDS: dict[Language, Words] = {
         r"|tarifs?|tarification|tarifaire|cout\w* (?:un|le|du) (?:kwh|kilowatt\w*)",
         rates=r"heures? (?:creuses?|pleines?)",
         battery=r"batteries?",
+        share=r"quelle part|la part|pourcentage|proportion",
     ),
     "en": Words(
         periods={
@@ -110,6 +112,7 @@ WORDS: dict[Language, Words] = {
         r"|(?:a|one|the) (?:kwh|kilowatt\w*) costs?",
         rates=r"(?:off )?peak(?: hours?| times?)?",
         battery=r"batter(?:y|ies)",
+        share=r"(?:what|which) share|the share|percentage|proportion",
     ),
     "de": Words(
         periods={
@@ -151,6 +154,7 @@ WORDS: dict[Language, Words] = {
         r"|\w*tarife?|kostet (?:eine?|die|der|das) (?:kwh|kilowatt\w*)",
         rates=r"niedertarif\w*|hochtarif\w*|nebenzeit\w*|hauptzeit\w*",
         battery=r"batterien?|(?:batterie|strom|heim)?speicher",
+        share=r"anteile?|prozent\w*",
     ),
     "es": Words(
         periods={
@@ -193,6 +197,7 @@ WORDS: dict[Language, Words] = {
         r"|cuesta (?:un|el) (?:kwh|kilovatio\w*)",
         rates=r"horas? (?:valle|punta|llanas?)",
         battery=r"baterias?",
+        share=r"(?:que|la) parte|porcentaje|proporcion",
     ),
     "it": Words(
         periods={
@@ -234,6 +239,7 @@ WORDS: dict[Language, Words] = {
         r"|tariff[ae]|costa (?:un|il) (?:kwh|kilowatt\w*)",
         rates=r"fasc(?:ia|e) (?:economic(?:a|he)|di punta)|ore (?:di punta|vuote|piene)",
         battery=r"batteri[ae]",
+        share=r"(?:quale|la) parte|percentuale|quota",
     ),
     "nl": Words(
         periods={
@@ -251,7 +257,7 @@ WORDS: dict[Language, Words] = {
         },
         topics={
             "cycles": r"cyclus|cycli|cyclussen|hoe vaak|keer",
-            "energy": r"\w*verbrui\w*|energie|kwh|stroom|elektriciteit|gekocht|\w*opgewekt?",
+            "energy": r"\w*verbrui\w*|energie|kwh|stroom|elektriciteit|(?:ge)?kocht|\w*opgewekt?",
             "cost": r"kost\w*|gekost|betaald|euro|rekening",
             "duration": r"hoe lang|duur\w*|duurt|duren",
         },
@@ -263,7 +269,7 @@ WORDS: dict[Language, Words] = {
             Kind.POOL_PUMP: r"zwembad(?:pomp)?",
         },
         now=r"nu|op dit moment|momenteel|huidige?",
-        house=r"huis|woning|in totaal|huishouden|net|panelen|zonne\w*|batterij|gekocht"
+        house=r"huis|woning|in totaal|huishouden|net|panelen|zonne\w*|batterij|(?:ge)?kocht"
         r"|\w*opgewekt?|stroom|rekening",
         other=r"morgen|overmorgen|volgende?|waarom|wanneer|hoe laat|gepland\w*"
         r"|verwacht\w*|voorspelling|zal|zullen|gaat",
@@ -276,6 +282,7 @@ WORDS: dict[Language, Words] = {
         r"|\w*tari(?:ef|even)|kost (?:een|de|het) (?:kwh|kilowatt\w*)",
         rates=r"dal(?:uren|tarief)|piek(?:uren|tarief)",
         battery=r"batterij(?:en)?|accu",
+        share=r"welk deel|het deel|aandeel|percentage",
     ),
 }
 

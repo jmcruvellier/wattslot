@@ -19,10 +19,10 @@ from wattslot.aggregation import HOUR, Aggregate
 from wattslot.assistant.answer import in_sentence, plain_question
 from wattslot.assistant.chat import ChatMessage, ChatReply
 from wattslot.assistant.context import ScreenContext
-from wattslot.assistant.facts import About, Asked, asked, facts, said
+from wattslot.assistant.facts import About, Asked, _share, asked, facts, said
 from wattslot.assistant.open_webui import HistoryLine, OpenWebUISetting
 from wattslot.assistant.outlook import Outlook
-from wattslot.assistant.tools import get_energy, get_statistics
+from wattslot.assistant.tools import get_energy, get_statistics, share_text
 from wattslot.assistant.words import NATURES, WORDS
 from wattslot.configuration import Configuration
 from wattslot.detection import DeviceKind, Nature, Role
@@ -199,6 +199,136 @@ def test_the_cost_of_the_house_says_its_subscription(state: Any) -> None:
     said = "(dont abonnement 15,50\u00a0€)"
     assert said in _facts(state, question)
     assert said in asyncio.run(get_statistics(state, f"{first:%Y-%m}"))["cost"]
+
+
+class Sunny(Meters):
+    """0,5 kWh de soleil chaque heure, consommé sur place : le réseau couvre les deux tiers."""
+
+    def read(self, entity_id: str, period: str, start: datetime, end: datetime) -> list[Aggregate]:
+        if entity_id != "sensor.solar":
+            return super().read(entity_id, period, start, end)
+        return [
+            a.model_copy(update={"entity_id": entity_id, "energy_kwh": 0.5})
+            for a in super().read("sensor.grid", period, start, end)
+        ]
+
+
+SHARE = "Quelle part ai-je achetée au réseau en {month} ?"
+
+
+def test_the_share_of_the_grid_is_the_one_of_the_screen(state: Any) -> None:
+    """« 310,13 kWh » à « Quelle part ai-je achetée au réseau ? » (8100, 02/01/2027)."""
+    panels = HomeDevice(
+        key="solar",
+        kind=DeviceKind.SOLAR,
+        name="Panneaux",
+        sensors=[HomeSensor(entity_id="sensor.solar", role=Role.ENERGY_PRODUCED)],
+    )
+    home_model.save(state.graph, HomeModel(devices=[*DEVICES, panels]))
+    state.aggregator = Sunny()
+    first, _ = _month(2)
+    house = asyncio.run(house_history.house_of(state))
+    screen = house_history.period_report(state, house, "month", first, datetime.now(UTC)).balance
+    assert screen.autonomy_percent == 33.3
+    said = "e réseau a couvert 67\u00a0% de la consommation de la maison (autonomie 33\u00a0%)"
+
+    def ask(text: str, subject: Any = None) -> Any:
+        return asyncio.run(facts(state, text, [], None, "fr", subject))
+
+    found = ask(SHARE.format(month=f"{first:%Y-%m}"))
+    assert found.answer is not None and said in found.answer and "Acheté au réseau" in found.answer
+    # La question que propose l'écran Bilan, sans date : le mois affiché.
+    month = ScreenContext(screen="period", day=first, period="month")
+    offered = SHARE.removesuffix(" en {month} ?") + " ?"
+    shown = asyncio.run(facts(state, offered, [], month, "fr"))
+    assert shown is not None and shown.answer == found.answer
+    # « Et le mois dernier ? » demande encore la part ; un achat seul reste en kWh.
+    after = ask("Et le mois dernier ?", found.about)
+    assert after.answer is not None and said in after.answer
+    bought = ask(f"Combien ai-je acheté au réseau en {first:%Y-%m} ?")
+    assert bought.answer is not None and "%" not in bought.answer
+    # Une autre part, ou une question ouverte : au modèle, avec les chiffres.
+    for text in ("Quelle part de ma production ai-je consommée", "Quelle part vient du réseau"):
+        open_ = ask(f"{text} en {first:%Y-%m} ?")
+        assert open_ is not None and open_.answer is None and said in open_.text, text
+    # Une part de production, puis « Et le mois dernier ? » : pas celle du réseau.
+    after = ask("Et le mois dernier ?", ask("Quelle part de ma production ai-je consommée ?").about)
+    assert after.answer is not None and "couvert" not in after.answer
+    now = ask("Quelle est la part du réseau en ce moment ?")
+    assert now is None or now.answer is None
+    # Celle d'un appareil n'est pas calculée : aucune réponse toute faite.
+    device = ask(f"Quelle part a consommé le chauffe-eau en {first:%Y-%m} ?")
+    assert device is None or device.answer is None
+    # Les outils, pour un assistant vocal : un mois, puis un jour.
+    assert said in asyncio.run(get_statistics(state, f"{first:%Y-%m}"))["consumption_share"]
+    assert said in asyncio.run(get_energy(state, first.isoformat()))["consumption_share"]
+
+
+def test_a_home_without_panels_buys_everything(state: Any) -> None:
+    first, _ = _month(2)
+    found = asyncio.run(facts(state, SHARE.format(month=f"{first:%Y-%m}"), [], None, "fr"))
+    assert found is not None and found.answer is not None
+    assert "couvert 100\u00a0%" in found.answer
+    assert "consumption_share" not in asyncio.run(get_statistics(state, f"{first:%Y-%m}"))
+
+
+def test_the_share_leaves_the_battery_charge_apart() -> None:
+    """Décembre 2026 : 33 % d'autonomie à l'écran, et non 32 % d'après l'achat seul."""
+    balance = house_history.Balance(
+        consumption_kwh=456.29, import_kwh=310.13, autonomy_percent=32.5, grid_charge_kwh=7.3
+    )
+    assert _share(balance, False, "fr") == [
+        "le réseau a couvert 67\u00a0% de la consommation de la maison (autonomie 33\u00a0%)",
+        "acheté au réseau 310,13\u00a0kWh, dont 7,30\u00a0kWh pour recharger la batterie",
+    ]
+    unknown = balance.model_copy(update={"autonomy_percent": None})
+    assert "inconnue" in _share(unknown, False, "fr")[0]
+    assert _share(house_history.Balance(), True, "fr") == [
+        "aucune mesure gardée pour cette période"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("own", "grid", "autonomy"),
+    [
+        (0.0, "100", "0"),
+        (0.4, "> 99", "< 1"),
+        (12.5, "87", "13"),
+        (99.6, "< 1", "> 99"),
+        (100.0, "0", "100"),
+    ],
+)
+def test_a_share_is_rounded_as_on_the_screen(own: float, grid: str, autonomy: str) -> None:
+    said = share_text(house_history.Balance(autonomy_percent=own), "fr")
+    assert said is not None
+    assert f"couvert {grid}\u00a0%" in said and f"autonomie {autonomy}\u00a0%" in said
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_the_share_the_report_offers_needs_no_model(lang: Any) -> None:
+    texts = json.loads((CATALOGS / f"{lang}.json").read_text(encoding="utf-8"))["next"]["ask"]
+    question = texts["questions"]["period"]["three"]
+    found = asked(CLOCK, question, [], None, DEVICES, TODAY, lang)
+    assert found is not None and "share" in found.topics and not found.devices
+    assert plain_question(question, [d.name for d in DEVICES], lang, False, False)
+
+
+def test_a_percentage_of_something_else_is_not_the_grid(state: Any) -> None:
+    cases: tuple[tuple[Any, str], ...] = (
+        ("fr", "Quel est le pourcentage de la batterie ?"),
+        ("fr", "Quel pourcentage de la batterie vient du réseau ?"),
+        ("fr", "Quel pourcentage de ma consommation ?"),
+        ("en", "What is the battery percentage?"),
+        ("de", "Wie hoch ist der Anteil der Batterie?"),
+        ("es", "¿Cuál es el porcentaje de la batería?"),
+        ("it", "Qual è la percentuale della batteria?"),
+        ("nl", "Wat is het percentage van de batterij?"),
+    )
+    for lang, text in cases:
+        found = said(state, text, DEVICES, TODAY, lang)
+        assert found.share and "share" not in found.topics, text
+        answer = asyncio.run(facts(state, text, [], None, lang))
+        assert answer is None or answer.answer is None, text
 
 
 def test_a_day_gives_the_figures_of_its_report(state: Any) -> None:

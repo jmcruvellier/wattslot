@@ -48,6 +48,7 @@ from wattslot.assistant.tools import (
     device_notes,
     estimate_texts,
     period_of,
+    share_text,
     tariff_of_day,
     together,
 )
@@ -71,7 +72,9 @@ class Said:
     devices: tuple[str, ...] = ()  # clés
     natures: tuple[Nature, ...] = ()  # « mes télés »
     span: Span | None = None
-    topics: frozenset[str] = frozenset()  # cycles, energy, cost, duration
+    # cycles, energy, cost, duration ; share : la part du réseau, et elle seule.
+    topics: frozenset[str] = frozenset()
+    share: bool = False  # une part est demandée, de n'importe quoi
     now: bool = False
     house: bool = False  # « la maison », « au total » : aucun appareil
     other: bool = False  # à venir, pourquoi, à quelle heure : l'affaire des outils
@@ -245,13 +248,24 @@ def said(state: Any, text: str, devices: Sequence[HomeDevice], today: date, lang
     tariff = _has(words.tariff, plain)
     aside = tariff or (now and _has(words.battery, plain))
     named = _named(plain, devices, lang)
+    topics = {n for n, pattern in words.topics.items() if not aside and _has(pattern, plain)}
+    share = _has(words.share, plain)
+    meters = {d.key for d in devices if d.kind == DeviceKind.GRID}  # l'appareil « Réseau »
+    # « Quel est le pourcentage de la batterie ? » n'est pas la part du réseau : il faut le nommer,
+    # et ne rien demander d'autre.
+    if (
+        share
+        and not (aside or now or {*named.devices} - meters or topics - {"energy"})
+        and not (_has(words.battery, plain) or _has(words.which, plain))
+        and flows_asked(plain, lang) == ["bought"]
+    ):
+        topics.add("share")
     return Said(
         devices=named.devices,
         natures=named.natures,
         span=_date(iso[0], today, lang) if iso else _span(state, plain, today, lang),
-        topics=frozenset(
-            name for name, pattern in words.topics.items() if not aside and _has(pattern, plain)
-        ),
+        topics=frozenset(topics),
+        share=share,
         now=now,
         house=_has(words.house, plain),
         other=aside or _has(words.other, plain),
@@ -453,6 +467,22 @@ def _whole(
     return (texts["assistant.facts.whole"], values) if values else None
 
 
+def _share(balance: house_history.Balance, alone_on_grid: bool, lang: Language) -> list[str]:
+    """« Quelle part ai-je achetée au réseau ? » : le pourcentage d'abord, puis l'achat, dont la
+    recharge de la batterie est dite à part : elle n'est pas dans le pourcentage."""
+    texts = catalog(lang)
+    if balance.consumption_kwh is None:
+        return [texts["assistant.facts.none"]]
+    if balance.autonomy_percent is None and alone_on_grid and balance.consumption_kwh > 0:
+        balance = balance.model_copy(update={"autonomy_percent": 0.0})
+    found = [share_text(balance, lang) or texts["assistant.facts.share_unknown"]]
+    bought = balance_facts(balance, lang, ["bought"])
+    if bought and (balance.grid_charge_kwh or 0.0) >= 0.005:
+        value = energy_text(balance.grid_charge_kwh or 0.0, lang)
+        bought[0] += texts["assistant.facts.recharge"].format(value=value)
+    return found + bought
+
+
 def _unknown(topics: frozenset[str], lang: Language) -> list[str]:
     texts = catalog(lang)
     found = []
@@ -533,6 +563,8 @@ async def facts(
         # Ni la puissance du moment ni le plan du jour ne sont donnés par type : au modèle.
         natures=() if own.now or day is not None else own.natures,
     )
+    if own.share and "share" not in own.topics:
+        simple = False  # part d'un appareil, de la production, niveau de la batterie…
     texts = catalog(lang)
     if day is not None:
         cyclic = _cyclic(house.home.devices, own, wanted, history, subject, state, today, lang)
@@ -554,6 +586,8 @@ async def facts(
             flows.removesuffix(texts["assistant.flow.instant"]).strip() if simple else None,
         )
     assert wanted.span is not None
+    if wanted.topics == {"share"} and (wanted.devices or wanted.which):
+        return None
     first, last = wanted.span
     if first > today:
         return None
@@ -592,7 +626,10 @@ async def facts(
             for energy in span.devices
             if energy.key in span.cycles
         ] or [(texts["assistant.facts.house"], [texts["assistant.facts.none"]])]
-    if not wanted.devices and wanted.topics & {"energy", "cost"}:
+    if simple and not wanted.devices and not wanted.which and "share" in wanted.topics:
+        alone_on_grid = not (house.solar or house.batteries)
+        parts.insert(0, (texts["assistant.facts.house"], _share(span.balance, alone_on_grid, lang)))
+    elif not wanted.devices and wanted.topics & {"energy", "cost", "share"}:
         energies = flows_asked(plain, lang) if "energy" in wanted.topics else []
         found = balance_facts(
             span.balance, lang, energies if simple else None, cost="cost" in wanted.topics
