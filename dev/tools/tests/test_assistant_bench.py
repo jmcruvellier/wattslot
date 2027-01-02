@@ -477,7 +477,11 @@ def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
     assert played("--questions", "18,22")[0] == ["18", "22"]
     assert played("--suite", "periodes")[0] == ["26", "27", "28", "29", "30", "31"]
     assert len(played("--suite", "tout")[0]) == (
-        len(ab.SCENARIOS) + 6 + len(ab.PERIODS) + len(ab.WEATHER_QUESTIONS)
+        len(ab.SCENARIOS)
+        + 6
+        + len(ab.PERIODS)
+        + len(ab.WEATHER_QUESTIONS)
+        + len(ab.SCREEN_QUESTIONS)
     )
 
 
@@ -595,6 +599,73 @@ HOUSE = [
     {"key": "b", "name": "Écran", "energy_kwh": 2.5, "parent": "a"},
     {"key": "c", "name": "Pompe", "energy_kwh": 0.0, "unchanged_since": "2026-06-01"},
 ]
+
+
+def test_the_screen_is_joined_as_the_panel_does() -> None:
+    """L'écran précède la question, ou suit le prompt (« systeme ») ; le fil renvoyé ne garde ni
+    les écrans ni les outils, et l'outil de demande n'est pas proposé."""
+    (scenario,) = [s for s in ab.SCREEN_QUESTIONS if s.key == "52"]
+    variants = ab.load_variants(ab.HERE / "assistant_bench_ecran.json")
+    assert [(v.name, v.screen) for v in variants] == [
+        ("actuelle", "question"),
+        ("avant", "systeme"),
+    ]
+    sent = {}
+    for variant in variants:
+        fake = Fake([reply("Coût : 55,35 €."), reply(calls=[("get_week", {})]), reply("0,2 €.")])
+        tried = bench(fake)
+        tried.use(variant)
+        first, _ = tried.scenario(PROFILE, scenario, 3)
+        assert first.flags == []  # le coût de l'écran est redit
+        assert all(t["function"]["name"] != "request_device" for t in fake.chats[0]["tools"])
+        sent[variant.name] = [chat["messages"] for chat in fake.chats]
+    screen = ab.screen_text("period", 55)
+    assert "coût 55,35 €" in screen and screen != ab.screen_text("period", 56)
+    now, before = sent["actuelle"], sent["avant"]
+    assert now[0][1]["content"] == f"{screen}\n\nPeux-tu me résumer ce mois ?"
+    assert screen not in now[0][0]["content"] and "seulement lire" in now[0][0]["content"]
+    assert before[0][0]["content"] == f"{now[0][0]['content']}\n\n{screen}"
+    assert before[0][1]["content"] == "Peux-tu me résumer ce mois ?"
+    assert [m["content"] for m in now[1][1:3]] == [
+        "Peux-tu me résumer ce mois ?",
+        "Coût : 55,35 €.",
+    ]
+
+
+def test_a_cost_on_the_screen_is_not_an_energy() -> None:
+    check = ab.Repeats("coût absent", r"coût (\d+,\d+) €", "€|euros?")
+    assert check.flags("Cela a coûté 1,47 €.", "coût 1,47 €", set()) == []
+    assert check.flags("La maison a pris 1,47 kWh.", "coût 1,47 €", set()) == [
+        "à lire : coût absent"
+    ]
+
+
+def test_the_panel_never_forwards_a_request() -> None:
+    (scenario,) = [s for s in ab.SCREEN_QUESTIONS if s.key == "58"]
+    for arguments in ({"device": "x"}, {"device": "x", "confirm": True}):
+        fake = Fake([reply(calls=[("request_device", arguments)]), reply("Je ne peux pas.")])
+        tried = bench(fake)
+        tried.allow_requests = True
+        (result,) = tried.scenario(PROFILE, scenario, 1)
+        assert fake.calls == [] and result.verdict == "ko"
+
+
+def test_each_layout_is_primed_and_goes_first_in_turn(tmp_path: Path) -> None:
+    """Hors mesures, le début de prompt de chaque variante est relu avant ses questions."""
+    profiles = tmp_path / "p.json"
+    profiles.write_text(json.dumps({"qwen3": {"model": PROFILE.model}}))
+    fake = Fake([reply("Je ne peux pas.")] * 9)
+    argv = ["--wattslot", "http://app", "--ollama", "http://ollama", "--profiles", str(profiles)]
+    argv += ["--questions", "58", "--runs", "2", "--out", str(tmp_path)]
+    argv += ["--variants", str(ab.HERE / "assistant_bench_ecran.json")]
+    assert ab.main(argv, post=fake.post, get=fake.get, sleep=fake.sleeps.append) == 0
+    asked = [chat["messages"][-1]["content"].split("\n\n") for chat in fake.chats]
+    said = [(parts[-1], len(parts)) for parts in asked]
+    now, before = (
+        [("Bonjour", 2), ("Lance-le ce soir.", 2)],
+        [("Bonjour", 1), ("Lance-le ce soir.", 1)],
+    )
+    assert said == [("Bonjour", 1), *now, *before, *before, *now]
 
 
 def test_questions_about_an_estimated_device() -> None:
