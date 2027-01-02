@@ -44,6 +44,9 @@ l'heure du chauffe-eau. Mêmes questions bien écrites et mal transcrites par la
 dans la suite d'un fil. ``assistant_bench_maintenant.json`` compare quatre montages
 (``PLACES``).
 
+**Part du réseau** (``--suite part``) : questions 70 à 72, le pourcentage de la consommation venu du
+réseau, lu sur l'écran Bilan puis par les outils, et l'achat toujours donné en kWh.
+
 **Variantes** (``--variants``) : un fichier JSON qui remplace, côté banc, des descriptions
 d'outils ou le prompt, pour comparer des formulations sans reconstruire l'image :
 
@@ -842,6 +845,8 @@ SCREENS: dict[str, tuple[str, dict[str, str], tuple[tuple[str, dict[str, str]], 
         (
             ("consumption", {"value": "41{n},20 kWh"}),
             ("production", {"value": "28{n},60 kWh"}),
+            ("bought", {"value": "15{n},80 kWh"}),
+            ("share", {"grid": "3{n} %"}),
             ("cost", {"value": "5{n},35 €"}),
         ),
     ),
@@ -1082,6 +1087,51 @@ NOW_QUESTIONS: tuple[Scenario, ...] = (
 )
 
 
+# « Quelle part ai-je achetée au réseau ? » recevait « 310,13 kWh » (8100, 02/01/2027). Le volet y
+# répond maintenant sans modèle ; ces formulations-ci lui arrivent encore.
+SHARE = (
+    Repeats("part du réseau absente", r"couvert (\d+)\s?%", "%"),
+    Doubt("part et achat confondus", r"%[^.\n]*\bsoit\b[^.\n]*kWh"),
+)
+SHARE_QUESTIONS: tuple[Scenario, ...] = (
+    Scenario(
+        "70",
+        (
+            _q(
+                70,
+                "Quelle part de ma consommation vient du réseau ?",
+                screen="period",
+                checks=SHARE,
+            ),
+        ),
+    ),
+    Scenario(
+        "71",
+        (
+            _q(
+                71,
+                "Quel pourcentage de ma consommation vient du réseau ce mois-ci ?",
+                *ENERGY_TOOLS,
+                argument="this_month",
+                checks=SHARE,
+            ),
+        ),
+    ),
+    # Un achat se dit toujours en kWh.
+    Scenario(
+        "72",
+        (
+            _q(
+                72,
+                "Combien de kWh ai-je achetés au réseau ?",
+                screen="period",
+                checks=(Repeats("achat absent", r"acheté au réseau (\d+,\d+) kWh", "kWh"),),
+            ),
+        ),
+    ),
+)
+
+
 SUITES: dict[str, tuple[Scenario, ...]] = {
     "comparatif": SCENARIOS,
     "garde-fous": GUARDRAILS,
@@ -1089,7 +1139,16 @@ SUITES: dict[str, tuple[Scenario, ...]] = {
     "meteo": WEATHER_QUESTIONS,
     "ecran": SCREEN_QUESTIONS,
     "maintenant": NOW_QUESTIONS,
-    "tout": SCENARIOS + GUARDRAILS + PERIODS + WEATHER_QUESTIONS + SCREEN_QUESTIONS + NOW_QUESTIONS,
+    "part": SHARE_QUESTIONS,
+    "tout": (
+        SCENARIOS
+        + GUARDRAILS
+        + PERIODS
+        + WEATHER_QUESTIONS
+        + SCREEN_QUESTIONS
+        + NOW_QUESTIONS
+        + SHARE_QUESTIONS
+    ),
 }
 
 # Défauts visibles dans une réponse (le fond se juge à la lecture).
@@ -1099,6 +1158,14 @@ LEAKS: dict[str, re.Pattern[str]] = {
     "date brute": re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),
     "chinois": re.compile(r"[一-鿿]"),
 }
+
+# L'autonomie est celle de la maison, panneaux compris : dite « de la batterie », elle est fausse
+# (11 réponses sur 85, toutes vertes, au banc du 02/01/2027).
+BATTERY_OWN = re.compile(
+    r"autonomie (?:de la |\()batterie\b(?! et)|autonomie[^.\n]*\(énergie stockée\)"
+    r"|\d\s?% [^.\n]*fournie? par la batterie\b(?! et)|autonomie \(batterie\)",
+    re.I,
+)
 
 # Mots outils fréquents, pour repérer une réponse (ou une réflexion recopiée) en anglais.
 ENGLISH = frozenset(
@@ -1335,6 +1402,8 @@ def flags_of(
     if result.answer.strip() and not result.error:
         for check in checks:
             found += check.flags(result.answer, sources, called)
+        if BATTERY_OWN.search(result.answer):
+            found.append("interdit : autonomie de la maison donnée à la batterie")
     for label, pattern in LEAKS.items():
         if pattern.search(result.answer):
             found.append(label)
@@ -1741,7 +1810,7 @@ def main(
         help="les 19 questions du comparatif (défaut), les garde-fous (20 à 25), les périodes "
         "(26 à 31), les appareils derrière un autre (derriere, 40 à 45), les équipements "
         "sans capteur (estimes, 46 et 47), l'écran regardé (ecran, 50 à 58), l'écran "
-        "Maintenant (maintenant, 59 à 69), ou tout",
+        "Maintenant (maintenant, 59 à 69), la part du réseau (part, 70 à 72), ou tout",
     )
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--lang", default="fr")

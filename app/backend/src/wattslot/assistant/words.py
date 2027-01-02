@@ -25,16 +25,20 @@ class Words:
     tariff: str  # le contrat (prix du kWh) : pas un chiffre mesuré
     rates: str  # heures creuses ou pleines : précisent une question de prix, sans en être une
     battery: str  # « en ce moment » : son niveau de charge, que les flux ne disent pas
+    share: str  # une part, un pourcentage : de quoi, le reste de la question le dit
 
 
 WORDS: dict[Language, Words] = {
     "fr": Words(
         periods={
-            "last_month": r"(?:le |du |au )?mois (?:dernier|passe|precedent|d'avant)",
+            "month_before": r"(?:le |du |au )?mois (?:d'avant|precedent|avant(?! \w))",
+            "week_before": r"semaine (?:d'avant|precedente|avant(?! \w))",
+            "year_before": r"(?:l')?(?:an|annee) (?:d'avant|precedente?|avant(?! \w))",
+            "last_month": r"(?:le |du |au )?mois (?:dernier|passe)",
             "this_month": r"ce mois(?: ci)?|mois en cours|mois ci",
-            "last_week": r"semaine (?:derniere|passee|precedente)",
+            "last_week": r"semaine (?:derniere|passee)",
             "this_week": r"cette semaine",
-            "last_year": r"(?:l')?(?:an|annee) (?:dernier|derniere|passee?|precedente)",
+            "last_year": r"(?:l')?(?:an|annee) (?:dernier|derniere|passee?)",
             "this_year": r"cette annee",
             "last_30_days": r"30 (?:derniers|jours)(?: \w+)?|trente derniers jours",
             "last_7_days": r"7 derniers jours|sept derniers jours",
@@ -68,14 +72,18 @@ WORDS: dict[Language, Words] = {
         r"|tarifs?|tarification|tarifaire|cout\w* (?:un|le|du) (?:kwh|kilowatt\w*)",
         rates=r"heures? (?:creuses?|pleines?)",
         battery=r"batteries?",
+        share=r"quelle part|la part|pourcentage|proportion",
     ),
     "en": Words(
         periods={
-            "last_month": r"(?:last|previous) month",
+            "month_before": r"(?:previous|preceding) month|month before(?: that)?(?! \w)",
+            "week_before": r"(?:previous|preceding) week|week before(?: that)?(?! \w)",
+            "year_before": r"(?:previous|preceding) year|year before(?: that)?(?! \w)",
+            "last_month": r"last month",
             "this_month": r"this month",
-            "last_week": r"(?:last|previous) week",
+            "last_week": r"last week",
             "this_week": r"this week",
-            "last_year": r"(?:last|previous) year",
+            "last_year": r"last year",
             "this_year": r"this year",
             "last_30_days": r"(?:last|past) (?:30|thirty) days",
             "last_7_days": r"(?:last|past) (?:7|seven) days",
@@ -110,14 +118,21 @@ WORDS: dict[Language, Words] = {
         r"|(?:a|one|the) (?:kwh|kilowatt\w*) costs?",
         rates=r"(?:off )?peak(?: hours?| times?)?",
         battery=r"batter(?:y|ies)",
+        share=r"(?:what|which) share|the share|percentage|proportion",
     ),
     "de": Words(
         periods={
-            "last_month": r"(?:letzt|vorig|vergangen)(?:er|en|em) monat|vormonat",
+            "month_before": r"vormonat|(?:vorherig|vorangegangen|vorhergehend)\w* monat"
+            r"|monat (?:davor|zuvor)",
+            "week_before": r"vorwoche|(?:vorherig|vorangegangen|vorhergehend)\w* woche"
+            r"|woche (?:davor|zuvor)",
+            "year_before": r"vorjahr|(?:vorherig|vorangegangen|vorhergehend)\w* jahr"
+            r"|jahr (?:davor|zuvor)",
+            "last_month": r"(?:letzt|vorig|vergangen)(?:er|en|em) monat",
             "this_month": r"diese[nmr]s? monat|diesen monat",
             "last_week": r"(?:letzte|vorige|vergangene)n? woche",
             "this_week": r"diese[rn]? woche",
-            "last_year": r"(?:letzte|vorige|vergangene)[sn] jahr|vorjahr",
+            "last_year": r"(?:letzte|vorige|vergangene)[sn] jahr",
             "this_year": r"diese[sm] jahr",
             "last_30_days": r"letzten 30 tagen?",
             "last_7_days": r"letzten (?:7|sieben) tagen?",
@@ -151,14 +166,18 @@ WORDS: dict[Language, Words] = {
         r"|\w*tarife?|kostet (?:eine?|die|der|das) (?:kwh|kilowatt\w*)",
         rates=r"niedertarif\w*|hochtarif\w*|nebenzeit\w*|hauptzeit\w*",
         battery=r"batterien?|(?:batterie|strom|heim)?speicher",
+        share=r"anteile?|prozent\w*",
     ),
     "es": Words(
         periods={
-            "last_month": r"mes (?:pasado|anterior)|ultimo mes",
+            "month_before": r"mes (?:anterior|previ[oa]|de antes|antes(?! \w))",
+            "week_before": r"semana (?:anterior|previ[oa]|de antes|antes(?! \w))",
+            "year_before": r"ano (?:anterior|previ[oa]|de antes|antes(?! \w))",
+            "last_month": r"mes pasado|ultimo mes",
             "this_month": r"este mes|mes en curso",
-            "last_week": r"semana (?:pasada|anterior)|ultima semana",
+            "last_week": r"semana pasada|ultima semana",
             "this_week": r"esta semana",
-            "last_year": r"ano (?:pasado|anterior)|ultimo ano",
+            "last_year": r"ano pasado|ultimo ano",
             "this_year": r"este ano",
             "last_30_days": r"ultimos 30 dias",
             "last_7_days": r"ultimos (?:7|siete) dias",
@@ -193,14 +212,18 @@ WORDS: dict[Language, Words] = {
         r"|cuesta (?:un|el) (?:kwh|kilovatio\w*)",
         rates=r"horas? (?:valle|punta|llanas?)",
         battery=r"baterias?",
+        share=r"(?:que|la) parte|porcentaje|proporcion",
     ),
     "it": Words(
         periods={
-            "last_month": r"mese (?:scorso|passato|precedente)|scorso mese",
+            "month_before": r"mese (?:precedente|prima(?! \w))",
+            "week_before": r"settimana (?:precedente|prima(?! \w))",
+            "year_before": r"(?:l')?anno (?:precedente|prima(?! \w))",
+            "last_month": r"mese (?:scorso|passato)|scorso mese",
             "this_month": r"questo mese|mese in corso",
-            "last_week": r"settimana (?:scorsa|passata|precedente)|scorsa settimana",
+            "last_week": r"settimana (?:scorsa|passata)|scorsa settimana",
             "this_week": r"questa settimana",
-            "last_year": r"anno (?:scorso|passato|precedente)|scorso anno",
+            "last_year": r"anno (?:scorso|passato)|scorso anno",
             "this_year": r"quest'anno",
             "last_30_days": r"ultimi 30 giorni",
             "last_7_days": r"ultimi (?:7|sette) giorni",
@@ -234,9 +257,13 @@ WORDS: dict[Language, Words] = {
         r"|tariff[ae]|costa (?:un|il) (?:kwh|kilowatt\w*)",
         rates=r"fasc(?:ia|e) (?:economic(?:a|he)|di punta)|ore (?:di punta|vuote|piene)",
         battery=r"batteri[ae]",
+        share=r"(?:quale|la) parte|percentuale|quota",
     ),
     "nl": Words(
         periods={
+            "month_before": r"maand (?:ervoor|daarvoor)|(?:voorgaande?|voorafgaande?) maand",
+            "week_before": r"week (?:ervoor|daarvoor)|(?:voorgaande?|voorafgaande?) week",
+            "year_before": r"jaar (?:ervoor|daarvoor)|(?:voorgaande?|voorafgaande?) jaar",
             "last_month": r"(?:vorige|afgelopen|laatste) maand",
             "this_month": r"deze maand",
             "last_week": r"(?:vorige|afgelopen) week",
@@ -251,7 +278,7 @@ WORDS: dict[Language, Words] = {
         },
         topics={
             "cycles": r"cyclus|cycli|cyclussen|hoe vaak|keer",
-            "energy": r"\w*verbrui\w*|energie|kwh|stroom|elektriciteit|gekocht|\w*opgewekt?",
+            "energy": r"\w*verbrui\w*|energie|kwh|stroom|elektriciteit|(?:ge)?kocht|\w*opgewekt?",
             "cost": r"kost\w*|gekost|betaald|euro|rekening",
             "duration": r"hoe lang|duur\w*|duurt|duren",
         },
@@ -263,7 +290,7 @@ WORDS: dict[Language, Words] = {
             Kind.POOL_PUMP: r"zwembad(?:pomp)?",
         },
         now=r"nu|op dit moment|momenteel|huidige?",
-        house=r"huis|woning|in totaal|huishouden|net|panelen|zonne\w*|batterij|gekocht"
+        house=r"huis|woning|in totaal|huishouden|net|panelen|zonne\w*|batterij|(?:ge)?kocht"
         r"|\w*opgewekt?|stroom|rekening",
         other=r"morgen|overmorgen|volgende?|waarom|wanneer|hoe laat|gepland\w*"
         r"|verwacht\w*|voorspelling|zal|zullen|gaat",
@@ -276,6 +303,7 @@ WORDS: dict[Language, Words] = {
         r"|\w*tari(?:ef|even)|kost (?:een|de|het) (?:kwh|kilowatt\w*)",
         rates=r"dal(?:uren|tarief)|piek(?:uren|tarief)",
         battery=r"batterij(?:en)?|accu",
+        share=r"welk deel|het deel|aandeel|percentage",
     ),
 }
 

@@ -21,9 +21,9 @@ Une question qui ne demande que des chiffres reçoit donc la réponse écrite ic
 import json
 import re
 from collections.abc import Container, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
-from typing import Any, Literal, NamedTuple
+from typing import Any, Literal, NamedTuple, cast
 
 import anyio
 from pydantic import BaseModel
@@ -48,6 +48,7 @@ from wattslot.assistant.tools import (
     device_notes,
     estimate_texts,
     period_of,
+    share_text,
     tariff_of_day,
     together,
 )
@@ -71,7 +72,11 @@ class Said:
     devices: tuple[str, ...] = ()  # clés
     natures: tuple[Nature, ...] = ()  # « mes télés »
     span: Span | None = None
-    topics: frozenset[str] = frozenset()  # cycles, energy, cost, duration
+    # « Le mois d'avant » : ``span`` part d'aujourd'hui, ``asked`` de ce dont on parle.
+    back: str | None = None
+    # cycles, energy, cost, duration ; share : la part du réseau, et elle seule.
+    topics: frozenset[str] = frozenset()
+    share: bool = False  # une part est demandée, de n'importe quoi
     now: bool = False
     house: bool = False  # « la maison », « au total » : aucun appareil
     other: bool = False  # à venir, pourquoi, à quelle heure : l'affaire des outils
@@ -216,10 +221,23 @@ def _date(text: str, today: date, lang: Language) -> Span | None:
     return None
 
 
+def _before(period: str, base: Span | None, today: date) -> Span:
+    """« Le mois d'avant » : celui qui précède la période dont on parle, si elle tient dans un seul
+    mois ; sinon, le dernier par rapport à aujourd'hui. De même pour la semaine et l'année."""
+    unit = cast(house_history.Span, period.removesuffix("_before"))
+    start = today
+    if base is not None and base[1] <= house_history.span_of(unit, base[0])[1]:
+        start = base[0]
+    first, _ = house_history.span_of(unit, start)
+    return house_history.span_of(unit, first - timedelta(days=1))
+
+
 def _span(state: Any, text: str, today: date, lang: Language) -> Span | None:
     for period, pattern in WORDS[lang].periods.items():
         if not _has(pattern, text):
             continue
+        if period.endswith("_before"):
+            return _before(period, None, today)
         if period == "today":
             return today, today
         if period == "yesterday":
@@ -234,6 +252,11 @@ def _span(state: Any, text: str, today: date, lang: Language) -> Span | None:
     return _date(text, today, lang)
 
 
+def _back(text: str, lang: Language) -> str | None:
+    found = next((n for n, pattern in WORDS[lang].periods.items() if _has(pattern, text)), "")
+    return found if found.endswith("_before") else None
+
+
 def said(state: Any, text: str, devices: Sequence[HomeDevice], today: date, lang: Language) -> Said:
     # « 2026-10-03 » perdrait ses tirets avec le reste : les dates se lisent à part.
     plain = _plain(text.replace("\u2019", "'"))
@@ -245,13 +268,25 @@ def said(state: Any, text: str, devices: Sequence[HomeDevice], today: date, lang
     tariff = _has(words.tariff, plain)
     aside = tariff or (now and _has(words.battery, plain))
     named = _named(plain, devices, lang)
+    topics = {n for n, pattern in words.topics.items() if not aside and _has(pattern, plain)}
+    share = _has(words.share, plain)
+    meters = {d.key for d in devices if d.kind == DeviceKind.GRID}  # l'appareil « Réseau »
+    # « Quel est le pourcentage de la batterie ? » n'est pas la part du réseau : il faut le nommer,
+    # et ne rien demander d'autre.
+    if (
+        share
+        and not (aside or now or {*named.devices} - meters or topics - {"energy"})
+        and not (_has(words.battery, plain) or _has(words.which, plain))
+        and flows_asked(plain, lang) == ["bought"]
+    ):
+        topics.add("share")
     return Said(
         devices=named.devices,
         natures=named.natures,
         span=_date(iso[0], today, lang) if iso else _span(state, plain, today, lang),
-        topics=frozenset(
-            name for name, pattern in words.topics.items() if not aside and _has(pattern, plain)
-        ),
+        back=None if iso else _back(plain, lang),
+        topics=frozenset(topics),
+        share=share,
         now=now,
         house=_has(words.house, plain),
         other=aside or _has(words.other, plain),
@@ -292,7 +327,7 @@ def asked(
         # « Et le mois dernier ? », « Et le sèche-linge ? » : même question qu'avant, pas celle
         # d'il y a trois sujets.
         topics = before[0].topics if before and not before[0].other else frozenset()
-        if not topics and before and before[0].follows:
+        if not topics and before and (before[0].follows or before[0].back):
             topics = next((b.topics for b in before if b.topics), frozenset())
     if subject is not None and subject.first is None:
         subject = None  # une puissance du moment : ni appareil ni période à reprendre
@@ -314,11 +349,15 @@ def asked(
         spoken = known and (follows or not own.topics or not seen)
         found = talked if spoken else tuple(k for k in seen if k is not None)
     shown = _shown(screen, today)
-    earlier = next((b.span for b in before if b.span), None)
+    earlier = None
+    for line in reversed(before):  # du plus ancien au plus récent : deux « d'avant » s'enchaînent
+        earlier = _before(line.back, earlier, today) if line.back else line.span or earlier
     if subject is not None and subject.first and subject.last:
         earlier = (subject.first, subject.last)
     span = own.span
-    if span is None:
+    if own.back is not None:
+        span = _before(own.back, earlier or shown, today)
+    elif span is None:
         first, second = (earlier, shown) if spoken or follows else (shown, earlier)
         span = first or second or (today.replace(day=1), today)
     return Asked(devices=found, span=span, topics=topics, which=own.which)
@@ -328,11 +367,7 @@ def _shown(screen: ScreenContext | None, today: date) -> Span | None:
     if screen is None or screen.day is None:
         return None
     if screen.screen == "period":
-        if screen.period == "year":
-            first = screen.day.replace(month=1, day=1)
-            return first, first.replace(month=12, day=31)
-        first = screen.day.replace(day=1)
-        return first, house_history.month_end(first)
+        return house_history.span_of(screen.period or "month", screen.day)
     return (screen.day, screen.day) if screen.day <= today else None
 
 
@@ -453,6 +488,22 @@ def _whole(
     return (texts["assistant.facts.whole"], values) if values else None
 
 
+def _share(balance: house_history.Balance, alone_on_grid: bool, lang: Language) -> list[str]:
+    """« Quelle part ai-je achetée au réseau ? » : le pourcentage d'abord, puis l'achat, dont la
+    recharge de la batterie est dite à part : elle n'est pas dans le pourcentage."""
+    texts = catalog(lang)
+    if balance.consumption_kwh is None:
+        return [texts["assistant.facts.none"]]
+    if balance.autonomy_percent is None and alone_on_grid and balance.consumption_kwh > 0:
+        balance = balance.model_copy(update={"autonomy_percent": 0.0})
+    found = [share_text(balance, lang, with_own=True) or texts["assistant.facts.share_unknown"]]
+    bought = balance_facts(balance, lang, ["bought"])
+    if bought and (balance.grid_charge_kwh or 0.0) >= 0.005:
+        value = energy_text(balance.grid_charge_kwh or 0.0, lang)
+        bought[0] += texts["assistant.facts.recharge"].format(value=value)
+    return found + bought
+
+
 def _unknown(topics: frozenset[str], lang: Language) -> list[str]:
     texts = catalog(lang)
     found = []
@@ -533,6 +584,8 @@ async def facts(
         # Ni la puissance du moment ni le plan du jour ne sont donnés par type : au modèle.
         natures=() if own.now or day is not None else own.natures,
     )
+    if own.share and "share" not in own.topics:
+        simple = False  # part d'un appareil, de la production, niveau de la batterie…
     texts = catalog(lang)
     if day is not None:
         cyclic = _cyclic(house.home.devices, own, wanted, history, subject, state, today, lang)
@@ -540,6 +593,8 @@ async def facts(
             answer = _outlook_answer(ahead, plain, own, history, lang) if simple else None
             return Found(ahead.text, None, alone, answer)
     if wanted is None:
+        if own.back is not None:
+            own = replace(own, span=_before(own.back, _shown(screen, today), today))
         return _which_figure(own, house, today, lang, now) if simple else None
     if not simple and not (own.topics or own.span or own.devices or own.which):
         return None  # « Et le frigo ? » n'est pas l'appareil d'avant : les outils, et le fil
@@ -554,6 +609,8 @@ async def facts(
             flows.removesuffix(texts["assistant.flow.instant"]).strip() if simple else None,
         )
     assert wanted.span is not None
+    if wanted.topics == {"share"} and (wanted.devices or wanted.which):
+        return None
     first, last = wanted.span
     if first > today:
         return None
@@ -592,7 +649,10 @@ async def facts(
             for energy in span.devices
             if energy.key in span.cycles
         ] or [(texts["assistant.facts.house"], [texts["assistant.facts.none"]])]
-    if not wanted.devices and wanted.topics & {"energy", "cost"}:
+    if simple and not wanted.devices and not wanted.which and "share" in wanted.topics:
+        alone_on_grid = not (house.solar or house.batteries)
+        parts.insert(0, (texts["assistant.facts.house"], _share(span.balance, alone_on_grid, lang)))
+    elif not wanted.devices and wanted.topics & {"energy", "cost", "share"}:
         energies = flows_asked(plain, lang) if "energy" in wanted.topics else []
         found = balance_facts(
             span.balance, lang, energies if simple else None, cost="cost" in wanted.topics

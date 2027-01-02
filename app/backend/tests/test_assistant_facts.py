@@ -19,10 +19,10 @@ from wattslot.aggregation import HOUR, Aggregate
 from wattslot.assistant.answer import in_sentence, plain_question
 from wattslot.assistant.chat import ChatMessage, ChatReply
 from wattslot.assistant.context import ScreenContext
-from wattslot.assistant.facts import About, Asked, asked, facts, said
+from wattslot.assistant.facts import About, Asked, _share, asked, facts, said
 from wattslot.assistant.open_webui import HistoryLine, OpenWebUISetting
 from wattslot.assistant.outlook import Outlook
-from wattslot.assistant.tools import get_energy, get_statistics
+from wattslot.assistant.tools import get_energy, get_statistics, share_text
 from wattslot.assistant.words import NATURES, WORDS
 from wattslot.configuration import Configuration
 from wattslot.detection import DeviceKind, Nature, Role
@@ -199,6 +199,141 @@ def test_the_cost_of_the_house_says_its_subscription(state: Any) -> None:
     said = "(dont abonnement 15,50\u00a0€)"
     assert said in _facts(state, question)
     assert said in asyncio.run(get_statistics(state, f"{first:%Y-%m}"))["cost"]
+
+
+class Sunny(Meters):
+    """0,5 kWh de soleil chaque heure, consommé sur place : le réseau couvre les deux tiers."""
+
+    def read(self, entity_id: str, period: str, start: datetime, end: datetime) -> list[Aggregate]:
+        if entity_id != "sensor.solar":
+            return super().read(entity_id, period, start, end)
+        return [
+            a.model_copy(update={"entity_id": entity_id, "energy_kwh": 0.5})
+            for a in super().read("sensor.grid", period, start, end)
+        ]
+
+
+SHARE = "Quelle part ai-je achetée au réseau en {month} ?"
+
+
+def test_the_share_of_the_grid_is_the_one_of_the_screen(state: Any) -> None:
+    """« 310,13 kWh » à « Quelle part ai-je achetée au réseau ? » (8100, 02/01/2027)."""
+    panels = HomeDevice(
+        key="solar",
+        kind=DeviceKind.SOLAR,
+        name="Panneaux",
+        sensors=[HomeSensor(entity_id="sensor.solar", role=Role.ENERGY_PRODUCED)],
+    )
+    home_model.save(state.graph, HomeModel(devices=[*DEVICES, panels]))
+    state.aggregator = Sunny()
+    first, _ = _month(2)
+    house = asyncio.run(house_history.house_of(state))
+    screen = house_history.period_report(state, house, "month", first, datetime.now(UTC)).balance
+    assert screen.autonomy_percent == 33.3
+    short = "e réseau a couvert 67\u00a0% de la consommation de la maison"
+    said = f"{short} (autonomie 33\u00a0%)"
+
+    def ask(text: str, subject: Any = None) -> Any:
+        return asyncio.run(facts(state, text, [], None, "fr", subject))
+
+    found = ask(SHARE.format(month=f"{first:%Y-%m}"))
+    assert found.answer is not None and said in found.answer and "Acheté au réseau" in found.answer
+    # La question que propose l'écran Bilan, sans date : le mois affiché.
+    month = ScreenContext(screen="period", day=first, period="month")
+    offered = SHARE.removesuffix(" en {month} ?") + " ?"
+    shown = asyncio.run(facts(state, offered, [], month, "fr"))
+    assert shown is not None and shown.answer == found.answer
+    # « Et le mois dernier ? » demande encore la part ; un achat seul reste en kWh.
+    after = ask("Et le mois dernier ?", found.about)
+    assert after.answer is not None and said in after.answer
+    bought = ask(f"Combien ai-je acheté au réseau en {first:%Y-%m} ?")
+    assert bought.answer is not None and "%" not in bought.answer
+    # Une autre part, ou une question ouverte : au modèle, avec les chiffres.
+    for text in ("Quelle part de ma production ai-je consommée", "Quelle part vient du réseau"):
+        open_ = ask(f"{text} en {first:%Y-%m} ?")
+        assert open_ is not None and open_.answer is None and short in open_.text, text
+        assert "autonomie" not in open_.text, text
+    # Une part de production, puis « Et le mois dernier ? » : pas celle du réseau.
+    after = ask("Et le mois dernier ?", ask("Quelle part de ma production ai-je consommée ?").about)
+    assert after.answer is not None and "couvert" not in after.answer
+    now = ask("Quelle est la part du réseau en ce moment ?")
+    assert now is None or now.answer is None
+    # Celle d'un appareil n'est pas calculée : aucune réponse toute faite.
+    device = ask(f"Quelle part a consommé le chauffe-eau en {first:%Y-%m} ?")
+    assert device is None or device.answer is None
+    # Les outils, pour un assistant vocal : un mois, puis un jour.
+    for tool in (get_statistics(state, f"{first:%Y-%m}"), get_energy(state, first.isoformat())):
+        assert asyncio.run(tool)["consumption_share"] == f"l{short}"
+
+
+def test_a_home_without_panels_buys_everything(state: Any) -> None:
+    first, _ = _month(2)
+    found = asyncio.run(facts(state, SHARE.format(month=f"{first:%Y-%m}"), [], None, "fr"))
+    assert found is not None and found.answer is not None
+    assert "couvert 100\u00a0%" in found.answer
+    assert "consumption_share" not in asyncio.run(get_statistics(state, f"{first:%Y-%m}"))
+
+
+def test_the_share_leaves_the_battery_charge_apart() -> None:
+    """Décembre 2026 : 33 % d'autonomie à l'écran, et non 32 % d'après l'achat seul."""
+    balance = house_history.Balance(
+        consumption_kwh=456.29, import_kwh=310.13, autonomy_percent=32.5, grid_charge_kwh=7.3
+    )
+    assert _share(balance, False, "fr") == [
+        "le réseau a couvert 67\u00a0% de la consommation de la maison (autonomie 33\u00a0%)",
+        "acheté au réseau 310,13\u00a0kWh, dont 7,30\u00a0kWh pour recharger la batterie",
+    ]
+    unknown = balance.model_copy(update={"autonomy_percent": None})
+    assert "inconnue" in _share(unknown, False, "fr")[0]
+    assert _share(house_history.Balance(), True, "fr") == [
+        "aucune mesure gardée pour cette période"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("own", "grid", "autonomy"),
+    [
+        (0.0, "100", "0"),
+        (0.4, "> 99", "< 1"),
+        (12.5, "87", "13"),
+        (99.6, "< 1", "> 99"),
+        (100.0, "0", "100"),
+    ],
+)
+def test_a_share_is_rounded_as_on_the_screen(own: float, grid: str, autonomy: str) -> None:
+    balance = house_history.Balance(autonomy_percent=own)
+    said = share_text(balance, "fr", with_own=True)
+    assert said is not None
+    assert f"couvert {grid}\u00a0%" in said and f"autonomie {autonomy}\u00a0%" in said
+    # Au modèle, le réseau seul.
+    assert share_text(balance, "fr") == said.split(" (autonomie")[0]
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_the_share_the_report_offers_needs_no_model(lang: Any) -> None:
+    texts = json.loads((CATALOGS / f"{lang}.json").read_text(encoding="utf-8"))["next"]["ask"]
+    question = texts["questions"]["period"]["three"]
+    found = asked(CLOCK, question, [], None, DEVICES, TODAY, lang)
+    assert found is not None and "share" in found.topics and not found.devices
+    assert plain_question(question, [d.name for d in DEVICES], lang, False, False)
+
+
+def test_a_percentage_of_something_else_is_not_the_grid(state: Any) -> None:
+    cases: tuple[tuple[Any, str], ...] = (
+        ("fr", "Quel est le pourcentage de la batterie ?"),
+        ("fr", "Quel pourcentage de la batterie vient du réseau ?"),
+        ("fr", "Quel pourcentage de ma consommation ?"),
+        ("en", "What is the battery percentage?"),
+        ("de", "Wie hoch ist der Anteil der Batterie?"),
+        ("es", "¿Cuál es el porcentaje de la batería?"),
+        ("it", "Qual è la percentuale della batteria?"),
+        ("nl", "Wat is het percentage van de batterij?"),
+    )
+    for lang, text in cases:
+        found = said(state, text, DEVICES, TODAY, lang)
+        assert found.share and "share" not in found.topics, text
+        answer = asyncio.run(facts(state, text, [], None, lang))
+        assert answer is None or answer.answer is None, text
 
 
 def test_a_day_gives_the_figures_of_its_report(state: Any) -> None:
@@ -430,6 +565,100 @@ def test_the_screen_gives_what_the_question_leaves_out() -> None:
     found = ask("Et la maison, combien a-t-elle consommé ?", "Cycles du chauffe-eau hier ?")
     assert found and found.devices == ()
     assert ask("Combien j'achète au réseau en ce moment ?") == Asked(now=True)
+
+
+def _about(span: tuple[date, date]) -> About:
+    return About(topics=["energy"], first=span[0], last=span[1])
+
+
+def test_the_month_before_is_the_one_before_what_is_talked_about() -> None:
+    """« Et le mois d'avant ? » après décembre redonnait décembre (8101, 02/01/2027)."""
+    today = date(2027, 1, 2)
+
+    def span(text: str, *before: str, screen: Any = None, about: Any = None) -> Any:
+        lines = [HistoryLine(role="user", content=line) for line in before]
+        found = asked(CLOCK, text, lines, screen, DEVICES, today, "fr", about)
+        return found and found.span
+
+    def month(year: int, number: int) -> tuple[date, date]:
+        return house_history.span_of("month", date(year, number, 1))
+
+    december = ScreenContext(screen="period", period="month", day=date(2026, 12, 1))
+    first = "Combien ai-je acheté au réseau ?"
+    for text in ("Et le mois d'avant ?", "Et le mois précédent ?", "Et le mois avant ?"):
+        assert span(text, first, screen=december, about=_about(month(2026, 12))) == month(2026, 11)
+    # La réponse d'avant l'emporte sur l'écran, et les suites s'enchaînent, même sans elle.
+    after = _about(month(2026, 11))
+    assert span("Et le mois d'avant ?", screen=december, about=after) == month(2026, 10)
+    talk = (f"{first[:-2]} en décembre 2026 ?", "Et le mois d'avant ?")
+    assert span("Et le mois d'avant ?", *talk) == month(2026, 10)
+    assert span("Le mois d'avant ?", talk[0], "Le mois d'avant ?") == month(2026, 10)
+    assert span("Et le mois d'avant ?", about=_about(month(2026, 1))) == month(2025, 12)
+    # Un jour a son mois ; une année ou une semaine à cheval n'en a pas un seul.
+    day = (date(2026, 11, 20),) * 2
+    assert span("Et le mois d'avant ?", about=_about(day)) == month(2026, 10)
+    for base in (
+        (date(2026, 1, 1), date(2026, 12, 31)),
+        (date(2026, 11, 30), date(2026, 12, 6)),
+    ):
+        assert span("Et le mois d'avant ?", about=_about(base)) == month(2026, 12)
+    # Sans rien avant, l'écran, puis aujourd'hui.
+    asked_whole = "Combien ai-je acheté le mois précédent ?"
+    assert span(asked_whole, screen=december) == month(2026, 11)
+    assert span(asked_whole) == month(2026, 12)
+    # « Le mois dernier » se compte toujours depuis aujourd'hui.
+    assert span("Et le mois dernier ?", about=_about(month(2026, 11))) == month(2026, 12)
+    # Semaines à cheval sur le Nouvel An, et années.
+    week = (date(2026, 12, 28), date(2027, 1, 3))
+    assert span("Et la semaine d'avant ?", about=_about(week)) == (
+        date(2026, 12, 21),
+        date(2026, 12, 27),
+    )
+    year = (date(2026, 1, 1), date(2026, 12, 31))
+    assert span("Et l'année d'avant ?", about=_about(year)) == (
+        date(2025, 1, 1),
+        date(2025, 12, 31),
+    )
+
+
+@pytest.mark.parametrize(
+    ("lang", "before", "last"),
+    [
+        ("fr", "Et {} ?", ["l'an précédent", "la semaine précédente", "le mois d'avant"]),
+        ("en", "And {}?", ["the year before", "the previous week", "the month before that"]),
+        ("de", "Und {}?", ["im Jahr davor", "in der vorherigen Woche", "im Vormonat"]),
+        ("es", "¿Y {}?", ["el año anterior", "la semana de antes", "el mes anterior"]),
+        ("it", "E {}?", ["l'anno prima", "la settimana precedente", "il mese prima"]),
+        ("nl", "En {}?", ["het voorgaande jaar", "de week ervoor", "de maand daarvoor"]),
+    ],
+)
+def test_before_in_every_language(lang: Any, before: str, last: list[str]) -> None:
+    bases = (
+        (date(2025, 1, 1), date(2025, 12, 31)),
+        (date(2025, 6, 11), date(2025, 6, 11)),
+        (date(2025, 6, 1), date(2025, 6, 30)),
+    )
+    wanted = (
+        (date(2024, 1, 1), date(2024, 12, 31)),
+        (date(2025, 6, 2), date(2025, 6, 8)),
+        (date(2025, 5, 1), date(2025, 5, 31)),
+    )
+    for words, base, span in zip(last, bases, wanted, strict=True):
+        text = before.format(words)
+        found = asked(CLOCK, text, [], None, DEVICES, TODAY, lang, _about(base))
+        assert found is not None and found.span == span, text
+        assert plain_question(text, [], lang, True, False), text
+
+
+def test_the_month_before_last_is_another_question() -> None:
+    assert said(CLOCK, "And the month before last?", DEVICES, TODAY, "en").back is None
+    assert said(CLOCK, "And last month?", DEVICES, TODAY, "en").back is None
+
+
+def test_the_report_of_a_week_is_a_week() -> None:
+    week = ScreenContext(screen="period", period="week", day=date(2026, 12, 7))
+    found = asked(CLOCK, "Combien ai-je acheté ?", [], week, DEVICES, TODAY, "fr")
+    assert found is not None and found.span == (date(2026, 12, 7), date(2026, 12, 13))
 
 
 def test_dates_written_in_a_question() -> None:

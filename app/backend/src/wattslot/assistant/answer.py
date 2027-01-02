@@ -81,7 +81,7 @@ FLOWS: dict[Language, dict[str, str]] = {
     "de": {"production": r"\w*erzeug\w*|module|solar\w*", "bought": r"gekauft|netz"},
     "es": {"production": r"produ\w+|paneles|solar", "bought": r"compr\w*|red"},
     "it": {"production": r"prod\w+|pannelli|solare", "bought": r"compr\w*|acquist\w*|rete"},
-    "nl": {"production": r"\w*opgewekt?|panelen|zonne\w*", "bought": r"gekocht|net"},
+    "nl": {"production": r"\w*opgewekt?|panelen|zonne\w*", "bought": r"(?:ge)?kocht|net"},
 }
 
 
@@ -133,7 +133,7 @@ def plain_question(
     said = [pattern for nature, pattern in NATURES[lang].items() if nature in {*natures}]
     for pattern in (words.now, words.which, words.these, *words.kinds.values(), *said):
         drop(pattern)
-    for pattern in (*words.topics.values(), words.house):
+    for pattern in (*words.topics.values(), words.share, words.house):
         drop(pattern)
     known = {*FILLER[lang].split(), *words.follows.split("|")}
     if planned:
