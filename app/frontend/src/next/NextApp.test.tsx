@@ -1563,6 +1563,7 @@ describe("nouveau design", () => {
     });
 
     it("annonce passée : l'heure que la maison a montrée, non confirmée sinon, et jamais « — »", async () => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${first.day}T13:00:00Z`) }); // 15 h : l'annonce est finie
       const heater = { id: "a", device: "Climatisation", icon: "Heater", start_hour: 4, end_hour: 6 };
       const seen = { key: "unmetered:a", devices: ["a"], names: ["Climatisation"], icon: "Heater", planned_hours: {}, cost_eur: 0.4, bars: [{ start_hour: 4, end_hour: 6, energy_kwh: 2.9, planned: false, start_min: 255, end_min: 360 }] };
       const load = async (unmetered_rows: unknown[]) => {
