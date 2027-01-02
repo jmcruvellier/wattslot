@@ -407,12 +407,18 @@ export default function AssistantPanel() {
                     <Markdown text={writing.text} onLink={link} />
                   </div>
                 )}
-                <p className="nx-ask-wait" role="status">
-                  <i aria-hidden="true" />
-                  {t(writing.reading ? "next.ask.reading" : writing.text ? "next.ask.writing" : "assistant.chat.thinking")}
-                </p>
+                {(writing.reading || !writing.text) && (
+                  <span className="nx-ask-dots" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                )}
               </div>
             )}
+            <span className="nx-sr" role="status">
+              {mine && t(writing.reading ? "next.ask.reading" : writing.text ? "next.ask.writing" : "assistant.chat.thinking")}
+            </span>
             {next.length > 0 && (
               <div className="nx-ask-next" role="group" aria-label={t("next.ask.next_label")}>
                 {next.map((question) => (
