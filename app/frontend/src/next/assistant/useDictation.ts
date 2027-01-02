@@ -1,7 +1,7 @@
 // La dictée, de l'appui sur le micro au texte ajouté au brouillon. Le texte ne part jamais seul :
 // « demain » ou un nom d'appareil mal compris changerait la question, l'utilisateur le relit.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { ApiError } from "../../api";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -16,6 +16,7 @@ export type Trouble = "denied" | "no_microphone" | "busy" | "failed" | "silence"
 const BARS = 12;
 const EVERY_MS = 100;
 const SLOW_MS = 6_000; // au-delà, dire que l'attente est normale : selon le moteur, elle peut durer
+const TWICE_MS = 500; // le second clic d'un double clic
 const LONGEST_TEXT = 4000; // comme la saisie et le serveur
 const TOLD = "wattslot.assistant.dictation"; // moteur vocal déjà annoncé sur cet appareil
 const QUIET = Array.from({ length: BARS }, () => 0);
@@ -63,6 +64,20 @@ async function transcribe(sound: Blob, engine: string, language: string, signal:
   if (!response.ok) throw new ApiError(response.status, body?.detail ?? null);
   if (typeof body?.text !== "string") throw new ApiError(502, "unreadable");
   return body.text;
+}
+
+/** À chaque étape, un autre bouton prend la place de celui qu'on vient de toucher : le second clic
+ * d'un double clic n'agit pas dessus (« Terminer », puis « Annuler », perdrait ce qui est dit). */
+export function useOneClick(phase: Phase) {
+  const last = useRef<{ at: number; phase: Phase } | null>(null);
+  return (event: MouseEvent) => {
+    const at = performance.now();
+    if (last.current && last.current.phase !== phase && at - last.current.at < TWICE_MS) {
+      event.preventDefault();
+      event.stopPropagation();
+      last.current.at = at;
+    } else last.current = { at, phase };
+  };
 }
 
 interface Running {

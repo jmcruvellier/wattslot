@@ -10,7 +10,7 @@ import { Plain } from "../ui";
 import { DictationField, DictationTrouble } from "./Dictation";
 import { completion, phrases } from "./suggest";
 import { useAssistant } from "./useAssistant";
-import { useDictation } from "./useDictation";
+import { useDictation, useOneClick } from "./useDictation";
 
 const TALLEST = 160;
 /** Sur un téléphone, le clavier de l'écran n'a ni Tab ni Maj+Entrée : Entrée y passe à la ligne.
@@ -28,6 +28,7 @@ export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAre
   const [atEnd, setAtEnd] = useState(true);
   const dictation = useDictation();
   const { phase, slow, done, trouble: unheard } = dictation;
+  const oneClick = useOneClick(phase);
   const mic = useRef<HTMLButtonElement>(null);
   const before = useRef(phase);
   const ghost = useRef<HTMLDivElement>(null);
@@ -68,14 +69,14 @@ export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAre
   if (phase !== "off") {
     return (
       <>
-        <DictationField dictation={dictation} draft={draft} />
+        <DictationField dictation={dictation} draft={draft} onClickCapture={oneClick} />
         {announced}
       </>
     );
   }
   return (
     <>
-      <div className="nx-ask-field">
+      <div className="nx-ask-field" onClickCapture={oneClick}>
         <div className="nx-ask-input">
           {rest && (
             <div className="nx-ask-ghost" ref={ghost} aria-hidden="true">

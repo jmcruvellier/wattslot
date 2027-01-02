@@ -1,6 +1,6 @@
 // La zone de saisie pendant une dictée, et ce qui l'empêche, sous la saisie.
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type MouseEvent } from "react";
 
 import { useI18n } from "../../i18n/I18nProvider";
 import { Glyph } from "../icons";
@@ -10,7 +10,7 @@ import type { Trouble, useDictation } from "./useDictation";
 
 const clock = (seconds: number) => `0:${String(seconds).padStart(2, "0")}`;
 
-export function DictationField({ dictation, draft }: { dictation: ReturnType<typeof useDictation>; draft: string }) {
+export function DictationField({ dictation, draft, onClickCapture }: { dictation: ReturnType<typeof useDictation>; draft: string; onClickCapture: (event: MouseEvent) => void }) {
   const { t } = useI18n();
   const { phase, slow, webUi, engine, levels, seconds, begin, finish, cancel } = dictation;
   const notice = useId();
@@ -19,7 +19,7 @@ export function DictationField({ dictation, draft }: { dictation: ReturnType<typ
   // Le bouton touché vient de disparaître : le clavier passe à celui qui le remplace.
   useEffect(() => (main.current ?? abandon.current)?.focus({ preventScroll: true }), [phase]);
   return (
-    <div className="nx-ask-field nx-ask-dictation">
+    <div className="nx-ask-field nx-ask-dictation" onClickCapture={onClickCapture}>
       {(phase === "first" || draft.trim()) && <p id={notice}>{phase === "first" ? t(webUi ? "next.ask.dictate.first_web" : "next.ask.dictate.first", { engine }) : draft}</p>}
       <div>
         <div>
