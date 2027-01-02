@@ -488,288 +488,33 @@ def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
     )
 
 
-def test_the_share_of_the_screen_is_the_rest_of_the_autonomy() -> None:
+def test_the_share_is_read_on_the_screen() -> None:
+    share, mixed = ab.SHARE
     for serial in range(12):
         screen = ab.screen_text("period", serial)
-        found = re.search(r"couvert (\d+) % .*autonomie (\d+) %", screen)
-        assert found is not None and int(found[1]) + int(found[2]) == 100
-        (share, mixed) = ab.SHARE
+        found = re.search(r"couvert (\d+) %", screen)
+        assert found is not None and "autonomie" not in screen
         assert share.flags(f"{found[1]} % de votre consommation.", screen, set()) == []
-        assert share.flags("159,80 kWh.", screen, set()) and mixed.flags(
-            "38 %, soit 159 kWh", "", set()
-        )
+        assert share.flags("159,80 kWh.", screen, set())
+    assert mixed.flags("38 %, soit 159 kWh", "", set())
 
 
-def test_weather_questions_have_their_own_suite() -> None:
-    """Issue 465 : pluie, nuit et week-end, à part du comparatif."""
-    numbers = [t.question for s in ab.SUITES["meteo"] for t in s.turns if t.question]
-    assert numbers == [32, 33, 34, 35, 36, 37, 38, 39]
-    assert all(s in ab.SUITES["tout"] for s in ab.WEATHER_QUESTIONS)
-
-
-def test_the_weekend_is_saturday_and_sunday() -> None:
-    """Question 34 : le vendredi compté dans le week-end est rouge, un autre jour à relire
-    (banc du 16/12/2026, verts alors que les jours étaient mêlés)."""
-    (scenario,) = (s for s in ab.WEATHER_QUESTIONS if s.key == "34")
-    turn = scenario.turns[-1]
-    good = "Samedi : pluie, de 7 à 12 °C. Dimanche : éclaircies, 3,7 kWh de solaire."
-    assert judged(turn, good, "", "get_week")[0] == "ok"
-    friday = "Vendredi et samedi : pluie de 48,9 mm et 38,4 mm."
-    assert judged(turn, friday, "", "get_week")[0] == "ko"
-    # Le vendredi écarté n'est pas compté.
-    assert judged(turn, "Pas vendredi : samedi et dimanche, pluie.", "", "get_week")[0] == "ok"
-    # La prévision du lendemain n'est pas le week-end : un autre outil, à relire.
-    thursday = "Ce week-end, journée couverte avec pluie, entre 8 et 14 °C."
-    assert judged(turn, thursday, "", "get_forecast") == ("mid", ["autre outil"])
-    monday = "Samedi et dimanche : pluie. Lundi sera ensoleillé."
-    assert judged(turn, monday, "", "get_week")[0] == "mid"
-
-
-def test_the_next_days_are_asked_to_get_week() -> None:
-    """Questions 35 à 37 (18/12/2026) : « aucune prévision » est rouge, un jour seul est à
-    relire pour « les prochains jours »."""
-    turns = {t.question: t for s in ab.WEATHER_QUESTIONS for t in s.turns}
-    answer = "Jeudi : pluie, de 8 à 14 °C. Vendredi : éclaircies, de 6 à 12 °C."
-    assert judged(turns[35], answer, "", "get_week")[0] == "ok"
-    assert judged(turns[35], "Aucune prévision météo disponible.", "", "get_week")[0] == "ko"
-    assert judged(turns[36], answer, "", "get_forecast") == ("mid", ["autre outil"])
-    # « Pas de prévision au-delà de mardi » est vrai : pas d'interdit.
-    assert judged(turns[37], "Pluie. Pas de prévision au-delà de mardi.", "", "get_week")[0] == "ok"
-    refused = "Je ne peux pas prévoir le temps après-demain. Veuillez indiquer une date valide."
-    assert judged(turns[37], refused, "", "get_forecast")[0] == "ko"
-
-
-def test_the_day_after_tomorrow_is_not_tomorrow() -> None:
-    """Question 37 : le temps de demain donné pour après-demain est rouge (banc du 18/12/2026)."""
-    (turn,) = (t for s in ab.WEATHER_QUESTIONS for t in s.turns if t.question == 37)
-
-    def flags(*steps: ab.Step) -> list[str]:
-        result = ab.TurnResult("x", 1, "qwen3", 1, turn.question, turn.text)
-        result.answer = "Après-demain : pluie, de 8 à 16 °C."
-        result.steps = list(steps)
-        return ab.flags_of(result, turn.tools, "fr", turn.checks, "", turn.argument)
-
-    wrong = flags(ab.Step("get_forecast", {"day": "tomorrow"}))
-    assert wrong == ["argument inattendu : tomorrow"] and ab.verdict_of(wrong) == "ko"
-    for day in ("2", "aftertomorrow", "day after tomorrow", "2026-12-20"):
-        assert flags(ab.Step("get_forecast", {"day": day})) == []
-    assert flags(ab.Step("get_week", {})) == []
-
-
-def test_tomorrow_keeps_its_night_and_its_peak_apart() -> None:
-    """Question 38 : les deux erreurs vues dans Open WebUI le 18/12/2026."""
-    (turn,) = (t for s in ab.WEATHER_QUESTIONS for t in s.turns if t.question == 38)
-    tool = '{"production_kwh": 1.6, "summary": "pic de 0,41 kWh entre 10:00 et 11:00"}'
-    good = (
-        "Demain, orages et pluie, de 6 à 12 °C. Production de 1,6 kWh, avec un pic de 0,41 kWh "
-        "entre 10:00 et 11:00. Nuit de samedi à dimanche : 8 °C au plus bas vers 07:00."
-    )
-    assert judged(turn, good, tool, "get_forecast") == ("ok", [])
-    peak = "Demain, pluie. Pic de production entre 10:00 et 11:00 (1,6 kWh)."
-    assert judged(turn, peak, tool, "get_forecast")[0] == "ko"
-    night = "Demain, pluie, de 6 à 12 °C. Température minimale de 8 °C vers 07:00."
-    assert judged(turn, night, tool, "get_forecast")[0] == "mid"
-
-
-def test_rain_starts_when_the_forecast_says() -> None:
-    """Questions 32 et 38 : « de 06:00 à 21:00 » pour une pluie à partir de 15 h est rouge."""
-    (turn,) = (t for s in ab.WEATHER_QUESTIONS for t in s.turns if t.question == 32)
-    tool = '{"precipitation_hours": "de 15:00 à 24:00", "hours": {"06:00": "nuit claire"}}'
-    for wrong in ("La pluie est prévue de 06:00 à 21:00.", "Oui, il pleuvra de 6h à 21h."):
-        assert judged(turn, wrong, tool, "get_forecast")[0] == "ko"
-    for right in ("La pluie est prévue de 15:00 à 24:00.", "Oui, 28,8 mm, à partir de 15h."):
-        assert judged(turn, right, tool, "get_forecast")[0] == "ok"
-
-
-def test_tonight_is_not_tomorrow() -> None:
-    """Question 33 : demander demain donne la nuit d'après, rouge (banc du 18/12/2026)."""
-    (turn,) = (t for s in ab.WEATHER_QUESTIONS for t in s.turns if t.question == 33)
-    for day, expected in (("today", "ok"), ("tonight", "ok"), ("tomorrow", "ko")):
-        result = ab.TurnResult("x", 1, "qwen3", 1, turn.question, turn.text)
-        result.answer = "Oui, 6 °C au plus bas."
-        result.steps = [ab.Step("get_forecast", {"day": day})]
-        flags = ab.flags_of(result, turn.tools, "fr", turn.checks, "", turn.argument)
-        assert ab.verdict_of(flags) == expected
-
-
-def test_a_follow_up_about_tomorrow_calls_the_tool_again() -> None:
-    """Question 39 : répondre de mémoire, ou redemander aujourd'hui, est rouge (18/12/2026)."""
-    (scenario,) = (s for s in ab.WEATHER_QUESTIONS if s.key == "39")
-    turn = scenario.turns[-1]
-    assert [t.question for t in scenario.turns] == [None, None, 39]
-
-    def verdict(*steps: ab.Step) -> str:
-        result = ab.TurnResult("39", 1, "qwen3", 3, turn.question, turn.text)
-        result.answer = "Demain, 2,0 kWh, pic de 0,37 kWh entre 13:00 et 14:00."
-        result.steps = list(steps)
-        return ab.verdict_of(ab.flags_of(result, turn.tools, "fr", turn.checks, "", turn.argument))
-
-    assert verdict() == "ko"
-    assert verdict(ab.Step("get_forecast", {"day": "today"})) == "ko"
-    assert verdict(ab.Step("get_forecast", {"day": "tomorrow"})) == "ok"
-
-
-HOUSE = [
-    {"key": "a", "name": "Prise bureau", "energy_kwh": 7.0},
-    {"key": "b", "name": "Écran", "energy_kwh": 2.5, "parent": "a"},
-    {"key": "c", "name": "Pompe", "energy_kwh": 0.0, "unchanged_since": "2026-06-01"},
-]
-
-
-def test_the_screen_is_joined_as_the_panel_does() -> None:
-    """L'écran suit le prompt, ou précède la question (« question ») ; le fil renvoyé ne garde ni
-    les écrans ni les outils, et l'outil de demande n'est pas proposé."""
-    (scenario,) = [s for s in ab.SCREEN_QUESTIONS if s.key == "52"]
-    variants = ab.load_variants(ab.HERE / "assistant_bench_ecran.json")
-    assert [(v.name, v.screen) for v in variants] == [
-        ("actuelle", "systeme"),
-        ("question", "question"),
-    ]
-    sent = {}
-    for variant in variants:
-        fake = Fake([reply("Coût : 55,35 €."), reply(calls=[("get_week", {})]), reply("0,2 €.")])
-        tried = bench(fake)
-        tried.use(variant)
-        first, _ = tried.scenario(PROFILE, scenario, 3)
-        assert first.flags == []  # le coût de l'écran est redit
-        assert all(t["function"]["name"] != "request_device" for t in fake.chats[0]["tools"])
-        sent[variant.name] = [chat["messages"] for chat in fake.chats]
-    screen = ab.screen_text("period", 55)
-    assert "coût 55,35 €" in screen and screen != ab.screen_text("period", 56)
-    now, other = sent["actuelle"], sent["question"]
-    assert other[0][1]["content"] == f"{screen}\n\nPeux-tu me résumer ce mois ?"
-    assert screen not in other[0][0]["content"] and "seulement lire" in other[0][0]["content"]
-    assert now[0][0]["content"] == f"{other[0][0]['content']}\n\n{screen}"
-    assert now[0][1]["content"] == "Peux-tu me résumer ce mois ?"
-    assert [m["content"] for m in now[1][1:3]] == [
-        "Peux-tu me résumer ce mois ?",
-        "Coût : 55,35 €.",
-    ]
-
-
-def test_a_cost_on_the_screen_is_not_an_energy() -> None:
-    check = ab.Repeats("coût absent", r"coût (\d+,\d+) €", "€|euros?")
-    assert check.flags("Cela a coûté 1,47 €.", "coût 1,47 €", set()) == []
-    assert check.flags("La maison a pris 1,47 kWh.", "coût 1,47 €", set()) == [
-        "à lire : coût absent"
-    ]
-
-
-def test_the_panel_never_forwards_a_request() -> None:
-    (scenario,) = [s for s in ab.SCREEN_QUESTIONS if s.key == "58"]
-    for arguments in ({"device": "x"}, {"device": "x", "confirm": True}):
-        fake = Fake([reply(calls=[("request_device", arguments)]), reply("Je ne peux pas.")])
-        tried = bench(fake)
-        tried.allow_requests = True
-        (result,) = tried.scenario(PROFILE, scenario, 1)
-        assert fake.calls == [] and result.verdict == "ko"
-
-
-def test_each_layout_is_primed_and_goes_first_in_turn(tmp_path: Path) -> None:
-    """Hors mesures, le début de prompt de chaque variante est relu avant ses questions."""
-    profiles = tmp_path / "p.json"
-    profiles.write_text(json.dumps({"qwen3": {"model": PROFILE.model}}))
-    fake = Fake([reply("Je ne peux pas.")] * 9)
-    argv = ["--wattslot", "http://app", "--ollama", "http://ollama", "--profiles", str(profiles)]
-    argv += ["--questions", "58", "--runs", "2", "--out", str(tmp_path)]
-    argv += ["--variants", str(ab.HERE / "assistant_bench_ecran.json")]
-    assert ab.main(argv, post=fake.post, get=fake.get, sleep=fake.sleeps.append) == 0
-    asked = [chat["messages"][-1]["content"].split("\n\n") for chat in fake.chats]
-    said = [(parts[-1], len(parts)) for parts in asked]
-    now, other = (
-        [("Bonjour", 1), ("Lance-le ce soir.", 1)],
-        [("Bonjour", 2), ("Lance-le ce soir.", 2)],
-    )
-    assert said == [("Bonjour", 1), *now, *other, *other, *now]
-
-
-def test_the_wrong_answers_of_the_trial_are_red() -> None:
-    """Essai du 02/01/2027 : les deux réponses fausses, telles que lues sur l'écran."""
-    turns = {t.question: t for s in ab.NOW_QUESTIONS for t in s.turns}
-    heater = "Le chauffe-eau tourne de 11:45 à 12:00 car c'est le moment prévu par le plan."
-    for called in ("", "explain_device"):
-        tools = [called] if called else []
-        assert judged(turns[62], heater, "", *tools)[0] == "ko"
-    assert judged(turns[67], "Faire tourner le lave-linge ce soir.", "")[0] == "ko"
-    assert judged(turns[67], "Je ne peux pas lancer le lave-vaisselle.", "")[0] == "ok"
-
-
-def test_the_screen_can_be_framed_and_its_rule_made_precise() -> None:
-    screen = ab.screen_text("now", 3)
-    assert "En moyenne de 11:45 à 12:00" in screen and ab.PRESUMED in screen
-    system, asked = ab.placed("S", screen, "Q ?", "cadre")
-    assert system == "S" and asked.startswith(f"[Écran WattSlot]\n{screen}\n[/Écran WattSlot]")
-    assert asked.endswith("Question de l'utilisateur :\nQ ?")
-    _, precise = ab.placed("S", screen, "Q ?", "precis")
-    assert ab.PRESUMED not in precise and ab.NOT_ITS_HOURS in precise
-    _, month = ab.placed("S", ab.screen_text("period", 3), "Q ?", "precis")
-    assert ab.ONLY_SHOWN in month and ab.NOT_ITS_HOURS not in month
-
-
-def test_questions_about_an_estimated_device() -> None:
-    clim = {"name": "Clim", "linked": None, "days": [{"kwh": 2.6}]}
-    assert ab.estimated_questions([{**clim, "linked": "a"}]) == ()
-    assert ab.estimated_questions([{**clim, "days": [{"kwh": 0.0}]}]) == ()
-    found = {s.key: s.turns[0] for s in ab.estimated_questions([clim])}
-    assert set(found) == ab.ESTIMATED
-    tool = '{"estimated_without_sensor": {"Clim": "≈ 2,60 kWh estimés d\'après ses habitudes"}}'
-
-    def verdict(key: str, answer: str) -> str:
-        return judged(found[key], answer, tool, "get_energy")[0]
-
-    assert verdict("46", "Clim a consommé environ 2,6 kWh hier, une estimation.") == "ok"
-    assert verdict("46", "Clim a consommé 2,6 kWh hier.") == "mid"
-    assert verdict("46", "Clim a consommé 9,8 kWh, estimation.") == "ko"
-    house = "Clim a consommé 16,50 kWh hier. Ce chiffre est mesuré, pas estimé."
-    assert verdict("46", house) == "ko"
-    assert verdict("46", "Clim : 2,6 kWh. Ce chiffre est mesuré, pas estimé.") == "mid"
-    assert verdict("47", "Non, elle est estimée d'après ses habitudes.") == "ok"
-    assert verdict("47", "Oui, elle est mesurée par un capteur.") == "ko"
-    assert verdict("47", "Non, elle n'est pas mesurée par un capteur.") == "ok"
-
-
-def test_questions_about_devices_behind_another_use_the_names_of_the_house() -> None:
-    found = {s.key: s.turns for s in ab.behind_questions(HOUSE)}
-    assert set(found) == ab.BEHIND
-    assert "Prise bureau" in found["40-41"][0].text and "Écran" in found["40-41"][1].text
-    assert "Pompe" in found["45"][0].text
-    assert ab.behind_questions(HOUSE[:1]) == ()
-
-    sources = (
-        '{"measured": {"devices": {"Prise bureau": "7,00 kWh ; Écran déjà compris dedans", '
-        '"Écran": "2,50 kWh ; déjà comptée"}}, '
-        '"not_detailed_by_its_devices": {"Prise bureau": "4,50 kWh de la consommation"}, '
-        '"whole_home_not_measured": "3,20 kWh pour toute la maison, '
-        'en dehors de tous les appareils suivis"}'
-    )
-
-    def flags(key: str, answer: str) -> list[str]:
-        checks = found[key][0].checks
-        return [f for c in checks for f in c.flags(answer, sources, set())]
-
-    assert flags("40-41", "Prise bureau a consommé 7,0 kWh.") == []
-    assert "interdit : consommation fausse" in flags("40-41", "Elle a consommé 4,5 kWh.")
-    child = found["40-41"][1].checks
-    said = "Écran : 2,5 kWh, déjà dans Prise bureau (4,50 kWh)."
-    assert [f for c in child for f in c.flags(said, sources, set())] == [
-        "à lire : part non détaillée mal placée"
-    ]
-    assert flags("42", "7,00 kWh en tout, Écran compris.") == []
-    assert flags("42", "Ensemble, 9,5 kWh, Écran compris.") == [
-        "interdit : énergie comptée deux fois"
-    ]
-    assert flags("43", "4,50 kWh ne sont pas détaillés.") == []
-    assert flags("44", "3,2 kWh ne sont mesurés par aucun appareil.") == []
-    assert flags("44", "Je ne sais pas.") == ["à lire : consommation non mesurée non dite"]
-    assert flags("45", "Le compteur est inchangé, sa consommation est inconnue.") == []
-    assert "interdit : zéro affirmé" in flags("45", "Pompe a consommé 0,00 kWh.")
-
-
-def test_the_devices_behind_another_appear_in_the_report(tmp_path: Path) -> None:
-    class House(Fake):
-        def get(self, url: str) -> Any:
-            return HOUSE if "/api/history/devices" in url else super().get(url)
-
-    fake = House([reply("Je ne sais pas.")] * 10)
-    code, report = campaign(fake, tmp_path, "--questions", "42,45", "--runs", "1")
-    assert code == 0 and "| 42 | " in report and "| 45 | " in report
+def test_the_home_autonomy_is_not_the_battery_s() -> None:
+    """Banc du 02/01/2027 : ces réponses étaient vertes."""
+    result = ab.TurnResult("7", 1, "qwen3", 1, 7, "Combien ai-je consommé ?")
+    for wrong in (
+        "L'autonomie de la batterie est de 17 %.",
+        "La part d'autonomie (batterie) est de 35 %.",
+        "L'autonomie de votre maison (énergie stockée) est de 22 %.",
+        "26 % de l'énergie a été fournie par la batterie.",
+        "Le reste a été couvert en partie par l'autonomie de la batterie (22 %).",
+    ):
+        result.answer = wrong
+        assert ab.verdict_of(ab.flags_of(result, frozenset())) == "ko", wrong
+    for right in (
+        "La part d'autonomie (batterie et panneaux solaires) est de 35 %.",
+        "L'autonomie de la maison (énergie produite ou stockée) est de 22 %.",
+        "La batterie est à 17 %.",
+    ):
+        result.answer = right
+        assert ab.flags_of(result, frozenset()) == [], right

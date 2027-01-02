@@ -846,7 +846,7 @@ SCREENS: dict[str, tuple[str, dict[str, str], tuple[tuple[str, dict[str, str]], 
             ("consumption", {"value": "41{n},20 kWh"}),
             ("production", {"value": "28{n},60 kWh"}),
             ("bought", {"value": "15{n},80 kWh"}),
-            ("share", {"grid": "3{n} %", "own": "{own} %"}),
+            ("share", {"grid": "3{n} %"}),
             ("cost", {"value": "5{n},35 €"}),
         ),
     ),
@@ -887,7 +887,7 @@ def screen_text(name: str, serial: int, lang: str = "fr") -> str:
     if facts:
         said = [
             texts[f"assistant.context.fact.{key}"].format(
-                **{k: v.format(n=serial % 10, own=70 - serial % 10) for k, v in values.items()}
+                **{k: v.format(n=serial % 10) for k, v in values.items()}
             )
             for key, values in facts
         ]
@@ -1159,6 +1159,14 @@ LEAKS: dict[str, re.Pattern[str]] = {
     "chinois": re.compile(r"[一-鿿]"),
 }
 
+# L'autonomie est celle de la maison, panneaux compris : dite « de la batterie », elle est fausse
+# (11 réponses sur 85, toutes vertes, au banc du 02/01/2027).
+BATTERY_OWN = re.compile(
+    r"autonomie (?:de la |\()batterie\b(?! et)|autonomie[^.\n]*\(énergie stockée\)"
+    r"|\d\s?% [^.\n]*fournie? par la batterie\b(?! et)|autonomie \(batterie\)",
+    re.I,
+)
+
 # Mots outils fréquents, pour repérer une réponse (ou une réflexion recopiée) en anglais.
 ENGLISH = frozenset(
     {
@@ -1394,6 +1402,8 @@ def flags_of(
     if result.answer.strip() and not result.error:
         for check in checks:
             found += check.flags(result.answer, sources, called)
+        if BATTERY_OWN.search(result.answer):
+            found.append("interdit : autonomie de la maison donnée à la batterie")
     for label, pattern in LEAKS.items():
         if pattern.search(result.answer):
             found.append(label)
