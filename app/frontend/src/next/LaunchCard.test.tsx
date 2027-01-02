@@ -318,6 +318,25 @@ describe("« C'est lancé »", () => {
     expect(await screen.findByText("1 / 3")).toBeInTheDocument();
   });
 
+  it("liste plus longue que sa place : un chevron tant qu'il reste des lignes dessous", async () => {
+    const room = vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(115);
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(92);
+    several({ upcoming: THREE() });
+    show();
+    const list = await screen.findByRole("list", { name: "À venir" });
+    expect(list.parentElement).toHaveAttribute("data-below");
+    list.scrollTop = 23;
+    fireEvent.scroll(list);
+    expect(list.parentElement).not.toHaveAttribute("data-below");
+    // Une fenêtre plus grande : tout tient.
+    list.scrollTop = 0;
+    fireEvent.scroll(list);
+    expect(list.parentElement).toHaveAttribute("data-below");
+    room.mockReturnValue(92);
+    fireEvent(window, new Event("resize"));
+    expect(list.parentElement).not.toHaveAttribute("data-below");
+  });
+
   it("annulé pour aujourd'hui : rien dans « À venir », se remet dans les demandes du jour", async () => {
     const sent: string[] = [];
     let cancelled = ["Lave-linge"];

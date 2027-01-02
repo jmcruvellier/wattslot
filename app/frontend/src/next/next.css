@@ -1969,19 +1969,21 @@ html[data-design="next"] .nx select.nx-period-select {
   position: relative;
 }
 
-/* La liste tient dans la hauteur du détail, au-dessus des boutons : au-delà, elle défile. */
+/* La liste tient dans la hauteur du détail, au-dessus des boutons : trois lignes et un titre (« Cette nuit »). Au-delà,
+ * elle défile. La même hauteur quel que soit le nombre : la maison, dessous, ne bouge pas quand une ligne s'ajoute. */
 .nx-up-frame[data-many] > .nx-up-main {
   --side: clamp(168px, 41%, 260px);
 }
 
 .nx-up-frame[data-many] .nx-launch-text {
-  min-height: calc(var(--row) * 3.6 - var(--s2));
+  min-height: var(--list);
   align-content: center;
   margin-right: calc(var(--side) + var(--s3));
 }
 
 .nx-up-frame[data-many] {
   --row: calc(var(--sz) * 1.65);
+  --list: calc(var(--row) * 3 + var(--xs) * 1.2 + 3px); /* le titre et sa marge, à l'arrondi près */
 }
 
 .nx-up-side {
@@ -1997,12 +1999,30 @@ html[data-design="next"] .nx select.nx-period-select {
 
 .nx .nx-up-list {
   position: relative;
-  max-height: calc(var(--row) * 3.6); /* une demi-ligne dit qu'il y en a d'autres */
+  max-height: var(--list);
   margin: 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.nx-up-list::-webkit-scrollbar {
+  display: none;
+}
+
+/* Une suite, sous la dernière ligne montrée : dans l'espace au-dessus des boutons. */
+.nx-up-side[data-below]::after {
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border: solid var(--text-dim);
+  border-width: 0 1.5px 1.5px 0;
+  content: "";
+  pointer-events: none;
+  transform: rotate(45deg) scale(0.9);
 }
 
 .nx .nx-up-list button {
