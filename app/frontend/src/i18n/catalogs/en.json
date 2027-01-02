@@ -3526,7 +3526,60 @@
         }
       },
       "computed": "Figures from WattSlot",
-      "by": "{from} · {name}"
+      "by": "{from} · {name}",
+      "dictate": {
+        "start": "Dictate",
+        "first": "The sound is sent to {engine} through Home Assistant. WattSlot does not keep it.",
+        "begin": "Start",
+        "end": "Done",
+        "listening": "Listening",
+        "asking": "Allow the microphone if your device asks.",
+        "transcribing": "Transcribing…",
+        "added": "Text added. Read it before sending.",
+        "trouble": {
+          "denied": "Microphone access denied. Allow the microphone in the settings of the browser or the app, then try again.",
+          "no_microphone": "No microphone found on this device.",
+          "busy": "The microphone is already used by another app.",
+          "failed": "The recording did not work. Try again.",
+          "silence": "No speech recognised. Try again closer to the microphone.",
+          "engine": "The speech engine of Home Assistant could not transcribe. Try again.",
+          "timeout": "The speech engine did not answer in time. Try again.",
+          "home": "Home Assistant is not answering. Try again in a moment.",
+          "changed": "The speech engine changed in Home Assistant. Nothing was sent: start again.",
+          "full": "The text box is full, so the dictation was not added. Shorten the text, then start again."
+        },
+        "title": "Dictate a question",
+        "state": {
+          "ready": {
+            "title": "Available where you type your question",
+            "text": "Speech engine of Home Assistant: {engine}. Language: {language}. The sound is sent to it; WattSlot does not keep it."
+          },
+          "insecure": {
+            "title": "Not available at this address",
+            "text": "To use the microphone, open WattSlot over https. You can also use the dictation of your keyboard, if it has one."
+          },
+          "unsupported": {
+            "title": "Not available in this browser",
+            "text": "This browser cannot record the microphone. Try another one, or the dictation of your keyboard."
+          },
+          "disconnected": {
+            "title": "Home Assistant is not connected",
+            "text": "Dictation uses the speech engine of Home Assistant."
+          },
+          "no_engine": {
+            "title": "No speech engine",
+            "text": "Choose the speech-to-text of your assistant in Home Assistant: Settings, Voice assistants."
+          },
+          "unavailable": {
+            "title": "Speech engine unreadable for now",
+            "text": "Home Assistant did not give the list of its assistants. Check again in a moment."
+          },
+          "loading": {
+            "title": "Checking…",
+            "text": "Dictation uses the speech engine of Home Assistant."
+          }
+        }
+      }
     },
     "why_ask": "Ask the assistant",
     "why_ask_question": "Why this plan?",

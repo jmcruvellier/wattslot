@@ -3526,7 +3526,60 @@
         }
       },
       "computed": "Dati di WattSlot",
-      "by": "{from} · {name}"
+      "by": "{from} · {name}",
+      "dictate": {
+        "start": "Dettare",
+        "first": "Il suono viene inviato a {engine} tramite Home Assistant. WattSlot non lo conserva.",
+        "begin": "Inizia",
+        "end": "Termina",
+        "listening": "La ascolto",
+        "asking": "Autorizzi il microfono se il dispositivo lo chiede.",
+        "transcribing": "Trascrizione…",
+        "added": "Testo aggiunto. Lo rilegga prima di inviarlo.",
+        "trouble": {
+          "denied": "Accesso al microfono negato. Autorizzi il microfono nelle impostazioni del browser o dell'app, poi riprovi.",
+          "no_microphone": "Nessun microfono trovato su questo dispositivo.",
+          "busy": "Il microfono è già usato da un'altra app.",
+          "failed": "La registrazione non ha funzionato. Riprovi.",
+          "silence": "Nessuna parola riconosciuta. Riprovi più vicino al microfono.",
+          "engine": "Il motore vocale di Home Assistant non è riuscito a trascrivere. Riprovi.",
+          "timeout": "Il motore vocale non ha risposto in tempo. Riprovi.",
+          "home": "Home Assistant non risponde. Riprovi tra un momento.",
+          "changed": "Il motore vocale è cambiato in Home Assistant. Non è stato inviato nulla: ricominci.",
+          "full": "Il campo è pieno: la dettatura non è stata aggiunta. Accorci il testo, poi ricominci."
+        },
+        "title": "Dettare una domanda",
+        "state": {
+          "ready": {
+            "title": "Disponibile dove scrive la domanda",
+            "text": "Motore vocale di Home Assistant: {engine}. Lingua: {language}. Il suono gli viene inviato; WattSlot non lo conserva."
+          },
+          "insecure": {
+            "title": "Non disponibile a questo indirizzo",
+            "text": "Per usare il microfono, apra WattSlot in https. Può anche usare la dettatura della tastiera, se disponibile."
+          },
+          "unsupported": {
+            "title": "Non disponibile in questo browser",
+            "text": "Questo browser non permette di registrare il microfono. Ne provi un altro, o la dettatura della tastiera."
+          },
+          "disconnected": {
+            "title": "Home Assistant non è connesso",
+            "text": "La dettatura usa il motore vocale di Home Assistant."
+          },
+          "no_engine": {
+            "title": "Nessun motore vocale",
+            "text": "Scelga la trascrizione del suo assistente in Home Assistant: Impostazioni, Assistenti vocali."
+          },
+          "unavailable": {
+            "title": "Motore vocale illeggibile per ora",
+            "text": "Home Assistant non ha fornito l'elenco dei suoi assistenti. Verifichi di nuovo tra un momento."
+          },
+          "loading": {
+            "title": "Verifica in corso…",
+            "text": "La dettatura usa il motore vocale di Home Assistant."
+          }
+        }
+      }
     },
     "why_ask": "Chiedi all'assistente",
     "why_ask_question": "Perché questo piano?",
