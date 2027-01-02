@@ -27,7 +27,7 @@ export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAre
   const [composing, setComposing] = useState(false); // accent ou idéogramme en cours de frappe
   const [atEnd, setAtEnd] = useState(true);
   const dictation = useDictation();
-  const { phase, done, trouble: unheard } = dictation;
+  const { phase, slow, done, trouble: unheard } = dictation;
   const mic = useRef<HTMLButtonElement>(null);
   const before = useRef(phase);
   const ghost = useRef<HTMLDivElement>(null);
@@ -59,7 +59,7 @@ export function Composer({ inputRef, onSend }: { inputRef: RefObject<HTMLTextAre
     setDraft(draft + rest);
     inputRef.current?.focus();
   };
-  const said = phase === "listening" || phase === "transcribing" || phase === "asking" ? `next.ask.dictate.${phase}` : done ? "next.ask.dictate.added" : unheard ? `next.ask.dictate.trouble.${unheard}` : null;
+  const said = phase === "listening" || phase === "transcribing" || phase === "asking" ? `next.ask.dictate.${phase === "transcribing" && slow ? "slow" : phase}` : done ? "next.ask.dictate.added" : unheard ? `next.ask.dictate.trouble.${unheard}` : null;
   const announced = (
     <span className="nx-sr" role="status">
       {said && t(said)}

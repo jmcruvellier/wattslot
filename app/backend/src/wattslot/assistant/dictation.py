@@ -1,5 +1,6 @@
 """Dictée d'une question à l'assistant : le navigateur enregistre quelques secondes de voix, et le
-moteur vocal de l'assistant préféré de Home Assistant les transcrit (``POST /api/stt/<moteur>``).
+moteur vocal de l'assistant préféré de Home Assistant les transcrit (``POST /api/stt/<moteur>``), ou
+Open WebUI si l'utilisateur l'a choisi. L'un ne remplace jamais l'autre de lui-même.
 
 Le son reste en mémoire le temps de l'envoi : il n'est ni écrit sur le disque, ni journalisé. Le
 moteur est celui que l'utilisateur a choisi dans HA, lu à chaque fois et jamais reçu du navigateur.
@@ -9,6 +10,7 @@ https://github.com/home-assistant/core/blob/dev/homeassistant/components/stt/__i
 """
 
 import asyncio
+import hashlib
 import http.client
 import io
 import json
@@ -21,6 +23,7 @@ from urllib.parse import quote
 
 from pydantic import BaseModel
 
+from wattslot.assistant import open_webui
 from wattslot.home_assistant import ConnectionState, HomeAssistantClient
 from wattslot.published_sensors import rest_url
 from wattslot.runtime import HomeAssistantTarget
@@ -29,14 +32,16 @@ SAMPLE_RATE = 16_000
 LONGEST_S = 31  # 30 s dictées, et la fin du dernier morceau
 LARGEST_BYTES = LONGEST_S * SAMPLE_RATE * 2 + 4_096
 TIMEOUT_S = 60.0
+WEB_UI_PREFIX = "open_webui:"  # comme les agents du chat
 
 
 class Dictation(BaseModel):
     """Ce que la page peut proposer : ``unavailable``, la liste des assistants n'a pas pu être
-    lue (à réessayer), à la différence de ``no_engine``, qui se règle dans HA."""
+    lue (à réessayer), à la différence de ``no_engine``, qui se règle dans HA ; ``not_set``, Open
+    WebUI n'a pas d'adresse ou pas de clé."""
 
-    state: Literal["ready", "disconnected", "no_engine", "unavailable"]
-    id: str | None = None  # entité du moteur, rendue avec le son
+    state: Literal["ready", "disconnected", "no_engine", "unavailable", "not_set"]
+    id: str | None = None  # entité du moteur, ou Open WebUI et son adresse ; rendue avec le son
     engine: str | None = None  # nom affiché
     language: str | None = None
 
@@ -89,6 +94,46 @@ async def state_of(client: HomeAssistantClient | None) -> Dictation:
         return Dictation(state="no_engine")
     engine, language = found
     return Dictation(state="ready", id=engine, engine=_name(client, engine), language=language)
+
+
+def _web_ui_id(setting: open_webui.OpenWebUISetting) -> str:
+    """Open WebUI à cette adresse : une autre adresse est un autre destinataire, à annoncer."""
+    return WEB_UI_PREFIX + hashlib.sha256((setting.url or "").encode()).hexdigest()[:16]
+
+
+def web_ui_state(setting: open_webui.OpenWebUISetting) -> Dictation:
+    """``ready`` : réglé, sans rien avoir essayé. Le moteur vocal d'Open WebUI ne se lit pas avec
+    une clé d'API : rien ne dit s'il travaille sur place ou en ligne."""
+    if not setting.ready:
+        return Dictation(state="not_set")
+    return Dictation(state="ready", id=_web_ui_id(setting), engine="Open WebUI")
+
+
+async def transcribe_with_web_ui(
+    setting: open_webui.OpenWebUISetting, audio: bytes, expected: str, language: str | None
+) -> Transcript:
+    if not setting.ready or _web_ui_id(setting) != expected:
+        raise EngineChangedError(expected)
+    try:
+        text = await asyncio.to_thread(open_webui.transcribe, setting, audio, language)
+    except open_webui.OpenWebUIError as error:
+        raise DictationError(_web_ui_code(error)) from error
+    return Transcript(text=_words(text))
+
+
+def _web_ui_code(error: open_webui.OpenWebUIError) -> str:
+    if error.status is not None:
+        return {401: "token_refused", 403: "forbidden"}.get(error.status, "engine_failed")
+    return {"timed out": "timeout", "réponse illisible": "engine_failed"}.get(
+        error.detail, "unreachable"
+    )
+
+
+def _words(text: str) -> str:
+    """Texte reconnu, ou vide s'il n'a ni lettre ni chiffre : sur un son sans parole, Whisper rend
+    « … », qui s'ajoutait à la question (constaté le 02/01/2027)."""
+    text = text.strip()
+    return text if any(character.isalnum() for character in text) else ""
 
 
 async def read_audio(chunks: AsyncIterator[bytes]) -> bytes:
@@ -164,4 +209,4 @@ async def transcribe(
     result = await asyncio.to_thread(_post, url, token, language, audio)
     if result.get("result") != "success":
         raise DictationError("engine_failed")
-    return Transcript(text=str(result.get("text") or "").strip())
+    return Transcript(text=_words(str(result.get("text") or "")))

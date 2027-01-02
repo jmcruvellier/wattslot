@@ -936,7 +936,7 @@
     },
     "open_webui": {
       "title": "Open WebUI",
-      "help": "Um von der Seite Assistent aus mit einem Modell von Open WebUI zu chatten, ohne Home Assistant.",
+      "help": "Open WebUI kann Ihre Stimme transkribieren, Ihre Fragen beantworten oder beides.",
       "url": "Adresse",
       "key": "API-Schlüssel",
       "key_saved": "Schlüssel gespeichert",
@@ -3529,7 +3529,7 @@
       "by": "{from} · {name}",
       "dictate": {
         "start": "Diktieren",
-        "first": "Der Ton wird über Home Assistant an {engine} gesendet. WattSlot speichert ihn nicht.",
+        "first": "Home Assistant transkribiert Ihre Stimme mit {engine}. Sie lesen den Text, bevor Sie ihn an den gewählten Assistenten senden. WattSlot speichert den Ton nicht.",
         "begin": "Starten",
         "end": "Beenden",
         "listening": "Ich höre zu",
@@ -3545,14 +3545,19 @@
           "engine": "Die Spracherkennung von Home Assistant konnte nichts transkribieren. Versuchen Sie es erneut.",
           "timeout": "Die Spracherkennung hat nicht rechtzeitig geantwortet. Versuchen Sie es erneut.",
           "home": "Home Assistant antwortet nicht. Versuchen Sie es gleich noch einmal.",
-          "changed": "Die Spracherkennung wurde in Home Assistant geändert. Es wurde nichts gesendet: Beginnen Sie erneut.",
-          "full": "Das Eingabefeld ist voll, das Diktat wurde nicht hinzugefügt. Kürzen Sie den Text und beginnen Sie erneut."
+          "changed": "Die Spracherkennung wurde geändert. Es wurde nichts gesendet: Beginnen Sie erneut.",
+          "full": "Das Eingabefeld ist voll, das Diktat wurde nicht hinzugefügt. Kürzen Sie den Text und beginnen Sie erneut.",
+          "cut": "WattSlot antwortet nicht. Versuchen Sie es gleich noch einmal.",
+          "web_refused": "Open WebUI lehnt den API-Schlüssel ab. Prüfen Sie ihn unter Einstellungen › Assistent.",
+          "web_forbidden": "Open WebUI erlaubt die Transkription nicht. Prüfen Sie die Rechte Ihres Kontos und des API-Schlüssels in seinen Admin-Einstellungen.",
+          "web_engine": "Open WebUI konnte nicht transkribieren. Prüfen Sie die Spracherkennung in seinen Audio-Einstellungen.",
+          "web_home": "Open WebUI antwortet nicht. Versuchen Sie es gleich noch einmal."
         },
-        "title": "Eine Frage diktieren",
+        "title": "Wer Ihre Stimme transkribiert",
         "state": {
           "ready": {
             "title": "Im Eingabefeld des Assistenten verfügbar",
-            "text": "Spracherkennung von Home Assistant: {engine}. Sprache: {language}. Der Ton wird an sie gesendet; WattSlot speichert ihn nicht."
+            "text": "Spracherkennung: {engine}. Sprache: {language}. Sie lesen den Text, bevor Sie ihn an den gewählten Assistenten senden. WattSlot speichert den Ton nicht."
           },
           "insecure": {
             "title": "Unter dieser Adresse nicht verfügbar",
@@ -3567,8 +3572,8 @@
             "text": "Das Diktat nutzt die Spracherkennung von Home Assistant."
           },
           "no_engine": {
-            "title": "Keine Spracherkennung",
-            "text": "Wählen Sie die Spracherkennung Ihres Assistenten in Home Assistant: Einstellungen, Sprachassistenten."
+            "title": "Keine Spracherkennung in Home Assistant",
+            "text": "Wählen Sie eine Spracherkennung in Home Assistant unter Einstellungen › Sprachassistenten, oder richten Sie unten Open WebUI ein."
           },
           "unavailable": {
             "title": "Spracherkennung derzeit nicht lesbar",
@@ -3577,8 +3582,23 @@
           "loading": {
             "title": "Prüfung…",
             "text": "Das Diktat nutzt die Spracherkennung von Home Assistant."
+          },
+          "web_ready": {
+            "title": "Eingerichtet, nicht geprüft",
+            "text": "Open WebUI nutzt die in seinen Einstellungen gewählte Spracherkennung, auf seinem Server oder online. Ton und Text bleiben in seinem Cache. Sie lesen den Text, bevor Sie ihn an den gewählten Assistenten senden. WattSlot speichert den Ton nicht."
+          },
+          "no_engine_choice": {
+            "title": "Keine Spracherkennung in Home Assistant",
+            "text": "Wählen Sie oben Open WebUI oder eine Spracherkennung in Home Assistant unter Einstellungen › Sprachassistenten."
+          },
+          "not_set": {
+            "title": "Open WebUI ist nicht eingerichtet",
+            "text": "Speichern Sie unten Adresse und API-Schlüssel, oder wählen Sie Home Assistant."
           }
-        }
+        },
+        "by": "Transkribieren mit",
+        "first_web": "Open WebUI transkribiert Ihre Stimme auf seinem Server oder online. Ton und Text bleiben in seinem Cache. Sie lesen den Text, bevor Sie ihn an den gewählten Assistenten senden. WattSlot speichert den Ton nicht.",
+        "slow": "Transkription läuft. Sie kann etwas dauern."
       }
     },
     "why_ask": "Den Assistenten fragen",

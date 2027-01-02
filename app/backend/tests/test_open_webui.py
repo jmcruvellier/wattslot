@@ -27,6 +27,7 @@ from wattslot.assistant.open_webui import (
     merged,
     models,
     stream,
+    transcribe,
 )
 from wattslot.main import create_app
 
@@ -174,7 +175,7 @@ def test_a_network_failure_is_said_in_fixed_words(
     def fail(*_: Any, **__: Any) -> None:
         raise urllib.error.URLError(reason)
 
-    monkeypatch.setattr(urllib.request, "urlopen", fail)
+    monkeypatch.setattr("wattslot.assistant.open_webui._opener.open", fail)
     with pytest.raises(OpenWebUIError) as error:
         models(OpenWebUISetting(url="http://192.0.2.10", api_key=KEY))
 
@@ -447,3 +448,32 @@ def test_an_error_is_the_last_line(tmp_path: Path) -> None:
             "/api/assistant/chat/stream", json={"text": "?", "agent_id": "open_webui:q"}
         )
     assert json.loads(reply.text.splitlines()[-1])["type"] == "error"
+
+
+def test_the_key_does_not_follow_a_redirect_to_another_server(fake: FakeOpenWebUI) -> None:
+    class Redirect(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            self.send_response(302)
+            self.send_header("Location", f"{fake.url}{self.path}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        do_POST = do_GET
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Redirect)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    setting = OpenWebUISetting(url=f"http://127.0.0.1:{server.server_address[1]}", api_key=KEY)
+    try:
+        with pytest.raises(OpenWebUIError, match="302"):
+            models(setting)
+        with pytest.raises(OpenWebUIError, match="302"):
+            transcribe(setting, b"son", "fr")
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert fake.authorizations == []

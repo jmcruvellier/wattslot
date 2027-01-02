@@ -17,6 +17,7 @@ Tout : la description de votre maison, vos réglages, vos mesures et vos plans s
 | Votre navigateur | `api.github.com` | Quand l'application est ouverte, au plus une fois par heure | Rien sur vous : il lit la dernière version de WattSlot pour vous signaler les mises à jour |
 | Home Assistant | votre modèle de langage | Seulement si vous avez branché l'[assistant vocal](assistant.md) | Vos questions et les réponses que WattSlot donne à l'Assist ; avec un modèle local (Ollama), cela reste chez vous |
 | WattSlot (le serveur) | le moteur vocal de Home Assistant | Seulement quand vous dictez une question à l'assistant | Le son de votre question, que WattSlot ne conserve pas ; le moteur choisi dans Home Assistant travaille chez vous ou en ligne |
+| WattSlot (le serveur) | le moteur vocal d'Open WebUI, si vous l'avez choisi pour transcrire | Seulement quand vous dictez une question à l'assistant | Le son de votre question ; Open WebUI garde le son et le texte en cache, et son moteur travaille sur son serveur ou en ligne |
 | WattSlot (le serveur) | votre Open WebUI | Seulement si vous l'avez branché dans les réglages de l'assistant | Vos questions, la conversation en cours et, avec la nouvelle interface, l'écran, le jour ou l'appareil que vous regardez avec ses principaux chiffres, et les réponses des outils de WattSlot |
 
 ## Ce qui ne sort que si vous le décidez

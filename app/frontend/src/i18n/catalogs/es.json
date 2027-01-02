@@ -936,7 +936,7 @@
     },
     "open_webui": {
       "title": "Open WebUI",
-      "help": "Para hablar con un modelo de Open WebUI desde la página Asistente, sin pasar por Home Assistant.",
+      "help": "Open WebUI puede transcribir su voz, responder a sus preguntas, o ambas cosas.",
       "url": "Dirección",
       "key": "Clave de API",
       "key_saved": "clave guardada",
@@ -3529,7 +3529,7 @@
       "by": "{from} · {name}",
       "dictate": {
         "start": "Dictar",
-        "first": "El sonido se envía a {engine} a través de Home Assistant. WattSlot no lo conserva.",
+        "first": "Home Assistant transcribe su voz con {engine}. Usted relee el texto antes de enviarlo al asistente elegido. WattSlot no guarda el sonido.",
         "begin": "Empezar",
         "end": "Terminar",
         "listening": "Le escucho",
@@ -3545,14 +3545,19 @@
           "engine": "El motor de voz de Home Assistant no ha podido transcribir. Vuelva a intentarlo.",
           "timeout": "El motor de voz no ha respondido a tiempo. Vuelva a intentarlo.",
           "home": "Home Assistant no responde. Vuelva a intentarlo en un momento.",
-          "changed": "El motor de voz ha cambiado en Home Assistant. No se ha enviado nada: vuelva a empezar.",
-          "full": "El campo está lleno: el dictado no se ha añadido. Acorte el texto y vuelva a empezar."
+          "changed": "El motor de voz ha cambiado. No se ha enviado nada: vuelva a empezar.",
+          "full": "El campo está lleno: el dictado no se ha añadido. Acorte el texto y vuelva a empezar.",
+          "cut": "WattSlot no responde. Vuelva a intentarlo en un momento.",
+          "web_refused": "Open WebUI rechaza la clave de API. Compruébela en Ajustes › Asistente.",
+          "web_forbidden": "Open WebUI no permite la transcripción. Compruebe los permisos de su cuenta y de la clave de API en sus ajustes de administración.",
+          "web_engine": "Open WebUI no ha podido transcribir. Compruebe el motor de voz en sus ajustes de audio.",
+          "web_home": "Open WebUI no responde. Vuelva a intentarlo en un momento."
         },
-        "title": "Dictar una pregunta",
+        "title": "Quién transcribe su voz",
         "state": {
           "ready": {
             "title": "Disponible donde escribe su pregunta",
-            "text": "Motor de voz de Home Assistant: {engine}. Idioma: {language}. El sonido se le envía; WattSlot no lo conserva."
+            "text": "Motor de voz: {engine}. Idioma: {language}. Usted relee el texto antes de enviarlo al asistente elegido. WattSlot no guarda el sonido."
           },
           "insecure": {
             "title": "No disponible en esta dirección",
@@ -3567,8 +3572,8 @@
             "text": "El dictado usa el motor de voz de Home Assistant."
           },
           "no_engine": {
-            "title": "Ningún motor de voz",
-            "text": "Elija la transcripción de su asistente en Home Assistant: Ajustes, Asistentes de voz."
+            "title": "Ningún motor de voz en Home Assistant",
+            "text": "Elija un motor de voz en Home Assistant, en Ajustes › Asistentes de voz, o configure Open WebUI más abajo."
           },
           "unavailable": {
             "title": "Motor de voz ilegible por ahora",
@@ -3577,8 +3582,23 @@
           "loading": {
             "title": "Comprobando…",
             "text": "El dictado usa el motor de voz de Home Assistant."
+          },
+          "web_ready": {
+            "title": "Configurado, sin comprobar",
+            "text": "Open WebUI usa el motor de voz elegido en sus ajustes, en su servidor o en línea. Guarda el sonido y el texto en su caché. Usted relee el texto antes de enviarlo al asistente elegido. WattSlot no guarda el sonido."
+          },
+          "no_engine_choice": {
+            "title": "Ningún motor de voz en Home Assistant",
+            "text": "Elija Open WebUI arriba, o un motor de voz en Home Assistant, en Ajustes › Asistentes de voz."
+          },
+          "not_set": {
+            "title": "Open WebUI no está configurado",
+            "text": "Guarde su dirección y su clave de API más abajo, o elija Home Assistant."
           }
-        }
+        },
+        "by": "Transcribir con",
+        "first_web": "Open WebUI transcribe su voz en su servidor o en línea. Guarda el sonido y el texto en su caché. Usted relee el texto antes de enviarlo al asistente elegido. WattSlot no guarda el sonido.",
+        "slow": "Transcripción en curso. Puede tardar."
       }
     },
     "why_ask": "Preguntar al asistente",

@@ -4,15 +4,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError } from "../../api";
+import { useI18n } from "../../i18n/I18nProvider";
+import { OPEN_WEBUI } from "./chats";
 import { LONGEST_S, record, RecorderError, unavailable, type Recording } from "./recorder";
 import { useAssistant } from "./useAssistant";
 
 /** ``first`` : dire où part le son, avant d'ouvrir le micro. ``asking`` : autorisation attendue. */
 export type Phase = "off" | "first" | "asking" | "listening" | "transcribing";
-export type Trouble = "denied" | "no_microphone" | "busy" | "failed" | "silence" | "engine" | "timeout" | "home" | "changed" | "full";
+export type Trouble = "denied" | "no_microphone" | "busy" | "failed" | "silence" | "engine" | "timeout" | "home" | "changed" | "full" | "cut" | "web_refused" | "web_forbidden" | "web_engine" | "web_home";
 
 const BARS = 12;
 const EVERY_MS = 100;
+const SLOW_MS = 6_000; // au-delà, dire que l'attente est normale : selon le moteur, elle peut durer
 const LONGEST_TEXT = 4000; // comme la saisie et le serveur
 const TOLD = "wattslot.assistant.dictation"; // moteur vocal déjà annoncé sur cet appareil
 const QUIET = Array.from({ length: BARS }, () => 0);
@@ -40,20 +43,22 @@ export function added(draft: string, text: string): string | null {
   return whole.length > LONGEST_TEXT ? null : whole;
 }
 
-function why(error: unknown): Trouble {
+function why(error: unknown, webUi: boolean): Trouble {
   if (error instanceof RecorderError) {
     const { reason } = error;
     return reason === "denied" || reason === "no_microphone" || reason === "busy" ? reason : "failed";
   }
-  if (!(error instanceof ApiError)) return "home";
+  if (!(error instanceof ApiError)) return "cut";
   if (error.status === 409) return "changed";
   if (error.status === 422) return error.detail === "empty" ? "silence" : "failed";
   if (error.detail === "timeout") return "timeout";
-  return error.status === 502 && error.detail !== "unreachable" && error.detail !== "token_refused" ? "engine" : "home";
+  if (error.status !== 502) return webUi ? "cut" : "home";
+  if (webUi) return error.detail === "token_refused" ? "web_refused" : error.detail === "forbidden" ? "web_forbidden" : error.detail === "unreachable" ? "web_home" : "web_engine";
+  return error.detail !== "unreachable" && error.detail !== "token_refused" ? "engine" : "home";
 }
 
-async function transcribe(sound: Blob, engine: string, signal: AbortSignal): Promise<string> {
-  const response = await fetch(`api/assistant/dictation?engine=${encodeURIComponent(engine)}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: sound, signal });
+async function transcribe(sound: Blob, engine: string, language: string, signal: AbortSignal): Promise<string> {
+  const response = await fetch(`api/assistant/dictation?engine=${encodeURIComponent(engine)}&language=${language}`, { method: "POST", headers: { "Content-Type": "audio/wav" }, body: sound, signal });
   const body = (await response.json().catch(() => null)) as { text?: string; detail?: unknown } | null;
   if (!response.ok) throw new ApiError(response.status, body?.detail ?? null);
   if (typeof body?.text !== "string") throw new ApiError(502, "unreadable");
@@ -68,12 +73,15 @@ interface Running {
 
 export function useDictation() {
   const { dictation, chat, draft, setDraft, writing } = useAssistant();
+  const { language } = useI18n();
   const { reload } = dictation;
   const [phase, setPhase] = useState<Phase>("off");
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [done, setDone] = useState(false); // du texte vient d'être ajouté : à relire
   const [levels, setLevels] = useState(QUIET);
   const [seconds, setSeconds] = useState(0);
+  const [slow, setSlow] = useState(false);
+  const [announced, setAnnounced] = useState<string | null>(null); // moteur nommé par l'avertissement
   const running = useRef<Running | null>(null);
   const loudest = useRef(0); // voix la plus forte depuis le dernier dessin des barres
   const written = useRef(draft);
@@ -92,10 +100,10 @@ export function useDictation() {
     setPhase("off");
   }, []);
 
-  const failed = useCallback((control: AbortController, error: unknown) => {
+  const failed = useCallback(({ control, engine }: Running, error: unknown) => {
     if (control.signal.aborted) return;
     running.current = null;
-    const reason = why(error);
+    const reason = why(error, engine.startsWith(OPEN_WEBUI));
     if (reason === "changed") reload(); // le prochain appui annonce le nouveau moteur
     setTrouble(reason);
     setPhase("off");
@@ -106,13 +114,14 @@ export function useDictation() {
     if (!current?.recording) return;
     const { control, recording } = current;
     current.recording = null;
+    setSlow(false);
     setPhase("transcribing");
     recording
       .finish()
       .catch((error: unknown) => {
         throw new RecorderError("failed", error);
       })
-      .then((sound) => transcribe(sound, current.engine, control.signal))
+      .then((sound) => transcribe(sound, current.engine, language, control.signal))
       .then(
         (text) => {
           if (control.signal.aborted) return;
@@ -123,9 +132,9 @@ export function useDictation() {
           setDone(text !== "" && whole !== null);
           setPhase("off");
         },
-        (error: unknown) => failed(control, error),
+        (error: unknown) => failed(current, error),
       );
-  }, [failed, setDraft]);
+  }, [failed, setDraft, language]);
 
   const begin = () => {
     if (running.current || engine === null) return;
@@ -150,9 +159,15 @@ export function useDictation() {
         loudest.current = 0;
         setPhase("listening");
       },
-      (error: unknown) => failed(control, error),
+      (error: unknown) => failed(current, error),
     );
   };
+
+  useEffect(() => {
+    if (phase !== "transcribing") return;
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "listening") return;
@@ -187,6 +202,10 @@ export function useDictation() {
     return () => document.removeEventListener("keydown", key, true);
   }, [phase, cancel]);
 
+  // Le moteur a changé pendant l'avertissement : il ne revient pas de lui-même avec l'ancien.
+  const outdated = phase === "first" && announced !== engine;
+  if (outdated) setPhase("off");
+
   // Une autre conversation, une réponse qui commence, l'historique ou le volet fermé : le texte
   // n'arrivera pas ailleurs.
   const id = chat?.id ?? null;
@@ -195,12 +214,14 @@ export function useDictation() {
   return {
     ready,
     engine: dictation.data?.engine ?? "",
-    phase,
+    webUi: engine?.startsWith(OPEN_WEBUI) ?? false,
+    phase: outdated ? ("off" as const) : phase,
+    slow,
     trouble,
     done,
     levels,
     seconds,
-    press: () => (told() === engine ? begin() : (setTrouble(null), setDone(false), setPhase("first"))),
+    press: () => (told() === engine ? begin() : (setTrouble(null), setDone(false), setAnnounced(engine), setPhase("first"))),
     begin,
     finish,
     cancel,

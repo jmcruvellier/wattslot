@@ -21,6 +21,7 @@ import ssl
 import threading
 import urllib.error
 import urllib.request
+import uuid
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from typing import Any, Literal
@@ -34,6 +35,7 @@ SETTINGS_KEY = "open_webui"
 AGENT_PREFIX = "open_webui:"  # agent du chat : « open_webui:<modèle> »
 MODELS_TIMEOUT_S = 15
 CHAT_TIMEOUT_S = 120
+VOICE_TIMEOUT_S = 120  # le premier son peut attendre le chargement du modèle vocal
 # Tours d'appels d'outils au plus ; au dernier, plus d'outils proposés : le modèle doit répondre.
 MAX_TOOL_ROUNDS = 6
 
@@ -75,11 +77,13 @@ class HistoryLine(BaseModel):
 
 class OpenWebUIError(Exception):
     """Open WebUI injoignable ou réponse refusée. ``detail`` est le texte rendu à l'écran : écrit
-    ici ou donné par Open WebUI, jamais la clé ni le texte d'une erreur interne."""
+    ici ou donné par Open WebUI, jamais la clé ni le texte d'une erreur interne. ``status`` : code
+    HTTP d'un refus."""
 
-    def __init__(self, detail: str) -> None:
+    def __init__(self, detail: str, status: int | None = None) -> None:
         super().__init__(detail)
         self.detail = detail
+        self.status = status
 
 
 def load(database: sqlite3.Connection) -> OpenWebUISetting:
@@ -135,31 +139,55 @@ def save(database: sqlite3.Connection, setting: OpenWebUISetting) -> None:
         )
 
 
+class _SameServer(urllib.request.HTTPRedirectHandler):
+    """Redirections suivies sur le même serveur seulement, ou de http vers https sur le même hôte :
+    ``urllib`` renvoie l'en-tête ``Authorization`` à l'adresse suivante, quelle qu'elle soit."""
+
+    def redirect_request(
+        self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> urllib.request.Request | None:
+        before, after = origin(req.full_url), origin(newurl)
+        if before is None or after is None:
+            return None
+        secured = (before[0], after[0]) == ("http", "https") and before[1] == after[1]
+        if before != after and not secured:
+            return None  # devient une erreur HTTP 30x
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_SameServer)
+
+
 @contextmanager
 def _response(
-    setting: OpenWebUISetting, path: str, body: object | None, timeout: float
+    setting: OpenWebUISetting,
+    path: str,
+    body: object | None,
+    timeout: float,
+    content_type: str = "application/json",
 ) -> Iterator[Any]:
-    """Réponse ouverte ; un refus, une coupure ou une lecture impossible donne ``OpenWebUIError``,
-    que l'erreur arrive à l'ouverture ou pendant la lecture."""
+    """Réponse ouverte, après l'envoi de ``body`` (des octets partent tels quels) ; un refus,
+    une coupure ou une lecture impossible donne ``OpenWebUIError``, que l'erreur arrive à
+    l'ouverture ou pendant la lecture."""
     if not setting.ready:
         raise OpenWebUIError("Open WebUI non configuré")
     request = urllib.request.Request(
         f"{setting.url}{path}",
-        data=json.dumps(body).encode() if body is not None else None,
+        data=body if body is None or isinstance(body, bytes) else json.dumps(body).encode(),
         method="POST" if body is not None else "GET",
         headers={
             "Authorization": f"Bearer {setting.api_key}",
-            "Content-Type": "application/json",
+            "Content-Type": content_type,
             "User-Agent": f"wattslot/{__version__}",
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _opener.open(request, timeout=timeout) as response:
             yield response
     except urllib.error.HTTPError as error:
         said = _detail(error)
         raise OpenWebUIError(
-            f"HTTP {error.code} : {said}" if said else f"HTTP {error.code}"
+            f"HTTP {error.code} : {said}" if said else f"HTTP {error.code}", error.code
         ) from None
     except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as error:
         raise OpenWebUIError(_unreachable(getattr(error, "reason", error))) from None
@@ -218,6 +246,27 @@ def models(setting: OpenWebUISetting) -> list[Model]:
         ),
         key=lambda m: m.name.lower(),
     )
+
+
+def transcribe(setting: OpenWebUISetting, audio: bytes, language: str | None) -> str:
+    """Texte du son ``audio`` (WAV), par le moteur vocal réglé dans Open WebUI ; vide si aucune
+    parole n'est reconnue. Open WebUI écrit le son et le texte dans son cache."""
+    boundary = uuid.uuid4().hex
+    opening = f"--{boundary}\r\nContent-Disposition: form-data; name="
+    parts = [f'{opening}"language"\r\n\r\n{language}\r\n'.encode()] if language else []
+    parts += [
+        f'{opening}"file"; filename="question.wav"\r\nContent-Type: audio/wav\r\n\r\n'.encode(),
+        audio,
+        f"\r\n--{boundary}--\r\n".encode(),
+    ]
+    sent = f"multipart/form-data; boundary={boundary}"
+    path = "/api/v1/audio/transcriptions"
+    with _response(setting, path, b"".join(parts), VOICE_TIMEOUT_S, sent) as response:
+        found = json.loads(response.read())
+    text = found.get("text") if isinstance(found, dict) else None
+    if not isinstance(text, str):
+        raise OpenWebUIError("réponse illisible")
+    return text.strip()
 
 
 async def complete(

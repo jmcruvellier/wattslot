@@ -20,11 +20,14 @@ const recording = { rate: 48_000, finish: vi.fn(), cancel: vi.fn() };
 let reply: () => Promise<Response>;
 let sent: string[];
 
-function Page({ dictation, settings }: { dictation: Dictation; settings?: boolean }) {
+const WEB: Dictation = { state: "ready", id: "open_webui:1", engine: "Open WebUI", language: null };
+const chooseVoice = vi.fn();
+
+function Page({ dictation, settings, voice = "home_assistant", voices = false }: { dictation: Dictation; settings?: boolean; voice?: string; voices?: boolean }) {
   const [draft, setDraft] = useState("");
   const [chat, choose] = useState("c");
   const input = useRef<HTMLTextAreaElement>(null);
-  const value = { draft, setDraft, chat: { id: chat, lines: [] }, dictation: { data: dictation, loading: false, reload }, writing: null, trouble: null, joined: false, shown: null, engines: [], engine: null, chosen: "", choose: vi.fn(), setOpen: vi.fn(), reload: vi.fn() } as unknown as Assistant;
+  const value = { draft, setDraft, chat: { id: chat, lines: [] }, dictation: { data: dictation, loading: false, reload }, voice, voices, chooseVoice, writing: null, trouble: null, joined: false, shown: null, engines: [], engine: null, chosen: "", choose: vi.fn(), setOpen: vi.fn(), reload: vi.fn() } as unknown as Assistant;
   return (
     <I18nProvider>
       <AssistantProvider value={value}>{settings ? <EngineSettings /> : <Composer inputRef={input} onSend={(text) => sent.push(text)} />}</AssistantProvider>
@@ -63,18 +66,18 @@ describe("dictée", () => {
   it("dit où part le son avant d'ouvrir le micro, une seule fois par moteur", async () => {
     const { unmount } = render(<Page dictation={READY} />);
     await press("Dicter");
-    expect(screen.getByText(/transmis à Voix via Home Assistant/)).toBeInTheDocument();
+    expect(screen.getByText(/Home Assistant transcrit votre voix avec Voix/)).toBeInTheDocument();
     expect(record).not.toHaveBeenCalled();
     await press("Commencer");
     await press("Terminer");
     await waitFor(() => expect(box()).toHaveValue("Combien hier ?"));
     await press("Dicter");
-    expect(screen.queryByText(/transmis à/)).toBeNull();
+    expect(screen.queryByText(/transcrit votre voix/)).toBeNull();
     expect(record).toHaveBeenCalledTimes(2);
     unmount();
     render(<Page dictation={{ ...READY, id: "stt.autre", engine: "Autre" }} />);
     await press("Dicter");
-    expect(screen.getByText(/transmis à Autre/)).toBeInTheDocument();
+    expect(screen.getByText(/votre voix avec Autre/)).toBeInTheDocument();
   });
 
   it("ajoute le texte au brouillon, à relire : rien ne part seul", async () => {
@@ -159,7 +162,7 @@ describe("dictée", () => {
     await listen();
     await press("Terminer");
     expect((await screen.findAllByText(/Rien n'a été envoyé/)).length).toBeGreaterThan(0);
-    expect(fetch).toHaveBeenCalledWith("api/assistant/dictation?engine=stt.voix", expect.anything());
+    expect(fetch).toHaveBeenCalledWith("api/assistant/dictation?engine=stt.voix&language=fr", expect.anything());
     expect(reload).toHaveBeenCalled();
   });
 
@@ -200,9 +203,73 @@ describe("dictée", () => {
     expect(screen.getByText("Indisponible à cette adresse")).toBeInTheDocument();
     vi.mocked(unavailable).mockReturnValue(null);
     rerender(<Page dictation={{ state: "no_engine", id: null, engine: null, language: null }} settings />);
-    expect(screen.getByText("Aucun moteur vocal")).toBeInTheDocument();
+    expect(screen.getByText("Aucun moteur vocal dans Home Assistant")).toBeInTheDocument();
     rerender(<Page dictation={READY} settings />);
     expect(screen.getByText(/Voix\. Langue : français/)).toBeInTheDocument();
+  });
+
+  it("Open WebUI : dit ce qu'il garde, et nomme ses propres échecs", async () => {
+    render(<Page dictation={WEB} voice="open_webui" voices />);
+    await press("Dicter");
+    expect(screen.getByText(/garde le son et le texte en cache/)).toBeInTheDocument();
+    for (const [detail, message] of [
+      ["token_refused", /refuse la clé/],
+      ["forbidden", /n'autorise pas/],
+      ["engine_failed", /Open WebUI n'a pas pu/],
+      ["unreachable", /Open WebUI ne répond pas/],
+    ] as const) {
+      reply = async () => Response.json({ detail }, { status: 502 });
+      const begin = screen.queryByRole("button", { name: "Commencer" });
+      if (begin) await userEvent.click(begin);
+      else await press("Dicter");
+      await userEvent.click(await screen.findByRole("button", { name: "Terminer" }));
+      expect((await screen.findAllByText(message)).length).toBeGreaterThan(0);
+    }
+    reply = () => Promise.reject(new TypeError("coupé"));
+    await press("Dicter");
+    await userEvent.click(await screen.findByRole("button", { name: "Terminer" }));
+    expect((await screen.findAllByText(/WattSlot ne répond pas/)).length).toBeGreaterThan(0);
+  });
+
+  it("un avertissement ne vaut plus si le moteur change avant « Commencer »", async () => {
+    const { rerender } = render(<Page dictation={READY} />);
+    await press("Dicter");
+    rerender(<Page dictation={WEB} voice="open_webui" voices />);
+    expect(screen.queryByRole("button", { name: "Commencer" })).toBeNull();
+    rerender(<Page dictation={READY} />);
+    expect(screen.queryByRole("button", { name: "Commencer" })).toBeNull();
+    rerender(<Page dictation={WEB} voice="open_webui" voices />);
+    await press("Dicter");
+    expect(screen.getByText(/Open WebUI transcrit/)).toBeInTheDocument();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it("dit qu'une transcription peut être longue, sans parler de la première", async () => {
+    reply = () => new Promise(() => undefined);
+    render(<Page dictation={READY} />);
+    await listen();
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Terminer" }));
+      expect(screen.getAllByText("Transcription…").length).toBeGreaterThan(0);
+      act(() => void vi.advanceTimersByTime(6_500));
+      expect(screen.getAllByText("Transcription en cours. Elle peut prendre du temps.").length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Réglages : le choix n'apparaît que s'il y en a un, et Open WebUI n'est pas dit vérifié", async () => {
+    const { rerender } = render(<Page dictation={READY} settings />);
+    expect(screen.queryByLabelText("Transcrire avec")).toBeNull();
+    rerender(<Page dictation={READY} settings voices />);
+    await userEvent.selectOptions(screen.getByLabelText("Transcrire avec"), "Open WebUI");
+    expect(chooseVoice).toHaveBeenCalledWith("open_webui");
+    rerender(<Page dictation={WEB} settings voice="open_webui" voices />);
+    expect(screen.getByText("Configuré, non vérifié")).toBeInTheDocument();
+    rerender(<Page dictation={{ state: "not_set", id: null, engine: null, language: null }} settings voice="open_webui" />);
+    expect(screen.getByLabelText("Transcrire avec")).toHaveValue("open_webui");
+    expect(screen.getByText("Open WebUI n'est pas configuré")).toBeInTheDocument();
   });
 
   it("colle le texte à la suite, sans dépasser la saisie", () => {

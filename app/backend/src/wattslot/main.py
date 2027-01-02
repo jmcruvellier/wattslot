@@ -1012,21 +1012,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return found.model_copy(update={"chat": settings.home_assistant_chat})
 
     @app.get("/api/assistant/dictation")
-    async def get_dictation(request: Request) -> assistant_dictation.Dictation:
-        """Dictée d'une question : le moteur vocal de l'assistant préféré de HA, ou pourquoi elle
-        n'est pas possible."""
+    async def get_dictation(
+        request: Request, via: Literal["home_assistant", "open_webui"] = "home_assistant"
+    ) -> assistant_dictation.Dictation:
+        """Dictée d'une question : le moteur vocal de l'assistant préféré de HA, ou Open WebUI ; ou
+        pourquoi elle n'est pas possible."""
+        if via == "open_webui":
+            setting = open_webui.load(request.app.state.database)
+            return assistant_dictation.web_ui_state(setting)
         return await assistant_dictation.state_of(request.app.state.home_assistant)
 
     @app.post("/api/assistant/dictation")
-    async def post_dictation(request: Request, engine: str) -> assistant_dictation.Transcript:
+    async def post_dictation(
+        request: Request,
+        engine: str,
+        language: Annotated[str | None, Query(pattern="^[a-z]{2}$")] = None,
+    ) -> assistant_dictation.Transcript:
         """Transcrit le son du corps (WAV 16 kHz, mono) ; rien n'en est gardé. 409 si ``engine``,
-        le moteur annoncé à l'utilisateur, n'est plus celui de HA, 422 pour un son refusé, 503
-        sans HA connecté, 502 si son moteur vocal n'a pas répondu."""
-        client = connected_client(request)
-        target = settings.home_assistant
-        if target is None:
-            raise HTTPException(status_code=503, detail="Home Assistant non connecté")
+        le moteur annoncé à l'utilisateur, n'est plus le bon, 422 pour un son refusé, 503 sans HA
+        connecté, 502 si le moteur vocal n'a pas répondu. ``language`` : langue parlée, pour Open
+        WebUI ; HA a la sienne."""
         try:
+            if engine.startswith(assistant_dictation.WEB_UI_PREFIX):
+                audio = await assistant_dictation.read_audio(request.stream())
+                setting = open_webui.load(request.app.state.database)
+                return await assistant_dictation.transcribe_with_web_ui(
+                    setting, audio, engine, language
+                )
+            client = connected_client(request)
+            target = settings.home_assistant
+            if target is None:
+                raise HTTPException(status_code=503, detail="Home Assistant non connecté")
             audio = await assistant_dictation.read_audio(request.stream())
             return await assistant_dictation.transcribe(client, target, audio, engine)
         except assistant_dictation.EngineChangedError as error:

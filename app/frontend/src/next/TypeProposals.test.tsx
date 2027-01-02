@@ -182,10 +182,12 @@ it("pendant l'enregistrement, les choix sont figés", async () => {
   show(<TypesPanel />);
   const row = (await screen.findByRole("checkbox", { name: "TV du salon : Télévision" })).closest(".nx-types-body");
   expect(row).not.toHaveAttribute("inert");
+  // Seul l'enregistrement attend : une lecture qui passerait avant lui ne prend pas sa place.
+  const read = vi.mocked(fetch).getMockImplementation()!;
   let answer: (response: Response) => void = () => undefined;
-  vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+  vi.mocked(fetch).mockImplementation((input, init) => (init?.method === "POST" ? new Promise((resolve) => (answer = resolve)) : read(input, init)));
   await userEvent.click(screen.getByRole("button", { name: "Appliquer les 3 choix" }));
-  expect(row).toHaveAttribute("inert");
+  await waitFor(() => expect(row).toHaveAttribute("inert"));
   answer(Response.json({ proposals: [] }));
   await waitFor(() => expect(open).toHaveBeenCalledWith(null));
 });
