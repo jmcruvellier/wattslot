@@ -54,7 +54,6 @@ let state = NOTHING;
 let readAt = 0;
 let timer: number | null = null;
 let controller: AbortController | null = null;
-let resting = false; // maison éteinte : personne ne lit ces chiffres
 const listeners = new Set<() => void>();
 
 function set(next: State) {
@@ -63,7 +62,7 @@ function set(next: State) {
 }
 
 function read() {
-  if (document.hidden || resting || controller) return; // la précédente court encore : pas de file d'attente
+  if (document.hidden || controller) return; // la précédente court encore : pas de file d'attente
   const own = new AbortController();
   controller = own;
   // Une réponse qui ne vient jamais ne doit pas bloquer les suivantes.
@@ -83,14 +82,8 @@ function read() {
     });
 }
 
-/** Ne relit plus rien tant que l'écran est noir ; relit aussitôt qu'il se rallume. */
-export function restInstant(on: boolean): void {
-  resting = on;
-  if (!on && listeners.size > 0) onShown();
-}
-
 function onShown() {
-  if (document.hidden || resting) return;
+  if (document.hidden) return;
   // Retour après une longue absence : les chiffres d'avant ne passent pas pour ceux du moment.
   if (state.data && Date.now() - readAt > LOST) set({ ...state, lost: true });
   read();

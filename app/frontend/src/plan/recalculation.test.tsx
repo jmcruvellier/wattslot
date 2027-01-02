@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { RUN_EVENT } from "./planView";
-import { forgetPlanning, planSettled, requested, restProgress, usePlanning, useProgress, type Progress } from "./recalculation";
+import { forgetPlanning, planSettled, requested, usePlanning, useProgress, type Progress } from "./recalculation";
 
 let progress: Progress;
 let calls: string[];
@@ -68,26 +68,15 @@ it("un autre calcul fini pendant que la page était cachée n'est pas pris pour 
   render(<Shown />);
   await after(0);
   const done = planSettled();
-  restProgress(true); // l'écran s'éteint avant toute autre lecture
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true); // avant toute autre lecture
   progress = { state: "idle", runs: 3 };
   settle();
   await act(() => done);
   progress = { state: "idle", runs: 4 };
-  restProgress(false);
+  hidden.mockRestore();
+  document.dispatchEvent(new Event("visibilitychange"));
   await after(1_000);
   expect(rereads).toBe(1);
-});
-
-it("écran éteint : plus aucune lecture, puis une dès qu'il se rallume", async () => {
-  render(<Shown />);
-  await after(0);
-  restProgress(true);
-  const before = calls.length;
-  await after(30_000);
-  expect(calls.length).toBe(before);
-  restProgress(false);
-  await after(0);
-  expect(calls.length).toBe(before + 1);
 });
 
 it("serveur qui ne répond plus : l'en-tête ne garde pas un calcul sans fin", async () => {

@@ -2289,6 +2289,31 @@ html[data-design="next"] .nx select.nx-period-select {
   position: absolute;
 }
 
+/* La pièce derrière la baie : chaude le soir, éteinte pendant les heures de sommeil (HouseRoom.tsx). */
+.nx-room {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nx-room[data-shown] {
+  opacity: 1;
+}
+
+.nx-room > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 1.2s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-room > canvas {
+    transition: none;
+  }
+}
+
 /* L'olivier et les plantes, quand le vent les fait bouger (Plants.tsx). */
 .nx-plants {
   position: absolute;
@@ -2302,6 +2327,8 @@ html[data-design="next"] .nx select.nx-period-select {
 
 /* Les batteries : sur la façade, calées sur la maison (HouseBatteries.tsx). */
 .nx-batteries {
+  --halo: #19b37c;
+
   position: absolute;
   container-type: inline-size;
   pointer-events: none;
@@ -2424,6 +2451,109 @@ html[data-design="next"] .nx select.nx-period-select {
   stroke-linecap: round;
 }
 
+/* La lumière derrière le coffret : plus vive la nuit, où elle éclaire un mur sombre. */
+.nx-batteries > svg[data-dark] {
+  --halo: #9df3cf;
+}
+
+.nx-battery-glow > stop {
+  stop-color: var(--halo);
+}
+
+.nx-battery-glow > :nth-child(1) {
+  stop-opacity: 1;
+}
+
+.nx-battery-glow > :nth-child(2) {
+  stop-opacity: 0.85;
+}
+
+.nx-battery-glow > :nth-child(3) {
+  stop-opacity: 0;
+}
+
+.nx-battery-halo {
+  --from: 34px;
+  --to: -34px;
+
+  animation: nx-battery-flow 2.6s linear infinite;
+  will-change: transform, opacity;
+}
+
+.nx-battery-halo[data-way="discharging"] {
+  --from: -34px;
+  --to: 34px;
+}
+
+.nx-battery-halo[data-way="idle"] {
+  animation: nx-battery-breath 4s ease-in-out infinite;
+}
+
+.nx-battery-halo > rect {
+  fill: var(--halo);
+  filter: blur(4.5px);
+}
+
+/* Sur un mur sombre, le repos attirerait plus l'œil qu'une charge. */
+[data-dark] .nx-battery-halo > rect {
+  opacity: 0.8;
+}
+
+@keyframes nx-battery-flow {
+  0% {
+    transform: translateY(var(--from));
+    opacity: 0;
+  }
+
+  14%,
+  62% {
+    opacity: 1;
+  }
+
+  76%,
+  100% {
+    transform: translateY(var(--to));
+    opacity: 0;
+  }
+}
+
+@keyframes nx-battery-breath {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+
+  50% {
+    opacity: 0.95;
+  }
+}
+
+/* Immobile si l'appareil le demande ou n'arrive plus à suivre : en haut, en bas ou tout autour. */
+.nx-moment[data-pace="5"] .nx-battery-halo {
+  animation: none;
+  will-change: auto;
+  transform: translateY(calc(var(--to) * 0.76));
+}
+
+.nx-moment[data-pace="5"] .nx-battery-halo[data-way="idle"] {
+  transform: none;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-battery-halo {
+    animation: none;
+    will-change: auto;
+    transform: translateY(calc(var(--to) * 0.76));
+  }
+
+  .nx-battery-halo[data-way="idle"] {
+    animation: none;
+    transform: none;
+    opacity: 0.6;
+  }
+}
+
 /* En marche : une plaque claire, et son sens. Au repos : un trait. Puissance ancienne : une horloge. */
 .nx-battery-lamp {
   fill: #dcd8ca;
@@ -2447,10 +2577,20 @@ html[data-design="next"] .nx select.nx-period-select {
   stroke-width: 1.4;
 }
 
-/* Boîtiers de moins de 20 px de large : la plaque reste, son sens et l'horloge ne seraient que des taches. */
+.nx-battery-short {
+  display: none;
+  fill: #f3efe2;
+}
+
+/* Boîtiers de moins de 20 px de large : un triangle plein dit le sens ; la plaque, son chevron et l'horloge ne
+   seraient que des taches. */
 @container (max-width: 184px) {
-  :is(.nx-battery-way, .nx-battery-clock) {
+  :is(.nx-battery-lamp, .nx-battery-way, .nx-battery-clock) {
     display: none;
+  }
+
+  .nx-battery-short {
+    display: inline;
   }
 }
 
@@ -11537,46 +11677,6 @@ html:has(.nx-ask[data-large]) {
   margin: 0;
 }
 
-/* Maison éteinte, heures de sommeil : noir, sans rien qui reste à l'écran. Le bouton est l'écran
- * entier : un contour de focus y resterait allumé toute la nuit. */
-.nx-dark {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  max-width: none;
-  height: 100%;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: #000;
-  cursor: none;
-  touch-action: none;
-  user-select: none;
-}
-
-.nx-dark::backdrop {
-  background: none;
-}
-
-.nx .nx-dark > button {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  outline: 0;
-  box-shadow: none;
-  background: none;
-  cursor: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* Rallumée : la maison se voit, le reste du geste ne l'atteint pas encore. */
-.nx-dark[data-waking] {
-  background: none;
-}
-
 /* En hauteur ou presque carré : la maison prend la largeur, deux mesures au-dessus, deux au-dessous. */
 @container (max-aspect-ratio: 1.3) {
   .nx .nx-scene[data-full] > .nx-moment > :is(img, .nx-roofed) {
@@ -11626,7 +11726,7 @@ html:has(.nx-ask[data-large]) {
 }
 
 /* Le reste de la page attend dessous, hors de portée du clavier. */
-.nx:has(.nx-scene[data-full]) :is(.nx-top, .nx-phone-bar, .nx-now > :not(.nx-scene, .nx-dark), .nx-split[data-detail="false"] > .nx-right),
+.nx:has(.nx-scene[data-full]) :is(.nx-top, .nx-phone-bar, .nx-now > :not(.nx-scene), .nx-split[data-detail="false"] > .nx-right),
 .nx:has(.nx-scene[data-full]) > .nx-ask {
   visibility: hidden;
 }

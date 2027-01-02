@@ -2,11 +2,9 @@
 // maison de 581 de large). Ses couleurs sont celles d'une image, comme la photo de la maison :
 // elles ne viennent pas du thème, seul l'écart entre clair et sombre compte.
 
-import plain from "./assets/house-plain.webp";
-import plants from "./assets/house-plants.webp";
 import { mix, type Light, type Moment, type Scene } from "./decor";
-import { HEIGHT, WIDTH, type Point } from "./roof";
-import { PLANTS, type Leaf } from "./wind";
+import { WIDTH, type Point } from "./roof";
+import type { Leaf } from "./wind";
 
 const W = 632;
 const H = 590;
@@ -120,39 +118,6 @@ function strip(image: HTMLCanvasElement, times: number): HTMLCanvasElement {
   return canvas;
 }
 
-let bay: Promise<HTMLCanvasElement | null> | null = null;
-
-/** La baie vitrée à peine réchauffée, pour la nuit. Pas une lampe allumée : WattSlot ne sait rien
- * des lumières de la maison. */
-export function warmBay(): Promise<HTMLCanvasElement | null> {
-  const read = (source: string) =>
-    new Promise<HTMLImageElement | null>((resolve) => {
-      const image = new Image();
-      image.onload = () => resolve(image);
-      image.onerror = () => resolve(null);
-      image.src = source;
-    });
-  return (bay ??= Promise.all([read(plain), read(plants)]).then(([house, before]) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = WIDTH;
-    canvas.height = HEIGHT;
-    const context = canvas.getContext("2d");
-    if (!house || !context) return null;
-    context.clip(new Path2D("M322 378L446 377V540H404L372 556 322 548zM458 376H580V587H494L458 592z"));
-    context.drawImage(house, 0, 0, WIDTH, HEIGHT);
-    context.globalCompositeOperation = "multiply";
-    context.fillStyle = "#ffd08a";
-    context.fillRect(0, 0, WIDTH, HEIGHT);
-    context.globalCompositeOperation = "lighter";
-    context.fillStyle = "rgb(40 22 4)";
-    context.fillRect(0, 0, WIDTH, HEIGHT);
-    // Pas sur les plantes, qui peuvent bouger devant.
-    context.globalCompositeOperation = "destination-out";
-    if (before) context.drawImage(before, PLANTS.x, PLANTS.y, PLANTS.width, PLANTS.height);
-    return canvas;
-  }));
-}
-
 export interface Bounds {
   left: number;
   top: number;
@@ -240,10 +205,9 @@ export interface Look {
 
 /** Prépare un décor ; rend le dessin du ciel et celui de devant, à un instant en secondes. Ce qui ne
  * bouge pas (fond, astre, bords fondus) n'est calculé qu'une fois par taille de toile. */
-export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasElement | null) {
+export function painter({ light, scene, dark, panels }: Look) {
   const of = (colours: Shades) => colours[light.from].map((value, index) => mix(value, colours[light.to][index], light.part)) as Colour;
   const night = mix(light.from === "night" ? 1 : 0, light.to === "night" ? 1 : 0, light.part);
-  const dusk = mix(light.from === "dusk" ? 1 : 0, light.to === "dusk" ? 1 : 0, light.part);
   const covered = scene.sky === "covered";
   const open = scene.sky === "clear" || scene.sky === "broken";
   const [high, low] = (covered ? (dark ? GREY : GREY_LIGHT) : CLEAR).map(of);
@@ -420,15 +384,6 @@ export function painter({ light, scene, dark, panels }: Look, warm: HTMLCanvasEl
       });
     }
     through(context, frontMask);
-    const glow = Math.max(night * 0.5, dusk * 0.25);
-    if (warm && glow > 0) {
-      // Derrière la pluie et la neige, déjà dessinées.
-      context.globalCompositeOperation = "destination-over";
-      context.globalAlpha = glow;
-      context.drawImage(warm, HOUSE.x, HOUSE.y, HOUSE.width, HEIGHT * SCALE);
-      context.globalCompositeOperation = "source-over";
-      context.globalAlpha = 1;
-    }
   };
 
   // Images par seconde : rien pour un ciel vide et calme, peu pour des nuages, plus pour ce qui tombe.

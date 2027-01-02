@@ -26,7 +26,7 @@ import { reopenPace, usePace, widenPace } from "./pace";
 import { Pictured } from "./Pictured";
 import { RoofedHouse } from "./RoofedHouse";
 import { windOf } from "./wind";
-import { lightAt, rememberDaylight, rememberedDaylight, sceneOf, toneOf, type Daylight } from "./decor";
+import { glowOf, lightAt, rememberDaylight, rememberedDaylight, sceneOf, toneOf, type Daylight } from "./decor";
 import { roofOf } from "./roof";
 import { DeviceGlyph, Glyph } from "./icons";
 import { ChargeForecast, DayNotices, optionsOf, SunText, useFullChargeOn, WeekCharge } from "./notices";
@@ -37,7 +37,7 @@ import { usePanel, useRequestsTab, type Which } from "./panel";
 import { SHOWN } from "./wall";
 import { DaySummary, type SummaryTab } from "./Report";
 import { useShell } from "./shell";
-import { DarkScreen, useHouseSleep } from "./sleep";
+import { useLightsOut } from "./sleep";
 import Timeline from "./Timeline";
 import UpNext from "./UpNext";
 import { Btn, Message, Plain, Split, Tabs } from "./ui";
@@ -160,6 +160,7 @@ function DayCost({ cost }: { cost: number | null }) {
 }
 
 // Chargé à part : le ciel vient après la maison et ses mesures.
+const HouseRoom = lazy(() => import("./HouseRoom"));
 const HouseSky = lazy(() => import("./HouseSky"));
 const Plants = lazy(() => import("./Plants"));
 
@@ -206,13 +207,12 @@ interface MomentProps {
   report: DayReport | undefined;
 }
 
-/** La place de la maison, dans la page ou en plein écran. Éteinte la nuit, rien n'est dessiné. */
+/** La place de la maison, dans la page ou en plein écran. */
 function Moment(props: MomentProps) {
   const { panel, open } = usePanel();
   const frame = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
   const { full, onClick } = useFullScreen(panel ? () => open(null) : null);
-  const { dark, wake } = useHouseSleep(full);
   return (
     <>
       {/* Sa place dans la page, gardée : au retour, rien n'a bougé. */}
@@ -226,9 +226,8 @@ function Moment(props: MomentProps) {
           onClick(event);
         }}
       >
-        {dark !== "asleep" && <House {...props} full={full} />}
+        <House {...props} full={full} />
       </div>
-      {dark !== "lit" && <DarkScreen dark={dark} wake={wake} />}
     </>
   );
 }
@@ -263,6 +262,8 @@ function House({ view, loading: reading, report, full }: MomentProps & { full: b
   const [bare, setBare] = useState<string | null>(null);
   const light = daylight && lightAt(daylight, minute);
   const tone = light && toneOf(light, scene);
+  const out = useLightsOut();
+  const glow = light ? glowOf(light) : 0;
   const shade = tone ? `url("#${SHADE}")` : undefined;
   const items: { which: Which; name: string; value: string; state: string; off?: boolean }[] = [];
   // Tant que la vue du jour n'est pas lue, rien ne dit qu'un relevé manque.
@@ -315,6 +316,11 @@ function House({ view, loading: reading, report, full }: MomentProps & { full: b
       {roof ? <RoofedHouse groups={roof} bare={bare} shade={shade} /> : (
         // Tant que la maison n'est pas lue, son toit n'est pas connu : pas de panneaux qui changent sous les yeux.
         <Pictured as="img" source={picture} bare={bare} waiting={!house.ready} style={{ filter: shade }} />
+      )}
+      {house.ready && out !== null && (
+        <Suspense fallback={null}>
+          <HouseRoom out={out} glow={glow} windy={bare !== null} shade={shade} roofed={roof !== null} />
+        </Suspense>
       )}
       {house.ready && !still && (sway > 0 || bare !== null) && (
         <Suspense fallback={null}>

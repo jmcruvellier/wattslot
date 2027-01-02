@@ -1,5 +1,6 @@
-# Statistiques de téléchargement de WattSlot, relevées toutes les heures (lot statistiques de
-# diffusion). Le script `dev/tools/download_stats.py` relève les téléchargements de l'image
+# Statistiques de téléchargement de WattSlot, relevées chaque nuit et à la demande (lot
+# statistiques de diffusion). Le script `dev/tools/download_stats.py` relève les
+# téléchargements de l'image
 # `ghcr.io/jmcruvellier/wattslot` (total et par version, lus sur la page publique du paquet :
 # c'est elle que tirent l'extension Home Assistant et Docker), ceux des assets des releases
 # (l'API GitHub, aucun asset pour l'instant) et, avec un jeton, les clones du dépôt sur 14
@@ -8,8 +9,10 @@
 # Le résultat est déposé sur la branche `stats` (jamais sur `main`, protégée) :
 # - `dev/stats/downloads.json` : snapshot de la dernière exécution ;
 # - `dev/stats/history.jsonl` : une ligne par nuit et par lancement à la main, pour garder
-#   l'historique au-delà des 14 jours de l'API traffic. Les relevés horaires n'y écrivent pas,
-#   pour ne pas le faire grossir 24 fois plus vite.
+#   l'historique au-delà des 14 jours de l'API traffic. Un lancement avec `historique: false`
+#   n'y écrit pas : c'est celui des relevés horaires, demandés de l'extérieur (Home Assistant)
+#   parce que GitHub retarde ou saute ses propres tâches planifiées. Ils le feraient grossir 24
+#   fois plus vite.
 #
 # Le `GITHUB_TOKEN` de la CI suffit pour les releases (API publique) ; pour les clones, si
 # l'API traffic le refuse, poser un PAT avec scope `repo` (ou permission « Traffic ») dans le
@@ -18,12 +21,16 @@ name: Stats de téléchargement
 
 on:
   schedule:
-    # Toutes les heures, à la minute 17 (UTC). GitHub décale volontiers les tâches planifiées
-    # (jusqu'à plusieurs heures à l'heure pile, quand tous les dépôts lancent les leurs) : une
-    # minute moins demandée limite le retard.
-    - cron: "17 4 * * *" # relevé de nuit, gardé dans l'historique
-    - cron: "17 0-3,5-23 * * *" # relevés horaires, snapshot seulement
+    # Chaque nuit à 4 h 17 (UTC). GitHub décale volontiers les tâches planifiées (jusqu'à
+    # plusieurs heures à l'heure pile, quand tous les dépôts lancent les leurs) : une minute
+    # moins demandée limite le retard.
+    - cron: "17 4 * * *"
   workflow_dispatch:
+    inputs:
+      historique:
+        description: Garder ce relevé dans l'historique
+        type: boolean
+        default: true
 
 permissions:
   contents: write # branche stats
@@ -53,13 +60,13 @@ jobs:
       - name: Collecte
         env:
           GITHUB_TOKEN: ${{ secrets.STATS_PAT || secrets.GITHUB_TOKEN }}
-          PLANIFICATION: ${{ github.event.schedule }}
+          HISTORIQUE: ${{ inputs.historique }} # vide pour le relevé de nuit
         # `--history` est toujours passé : c'est lui qui fait échouer le relevé quand l'image est
-        # illisible, au lieu de publier des zéros. Le fichier d'un relevé horaire est jeté.
+        # illisible, au lieu de publier des zéros. Le fichier d'un relevé hors historique est jeté.
         run: |
           mkdir -p dev/stats
           history=dev/stats/history.jsonl
-          if [ "$PLANIFICATION" = "17 0-3,5-23 * * *" ]; then
+          if [ "$HISTORIQUE" = "false" ]; then
             history="$RUNNER_TEMP/history.jsonl"
           fi
           python "$RUNNER_TEMP/download_stats.py" --json --clones --history "$history" \

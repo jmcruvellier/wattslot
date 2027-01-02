@@ -7,7 +7,7 @@
 //   2 : plantes et eau encore moins fines
 //   3 : ciel immobile, plus de feuilles
 //   4 : plantes, pluie, neige et brouillard immobiles
-//   5 : piscine immobile, en dernier : son courant dit que la pompe tourne
+//   5 : piscine et lumière des batteries immobiles, en dernier : elles disent ce qui marche
 
 import { useSyncExternalStore } from "react";
 
