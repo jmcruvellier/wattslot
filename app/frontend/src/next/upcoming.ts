@@ -1,4 +1,4 @@
-// Ce qui reste à venir aujourd'hui et la nuit suivante : appareils à lancer, durées déjà placées et
+// Ce qui reste à venir aujourd'hui et, dès midi, la nuit suivante : appareils à lancer, durées déjà placées et
 // charge complète proposée ou programmée. Tiré des vues d'aujourd'hui et de demain, sans calcul de
 // plus. Ce qui tourne déjà n'y est pas : « En cours et ensuite » le montre.
 
@@ -28,6 +28,8 @@ export type Upcoming = Common &
   );
 
 const DAY_MIN = 1440;
+// Avant midi, demain allongerait la liste sans rien à préparer : à minuit passé, une charge de 3 h du
+// lendemain était annoncée 27 heures plus tôt. Ensuite, il reste au moins 12 heures avant chaque départ.
 const NOON_MIN = 720;
 
 export const applianceOf = (cycle: string): string => cycle.replace(/ #\d+$/, "");
@@ -37,8 +39,9 @@ export function upcoming(view: DayView, tomorrow: DayView | undefined, rows: Day
   const following = tomorrow?.day === next ? tomorrow : undefined;
   // Fin de la nuit qui vient, dite par le serveur : le capteur « Prochaine action » s'y tient aussi.
   const until = following?.night_end_hour == null ? null : following.night_end_hour * 60;
+  const ahead = now >= NOON_MIN; // demain compte
   // Le matin, « cette nuit » serait la nuit passée.
-  const whenOf = (minute: number): When => (minute < DAY_MIN ? "today" : until !== null && minute - DAY_MIN < until && now >= NOON_MIN ? "night" : "tomorrow");
+  const whenOf = (minute: number): When => (minute < DAY_MIN ? "today" : until !== null && minute - DAY_MIN < until && ahead ? "night" : "tomorrow");
   const found: Upcoming[] = [];
 
   for (const action of view.upcoming ?? (view.next_action ? [view.next_action] : [])) {
@@ -62,7 +65,7 @@ export function upcoming(view: DayView, tomorrow: DayView | undefined, rows: Day
     if (seg) found.push({ id: `runtime:${row.device}`, kind: "runtime", device: row.device, at: seg.start * 60, end: seg.end * 60, when: "today" });
   }
   const seen = new Set(found.map((item) => item.id));
-  for (const row of following?.timeline.rows ?? []) {
+  for (const row of (ahead && following?.timeline.rows) || []) {
     if (row.kind === "battery" || until === null) continue;
     for (const bar of row.planned) {
       if (bar.carried || bar.launched || bar.start_hour * 60 >= until) continue;
@@ -80,7 +83,7 @@ export function upcoming(view: DayView, tomorrow: DayView | undefined, rows: Day
   }
 
   // À son heure, rien ne dit s'il tourne : l'annonce quitte la liste.
-  for (const [day, base, runs] of [[view.day, 0, view.announced], [next, DAY_MIN, following?.announced]] as const) {
+  for (const [day, base, runs] of [[view.day, 0, view.announced], [next, DAY_MIN, ahead ? following?.announced : undefined]] as const) {
     for (const run of runs ?? []) {
       const at = base + run.start_hour * 60;
       if (at <= now || (base > 0 && (until === null || at - base >= until))) continue;
@@ -94,7 +97,8 @@ export function upcoming(view: DayView, tomorrow: DayView | undefined, rows: Day
     const day = base(option);
     return day !== null && option.from_hour !== null && option.to_hour !== null && day + option.to_hour * 60 > now;
   });
-  if (options.length > 0) {
+  // Une seule décision : tant qu'une option reste possible aujourd'hui, celles de demain se lisent avec elle.
+  if (options.length > 0 && (ahead || options.some((option) => option.day === view.day))) {
     const starts = options.map((option) => (base(option) ?? 0) + (option.from_hour ?? 0) * 60);
     const at = Math.min(...starts);
     const first = options[starts.indexOf(at)];
