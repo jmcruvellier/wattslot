@@ -87,21 +87,26 @@ def spread_shape(
     since: datetime | None = None,
     until: datetime | None = None,
     days: int = 1,
+    step: timedelta = SHAPE_STEP,
+    end: datetime | None = None,
 ) -> dict[int, float]:
-    """kWh par heure selon la forme du cycle démarré à ``start``.
+    """kWh par heure selon la forme du cycle démarré à ``start``, une part par ``step``.
 
     Avec ``since`` / ``until``, seule la partie de la forme entre ces bornes sert, renormalisée
-    pour porter toute l'énergie. Vide si cette partie est vide : l'appelant répartit alors à
-    puissance constante.
+    pour porter toute l'énergie. Avec ``end``, la dernière part, entamée, finit là avec toute son
+    énergie. Vide si cette partie est vide : l'appelant répartit alors à puissance constante.
     """
     pieces: list[tuple[datetime, datetime, float]] = []
     for index, part in enumerate(shape or []):
-        low, high = start + SHAPE_STEP * index, start + SHAPE_STEP * (index + 1)
+        low, high = start + step * index, start + step * (index + 1)
+        if end is not None and low < end < high:
+            pieces.append((low, end, part))
+            continue
         low, high = max(low, since or low), min(high, until or high)
         if high > low and part > 0:
             # part fois durée est une durée, arrondie à la microseconde comme dans la v1 :
             # l'ordre des opérations est gardé pour des résultats identiques.
-            pieces.append((low, high, part * (high - low) / SHAPE_STEP))
+            pieces.append((low, high, part * (high - low) / step))
     total = sum(weight for _, _, weight in pieces)
     if total <= 0:
         return {}
@@ -117,13 +122,27 @@ def spread_shape(
 
 def planned_hourly(cycle: PlannedCycle, days: int = 1) -> dict[int, float]:
     """kWh par heure d'un cycle placé, pas encore lancé (``days=2`` : avec sa part du
-    lendemain, heures 24, 25…)."""
+    lendemain, heures 24, 25…).
+
+    Une forme tient dans son créneau. Plus de parts qu'il n'en demande (chauffe-eau dont la durée
+    suit la température) : resserrée. Seule sa dernière part, entamée, passe minuit : ramenée à
+    la fin du cycle. Sinon cette énergie retombait à 0 h du même jour et échappait au calcul : un
+    départ de 21 h fini à minuit était vu moins cher qu'il n'est (constaté le 02/01/2027)."""
     day = datetime(2000, 1, 1)
     start = day + timedelta(minutes=cycle.start_min)
-    by_hour = spread_shape(start, cycle.shape, cycle.energy_kwh, days=days)
+    end = day + timedelta(minutes=cycle.end_min)
+    step, last = SHAPE_STEP, None
+    if cycle.shape and end > start:
+        parts = len(cycle.shape)
+        if parts > math.ceil((end - start) / SHAPE_STEP):
+            # Borne : le pas est arrondi à la microseconde, qui suffirait à passer minuit.
+            step, last = (end - start) / parts, end
+        elif cycle.end_min <= DAY_MIN < cycle.start_min + parts * (SHAPE_STEP.seconds // 60):
+            last = end
+    by_hour = spread_shape(start, cycle.shape, cycle.energy_kwh, days=days, step=step, end=last)
     if by_hour or cycle.end_min <= cycle.start_min:
         return by_hour
-    return spread(start, day + timedelta(minutes=cycle.end_min), cycle.energy_kwh, days)
+    return spread(start, end, cycle.energy_kwh, days)
 
 
 def mean_scale(scales: Sequence[float], start_min: int, end_min: int) -> float:
