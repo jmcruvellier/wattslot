@@ -1,0 +1,11 @@
+{
+  "avant": {
+    "screen": "systeme"
+  },
+  "cadre": {
+    "screen": "cadre"
+  },
+  "precis": {
+    "screen": "precis"
+  }
+}

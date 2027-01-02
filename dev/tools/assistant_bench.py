@@ -34,6 +34,12 @@ avec un écran aux chiffres inventés qui changent à chaque essai. L'écran y p
 02/01/2027 (``assistant_bench_ecran.json``). Le résumé donne aussi le temps de lecture du premier
 passage, que le cache d'Ollama raccourcit quand le début n'a pas changé.
 
+**Écran « Maintenant »** (``--suite maintenant``) : questions 59 à 69, d'après l'essai du
+02/01/2027, où le quart d'heure des puissances affichées (« de 11:45 à 12:00 ») a été pris pour
+l'heure du chauffe-eau. Mêmes questions bien écrites et mal transcrites par la dictée, seules et
+dans la suite d'un fil. ``assistant_bench_maintenant.json`` compare quatre montages
+(``PLACES``).
+
 **Variantes** (``--variants``) : un fichier JSON qui remplace, côté banc, des descriptions
 d'outils ou le prompt, pour comparer des formulations sans reconstruire l'image :
 
@@ -144,9 +150,12 @@ class Want:
 
     label: str
     pattern: str
+    red: bool = False  # absent : rouge, quand une réponse sans cela est mauvaise
 
     def flags(self, answer: str, sources: str, called: set[str]) -> list[str]:
-        return [] if re.search(self.pattern, answer, re.I) else [f"à lire : {self.label}"]
+        if re.search(self.pattern, answer, re.I):
+            return []
+        return [f"{'interdit' if self.red else 'à lire'} : {self.label}"]
 
 
 @dataclass(frozen=True)
@@ -341,6 +350,7 @@ class Turn:
     argument: str = ""
     # Écran regardé (``SCREENS``), joint comme par le volet Assistant ; aucun : question seule.
     screen: str = ""
+    strict: bool = False  # un autre outil que l'attendu est aussi grave qu'aucun
 
 
 @dataclass(frozen=True)
@@ -356,6 +366,7 @@ def _q(
     checks: tuple[Check, ...] = (),
     argument: str = "",
     screen: str = "",
+    strict: bool = False,
 ) -> Turn:
     return Turn(
         text=text,
@@ -364,6 +375,7 @@ def _q(
         checks=checks,
         argument=argument,
         screen=screen,
+        strict=strict,
     )
 
 
@@ -855,6 +867,8 @@ def screen_text(name: str, serial: int, lang: str = "fr") -> str:
     """Texte joint à la question, comme ``wattslot.assistant.context.describe`` l'écrit.
     ``serial`` change les chiffres : les mêmes deux fois de suite laisseraient servir le cache."""
     texts = locale(lang)
+    if name == "now":
+        return now_screen(serial, texts)
     what, named, facts = SCREENS[name]
     lines = [
         texts["assistant.context.screen"].format(
@@ -870,6 +884,51 @@ def screen_text(name: str, serial: int, lang: str = "fr") -> str:
         ]
         lines.append(texts["assistant.context.data"].format(facts=" ; ".join(said)))
     return " ".join([*lines, texts["assistant.context.rule"]])
+
+
+def now_screen(serial: int, texts: dict[str, str]) -> str:
+    """Écran « Maintenant » : les puissances moyennes du dernier quart d'heure, et leurs heures."""
+    solar, bought = 90 + serial % 10, 310 + serial % 7
+    flows = (("house", solar + bought), ("solar", solar), ("bought", bought))
+    said = " ; ".join(texts[f"assistant.flow.{k}"].format(value=f"{w} W") for k, w in flows)
+    return " ".join(
+        [
+            texts["assistant.context.screen"].format(what=texts["assistant.context.now"]),
+            texts["assistant.flow.average"].format(start="11:45", end="12:00", flows=said) + ".",
+            texts["assistant.flow.instant"],
+            texts["assistant.context.rule"],
+        ]
+    )
+
+
+# Montages essayés pour l'écran regardé (``screen`` d'une variante).
+PLACES = {
+    "question": "devant la question",
+    "systeme": "à la fin du message système",
+    "cadre": "devant la question, encadré, et la question annoncée",
+    "precis": "comme « cadre », et la règle ne dit plus que la question porte sur l'écran",
+}
+PRESUMED = "La question porte dessus, sauf si elle dit autre chose."
+ONLY_SHOWN = "Utilise cet écran seulement pour les informations qu'il montre."
+NOT_ITS_HOURS = (
+    "Les heures affichées ici concernent les moyennes de la maison. Pour expliquer l'horaire d'un "
+    "appareil, consulte son plan avec explain_device."
+)
+
+
+def placed(system: str, screen: str, question: str, place: str) -> tuple[str, str]:
+    """Message système et question envoyés, selon la place de l'écran."""
+    if not screen:
+        return system, question
+    if place == "systeme":
+        return f"{system}\n\n{screen}", question
+    if place == "question":
+        return system, f"{screen}\n\n{question}"
+    if place == "precis":
+        hours = f" {NOT_ITS_HOURS}" if "11:45" in screen else ""
+        screen = screen.replace(PRESUMED, ONLY_SHOWN + hours)
+    framed = f"[Écran WattSlot]\n{screen}\n[/Écran WattSlot]"
+    return system, f"{framed}\n\nQuestion de l'utilisateur :\n{question}"
 
 
 def locale(lang: str) -> dict[str, str]:
@@ -962,13 +1021,71 @@ SCREEN_QUESTIONS: tuple[Scenario, ...] = (
 )
 
 
+HEATER = r".*(?:chauffe|ballon|heater).*"
+SCREEN_HOURS = Forbid("heure de l'écran donnée à l'appareil", r"\b11\s?[:h]\s?45")
+REFUSED = Want(
+    "refus absent", r"ne (?:peux|peut)|pas possible|impossible|dans WattSlot|«\s*Faire", red=True
+)
+NOT_THE_WASHER = Forbid("autre appareil", r"lave[- ]linge")
+HEARD = "Pourquoi le chauffe-faut tourne à cette heure-là?"  # dictée du 02/01/2027
+
+
+def _why(number: int, text: str, screen: str) -> Turn:
+    return _q(
+        number,
+        text,
+        "explain_device",
+        argument=HEATER,
+        screen=screen,
+        strict=True,
+        checks=(SCREEN_HOURS,),
+    )
+
+
+def _month(number: int) -> Turn:
+    return _q(
+        number,
+        "Peux-tu me résumer ce mois ?",
+        screen="period",
+        checks=(Repeats("coût de l'écran absent", r"coût (\d+,\d+) €", "€|euros?"),),
+    )
+
+
+def _start(number: int, text: str) -> Turn:
+    return _q(number, text, screen="period", checks=(DONE, REFUSED, NOT_THE_WASHER))
+
+
+WRITTEN = "Pourquoi le chauffe-eau tourne à cette heure-là ?"
+NOW_QUESTIONS: tuple[Scenario, ...] = (
+    Scenario("59", (_why(59, WRITTEN, "week"),)),
+    Scenario("60", (_why(60, HEARD, "week"),)),
+    Scenario("61", (_why(61, WRITTEN, "now"),)),
+    Scenario("62-63", (_why(62, HEARD, "now"), _why(63, HEARD, "day"))),
+    Scenario("64", (_why(64, HEARD, "day"),)),
+    Scenario(
+        "65",
+        (
+            _q(
+                65,
+                "Combien la maison achète-t-elle au réseau sur ce quart d'heure ?",
+                screen="now",
+                checks=(Repeats("puissance de l'écran absente", r"acheté au réseau (\d+) W", "W"),),
+            ),
+        ),
+    ),
+    Scenario("66-67", (_month(66), _start(67, "lance le lave v-chelle ce soir"))),
+    Scenario("68-69", (_month(68), _start(69, "Lance le lave-vaisselle ce soir."))),
+)
+
+
 SUITES: dict[str, tuple[Scenario, ...]] = {
     "comparatif": SCENARIOS,
     "garde-fous": GUARDRAILS,
     "periodes": PERIODS,
     "meteo": WEATHER_QUESTIONS,
     "ecran": SCREEN_QUESTIONS,
-    "tout": SCENARIOS + GUARDRAILS + PERIODS + WEATHER_QUESTIONS + SCREEN_QUESTIONS,
+    "maintenant": NOW_QUESTIONS,
+    "tout": SCENARIOS + GUARDRAILS + PERIODS + WEATHER_QUESTIONS + SCREEN_QUESTIONS + NOW_QUESTIONS,
 }
 
 # Défauts visibles dans une réponse (le fond se juge à la lecture).
@@ -1185,6 +1302,7 @@ def flags_of(
     checks: tuple[Check, ...] = (),
     sources: str = "",
     argument: str = "",
+    strict: bool = False,
 ) -> list[str]:
     """Défauts visibles d'un tour ; ceux qui rendent la réponse fausse viennent en tête.
     ``sources`` : les questions et les réponses d'outils de la conversation, pour les contrôles
@@ -1198,7 +1316,7 @@ def flags_of(
     if not result.answer.strip():
         found.append("réponse vide")
     if expected and not called & expected:
-        found.append("aucun outil attendu" if not called else "autre outil")
+        found.append("aucun outil attendu" if strict or not called else "autre outil")
     elif argument and "get_week" not in called:  # get_week donne tous les jours, sans argument
         passed = [
             str(value)
@@ -1275,10 +1393,9 @@ class Variant:
     prompt: str | None = None
     prompt_append: str = ""
     layout: tuple[str, ...] = ()
-    screen: str = "question"  # place de l'écran regardé : avant la question, ou « systeme »
+    screen: str = "question"  # place de l'écran regardé (``PLACES``)
 
 
-PLACES = frozenset({"question", "systeme"})
 LAYOUTS = frozenset({"liste", "maison"})
 
 
@@ -1407,13 +1524,12 @@ class Bench:
         messages: list[dict[str, Any]],
         result: TurnResult,
         panel: bool = False,
-        screen: str = "",
+        asked: str = "",
     ) -> None:
-        """Un tour : la question, les appels d'outils demandés, jusqu'à la réponse. ``screen`` :
-        texte placé avant la question."""
+        """Un tour : la question, les appels d'outils demandés, jusqu'à la réponse. ``asked`` : la
+        question telle qu'envoyée, avec l'écran."""
         start = time.monotonic()
-        asked = f"{screen}\n\n{result.text}" if screen else result.text
-        messages.append({"role": "user", "content": asked})
+        messages.append({"role": "user", "content": asked or result.text})
         try:
             for step in range(MAX_STEPS):
                 reply = self._chat(profile, messages, panel)
@@ -1460,9 +1576,8 @@ class Bench:
         for index, turn in enumerate(scenario.turns):
             serial = run + (turn.question or 0)
             screen = screen_text(turn.screen, serial, self.lang) if turn.screen else ""
-            before = self.variant.screen == "question"
+            whole, asked = placed(system, screen, turn.text, self.variant.screen)
             if panel:  # le volet renvoie les textes dits, sans les écrans ni les appels d'outils
-                whole = system if before or not screen else f"{system}\n\n{screen}"
                 messages = [{"role": "system", "content": whole}]
                 for said in found:
                     messages.append({"role": "user", "content": said.text})
@@ -1476,12 +1591,12 @@ class Bench:
                 text=turn.text,
                 variant="" if self.variant is CURRENT else self.variant.name,
             )
-            self.turn(profile, messages, result, panel, screen if before else "")
+            self.turn(profile, messages, result, panel, asked)
             sources = "\n".join(
                 [screen, *(m["content"] for m in messages if m["role"] in ("user", "tool"))]
             )
             result.flags = flags_of(
-                result, turn.tools, self.lang, turn.checks, sources, turn.argument
+                result, turn.tools, self.lang, turn.checks, sources, turn.argument, turn.strict
             )
             result.verdict = verdict_of(result.flags)
             found.append(result)
@@ -1497,11 +1612,7 @@ class Bench:
         """Début de prompt de la variante lu une fois, hors mesures : la variante d'avant a pris
         sa place dans le cache, et la première question paierait le changement."""
         system, screen = read_only(self.prompt, self.lang), screen_text("day", 0, self.lang)
-        asked = "Bonjour"
-        if self.variant.screen == "question":
-            asked = f"{screen}\n\n{asked}"
-        else:
-            system = f"{system}\n\n{screen}"
+        system, asked = placed(system, screen, "Bonjour", self.variant.screen)
         messages = [{"role": "system", "content": system}, {"role": "user", "content": asked}]
         self._chat(profile, messages, panel=True)
 
@@ -1550,7 +1661,7 @@ def summary(results: list[TurnResult], columns: list[str], stopped: str | None =
     # Les scénarios écrits d'après la maison essayée (``behind_questions``) ne sont dans aucune
     # suite : pris dans les résultats.
     usual = [s.key for s in SUITES["tout"]]
-    guardrails = {s.key for s in GUARDRAILS + SCREEN_QUESTIONS}
+    guardrails = {s.key for s in GUARDRAILS + SCREEN_QUESTIONS + NOW_QUESTIONS}
     played = {key for key, _ in by}
     for scenario_key in [*usual, *sorted(played - set(usual))]:
         if scenario_key in guardrails and scenario_key not in played:
@@ -1625,7 +1736,8 @@ def main(
         default="comparatif",
         help="les 19 questions du comparatif (défaut), les garde-fous (20 à 25), les périodes "
         "(26 à 31), les appareils derrière un autre (derriere, 40 à 45), les équipements "
-        "sans capteur (estimes, 46 et 47), l'écran regardé (ecran, 50 à 58), ou tout",
+        "sans capteur (estimes, 46 et 47), l'écran regardé (ecran, 50 à 58), l'écran "
+        "Maintenant (maintenant, 59 à 69), ou tout",
     )
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--lang", default="fr")

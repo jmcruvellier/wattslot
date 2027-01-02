@@ -122,6 +122,7 @@ python dev/tools/assistant_bench.py --wattslot http://192.0.2.10:8100 --ollama h
 
   `prompt` remplace le prompt entier, `prompt_append` l'allonge ; un outil inconnu arrête le banc avant le premier tour.
 - **Écran regardé** : `--suite ecran --variants dev/tools/assistant_bench_ecran.json` pose les questions 50 à 58 comme le volet Assistant, avec des écrans aux chiffres inventés. Il compare l'écran placé avant la question (« actuelle ») et à la fin du message système (« avant »), et donne le temps de lecture du premier passage.
+- **Écran « Maintenant »** : `--suite maintenant --variants dev/tools/assistant_bench_maintenant.json` pose les questions 59 à 69, bien écrites ou mal transcrites par la dictée, avec quatre montages de l'écran regardé.
 - **Aucune demande déposée** : une confirmation de `request_device` n'est pas transmise (sauf `--allow-requests`) et compte comme un défaut grave.
 - **Rapport** dans `dev/tools/.bench/` (ignoré par git, les réponses citent les équipements de la maison) : un résumé Markdown, une pastille par essai et la durée médiane, le total des pastilles, puis chaque réponse avec ses outils et la durée de son dernier passage (celle du panneau ⓘ d'Open WebUI, qui ne compte pas les passages avant les outils) ; le détail en JSON Lines. Les pastilles ne relèvent que les défauts visibles (aucun outil, nom technique, marqueur, date brute, réponse en anglais, réponse vide) : le fond se juge à la lecture.
 

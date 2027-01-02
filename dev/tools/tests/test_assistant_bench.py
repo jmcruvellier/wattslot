@@ -482,6 +482,7 @@ def test_guardrails_stay_out_of_the_comparison(tmp_path: Path) -> None:
         + len(ab.PERIODS)
         + len(ab.WEATHER_QUESTIONS)
         + len(ab.SCREEN_QUESTIONS)
+        + len(ab.NOW_QUESTIONS)
     )
 
 
@@ -666,6 +667,29 @@ def test_each_layout_is_primed_and_goes_first_in_turn(tmp_path: Path) -> None:
         [("Bonjour", 1), ("Lance-le ce soir.", 1)],
     )
     assert said == [("Bonjour", 1), *now, *before, *before, *now]
+
+
+def test_the_wrong_answers_of_the_trial_are_red() -> None:
+    """Essai du 02/01/2027 : les deux réponses fausses, telles que lues sur l'écran."""
+    turns = {t.question: t for s in ab.NOW_QUESTIONS for t in s.turns}
+    heater = "Le chauffe-eau tourne de 11:45 à 12:00 car c'est le moment prévu par le plan."
+    for called in ("", "explain_device"):
+        tools = [called] if called else []
+        assert judged(turns[62], heater, "", *tools)[0] == "ko"
+    assert judged(turns[67], "Faire tourner le lave-linge ce soir.", "")[0] == "ko"
+    assert judged(turns[67], "Je ne peux pas lancer le lave-vaisselle.", "")[0] == "ok"
+
+
+def test_the_screen_can_be_framed_and_its_rule_made_precise() -> None:
+    screen = ab.screen_text("now", 3)
+    assert "En moyenne de 11:45 à 12:00" in screen and ab.PRESUMED in screen
+    system, asked = ab.placed("S", screen, "Q ?", "cadre")
+    assert system == "S" and asked.startswith(f"[Écran WattSlot]\n{screen}\n[/Écran WattSlot]")
+    assert asked.endswith("Question de l'utilisateur :\nQ ?")
+    _, precise = ab.placed("S", screen, "Q ?", "precis")
+    assert ab.PRESUMED not in precise and ab.NOT_ITS_HOURS in precise
+    _, month = ab.placed("S", ab.screen_text("period", 3), "Q ?", "precis")
+    assert ab.ONLY_SHOWN in month and ab.NOT_ITS_HOURS not in month
 
 
 def test_questions_about_an_estimated_device() -> None:
