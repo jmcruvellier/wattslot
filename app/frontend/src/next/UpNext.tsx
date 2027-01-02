@@ -1,4 +1,4 @@
-// « À venir » de Planning › Maintenant : ce qui reste aujourd'hui et la nuit suivante. Dans un cadre
+// « À venir » de Planning › Maintenant : ce qui reste aujourd'hui et, dès midi, la nuit suivante. Dans un cadre
 // large, l'événement choisi avec ses actions et la liste des autres ; dans un cadre étroit, une
 // carte par événement, à faire glisser. Chaque action porte la demande de sa carte. Rien d'autre
 // dessous : départ confirmé et annulation se lisent et se défont dans la planification de l'appareil.

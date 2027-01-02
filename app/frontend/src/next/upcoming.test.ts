@@ -76,11 +76,48 @@ describe("à venir", () => {
   it("passé minuit, le plan du jour a changé : les départs de la nuit sont ceux d'aujourd'hui", () => {
     const view = day({ upcoming: [action("Sèche-linge", 120)] });
     expect(brief(upcoming(view, undefined, [], 20))).toEqual([["Sèche-linge", 120, "today"]]);
-    // Le matin, la nuit qui vient ne se dit pas « cette nuit » ; une vue d'hier ne sert pas.
-    expect(brief(upcoming(day(), night(line("Four", "cycle", bar(2, 3))), [], 540))).toEqual([["Four", 1560, "tomorrow"]]);
+    // Une vue d'hier ne sert pas.
     expect(upcoming(day(), { ...night(line("Four", "cycle", bar(2, 3))), day: TODAY.day }, [], 840)).toEqual([]);
     // Rien ne dit quand la nuit finit : rien n'est annoncé de demain.
     expect(upcoming(day(), { ...night(line("Four", "cycle", bar(2, 3))), night_end_hour: null }, [], 840)).toEqual([]);
+  });
+
+  it("demain attend midi : avant, seulement ce qui reste aujourd'hui", () => {
+    const run = (start_hour: number, end_hour: number) => ({ id: "clim", device: "Climatisation", icon: "AirConditioner", start_hour, end_hour });
+    const charge = (...options: FullChargeOption[]) => ({ due: "2026-10-19", status: "variant" as const, day: null, options });
+    const view = day({ upcoming: [action("Chauffe-eau", 1320)], announced: [run(4, 6)], full_charge: charge(option("grid", "2026-10-18", 3, 6), option("hold", "2026-10-18", 10, 15)) });
+    const next = { ...night(line("Sèche-linge", "cycle", bar(0.5, 2)), line("Piscine", "runtime", bar(1, 2))), announced: [run(4, 6)] };
+    const at = (minute: number) => brief(upcoming(view, next, [], minute));
+    expect(at(13)).toEqual([
+      ["Climatisation", 240, "today"],
+      ["Chauffe-eau", 1320, "today"],
+    ]);
+    expect(at(719)).toEqual([["Chauffe-eau", 1320, "today"]]);
+    expect(at(720)).toEqual([
+      ["Chauffe-eau", 1320, "today"],
+      ["Sèche-linge", 1470, "night"],
+      ["Piscine", 1500, "night"],
+      ["charge", 1620, "night"],
+      ["Climatisation", 1680, "night"],
+    ]);
+    // Plus rien aujourd'hui : demain attend quand même midi.
+    expect(upcoming(day(), next, [], 540)).toEqual([]);
+    // Programmée pour demain en journée : midi aussi, et elle se dit « demain ».
+    const set = day({ full_charge_programmed: option("hold", "2026-10-18", 10, 15) });
+    expect(upcoming(set, next, [], 719)).toEqual([]);
+    expect(brief(upcoming(set, night(), [], 720))).toEqual([["charge", 2040, "tomorrow"]]);
+    // Rien ne dit quand la nuit finit : la charge, elle, reste annoncée.
+    expect(brief(upcoming(view, undefined, [], 720))).toEqual([["Chauffe-eau", 1320, "today"], ["charge", 1620, "tomorrow"]]);
+  });
+
+  it("charge à décider dont une option est pour aujourd'hui : toutes se lisent ensemble tant qu'elle reste possible", () => {
+    const options = [option("grid", TODAY.day, 2, 6), option("hold", "2026-10-18", 10, 15)];
+    const view = day({ full_charge: { due: "2026-10-19", status: "variant", day: null, options } });
+    const shown = (minute: number) => upcoming(view, night(), [], minute).map((item) => item.kind === "charge" && [item.options.length, item.when]);
+    expect(shown(60)).toEqual([[2, "today"]]);
+    expect(shown(359)).toEqual([[2, "today"]]);
+    expect(shown(360)).toEqual([]);
+    expect(shown(720)).toEqual([[1, "tomorrow"]]);
   });
 
   it("montre d'abord ce qui presse, sinon le premier à lancer", () => {
