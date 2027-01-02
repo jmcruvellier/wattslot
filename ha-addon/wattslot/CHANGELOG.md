@@ -60,6 +60,7 @@
 - **New: speak to the Assistant**
   - A microphone in the question box turns your voice into text, with the speech engine of Home Assistant or with Open WebUI. You read the text before sending it, and WattSlot does not keep the sound.
   - It needs an https address. Choose who transcribes your voice in **Settings › Assistant**, which also says what is missing.
+  - While the Assistant prepares its answer, three dots stand where the answer will be written, without moving the conversation.
   - The API key of Open WebUI no longer follows a redirect to another server.
 
 - **New: devices without a sensor**
@@ -206,6 +207,7 @@
 - **Nouveau : parler à l'Assistant**
   - Un micro dans la saisie transforme votre voix en texte, avec le moteur vocal de Home Assistant ou avec Open WebUI. Vous relisez le texte avant de l'envoyer, et WattSlot ne garde pas le son.
   - Il faut une adresse en https. Choisissez qui transcrit votre voix dans **Réglages › Assistant**, qui dit aussi ce qui manque.
+  - Pendant que l'Assistant prépare sa réponse, trois points s'affichent là où elle s'écrira, sans déplacer la conversation.
   - La clé d'API d'Open WebUI ne suit plus une redirection vers un autre serveur.
 
 - **Nouveau : les équipements sans capteur**
