@@ -1018,16 +1018,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await assistant_dictation.state_of(request.app.state.home_assistant)
 
     @app.post("/api/assistant/dictation")
-    async def post_dictation(request: Request) -> assistant_dictation.Transcript:
-        """Transcrit le son du corps (WAV 16 kHz, mono) ; rien n'en est gardé. 422 pour un son
-        refusé, 503 sans HA connecté, 502 si son moteur vocal n'a pas répondu."""
+    async def post_dictation(request: Request, engine: str) -> assistant_dictation.Transcript:
+        """Transcrit le son du corps (WAV 16 kHz, mono) ; rien n'en est gardé. 409 si ``engine``,
+        le moteur annoncé à l'utilisateur, n'est plus celui de HA, 422 pour un son refusé, 503
+        sans HA connecté, 502 si son moteur vocal n'a pas répondu."""
         client = connected_client(request)
         target = settings.home_assistant
         if target is None:
             raise HTTPException(status_code=503, detail="Home Assistant non connecté")
         try:
             audio = await assistant_dictation.read_audio(request.stream())
-            return await assistant_dictation.transcribe(client, target, audio)
+            return await assistant_dictation.transcribe(client, target, audio, engine)
+        except assistant_dictation.EngineChangedError as error:
+            raise HTTPException(status_code=409, detail="engine_changed") from error
         except assistant_dictation.AudioError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         except assistant_dictation.DictationError as error:

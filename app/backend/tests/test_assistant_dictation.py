@@ -78,10 +78,10 @@ def _rest(status: int, reply: object) -> Iterator[tuple[str, list[dict[str, Any]
         server.server_close()
 
 
-async def _transcribe(url: str, responses: dict[str, Any]) -> str:
+async def _transcribe(url: str, responses: dict[str, Any], expected: str = ENGINE) -> str:
     async with running_client(fake_home_assistant(responses)) as client:
         target = HomeAssistantTarget(url, "jeton")
-        return (await dictation.transcribe(client, target, _sound())).text
+        return (await dictation.transcribe(client, target, _sound(), expected)).text
 
 
 async def _state(responses: dict[str, Any]) -> dictation.Dictation:
@@ -99,6 +99,16 @@ def test_the_sound_goes_to_the_engine_of_the_preferred_assistant() -> None:
     assert request["headers"]["Authorization"] == "Bearer jeton"
     assert "language=fr-FR" in request["headers"]["X-Speech-Content"]
     assert request["body"] == _sound()
+
+
+def test_the_sound_never_goes_to_an_engine_the_user_was_not_told_about() -> None:
+    with (
+        _rest(200, {"text": "x", "result": "success"}) as (url, received),
+        pytest.raises(dictation.EngineChangedError),
+    ):
+        asyncio.run(_transcribe(url, _responses(), expected="stt.autre"))
+
+    assert received == []
 
 
 def test_silence_gives_an_empty_text() -> None:
@@ -128,7 +138,12 @@ def test_a_failure_is_named(status: int, reply: object, code: str) -> None:
 
 def test_the_page_knows_whether_dictation_is_possible() -> None:
     ready = asyncio.run(_state(_responses()))
-    assert (ready.state, ready.engine, ready.language) == ("ready", "Voix", "fr-FR")
+    assert (ready.state, ready.id, ready.engine, ready.language) == (
+        "ready",
+        ENGINE,
+        "Voix",
+        "fr-FR",
+    )
     # Sans langue propre à la voix, celle de l'assistant.
     assert asyncio.run(_state(_responses(stt_language=None))).language == "fr"
     assert asyncio.run(_state(_responses(stt_engine=None))).state == "no_engine"
@@ -156,4 +171,4 @@ def test_another_sound_is_refused(audio: bytes) -> None:
 def test_without_home_assistant(tmp_path: Path) -> None:
     with TestClient(create_app(_settings(tmp_path))) as api:
         assert api.get("/api/assistant/dictation").json()["state"] == "disconnected"
-        assert api.post("/api/assistant/dictation", content=_sound()).status_code == 503
+        assert api.post("/api/assistant/dictation?engine=x", content=_sound()).status_code == 503

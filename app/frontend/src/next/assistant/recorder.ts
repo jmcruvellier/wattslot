@@ -65,15 +65,19 @@ export async function record(onLevel: (level: number) => void, onLost: () => voi
     stream?.getTracks().forEach((track) => track.stop());
     void context.close().catch(() => undefined);
   };
+  // Abandon à tout moment de l'ouverture : le micro se ferme sans attendre l'étape en cours.
+  signal?.addEventListener("abort", close);
   try {
     void context.resume().catch(() => undefined);
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
+    if (signal?.aborted) stream.getTracks().forEach((track) => track.stop()); // autorisé trop tard
     signal?.throwIfAborted();
     const url = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
     try {
       await context.audioWorklet.addModule(url);
+      signal?.throwIfAborted();
     } finally {
       URL.revokeObjectURL(url);
     }

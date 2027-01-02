@@ -4,7 +4,36 @@
 import { useI18n } from "../../i18n/I18nProvider";
 import { Glyph } from "../icons";
 import { Btn } from "../ui";
+import { unavailable } from "./recorder";
 import { FROM, useAssistant } from "./useAssistant";
+
+/** Le nom d'une langue (« fr-FR ») dans celle de l'interface, ou son code s'il n'en a pas. */
+function languageName(code: string, language: string): string {
+  try {
+    return new Intl.DisplayNames([language], { type: "language" }).of(code.replace("_", "-").split("-")[0]) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** La dictée : possible ici, ou ce qui manque. Le navigateur d'abord, le moteur vocal ensuite. */
+function DictationState() {
+  const { language, t } = useI18n();
+  const { dictation } = useAssistant();
+  const { data, loading } = dictation;
+  const here = unavailable();
+  const state = here === null ? (data?.state ?? (loading ? "loading" : "unavailable")) : here === "insecure" ? "insecure" : "unsupported";
+  return (
+    <>
+      <h3>{t("next.ask.dictate.title")}</h3>
+      <p className="nx-ask-engine-state" data-state={state === "ready" || state === "loading" ? state : "absent"} role="status">
+        <Glyph name={state === "ready" ? "check" : state === "loading" ? "refresh" : "info"} size={18} />
+        <span>{t(`next.ask.dictate.state.${state}.title`)}</span>
+      </p>
+      <p className="nx-note">{t(`next.ask.dictate.state.${state}.text`, { engine: data?.engine ?? "", language: languageName(data?.language ?? "", language) })}</p>
+    </>
+  );
+}
 
 export default function EngineSettings() {
   const { t } = useI18n();
@@ -45,6 +74,7 @@ export default function EngineSettings() {
         </Btn>
         <Btn onClick={reload}>{t("next.ask.check")}</Btn>
       </div>
+      <DictationState />
     </section>
   );
 }

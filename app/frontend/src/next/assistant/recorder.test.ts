@@ -32,6 +32,23 @@ describe("le son dicté", () => {
     expect(levelOf(new Float32Array(128).fill(0.03))).toBeGreaterThan(0.4);
   });
 
+  it("ferme le micro dès l'abandon, même si l'ouverture n'avance plus", async () => {
+    const track = { stop: vi.fn(), addEventListener: vi.fn() };
+    const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
+    vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("AudioWorkletNode", class {});
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => stream } });
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:x", revokeObjectURL: vi.fn() });
+    const stuck = { addModule: () => new Promise(() => undefined) };
+    vi.stubGlobal("AudioContext", class { audioWorklet = stuck; resume = async () => undefined; close = async () => undefined; });
+    const control = new AbortController();
+    void record(vi.fn(), vi.fn(), control.signal).catch(() => undefined);
+    await vi.waitFor(() => expect(track.stop).not.toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    control.abort();
+    expect(track.stop).toHaveBeenCalled();
+  });
+
   it("dit pourquoi le micro manque hors HTTPS, sans le demander", async () => {
     vi.stubGlobal("isSecureContext", false);
     expect(unavailable()).toBe("insecure");

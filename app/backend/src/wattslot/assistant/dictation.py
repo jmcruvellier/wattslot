@@ -36,6 +36,7 @@ class Dictation(BaseModel):
     lue (à réessayer), à la différence de ``no_engine``, qui se règle dans HA."""
 
     state: Literal["ready", "disconnected", "no_engine", "unavailable"]
+    id: str | None = None  # entité du moteur, rendue avec le son
     engine: str | None = None  # nom affiché
     language: str | None = None
 
@@ -53,7 +54,11 @@ class DictationError(Exception):
 
 
 class AudioError(ValueError):
-    """Son refusé : trop long, ou pas au format attendu."""
+    """Son refusé : trop long, vide, ou pas au format attendu."""
+
+
+class EngineChangedError(Exception):
+    """Le moteur vocal n'est plus celui que l'utilisateur a vu : le son ne lui est pas envoyé."""
 
 
 async def _engine(client: HomeAssistantClient) -> tuple[str, str] | None:
@@ -82,7 +87,8 @@ async def state_of(client: HomeAssistantClient | None) -> Dictation:
         return Dictation(state="unavailable")
     if found is None:
         return Dictation(state="no_engine")
-    return Dictation(state="ready", engine=_name(client, found[0]), language=found[1])
+    engine, language = found
+    return Dictation(state="ready", id=engine, engine=_name(client, engine), language=language)
 
 
 async def read_audio(chunks: AsyncIterator[bytes]) -> bytes:
@@ -99,8 +105,10 @@ async def read_audio(chunks: AsyncIterator[bytes]) -> bytes:
             frames = sound.getnframes()
     except (wave.Error, EOFError) as error:
         raise AudioError("format") from error
-    if shape != (SAMPLE_RATE, 1, 2) or frames == 0:
+    if shape != (SAMPLE_RATE, 1, 2):
         raise AudioError("format")
+    if frames == 0:
+        raise AudioError("empty")
     return bytes(audio)
 
 
@@ -135,8 +143,9 @@ def _post(url: str, token: str, language: str, audio: bytes) -> dict[str, Any]:
 
 
 async def transcribe(
-    client: HomeAssistantClient, target: HomeAssistantTarget, audio: bytes
+    client: HomeAssistantClient, target: HomeAssistantTarget, audio: bytes, expected: str
 ) -> Transcript:
+    """``expected`` : moteur annoncé à l'utilisateur avant d'ouvrir le micro."""
     try:
         found = await _engine(client)
     except Exception as error:
@@ -144,6 +153,8 @@ async def transcribe(
     if found is None:
         raise DictationError("no_engine")
     engine, language = found
+    if engine != expected:
+        raise EngineChangedError(engine)
     provider = target.token_provider
     try:
         token = await provider() if provider is not None else target.token
