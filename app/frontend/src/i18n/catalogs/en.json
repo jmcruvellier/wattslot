@@ -3533,7 +3533,7 @@
         "begin": "Start",
         "end": "Done",
         "listening": "Listening",
-        "asking": "Allow the microphone if your device asks.",
+        "asking": "Allow the microphone if asked.",
         "transcribing": "Transcribing…",
         "added": "Text added. Read it before sending.",
         "trouble": {
@@ -3598,7 +3598,7 @@
         },
         "by": "Transcribe with",
         "first_web": "Open WebUI transcribes your voice on its server or online. It keeps the sound and the text in its cache. You read the text before sending it to the assistant you chose. WattSlot does not keep the sound.",
-        "slow": "Still transcribing. It can take a while."
+        "slow": "Transcribing can take a while."
       }
     },
     "why_ask": "Ask the assistant",

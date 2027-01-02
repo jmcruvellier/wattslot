@@ -131,8 +131,9 @@ describe("dictée", () => {
     expect(fireEvent.mouseDown(screen.getByText(/0:30/), { detail: 2 })).toBe(false);
     expect(fireEvent.mouseDown(screen.getByText(/0:30/), { detail: 1 })).toBe(true);
     await press("Terminer");
-    later += 550; // un double clic lent
-    await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    // Plus de bouton à cette place, et « Annuler » n'a pas le clavier : Entrée deux fois n'annule pas.
+    expect(screen.queryByRole("button", { name: "Terminer" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Annuler" })).not.toHaveFocus();
     await waitFor(() => expect(fetch).toHaveBeenCalled());
     await act(async () => answer(Response.json({ text: "et demain ?" })));
     expect(box()).toHaveValue("Déjà écrit et demain ?");
@@ -142,6 +143,60 @@ describe("dictée", () => {
     expect(sent).toEqual([]);
     await press("Envoyer");
     expect(sent).toEqual(["Déjà écrit et demain ?"]);
+  });
+
+  it("le micro déjà autorisé s'ouvre sans rien afficher ni rien accepter d'autre", async () => {
+    window.localStorage.setItem("wattslot.assistant.dictation", "stt.voix");
+    let allow!: (value: typeof recording) => void;
+    vi.mocked(record).mockReturnValue(new Promise((resolve) => (allow = resolve)));
+    render(<Page dictation={READY} />);
+    await userEvent.type(box(), "Déjà écrit");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Dicter" }));
+      expect(box()).toHaveAttribute("readonly");
+      fireEvent.keyDown(box(), { key: "Enter" });
+      fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+      expect(sent).toEqual([]);
+      expect(screen.queryByRole("button", { name: "Annuler" })).toBeNull();
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+      act(() => void vi.advanceTimersByTime(650));
+      expect(screen.getAllByText("Autorisez le micro si nécessaire.")).toHaveLength(2);
+      later += 1000;
+      // « Annuler » est là depuis l'attente : il répond dès l'étape suivante.
+      await act(async () => allow(recording));
+      expect(screen.getByRole("button", { name: "Terminer" })).toHaveFocus();
+      fireEvent.click(screen.getByRole("button", { name: "Terminer" }));
+      expect(recording.finish).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+      expect(recording.cancel).toHaveBeenCalled();
+      expect(box()).toHaveValue("Déjà écrit");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ne reprend pas le clavier à qui est passé ailleurs pendant la transcription", async () => {
+    let answer!: (value: Response) => void;
+    reply = () => new Promise((resolve) => (answer = resolve));
+    render(<Page dictation={READY} />);
+    await listen();
+    await press("Terminer");
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const other = screen.getByRole("button", { name: "Autre conversation" });
+    act(() => other.focus());
+    await act(async () => answer(Response.json({ text: "et demain ?" })));
+    expect(box()).toHaveValue("et demain ?");
+    expect(other).toHaveFocus();
+  });
+
+  it("ne propose pas de fin de phrase pendant la dictée", async () => {
+    render(<Page dictation={READY} />);
+    await userEvent.type(box(), "Combien ");
+    const ends = () => document.querySelector(".nx-ask-accept");
+    expect(ends()).not.toBeNull();
+    await listen();
+    expect(ends()).toBeNull();
   });
 
   it("un micro autorisé après l'abandon est refermé aussitôt", async () => {
@@ -294,7 +349,7 @@ describe("dictée", () => {
       fireEvent.click(screen.getByRole("button", { name: "Terminer" }));
       expect(screen.getAllByText("Transcription…").length).toBeGreaterThan(0);
       act(() => void vi.advanceTimersByTime(6_500));
-      expect(screen.getAllByText("Transcription en cours. Elle peut prendre du temps.").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("La transcription peut prendre du temps.").length).toBeGreaterThan(0);
     } finally {
       vi.useRealTimers();
     }

@@ -3533,7 +3533,7 @@
         "begin": "Empezar",
         "end": "Terminar",
         "listening": "Le escucho",
-        "asking": "Autorice el micrófono si su dispositivo lo pide.",
+        "asking": "Autorice el micrófono si es necesario.",
         "transcribing": "Transcripción…",
         "added": "Texto añadido. Reléalo antes de enviarlo.",
         "trouble": {
@@ -3598,7 +3598,7 @@
         },
         "by": "Transcribir con",
         "first_web": "Open WebUI transcribe su voz en su servidor o en línea. Guarda el sonido y el texto en su caché. Usted relee el texto antes de enviarlo al asistente elegido. WattSlot no guarda el sonido.",
-        "slow": "Transcripción en curso. Puede tardar."
+        "slow": "La transcripción puede tardar."
       }
     },
     "why_ask": "Preguntar al asistente",
