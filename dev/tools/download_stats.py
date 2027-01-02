@@ -16,6 +16,12 @@ l'étiquette est le numéro de la release sans le ``v``) et ``asset_downloads``.
 ``total_downloads`` additionne le total de l'image (toutes versions, y compris ``main`` et les
 ``sha-…``) et celui des assets. Ces chiffres comptent aussi les téléchargements du mainteneur.
 
+Le total de l'image dépasse la somme des releases, et pas seulement à cause du développement :
+chaque version est un index qui renvoie vers une image par processeur, et GitHub compte aussi le
+téléchargement de ces images-là, sans étiquette. Une même installation peut donc compter deux
+fois dans le total. ``image.dev_downloads`` ne garde que les images de développement (``main`` et
+``sha-…`` sans numéro de release), comptées comme les releases : sur leur index seulement.
+
 En option, avec un jeton (``GITHUB_TOKEN``) : les **clones** du dépôt via
 ``GET /repos/{owner}/{repo}/traffic/clones?per=day`` — Home Assistant clone le dépôt de
 l'extension quand on l'ajoute (compteur sur 14 jours seulement, comme l'API). L'API traffic
@@ -147,11 +153,21 @@ def image_tag(release_tag: str) -> str:
     return release_tag.removeprefix("v")
 
 
+def is_dev_image(tags: list[str], releases: set[str]) -> bool:
+    """Image publiée par une fusion dans ``main``, sans release (ni signature ``sha256-…``)."""
+    return not releases.intersection(tags) and any(
+        tag == "main" or tag.startswith("sha-") for tag in tags
+    )
+
+
 def image_downloads(owner: str, package: str, wanted: set[str]) -> dict:
-    """Téléchargements de l'image : total, et par étiquette pour celles de ``wanted``."""
+    """Téléchargements de l'image : total, par étiquette pour celles de ``wanted``, et somme des
+    images de développement (``None`` si toutes les pages utiles n'ont pas pu être lues)."""
     base = f"/users/{owner}/packages/container/{package}"
     total = package_total(web_get(f"/users/{owner}/packages/container/package/{package}"))
     by_tag: dict[str, int] = {}
+    dev = 0
+    complete = False
     for page in range(1, MAX_VERSION_PAGES + 1):
         try:
             html = web_get(f"{base}/versions?filters%5Bversion_type%5D=tagged&page={page}")
@@ -163,10 +179,13 @@ def image_downloads(owner: str, package: str, wanted: set[str]) -> dict:
             break
         versions = package_versions(html)
         for version in versions:
+            if is_dev_image(version["tags"], wanted):
+                dev += version["downloads"]
             for tag in version["tags"]:
                 if tag in wanted:
                     by_tag[tag] = version["downloads"]
         if not versions or wanted <= by_tag.keys():
+            complete = True
             break
     else:
         missing = ", ".join(sorted(wanted - by_tag.keys()))
@@ -175,7 +194,12 @@ def image_downloads(owner: str, package: str, wanted: set[str]) -> dict:
             f" ({missing}).",
             file=sys.stderr,
         )
-    return {"package": f"ghcr.io/{owner}/{package}", "total": total, "by_tag": by_tag}
+    return {
+        "package": f"ghcr.io/{owner}/{package}",
+        "total": total,
+        "by_tag": by_tag,
+        "dev": dev if complete else None,
+    }
 
 
 def clones(owner: str, repo: str, token: str) -> dict:
@@ -249,7 +273,13 @@ def main() -> int:
     result: dict = {
         "repo": args.repo,
         "total_downloads": total,
-        "image": {"package": image["package"], "total": image["total"]} if image else None,
+        "image": {
+            "package": image["package"],
+            "total": image["total"],
+            "dev_downloads": image["dev"],
+        }
+        if image
+        else None,
         "asset_downloads": asset_total,
         "releases": per_release,
     }
@@ -281,6 +311,8 @@ def main() -> int:
     print(f"Téléchargements (total) : {total}")
     if image:
         print(f"  image {image['package']} : {image['total']}")
+        if image["dev"] is not None:
+            print(f"  images de développement : {image['dev']}")
     print(f"  assets des releases : {asset_total}")
     for rel in per_release:
         date = (rel["published_at"] or "")[:10]
