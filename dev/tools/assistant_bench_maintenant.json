@@ -1,6 +1,6 @@
 {
-  "avant": {
-    "screen": "systeme"
+  "question": {
+    "screen": "question"
   },
   "cadre": {
     "screen": "cadre"

@@ -61,7 +61,6 @@
   - A microphone in the question box turns your voice into text, with the speech engine of Home Assistant or with Open WebUI. You read the text before sending it, and WattSlot does not keep the sound.
   - It needs an https address. Choose who transcribes your voice in **Settings › Assistant**, which also says what is missing.
   - The API key of Open WebUI no longer follows a redirect to another server.
-- **Quicker answers with a local model**: in the Assistant panel, a model used through Open WebUI starts answering sooner. What the screen shows now comes just before your question, so the model no longer reads all the tools again each time a figure changes.
 
 - **New: devices without a sensor**
   - A device that nothing measures (air conditioning, oven…) can be declared in **Devices**, **No sensor** tab, with its usual hours. **Report** then gives it a share of the unattributed consumption, always marked as an estimate; the total of the home does not change.
@@ -208,7 +207,6 @@
   - Un micro dans la saisie transforme votre voix en texte, avec le moteur vocal de Home Assistant ou avec Open WebUI. Vous relisez le texte avant de l'envoyer, et WattSlot ne garde pas le son.
   - Il faut une adresse en https. Choisissez qui transcrit votre voix dans **Réglages › Assistant**, qui dit aussi ce qui manque.
   - La clé d'API d'Open WebUI ne suit plus une redirection vers un autre serveur.
-- **Réponses plus rapides avec un modèle local** : dans le volet Assistant, un modèle utilisé par Open WebUI commence à répondre plus tôt. Ce que montre l'écran précède maintenant votre question, et le modèle ne relit plus tous les outils chaque fois qu'un chiffre change.
 
 - **Nouveau : les équipements sans capteur**
   - Un équipement que rien ne mesure (climatisation, four…) se déclare dans **Appareils**, onglet **Sans capteur**, avec ses heures habituelles. **Bilan** lui attribue alors une part de la consommation non attribuée, toujours marquée comme une estimation ; le total de la maison ne change pas.

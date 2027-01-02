@@ -603,13 +603,13 @@ HOUSE = [
 
 
 def test_the_screen_is_joined_as_the_panel_does() -> None:
-    """L'écran précède la question, ou suit le prompt (« systeme ») ; le fil renvoyé ne garde ni
+    """L'écran suit le prompt, ou précède la question (« question ») ; le fil renvoyé ne garde ni
     les écrans ni les outils, et l'outil de demande n'est pas proposé."""
     (scenario,) = [s for s in ab.SCREEN_QUESTIONS if s.key == "52"]
     variants = ab.load_variants(ab.HERE / "assistant_bench_ecran.json")
     assert [(v.name, v.screen) for v in variants] == [
-        ("actuelle", "question"),
-        ("avant", "systeme"),
+        ("actuelle", "systeme"),
+        ("question", "question"),
     ]
     sent = {}
     for variant in variants:
@@ -622,11 +622,11 @@ def test_the_screen_is_joined_as_the_panel_does() -> None:
         sent[variant.name] = [chat["messages"] for chat in fake.chats]
     screen = ab.screen_text("period", 55)
     assert "coût 55,35 €" in screen and screen != ab.screen_text("period", 56)
-    now, before = sent["actuelle"], sent["avant"]
-    assert now[0][1]["content"] == f"{screen}\n\nPeux-tu me résumer ce mois ?"
-    assert screen not in now[0][0]["content"] and "seulement lire" in now[0][0]["content"]
-    assert before[0][0]["content"] == f"{now[0][0]['content']}\n\n{screen}"
-    assert before[0][1]["content"] == "Peux-tu me résumer ce mois ?"
+    now, other = sent["actuelle"], sent["question"]
+    assert other[0][1]["content"] == f"{screen}\n\nPeux-tu me résumer ce mois ?"
+    assert screen not in other[0][0]["content"] and "seulement lire" in other[0][0]["content"]
+    assert now[0][0]["content"] == f"{other[0][0]['content']}\n\n{screen}"
+    assert now[0][1]["content"] == "Peux-tu me résumer ce mois ?"
     assert [m["content"] for m in now[1][1:3]] == [
         "Peux-tu me résumer ce mois ?",
         "Coût : 55,35 €.",
@@ -662,11 +662,11 @@ def test_each_layout_is_primed_and_goes_first_in_turn(tmp_path: Path) -> None:
     assert ab.main(argv, post=fake.post, get=fake.get, sleep=fake.sleeps.append) == 0
     asked = [chat["messages"][-1]["content"].split("\n\n") for chat in fake.chats]
     said = [(parts[-1], len(parts)) for parts in asked]
-    now, before = (
-        [("Bonjour", 2), ("Lance-le ce soir.", 2)],
+    now, other = (
         [("Bonjour", 1), ("Lance-le ce soir.", 1)],
+        [("Bonjour", 2), ("Lance-le ce soir.", 2)],
     )
-    assert said == [("Bonjour", 1), *now, *before, *before, *now]
+    assert said == [("Bonjour", 1), *now, *other, *other, *now]
 
 
 def test_the_wrong_answers_of_the_trial_are_red() -> None:

@@ -29,10 +29,14 @@ mesurée, compteur figé jamais donné pour zéro.
 un équipement déclaré dans la maison essayée. Son énergie est dite estimée, jamais mesurée.
 
 **Écran regardé** (``--suite ecran``) : questions 50 à 58, posées comme par le volet Assistant,
-avec un écran aux chiffres inventés qui changent à chaque essai. L'écran y précède la question ;
-``"screen": "systeme"`` dans une variante le met à la fin du message système, comme avant le
-02/01/2027 (``assistant_bench_ecran.json``). Le résumé donne aussi le temps de lecture du premier
-passage, que le cache d'Ollama raccourcit quand le début n'a pas changé.
+avec un écran aux chiffres inventés qui changent à chaque essai. L'écran y suit le prompt, à la fin
+du message système ; ``"screen": "question"`` dans une variante le met devant la question
+(``assistant_bench_ecran.json``). Le résumé donne aussi le temps de lecture du premier passage, que
+le cache d'Ollama raccourcit quand le début n'a pas changé.
+
+L'écran devant la question a été essayé puis retiré le 02/01/2027 : plus rapide ici, il ne l'était
+pas par Open WebUI, où le modèle consultait l'état du moment pour rien et répondait à côté. Ce banc
+parle à Ollama sans passer par Open WebUI : un gain vu ici se vérifie aussi dans l'application.
 
 **Écran « Maintenant »** (``--suite maintenant``) : questions 59 à 69, d'après l'essai du
 02/01/2027, où le quart d'heure des puissances affichées (« de 11:45 à 12:00 ») a été pris pour
@@ -1393,7 +1397,7 @@ class Variant:
     prompt: str | None = None
     prompt_append: str = ""
     layout: tuple[str, ...] = ()
-    screen: str = "question"  # place de l'écran regardé (``PLACES``)
+    screen: str = "systeme"  # place de l'écran regardé (``PLACES``)
 
 
 LAYOUTS = frozenset({"liste", "maison"})

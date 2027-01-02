@@ -431,10 +431,7 @@ def test_the_panel_only_reads(tmp_path: Path, fake: FakeOpenWebUI) -> None:
     assert "get_day_plan" in names and "request_device" not in names
     system = first["messages"][0]["content"]
     assert "request_device" not in system and "seulement lire" in system
-    # L'écran précède la question : le message système, lu avant les outils, ne change jamais.
-    assert "le plan des jours à venir" not in system
-    asked = first["messages"][-1]["content"]
-    assert "le plan des jours à venir" in asked and asked.endswith("\n\nLance le lave-linge")
+    assert "le plan des jours à venir" in system
     assert json.loads(second["messages"][-1]["content"]) == {"error": "read_only"}
 
 
