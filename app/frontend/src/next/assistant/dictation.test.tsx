@@ -244,7 +244,7 @@ describe("dictée", () => {
     expect(record).not.toHaveBeenCalled();
   });
 
-  it("dit qu'une première transcription peut être longue", async () => {
+  it("dit qu'une transcription peut être longue, sans parler de la première", async () => {
     reply = () => new Promise(() => undefined);
     render(<Page dictation={READY} />);
     await listen();
@@ -253,7 +253,7 @@ describe("dictée", () => {
       fireEvent.click(screen.getByRole("button", { name: "Terminer" }));
       expect(screen.getAllByText("Transcription…").length).toBeGreaterThan(0);
       act(() => void vi.advanceTimersByTime(6_500));
-      expect(screen.getAllByText(/peut prendre du temps/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Transcription en cours. Elle peut prendre du temps.").length).toBeGreaterThan(0);
     } finally {
       vi.useRealTimers();
     }

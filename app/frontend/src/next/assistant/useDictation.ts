@@ -15,7 +15,7 @@ export type Trouble = "denied" | "no_microphone" | "busy" | "failed" | "silence"
 
 const BARS = 12;
 const EVERY_MS = 100;
-const SLOW_MS = 6_000; // au-delà, dire que la première transcription charge le modèle vocal
+const SLOW_MS = 6_000; // au-delà, dire que l'attente est normale : selon le moteur, elle peut durer
 const LONGEST_TEXT = 4000; // comme la saisie et le serveur
 const TOLD = "wattslot.assistant.dictation"; // moteur vocal déjà annoncé sur cet appareil
 const QUIET = Array.from({ length: BARS }, () => 0);

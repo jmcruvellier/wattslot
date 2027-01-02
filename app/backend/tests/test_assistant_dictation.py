@@ -237,6 +237,22 @@ def test_open_webui_transcribes_without_home_assistant(tmp_path: Path) -> None:
     assert sent["parts"]["file"].get_payload(decode=True) == _sound()
 
 
+@pytest.mark.parametrize(
+    ("said", "kept"), [(" … ", ""), ("... ♪", ""), ("22 h ?", "22 h ?"), ("Été", "Été")]
+)
+def test_a_text_without_words_is_silence(tmp_path: Path, said: str, kept: str) -> None:
+    with (
+        _web_ui(200, {"text": said}) as (url, _),
+        TestClient(create_app(_settings(tmp_path))) as api,
+    ):
+        engine = _with_web_ui(api, url)
+        answer = api.post(f"/api/assistant/dictation?engine={engine}", content=_sound())
+    assert answer.json() == {"text": kept}
+
+    with _rest(200, {"text": said, "result": "success"}) as (url, _):
+        assert asyncio.run(_transcribe(url, _responses())) == kept
+
+
 def test_open_webui_at_another_address_gets_nothing(tmp_path: Path) -> None:
     with (
         _web_ui(200, {"text": "x"}) as (url, received),

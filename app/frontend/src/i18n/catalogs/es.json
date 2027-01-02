@@ -3598,7 +3598,7 @@
         },
         "by": "Transcribir con",
         "first_web": "Open WebUI transcribe su voz en su servidor o en línea. Guarda el sonido y el texto en su caché. Usted relee el texto antes de enviarlo al asistente elegido. WattSlot no guarda el sonido.",
-        "slow": "La primera transcripción puede tardar."
+        "slow": "Transcripción en curso. Puede tardar."
       }
     },
     "why_ask": "Preguntar al asistente",

@@ -118,7 +118,7 @@ async def transcribe_with_web_ui(
         text = await asyncio.to_thread(open_webui.transcribe, setting, audio, language)
     except open_webui.OpenWebUIError as error:
         raise DictationError(_web_ui_code(error)) from error
-    return Transcript(text=text)
+    return Transcript(text=_words(text))
 
 
 def _web_ui_code(error: open_webui.OpenWebUIError) -> str:
@@ -127,6 +127,13 @@ def _web_ui_code(error: open_webui.OpenWebUIError) -> str:
     return {"timed out": "timeout", "réponse illisible": "engine_failed"}.get(
         error.detail, "unreachable"
     )
+
+
+def _words(text: str) -> str:
+    """Texte reconnu, ou vide s'il n'a ni lettre ni chiffre : sur un son sans parole, Whisper rend
+    « … », qui s'ajoutait à la question (constaté le 02/01/2027)."""
+    text = text.strip()
+    return text if any(character.isalnum() for character in text) else ""
 
 
 async def read_audio(chunks: AsyncIterator[bytes]) -> bytes:
@@ -202,4 +209,4 @@ async def transcribe(
     result = await asyncio.to_thread(_post, url, token, language, audio)
     if result.get("result") != "success":
         raise DictationError("engine_failed")
-    return Transcript(text=str(result.get("text") or "").strip())
+    return Transcript(text=_words(str(result.get("text") or "")))

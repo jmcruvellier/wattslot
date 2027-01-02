@@ -3598,7 +3598,7 @@
         },
         "by": "Transcribe with",
         "first_web": "Open WebUI transcribes your voice on its server or online. It keeps the sound and the text in its cache. You read the text before sending it to the assistant you chose. WattSlot does not keep the sound.",
-        "slow": "The first transcription can take a while."
+        "slow": "Still transcribing. It can take a while."
       }
     },
     "why_ask": "Ask the assistant",
