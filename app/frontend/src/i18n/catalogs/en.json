@@ -936,7 +936,7 @@
     },
     "open_webui": {
       "title": "Open WebUI",
-      "help": "To chat with an Open WebUI model from the Assistant page, without going through Home Assistant.",
+      "help": "Open WebUI can transcribe your voice, answer your questions, or both.",
       "url": "Address",
       "key": "API key",
       "key_saved": "key saved",
@@ -3529,7 +3529,7 @@
       "by": "{from} · {name}",
       "dictate": {
         "start": "Dictate",
-        "first": "The sound is sent to {engine} through Home Assistant. WattSlot does not keep it.",
+        "first": "Home Assistant transcribes your voice with {engine}. You read the text before sending it to the assistant you chose. WattSlot does not keep the sound.",
         "begin": "Start",
         "end": "Done",
         "listening": "Listening",
@@ -3545,14 +3545,19 @@
           "engine": "The speech engine of Home Assistant could not transcribe. Try again.",
           "timeout": "The speech engine did not answer in time. Try again.",
           "home": "Home Assistant is not answering. Try again in a moment.",
-          "changed": "The speech engine changed in Home Assistant. Nothing was sent: start again.",
-          "full": "The text box is full, so the dictation was not added. Shorten the text, then start again."
+          "changed": "The speech engine changed. Nothing was sent: start again.",
+          "full": "The text box is full, so the dictation was not added. Shorten the text, then start again.",
+          "cut": "WattSlot is not answering. Try again in a moment.",
+          "web_refused": "Open WebUI refuses the API key. Check it in Settings › Assistant.",
+          "web_forbidden": "Open WebUI does not allow transcription. Check the rights of your account and of the API key in its admin settings.",
+          "web_engine": "Open WebUI could not transcribe. Check the speech engine in its audio settings.",
+          "web_home": "Open WebUI is not answering. Try again in a moment."
         },
-        "title": "Dictate a question",
+        "title": "Who transcribes your voice",
         "state": {
           "ready": {
             "title": "Available where you type your question",
-            "text": "Speech engine of Home Assistant: {engine}. Language: {language}. The sound is sent to it; WattSlot does not keep it."
+            "text": "Speech engine: {engine}. Language: {language}. You read the text before sending it to the assistant you chose. WattSlot does not keep the sound."
           },
           "insecure": {
             "title": "Not available at this address",
@@ -3567,8 +3572,8 @@
             "text": "Dictation uses the speech engine of Home Assistant."
           },
           "no_engine": {
-            "title": "No speech engine",
-            "text": "Choose the speech-to-text of your assistant in Home Assistant: Settings, Voice assistants."
+            "title": "No speech engine in Home Assistant",
+            "text": "Choose a speech engine in Home Assistant, under Settings › Voice assistants, or set up Open WebUI below."
           },
           "unavailable": {
             "title": "Speech engine unreadable for now",
@@ -3577,8 +3582,23 @@
           "loading": {
             "title": "Checking…",
             "text": "Dictation uses the speech engine of Home Assistant."
+          },
+          "web_ready": {
+            "title": "Set up, not checked",
+            "text": "Open WebUI uses the speech engine chosen in its settings, on its server or online. It keeps the sound and the text in its cache. You read the text before sending it to the assistant you chose. WattSlot does not keep the sound."
+          },
+          "no_engine_choice": {
+            "title": "No speech engine in Home Assistant",
+            "text": "Choose Open WebUI above, or a speech engine in Home Assistant, under Settings › Voice assistants."
+          },
+          "not_set": {
+            "title": "Open WebUI is not set up",
+            "text": "Save its address and API key below, or choose Home Assistant."
           }
-        }
+        },
+        "by": "Transcribe with",
+        "first_web": "Open WebUI transcribes your voice on its server or online. It keeps the sound and the text in its cache. You read the text before sending it to the assistant you chose. WattSlot does not keep the sound.",
+        "slow": "The first transcription can take a while."
       }
     },
     "why_ask": "Ask the assistant",

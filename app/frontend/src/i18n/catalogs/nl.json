@@ -936,7 +936,7 @@
     },
     "open_webui": {
       "title": "Open WebUI",
-      "help": "Om vanaf de pagina Assistent met een model van Open WebUI te chatten, zonder Home Assistant.",
+      "help": "Open WebUI kan uw stem uitschrijven, uw vragen beantwoorden, of allebei.",
       "url": "Adres",
       "key": "API-sleutel",
       "key_saved": "sleutel opgeslagen",
@@ -3529,7 +3529,7 @@
       "by": "{from} · {name}",
       "dictate": {
         "start": "Dicteren",
-        "first": "Het geluid gaat via Home Assistant naar {engine}. WattSlot bewaart het niet.",
+        "first": "Home Assistant schrijft uw stem uit met {engine}. U leest de tekst na voordat u hem naar de gekozen assistent stuurt. WattSlot bewaart het geluid niet.",
         "begin": "Starten",
         "end": "Klaar",
         "listening": "Ik luister",
@@ -3545,14 +3545,19 @@
           "engine": "De spraakherkenning van Home Assistant kon niets uitschrijven. Probeer het opnieuw.",
           "timeout": "De spraakherkenning antwoordde niet op tijd. Probeer het opnieuw.",
           "home": "Home Assistant antwoordt niet. Probeer het zo meteen opnieuw.",
-          "changed": "De spraakherkenning is gewijzigd in Home Assistant. Er is niets verstuurd: begin opnieuw.",
-          "full": "Het invoerveld is vol: het dictaat is niet toegevoegd. Maak de tekst korter en begin opnieuw."
+          "changed": "De spraakherkenning is gewijzigd. Er is niets verstuurd: begin opnieuw.",
+          "full": "Het invoerveld is vol: het dictaat is niet toegevoegd. Maak de tekst korter en begin opnieuw.",
+          "cut": "WattSlot antwoordt niet. Probeer het zo meteen opnieuw.",
+          "web_refused": "Open WebUI weigert de API-sleutel. Controleer die in Instellingen › Assistent.",
+          "web_forbidden": "Open WebUI staat uitschrijven niet toe. Controleer de rechten van uw account en van de API-sleutel in de beheerinstellingen.",
+          "web_engine": "Open WebUI kon niets uitschrijven. Controleer de spraakherkenning in de audio-instellingen.",
+          "web_home": "Open WebUI antwoordt niet. Probeer het zo meteen opnieuw."
         },
-        "title": "Een vraag dicteren",
+        "title": "Wie uw stem uitschrijft",
         "state": {
           "ready": {
             "title": "Beschikbaar in het invoerveld van de assistent",
-            "text": "Spraakherkenning van Home Assistant: {engine}. Taal: {language}. Het geluid gaat daarheen; WattSlot bewaart het niet."
+            "text": "Spraakherkenning: {engine}. Taal: {language}. U leest de tekst na voordat u hem naar de gekozen assistent stuurt. WattSlot bewaart het geluid niet."
           },
           "insecure": {
             "title": "Niet beschikbaar op dit adres",
@@ -3567,8 +3572,8 @@
             "text": "Dicteren gebruikt de spraakherkenning van Home Assistant."
           },
           "no_engine": {
-            "title": "Geen spraakherkenning",
-            "text": "Kies de spraak-naar-tekst van uw assistent in Home Assistant: Instellingen, Spraakassistenten."
+            "title": "Geen spraakherkenning in Home Assistant",
+            "text": "Kies een spraakherkenning in Home Assistant, onder Instellingen › Spraakassistenten, of stel hieronder Open WebUI in."
           },
           "unavailable": {
             "title": "Spraakherkenning nu niet leesbaar",
@@ -3577,8 +3582,23 @@
           "loading": {
             "title": "Controleren…",
             "text": "Dicteren gebruikt de spraakherkenning van Home Assistant."
+          },
+          "web_ready": {
+            "title": "Ingesteld, niet gecontroleerd",
+            "text": "Open WebUI gebruikt de spraakherkenning uit zijn instellingen, op zijn server of online. Het bewaart het geluid en de tekst in zijn cache. U leest de tekst na voordat u hem naar de gekozen assistent stuurt. WattSlot bewaart het geluid niet."
+          },
+          "no_engine_choice": {
+            "title": "Geen spraakherkenning in Home Assistant",
+            "text": "Kies hierboven Open WebUI, of een spraakherkenning in Home Assistant, onder Instellingen › Spraakassistenten."
+          },
+          "not_set": {
+            "title": "Open WebUI is niet ingesteld",
+            "text": "Sla hieronder het adres en de API-sleutel op, of kies Home Assistant."
           }
-        }
+        },
+        "by": "Uitschrijven met",
+        "first_web": "Open WebUI schrijft uw stem uit op zijn server of online. Het bewaart het geluid en de tekst in zijn cache. U leest de tekst na voordat u hem naar de gekozen assistent stuurt. WattSlot bewaart het geluid niet.",
+        "slow": "De eerste keer kan het uitschrijven even duren."
       }
     },
     "why_ask": "Aan de assistent vragen",

@@ -12,7 +12,7 @@ const clock = (seconds: number) => `0:${String(seconds).padStart(2, "0")}`;
 
 export function DictationField({ dictation, draft }: { dictation: ReturnType<typeof useDictation>; draft: string }) {
   const { t } = useI18n();
-  const { phase, engine, levels, seconds, begin, finish, cancel } = dictation;
+  const { phase, slow, webUi, engine, levels, seconds, begin, finish, cancel } = dictation;
   const notice = useId();
   const main = useRef<HTMLButtonElement>(null);
   const abandon = useRef<HTMLButtonElement>(null);
@@ -20,7 +20,7 @@ export function DictationField({ dictation, draft }: { dictation: ReturnType<typ
   useEffect(() => (main.current ?? abandon.current)?.focus({ preventScroll: true }), [phase]);
   return (
     <div className="nx-ask-field nx-ask-dictation">
-      {(phase === "first" || draft.trim()) && <p id={notice}>{phase === "first" ? t("next.ask.dictate.first", { engine }) : draft}</p>}
+      {(phase === "first" || draft.trim()) && <p id={notice}>{phase === "first" ? t(webUi ? "next.ask.dictate.first_web" : "next.ask.dictate.first", { engine }) : draft}</p>}
       <div>
         <div>
           {phase === "listening" && (
@@ -38,7 +38,7 @@ export function DictationField({ dictation, draft }: { dictation: ReturnType<typ
           {(phase === "asking" || phase === "transcribing") && (
             <>
               <i className="nx-ask-dot" aria-hidden="true" />
-              <span>{t(`next.ask.dictate.${phase}`)}</span>
+              <span>{t(`next.ask.dictate.${phase === "transcribing" && slow ? "slow" : phase}`)}</span>
             </>
           )}
         </div>

@@ -7,7 +7,7 @@ import { ApiError } from "../../api";
 import { useI18n } from "../../i18n/I18nProvider";
 import { useApi } from "../data";
 import { ask, type About, type Question } from "./ask";
-import { append, EMPTY, load, newId, OPEN_WEBUI, remove, savedAgent, store, storeAgent, withoutLast, type Chat, type Line, type Saved } from "./chats";
+import { append, EMPTY, load, newId, OPEN_WEBUI, remove, savedAgent, savedVoice, store, storeAgent, storeVoice, withoutLast, type Chat, type Line, type Saved, type Voice } from "./chats";
 import type { Shown } from "./context";
 
 interface Named {
@@ -23,9 +23,9 @@ interface AssistantHome {
   chat?: boolean; // discussion avec les agents de Home Assistant permise
 }
 
-/** Le moteur vocal de l'assistant préféré de Home Assistant, ou pourquoi il manque. */
+/** Le moteur vocal de l'assistant préféré de Home Assistant, ou Open WebUI ; ou ce qui manque. */
 export interface Dictation {
-  state: "ready" | "disconnected" | "no_engine" | "unavailable";
+  state: "ready" | "disconnected" | "no_engine" | "unavailable" | "not_set";
   id: string | null;
   engine: string | null;
   language: string | null;
@@ -72,6 +72,9 @@ export interface Assistant {
   trouble: Trouble | null;
   reload: () => void;
   dictation: Reading<Dictation> & { reload: () => void };
+  voice: Voice; // qui transcrit, choisi dans Réglages
+  chooseVoice: (voice: Voice) => void;
+  voices: boolean; // Open WebUI est réglé : il y a un choix
   shown: Shown;
   joined: boolean; // l'écran regardé part avec la question
   join: (joined: boolean) => void;
@@ -126,6 +129,7 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
   const [draft, setDraft] = useState("");
   const [writing, setWriting] = useState<Writing | null>(null);
   const [chosen, setChosen] = useState(savedAgent);
+  const [voice, setVoice] = useState(savedVoice);
   const [left, setLeft] = useState<string | null>(null); // écran que l'utilisateur a retiré
   const running = useRef<AbortController | null>(null);
 
@@ -136,7 +140,8 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
 
   const needed = wanted || shown.context.screen === "settings";
   const home = useApi<AssistantHome>(needed ? "api/assistant/home" : null, 60_000);
-  const dictation = useApi<Dictation>(needed ? "api/assistant/dictation" : null, 5 * 60_000);
+  const byHome = useApi<Dictation>(needed ? "api/assistant/dictation" : null, 5 * 60_000);
+  const byWebUi = useApi<Dictation>(needed ? "api/assistant/dictation?via=open_webui" : null, 5 * 60_000);
   const models = useApi<Named[]>(needed ? "api/assistant/open-webui/models" : null, 5 * 60_000);
 
   useEffect(() => store(saved), [saved]);
@@ -266,9 +271,16 @@ export function useAssistantState(shown: Shown, readOnly: boolean): Assistant {
     reload: () => {
       home.reload();
       models.reload();
-      dictation.reload();
+      byHome.reload();
+      byWebUi.reload();
     },
-    dictation,
+    dictation: voice === "open_webui" ? byWebUi : byHome,
+    voice,
+    chooseVoice: (next) => {
+      setVoice(next);
+      storeVoice(next);
+    },
+    voices: byWebUi.data?.state === "ready",
     shown,
     joined,
     join: (next) => setLeft(next ? null : shown.id),

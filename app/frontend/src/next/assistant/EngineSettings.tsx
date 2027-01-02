@@ -4,6 +4,7 @@
 import { useI18n } from "../../i18n/I18nProvider";
 import { Glyph } from "../icons";
 import { Btn } from "../ui";
+import type { Voice } from "./chats";
 import { unavailable } from "./recorder";
 import { FROM, useAssistant } from "./useAssistant";
 
@@ -19,18 +20,31 @@ function languageName(code: string, language: string): string {
 /** La dictée : possible ici, ou ce qui manque. Le navigateur d'abord, le moteur vocal ensuite. */
 function DictationState() {
   const { language, t } = useI18n();
-  const { dictation } = useAssistant();
+  const { dictation, voice, chooseVoice, voices } = useAssistant();
   const { data, loading } = dictation;
   const here = unavailable();
   const state = here === null ? (data?.state ?? (loading ? "loading" : "unavailable")) : here === "insecure" ? "insecure" : "unsupported";
+  const webUi = voice === "open_webui";
+  // Réglé, mais jamais essayé : rien ne dit qu'Open WebUI sait transcrire.
+  const sure = state === "ready" && !webUi;
+  const key = state === "ready" && webUi ? "web_ready" : state === "no_engine" && voices ? "no_engine_choice" : state;
   return (
     <>
       <h3>{t("next.ask.dictate.title")}</h3>
-      <p className="nx-ask-engine-state" data-state={state === "ready" || state === "loading" ? state : "absent"} role="status">
-        <Glyph name={state === "ready" ? "check" : state === "loading" ? "refresh" : "info"} size={18} />
-        <span>{t(`next.ask.dictate.state.${state}.title`)}</span>
+      {(voices || webUi) && (
+        <label>
+          <span>{t("next.ask.dictate.by")}</span>
+          <select value={voice} onChange={(event) => chooseVoice(event.target.value as Voice)}>
+            <option value="home_assistant">Home Assistant</option>
+            <option value="open_webui">Open WebUI</option>
+          </select>
+        </label>
+      )}
+      <p className="nx-ask-engine-state" data-state={sure ? "ready" : state === "loading" ? "loading" : "absent"} role="status">
+        <Glyph name={sure ? "check" : state === "loading" ? "refresh" : "info"} size={18} />
+        <span>{t(`next.ask.dictate.state.${key}.title`)}</span>
       </p>
-      <p className="nx-note">{t(`next.ask.dictate.state.${state}.text`, { engine: data?.engine ?? "", language: languageName(data?.language ?? "", language) })}</p>
+      <p className="nx-note">{t(`next.ask.dictate.state.${key}.text`, { engine: data?.engine ?? "", language: languageName(data?.language ?? "", language) })}</p>
     </>
   );
 }

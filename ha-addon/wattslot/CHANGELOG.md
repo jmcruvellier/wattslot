@@ -58,8 +58,9 @@
   - This is an estimate from the 28 closest measured days. It never names an appliance, and the totals and costs do not change.
 
 - **New: speak to the Assistant**
-  - A microphone in the question box turns your voice into text with the speech engine of Home Assistant. You read the text before sending it, and WattSlot does not keep the sound.
-  - It needs an https address and a speech-to-text engine in your preferred assistant. **Settings › Assistant** says what is missing.
+  - A microphone in the question box turns your voice into text, with the speech engine of Home Assistant or with Open WebUI. You read the text before sending it, and WattSlot does not keep the sound.
+  - It needs an https address. Choose who transcribes your voice in **Settings › Assistant**, which also says what is missing.
+  - The API key of Open WebUI no longer follows a redirect to another server.
 
 - **New: devices without a sensor**
   - A device that nothing measures (air conditioning, oven…) can be declared in **Devices**, **No sensor** tab, with its usual hours. **Report** then gives it a share of the unattributed consumption, always marked as an estimate; the total of the home does not change.
@@ -203,8 +204,9 @@
   - C'est une estimation d'après les 28 jours mesurés les plus proches. Elle ne nomme jamais un appareil, et les totaux comme les coûts ne changent pas.
 
 - **Nouveau : parler à l'Assistant**
-  - Un micro dans la saisie transforme votre voix en texte avec le moteur vocal de Home Assistant. Vous relisez le texte avant de l'envoyer, et WattSlot ne conserve pas le son.
-  - Il faut une adresse en https et un moteur de transcription dans votre assistant préféré. **Réglages › Assistant** dit ce qui manque.
+  - Un micro dans la saisie transforme votre voix en texte, avec le moteur vocal de Home Assistant ou avec Open WebUI. Vous relisez le texte avant de l'envoyer, et WattSlot ne garde pas le son.
+  - Il faut une adresse en https. Choisissez qui transcrit votre voix dans **Réglages › Assistant**, qui dit aussi ce qui manque.
+  - La clé d'API d'Open WebUI ne suit plus une redirection vers un autre serveur.
 
 - **Nouveau : les équipements sans capteur**
   - Un équipement que rien ne mesure (climatisation, four…) se déclare dans **Appareils**, onglet **Sans capteur**, avec ses heures habituelles. **Bilan** lui attribue alors une part de la consommation non attribuée, toujours marquée comme une estimation ; le total de la maison ne change pas.

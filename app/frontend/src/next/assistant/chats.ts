@@ -34,6 +34,7 @@ export interface Saved {
 
 const KEY = "wattslot.assistant.chats";
 const AGENT_KEY = "wattslot.assistant.agent";
+const VOICE_KEY = "wattslot.assistant.voice";
 export const MOST_CHATS = 30;
 export const MOST_LINES = 120;
 // Home Assistant oublie une conversation après cinq minutes sans message (CONVERSATION_TIMEOUT).
@@ -73,6 +74,25 @@ export function storeAgent(agent: string): void {
   try {
     if (agent) window.localStorage.setItem(AGENT_KEY, agent);
     else window.localStorage.removeItem(AGENT_KEY);
+  } catch {
+    // le choix vaut alors pour cette page seulement
+  }
+}
+
+/** Qui transcrit la voix, sur cet appareil : Home Assistant tant que rien d'autre n'est choisi. */
+export type Voice = "home_assistant" | "open_webui";
+
+export function savedVoice(): Voice {
+  try {
+    return window.localStorage.getItem(VOICE_KEY) === "open_webui" ? "open_webui" : "home_assistant";
+  } catch {
+    return "home_assistant";
+  }
+}
+
+export function storeVoice(voice: Voice): void {
+  try {
+    window.localStorage.setItem(VOICE_KEY, voice);
   } catch {
     // le choix vaut alors pour cette page seulement
   }
