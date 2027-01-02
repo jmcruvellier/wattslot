@@ -6,6 +6,7 @@
 #
 #   python app/scripts/version.py X.Y.Z   →  PR, fusion dans main, CI verte
 #   git tag vX.Y.Z <commit de la fusion> && git push origin vX.Y.Z
+#   ensuite : python app/scripts/version.py --publiee   →  PR (l'extension de main l'annonce)
 #
 # Ordre : image, puis branche `addon` (suivie par le Supervisor : il ne doit jamais voir une
 # version dont l'image n'existe pas), puis release GitHub. Lancement manuel (« Run workflow »,
@@ -53,7 +54,7 @@ jobs:
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
             || { echo "::error::L'étiquette doit être posée sur un commit de main."; exit 1; }
           python3 app/scripts/version.py --check
-          found=$(grep '^version:' ha-addon/wattslot/config.yaml | cut -d'"' -f2)
+          found=$(grep '^version = ' app/backend/pyproject.toml | cut -d'"' -f2)
           [ "$found" = "${{ steps.version.outputs.version }}" ] \
             || { echo "::error::Étiquette ${GITHUB_REF_NAME}, mais version $found dans les fichiers."; exit 1; }
 
@@ -160,9 +161,9 @@ jobs:
         run: |
           docker buildx imagetools inspect "$IMAGE:$VERSION" >/dev/null \
             || { echo "::error::Image $VERSION absente : publier la version d'abord."; exit 1; }
-          found=$(grep '^version:' ha-addon/wattslot/config.yaml | cut -d'"' -f2)
+          found=$(grep '^version = ' app/backend/pyproject.toml | cut -d'"' -f2)
           [ "$found" = "$VERSION" ] \
-            || { echo "::error::Étiquette $TAG, mais version $found dans config.yaml."; exit 1; }
+            || { echo "::error::Étiquette $TAG, mais version $found dans les fichiers."; exit 1; }
 
       - name: Publication sur la branche addon
         run: |
@@ -182,6 +183,11 @@ jobs:
           fi
           git -C "$dir" rm -rq --ignore-unmatch .
           git archive "$TAG" repository.yaml ha-addon | tar -x -C "$dir"
+          # L'étiquette porte encore la version publiée d'avant (version.py) : ici, la nouvelle.
+          config="$dir/ha-addon/wattslot/config.yaml"
+          sed -i "s/^version: .*/version: \"$VERSION\"/" "$config"
+          grep -qx "version: \"$VERSION\"" "$config" \
+            || { echo "::error::Version $VERSION non écrite dans config.yaml."; exit 1; }
           git -C "$dir" add -A
           if git -C "$dir" diff --cached --quiet; then
             echo "Branche addon déjà en $VERSION."

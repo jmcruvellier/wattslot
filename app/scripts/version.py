@@ -1,11 +1,14 @@
-"""Version de l'application (lot 6t.1) : la même dans l'extension, le serveur et l'interface.
+"""Version de l'application (lot 6t.1) : la même dans le serveur et l'interface.
 
     python app/scripts/version.py              # affiche la version actuelle
-    python app/scripts/version.py --check      # échoue si elle diffère d'un fichier à l'autre (CI)
-    python app/scripts/version.py 0.8.0        # la change partout, et prépare le changelog
+    python app/scripts/version.py --check      # échoue si les fichiers ne s'accordent pas (CI)
+    python app/scripts/version.py 0.8.0        # la change, et prépare le changelog
+    python app/scripts/version.py --publiee    # une fois publiée, l'annonce dans l'extension
 
-Fichiers mis à jour : `ha-addon/wattslot/config.yaml`, `app/backend/pyproject.toml`,
-`app/frontend/package.json` et `package-lock.json`. Le changelog de l'extension
+Fichiers mis à jour : `app/backend/pyproject.toml`, `app/frontend/package.json` et
+`package-lock.json`. L'extension de `main` (`ha-addon/wattslot/config.yaml`) garde la dernière
+version publiée : un Home Assistant qui suit `main` au lieu de la branche `addon` proposerait sinon
+une mise à jour sans image (issue 624). Le changelog de l'extension
 (`ha-addon/wattslot/CHANGELOG.md`, affiché par Home Assistant) reçoit en tête une section
 avec les titres des PR fusionnées dans `main` depuis la version précédente (étiquette
 `vX.Y.Z`, lue par `gh`), à relire et traduire en anglais avant la publication. Sans version
@@ -43,6 +46,10 @@ def current() -> dict[str, str]:
         "interface": json.loads(FRONTEND.read_text(encoding="utf-8"))["version"],
         "verrou": lock["version"],
     }
+
+
+def _numbers(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
 
 
 def _replace(path: Path, pattern: re.Pattern[str], line: str) -> None:
@@ -138,20 +145,28 @@ def main(argv: list[str]) -> int:
         found = current()
         for where, version in found.items():
             print(f"{where:10} {version}")
+        announced = found.pop("extension")
         if len(set(found.values())) > 1:
             print("Versions différentes : python app/scripts/version.py X.Y.Z", file=sys.stderr)
             return 1
+        if _numbers(announced) > _numbers(found["serveur"]):
+            print("L'extension annonce une version pas encore préparée.", file=sys.stderr)
+            return 1
+        return 0
+    if argv[1] == "--publiee":
+        version = current()["serveur"]
+        _replace(ADDON, ADDON_LINE, f'version: "{version}"')
+        print(f"Extension de main : {version}.")
         return 0
     version = argv[1].removeprefix("v")
     if not SEMVER.match(version):
         print(f"Version invalide : {argv[1]} (attendu X.Y.Z)", file=sys.stderr)
         return 2
-    _replace(ADDON, ADDON_LINE, f'version: "{version}"')
     _replace(BACKEND, BACKEND_LINE, f'version = "{version}"')
     _set_json_version(FRONTEND, version, lock=False)
     _set_json_version(LOCK, version, lock=True)
     note = add_changelog(version)
-    print(f"Version {version} écrite partout ; changelog : {note}.")
+    print(f"Version {version} écrite ; changelog : {note}.")
     return 0
 
 
