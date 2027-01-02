@@ -201,9 +201,20 @@ function EventList({ items, current, onSelect, nameOf, kindOf, now, rest }: Show
     if (item.offsetTop < box.scrollTop) box.scrollTop = item.offsetTop;
     else if (item.offsetTop + item.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = item.offsetTop + item.offsetHeight - box.clientHeight;
   }, [current]);
+  // Sans barre de défilement : un chevron dit qu'il reste des lignes dessous.
+  const [below, setBelow] = useState(false);
+  const look = useCallback(() => {
+    const box = list.current;
+    if (box) setBelow(box.scrollHeight - box.clientHeight - box.scrollTop > 1);
+  }, []);
+  useLayoutEffect(look); // les lignes changent d'une lecture à l'autre
+  useEffect(() => {
+    window.addEventListener("resize", look);
+    return () => window.removeEventListener("resize", look);
+  }, [look]);
   return (
-    <div className="nx-up-side">
-      <ul ref={list} className="nx-up-list" aria-label={t("next.upcoming.title")}>
+    <div className="nx-up-side" data-below={below || undefined}>
+      <ul ref={list} className="nx-up-list" onScroll={look} aria-label={t("next.upcoming.title")}>
         {items.map((item, index) => {
           const late = isLate(item);
           const reminder = item.kind === "launch" && item.action?.reminder;
