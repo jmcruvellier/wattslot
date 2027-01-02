@@ -75,10 +75,13 @@ def test_planned_hourly(seed: int) -> None:
         "energie_kwh": energy,
         "forme_quart_heure": cycle_shape,
     }
-    same(
-        planned_hourly(PlannedCycle(start, end, energy, cycle_shape)),
-        v1(V1 + "conso_horaire_prevue", item),
-    )
+    found = planned_hourly(PlannedCycle(start, end, energy, cycle_shape))
+    parts = len(cycle_shape or ())
+    if parts <= -(-(end - start) // 15) and start + 15 * parts <= 24 * 60:
+        same(found, v1(V1 + "conso_horaire_prevue", item))
+    else:  # écart à la v1 : la forme, plus longue que le créneau, y tient avec toute l'énergie
+        assert sum(found.values()) == pytest.approx(energy)
+        assert set(found) <= set(range(start // 60, -(-end // 60)))
 
 
 def segments(rng: random.Random) -> list[Segment]:

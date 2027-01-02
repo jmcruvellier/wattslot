@@ -4,6 +4,8 @@
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 
+import pytest
+
 from tests.v1_oracle import STATES, load
 from wattslot.planning import overnight
 from wattslot.planning.cycles import DAY_MIN, PlannedCycle, Segment, after_midnight, planned_hourly
@@ -51,6 +53,72 @@ def test_a_cycle_hourly_energy_can_run_past_midnight() -> None:
     assert planned_hourly(cycle) == {22: 1.0, 23: 1.0}  # comme la v1 : coupé à minuit
     assert planned_hourly(cycle, days=2) == {22: 1.0, 23: 1.0, 24: 1.0}
     assert after_midnight(planned_hourly(cycle, days=2)) == {0: 1.0}
+
+
+# Courbe de 3h12 : 13 parts, la dernière de 12 minutes.
+LONG_SHAPE = (
+    0.053,
+    0.072,
+    0.076,
+    0.078,
+    0.081,
+    0.083,
+    0.085,
+    0.087,
+    0.08,
+    0.07,
+    0.054,
+    0.045,
+    0.136,
+)
+
+
+def test_a_shape_longer_than_its_slot_keeps_all_its_energy() -> None:
+    """21h à minuit, courbe de 3h15 : sa fin retombait à 0h du même jour (02/01/2027)."""
+    cycle = PlannedCycle(21 * 60, DAY_MIN, 2.2, LONG_SHAPE)
+    found = planned_hourly(cycle)
+    assert set(found) == {21, 22, 23} and sum(found.values()) == pytest.approx(2.2)
+    assert planned_hourly(cycle, days=2) == found
+    unit, pace = 2.2 / sum(LONG_SHAPE), 60 / (180 / 13)  # parts par heure, resserrées
+    assert found[21] == pytest.approx(
+        unit * (sum(LONG_SHAPE[:4]) + LONG_SHAPE[4] * (pace - 4)), abs=1e-6
+    )
+    # Seule la dernière part, entamée, dépasse : ramenée à la fin du cycle, le reste en place.
+    late = planned_hourly(PlannedCycle(20 * 60 + 47, DAY_MIN - 1, 2.2, LONG_SHAPE))
+    assert set(late) == {20, 21, 22, 23} and sum(late.values()) == pytest.approx(2.2)
+    assert late[20] == pytest.approx(unit * LONG_SHAPE[0] * 13 / 15)
+    # Fin le lendemain : sa part, reprise telle quelle par le calcul du lendemain.
+    after = planned_hourly(PlannedCycle(21 * 60 + 7, DAY_MIN + 7, 2.2, LONG_SHAPE), days=2)
+    assert set(after) == {21, 22, 23, 24} and sum(after.values()) == pytest.approx(2.2)
+    assert after_midnight(after)[0] == pytest.approx(unit * LONG_SHAPE[-1] * 7 * 13 / 180, abs=1e-6)
+
+
+def test_a_shape_that_fits_its_slot_is_left_alone() -> None:
+    """181 min, 13 parts : les 12 premières restent des quarts d'heure entiers."""
+    found = planned_hourly(PlannedCycle(21 * 60, DAY_MIN + 1, 1.0, LONG_SHAPE), days=2)
+    assert found[24] == pytest.approx(LONG_SHAPE[-1] / sum(LONG_SHAPE))
+
+
+def test_a_heater_ending_at_midnight_does_not_look_cheaper_than_off_peak_hours() -> None:
+    """Batterie vide, heures creuses à 22 h : 21 h paraissait moins cher, sa dernière part,
+    passée minuit, n'étant pas comptée."""
+    data = evening(hour=20, next_day=NIGHT)
+    profile = replace(
+        data.cycle_profiles[HEATER], energy_kwh=2.274, duration_min=192, shape=LONG_SHAPE
+    )
+    factors = tuple(180 / 195 if h < 22 else 0.95 for h in range(48))
+    data = replace(
+        data,
+        cycle_profiles={**data.cycle_profiles, HEATER: profile},
+        heater_duration_scales={data.day: {HEATER: factors}},
+    )
+    problem = from_input(data)
+    heater = next(t for t in problem.tasks if t.name == HEATER)
+    assert heater.end_at(21 * 60) == DAY_MIN  # le cas constaté
+    assert sum(heater.hourly_kwh(21 * 60).values()) == pytest.approx(heater.energy_at(21 * 60))
+
+    # 22 h et 23 h au même prix : l'un ou l'autre, jamais les heures pleines.
+    assert (slot(plan_day(problem).day).start_min or 0) >= 22 * 60
 
 
 def test_without_the_next_day_nothing_crosses_midnight() -> None:
